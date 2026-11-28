@@ -152,14 +152,14 @@ export default function ProfilePage() {
     if (li === undefined) return setMsg({ text: "Use your LinkedIn profile link, like linkedin.com/in/yourname.", ok: false });
     if (f.dob && f.dob > maxDob) return setMsg({ text: "You must be 18 or older to join.", ok: false });
     const phoneVal = /^[6-9]\d{9}$/.test(f.phone) ? "+91" + f.phone : null;
-    if (CONFIG.mobileVerification && f.phone && !phoneVal) return setMsg({ text: "Enter a valid 10-digit WhatsApp number.", ok: false });
+    if (f.phone && !phoneVal) return setMsg({ text: "Phone number galat hai: 10 digits likhein, 6, 7, 8 ya 9 se shuru (jaise 9876543210).", ok: false });
     setSaving(true); setMsg({ text: "Saving…", ok: true });
     const pub = { display_name: f.displayName.trim() || "New member", city_slug: f.city || null, occupation: f.occupation.trim() || null, bio: f.bio.trim() || null };
     const pri: Record<string, unknown> = {
       full_name: f.fullName.trim() || null, date_of_birth: f.dob || null, gender: f.gender || null, instagram_url: insta, linkedin_url: li,
       heard_from: f.heard || null, accepted_rules_at: f.rules ? acceptedAt || new Date().toISOString() : null,
     };
-    if (CONFIG.mobileVerification && !me.phone_verified) pri.phone = phoneVal;                 // verified values are locked
+    if (!me.phone_verified) pri.phone = phoneVal;                 // verified values are locked
     if (!me.email_verified) pri.email = f.email.trim().toLowerCase() || null;
     // one after the other, then one final score recompute (two parallel saves could leave a stale score everywhere else)
     const r1 = await auth.client.from("users").update(pub).eq("id", me.id);
@@ -257,11 +257,11 @@ export default function ProfilePage() {
               <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                 <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
               </select></div>
-            {CONFIG.mobileVerification && (
+            {(
             <div className="full verify-row">
-              <div className="field"><label htmlFor="phone">WhatsApp number <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span></label>
+              <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional · only your host and the team see it</span>}</label>
                 <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp}>Verify</button>}
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp}>Verify</button>}
             </div>
             )}
             <AnimatePresence>

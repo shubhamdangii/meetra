@@ -16,6 +16,17 @@ Done
 - Fixes after that check: Approvals tab badge now counts requests waiting for you (was unread bell count); sample plans
   (made-up dates and seat counts) switched off, real events only.
 
+- Phone number field on every profile (plain, optional, no verification): CODE DONE, committed locally, NOT pushed,
+  test 09 updated but NOT run yet. Run it, then push.
+
+Owner's questions to answer first (think like a user):
+- Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
+  has 20 rows). Admin turns them on in Events > Inactive tab (switch). Then the host can pick them. Goal: 2-3 events per day.
+- Admin adding an event or assigning a host goes to the OTHER main admin (akash) for approval (maker-checker), so it waits.
+  Host proposals need only one admin. Check and explain; decide if one-admin approval is fine for adds/host changes.
+- All events are paid, so the seat-request chain opens payment. Make some events free to test requests and notifications.
+- Logged-out visitor: check what they see and must not see (no private data, no admin/host items, request asks to log in).
+
 Next (in order)
 0. Seat request chain on a real event: every event is paid (Rs 99 / 299), so a request opens payment, not tested. Decide: one free event, or test payments.
 1. (replaced by the UI way above) Step 3: npm script `seed:week` (web/tests/seed or web/scripts): 7 events, one per day from tomorrow (IST), built from the

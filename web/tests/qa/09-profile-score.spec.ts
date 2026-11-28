@@ -31,7 +31,7 @@ test.describe("point 26: no mobile number or WhatsApp verification", () => {
     await expect(page.locator(".ps-verify")).not.toContainText(/WhatsApp/i);
     await expect(page.locator("main")).not.toContainText(/verified WhatsApp|Verify your WhatsApp|WhatsApp number/i);
     await expect(page.locator(".vtag").filter({ hasText: /not verified/ })).toHaveCount(0);   // the email tag may say "verified", but no "not verified" for the phone
-    await expect(page.locator("#phone")).toHaveCount(0);
+    await expect(page.locator("label[for=phone]")).toContainText("Phone number");   // point: a plain phone number field, no verification
   });
 });
 
