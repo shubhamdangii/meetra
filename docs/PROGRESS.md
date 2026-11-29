@@ -21,10 +21,10 @@ Done
 
 - 29 Nov: phone field live and checked. All 22 example plans are on. Host added Run Club (free, 6:30 am) for 30 Nov-6 Dec,
   admin approved: 14 live events, 2 per day. Admin dashboard shows 14 after a reload.
-- Found, not fixed yet: (1) phone size: on the host page the last card's "Add date" sits under the bottom bar and the
-  page cannot scroll it free; (2) phone: "Pick an event" closes the chooser but does not scroll to the library;
-  (3) admin dashboard once showed 3, then 0 active events before a full reload showed 14 (stale data, re-check);
-  (4) on the host page the library is below all live events, a long scroll on phone.
+- Fixed and checked live 29 Nov (8d1fb8d): "Pick an event" on phone now scrolls to the Event library; admin dashboard
+  numbers are always fresh (newest answer wins, reload on account change and when you come back). Re-checked: the "Add
+  date button under the bottom bar" was my test script (smooth scrolling), not a site bug; the library sits above the
+  Live list on the host page.
 - User chain done 29 Nov (live, real accounts): user requested a seat on free Run Club 1 Dec -> "Request sent", user got
   "Seat request received" (unread, badge 1); admin Seat requests showed it (1 pending). Request and its notification were
   removed afterwards (0 seat requests left). Not seen: no notification to the admin or the host about a new seat request
