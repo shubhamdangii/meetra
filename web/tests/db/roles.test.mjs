@@ -77,7 +77,7 @@ try {
 
   console.log("\nPermissions · members");
   r = await as(M.auth, "update public.plan_requests set status = 'approved' where plan_ref = $1 and user_id = $2", [OPEN.plan_ref, M.uid]);
-  ok("member can't approve their own request", !r.ok && /Only the meetra team/.test(r.err), r.err);
+  ok("member can't approve their own request", !r.ok && /Only the (meetra|minglos) team/.test(r.err), r.err);
   r = await as(M.auth, "select count(*)::int n from public.plan_requests where user_id <> $1", [M.uid]);
   ok("member sees no one else's requests", r.ok && r.row.n === 0);
   r = await as(M.auth, "select * from public.event_locations"); ok("member can't read exact locations", !r.ok);
@@ -101,10 +101,12 @@ try {
   r = await as(H.auth, "select count(*)::int n from public.event_extras(null) where id = $1", [STARTED.id]); ok("host doesn't see another host's event details", r.ok && r.row.n === 0);
   r = await as(H.auth, "select public.admin_events()"); ok("host can't open admin events", !r.ok);
   r = await as(H.auth, "insert into public.host_applications (city_slug, plan_title, category, plan_id) select 'ahmedabad', 'QA_x', 'games', $1::bigint", [OPEN.id]);
-  ok("existing host can't apply to be a host again", !r.ok && /already a meetra host/.test(r.err), r.err);
+  ok("existing host can't apply to be a host again", !r.ok && /already a (meetra|minglos) host/.test(r.err), r.err);
 
   console.log("\nPermissions · sub-admin (city team)");
-  r = await as(SUB.auth, "select count(*)::int n from public.admin_all_requests(null, null) where city_slug <> 'ahmedabad'"); ok("sub-admin sees only their city's seat requests", r.ok && r.row.n === 0, r.err);
+  if (+(await q1("select count(*) n from public.city_admins where user_id = $1", [SUB.uid])).n > 0) {
+    r = await as(SUB.auth, "select count(*)::int n from public.admin_all_requests(null, null) where city_slug <> 'ahmedabad'"); ok("sub-admin sees only their city's seat requests", r.ok && r.row.n === 0, r.err);
+  } else console.log("  - skipped: sub-admin sees only their city's seat requests (no city admin on live since the 29 Nov clean-up)");
   r = await as(SUB.auth, "select public.admin_save_event_draft(null, '{}'::jsonb)"); ok("sub-admin can't create events (main admins only)", !r.ok && /Main admins only/.test(r.err), r.err);
   r = await as(SUB.auth, "select public.admin_partner_leads()"); ok("sub-admin can't read brand/venue leads", !r.ok);
 
@@ -116,6 +118,18 @@ try {
   r = await as(A.auth, "select public.admin_decide_request($1, true, 'self')", [rid]); ok("admin can't approve their own request", !r.ok, r.err);
   r = await as(B.auth, "select public.admin_decide_request($1, true, 'ok')", [rid]); ok("the other admin approves it", r.ok, r.err);
   ok("approved event is live", (await q1("select status from public.custom_plans where id = $1", [draft.row?.v])).status === "approved");
+
+  console.log("\nHost application · one main admin approves, host is active at once (no second approval)");
+  r = await as(M.auth, "insert into public.host_applications (city_slug, plan_title, category, pitch, new_event) select 'ahmedabad', 'QA_host_app', 'games', 'QA pitch', $1::jsonb returning id", [JSON.stringify({ title: "QA_host_event", starts_at: iso(120), ends_at: iso(122), area: "QA" })]);
+  ok("member applies to host", r.ok, r.err);
+  const APP = r.row?.id;
+  r = await as(H.auth, "select public.admin_approve_host_application($1, null, null, null, true)", [APP]); ok("a host can't approve applications", !r.ok, r.err);
+  r = await as(A.auth, "select public.admin_approve_host_application($1, null, null, null, true) v", [APP]); ok("main admin approves the application", r.ok, r.err);
+  const hp = await q1("select status, deleted_at, application_id from public.host_profiles where user_id = $1", [M.uid]);
+  ok("…the member is an active host right away", hp?.status === "active" && !hp?.deleted_at && String(hp?.application_id) === String(APP), JSON.stringify(hp));
+  ok("…the application is marked approved", (await q1("select status from public.host_applications where id = $1", [APP]))?.status === "approved");
+  ok("…no request waits for the other admin", +(await q1("select count(*) n from public.admin_requests where entity = 'host' and status = 'pending' and (new_value ->> 'application_id')::bigint = $1", [APP])).n === 0);
+  r = await as(B.auth, "select public.admin_approve_host_application($1, null, null, null, true)", [APP]); ok("approving again is refused (already a host)", !r.ok && /already a host/.test(r.err), r.err);
 
   console.log("\nBUG-5 · withdrawing a new-event request hides its draft");
   const wd = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_withdraw", city_slug: "ahmedabad", category: "games", starts_at: iso(96), ends_at: iso(98), area: "QA", price: 0, price_type: "free", seats: 6 })]);

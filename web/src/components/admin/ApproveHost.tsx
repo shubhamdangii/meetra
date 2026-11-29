@@ -1,7 +1,7 @@
 "use client";
 // "Make this member a host": the admin also gives them an event - the one they asked for, any event that
-// still needs a host, or a brand new one created right here. All of it goes to the other admin as one request.
-import { useEffect, useState } from "react";
+// still needs a host, or a brand new one created right here. One main admin is enough: the host is made at once.
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { EventForm, type EventFormValue, blankEvent, formToPayload, validateEvent } from "./Events";
@@ -35,8 +35,9 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
     if (!form && app) setForm({ ...blankEvent(app.city_slug), title: app.new_event?.title || app.plan_title || "", category: app.category || "food" });
   }
 
+  const sending = useRef(false);   // a fast double click must not run it twice
   async function send() {
-    if (!app || !auth.client) return;
+    if (!app || !auth.client || sending.current) return;
     let args: Record<string, unknown> = { p_app_id: app.id, p_note: null };
     if (choice.kind === "existing") args = { ...args, p_plan_id: choice.id };
     if (choice.kind === "none") args = { ...args, p_skip_event: true };
@@ -45,11 +46,11 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
       const p = validateEvent(form); if (p) return setErr(p);
       args = { ...args, p_new_event: formToPayload(form) };
     }
-    setErr(""); setBusy(true);
-    const { data, error } = await auth.client.rpc("admin_approve_host_application", args);
-    setBusy(false);
+    sending.current = true; setErr(""); setBusy(true);
+    const { data, error } = await auth.client.rpc("admin_approve_host_application", args).then((r) => r, (e: Error) => ({ data: null, error: e }));
+    sending.current = false; setBusy(false);
     if (error) return setErr(error.message);
-    toast(`${data} sent ✓ The other admin approves it`);
+    toast(`${data} is now a host ✓ Their Host desk is open`);
     onSent(String(data));
   }
 
@@ -61,7 +62,7 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
   return (
     <Modal open={!!app} onClose={onClose} wide title={app ? `Make ${name} a host` : ""}>
       {app && <>
-        <p className="adm-note">Their host profile is built from their own profile. Pick the event they&apos;ll host. Everything goes to the other main admin in one request; once approved, the event is theirs.</p>
+        <p className="adm-note">Their host profile is built from their own profile. Pick the event they&apos;ll host. One main admin is enough: they become a host as soon as you press the button, and the event is theirs.</p>
         <div className="pick-list" role="radiogroup" aria-label="Event for this host">
           {hasOwn && opt(choice.kind === "applicant", () => setChoice({ kind: "applicant" }),
             app.plan_id ? `Their pick: ${app.plan_event ?? app.plan_title}` : `Their own event: ${app.new_event?.title ?? app.plan_title}`,
@@ -70,7 +71,7 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
             : free.map((x) => opt(choice.kind === "existing" && choice.id === x.id, () => setChoice({ kind: "existing", id: x.id }),
               x.title, `${fmtDT(x.starts_at)} · ${x.area}${x.status !== "approved" ? ` · ${x.status}` : ""}`))}
           {free && !free.length && <p className="muted" style={{ fontSize: 13 }}>No events in {cityName(app.city_slug)} are waiting for a host.</p>}
-          {opt(choice.kind === "new", pickNew, "＋ Create a new event instantly", "Fill it in below. It goes live with this host as soon as the request is approved.")}
+          {opt(choice.kind === "new", pickNew, "＋ Create a new event instantly", "Fill it in below. It goes live with this host right away.")}
           {opt(choice.kind === "none", () => setChoice({ kind: "none" }), "No event for now", "They can propose one from their Host desk.")}
         </div>
         {choice.kind === "new" && form && <div style={{ marginTop: 14 }}>
@@ -79,7 +80,7 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
         {err && <p className="form-msg err" role="alert">{err}</p>}
         <div className="adm-row-end">
           <button className="btn btn-white btn-sm" onClick={onClose}>Close</button>
-          <button className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send for approval 🎙️"}</button>
+          <button className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Saving…" : "Make them a host 🎙️"}</button>
         </div>
       </>}
     </Modal>

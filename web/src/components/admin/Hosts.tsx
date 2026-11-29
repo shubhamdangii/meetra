@@ -208,7 +208,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
             <button onClick={() => { const h = view; setView(null); act(h, "delete"); }}>Remove</button></>}
         </div>
         <HostProfile h={view} /></>}</Modal>
-      <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={(no) => { setApproving(null); apps.reload(); goApprovals(no); }} />
+      <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); apps.reload(); refresh(); }} />
       {ui}
     </motion.div>
   );
