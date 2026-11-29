@@ -49,6 +49,15 @@ Done
 - 29 Nov: point 31 checked live as admin (Hinglish date errors, Reset clears booking close; nothing saved).
   Point 33 partly: all 10 admin tabs open on phone, no errors, no sideways scroll, clear empty-list messages.
 
+- 29 Nov: footer Instagram -> instagram.com/minglos.in (68bb500). SITE MOVED to https://minglos.in (3e47996): GoDaddy DNS
+  (4 GitHub A records, www CNAME, GitHub TXT verified), Pages custom domain + HTTPS, build without /meetra (local dev stays
+  /meetra), sw.js/manifest work at either base, functions admin-push/payments/wa-login redeployed (CLI needs --workdir with a
+  clean config.toml: repo config.toml has old "inbucket"). Search Console verified, sitemap submitted (Success).
+  Google login on minglos.in goes to Google directly (4bbbed6, id_token + signInWithIdToken) so Google shows minglos.in, not
+  supabase.co. Checked live: host account login, same old account, host desk 14 live. Admin and user login on the new domain
+  not checked yet. For "minglos" on Google's screen: brand verification needs a Privacy Policy page (not built yet).
+  Payments tab (0693b1e) was built in a separate session.
+
 NEXT IN A NEW CHAT (owner's order):
 1. Point 33 fully: as admin, press EVERY button in every admin tab (Dashboard, Approvals, Events incl. add date,
    reschedule, location, assign host, inactive switch, Hosts, Seat requests approve/waitlist/decline, Door, Interest,
