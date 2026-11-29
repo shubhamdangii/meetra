@@ -283,7 +283,11 @@ export default function ProfilePage() {
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
 
-      {auth.session && loaded && <Quests q={quest} />}
+      {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
+        <details className="pf-extra" open={false}>
+          <summary><b>Quick wins: 3 words + a prompt</b><span>{w && pr ? "Done ✓" : `+${(w ? 0 : 10) + (pr ? 0 : 15)} points`}</span></summary>
+          <Quests q={quest} />
+        </details>); })()}
       {auth.session && loaded && (
         <details className="pf-extra">
           <summary><b>Badges and invites</b><span className="muted">XP, levels, bring your friends</span></summary>

@@ -19,12 +19,15 @@ export const fmtDT = (s: string | null | undefined) => {
 };
 export const fmtDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "–");
 /** ISO → value for <input type="datetime-local"> in the viewer's time zone */
+/** Date/time boxes always mean India time (IST, +05:30), whatever time zone the device is set to. */
 export const toLocalInput = (s: string | null | undefined) => {
   if (!s) return "";
-  const d = new Date(s); const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const d = new Date(new Date(s).getTime() + 330 * 60e3); const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 };
-export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : "");
+/** "2026-12-01T19:00" typed in a box (IST) -> milliseconds. */
+export const istMs = (v: string) => (v ? new Date(`${v.slice(0, 16)}:00+05:30`).getTime() : NaN);
+export const fromLocalInput = (v: string) => (v ? new Date(istMs(v)).toISOString() : "");
 export const nowLocalInput = () => toLocalInput(new Date(Date.now() + 5 * 60e3).toISOString());
 
 /** Calls a Supabase RPC and keeps data / loading / error together. */

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc } from "./shared";
+import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
 import { DiaryUploader } from "../Diary";
@@ -64,20 +64,21 @@ export const formToPayload = (f: EventFormValue) => ({
 
 /** Same date rules as the database, so mistakes show up before saving. */
 export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolean } = {}): string | null {
-  if (f.title.trim().length < 3) return "Title needs at least 3 characters.";
-  if (f.category === "other" && f.other.trim().length < 2) return "Write your category (for example: Poetry).";
-  if (f.area.trim().length < 2) return "Add the area (for example: Prahlad Nagar).";
-  if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location must be a Google Maps link (google.com/maps, maps.app.goo.gl or goo.gl/maps).";
-  if (!f.starts || !f.ends) return "Pick the start and end date & time.";
-  const s = new Date(f.starts).getTime(), e = new Date(f.ends).getTime(), c = f.closes ? new Date(f.closes).getTime() : s - H4;
-  if (!opts.allowPastStart && s <= Date.now()) return "The start can't be in the past.";
-  if (e <= s) return "The end must be after the start.";
-  if (e - s > 7 * 864e5) return "An event can last at most 7 days.";
-  if (c >= s) return "Booking deadline must be before the event starts.";
-  if (f.closes && s - c < H4) return "Bookings must close at least 4 hours before the start.";
-  if (!opts.allowPastStart && c <= Date.now()) return "The booking deadline is already past.";
-  const seats = Number(f.seats); if (!(seats >= 2 && seats <= 500)) return "Seats must be 2 to 500.";
-  const price = Number(f.price); if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return "Price must be 0 to 1,00,000.";
+  if (f.title.trim().length < 3) return "Title kam se kam 3 letters ka likhiye.";
+  if (f.category === "other" && f.other.trim().length < 2) return "Apni category likhiye (jaise: Poetry).";
+  if (f.area.trim().length < 2) return "Area likhiye (jaise: Prahlad Nagar).";
+  if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location me Google Maps ka link daaliye (google.com/maps ya maps.app.goo.gl), ya box khali chhod dijiye.";
+  if (!f.starts) return "Start date aur time chuniye.";
+  if (!f.ends) return "End date aur time chuniye.";
+  const s = istMs(f.starts), e = istMs(f.ends), c = f.closes ? istMs(f.closes) : s - H4;
+  if (!opts.allowPastStart && s <= Date.now()) return "Start time beet chuka hai. Aage ki date ya time chuniye.";
+  if (e <= s) return "End time start ke baad hona chahiye. End time aage kijiye.";
+  if (e - s > 7 * 864e5) return "Event 7 din se lamba nahi ho sakta. End date pehle kijiye.";
+  if (c >= s) return "Booking band hone ka time event shuru hone se pehle hona chahiye. Booking closes pehle kijiye, ya Reset dabaiye.";
+  if (f.closes && s - c < H4) return "Booking kam se kam 4 ghante pehle band honi chahiye. Booking closes aur pehle kijiye, ya Reset dabaiye.";
+  if (!opts.allowPastStart && c <= Date.now()) return "Booking band hone ka time beet chuka hai. Booking closes aage kijiye, ya Reset dabaiye.";
+  const seats = Number(f.seats); if (!(seats >= 2 && seats <= 500)) return "Seats 2 se 500 ke beech rakhiye.";
+  const price = Number(f.price); if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return "Price 0 se 1,00,000 ke beech rakhiye.";
   return null;
 }
 
@@ -169,7 +170,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
-  const closesMax = value.starts ? toLocalInput(new Date(new Date(value.starts).getTime() - H4).toISOString()) : undefined;
+  const closesMax = value.starts ? toLocalInput(new Date(istMs(value.starts) - H4).toISOString()) : undefined;
   const cats = CATEGORIES as { id: string; label: string; icon: string }[];
   return (
     <div className="adm-form">
@@ -189,10 +190,10 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
       <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
       <div className="field"><label>Meeting point <span className="hint">everyone sees it</span></label><input value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
-      <div className="field"><label>Starts *</label><input type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, ...(value.ends && value.ends <= v ? { ends: "" } : {}), ...(value.closes && v && new Date(v).getTime() - new Date(value.closes).getTime() < H4 ? { closes: "" } : {}) }); }} /></div>
+      <div className="field"><label>Starts *</label><input type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, ...(value.ends && value.ends <= v ? { ends: "" } : {}), ...(value.closes && v && istMs(v) - istMs(value.closes) < H4 ? { closes: "" } : {}) }); }} /></div>
       <div className="field"><label>Ends *</label><input type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
-      <div className="field"><label>Booking closes</label><input type="datetime-local" min={min} max={closesMax} value={value.closes} onChange={(e) => set("closes", e.target.value)} />
-        <small className="muted">At least 4 hours before the start. Empty = exactly 4 hours before.</small></div>
+      <div className="field"><label>Booking closes {value.closes && <button type="button" className="linkish" style={{ marginLeft: 8, fontSize: 12 }} onClick={() => set("closes", "")}>Reset</button>}</label><input type="datetime-local" min={min} max={closesMax} value={value.closes} onChange={(e) => set("closes", e.target.value)} />
+        <small className="muted">{value.closes ? "Kam se kam 4 ghante pehle. Reset = start se theek 4 ghante pehle." : "Khali = start se theek 4 ghante pehle band hogi (IST)."}</small></div>
       <div className="field"><label>Seats *</label><input type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
       <div className="field"><label>Price type</label><select value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
