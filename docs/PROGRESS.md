@@ -40,6 +40,12 @@ Done
   event page showed 7 am. Time put back (no second notification), request and 2 notifications removed, 0 requests left.
   The admin "Reschedule" button itself was not used: it goes to the friend admin for approval.
 
+- 29 Nov (3195d7f, 7120e8c): short profile (phone page 4236px -> 2743px: top row photo/name/score ring, folded
+  "what's left", About you + Contact cards, private extras folded, one house-rules tick, quick wins and badges folded);
+  footer WhatsApp community "announcing soon"; point 31 (IST date boxes, Reset for booking close, Hinglish errors);
+  point 32 (migration 20261129030000: no rating your own hosted/created plan; checked in a rolled-back transaction).
+- Next: point 33 (admin tabs easy on phone). Point 31 error messages not yet seen in the browser.
+
 Owner's questions to answer first (think like a user):
 - Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
   has 20 rows). Admin turns them on in Events > Inactive tab (switch). Then the host can pick them. Goal: 2-3 events per day.
