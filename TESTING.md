@@ -97,6 +97,38 @@ Screen tests: `web/tests/qa/15-payments-refunds.spec.ts` (fake Supabase inside t
 - [ ] Dashboard refund approve / reject by the other admin, Razorpay refund API, processed - NOT TESTED: notifies akash, waiting for "akash is informed"
 - [ ] Automatic refund on decline/cancel with the new refunds table - NOT TESTED (needs the paid test seat)
 
+## Point 33: every admin button (29 Nov, live https://minglos.in, main admin, browser pane; phone 375px + desktop 1280px)
+
+- [x] Domain move: Google login on minglos.in (host + main admin accounts), same old accounts, no duplicates - PASS (pane session, provider google)
+- [x] Dashboard: Active events -> Events tab, to review -> Seat requests, Approvals waiting / Rejected / Open Approval Center -> Approvals - PASS. Upcoming, Completed, Seat requests, Confirmed seats are info-only (disabled in Dashboard.tsx:39)
+- [x] Approvals: filters Waiting for me / My requests / All pending / Approved / Rejected / All (16) / refresh; request popup opens, closes with X and Escape - PASS
+- [x] Events: city, type, who-can-come selects; Day / Night / Any time; Active / Inactive / Waiting / Past - PASS
+- [x] Events > Add date: past day disabled, empty Area -> "Area likhiye", submit -> REQ sent; Withdraw works - PASS
+- [ ] Events > Add date double click - FAIL (BUG-4)
+- [ ] Withdraw leaves the draft event behind - FAIL (BUG-5)
+- [x] Reschedule, Location, host picker, New event popups open and close; Location empty Area -> "Area likhiye" - PASS
+- [ ] Reschedule with an empty date - FAIL (BUG-6)
+- [x] Manage list opens with status counts - PASS
+- [x] Payments: Transactions / Refund management / refresh; Refund popup shows original, refunded, refundable - PASS (closed, no refund sent)
+- [x] Hosts: Hosts / Applications, city filter, Add host popup, host Open popup - PASS
+- [ ] Door: empty Check in shows no message - FAIL (minor, BUG-7)
+- [x] Interest: sort (5 options), when filter, Next / Prev - PASS
+- [x] Brands: status and type filters, chips, refresh - PASS
+- [x] Team: Request add with empty email -> "Enter their login email." - PASS
+- [x] Activity: 8 filters, entry opens inline - PASS
+- [x] Phone 375px: no sideways scroll on Events; desktop 1280px dashboard - PASS (screenshots in the session)
+- [ ] NOT TESTED (real data or the friend's account): Approve / Reject (no requests for me), Seat request Approve / Waitlist / Decline (only a real request by melodymodi), host Request edit / Deactivate / Remove, Edit draft "tett" (akash), Withdraw REQ-1113 (owner's real request), sending Reschedule / Location / host change / New event, Refund send, Door camera scanner, Inactive switch (not found as a switch in Manage list)
+- Clean-up: REQ-1117 and REQ-1118 withdrawn; their 2 drafts (custom_plans 623, 624) and 2 notifications to the friend (687, 688) deleted.
+
+Found (not fixed, owner decides):
+- **BUG-4**: Double click on "Add & send for approval" creates two requests (REQ-1117 and REQ-1118 for one date).
+- **BUG-5**: Withdrawing an "add date" request leaves its draft event in Manage list (Draft count goes up).
+- **BUG-6**: Reschedule with the date cleared: "Send for approval" does nothing and the console shows "RangeError: Invalid time value" (EventLibrary.tsx ~198). No message for the admin.
+- **BUG-7**: Door tab "Check in" with an empty pass number shows no message.
+- UI rule: Approvals list shows a long dash "–" in the decided column for pending requests.
+- Data: REQ-1113 (melodymodi host) is still pending although REQ-1114 for the same host was approved.
+- Phone: opening the admin by a link to a later tab (e.g. ?tab=events) leaves that tab off-screen in the sideways tab row.
+
 ## Findings (fixed in the repo)
 
 BUG-1 and BUG-2 are fixed by migrations 20261128040000 and 20261128050000 (applied to live on 2026-11-28). BUG-3 is fixed in EventPage.tsx. Their tests above now pass. Original reports:
