@@ -50,7 +50,7 @@ Test accounts and keys are in /.secrets. Never print, commit or paste them anywh
 - Everything must be responsive and work in iPhone Safari, Android Chrome and desktop.
 
 # DATA RULES
-- Prefix all test data with QA_ and clean it up after testing.
+- Do not create QA_ or test data. Use the live events and remove anything a test creates (seat requests, ratings) right after.
 - Never delete or change real user data.
 
 # APPROVAL RULE (mandatory)
@@ -71,14 +71,14 @@ Test every feature the way a real person would use it, as the real chain of role
 Chains that must be tested every time they are touched, by actually performing each step:
 1. Host proposes an event with every field filled: title, categories, dates and times, scheduling or repeat dates, address, Google Maps link, seats, price, house rules. Also test with the optional fields empty (for example no Maps link).
 2. Switch to an admin account and check that the request really ARRIVED in the admin desk with all the data the host entered (dates, Maps link, location, host). Open the Maps link and check it works.
-3. Do the second admin approval (QA_admin2) and check that the event goes live on Explore, the event page, the host desk, the dashboard counts and the Events library, all with the same dates and details.
+3. Do the admin approval (one admin for a host proposal; admin-made changes need the friend's approval, never act as him) and check that the event goes live on Explore, the event page, the host desk, the dashboard counts and the Events library, all with the same dates and details.
 4. Assign a host: open the picker, assign, then check that the host sees the event, the event page shows the host, and the dashboard counts match.
-5. As QA_user: request a seat, check the host and admin see the request, approve it, check the user's notification and the seat count everywhere.
+5. As the user account: request a seat, check the host and admin see the request, approve it, check the user's notification and the seat count everywhere.
 6. Add a date, edit a date, change the schedule, cancel, delete and set inactive, and check that every screen updates and nothing is left inconsistent.
 7. After every step, check the browser console and that the data is identical on every role's screen.
 Each step needs a screenshot or database proof. If any link in the chain fails, report it as a bug, even if a smaller test passes.
 
-NOTIFICATIONS: These chains notify other main admins. akash.apply4@gmail.com is a friend's account. Never act as him. Only run the chains that notify him after I say "akash is informed". Until then, list them as NOT TESTED. Use only QA_ titles, and clean up all QA_ data after each run.
+NOTIFICATIONS: These chains notify other main admins. akash.apply4@gmail.com is a friend's account. Never act as him. Only run the chains that notify him after I say "akash is informed". Until then, list them as NOT TESTED. Clean up anything a test creates right after.
 
 REPORT: At the end of every task give a table: Chain step | Role | Result | Evidence, and list every step that was NOT tested and why. Never write "all working" if any step is not tested.
 
