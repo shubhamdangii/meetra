@@ -14,6 +14,14 @@ const WA_KEY = "mt-wa-login";
 const loadWa = (): WaReq | null => { try { return JSON.parse(sessionStorage.getItem(WA_KEY) || "null"); } catch { return null; } };
 const saveWa = (r: WaReq | null) => { try { r ? sessionStorage.setItem(WA_KEY, JSON.stringify(r)) : sessionStorage.removeItem(WA_KEY); } catch {} };
 
+// Direct Google login (live domain only): Google sends an ID token straight back to minglos.in/login/,
+// so Google's screen names minglos.in, not the Supabase address. Supabase then checks the token.
+// Elsewhere (localhost, the old github.io address) the usual Supabase redirect is used.
+const G_KEY = "mt-google-direct";
+const directGoogle = () => typeof window !== "undefined" && !!CONFIG.googleClientId && window.location.origin === new URL(CONFIG.siteUrl).origin;
+const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+const sha256Hex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
+
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
 );
@@ -100,10 +108,40 @@ export default function LoginPage() {
     return () => { clearInterval(tick); if (polling.current) clearInterval(polling.current); };
   }, [wa, auth.client]);
 
+  // Back from direct Google login: #id_token=…&state=… (or #error=…). Check the state, then let Supabase verify the token.
+  const [googleBack, setGoogleBack] = useState(false);
+  // Back button from Google's page: the browser may restore this page as it was, with the button still "busy".
+  useEffect(() => { const f = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); }; window.addEventListener("pageshow", f); return () => window.removeEventListener("pageshow", f); }, []);
+  useEffect(() => {
+    if (!auth.client) return;
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    const token = h.get("id_token"); const err = h.get("error");
+    if (!token && !err) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);   // the token never stays in the address bar
+    let saved: { nonce?: string; state?: string } = {};
+    try { saved = JSON.parse(sessionStorage.getItem(G_KEY) || "{}"); sessionStorage.removeItem(G_KEY); } catch {}
+    if (err) { if (!/access_denied/i.test(err)) setMsg("Google login didn't finish. Please try again."); return; }
+    if (!saved.nonce || saved.state !== h.get("state")) { setMsg("Google login didn't finish in this browser. Please try again."); return; }
+    setGoogleBack(true);
+    auth.client.auth.signInWithIdToken({ provider: "google", token: token!, nonce: saved.nonce }).then(({ error }) => {
+      if (error) { setGoogleBack(false); setMsg("Google login didn't finish: " + error.message); }   // on success AuthProvider sees the session and the effect above moves on
+    });
+  }, [auth.client]);
+
   async function google() {
     if (!auth.client) return;
     try { sessionStorage.removeItem("mt-login-retry"); } catch {}
     setBusy(true);
+    if (directGoogle()) {
+      const nonce = randomHex(); const state = randomHex();
+      try { sessionStorage.setItem(G_KEY, JSON.stringify({ nonce, state })); } catch {}
+      const q = new URLSearchParams({
+        client_id: CONFIG.googleClientId, redirect_uri: absUrl("/login/"), response_type: "id_token",
+        scope: "openid email profile", nonce: await sha256Hex(nonce), state, prompt: "select_account",
+      });
+      window.location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
+      return;
+    }
     const { error } = await auth.client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/"), queryParams: { prompt: "select_account" } } });
     if (error) { setBusy(false); setMsg("Google login didn't start: " + error.message); }
   }
@@ -123,7 +161,7 @@ export default function LoginPage() {
       <div className="auth-wrap">
         <motion.div className="auth-card" initial={{ opacity: 0, y: 24, rotate: -1 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
-          {retrying && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
+          {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
           {auth.enabled && auth.ready && !auth.session && !retrying && (errText || cameBack) && (
             <div className="setup-note"><b>Login didn&apos;t finish.</b> {errText ? errText.replace(/\+/g, " ") : "Google sent you back, but this browser blocked the last step."}<br />
               Try again. If it keeps happening: turn off ad/tracker blocking for this site (in Brave: the lion icon → Shields off), or use Chrome or an incognito window.</div>

@@ -197,3 +197,30 @@ test("install app files work wherever the site lives (/meetra/ or the domain roo
   expect(scope).toBe(baseURL!.replace(/\/?$/, "/"));
   expect(errs, errs.join("\n")).toEqual([]);
 });
+
+test("Google login: on minglos.in Google is asked directly (its screen names minglos.in); elsewhere via Supabase", async ({ page, baseURL }) => {
+  const live = new URL(baseURL!).origin === "https://minglos.in";
+  let target = "";
+  await page.route(/accounts\.google\.com|supabase\.co\/auth\/v1\/authorize/, (r) => { target = r.request().url(); return r.abort(); });
+  await page.goto("login/"); await settle(page);
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect.poll(() => target, { timeout: 10_000 }).not.toBe("");
+  const u = new URL(target);
+  if (live) {
+    expect(u.host).toBe("accounts.google.com");
+    expect(u.searchParams.get("redirect_uri")).toBe("https://minglos.in/login/");
+    expect(u.searchParams.get("response_type")).toBe("id_token");
+    expect(u.searchParams.get("nonce")).toMatch(/^[0-9a-f]{64}$/);
+  } else {
+    expect(u.pathname).toContain("/auth/v1/authorize");
+  }
+});
+
+test("Google login sad paths: a token with the wrong state is refused, 'cancel' shows no error, the token leaves the address bar", async ({ page }) => {
+  await page.goto("login/"); await settle(page);
+  await page.goto("login/#id_token=fake.token.value&state=wrong"); await page.reload(); await settle(page);
+  await expect(page.getByRole("status")).toContainText("didn't finish");
+  expect(page.url()).not.toContain("id_token");
+  await page.goto("login/#error=access_denied"); await page.reload(); await settle(page);
+  await expect(page.getByRole("status")).toHaveText("");
+});

@@ -5,7 +5,7 @@
 export const CONFIG: {
   brand: string; tagline: string; whatsapp: string; email: string; instagram: string; whatsappCommunity: string;
   defaultCity: string; cities: Record<string, { name: string; tag: string; live: boolean }>;
-  showSampleNotice: boolean; samplePlans: boolean; siteUrl: string; supabaseUrl: string; supabaseAnonKey: string; loginWithGoogle: boolean; loginWithWhatsApp: boolean; mobileVerification: boolean; vapidPublicKey: string;
+  showSampleNotice: boolean; samplePlans: boolean; siteUrl: string; supabaseUrl: string; supabaseAnonKey: string; loginWithGoogle: boolean; googleClientId: string; loginWithWhatsApp: boolean; mobileVerification: boolean; vapidPublicKey: string;
 } = {
   brand: "minglos",                 // shown as "minglos." everywhere
   tagline: "Hosted meetups for people coming solo.",
@@ -41,6 +41,9 @@ export const CONFIG: {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "https://eqzwolwhecotwiphmjrd.supabase.co",          // e.g. "https://abcdefgh.supabase.co"
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxendvbHdoZWNvdHdpcGhtanJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUyMzcwMDQsImV4cCI6MjExMDgxMzAwNH0.vLSh3R25fNUzIN9UJ_VMlrd1KU_PWATJyQzy03HO-5w",      // e.g. "eyJhbGciOi…" or "sb_publishable_…"
   loginWithGoogle: true,
+  // Google OAuth "Client ID" (public, safe to share; the client SECRET never goes here). On the live domain the
+  // Google button talks to Google directly, so Google's screen says "minglos.in" instead of the Supabase address.
+  googleClientId: "992008775171-ldqvv337belj45mo7b56bjkk521vg4sf.apps.googleusercontent.com",
   vapidPublicKey: "BD0VsBuhWW5t20gjGrNrx9CPhYd1as12jZESKk93XrUdIWD_uWhnyMU90-i79-6F8T9NBgOS4EqKefNG7KS2Cl8", // public half of the admin push key (safe to share; the private half is a Supabase secret)
   mobileVerification: false, // mobile number + WhatsApp verification on profiles (field, verify button, badge, score). Off for now; set true to bring it all back.
   loginWithWhatsApp: false, // true once the Meta WhatsApp number is connected (see SETUP-LOGIN.md)
