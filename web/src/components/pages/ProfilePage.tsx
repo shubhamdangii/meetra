@@ -276,10 +276,10 @@ export default function ProfilePage() {
           <span>I agree to the <Link href="/safety/">house rules</Link>: be kind, be on time, no pushy dating or selling, respect privacy.</span>
         </label>
 
-        <div className="save-bar">
+        {(dirty || saving || !loaded) && <div className="save-bar">
           <div><b>Score {score}/100</b><br /><small>{dirty ? <span style={{ color: "#B3134B", fontWeight: 700 }}>● Unsaved changes</span> : "All saved ✓"}</small></div>
           <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
-        </div>
+        </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
 
