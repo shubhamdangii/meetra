@@ -1,0 +1,2 @@
+-- Undo for 20261129030000_no_rating_own_event.sql: re-run the submit_review definition from
+-- supabase/migrations/20261126030000_crowd_stats_review_tags.sql (same function without the "hosted or created" check).
