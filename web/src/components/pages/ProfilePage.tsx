@@ -182,87 +182,64 @@ export default function ProfilePage() {
       <input id={id} value={f[id] as string} onChange={(e) => set(id, e.target.value as never)} {...props} /></div>
   );
 
+  const doneN = parts.filter((x) => x[2]).length;
+  const cityName = f.city ? CONFIG.cities[f.city]?.name : "";
   return (
-    <div className="wrap profile-wrap">
-      <section className="page-hero" style={{ paddingBottom: 0 }}>
-        <span className="eyebrow">Your profile</span>
-        <h1 style={{ fontSize: "clamp(40px,6vw,68px)" }}>Let hosts <span className="serif">know you.</span></h1>
-        <p>The more you share, the higher your <b>priority score</b>. When a plan is popular, seats and waiting-list places go to the most complete profiles first.</p>
-        {!auth.enabled && <div className="setup-note" style={{ marginTop: 16 }}><b>Preview only.</b> Login isn&apos;t switched on, so this form can&apos;t be saved.</div>}
-        <div className="ps">
-          <div className="ps-head">
-            <div className="ps-num"><motion.b key={score} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{score}</motion.b><span>/100</span></div>
-            <div className="ps-meta"><b>Priority score</b><small>{score >= 100 ? "Top priority. Everything's done ✓" : score >= 70 ? "High priority. You're near the front." : `${70 - score} more points to reach high priority`}</small></div>
-          </div>
-          <div className="ps-bar" role="progressbar" aria-label="Priority score" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100}>
-            <motion.i animate={{ width: `${score}%` }} transition={{ type: "spring", stiffness: 110, damping: 20 }} /><span className="ps-mark" title="High priority from 70" />
-          </div>
-          <div className="ps-verify">
-            {([["WhatsApp", !!me?.phone_verified, "#phone"], ["Email", !!me?.email_verified, "#email"]] as const).filter(([l]) => CONFIG.mobileVerification || l !== "WhatsApp").map(([l, ok, href]) => (
-              <a key={l} href={href} className={`ps-v ${ok ? "ok" : ""}`}><i aria-hidden="true">{ok ? "✓" : "!"}</i><span>{l}</span><b>{ok ? "Verified" : "Not verified"}</b></a>
-            ))}
-          </div>
-          <p className="ps-sum">Done: <b>{parts.filter((p) => p[2]).length}</b> of {parts.length} · Left: <b>{parts.filter((p) => !p[2]).reduce((n, p) => n + p[1], 0)}</b> points to get</p>
-          <ul className="ps-checks" aria-label="Ways to raise your score">
-            {[...todo, ...parts.filter((p) => p[2])].map(([l, w, ok]) => (
-              <motion.li layout key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span>{l[0].toUpperCase() + l.slice(1)}</span><b>+{w}</b></motion.li>
-            ))}
-          </ul>
+    <div className="wrap profile-wrap pf">
+      {/* top: photo, name, score. Tap the photo to change it */}
+      <section className="pf-top">
+        <label className="pf-av" htmlFor="photo" title="Change photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {avatar ? <img src={avatar} alt="Your photo" /> : <span aria-hidden="true">🙂</span>}
+          <i aria-hidden="true">📷</i>
+        </label>
+        <input id="photo" type="file" accept="image/*" hidden onChange={(e) => { const fl = e.target.files?.[0]; if (fl) setCropFile(fl); e.target.value = ""; }} />
+        <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); upload(fl); }} />
+        <div className="pf-who">
+          <span className="eyebrow">Your profile</span>
+          <h1>{f.displayName.trim() || "Hi there"}</h1>
+          <small>{[cityName, f.occupation.trim()].filter(Boolean).join(" · ") || "Add your city and what you do"}</small>
+        </div>
+        <div className="pf-ring ps-num" style={{ ["--p" as string]: score } as React.CSSProperties} aria-label={`Priority score ${score} of 100`}>
+          <motion.b key={score} initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{score}</motion.b><small>/100</small>
         </div>
       </section>
+      {photoMsg && <p className="form-msg ok">{photoMsg}</p>}
+      {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
 
+      <details className="pf-score">
+        <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${parts.filter((x) => !x[2]).reduce((n, x) => n + x[1], 0)} points left · see what`}</span></summary>
+        <p className="muted">Fuller profiles get seats first when a plan is popular.</p>
+        <ul className="ps-checks" aria-label="Ways to raise your score">
+          {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
+            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span>{l[0].toUpperCase() + l.slice(1)}</span><b>+{w}</b></li>
+          ))}
+        </ul>
+      </details>
 
       <form onSubmit={save} noValidate>
-        <Reveal className="pcard">
-          <h2>Your photo</h2><p className="muted">A clear photo of your face. Shown to other guests and hosts.</p>
-          <div className="photo-row">
-            <motion.div className="photo-prev" key={avatar || "none"} initial={{ scale: 0.8, rotate: -6 }} animate={{ scale: 1, rotate: 0 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {avatar ? <img src={avatar} alt="Your photo" /> : "🙂"}
-            </motion.div>
-            <div>
-              <label id="photo-btn" className="btn btn-white btn-sm" htmlFor="photo" style={{ cursor: "pointer" }}>Upload photo</label>
-              <input id="photo" type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} />
-              <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); upload(f); }} />
-              <p className="hint" style={{ marginTop: 8 }}>Pick a photo, then choose the part that goes in the circle.</p>
-              <p className="form-msg ok">{photoMsg}</p>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal className="pcard" id="phone-card">
-          <h2>📱 Phone number</h2><p className="muted">Optional. Only your host and the {CONFIG.brand} team see it, so they can reach you on the day.</p>
-          <div className="pgrid">
-            <div className="full verify-row">
-              <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : null}</label>
-                <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp}>Verify</button>}
-            </div>
-          </div>
-        </Reveal>
-        <Reveal className="pcard">
-          <h2>About you</h2><p className="muted">👀 Public: other guests see this.</p>
+        <div className="pcard">
+          <h2>About you</h2><p className="muted">👀 Other guests see this.</p>
           <div className="pgrid">
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
                 <option value="">Choose…</option>{Object.entries(CONFIG.cities).filter(([, c]) => c.live).map(([k, c]) => <option key={k} value={k}>{c.name}</option>)}
               </select></div>
-            {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Product designer, CA student, Café owner" }, true)}
-            <div className="field full"><label htmlFor="bio">A few lines about you <span className="hint">{f.bio.trim().length}/500</span></label>
-              <textarea id="bio" maxLength={500} placeholder="What you're into, what you'd love to talk about, why you're joining…" value={f.bio} onChange={(e) => set("bio", e.target.value)} /></div>
+            {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
+            <div className="field full"><label htmlFor="bio">About you <span className="hint">{f.bio.trim().length}/500 · 80+ gets full points</span></label>
+              <textarea id="bio" rows={3} maxLength={500} placeholder="What you are into, what you would love to talk about…" value={f.bio} onChange={(e) => set("bio", e.target.value)} /></div>
           </div>
-        </Reveal>
+        </div>
 
-        <Reveal className="pcard">
-          <h2>Private details</h2><p className="muted">🔒 Only you, the hosts of plans you request, and the {CONFIG.brand} team can see these.</p>
+        <div className="pcard" id="phone-card">
+          <h2>Contact</h2><p className="muted">🔒 Only your host and the {CONFIG.brand} team see this.</p>
           <div className="pgrid">
-            {field("fullName", "Full name (as on your ID)", { maxLength: 100, autoComplete: "name" }, true)}
-            <div className="field"><label htmlFor="dob">Date of birth <span className="hint">18+ only</span></label><input id="dob" type="date" max={maxDob} value={f.dob} onChange={(e) => set("dob", e.target.value)} /></div>
-            <div className="field"><label htmlFor="gender">Gender</label>
-              <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
-                <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
-              </select></div>
+            <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
+              <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
+            <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
+              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
@@ -272,49 +249,50 @@ export default function ProfilePage() {
                 </motion.div>
               )}
             </AnimatePresence>
-            <div className="field full"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
-              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
-            <p className="form-msg ok full">{verifyMsg}</p>
+            {verifyMsg && <p className="form-msg ok full">{verifyMsg}</p>}
           </div>
-        </Reveal>
+        </div>
 
-        <Reveal className="pcard">
-          <h2>Social profile</h2><p className="muted">Helps hosts see you&apos;re a real person. 🔒 Private.</p>
+        <details className="pcard pf-more">
+          <summary><h2>More details</h2><span className="muted">🔒 Private · optional</span></summary>
           <div className="pgrid">
-            {field("instagram", "Instagram (optional)", { placeholder: "@yourhandle" })}
-            {field("linkedin", "LinkedIn (optional)", { placeholder: "linkedin.com/in/yourname" })}
+            {field("fullName", "Full name (as on your ID)", { maxLength: 100, autoComplete: "name" }, true)}
+            <div className="field"><label htmlFor="dob">Date of birth <span className="hint">18+ only</span></label><input id="dob" type="date" max={maxDob} value={f.dob} onChange={(e) => set("dob", e.target.value)} /></div>
+            <div className="field"><label htmlFor="gender">Gender</label>
+              <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
+                <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
+              </select></div>
+            {field("instagram", "Instagram", { placeholder: "@yourhandle" })}
+            {field("linkedin", "LinkedIn", { placeholder: "linkedin.com/in/yourname" })}
             <div className="field full"><label htmlFor="heard">How did you hear about us?</label>
               <select id="heard" value={f.heard} onChange={(e) => set("heard", e.target.value)}>
                 <option value="">Choose…</option>{["Instagram", "A friend", "WhatsApp group", "Google", "At a café or venue", "Other"].map((o) => <option key={o}>{o}</option>)}
               </select></div>
           </div>
-        </Reveal>
+        </details>
 
-        <Reveal className="pcard">
-          <h2>House rules</h2><p className="muted">Tick each one to agree. <Link href="/safety/" style={{ textDecoration: "underline" }}>Read the full rules</Link></p>
-          <div className="hr-list" role="group" aria-label="House rules">
-            {HOUSE_RULES.map((rule, i) => (
-              <label key={i} className={`hr-item ${ticks[i] ? "on" : ""}`}>
-                <input type="checkbox" checked={ticks[i]} onChange={(e) => tick(i, e.target.checked)} />
-                <span className="hr-box" aria-hidden="true"><svg viewBox="0 0 24 24"><motion.path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={false} animate={{ pathLength: ticks[i] ? 1 : 0 }} transition={{ duration: 0.25 }} /></svg></span>
-                <span className="hr-txt">{rule}</span>
-              </label>
-            ))}
-          </div>
-          <p className={`hr-sum ${f.rules ? "ok" : ""}`}>{f.rules ? "✓ You've agreed to the house rules (+10)" : `${ticks.filter(Boolean).length} of ${HOUSE_RULES.length} ticked`}</p>
-        </Reveal>
+        <label className={`pf-rules ${f.rules ? "on" : ""}`}>
+          <input type="checkbox" checked={f.rules} onChange={(e) => { set("rules", e.target.checked); setTicks(HOUSE_RULES.map(() => e.target.checked)); }} />
+          <span>I agree to the <Link href="/safety/">house rules</Link>: be kind, be on time, no pushy dating or selling, respect privacy.</span>
+        </label>
 
         <div className="save-bar">
-          <div><b>Priority score: {score}/100</b><br /><small>{dirty ? <span style={{ color: "#B3134B", fontWeight: 700 }}>● Unsaved changes</span> : score === 100 ? "Top priority. All saved ✓" : "Save to update your priority. Nothing here is required."}</small></div>
+          <div><b>Score {score}/100</b><br /><small>{dirty ? <span style={{ color: "#B3134B", fontWeight: 700 }}>● Unsaved changes</span> : "All saved ✓"}</small></div>
           <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
         </div>
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
-      {auth.session && loaded && <Reveal><Quests q={quest} /></Reveal>}
-      {auth.session && loaded && <Reveal><XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={f.bio.trim().length} phoneVerified={!!me?.phone_verified}
-        words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} /></Reveal>}
-      {auth.session && loaded && <Reveal><div id="invite"><InviteCard inv={invites} /></div></Reveal>}
-      {auth.enabled && <div style={{ marginTop: 30, textAlign: "center" }}><button className="linkish" type="button" onClick={auth.logout}>Log out</button></div>}
+
+      {auth.session && loaded && <Quests q={quest} />}
+      {auth.session && loaded && (
+        <details className="pf-extra">
+          <summary><b>Badges and invites</b><span className="muted">XP, levels, bring your friends</span></summary>
+          <XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={f.bio.trim().length} phoneVerified={!!me?.phone_verified}
+            words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} />
+          <div id="invite"><InviteCard inv={invites} /></div>
+        </details>
+      )}
+      {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" onClick={auth.logout}>Log out</button></div>}
     </div>
   );
 }
