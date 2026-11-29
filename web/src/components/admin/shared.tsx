@@ -2,7 +2,7 @@
 // Small building blocks shared by the admin desk.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
@@ -34,14 +34,18 @@ export function useRpc<T>(fn: string, args?: Record<string, unknown>, enabled = 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const key = JSON.stringify(args ?? {});
+  const seq = useRef(0);
+  const who = auth.me?.id ?? null;   // another account logged in = load again
   const load = useCallback(async () => {
     if (!auth.client || !enabled) return;
+    const mine = ++seq.current;      // only the newest answer counts: an older, slower one must not overwrite it
     setLoading(true);
     const { data: d, error: e } = await auth.client.rpc(fn, JSON.parse(key));
+    if (mine !== seq.current) return;
     setLoading(false);
     if (e) { setError(e.message); return; }
     setError(null); setData(d as T);
-  }, [auth.client, fn, key, enabled]);
+  }, [auth.client, fn, key, enabled, who]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   return { data, error, loading, reload: load };
 }

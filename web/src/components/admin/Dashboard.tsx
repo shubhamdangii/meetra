@@ -1,7 +1,7 @@
 "use client";
 // Admin dashboard: summary cards + simple SVG charts (no chart library). Values are always written as text too.
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CountUp } from "../fx";
 import { Chip, Empty, Stars, cityName, fmtDT, useRpc } from "./shared";
 
@@ -19,6 +19,12 @@ const C = { violet: "#6C4CF5", teal: "#1BB78A", orange: "#FF7A3D", blue: "#2E8BF
 
 export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void }) {
   const d = useRpc<Dash>("admin_dashboard");
+  // always fresh numbers: reload when the admin comes back to this tab or window (approvals change them)
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") d.reload(); };
+    window.addEventListener("focus", again); document.addEventListener("visibilitychange", again);
+    return () => { window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
+  }, [d.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   if (d.error) return <p className="form-msg err">{d.error}</p>;
   if (!d.data) return <div className="skeleton" style={{ minHeight: 300 }} />;
   const x = d.data;

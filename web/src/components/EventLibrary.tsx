@@ -348,7 +348,9 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       {/* "＋ New event": pick from the library (only date/time/place to fill) or create from scratch (all fields) */}
       <Modal open={chooser} onClose={() => setChooser(false)} title="New event">
         <div className="lib-choose">
-          <button type="button" onClick={() => { setChooser(false); setTab("active"); document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth" }); toast("Pick a card below and tap ＋ Add date"); }}>
+          <button type="button" onClick={() => { setChooser(false); setTab("active"); toast("Pick a card below and tap ＋ Add date");
+            // the window unlocks scrolling only after the chooser has closed, so scroll a moment later (a scroll while locked does nothing on phones)
+            setTimeout(() => document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }}>
             <span aria-hidden="true">📚</span><b>Pick an event</b><small>Copy an existing event. You only set the date, time and place.</small></button>
           <button type="button" onClick={() => { setChooser(false); onCreateNew?.(); }}>
             <span aria-hidden="true">✍️</span><b>Create from scratch</b><small>A brand-new event with every field.</small></button>
