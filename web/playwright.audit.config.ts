@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Human audit of the LIVE site with QA_ accounts only: headed, slow motion, video for every step.
 // Run: npx playwright test -c playwright.audit.config.ts   (seed QA data first; clean it up after)
-const baseURL = (process.env.AUDIT_BASE_URL ?? "https://shubhamdangii.github.io/meetra/").replace(/\/?$/, "/");
+const baseURL = (process.env.AUDIT_BASE_URL ?? "https://minglos.in/").replace(/\/?$/, "/");
 
 export default defineConfig({
   testDir: "tests/audit",

@@ -8,8 +8,8 @@ import { admin, safeEqual } from "../_shared/common.ts";
 const PUB = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const PRIV = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const HOOK = Deno.env.get("PUSH_HOOK_SECRET") ?? "";
-const SITE = "https://shubhamdangii.github.io/meetra";
-webpush.setVapidDetails("https://shubhamdangii.github.io/meetra/", PUB, PRIV);
+const SITE = "https://minglos.in";
+webpush.setVapidDetails("https://minglos.in/", PUB, PRIV);
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Use POST", { status: 405 });
@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
   const { data: n } = await admin.from("admin_notifications").select("id,user_id,title,body,link").eq("id", id).maybeSingle();
   if (!n) return new Response("Not found", { status: 404 });
   const { data: subs } = await admin.from("admin_push_subs").select("endpoint,p256dh,auth").eq("user_id", n.user_id);
-  const payload = JSON.stringify({ title: n.title, body: n.body, url: SITE + (n.link ?? "/admin/"), tag: "adm-" + n.id });
+  const payload = JSON.stringify({ title: n.title, body: n.body, url: SITE + (n.link ?? "/admin/").replace(/^\/meetra(?=\/)/, ""), tag: "adm-" + n.id });
   let sent = 0;
   for (const s of subs ?? []) {
     try {

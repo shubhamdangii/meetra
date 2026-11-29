@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // BASE_URL examples:
 //   http://localhost:3000/meetra/                 (local)
-//   https://shubhamdangii.github.io/meetra/       (deployed, default)
-const baseURL = (process.env.BASE_URL ?? "https://shubhamdangii.github.io/meetra/").replace(/\/?$/, "/");
+//   https://minglos.in/                            (deployed, default)
+const baseURL = (process.env.BASE_URL ?? "https://minglos.in/").replace(/\/?$/, "/");
 
 export default defineConfig({
   testDir: "tests/smoke",

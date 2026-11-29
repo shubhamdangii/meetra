@@ -28,7 +28,7 @@ export const CONFIG: {
   // in Admin → Launch plans are shown, i.e. only plans that will really happen.
   samplePlans: false,   // real events only now (no made-up dates or seat counts); the examples still show in "Pick an event"
 
-  siteUrl: "https://shubhamdangii.github.io/meetra",   // used for the sitemap and search engines
+  siteUrl: "https://minglos.in",   // used for the sitemap and search engines
 
   /* ---------- LOGIN (Supabase) ----------
      From Supabase → Project Settings → API.

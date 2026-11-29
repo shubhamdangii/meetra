@@ -42,6 +42,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Build static site
         run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/out

@@ -183,3 +183,17 @@ test("footer Instagram link opens the minglos.in page in a new tab", async ({ pa
   await page.screenshot({ path: `test-results/footer-instagram-${info.project.name}.png` });
   expect(errs, errs.join("\n")).toEqual([]);
 });
+
+test("install app files work wherever the site lives (/meetra/ or the domain root): manifest icons load, service worker registers", async ({ page, request, baseURL }) => {
+  const errs = errors(page);
+  await page.goto(""); await settle(page);
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const manifestUrl = new URL(href!, baseURL!).href;
+  const m = await (await request.get(manifestUrl)).json();
+  expect(new URL(m.start_url, manifestUrl).pathname).toBe(new URL(baseURL!).pathname);
+  for (const icon of m.icons) expect((await request.get(new URL(icon.src, manifestUrl).href)).status(), icon.src).toBe(200);
+  const base = new URL(baseURL!).pathname.replace(/\/?$/, "/");
+  const scope = await page.evaluate(async (b) => (await navigator.serviceWorker.register(b + "sw.js", { scope: b })).scope, base);
+  expect(scope).toBe(baseURL!.replace(/\/?$/, "/"));
+  expect(errs, errs.join("\n")).toEqual([]);
+});

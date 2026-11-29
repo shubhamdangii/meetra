@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 60_000,
   retries: 1,
   reporter: [["list"]],
-  use: { channel, baseURL: process.env.BASE_URL ?? "https://shubhamdangii.github.io/meetra/", trace: "retain-on-failure" },
+  use: { channel, baseURL: process.env.BASE_URL ?? "https://minglos.in/", trace: "retain-on-failure" },
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] } },
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },

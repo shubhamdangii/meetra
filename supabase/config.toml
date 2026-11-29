@@ -108,9 +108,11 @@ file_size_limit = "50MiB"
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "https://shubhamdangii.github.io/meetra/"
+site_url = "https://minglos.in/"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = [
+  "https://minglos.in/login/",
+  "https://minglos.in/profile/",
   "https://shubhamdangii.github.io/meetra/login/",
   "https://shubhamdangii.github.io/meetra/profile/",
   "http://localhost:3000/meetra/login/",

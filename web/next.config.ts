@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-// The site is served from https://shubhamdangii.github.io/meetra/ (GitHub Pages).
-// Set NEXT_PUBLIC_BASE_PATH="" when it moves to its own domain.
+// Live: https://minglos.in/ (GitHub Pages, custom domain), built with NEXT_PUBLIC_BASE_PATH="" in deploy.yml.
+// Locally the site stays at /meetra/ so the dev server and the test servers keep working.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/meetra";
 
 const nextConfig: NextConfig = {
