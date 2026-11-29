@@ -19,6 +19,17 @@ Done
 - Phone number field on every profile (plain, optional, no verification): CODE DONE, committed locally, NOT pushed,
   test 09 updated but NOT run yet. Run it, then push.
 
+- 29 Nov: phone field live and checked. All 22 example plans are on. Host added Run Club (free, 6:30 am) for 30 Nov-6 Dec,
+  admin approved: 14 live events, 2 per day. Admin dashboard shows 14 after a reload.
+- Found, not fixed yet: (1) phone size: on the host page the last card's "Add date" sits under the bottom bar and the
+  page cannot scroll it free; (2) phone: "Pick an event" closes the chooser but does not scroll to the library;
+  (3) admin dashboard once showed 3, then 0 active events before a full reload showed 14 (stale data, re-check);
+  (4) on the host page the library is below all live events, a long scroll on phone.
+- User chain done 29 Nov (live, real accounts): user requested a seat on free Run Club 1 Dec -> "Request sent", user got
+  "Seat request received" (unread, badge 1); admin Seat requests showed it (1 pending). Request and its notification were
+  removed afterwards (0 seat requests left). Not seen: no notification to the admin or the host about a new seat request
+  (by design today; decide if the host should be told). Host view of pending requests not checked.
+
 Owner's questions to answer first (think like a user):
 - Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
   has 20 rows). Admin turns them on in Events > Inactive tab (switch). Then the host can pick them. Goal: 2-3 events per day.
