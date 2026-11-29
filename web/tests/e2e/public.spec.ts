@@ -37,8 +37,9 @@ test("point 7 · 'Real people, real nights' is a simple strip you swipe right to
     const strip = Array.from(sec.querySelectorAll<HTMLElement>("*")).find((el) => el.scrollWidth > el.clientWidth + 20 && /auto|scroll/.test(getComputedStyle(el).overflowX))!;
     const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
     window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 100, behavior: "instant" as ScrollBehavior }); await frame();
+    await new Promise((res) => setTimeout(res, 800));   // let the strip settle on its first photo (scroll snap)
     const before = strip.scrollLeft;
-    window.scrollBy({ top: 400, behavior: "instant" as ScrollBehavior }); await frame(); await frame();
+    window.scrollBy({ top: 400, behavior: "instant" as ScrollBehavior }); await frame(); await new Promise((res) => setTimeout(res, 800));
     const afterPageScroll = strip.scrollLeft;
     strip.scrollTo({ left: 300, behavior: "instant" as ScrollBehavior }); await frame();
     return { pinned: !!sec.querySelector(".pin"), before, afterPageScroll, swiped: strip.scrollLeft, vw: innerWidth, docW: document.documentElement.scrollWidth };

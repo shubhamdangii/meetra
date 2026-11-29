@@ -30,6 +30,12 @@ Done
   removed afterwards (0 seat requests left). Not seen: no notification to the admin or the host about a new seat request
   (by design today; decide if the host should be told). Host view of pending requests not checked.
 
+- 29 Nov (c8c9a01): brand is now "minglos" (site address stays /meetra/), contact email support.minglos@gmail.com,
+  home gallery is a plain swipe strip (test point 7 passes on live, phone + desktop), profile: phone number card near the
+  top, form first, quests/badges/invites after it. Migration 20261129010000: members who requested, are waitlisted or
+  confirmed get "New date or time" when an event is rescheduled (checked in a rolled-back transaction).
+- Still says "meetra" inside a few database messages (e.g. "Only the meetra team can ..."): needs a migration to rename.
+
 Owner's questions to answer first (think like a user):
 - Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
   has 20 rows). Admin turns them on in Events > Inactive tab (switch). Then the host can pick them. Goal: 2-3 events per day.
