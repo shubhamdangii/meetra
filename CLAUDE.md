@@ -85,14 +85,16 @@ REPORT: At the end of every task give a table: Chain step | Role | Result | Evid
 # ACCOUNTS (no passwords or keys here, ever)
 There is ONE Supabase project: live (https://shubhamdangii.github.io/meetra/, project eqzwolwhecotwiphmjrd). The separate meetra-test project was deleted on 2026-11-28. All testing happens on live with fake QA_ data, because there are no real users and no real domain yet. The old rule "never touch the original project" is replaced by: touch QA_ data only.
 
-## QA data and accounts (live)
-- QA accounts are created by the seed script (`npm --prefix web run qa:seed`) with email + password: QA_admin1, QA_admin2 (both main admins), QA_subadmin (Ahmedabad), QA_host, QA_user. Emails are `qa-<name>@example.invalid`. Random passwords are written to the git-ignored `.secrets/test-accounts.env` and are never printed.
-- The seed and reset (`qa:seed`, `qa:reset`, `qa:dry-run`) refuse any URL except the project in `web/src/lib/config.ts`, and delete only QA_ events, QA_ host profiles and `qa-*@example.invalid` accounts. `npm --prefix web run qa:dry-run` shows what would be created and deleted without writing.
-- Playwright runs against a local build pointed at live (`npm --prefix web run qa:build`). The env-variable defaults in config.ts are unchanged.
-- Never modify or delete a non-QA row, the owner accounts, "Board Games & Chai" or host profile 23.
-- Payments, refunds, WhatsApp, Google login and push are not touched and not tested on live.
-- NEVER run a flow that notifies a real person. Any change request (assign host, host adds an event or date, admin edits as a request, host application, partner enquiry) notifies EVERY other main admin, including real ones. Those flows are skipped and listed as NOT TESTED in TESTING.md. Never act as or approve through a friend's admin account.
-- Before launch run `npm --prefix web run clean-for-launch` (dry run first) and follow `docs/PRE-LAUNCH.md`.
+## Accounts and test data (live, from 2026-11-29)
+- The QA accounts and all QA_ data are gone. Do NOT create QA_ or "test" data any more.
+- Tests use three real accounts, logged in with "Continue with Google" in the browser pane (the owner signs in to Google himself if Google asks for a password or code; never type one):
+  - Admin: the owner's main admin account (main_admin_emails has exactly two admins: the owner and the friend "main admin 2").
+  - Host: the owner's host account (host_profiles #23).
+  - User: the owner's member account (no admin, no host).
+- Use the live events. Anything a test creates (seat requests, ratings, notifications) must be cancelled or removed right after.
+- Admin changes (add event, assign host) go to the OTHER main admin (the friend) for approval. Host proposals need one admin. The friend is informed, but never act as or approve through his account.
+- Payments, refunds, WhatsApp, push and the door scanner are not tested on live.
+- Before launch follow `docs/PRE-LAUNCH.md`.
 
 ## Live admins and hosts
 - Main admins are decided by email, not by a role column: an account is admin only if its CONFIRMED email is in public.main_admin_emails. The old "update users set role = 'admin'" in SETUP-LOGIN.md no longer grants admin.
@@ -105,7 +107,7 @@ There is ONE Supabase project: live (https://shubhamdangii.github.io/meetra/, pr
 - Real email addresses are NOT written in this file (the repo is public). The mapping from label to email is in the git-ignored local file accounts-map.md inside the local secrets folder. Read it there when you need an email.
 - Owned by Shubham: "main admin 1" (main admin), "my second admin (temporary, remove before launch)" (main admin), "my host account" (active host, host_profiles id 23).
 - "main admin 2 (friend, no access)" belongs to a friend. Claude has no access and must never use or act as that account. Anything that notifies or needs approval from that account must be skipped unless Shubham says OK.
-- TEMPORARY: "my second admin" was added to public.main_admin_emails on 2026-11-28 for testing. It MUST be removed before launch. Undo (replace REPLACE-WITH-EMAIL with the real address from the local accounts map):
+- DONE 2026-11-29: "my second admin" was removed from public.main_admin_emails and is now a plain member (the user test account). Undo (replace REPLACE-WITH-EMAIL with the real address from the local accounts map):
   ```sql
   delete from public.main_admin_emails where email = 'REPLACE-WITH-EMAIL';
   update public.users set role = 'member'

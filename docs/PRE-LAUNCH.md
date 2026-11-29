@@ -1,5 +1,7 @@
 # Pre-launch checklist (remove test data and test access)
 
+Status 2026-11-29: the QA accounts, all QA_ data, the temporary admin and all old events/requests were already removed (backup in `.backups/2026-11-29-cleanup/`, notes in `docs/ROLLBACK-2026-11-29-cleanup.md`). Testing now uses the three real accounts and live events; anything a test creates is removed right after.
+
 Meetra has one Supabase project, so test data lives next to real data until launch. Do all of this before telling anyone the site is open.
 
 ## 1. Remove QA data and the temporary admin
