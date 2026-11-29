@@ -18,6 +18,7 @@ import { AdminActivity, AdminTeamDesk } from "../admin/TeamActivity";
 import { SeatRequests } from "../admin/SeatRequests";
 import { AdminInterest } from "../admin/Interest";
 import { AdminBrands } from "../admin/Brands";
+import { AdminPayments } from "../admin/Payments";
 import { useRpc } from "../admin/shared";
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, eventUrl, relDay } from "@/lib/events";
@@ -28,7 +29,7 @@ export default function AdminPage() {
   const auth = useAuth();
   const { all, inCity, byId, today, toast, ready } = useApp();
   const router = useRouter();
-  type Tab = "dashboard" | "approvals" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity";
+  type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity";
   const [tab, setTabState] = useState<Tab>("interest");
   const [focusReq, setFocusReq] = useState<string | undefined>();
   const [unread, setUnread] = useState(0);
@@ -52,7 +53,7 @@ export default function AdminPage() {
     if (!team) return;
     const p = new URLSearchParams(window.location.search);
     const want = p.get("tab") as Tab | null; const req = p.get("req") ?? undefined;
-    const allowed: Tab[] = isMain ? ["dashboard", "approvals", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity"] : ["requests", "door", "interest", "hosts"];
+    const allowed: Tab[] = isMain ? ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity"] : ["requests", "door", "interest", "hosts"];
     setTabState(want && allowed.includes(want) ? want : isMain ? "dashboard" : "requests"); setFocusReq(req);
   }, [team, isMain]);
 
@@ -104,7 +105,7 @@ export default function AdminPage() {
     <div className="wrap adm-root" ref={rootRef} style={{ paddingBottom: 60 }}>
       {head}
       <nav className="adm-tabs" aria-label="Admin sections">
-        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door"], ["interest", "♥ Interest"], ["brands", "🤝 Brands"], ["team", "👥 Team"], ["activity", "🧾 Activity"]] as [Tab, string][])
+        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door"], ["interest", "♥ Interest"], ["brands", "🤝 Brands"], ["team", "👥 Team"], ["activity", "🧾 Activity"]] as [Tab, string][])
           : ([["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["hosts", "🎙️ Host applications"]] as [Tab, string][])).map(([k, l]) => (
           <button key={k} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "approvals" && waiting > 0 ? <span className="adm-badge in">{waiting}</span> : null}</button>
         ))}
@@ -112,6 +113,7 @@ export default function AdminPage() {
 
       {tab === "dashboard" && isMain ? <AdminDashboard go={(t, r) => setTab(t as Tab, r)} />
         : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} />
+        : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents goApprovals={(r) => setTab("approvals", r)} />
         : tab === "hosts" ? (isMain ? <AdminHostsDesk goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />

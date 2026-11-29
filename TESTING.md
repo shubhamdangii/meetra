@@ -80,6 +80,23 @@ Test environment: a local copy of the site (http://localhost:3100/meetra/) built
 - [ ] Chain 6: add a date, edit a date, change schedule, cancel, delete, set inactive; every screen updates _(host/admin)_ - **NOT TESTED**: Chains 1-4 and 6 notify the other main admins (a friend's real account is one of them). NOT TESTED until the owner says "akash is informed". Only 'set inactive/active' is tested (05-admin).
 - [ ] Chain 7: console clean and identical data on every role's screen after each step _(all)_ - **NOT TESTED**: Chains 1-4 and 6 notify the other main admins (a friend's real account is one of them). NOT TESTED until the owner says "akash is informed".
 
+## Payments & refunds (admin Payments tab)
+Screen tests: `web/tests/qa/15-payments-refunds.spec.ts` (fake Supabase inside the browser, no live data). Screenshots: `web/test-results/payments/`.
+- [x] Payments tab shows totals, and each payment with payment ID, order ID, booking, customer, amount, method, date and status _(admin)_ - **PASS** iphone-13, pixel-7, desktop-chrome (01-transactions-*.png)
+- [x] Refund sheet shows original, already refunded and balance; blocks empty reason, amount over balance, bad number; double click sends one request; amount sent in paise _(admin)_ - **PASS** 3 devices (02-refund-sheet-*.png)
+- [x] Full refund sends the whole balance _(admin)_ - **PASS** 3 devices
+- [x] Refund management lists the 5 statuses, who started and approved, Razorpay refund ID, errors; "Check again" sends one call _(admin)_ - **PASS** 3 devices (03-refunds-*.png)
+- [x] Refund request in Approvals shows paid, refunded, refund now, left after, reason, Approve and Reject _(admin)_ - **PASS** 3 devices (04-approval-card-*.png)
+- [x] Migration 20261129040000 applied on live (2026-11-29) - dry run in a rolled-back transaction first, then applied
+- [x] Edge functions pay-refund, payments, razorpay-webhook deployed (2026-11-29) - without credentials: pay-refund 403, webhook 503 "not set up"
+- [x] Live Payments tab as main admin, phone (375 px) and desktop, real data and refund sheet (view only, nothing sent) - browser pane, localhost
+- [x] Refund rules on live, 23/23 PASS in one rolled-back transaction (nothing saved, no notification delivered): start partial, Pending Approval, balance, maker-checker row, audit log, notification to other admin, duplicate blocked, own approval blocked, withdraw -> Rejected, over-balance / zero / empty reason blocked, Processing -> Part refunded -> Refunded, database blocks over-refund, fully refunded can't refund again, analytics, member cannot read payments / refunds / start a refund
+- [x] Razorpay checkout opens in Test Mode (ribbon seen); a failed Netbanking try left the order as "created"
+- [ ] Successful Test Mode payment - NOT DONE: the browser pane blocks Razorpay's bank popup; the owner has to click Success himself
+- [ ] Webhook sync (payment.failed / captured, refund.*) - NOT TESTED: RAZORPAY_WEBHOOK_SECRET not set yet (owner)
+- [ ] Dashboard refund approve / reject by the other admin, Razorpay refund API, processed - NOT TESTED: notifies akash, waiting for "akash is informed"
+- [ ] Automatic refund on decline/cancel with the new refunds table - NOT TESTED (needs the paid test seat)
+
 ## Findings (fixed in the repo)
 
 BUG-1 and BUG-2 are fixed by migrations 20261128040000 and 20261128050000 (applied to live on 2026-11-28). BUG-3 is fixed in EventPage.tsx. Their tests above now pass. Original reports:

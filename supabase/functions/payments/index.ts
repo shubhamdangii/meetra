@@ -107,9 +107,11 @@ Deno.serve(async (req) => {
         });
         if (!cr.ok) { const cj = await cr.json().catch(() => ({})); if (cj?.error?.description && !/already been captured/i.test(cj.error.description)) return json(req, { error: cj.error.description }, 502); }
       } else if (pj.status !== "captured") return json(req, { error: "Payment isn't complete yet" }, 409);
+      if (["refund_pending", "partially_refunded", "refunded"].includes(pay.status)) return json(req, { error: "This payment was refunded. Please request the seat again." }, 409);
       if (pay.status === "paid" && pay.request_id) {
-        const { data: done } = await admin.from("plan_requests").select("id, status, party_size").eq("id", pay.request_id).single();
-        return json(req, { request: done });
+        // (the webhook may have marked the payment paid first: only stop here if the seat itself is marked paid too)
+        const { data: done } = await admin.from("plan_requests").select("id, status, party_size, paid_at").eq("id", pay.request_id).single();
+        if (done?.paid_at) return json(req, { request: done });
       }
       const now = new Date().toISOString();
       let requestId = pay.request_id as number | null;
@@ -129,7 +131,11 @@ Deno.serve(async (req) => {
           requestId = ins.id;
         }
       }
-      await admin.from("payments").update({ status: "paid", rzp_payment_id: paymentId, request_id: requestId, paid_at: now }).eq("id", pay.id);
+      await admin.from("payments").update({
+        status: "paid", rzp_payment_id: paymentId, request_id: requestId, paid_at: now, error_reason: null,
+        method: pj.method ? String(pj.method).slice(0, 40) : null,
+        rzp_email: pj.email ? String(pj.email).slice(0, 200) : null, rzp_contact: pj.contact ? String(pj.contact).slice(0, 40) : null,
+      }).eq("id", pay.id);
       const { data: seat } = await admin.from("plan_requests").select("id, status, party_size, paid_at").eq("id", requestId).single();
       return json(req, { request: seat });
     }

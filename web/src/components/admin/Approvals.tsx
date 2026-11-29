@@ -7,14 +7,15 @@ import { EventForm, type AdminHost, type EventFormValue, eventToForm, formToPayl
 import { HostForm, type HostFormValue, hostPayload, hostToForm, validateHost } from "./Hosts";
 import { Chip, Diff, Empty, Modal, fmtDT, useAsk, useCall, useRpc } from "./shared";
 import { useEventExtras } from "./Events";
+import { rs } from "./Payments";
 
 export type Req = {
-  id: number; req_no: string; entity: "event" | "host" | "team"; action: string; target_id: number | null; target_label: string;
+  id: number; req_no: string; entity: "event" | "host" | "team" | "refund"; action: string; target_id: number | null; target_label: string;
   old_value: Record<string, unknown> | null; new_value: Record<string, unknown>; status: string; maker_id: string; maker_name: string | null;
   maker_note: string | null; checker_name: string | null; checker_remark: string | null; resubmits: number; created_at: string; decided_at: string | null; mine: boolean;
 };
-const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin" };
-const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team" };
+const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin", refund: "Refund" };
+const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
 const TABS = [["waiting", "Waiting for me"], ["mine", "My requests"], ["pending", "All pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const;
 
 export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged?: () => void }) {
@@ -44,7 +45,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
   async function decide(x: Req, approve: boolean) {
     const remark = await ask(approve ? `Approve ${x.req_no}?` : `Reject ${x.req_no}?`, approve ? "Remark" : "Reason for rejecting (the maker sees this)", { required: !approve, ok: approve ? "Approve ✓" : "Reject" });
     if (remark === null) return;
-    if (await call("admin_decide_request", { p_id: x.id, p_approve: approve, p_remark: remark }, approve ? `${x.req_no} approved ✓ Live now` : `${x.req_no} rejected`)) { setOpenId(null); done(); }
+    if (await call("admin_decide_request", { p_id: x.id, p_approve: approve, p_remark: remark }, approve ? (x.entity === "refund" ? `${x.req_no} approved ✓ Sent to Razorpay` : `${x.req_no} approved ✓ Live now`) : `${x.req_no} rejected`)) { setOpenId(null); done(); }
   }
   async function withdraw(x: Req) { if (await call("admin_withdraw_request", { p_id: x.id }, `${x.req_no} withdrawn`)) { setOpenId(null); done(); } }
   function openResubmit(x: Req) {
@@ -85,7 +86,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
               <td style={{ whiteSpace: "nowrap" }}>{fmtDT(x.created_at)}</td>
               <td style={{ whiteSpace: "nowrap" }}>{x.decided_at ? <>{fmtDT(x.decided_at)}<br /><small className="muted">{x.checker_name ?? ""}</small></> : "–"}</td>
               <td>{x.status === "pending" && !x.mine ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
-                : x.status === "rejected" && x.mine ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button> : null}</td>
+                : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button> : null}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -98,7 +99,16 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
                 <small>By <b>{x.mine ? "you" : x.maker_name ?? "admin"}</b> · {fmtDT(x.created_at)}{x.resubmits ? ` · resubmitted ${x.resubmits}×` : ""}</small></div>
               <Chip s={x.status} /></div>
             {x.maker_note && <p className="adm-quote">“{x.maker_note}”</p>}
-            <Diff oldV={x.old_value} newV={x.new_value} hostNames={hostNames} />
+            {x.entity === "refund" ? (
+              <div className="adm-diff"><table><tbody>
+                <tr><td>Paid</td><td className="new">{rs(Number(x.old_value?.paid ?? 0))}</td></tr>
+                <tr><td>Already refunded</td><td className="new">{rs(Number(x.old_value?.refunded ?? 0))}</td></tr>
+                <tr className="chg"><td>Refund now</td><td className="new"><b>{rs(Number(x.new_value.amount ?? 0))}</b></td></tr>
+                <tr><td>Left after this</td><td className="new">{rs(Number(x.new_value.balance_after ?? 0))}</td></tr>
+                <tr><td>Razorpay payment</td><td className="new mono">{String(x.new_value.payment ?? "–")}</td></tr>
+                <tr><td>Reason</td><td className="new">{String(x.new_value.reason ?? "–")}</td></tr>
+              </tbody></table></div>
+            ) : <Diff oldV={x.old_value} newV={x.new_value} hostNames={hostNames} />}
             {x.entity === "event" && loc && (loc.maps_url || loc.address || loc.landmark || loc.meeting_point) && (
               <div className="adm-loc"><b>📍 Exact location</b>
                 {loc.maps_url && <a href={loc.maps_url} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>}
@@ -111,7 +121,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
             <div className="acts">
               {x.status === "pending" && !x.mine && <><button className="ok" onClick={() => decide(x, true)}>✓ Approve</button><button className="no" onClick={() => decide(x, false)}>✕ Reject</button></>}
               {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Waiting for the other admin…</span><button onClick={() => withdraw(x)}>Withdraw</button></>}
-              {x.status === "rejected" && x.mine && <><button className="ok" onClick={() => openResubmit(x)}>✎ Edit & resubmit</button><button onClick={() => withdraw(x)}>Drop it</button></>}
+              {x.status === "rejected" && x.mine && <>{x.entity !== "refund" && <button className="ok" onClick={() => openResubmit(x)}>✎ Edit & resubmit</button>}<button onClick={() => withdraw(x)}>Drop it</button></>}
             </div>
 </div>}
         </Modal>); })()}

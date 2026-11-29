@@ -1,43 +1,109 @@
-// Refunds a seat's Razorpay payment. Called ONLY by the database (trigger on plan_requests when a
-// paid request is declined, or cancelled before approval) with the shared X-Push-Secret header.
-//   POST { request_id }
+// Sends refunds to Razorpay. Called ONLY by the database with the shared X-Push-Secret header:
+//   POST { refund_id }    a dashboard refund the OTHER main admin just approved (maker-checker)
+//   POST { request_id }   automatic refunds: a paid seat request was declined, or cancelled before approval
+// Every refund is a row in public.refunds with status "processing". Each row is claimed once (sent_at), so a
+// repeated call never refunds twice. Razorpay's answer (refund id + status) or its error is stored on the row;
+// the razorpay-webhook function later moves "processing" to "processed" / "failed".
 import { admin, safeEqual } from "../_shared/common.ts";
 
 const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID") ?? "";
 const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET") ?? "";
 const HOOK = Deno.env.get("PUSH_HOOK_SECRET") ?? "";
+const RZP = "https://api.razorpay.com/v1";
+const AUTH = "Basic " + btoa(`${KEY_ID}:${KEY_SECRET}`);
+
+type Refund = { id: number; payment_id: number; amount: number; reason: string; source: string };
+type Payment = { id: number; amount: number; rzp_payment_id: string | null; request_id: number | null };
+
+const errText = (j: Record<string, any>, status: number) =>
+  [j?.error?.description, j?.error?.field && `field: ${j.error.field}`, j?.error?.reason && `reason: ${j.error.reason}`, `http ${status}`]
+    .filter(Boolean).join(" · ").slice(0, 300);
+
+async function log(action: string, refundId: number, summary: string, details: Record<string, unknown>) {
+  await admin.from("audit_log").insert({ actor_name: "Razorpay", action, entity: "refund", entity_id: String(refundId), summary, details });
+}
+
+async function sendOne(r: Refund): Promise<"ok" | "failed" | "skipped"> {
+  // claim the row: only one call may ever send it
+  const { data: claimed } = await admin.from("refunds").update({ sent_at: new Date().toISOString() })
+    .eq("id", r.id).eq("status", "processing").is("sent_at", null).is("rzp_refund_id", null).select("id");
+  if (!claimed?.length) return "skipped";
+  const { data: p } = await admin.from("payments").select("id, amount, rzp_payment_id, request_id").eq("id", r.payment_id).single<Payment>();
+  const fail = async (msg: string) => {
+    await admin.from("refunds").update({ status: "failed", error: msg.slice(0, 300) }).eq("id", r.id).eq("status", "processing");
+    await log("failed", r.id, `Refund #${r.id} failed: ${msg}`.slice(0, 300), { amount: r.amount, payment_id: r.payment_id });
+    return "failed" as const;
+  };
+  if (!p?.rzp_payment_id) return fail("Payment has no Razorpay payment id");
+  try {
+    // already made at Razorpay (e.g. an earlier call timed out after Razorpay accepted it)? then reuse it
+    const lr = await fetch(`${RZP}/payments/${p.rzp_payment_id}/refunds?count=100`, { headers: { Authorization: AUTH } });
+    const lj = await lr.json().catch(() => ({}));
+    let made = (lj?.items ?? []).find((x: Record<string, any>) => String(x?.notes?.refund_row ?? "") === String(r.id));
+    if (!made) {
+      // a payment that isn't captured yet can't be refunded: capture it first
+      const cur = await (await fetch(`${RZP}/payments/${p.rzp_payment_id}`, { headers: { Authorization: AUTH } })).json().catch(() => ({}));
+      if (cur?.status === "authorized") {
+        await fetch(`${RZP}/payments/${p.rzp_payment_id}/capture`, {
+          method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: p.amount, currency: "INR" }),
+        });
+      }
+      const res = await fetch(`${RZP}/payments/${p.rzp_payment_id}/refund`, {
+        method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: r.amount, speed: "normal", receipt: `rf_${r.id}`,
+          notes: { refund_row: String(r.id), reason: r.reason.slice(0, 200), request_id: p.request_id ? String(p.request_id) : "" } }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status >= 500) throw new Error(errText(j, res.status));   // Razorpay may still have made it: not a sure failure
+      if (!res.ok) return fail(errText(j, res.status));
+      made = j;
+    }
+    const processed = made.status === "processed";
+    await admin.from("refunds").update({
+      rzp_refund_id: made.id, rzp_status: made.status, error: null,
+      ...(processed ? { status: "processed", processed_at: new Date().toISOString() } : {}),
+    }).eq("id", r.id).eq("status", "processing");   // the webhook may already have finished it
+    await log(processed ? "processed" : "sent", r.id,
+      `Refund #${r.id} ${processed ? "processed" : "accepted"} by Razorpay (${made.id}), Rs ${(r.amount / 100).toFixed(2)}`,
+      { rzp_refund_id: made.id, rzp_status: made.status, amount: r.amount, payment_id: r.payment_id });
+    return "ok";
+  } catch (e) {
+    // network trouble or a Razorpay 5xx: leave it "processing"; the webhook, or "Check again" in the Payments tab
+    // (which first looks for a Razorpay refund with this row's id), settles it
+    await admin.from("refunds").update({ error: `Not confirmed yet: ${(e as Error).message}`.slice(0, 300) }).eq("id", r.id);
+    return "skipped";
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Use POST", { status: 405 });
   if (!HOOK || !safeEqual(req.headers.get("x-push-secret") ?? "", HOOK)) return new Response("Forbidden", { status: 403 });
-  let requestId = 0;
-  try { requestId = Number((await req.json()).request_id); } catch { /* ignore */ }
-  if (!requestId) return new Response("Missing request_id", { status: 400 });
+  if (!KEY_ID || !KEY_SECRET) return new Response("Payments aren't set up", { status: 503 });
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* ignore */ }
+  const refundId = Number(body.refund_id) || 0, requestId = Number(body.request_id) || 0;
+  if (!refundId && !requestId) return new Response("Missing refund_id or request_id", { status: 400 });
 
-  // the database trigger marks exactly the payments to refund (refund_pending) at decline/cancel time,
-  // so a fresh payment made after re-requesting is never touched
-  const { data: pays } = await admin.from("payments").select("*").eq("request_id", requestId).eq("status", "refund_pending");
-  const AUTH = "Basic " + btoa(`${KEY_ID}:${KEY_SECRET}`);
-  let ok = 0, failed = 0;
-  for (const p of pays ?? []) {
-    // a payment that isn't captured yet can't be refunded: capture it first
-    const cur = await (await fetch(`https://api.razorpay.com/v1/payments/${p.rzp_payment_id}`, { headers: { Authorization: AUTH } })).json().catch(() => ({}));
-    if (cur?.status === "authorized") {
-      await fetch(`https://api.razorpay.com/v1/payments/${p.rzp_payment_id}/capture`, {
-        method: "POST", headers: { Authorization: AUTH, "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: p.amount, currency: "INR" }),
-      });
+  let rows: Refund[] = [];
+  if (refundId) {
+    const { data } = await admin.from("refunds").select("id, payment_id, amount, reason, source").eq("id", refundId).eq("status", "processing");
+    rows = data ?? [];
+  } else {
+    // the database trigger made exactly these rows at decline/cancel time
+    const { data: pays } = await admin.from("payments").select("id").eq("request_id", requestId);
+    const ids = (pays ?? []).map((p) => p.id);
+    if (ids.length) {
+      const { data } = await admin.from("refunds").select("id, payment_id, amount, reason, source")
+        .in("payment_id", ids).eq("source", "auto").eq("status", "processing").is("sent_at", null);
+      rows = data ?? [];
     }
-    const r = await fetch(`https://api.razorpay.com/v1/payments/${p.rzp_payment_id}/refund`, {
-      method: "POST",
-      headers: { Authorization: AUTH, "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: p.amount, speed: "normal", notes: { reason: "Seat not confirmed", request_id: String(requestId) } }),
-    });
-    const j = await r.json();
-    if (r.ok) { ok++; await admin.from("payments").update({ status: "refunded", refund_id: j.id, refunded_at: new Date().toISOString() }).eq("id", p.id); }
-    else { failed++; await admin.from("payments").update({ status: "refund_failed", refund_error: [j?.error?.description, j?.error?.field && `field: ${j.error.field}`, j?.error?.reason && `reason: ${j.error.reason}`, `http ${r.status}`].filter(Boolean).join(" · ").slice(0, 300) }).eq("id", p.id); }
   }
-  // only touch the request's refund flag if it's still the declined/cancelled one (not re-paid since)
-  if (ok || failed) await admin.from("plan_requests").update({ refund_status: failed ? "failed" : "refunded" }).eq("id", requestId).eq("refund_status", "pending");
+  let ok = 0, failed = 0;
+  for (const r of rows) { const s = await sendOne(r); if (s === "ok") ok++; else if (s === "failed") failed++; }
+  // automatic refunds: the seat shows the result (only if it is still the declined/cancelled one, not re-paid since)
+  if (requestId && (ok || failed)) {
+    await admin.from("plan_requests").update({ refund_status: failed ? "failed" : "refunded" }).eq("id", requestId).eq("refund_status", "pending");
+  }
   return new Response(JSON.stringify({ ok, failed }), { headers: { "content-type": "application/json" } });
 });
