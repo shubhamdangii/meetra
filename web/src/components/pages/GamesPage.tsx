@@ -58,7 +58,7 @@ export default function GamesPage() {
         <div className="cta-band">
           <div>
             <h2>Play these with <span className="serif">new people.</span></h2>
-            <p>Every meetra plan starts with a game, so nobody has to break the ice alone.</p>
+            <p>Every minglos plan starts with a game, so nobody has to break the ice alone.</p>
             <Link className="btn btn-sun" href="/events/">Find a plan →</Link>
           </div>
           <div className="big-em" aria-hidden="true">🎲</div>

@@ -1,4 +1,4 @@
-// meetra service worker: makes the site installable and quick to reopen.
+// minglos service worker: makes the site installable and quick to reopen.
 // Pages and page data: network first and always revalidated (the host tells browsers "keep for 10 minutes", we ignore that),
 // cached copy only when offline. Site code (hashed file names): cache first. Icons + photos: show the saved copy, refresh it in the background.
 // Never touches Supabase or any other site.
@@ -8,8 +8,8 @@ const V = "meetra-" + BUILD;
 
 // Admin phone alerts (sent by the admin-push function)
 self.addEventListener("push", (e) => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "meetra", body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "meetra admin", {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "minglos", body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "minglos admin", {
     body: d.body || "", tag: d.tag, renotify: true, icon: "/meetra/icons/icon-192.png", badge: "/meetra/icons/icon-192.png",
     data: { url: d.url || "/meetra/admin/" },
   }));

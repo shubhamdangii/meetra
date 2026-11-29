@@ -168,7 +168,7 @@ export function Chips({ value, onChange, counts }: { value: string; onChange: (i
   );
 }
 
-/** Opens WhatsApp with a pre-written message (the request goes to the meetra team). */
+/** Opens WhatsApp with a pre-written message (the request goes to the minglos team). */
 export function WhatsAppDone({ text, heading, link }: { text: string; heading: string; link: string }) {
   return (
     <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}

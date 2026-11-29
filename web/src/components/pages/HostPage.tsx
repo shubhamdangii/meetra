@@ -30,7 +30,7 @@ const STATUS_TEXT: Record<string, [string, string, string]> = {
   call_scheduled: ["📞", "Call booked", "Check the note below for the time. It's a relaxed 15-minute chat."],
   trial: ["🧪", "Trial plan time", "You'll run one small plan with a buddy host. Then you go live."],
   waitlisted: ["🕒", "On the host waiting list", "We have enough hosts for this kind of plan right now. You keep your place in line."],
-  approved: ["🎉", "You're a meetra host!", "Welcome to the crew. The team will set up your first public plan with you."],
+  approved: ["🎉", "You're a minglos host!", "Welcome to the crew. The team will set up your first public plan with you."],
 };
 const IDEAS: [string, string][] = [
   ["Sunday chess + chai", "games"], ["Silent book club", "outing"], ["Sunrise cycling to Nahargarh", "sports"], ["Pickleball for beginners", "sports"],
@@ -134,7 +134,7 @@ function HostApply() {
       experience: v.experience.trim() || null, frequency: v.frequency, group_size: Number(v.group_size) || null, availability: v.availability.trim() || null,
     });
     setBusy(false);
-    if (error) return toast(/one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a meetra host/i.test(error.message) ? "You're already a host. Reload to open your Host desk." : "Couldn't send it: " + error.message);
+    if (error) return toast(/one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a (meetra|minglos) host/i.test(error.message) ? "You're already a host. Reload to open your Host desk." : "Couldn't send it: " + error.message);
     burstFrom(btn, ["🎙️", "🎉", "✨", "🙌", "⭐"]);
     toast("You're in the host line ✓");
     load();

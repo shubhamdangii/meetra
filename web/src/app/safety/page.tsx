@@ -4,7 +4,7 @@ import { CONFIG } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Help & safety",
-  description: "How meetra keeps plans safe: house rules, reporting someone, blocking, emergency tips, common questions and how to reach us.",
+  description: "How minglos keeps plans safe: house rules, reporting someone, blocking, emergency tips, common questions and how to reach us.",
 };
 
 const wa = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Hi ${CONFIG.brand} team, I need help with:`)}`;

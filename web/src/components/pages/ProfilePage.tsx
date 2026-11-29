@@ -211,10 +211,6 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {auth.session && loaded && <Reveal><XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={f.bio.trim().length} phoneVerified={!!me?.phone_verified}
-        words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} /></Reveal>}
-      {auth.session && loaded && <Reveal><Quests q={quest} /></Reveal>}
-      {auth.session && loaded && <Reveal><div id="invite"><InviteCard inv={invites} /></div></Reveal>}
 
       <form onSubmit={save} noValidate>
         <Reveal className="pcard">
@@ -234,6 +230,16 @@ export default function ProfilePage() {
           </div>
         </Reveal>
 
+        <Reveal className="pcard" id="phone-card">
+          <h2>📱 Phone number</h2><p className="muted">Optional. Only your host and the {CONFIG.brand} team see it, so they can reach you on the day.</p>
+          <div className="pgrid">
+            <div className="full verify-row">
+              <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional · only your host and the team see it</span>}</label>
+                <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div></div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp}>Verify</button>}
+            </div>
+          </div>
+        </Reveal>
         <Reveal className="pcard">
           <h2>About you</h2><p className="muted">👀 Public: other guests see this.</p>
           <div className="pgrid">
@@ -257,13 +263,6 @@ export default function ProfilePage() {
               <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                 <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
               </select></div>
-            {(
-            <div className="full verify-row">
-              <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional · only your host and the team see it</span>}</label>
-                <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp}>Verify</button>}
-            </div>
-            )}
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
@@ -311,6 +310,10 @@ export default function ProfilePage() {
         </div>
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
+      {auth.session && loaded && <Reveal><Quests q={quest} /></Reveal>}
+      {auth.session && loaded && <Reveal><XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={f.bio.trim().length} phoneVerified={!!me?.phone_verified}
+        words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} /></Reveal>}
+      {auth.session && loaded && <Reveal><div id="invite"><InviteCard inv={invites} /></div></Reveal>}
       {auth.enabled && <div style={{ marginTop: 30, textAlign: "center" }}><button className="linkish" type="button" onClick={auth.logout}>Log out</button></div>}
     </div>
   );

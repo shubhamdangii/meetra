@@ -98,7 +98,7 @@ export function MerchArt({ shape, motif, colour, side = "front", className = "" 
         <path d={BODY[shape]} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
         <Details s={shape} c={line} />
       </g>
-      {side === "front" && frontLogo && <text x="116" y="66" fontSize="9" fontWeight="800" fill={word} fontFamily="var(--display),sans-serif" letterSpacing="-.3">meetra.</text>}
+      {side === "front" && frontLogo && <text x="116" y="66" fontSize="9" fontWeight="800" fill={word} fontFamily="var(--display),sans-serif" letterSpacing="-.3">minglos.</text>}
       {side === "front" && (shape === "cap" || shape === "tote") && <Print m={motif} x={at[0]} y={at[1]} k={at[2]} />}
       {side === "front" && shape === "scarf" && <Print m={motif} x={85} y={160} k={0.4} />}
       {side === "back" && <Print m={motif} x={at[0]} y={at[1]} k={at[2]} />}

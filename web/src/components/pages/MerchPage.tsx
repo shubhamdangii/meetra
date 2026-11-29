@@ -1,5 +1,5 @@
 "use client";
-// /merch/: meetra merch, Drop 01. Pick a piece, colour and size, and join the drop (interest only, nothing to pay today).
+// /merch/: minglos merch, Drop 01. Pick a piece, colour and size, and join the drop (interest only, nothing to pay today).
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -35,7 +35,7 @@ export default function MerchPage() {
   return (
     <div className="wrap mx">
       <section className="page-hero mx-hero">
-        <span className="eyebrow">meetra merch · Drop 01</span>
+        <span className="eyebrow">minglos merch · Drop 01</span>
         <h1>Wear the <span className="serif">plan.</span></h1>
         <p>The chai glass from dinner, the run-club cap, the board-games tote. Pick a piece and join the drop. It&apos;s free to join.</p>
       </section>

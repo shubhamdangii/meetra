@@ -1,6 +1,6 @@
 // Games we bring to the table. Card decks (pull a card, pass the phone) and
 // party games with their own little engines in components/pages/GamePage.tsx.
-// All content is meetra's own. Edit freely: add cards, rename decks.
+// All content is minglos's own. Edit freely: add cards, rename decks.
 
 export type Card = { k: string; q: string; note?: string };
 export type Deck = {

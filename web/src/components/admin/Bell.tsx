@@ -1,6 +1,6 @@
 "use client";
 // 🔔 Admin notifications: list + unread badge, checked every 30 s. "Phone alerts" subscribes this phone
-// to push messages (works when the meetra app is installed / the browser allows it).
+// to push messages (works when the minglos app is installed / the browser allows it).
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
@@ -76,7 +76,7 @@ export function AdminBell({ onOpenLink, onCount }: { onOpenLink: (link: string) 
           {push === "off" && <button className="btn btn-sun btn-sm btn-block" onClick={enablePush}>📲 Turn on phone alerts</button>}
           {push === "on" && <p className="muted" style={{ fontSize: 12 }}>📲 Phone alerts are on for this device.</p>}
           {push === "denied" && <p className="muted" style={{ fontSize: 12 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
-          {push === "unsupported" && <p className="muted" style={{ fontSize: 12 }}>For phone alerts, install the meetra app (☰ → Get the app) and open it from your home screen.</p>}
+          {push === "unsupported" && <p className="muted" style={{ fontSize: 12 }}>For phone alerts, install the minglos app (☰ → Get the app) and open it from your home screen.</p>}
           <ul>{list.length ? list.map((n) => (
             <li key={n.id} className={n.read_at ? "" : "new"}><button type="button" onClick={() => openOne(n)}><b>{n.title}</b><span>{n.body}</span><small>{fmtDT(n.created_at)}</small></button></li>
           )) : <li className="muted" style={{ padding: 10 }}>No notifications yet.</li>}</ul>

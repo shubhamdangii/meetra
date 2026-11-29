@@ -7,10 +7,10 @@ export const CONFIG: {
   defaultCity: string; cities: Record<string, { name: string; tag: string; live: boolean }>;
   showSampleNotice: boolean; samplePlans: boolean; siteUrl: string; supabaseUrl: string; supabaseAnonKey: string; loginWithGoogle: boolean; loginWithWhatsApp: boolean; mobileVerification: boolean; vapidPublicKey: string;
 } = {
-  brand: "meetra",                 // shown as "meetra." everywhere
+  brand: "minglos",                 // shown as "minglos." everywhere
   tagline: "Hosted meetups for people coming solo.",
   whatsapp: "910000000000",        // your WhatsApp number with country code, no +
-  email: "hello@example.com",
+  email: "support.minglos@gmail.com",
   instagram: "https://instagram.com/",
   whatsappCommunity: "https://chat.whatsapp.com/",
 

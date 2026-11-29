@@ -1,4 +1,4 @@
-// meetra merch, Drop 01. Every piece is drawn in code (components/Merch.tsx), so there are no image files to manage.
+// minglos merch, Drop 01. Every piece is drawn in code (components/Merch.tsx), so there are no image files to manage.
 export type Shape = "tee" | "boxtee" | "tank" | "longsleeve" | "polo" | "shirt" | "dress" | "trousers" | "skirt" | "shorts" | "hoodie" | "zip" | "cardigan" | "cap" | "tote" | "scarf";
 export type Motif = "chai" | "dice" | "sun" | "table" | "wave";
 export type Colour = { name: string; hex: string };
@@ -20,7 +20,7 @@ export const MERCH_CATS = ["Tops", "Shirts & dresses", "Bottoms", "Layers", "Acc
 export const MERCH: MerchItem[] = [
   { id: "come-alone-baby-tee", code: "W01", name: "Come Alone Baby Tee", gender: "women", cat: "Tops", shape: "tee", motif: "chai",
     colours: [C.bone, C.rose, C.ink], sizes: ALL, fit: "Cropped, close fit", fabric: "Cotton rib jersey",
-    blurb: "A cropped baby tee with a tiny meetra. on the chest and a big chai glass circled by a violet orbit on the back. For the first plan you came to alone.", pairs: ["rooftop-wrap-skirt", "show-up-trousers"] },
+    blurb: "A cropped baby tee with a tiny minglos. on the chest and a big chai glass circled by a violet orbit on the back. For the first plan you came to alone.", pairs: ["rooftop-wrap-skirt", "show-up-trousers"] },
   { id: "group-chat-box-tee", code: "W02", name: "Group Chat Box Tee", gender: "women", cat: "Tops", shape: "boxtee", motif: "wave",
     colours: [C.ink, C.bone, C.sage], sizes: ALL, fit: "Boxy, dropped shoulder", fabric: "Heavy cotton, 240 gsm",
     blurb: "Boxy and heavy, with three little chat waves on the back. The tee for the morning after the group chat was born.", pairs: ["show-up-trousers", "regulars-cardigan"] },
@@ -53,7 +53,7 @@ export const MERCH: MerchItem[] = [
     blurb: "A cropped knit cardigan for the people who keep coming back. Little sun on the back yoke.", pairs: ["group-chat-box-tee"] },
   { id: "group-chat-tee-men", code: "M01", name: "Group Chat Heavy Tee", gender: "men", cat: "Tops", shape: "boxtee", motif: "wave",
     colours: [C.ink, C.bone, C.sage], sizes: ALL, fit: "Boxy, dropped shoulder", fabric: "Heavy cotton, 240 gsm",
-    blurb: "Heavyweight and boxy. Three chat waves across the back, a small meetra. on the chest.", pairs: ["show-up-chinos", "plan-b-zip-jacket"] },
+    blurb: "Heavyweight and boxy. Three chat waves across the back, a small minglos. on the chest.", pairs: ["show-up-chinos", "plan-b-zip-jacket"] },
   { id: "pickleball-polo", code: "M02", name: "Pickleball Polo", gender: "men", cat: "Tops", shape: "polo", motif: "sun",
     colours: [C.bone, C.sky, C.ink], sizes: ALL, fit: "Regular", fabric: "Cotton piqué",
     blurb: "Court to café. A clean piqué polo with a sun rising on the back.", pairs: ["run-club-shorts", "show-up-chinos"] },
@@ -84,7 +84,7 @@ export const merchById = (id: string) => MERCH.find((m) => m.id === id);
 export const DROP_FAQ: [string, string][] = [
   ["How the drop works", "Pick your colour and size and join the drop. You pay nothing today. When your piece is ready, we message you on WhatsApp with your founding member price and a payment link. Pay, then pick it up at a plan or have it shipped."],
   ["Size guide", "Tops and layers run true to size; boxy and oversized pieces are cut roomy on purpose, so size down for a closer fit. Not sure? Tell us your usual size when we message you and we'll help."],
-  ["Delivery & pickup", "Pick up free at any meetra plan in Ahmedabad or Jaipur, or get it shipped anywhere in India. Shipping costs are shown before you pay."],
+  ["Delivery & pickup", "Pick up free at any minglos plan in Ahmedabad or Jaipur, or get it shipped anywhere in India. Shipping costs are shown before you pay."],
   ["Returns & exchanges", "Exchange the size within 7 days if it's unworn with tags on. Pieces from the first run are made in small batches, so returns are for size or faults only."],
   ["Care", "Wash cold, inside out, with similar colours. Dry in the shade. Don't iron directly on the print."],
 ];

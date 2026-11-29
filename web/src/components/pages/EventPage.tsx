@@ -51,7 +51,7 @@ export default function EventPage() {
   }, [rawId, byId, upcoming]);
   // the next date of the same plan: same sample key, or same title in the same city for real events (each date is its own event: its own requests and statuses)
   const nextDate = useMemo(() => (e ? upcoming.filter((x) => x.city === e.city && x.id !== e.id && x.date > e.date && (x.key === e.key || (isReal(x) && isReal(e) && sameTitle(x.title, e.title))) && bookingState(x) === "open").sort((a, b) => a.date.getTime() - b.date.getTime())[0] : undefined), [e, upcoming]);
-  // Tab title ("Introverts' Dinner · Jaipur · meetra"). Set after Next applies its own page title.
+  // Tab title ("Introverts' Dinner · Jaipur · minglos"). Set after Next applies its own page title.
   useEffect(() => {
     if (!e) return;
     const t = `${e.title} · ${CONFIG.cities[e.city].name} · ${CONFIG.brand}`;
@@ -357,7 +357,7 @@ function BeforeYouGo({ e, city, payNote, confirmed }: { e: MeetEvent; city: stri
   const rows: [string, string, React.ReactNode, boolean?][] = [
     ["📍", "Area", `${e.area}, ${city}`],
     ["🏛️", "Landmark", meet?.landmark || "Shared with your confirmation", !meet?.landmark],
-    ["🙋", "Meeting point", meet?.meeting_point || "Your host waits at the entrance. Look for the meetra card on the table.", !meet?.meeting_point],
+    ["🙋", "Meeting point", meet?.meeting_point || "Your host waits at the entrance. Look for the minglos card on the table.", !meet?.meeting_point],
     ["🏠", "Full address", loc?.allowed && loc.address ? loc.address : confirmed && loc?.allowed ? "Your host shares it before the plan" : `🔒 ${lockText}`, !(loc?.allowed && loc.address)],
     ["🗺️", "Map", loc?.allowed && loc.maps_url
       ? <a href={loc.maps_url} target="_blank" rel="noopener noreferrer">Open the exact pin in Google Maps ↗</a>

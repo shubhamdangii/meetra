@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { HostPage } from "@/components/pages/HostPage";
 
-export const metadata: Metadata = { title: "Host a meetup", description: "Join the meetra host waiting list. Run a plan you love, we bring the people, the venue and the sign-ups." };
+export const metadata: Metadata = { title: "Host a meetup", description: "Join the minglos host waiting list. Run a plan you love, we bring the people, the venue and the sign-ups." };
 
 export default function Page() {
   return (

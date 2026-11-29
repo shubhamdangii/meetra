@@ -55,7 +55,7 @@ export default function HostProfilePage() {
         <section className="hp2-head">
           <motion.div className="hp2-photo" initial={{ scale: 0.85, opacity: 0, y: 16 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
             <HostPhoto h={p} className="hp2-av" />
-            <span className="hp2-tick" title="Verified by the meetra team" aria-label="Verified host">
+            <span className="hp2-tick" title="Verified by the minglos team" aria-label="Verified host">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1L2.6 15.8l1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.2z" fill="#2F7BFF" /><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </span>
           </motion.div>

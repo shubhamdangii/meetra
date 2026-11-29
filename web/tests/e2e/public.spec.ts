@@ -30,27 +30,23 @@ for (const path of ["", "events/", "past/", "games/", "partners/", "swipe/", "ho
   });
 }
 
-test("point 7 · 'Real people, real nights' pins and slides to the last photo before the page moves on", async ({ page }) => {
+test("point 7 · 'Real people, real nights' is a simple strip you swipe right to left; scrolling the page does not move it", async ({ page }) => {
   await page.goto(""); await settle(page);
   const r = await page.evaluate(async () => {
-    const pin = document.querySelector("section.moments .pin") as HTMLElement, sticky = pin.firstElementChild as HTMLElement, track = pin.querySelector(".pin-track") as HTMLElement;
+    const sec = document.querySelector("section.moments") as HTMLElement;
+    const strip = Array.from(sec.querySelectorAll<HTMLElement>("*")).find((el) => el.scrollWidth > el.clientWidth + 20 && /auto|scroll/.test(getComputedStyle(el).overflowX))!;
     const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const x = () => new DOMMatrix(getComputedStyle(track).transform).m41;
-    const go = async (y: number) => { window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior }); await frame(); await frame(); };
-    const top = parseFloat(getComputedStyle(sticky).top);
-    const start = pin.getBoundingClientRect().top + scrollY - top, len = pin.offsetHeight - sticky.offsetHeight;
-    await go(start - 200); const before = x();
-    await go(start + len / 2); const mid = x(), midTop = Math.round(sticky.getBoundingClientRect().top);
-    await go(start + len - 2); const end = x(), lastRight = (track.lastElementChild as HTMLElement).getBoundingClientRect().right;
-    await go(start + len / 3); const back = x();
-    return { before, mid, midTop, top, end, lastRight, vw: innerWidth, back, docW: document.documentElement.scrollWidth };
+    window.scrollTo({ top: sec.getBoundingClientRect().top + scrollY - 100, behavior: "instant" as ScrollBehavior }); await frame();
+    const before = strip.scrollLeft;
+    window.scrollBy({ top: 400, behavior: "instant" as ScrollBehavior }); await frame(); await frame();
+    const afterPageScroll = strip.scrollLeft;
+    strip.scrollTo({ left: 300, behavior: "instant" as ScrollBehavior }); await frame();
+    return { pinned: !!sec.querySelector(".pin"), before, afterPageScroll, swiped: strip.scrollLeft, vw: innerWidth, docW: document.documentElement.scrollWidth };
   });
-  expect(r.before).toBe(0);                            // nothing moves before the section arrives
-  expect(r.midTop).toBe(Math.round(r.top));            // pinned while the photos slide
-  expect(r.mid).toBeLessThan(-50);
-  expect(r.lastRight).toBeLessThanOrEqual(r.vw + 2);   // the last photo is fully on screen when the page carries on
-  expect(r.back).toBeGreaterThan(r.end);               // scrolling back up slides them back
-  expect(r.docW).toBeLessThanOrEqual(r.vw);            // no sideways page scroll
+  expect(r.pinned).toBe(false);                         // no pinned section any more
+  expect(r.afterPageScroll).toBe(r.before);             // page scroll does not slide the photos
+  expect(r.swiped).toBeGreaterThan(100);                // the person swipes it sideways
+  expect(r.docW).toBeLessThanOrEqual(r.vw);             // no sideways page scroll
 });
 
 test("point 11 · photo strip section doesn't touch the sections around it", async ({ page }) => {

@@ -10,7 +10,7 @@ import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { MON, PRICE_BANDS, priceOk, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay } from "@/lib/events";
-import { PinnedPhotoStrip } from "./Photos";
+import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { CITY_CENTER, areaPoint, kmBetween } from "@/lib/geo";
 import { AreaMap } from "./AreaMap";
@@ -294,7 +294,7 @@ export function Wall() {
   return (
     <Gallery label="Reviews" auto={4200}>
       {reviews.map((r, i) => {
-        const title = r.event_title ?? byId(r.plan_ref)?.title.split(" · ")[0] ?? "a meetra plan";
+        const title = r.event_title ?? byId(r.plan_ref)?.title.split(" · ")[0] ?? "a minglos plan";
         return (
           <motion.figure key={r.first_name + r.created_at} className={`quote c${i % 6}`}
             initial={{ opacity: 0, y: 30, rotate: 0 }} whileInView={{ opacity: 1, y: 0, rotate: rots[i % rots.length] }}
@@ -314,7 +314,8 @@ export function Wall() {
 /* ---------- real photos from past meetups ---------- */
 export function Moments({ head }: { head?: React.ReactNode }) {
   const photos = useMemo(() => momentPhotos(12), []);
-  return <PinnedPhotoStrip photos={photos} label="Photos from past meetups" head={head} />;
+  // a simple strip you swipe right to left yourself; the page scrolls normally (no pinning while scrolling down)
+  return <>{head}<PhotoStrip photos={photos} label="Photos from past meetups" /></>;
 }
 
 export function Stats() {

@@ -58,7 +58,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
 
   const onCode = useCallback((text: string) => {
     const m = /-PASS:(\d+):/.exec(text) ?? /^#?0*(\d{1,9})$/.exec(text.trim());
-    if (!m) { setHit({ kind: "bad", title: "Not a meetra pass", sub: text.slice(0, 60) }); buzz(300); return; }
+    if (!m) { setHit({ kind: "bad", title: "Not a minglos pass", sub: text.slice(0, 60) }); buzz(300); return; }
     checkIn(Number(m[1]));
   }, [checkIn]);
 

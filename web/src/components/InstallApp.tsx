@@ -1,5 +1,5 @@
 "use client";
-// "Add meetra to your home screen": registers the service worker, catches Chrome's install prompt,
+// "Add minglos to your home screen": registers the service worker, catches Chrome's install prompt,
 // and shows iPhone users how to do it from Safari's share menu.
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
@@ -50,8 +50,8 @@ function useInstall() {
 
 function IosSteps({ onClose }: { onClose: () => void }) {
   return (
-    <motion.div className="ios-steps" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} role="dialog" aria-label="How to add meetra to your home screen">
-      <b>Add meetra to your Home Screen</b>
+    <motion.div className="ios-steps" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} role="dialog" aria-label="How to add minglos to your home screen">
+      <b>Add minglos to your Home Screen</b>
       <ol><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button <span aria-hidden="true">⬆️</span></li><li>Choose <b>Add to Home Screen</b></li></ol>
       <button type="button" className="btn btn-ink btn-sm" onClick={onClose}>Got it</button>
     </motion.div>
@@ -65,7 +65,7 @@ export function InstallMenuItem() {
   return (
     <>
       <button type="button" className="sheet-item install-item" onClick={async () => { if ((await i.install()) === "ios") setSteps(true); }}>
-        <span>📲</span><b>Get the app<small>Add meetra to your home screen</small></b><i>→</i>
+        <span>📲</span><b>Get the app<small>Add minglos to your home screen</small></b><i>→</i>
       </button>
       <AnimatePresence>{steps && <IosSteps onClose={() => setSteps(false)} />}</AnimatePresence>
     </>
@@ -90,7 +90,7 @@ export function InstallBanner() {
           {steps ? <IosSteps onClose={hide} /> : <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${BASE}/icons/icon-192.png`} alt="" width={44} height={44} />
-            <div><b>Get the meetra app</b><small>One tap from your home screen. Free.</small></div>
+            <div><b>Get the minglos app</b><small>One tap from your home screen. Free.</small></div>
             <button type="button" className="btn btn-sun btn-sm" onClick={async () => { const r = await i.install(); if (r === "ios") setSteps(true); else hide(); }}>Add</button>
             <button type="button" className="ib-x" aria-label="Not now" onClick={hide}>✕</button>
           </>}

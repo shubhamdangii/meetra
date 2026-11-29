@@ -1,5 +1,5 @@
 "use client";
-// Host desk (/host/ for approved hosts): propose events → the meetra team approves → live.
+// Host desk (/host/ for approved hosts): propose events → the minglos team approves → live.
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
