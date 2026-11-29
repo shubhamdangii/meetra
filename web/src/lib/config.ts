@@ -11,7 +11,7 @@ export const CONFIG: {
   tagline: "Hosted meetups for people coming solo.",
   whatsapp: "910000000000",        // your WhatsApp number with country code, no +
   email: "support.minglos@gmail.com",
-  instagram: "https://instagram.com/",
+  instagram: "https://instagram.com/minglos.in",
   whatsappCommunity: "https://chat.whatsapp.com/",
 
   defaultCity: "ahmedabad",

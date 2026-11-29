@@ -172,3 +172,14 @@ test("point 8 · 'Become a host' lists events for the city you chose (saved city
   const first = await count(); await page.reload(); await settle(page);
   expect(await count()).toBe(first);
 });
+
+test("footer Instagram link opens the minglos.in page in a new tab", async ({ page }, info) => {
+  const errs = errors(page);
+  await page.goto(""); await settle(page);
+  const link = page.locator("footer a", { hasText: /^Instagram$/ });
+  await link.scrollIntoViewIfNeeded();
+  await expect(link).toHaveAttribute("href", "https://instagram.com/minglos.in");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await page.screenshot({ path: `test-results/footer-instagram-${info.project.name}.png` });
+  expect(errs, errs.join("\n")).toEqual([]);
+});
