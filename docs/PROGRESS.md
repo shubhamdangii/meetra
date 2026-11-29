@@ -46,6 +46,17 @@ Done
   point 32 (migration 20261129030000: no rating your own hosted/created plan; checked in a rolled-back transaction).
 - Next: point 33 (admin tabs easy on phone). Point 31 error messages not yet seen in the browser.
 
+- 29 Nov: point 31 checked live as admin (Hinglish date errors, Reset clears booking close; nothing saved).
+  Point 33 partly: all 10 admin tabs open on phone, no errors, no sideways scroll, clear empty-list messages.
+
+NEXT IN A NEW CHAT (owner's order):
+1. Point 33 fully: as admin, press EVERY button in every admin tab (Dashboard, Approvals, Events incl. add date,
+   reschedule, location, assign host, inactive switch, Hosts, Seat requests approve/waitlist/decline, Door, Interest,
+   Brands, Team, Activity), phone + desktop. The owner says the friend admin agreed to test approvals; never act as him.
+   Restore or remove everything a test creates. Note: REQ-1113 (owner made melodymodi a host) is the owner's real request.
+2. Owner's todo (not code): Gmail support.minglos@gmail.com + app password -> Supabase SMTP; domain within the hour,
+   then move the site to the domain, Supabase/Google URLs, Google brand verification; Meta WhatsApp later.
+
 Owner's questions to answer first (think like a user):
 - Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
   has 20 rows). Admin turns them on in Events > Inactive tab (switch). Then the host can pick them. Goal: 2-3 events per day.
