@@ -34,7 +34,11 @@ Done
   home gallery is a plain swipe strip (test point 7 passes on live, phone + desktop), profile: phone number card near the
   top, form first, quests/badges/invites after it. Migration 20261129010000: members who requested, are waitlisted or
   confirmed get "New date or time" when an event is rescheduled (checked in a rolled-back transaction).
-- Still says "meetra" inside a few database messages (e.g. "Only the meetra team can ..."): needs a migration to rename.
+- Migration 20261129020000: database messages say "minglos" (2 functions rewritten, 0 old-name messages left).
+- Reschedule notification checked live 29 Nov: user request on Run Club 2 Dec, event moved +30 min in the database
+  (same change an approved admin reschedule makes): only the user got "New date or time" (and "request received"),
+  event page showed 7 am. Time put back (no second notification), request and 2 notifications removed, 0 requests left.
+  The admin "Reschedule" button itself was not used: it goes to the friend admin for approval.
 
 Owner's questions to answer first (think like a user):
 - Why only 2 events to pick: 20 of the 22 example plans are switched OFF in the admin Event library (public.hidden_templates
