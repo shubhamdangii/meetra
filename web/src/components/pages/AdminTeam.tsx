@@ -117,7 +117,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             </motion.button>
           )}
         </AnimatePresence>
-        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (code.trim()) onCode(code); setCode(""); }}>
+        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (code.trim()) onCode(code); else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
           <span className="ci-hash" aria-hidden="true">#</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" placeholder="Pass number" aria-label="Pass number, for example 00123" />
           <motion.button whileTap={{ scale: 0.95 }} className="ci-go" type="submit">Check in</motion.button>

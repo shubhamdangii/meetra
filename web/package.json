@@ -20,7 +20,8 @@
     "qa:roles": "node tests/seed/verify-roles.mjs",
     "qa:config": "node tests/qa/config-default.test.mjs",
     "qa:test": "playwright test -c playwright.qa.config.ts",
-    "qa:report": "node tests/qa/report.mjs"
+    "qa:report": "node tests/qa/report.mjs",
+    "test:unit": "playwright test -c playwright.unit.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

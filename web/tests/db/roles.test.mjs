@@ -117,6 +117,15 @@ try {
   r = await as(B.auth, "select public.admin_decide_request($1, true, 'ok')", [rid]); ok("the other admin approves it", r.ok, r.err);
   ok("approved event is live", (await q1("select status from public.custom_plans where id = $1", [draft.row?.v])).status === "approved");
 
+  console.log("\nBUG-5 · withdrawing a new-event request hides its draft");
+  const wd = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_withdraw", city_slug: "ahmedabad", category: "games", starts_at: iso(96), ends_at: iso(98), area: "QA", price: 0, price_type: "free", seats: 6 })]);
+  const wreq = await as(A.auth, "select public.admin_submit_request('event','create',$1,null,'QA') v", [wd.row?.v]);
+  const wrid = (await q1("select id from public.admin_requests where req_no = $1", [wreq.row?.v]))?.id;
+  r = await as(A.auth, "select public.admin_withdraw_request($1)", [wrid]); ok("maker withdraws the request", r.ok, r.err);
+  const after = await q1("select status, deleted_at from public.custom_plans where id = $1", [wd.row?.v]);
+  ok("…and the draft is hidden (deleted_at set), not left in the list", !!after?.deleted_at, JSON.stringify(after));
+  r = await as(A.auth, "select public.admin_withdraw_request($1)", [wrid]); ok("withdrawing twice is refused", !r.ok && /already withdrawn/.test(r.err), r.err);
+
   console.log("\nEvents · Active / Inactive switch (no delete)");
   const LIVE = draft.row?.v; const liveRef = (await q1("select plan_ref from public.custom_plans where id = $1", [LIVE])).plan_ref;
   r = await as(H.auth, "select public.admin_set_event_active($1, false, 'QA')", [LIVE]); ok("host can't switch an event off", !r.ok && /Main admins only/.test(r.err), r.err);

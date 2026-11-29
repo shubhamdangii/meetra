@@ -68,8 +68,8 @@ export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolea
   if (f.category === "other" && f.other.trim().length < 2) return "Apni category likhiye (jaise: Poetry).";
   if (f.area.trim().length < 2) return "Area likhiye (jaise: Prahlad Nagar).";
   if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location me Google Maps ka link daaliye (google.com/maps ya maps.app.goo.gl), ya box khali chhod dijiye.";
-  if (!f.starts) return "Start date aur time chuniye.";
-  if (!f.ends) return "End date aur time chuniye.";
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.starts)) return "Start date aur time chuniye.";   // also catches a cleared date ("T20:00")
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.ends)) return "End date aur time chuniye.";
   const s = istMs(f.starts), e = istMs(f.ends), c = f.closes ? istMs(f.closes) : s - H4;
   if (!opts.allowPastStart && s <= Date.now()) return "Start time beet chuka hai. Aage ki date ya time chuniye.";
   if (e <= s) return "End time start ke baad hona chahiye. End time aage kijiye.";

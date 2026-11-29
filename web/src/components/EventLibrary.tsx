@@ -4,7 +4,7 @@
 //         Nothing is ever deleted. Changes to live events go to the other admin (maker-checker); the switch is instant + logged.
 // Hosts:  add a date from any card (the team approves it).
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burstFrom } from "./fx";
@@ -92,6 +92,8 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
   const [sort, setSort] = useState<SortF>(SORT_ALL);
   const [chooser, setChooser] = useState(false);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  // A fast double click runs the handler twice before "busy" disables the button, so lock it right away.
+  const sending = useRef(false);
   useEffect(() => { if (newTick) setChooser(true); }, [newTick]);
   // quick changes on a live event: just the time, or just the place (full form stays one tap away)
   const [quick, setQuick] = useState<{ e: LibEvent; kind: "time" | "place"; date: string; st: string; en: string; area: string; maps: string; landmark: string; meet: string; address: string; note: string } | null>(null);
@@ -140,6 +142,9 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     const dates = repeatDates(add.date, add.rep).map((ymd) => ({ ...add.f, starts: `${ymd}T${st}`, ends: en <= st ? nextDay(`${ymd}T${en}`) : `${ymd}T${en}`, closes: "" }));
     if (dates.length > 40) return setErr("That's more than 40 dates. Pick fewer days or weeks.");
     for (const d of dates) { const p = validateEvent(d); if (p) return setErr(p); }
+    if (sending.current) return;
+    sending.current = true;
+    try {
     setErr(""); setBusy(true);
     const btn = ev.currentTarget; const sent: string[] = [];
     for (const d of dates) {
@@ -156,6 +161,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     burstFrom(btn, ["🎉", "✨", "📅"], 12);
     toast(sent.length > 1 ? `${sent.length} dates sent ✓ (${sent[0]}…${sent[sent.length - 1]})` : `${sent[0]} sent ✓ ${admin ? "The other admin approves it" : "The team checks it"}`);
     setAdd(null); onChange?.();
+    } finally { sending.current = false; }
   }
 
   async function toggle(card: Card) {
@@ -206,10 +212,12 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       if (same(p.area, quick.e.area) && same(p.maps_url, quick.e.maps_url) && same(p.landmark, quick.e.landmark) && same(p.meeting_point, quick.e.meeting_point) && same(p.address, quick.e.address)) return setQErr("Change something first.");
       diff = { area: p.area, maps_url: p.maps_url, landmark: p.landmark, meeting_point: p.meeting_point, address: p.address };
     }
+    if (sending.current) return;
+    sending.current = true;
     setQErr(""); setBusy(true);
     const note = quick.note.trim() || (quick.kind === "time" ? `Reschedule to ${fmtDT(p.starts_at as string)}` : `New location: ${p.area}`);
-    const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: quick.e.id, p_payload: diff, p_note: note });
-    setBusy(false);
+    const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: quick.e.id, p_payload: diff, p_note: note }).then((r) => r, (e: Error) => ({ data: null, error: e }));
+    sending.current = false; setBusy(false);
     if (error) return setQErr(error.message);
     toast(`${data} sent ✓ Live event stays the same until the other admin approves`); setQuick(null); onChange?.();
   }
