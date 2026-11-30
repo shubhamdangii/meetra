@@ -120,6 +120,23 @@ Screen tests: `web/tests/qa/15-payments-refunds.spec.ts` (fake Supabase inside t
 - [ ] NOT TESTED (real data or the friend's account): Approve / Reject (no requests for me), Seat request Approve / Waitlist / Decline (only a real request by melodymodi), host Request edit / Deactivate / Remove, Edit draft "tett" (akash), Withdraw REQ-1113 (owner's real request), sending Reschedule / Location / host change / New event, Refund send, Door camera scanner, Inactive switch (not found as a switch in Manage list)
 - Clean-up: REQ-1117 and REQ-1118 withdrawn; their 2 drafts (custom_plans 623, 624) and 2 notifications to the friend (687, 688) deleted.
 
+Fixed 29-30 Nov (55992e9, fcee645; migrations 20261129050000 + 20261129060000 applied to live):
+- [x] BUG-4 double click: 3 clicks -> one request (REQ-1123), DB check - PASS live
+- [x] BUG-5 withdraw hides the draft: REQ-1123 withdrawn, draft gone from Manage list (All 15, Draft 1); DB test - PASS
+- [x] BUG-6 cleared reschedule date -> "Start date aur time chuniye.", no new error; unit test (npm run test:unit) - PASS live
+- [x] BUG-7 empty door pass -> "Pass number likhiye" - PASS live (screenshot)
+
+## Host application: one main admin (30 Nov, live minglos.in, real accounts)
+- [x] Member: empty pitch blocked by the browser; full application (Create my own, Board Games Evening, 20 Dec) -> "You're in the host line #1"; double click -> one application (#40) - PASS
+- [x] Admin: application shows all details in Hosts > Applications; dialog says "One main admin is enough"; "Make them a host" (double click) -> toast "Shubham is now a host", host #69 active at once, application approved, 0 requests, 0 notifications to the friend - PASS (DB)
+- [x] Admin Activity: "Host application approved: ... (one main admin, no second approval)", host added, draft created - PASS
+- [x] Member: Host desk "Hi Shubham", draft Board Games Evening ready to send - PASS (screenshot)
+- [x] DB tests: 84 passed, 0 failed (one-admin approval, refused for a host, second approval refused)
+- [x] Clean-up: draft 706, host 69, application 40 removed; member back to the apply form
+- [x] Google screen says "to continue to minglos.in"; session refresh after expiry -> 200, still logged in
+- [ ] NOT TESTED: two admins pressing at the same moment (row lock, checked only by reading), "Create a new event instantly" and "pick an existing event" choices in the live dialog (DB test and dry run cover "no event")
+- Note: a member session left overnight in the pane could not be refreshed (400 on /auth/v1/token); a fresh session refreshes fine. Cause not found.
+
 Found (not fixed, owner decides):
 - **BUG-4**: Double click on "Add & send for approval" creates two requests (REQ-1117 and REQ-1118 for one date).
 - **BUG-5**: Withdrawing an "add date" request leaves its draft event in Manage list (Draft count goes up).

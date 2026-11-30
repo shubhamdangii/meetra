@@ -58,6 +58,12 @@ Done
   not checked yet. For "minglos" on Google's screen: brand verification needs a Privacy Policy page (not built yet).
   Payments tab (0693b1e) was built in a separate session.
 
+- 29-30 Nov: point 33 admin buttons tested on minglos.in (TESTING.md). BUG-4..7 fixed and checked live (55992e9).
+  Host applications: ONE main admin approves, host active at once (fcee645, migration 20261129060000). Add host / edit /
+  deactivate / remove still need the other admin. Migrations are applied with a node script (see TESTING.md); only 7 of 49
+  are recorded in supabase_migrations.schema_migrations (history was never kept). Claude may switch accounts itself with
+  "Continue with Google" in the pane (owner's OK, 30 Nov); never type a password or code.
+
 NEXT IN A NEW CHAT (owner's order):
 1. Point 33 fully: as admin, press EVERY button in every admin tab (Dashboard, Approvals, Events incl. add date,
    reschedule, location, assign host, inactive switch, Hosts, Seat requests approve/waitlist/decline, Door, Interest,
