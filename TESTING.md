@@ -156,7 +156,8 @@ Tests: `web/tests/smoke/secret-santa.spec.ts`. Pixel 7 and desktop Chrome ran on
 - [x] Pass the phone: Back shows nothing, Hide removes the name at once, "already looked" asks first _(logged-out)_ - **PASS** 3 devices (santa-4-pass-*.png, santa-6-done-*.png)
 - [x] Refresh mid-round keeps the same draw and who looked; New draw asks first, then resets _(logged-out)_ - **PASS** 3 devices
 - [x] Sad paths: double tap on Draw and on "show me", a broken saved draw, 18-letter names with no sideways scroll _(logged-out)_ - **PASS** 3 devices (santa-8-long-pass-*.png, santa-9-long-reveal-*.png)
-- [ ] Secret Santa on the deployed site https://minglos.in/: not tested until this commit is pushed and deployed.
+- [x] Same 4 tests on the deployed site https://minglos.in/ (30 Nov, commit bb9ce6f live) _(logged-out)_ - **PASS** 12 of 12: iphone-13, pixel-7, desktop-chrome, run with 1 worker. Safari's "due to access control checks" message for requests cut off by a page reload is ignored; it shows on every page (seen on /games/ and Word Chain too).
+- [ ] Card line "Draw names on one phone. Gift in secret." leaves "secret." alone on the last line on iPhone (UI rule). Fix waiting for approval.
 
 ## Findings (fixed in the repo)
 

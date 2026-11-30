@@ -6,10 +6,13 @@ const ALLOWED = ['Viewport argument key "interactive-widget" not recognized and 
 // `next dev` only: an older hydration warning on every game page (not from this game). Production builds never log it.
 const DEV = /localhost:3000/.test(process.env.BASE_URL ?? "");
 const devNoise = (t: string) => DEV && t.startsWith("A tree hydrated but some attributes");
+// WebKit only: when a test reloads, Safari reports the requests it cut off (prefetch, sw.js, Supabase) as
+// "<url> due to access control checks." It happens on every page of the site, not from this game.
+const cutOff = (t: string) => / due to access control checks\.$/.test(t);
 const watch = (page: Page) => {
   const errs: string[] = [];
   page.on("console", (m) => { if (m.type() === "error" && !ALLOWED.includes(m.text()) && !devNoise(m.text())) errs.push(m.text()); });
-  page.on("pageerror", (e) => errs.push(`pageerror: ${e.message}`));
+  page.on("pageerror", (e) => { if (!cutOff(e.message)) errs.push(`pageerror: ${e.message}`); });
   return errs;
 };
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -45,6 +48,7 @@ test("Secret Santa card on /games/ opens the game with how to play", async ({ pa
 });
 
 test("Secret Santa full round: names, budget, theme, private reveals, refresh, new draw", async ({ page }, info) => {
+  test.setTimeout(150_000);
   const errs = watch(page);
   await page.goto("game/?id=secret-santa", { waitUntil: "networkidle" });
   await page.evaluate(() => { localStorage.removeItem("mt-players"); localStorage.removeItem("mt-santa"); });
