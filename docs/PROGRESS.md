@@ -64,6 +64,14 @@ Done
   are recorded in supabase_migrations.schema_migrations (history was never kept). Claude may switch accounts itself with
   "Continue with Google" in the pane (owner's OK, 30 Nov); never type a password or code.
 
+- 30 Nov: main admins independent (fa2676f, every admin change live at once, FYI to the other admin). Events:
+  date order, start-end, date filter, bulk active/inactive (bookings block hiding), auto refresh, history (1a6ea28).
+  Admin Events redesign (32038ba): one list by day, tabs Live/Hidden/Drafts/Over/Cancelled/Templates, needs-attention
+  chips, filters behind one button, tap = event panel; Templates = all 73 event types (photo folders). "73 events
+  missing" was the 51 types that had no example plan; nothing was deleted (26 'deleted' log rows were templates
+  switched off by the friend). GTA-Goat folder is empty, so it is not on the live site until it has a photo.
+  Point 8 (host-assigned notice at a chosen time) planned, NOT built: owner said later.
+
 NEXT IN A NEW CHAT (owner's order):
 1. Point 33 fully: as admin, press EVERY button in every admin tab (Dashboard, Approvals, Events incl. add date,
    reschedule, location, assign host, inactive switch, Hosts, Seat requests approve/waitlist/decline, Door, Interest,
