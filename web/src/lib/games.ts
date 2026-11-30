@@ -7,7 +7,7 @@ export type Deck = {
   id: string; name: string; for: string; color: string; ink?: string; emoji: string;
   blurb: string; kinds: Record<string, { label: string; dot: string }>; cards: Card[];
 };
-export type Party = { id: string; name: string; line: string; players: string; icon: string; min: number; color: string; how: string[] };
+export type Party = { id: string; name: string; line: string; players: string; icon: string; min: number; max?: number; color: string; how: string[] };
 
 const K = {
   warm: { label: "Warm-up", dot: "#FFC93C" },
@@ -186,6 +186,8 @@ export const PARTY: Party[] = [
     how: ["Pick a theme: food, places, films or anything.", "Say a word that starts with the last letter of the previous word, then type it in.", "10 seconds a turn. Repeat a word or run out of time and you're out. Last one in wins."] },
   { id: "story-chain", name: "Story Chain", line: "One line each. Nobody sees the whole thing.", players: "3+ players", icon: "📜", min: 3, color: "#DDEBB8",
     how: ["The app starts a story.", "Each person only sees the last line, then adds one of their own.", "At the end, read the whole thing out loud."] },
+  { id: "secret-santa", name: "Secret Santa", line: "Draw names on one phone. Gift in secret.", players: "3 to 30 players", icon: "🎁", min: 3, max: 30, color: "#FFD6E3",
+    how: ["Type everyone's name. Add a budget and a gift theme if you like.", "Tap Draw. The app shuffles so nobody gets their own name.", "Pass the phone. Each person taps their name, sees who they gift, then taps Hide before handing it on.", "Keep it secret till gift day. Then guess who your Santa was."] },
 ];
 
 // ---------- content for the party engines ----------
@@ -288,3 +290,6 @@ export const CHARADES = [
   "Hum Aapke Hain Koun", "Golmaal", "Dil Chahta Hai", "Bajrangi Bhaijaan", "Zindagi Na Milegi Dobara", "Kal Ho Naa Ho", "Munna Bhai MBBS",
   "Yeh Jawaani Hai Deewani", "Stree", "Tumbbad", "Swades", "Rockstar", "Kahaani", "Gully Boy", "Hera Pheri", "Main Hoon Na", "Devdas",
 ];
+
+// Secret Santa gift themes (optional, picked on the setup screen).
+export const SANTA_THEMES = ["Anything goes", "Handmade", "Something to eat", "Funny", "Books", "Cosy", "Desk or work", "Plants"];

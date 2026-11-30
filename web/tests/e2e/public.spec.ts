@@ -154,7 +154,7 @@ test("point 15 · every game has a retro cover that loads", async ({ page }) => 
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } });
   await page.waitForTimeout(1500);
   const covers = await page.evaluate(() => [...document.querySelectorAll("img.game-cover, .party-cover img")].map((i) => ({ src: (i as HTMLImageElement).src, ok: (i as HTMLImageElement).naturalWidth > 0 })));
-  expect(covers.length).toBe(22);
+  expect(covers.length).toBe(23);
   expect(covers.filter((c) => !c.ok).map((c) => c.src)).toEqual([]);
 });
 

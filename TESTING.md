@@ -146,6 +146,18 @@ Found (not fixed, owner decides):
 - Data: REQ-1113 (melodymodi host) is still pending although REQ-1114 for the same host was approved.
 - Phone: opening the admin by a link to a later tab (e.g. ?tab=events) leaves that tab off-screen in the sideways tab row.
 
+## Secret Santa game (30 Nov, browser only, no database)
+
+Tests: `web/tests/smoke/secret-santa.spec.ts`. Pixel 7 and desktop Chrome ran on the production build (`npm run build`, served on localhost:3200). iPhone 13 (WebKit) ran on `npm run dev`, because WebKit cannot load the production build over plain http on localhost (the CSP upgrades it to https). Screenshots: `web/test-results/santa/`.
+- [x] Card with retro cover on /games/, opens the game, How to play _(logged-out)_ - **PASS** iphone-13, pixel-7, desktop-chrome (santa-card-*.png)
+- [x] Names: empty name ignored, 2 names cannot start, 30 is the cap, a 31st name is refused _(logged-out)_ - **PASS** 3 devices (santa-1-names-*.png, santa-7-thirty-*.png)
+- [x] Budget and theme show on the reveal and the list _(logged-out)_ - **PASS** 3 devices (santa-2-setup-*.png, santa-5-reveal-*.png)
+- [x] Draw: nobody gets themselves, everyone gives and gets exactly once (5 names, plus 10 draws of 30) _(logged-out)_ - **PASS** 3 devices
+- [x] Pass the phone: Back shows nothing, Hide removes the name at once, "already looked" asks first _(logged-out)_ - **PASS** 3 devices (santa-4-pass-*.png, santa-6-done-*.png)
+- [x] Refresh mid-round keeps the same draw and who looked; New draw asks first, then resets _(logged-out)_ - **PASS** 3 devices
+- [x] Sad paths: double tap on Draw and on "show me", a broken saved draw, 18-letter names with no sideways scroll _(logged-out)_ - **PASS** 3 devices (santa-8-long-pass-*.png, santa-9-long-reveal-*.png)
+- [ ] Secret Santa on the deployed site https://minglos.in/: not tested until this commit is pushed and deployed.
+
 ## Findings (fixed in the repo)
 
 BUG-1 and BUG-2 are fixed by migrations 20261128040000 and 20261128050000 (applied to live on 2026-11-28). BUG-3 is fixed in EventPage.tsx. Their tests above now pass. Original reports:

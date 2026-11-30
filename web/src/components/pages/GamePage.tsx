@@ -10,7 +10,7 @@ import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
 import { store } from "@/lib/store";
 import {
-  ANTAKSHARI_LETTERS, CHARADES, DECKS, TABOO, TRIVIA, WORD_THEMES, EMOJI_CLUES, HEADS_UP, HOT_SEAT, PARTY, SPEED_PROMPTS, SPIN_TASKS, STORY_STARTS,
+  ANTAKSHARI_LETTERS, CHARADES, DECKS, TABOO, TRIVIA, WORD_THEMES, EMOJI_CLUES, HEADS_UP, HOT_SEAT, PARTY, SANTA_THEMES, SPEED_PROMPTS, SPIN_TASKS, STORY_STARTS,
   UNDERCOVER_PAIRS, VOTE_Q, WYR, type Deck, type Party,
 } from "@/lib/games";
 
@@ -45,13 +45,14 @@ function usePlayers() {
   return { names, add: (n: string) => { const t = n.trim().slice(0, 18); if (t && !names.includes(t)) save([...names, t]); }, remove: (n: string) => save(names.filter((x) => x !== n)) };
 }
 
-function Players({ pl, min }: { pl: ReturnType<typeof usePlayers>; min: number }) {
+function Players({ pl, min, max }: { pl: ReturnType<typeof usePlayers>; min: number; max?: number }) {
+  const full = !!max && pl.names.length >= max;
   const [v, setV] = useState("");
   return (
     <div className="gm-players">
       <form className="gm-add" onSubmit={(e) => { e.preventDefault(); pl.add(v); setV(""); buzz(); }}>
-        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a name" aria-label="Player name" maxLength={18} />
-        <button className="btn btn-ink btn-sm" type="submit">+ Add</button>
+        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a name" aria-label="Player name" maxLength={18} disabled={full} />
+        <button className="btn btn-ink btn-sm" type="submit" disabled={full}>+ Add</button>
       </form>
       <div className="gm-names">
         <AnimatePresence>
@@ -62,7 +63,7 @@ function Players({ pl, min }: { pl: ReturnType<typeof usePlayers>; min: number }
           ))}
         </AnimatePresence>
       </div>
-      <p className="fine">{pl.names.length < min ? `Add at least ${min} names. ` : `${pl.names.length} playing. `}Names stay on this phone only.</p>
+      <p className="fine">{pl.names.length < min ? `Add at least ${min} names. ` : max && pl.names.length > max ? `Too many names, ${max} at most. ` : `${pl.names.length} playing${full ? ", that is the most" : ""}. `}Names stay on this phone only.</p>
     </div>
   );
 }
@@ -193,7 +194,7 @@ function PartyGame({ p }: { p: Party }) {
   const pl = usePlayers();
   const [go, setGo] = useState(false);
   const needs = !["heads-up", "emoji-charades", "would-you-rather", "antakshari", "hot-seat", "taboo", "dumb-charades", "trivia"].includes(p.id);
-  const ok = !needs || pl.names.length >= p.min;
+  const ok = !needs || (pl.names.length >= p.min && (!p.max || pl.names.length <= p.max));
   const Engine = ENGINES[p.id];
   if (go && ok) return (
     <div className="gm-play">
@@ -206,7 +207,7 @@ function PartyGame({ p }: { p: Party }) {
     <>
       <Head eyebrow={`Party mode · ${p.players}`} title={p.name} line={p.line} />
       <div className="panel gm-setup">
-        {needs ? <><h3>Who&apos;s playing?</h3><Players pl={pl} min={p.min} /></> : <p className="muted" style={{ marginBottom: 4 }}>No setup needed. Gather round.</p>}
+        {needs ? <><h3>Who&apos;s playing?</h3><Players pl={pl} min={p.min} max={p.max} /></> : <p className="muted" style={{ marginBottom: 4 }}>No setup needed. Gather round.</p>}
         <button className="btn btn-sun btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={() => { setGo(true); buzz(); noteGamePlayed(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>▶ Start</button>
       </div>
       <How steps={p.how} />
@@ -616,8 +617,102 @@ function WordChain({ names }: EP) {
   );
 }
 
+/* ---------------- Secret Santa ---------------- */
+type SantaSave = { names: string[]; to: number[]; seen: boolean[]; budget: string; theme: string };
+const SANTA_KEY = "mt-santa";
+
+/** Random draw where nobody gets themselves: reshuffle until no one lands on their own spot (about 3 tries on average). */
+function santaDraw(n: number) {
+  const idx = Array.from({ length: n }, (_, k) => k);
+  if (n < 2) return idx;
+  for (;;) { const to = shuffle(idx); if (to.every((t, k) => t !== k)) return to; }
+}
+
+/** A saved draw is used only if it still matches these names and is a valid draw (nobody on themselves). */
+function santaOk(s: SantaSave | null, names: string[]): s is SantaSave {
+  const n = names.length;
+  if (!s || !Array.isArray(s.names) || !Array.isArray(s.to) || !Array.isArray(s.seen)) return false;
+  if (s.names.length !== n || !s.names.every((x, k) => x === names[k])) return false;
+  if (s.to.length !== n || s.seen.length !== n || !s.seen.every((v) => typeof v === "boolean")) return false;
+  return new Set(s.to).size === n && s.to.every((t, k) => Number.isInteger(t) && t >= 0 && t < n && t !== k);
+}
+
+/** Second click of a double tap lands on whatever button just appeared, so ignore it. */
+const noDoubleTap = (e: React.MouseEvent) => { if (e.detail > 1 && (e.target as Element).closest("button")) { e.stopPropagation(); e.preventDefault(); } };
+
+/** One phone, everyone draws a name. Each person peeks in private; the draw survives a refresh on this phone. */
+function SecretSanta({ names }: EP) {
+  const [d, setD] = useState<SantaSave | null>(null); const [loaded, setLoaded] = useState(false);
+  const [budget, setBudget] = useState(""); const [theme, setTheme] = useState("");
+  const [open, setOpen] = useState<number | null>(null); const [shown, setShown] = useState(false); const [sure, setSure] = useState(false);
+  useEffect(() => {
+    const s = store.get<SantaSave | null>(SANTA_KEY, null);
+    if (s && typeof s === "object") { setBudget(typeof s.budget === "string" ? s.budget : ""); setTheme(typeof s.theme === "string" ? s.theme : ""); }
+    if (santaOk(s, names)) setD(s);
+    setLoaded(true);
+  }, [names]);
+  // Safari can bring a page back from its cache: never come back with a name on screen.
+  useEffect(() => { const off = () => { setShown(false); setOpen(null); }; addEventListener("pagehide", off); return () => removeEventListener("pagehide", off); }, []);
+  const save = (x: SantaSave | null) => { setD(x); store.set(SANTA_KEY, x ?? { names: [], to: [], seen: [], budget, theme }); };
+  const draw = (el: Element) => { save({ names, to: santaDraw(names.length), seen: names.map(() => false), budget: budget.trim(), theme: theme.trim() }); setSure(false); burstFrom(el, ["🎁", "✨", "🎄"], 10); buzz(); };
+  const hide = () => { if (d && open !== null) save({ ...d, seen: d.seen.map((v, k) => v || k === open) }); setShown(false); setOpen(null); buzz(); };
+  if (!loaded) return null;
+
+  if (!d) return (
+    <div className="panel gm-panel" onClickCapture={noDoubleTap}>
+      <h3>Budget <small className="muted">(optional)</small></h3>
+      <input className="gm-input" value={budget} onChange={(e) => setBudget(e.target.value)} maxLength={24} placeholder="For example ₹500" aria-label="Gift budget" />
+      <h3>Gift theme <small className="muted">(optional)</small></h3>
+      <div className="gm-themes">{SANTA_THEMES.map((t) => <button key={t} type="button" className={`pill ${theme === t ? "on" : ""}`} onClick={() => setTheme(theme === t ? "" : t)}>{t}</button>)}</div>
+      <input className="gm-input" value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={40} placeholder="Or type your own theme" aria-label="Gift theme" />
+      <button className="btn btn-sun btn-block gm-next" onClick={(e) => draw(e.currentTarget)}>🎁 Draw names for {names.length}</button>
+      <p className="fine">Nobody can draw their own name. The draw stays on this phone only.</p>
+    </div>
+  );
+
+  const left = d.seen.filter((v) => !v).length;
+  if (open !== null) {
+    const me = d.names[open];
+    // Plain card with no exit animation, so the name is gone the moment Hide is tapped.
+    return (
+      <div className="gm-stage ss-card" onClickCapture={noDoubleTap}>
+        <motion.div key={`${open}-${shown}`} className="gm-card" style={{ ["--cc" as string]: shown ? "#FFD6E3" : "#16122B" }}
+          initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
+          {shown ? (
+            <div className="gm-card-in center ss-reveal"><span className="eyebrow">{me}, only you</span><p>You are the Secret Santa for</p>
+              <h2 className="gm-word">{d.names[d.to[open]]}</h2>
+              {(d.budget || d.theme) && <div className="ss-rules">{d.budget && <span className="tag">💰 Budget: {d.budget}</span>}{d.theme && <span className="tag">🎨 Theme: {d.theme}</span>}</div>}
+              <button className="btn btn-ink" onClick={hide}>Got it, hide</button></div>
+          ) : d.seen[open] ? (
+            <div className="gm-card-in center dark"><span className="gm-big">👀</span><h2>{me} already looked</h2><p>Only {me} should look again. Everyone else, look away.</p>
+              <div className="gm-row"><button className="btn btn-white" onClick={() => setOpen(null)}>‹ Back</button><button className="btn btn-sun" onClick={() => { setShown(true); buzz(30); }}>I&apos;m {me}, show again</button></div></div>
+          ) : (
+            <div className="gm-card-in center dark"><span className="gm-big">🤫</span><h2>Pass to <span className="serif">{me}</span></h2><p>Nobody else look.</p>
+              <div className="gm-row"><button className="btn btn-white" onClick={() => setOpen(null)}>‹ Back</button><button className="btn btn-sun" onClick={() => { setShown(true); buzz(30); }}>I&apos;m {me}, show me</button></div></div>
+          )}
+        </motion.div>
+      </div>
+    );
+  }
+  return (
+    <div className="panel gm-panel" onClickCapture={noDoubleTap}>
+      <h3>{left ? "Tap your name to see who you gift" : "Everyone knows their person 🎉"}</h3>
+      <p className="muted">{left ? `${d.names.length - left} of ${d.names.length} have looked. Pass the phone on.` : "Keep it secret till gift day."}</p>
+      {(d.budget || d.theme) && <div className="ss-rules">{d.budget && <span className="tag">💰 {d.budget}</span>}{d.theme && <span className="tag">🎨 {d.theme}</span>}</div>}
+      <div className="ss-names">{d.names.map((n, k) => (
+        <button key={n} type="button" className={`ss-name ${d.seen[k] ? "seen" : ""}`} onClick={() => { setOpen(k); setShown(false); setSure(false); buzz(); }}>
+          <span>{n}</span><small>{d.seen[k] ? "✓ looked" : "tap to look"}</small></button>
+      ))}</div>
+      {sure ? (
+        <div className="gm-row"><button className="btn btn-white" onClick={() => setSure(false)}>Keep this draw</button><button className="btn btn-pink" onClick={() => { save(null); setSure(false); }}>Yes, new draw</button></div>
+      ) : <button className="btn btn-white btn-block" onClick={() => setSure(true)}>🔀 New draw</button>}
+      {sure && <p className="fine">A new draw means everyone has to look again.</p>}
+    </div>
+  );
+}
+
 const ENGINES: Record<string, (p: EP) => React.ReactNode> = {
-  trivia: Trivia, "word-chain": WordChain,
+  trivia: Trivia, "word-chain": WordChain, "secret-santa": SecretSanta,
   taboo: Taboo, "dumb-charades": DumbCharades,
   "speed-friending": SpeedFriending, undercover: Undercover, mafia: Mafia, "heads-up": HeadsUp, "hot-seat": HotSeat,
   "would-you-rather": WouldYouRather, "emoji-charades": EmojiCharades, "two-truths": TwoTruths, "secret-vote": SecretVote,
