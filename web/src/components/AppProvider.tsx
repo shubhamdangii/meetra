@@ -67,6 +67,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     getSupabase()?.from("hidden_templates").select("key").then(({ data }) => setHidden(new Set(((data ?? []) as { key: string }[]).map((r) => r.key))));
   }, []);
   useEffect(() => { reloadHidden(); }, [reloadHidden]);
+
+  // Admin "Refresh everyone's cache": when the site version in the database changes, this browser drops its saved
+  // copies of the site (pages, code, photos) and reloads once. Logins and personal choices (city, saved plans) stay.
+  useEffect(() => {
+    const sb = getSupabase(); if (!sb) return;
+    const KEY = "mt-cache-ver";
+    let busy = false;
+    const check = async () => {
+      if (busy) return; busy = true;
+      try {
+        const { data } = await sb.rpc("site_cache_version");
+        if (typeof data !== "string") return;
+        const mine = localStorage.getItem(KEY);
+        if (mine === null) { localStorage.setItem(KEY, data); return; }   // first visit: nothing old to clear
+        if (mine === data) return;
+        localStorage.setItem(KEY, data);
+        try { if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+        try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch {}
+        window.location.reload();
+      } catch {} finally { busy = false; }
+    };
+    check();
+    const onShow = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onShow);
+    const t = setInterval(check, 5 * 60_000);
+    return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
+  }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
 

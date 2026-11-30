@@ -119,9 +119,10 @@ try {
   const rq = await q1("select id, status, checker_id, maker_id from public.admin_requests where req_no = $1", [req.row?.v]);
   ok("…it is live at once (no waiting for the other admin)", rq?.status === "approved" && (await q1("select status from public.custom_plans where id = $1", [draft.row?.v]))?.status === "approved", JSON.stringify(rq));
   ok("…the record says the same admin made and approved it", rq?.checker_id === rq?.maker_id);
-  const fyi = await q1("select kind, title from public.admin_notifications where user_id = $1 and title like '%' || $2 || '%' order by id desc limit 1", [B.uid, req.row?.v]);
+  const fyi = await q1("select kind, title from public.admin_notifications where user_id = $1 and link like '%' || $2 || '%' order by id desc limit 1", [B.uid, req.row?.v]);
   ok("…the other admin gets an FYI, not an approval request", fyi?.kind === "info", JSON.stringify(fyi));
-  ok("…the maker gets no notification about their own change", +(await q1("select count(*) n from public.admin_notifications where user_id = $1 and title like '%' || $2 || '%'", [A.uid, req.row?.v])).n === 0);
+  ok("…the maker gets no notification about their own change", +(await q1("select count(*) n from public.admin_notifications where user_id = $1 and link like '%' || $2 || '%'", [A.uid, req.row?.v])).n === 0);
+  ok("…the FYI names the event, not a request code", /QA_draft/.test(fyi?.title ?? "") && !/REQ-/.test(fyi?.title ?? ""), fyi?.title);
   const upd = await as(A.auth, "select public.admin_submit_request('event','update',$1,$2::jsonb,'QA') v", [draft.row?.v, JSON.stringify({ area: "QA moved" })]);
   ok("a change to a live event is applied at once", upd.ok && (await q1("select area from public.custom_plans where id = $1", [draft.row?.v]))?.area === "QA moved", upd.err);
   const past = await as(A.auth, "select public.admin_submit_request('event','update',$1,$2::jsonb,'QA') v", [draft.row?.v, JSON.stringify({ starts_at: iso(-3), ends_at: iso(-1) })]);
@@ -151,6 +152,7 @@ try {
   r = await as(M.auth, "select * from public.admin_event_history($1)", [BX]); ok("a member can't read event history", !r.ok, r.err);
 
   console.log("\nHost application · one main admin approves, host is active at once (no second approval)");
+  await c.query("delete from public.host_applications where user_id = $1", [M.uid]);   // rolled back: the member may have a real open application on live
   r = await as(M.auth, "insert into public.host_applications (city_slug, plan_title, category, pitch, new_event) select 'ahmedabad', 'QA_host_app', 'games', 'QA pitch', $1::jsonb returning id", [JSON.stringify({ title: "QA_host_event", starts_at: iso(120), ends_at: iso(122), area: "QA" })]);
   ok("member applies to host", r.ok, r.err);
   const APP = r.row?.id;

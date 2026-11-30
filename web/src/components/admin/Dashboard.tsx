@@ -3,7 +3,8 @@
 import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
 import { CountUp } from "../fx";
-import { Chip, Empty, Stars, cityName, fmtDT, useRpc } from "./shared";
+import { Chip, Empty, Stars, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { useApp } from "../AppProvider";
 
 type Dash = {
   events: Record<"active" | "inactive" | "upcoming" | "ongoing" | "completed" | "draft" | "pending" | "cancelled", number>;
@@ -35,6 +36,7 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
   ];
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
+      <RefreshCache />
       <div className="dash-cards">{cards.map(([ic, n, l, tab], i) => (
         <motion.button key={l} type="button" className={`dash-card ${tab ? "link" : ""}`} disabled={!tab} onClick={() => tab && go(tab)}
           initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 20 }}>
@@ -158,3 +160,13 @@ function HostTable({ rows }: { rows: Dash["hosts"] }) {
   );
 }
 
+
+/** One tap: every open browser (members, hosts, admins) drops its saved copy of the site and reloads with the newest data. */
+function RefreshCache() {
+  const call = useCall(); const { confirm } = useApp(); const [busy, setBusy] = useState(false);
+  async function go() {
+    if (busy || !(await confirm({ title: "Refresh everyone's cache?", body: "Every open phone and laptop reloads the site once within a few minutes and shows the newest events and photos. Nobody is logged out.", ok: "Refresh for everyone" }))) return;
+    setBusy(true); await call("admin_refresh_cache", {}, "Done ✓ Everyone gets the fresh site within a few minutes"); setBusy(false);
+  }
+  return <div className="dash-refresh"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={go}>♻️ Refresh everyone&apos;s cache</button></div>;
+}
