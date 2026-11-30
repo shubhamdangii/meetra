@@ -72,6 +72,12 @@ Done
   switched off by the friend). GTA-Goat folder is empty, so it is not on the live site until it has a photo.
   Point 8 (host-assigned notice at a chosen time) planned, NOT built: owner said later.
 
+- 30 Nov (owner-approved, irreversible): ALL accounts except the 2 main admins deleted (13 accounts incl. the old test
+  host + member accounts, 4 host profiles, 7 host applications, 4 payments + 2 refunds, 14 admin requests they made,
+  175 notifications); 18 events now have no host; everyone logged out. Backup: .backups/2026-11-30-delete-users (git-ignored).
+  npm run test:db uses the deleted host/member/sub-admin accounts: it must be rewritten before it can run again.
+  Also: notification titles name the event (no REQ codes); Dashboard "Refresh everyone's cache" (5293387).
+
 NEXT IN A NEW CHAT (owner's order):
 1. Point 33 fully: as admin, press EVERY button in every admin tab (Dashboard, Approvals, Events incl. add date,
    reschedule, location, assign host, inactive switch, Hosts, Seat requests approve/waitlist/decline, Door, Interest,
