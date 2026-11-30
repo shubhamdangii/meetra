@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burstFrom } from "./fx";
-import { type AdminEvent, type AdminHost, type EventFormValue, type Repeat, AudiencePick, DayPartPick, RepeatPick, blankEvent, eventToForm, formToPayload, repeatDates, validateEvent } from "./admin/Events";
+import { type AdminEvent, type AdminHost, type EventFormValue, type Repeat, AudiencePick, DayPartPick, EventHistory, RepeatPick, blankEvent, eventToForm, formToPayload, repeatDates, validateEvent } from "./admin/Events";
 import { SORT_ALL, SortBar, type SortF } from "./ui";
 import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, useAsk } from "./admin/shared";
 import { CONFIG } from "@/lib/config";
@@ -34,6 +34,21 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** "2026-11-29T22:00" → same time on the next day (an event that ends after midnight) */
 const nextDay = (v: string) => { const d = new Date(v); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${v.slice(-5)}`; };
 const fmtDay = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+/** "01-Dec-2026 10:00 AM" (India time) */
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtFull = (s: string) => {
+  const d = new Date(new Date(s).getTime() + 5.5 * 36e5);   // India time, read with the UTC getters (same on every browser)
+  const h = d.getUTCHours(), h12 = h % 12 || 12;
+  return `${String(d.getUTCDate()).padStart(2, "0")}-${MON[d.getUTCMonth()]}-${d.getUTCFullYear()} ${String(h12).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+/** "3h", "1h 30m", "45m", "2d 3h" */
+const fmtDur = (a: string, b: string) => {
+  const m = Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000)); const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return [d ? `${d}d` : "", h ? `${h}h` : "", mm && !d ? `${mm}m` : ""].filter(Boolean).join(" ") || "0m";
+};
+const istYmd = (s: string | number) => new Date(new Date(s).getTime() + 5.5 * 36e5).toISOString().slice(0, 10);
+type DateF = "any" | "today" | "upcoming" | "past" | "day" | "range";
+type BulkResult = { active: boolean; changed: number; blocked: { id: number; title: string; starts_at: string; ends_at: string; booked: number; waiting: number }[]; failed: { id: number; title: string; error: string }[] };
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const spring = { type: "spring", stiffness: 420, damping: 32 } as const;
 const cats = (CATEGORIES as { id: string; label: string; icon: string }[]).filter((c) => c.id !== "all");
@@ -90,6 +105,9 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
   const [city, setCity] = useState(lockCity ?? "");
   const [add, setAdd] = useState<{ card: Card; f: EventFormValue; date: string; rep: Repeat } | null>(null);
   const [sort, setSort] = useState<SortF>(SORT_ALL);
+  const [dateF, setDateF] = useState<DateF>("any"); const [day, setDay] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [sel, setSel] = useState<Set<number>>(new Set()); const [bulk, setBulk] = useState<BulkResult | null>(null);
+  const [histFor, setHistFor] = useState<LibEvent | null>(null);
   const [chooser, setChooser] = useState(false);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   // A fast double click runs the handler twice before "busy" disables the button, so lock it right away.
@@ -116,7 +134,26 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
   }, [events]);
   const counts = useMemo(() => all.reduce((m, c) => { const t = tabOf(c); m[t] = (m[t] ?? 0) + 1; return m; }, {} as Record<Tab, number>), [all]);
   const sortOk = (c: Card) => (sort.cat === "all" || c.cat === sort.cat) && (sort.aud === "all" || c.aud === sort.aud) && (sort.part === "all" || c.part === sort.part);
-  const cards = all.filter((c) => tabOf(c) === tab && sortOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())));
+  // date filter: example plans have no date, so any date filter shows real events only
+  const dateOk = (c: Card) => {
+    if (dateF === "any") return true;
+    const e = c.ev; if (!e) return false;
+    const d = istYmd(e.starts_at), now = Date.now();
+    if (dateF === "today") return d === istYmd(now);
+    if (dateF === "upcoming") return new Date(e.starts_at).getTime() >= now;
+    if (dateF === "past") return new Date(e.ends_at).getTime() < now;
+    if (dateF === "day") return !day || d === day;
+    return (!from || d >= from) && (!to || d <= to);
+  };
+  // always in date order: nearest upcoming first (newest first on the Past tab); example plans (no date) after the events
+  const cards = all.filter((c) => tabOf(c) === tab && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
+  // bulk Active / Inactive: real events that have the switch
+  const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && (c.ev.display_status === "active" || !c.active);
+  const pickable = cards.filter(switchable).map((c) => c.ev!.id);
+  const allPicked = pickable.length > 0 && pickable.every((id) => sel.has(id));
+  useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const TABS: [Tab, string][] = admin ? [["active", "🟢 Active"], ["inactive", "⚪ Inactive"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
 
   /** Add a date in another city: copy that city's version of the plan (area, price…), keep the date and time already picked. */
@@ -173,11 +210,23 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       if (error) return toast("⚠️ " + error.message);
       toast(on ? "Active again ✓" : "Set inactive ✓"); reloadHidden(); return;
     }
-    const reason = on ? "" : await ask(`Set "${card.title}" inactive?`, "Why? (shown in the activity log)", { ok: "Set inactive" });
+    await setActive([card.ev!.id], on, `"${card.title}"`);
+  }
+
+  /** Switch one or many events. Events with any booking (confirmed or waiting) are never switched off: they are listed instead. */
+  async function setActive(ids: number[], on: boolean, what: string) {
+    if (!auth.client || !ids.length || sending.current) return;
+    const reason = on ? "" : await ask(`Set ${what} inactive?`, "Why? (shown in the activity log). Events with bookings are skipped.", { ok: "Set inactive" });
     if (reason === null) return;
-    const { error } = await auth.client.rpc("admin_set_event_active", { p_id: card.ev!.id, p_active: on, p_reason: reason || null });
+    sending.current = true; setBusy(true);
+    const { data, error } = await auth.client.rpc("admin_bulk_set_active", { p_ids: ids, p_active: on, p_reason: reason || null }).then((r) => r, (e: Error) => ({ data: null, error: e }));
+    sending.current = false; setBusy(false);
+    onChange?.(); reloadCustom();   // always show fresh data after the action, even if part of it failed
     if (error) return toast("⚠️ " + error.message);
-    toast(on ? "Active again ✓ It's back on the site" : "Set inactive ✓ Hidden from the site"); onChange?.(); reloadCustom();
+    const r = data as { changed: number[]; blocked: BulkResult["blocked"]; failed: BulkResult["failed"] };
+    setSel(new Set());
+    if (r.changed.length) toast(`${r.changed.length} ${r.changed.length === 1 ? "event" : "events"} ${on ? "active again ✓" : "set inactive ✓"}`);
+    if (r.blocked.length || r.failed.length) setBulk({ active: on, changed: r.changed.length, blocked: r.blocked, failed: r.failed });
   }
 
   async function assignHost(e: LibEvent, hostId: string) {
@@ -235,11 +284,30 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
         {!lockCity && <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>}
       </div>
       <SortBar v={sort} onChange={setSort} id={`lib-${mode}`} />
+      <div className="lib-bar lib-dates">
+        <select className="select" value={dateF} onChange={(e) => setDateF(e.target.value as DateF)} aria-label="Date">
+          <option value="any">Any date</option><option value="today">Today</option><option value="upcoming">Upcoming</option><option value="past">Past</option>
+          <option value="day">Pick a date…</option><option value="range">Date range…</option></select>
+        {dateF === "day" && <input type="date" className="select" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Date" />}
+        {dateF === "range" && <><input type="date" className="select" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
+          <input type="date" className="select" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To date" /></>}
+        {dateF !== "any" && <button type="button" className="btn btn-white btn-sm" onClick={() => { setDateF("any"); setDay(""); setFrom(""); setTo(""); }}>Clear date</button>}
+      </div>
       <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
           {tab === k && <motion.span layoutId={`lib-tab-${mode}`} className="lib-tab-bg" transition={spring} />}
           <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
         </button>))}</div>
+      {admin && pickable.length > 0 && (
+        <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
+          <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select all ({pickable.length})</label>
+          {sel.size > 0 && <>
+            <span className="muted">{sel.size} selected</span>
+            <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setActive([...sel], true, `${sel.size} ${sel.size === 1 ? "event" : "events"}`)}>Make active</button>
+            <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => setActive([...sel], false, `${sel.size} ${sel.size === 1 ? "event" : "events"}`)}>Make inactive</button>
+            <button type="button" className="btn btn-white btn-sm" onClick={() => setSel(new Set())}>Clear</button></>}
+        </div>
+      )}
       {events === null ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
         <motion.div className="lib-empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}><span aria-hidden="true">{tab === "inactive" ? "🌙" : "🗂️"}</span><b>Nothing here{q ? ` for "${q}"` : ""}.</b></motion.div>
       ) : (
@@ -268,7 +336,9 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                   <span className="lib-datetag">{e ? <>🗓 {fmtDT(e.starts_at)}</> : weekly ? "↻ Repeats weekly" : "◷ One-off plan"}</span>
                 </div>
                 <div className="lib-body">
+                  {switchable(c) && <label className="lib-pick"><input type="checkbox" checked={sel.has(e!.id)} onChange={() => pick(e!.id)} aria-label={`Select ${c.title}`} /> Select</label>}
                   <b className="lib-title">{c.title}</b>
+                  {e && <span className="lib-when">🕒 {fmtFull(e.starts_at)} - {fmtFull(e.ends_at)} <small>· {fmtDur(e.starts_at, e.ends_at)}</small></span>}
                   {c.variants && c.variants.length > 1
                     ? <span className="lib-cities" aria-label={`Runs in ${c.variants.map((v) => cityName(v.city)).join(" and ")}`}>{c.variants.map((v) => <span key={v.city} title={v.area}>📍 {cityName(v.city)}</span>)}</span>
                     : <span className="lib-meta"><span aria-hidden="true">📍</span><span>{c.area ? `${c.area}, ` : ""}{cityName(c.city)}</span></span>}
@@ -294,6 +364,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                     <motion.button whileTap={{ scale: 0.92 }} onClick={() => openQuick(e!, "place")} aria-label={`Change location of ${c.title}`}><span aria-hidden="true">📍</span><span>Location</span></motion.button>
                   </div>}
                   {admin && e?.status === "draft" && <motion.button whileTap={{ scale: 0.95 }} className="lib-ghost" onClick={() => onEdit?.(e, "draft")}>✏️ Edit draft</motion.button>}
+                  {admin && e && <motion.button whileTap={{ scale: 0.95 }} className="lib-ghost" onClick={() => setHistFor(e)} aria-label={`History of ${c.title}`}>🕘 History</motion.button>}
                 </div>
               </motion.article>
             );
@@ -397,6 +468,18 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
             <button className="btn btn-white btn-sm" onClick={() => setAdd(null)}>Close</button>
             <button className="btn btn-ink btn-sm" disabled={busy} onClick={create}>{busy ? "Sending…" : `${repeatDates(add.date, add.rep).length > 1 ? `Add ${repeatDates(add.date, add.rep).length} dates` : "Add"}${admin ? ", live now" : " & send to the team"}`}</button>
           </div>
+        </>}
+      </Modal>
+      <Modal open={!!histFor} onClose={() => setHistFor(null)} wide title={histFor ? `History: ${histFor.title}` : ""}>{histFor && <EventHistory id={histFor.id} />}</Modal>
+      <Modal open={!!bulk} onClose={() => setBulk(null)} title={bulk ? (bulk.blocked.length && !bulk.active ? "These events have bookings" : bulk.active ? "Some events were not switched on" : "Some events were not switched off") : ""}>
+        {bulk && <>
+          {!bulk.active && bulk.blocked.length > 0 && <p className="adm-note">An event with bookings can&apos;t be set inactive. Cancel it with a reason instead, so the guests are told and refunded.{bulk.changed ? ` The other ${bulk.changed} ${bulk.changed === 1 ? "event was" : "events were"} set inactive.` : ""}</p>}
+          {bulk.blocked.length > 0 && <div className="tbl-wrap"><table className="adm-tbl">
+            <thead><tr><th>Event</th><th>Booked seats</th><th>Date and time</th></tr></thead>
+            <tbody>{bulk.blocked.map((b) => <tr key={b.id}><td>{b.title}</td><td><b>{b.booked}</b>{b.waiting ? ` + ${b.waiting} waiting` : ""}</td><td style={{ whiteSpace: "nowrap" }}>{fmtFull(b.starts_at)} - {fmtFull(b.ends_at)}</td></tr>)}</tbody>
+          </table></div>}
+          {bulk.failed.length > 0 && <ul className="muted" style={{ fontSize: 13 }}>{bulk.failed.map((f) => <li key={f.id}><b>{f.title}</b>: {f.error}</li>)}</ul>}
+          <div className="adm-row-end"><button className="btn btn-ink btn-sm" onClick={() => setBulk(null)}>OK</button></div>
         </>}
       </Modal>
       {ui}

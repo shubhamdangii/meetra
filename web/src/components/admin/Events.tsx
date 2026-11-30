@@ -11,18 +11,18 @@ import { DiaryUploader } from "../Diary";
 import { EventLibrary } from "../EventLibrary";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
-export function useEventExtras(ids: number[] | null) {
+export function useEventExtras(ids: number[] | null, version?: unknown) {
   const auth = useAuth();
   const [map, setMap] = useState<Map<number, EventExtras>>(new Map());
   const key = ids ? ids.join(",") : "";
   useEffect(() => {
     if (!auth.client || !ids || !ids.length) return;
     auth.client.rpc("event_extras", { p_ids: ids }).then(({ data }) => setMap(new Map(((data ?? []) as EventExtras[]).map((x) => [x.id, x]))));
-  }, [auth.client, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auth.client, key, version]); // eslint-disable-line react-hooks/exhaustive-deps
   return map;
 }
 
@@ -222,13 +222,22 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
   const [openEv, setOpen] = useState<AdminEvent | null>(null);
   const openNow = openEv ? (ev.data ?? []).find((x) => x.id === openEv.id) ?? null : null;
   const hosts = hs.data ?? [];
-  const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null);
+  const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null, ev.data);
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });
 
   const list = useMemo(() => (ev.data ?? []).filter((e) => (!city || e.city_slug === city) && (!host || String(e.host_id ?? "team") === host)
-    && (st === "all" || e.display_status === st) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase()))), [ev.data, city, host, st, qq]);
+    && (st === "all" || e.display_status === st) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase())))
+    // date order: upcoming first (nearest on top), then past events (newest first)
+    .sort((a, b) => { const now = Date.now(), pa = new Date(a.ends_at).getTime() < now, pb = new Date(b.ends_at).getTime() < now;
+      return pa !== pb ? (pa ? 1 : -1) : (pa ? -1 : 1) * a.starts_at.localeCompare(b.starts_at); }), [ev.data, city, host, st, qq]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, (ev.data ?? []).filter((e) => f === "all" || e.display_status === f).length])), [ev.data]);
   const refresh = () => { ev.reload(); hs.reload(); reloadCustom?.(); };
+  const refreshRef = useRef(refresh); refreshRef.current = refresh;
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") refreshRef.current(); };
+    const t = setInterval(tick, 30_000); document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, []);
 
   async function save(submitAfter: boolean) {
     if (!edit) return;
@@ -309,14 +318,14 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       {ev.error && <p className="form-msg err">{ev.error}</p>}
       {!ev.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No events here yet. Tap <b>＋ New event</b> to start a draft.</Empty> : (
         <div className="tbl-wrap"><table className="adm-tbl">
-          <thead><tr><th>Event</th><th>City · Host</th><th>Starts</th><th>Status</th><th>Seats</th><th /></tr></thead>
+          <thead><tr><th>Event</th><th>City · Host</th><th>When</th><th>Status</th><th>Seats</th><th /></tr></thead>
           <tbody>{list.map((e) => {
             const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100));
             return (
               <tr key={e.id}>
                 <td><button className="adm-link" onClick={() => setOpen(e)}>{e.emoji} {e.title}</button>{e.pending_req && <><br /><button className="adm-link small" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req}</button></>}</td>
                 <td>{cityName(e.city_slug)}<br /><small className="muted">{e.host_name ?? "Host TBA"}</small></td>
-                <td style={{ whiteSpace: "nowrap" }}>{fmtDT(e.starts_at)}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{fmtDT(e.starts_at)}<br /><small className="muted">to {fmtDT(e.ends_at)}</small></td>
                 <td><Chip s={withX(e).is_active === false && e.display_status === "active" ? "inactive" : e.display_status} /></td>
                 <td style={{ minWidth: 110 }}><div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div><small><b>{e.confirmed}/{e.seats}</b> · {e.pending} pending</small></div></td>
                 <td><button className="adm-cta" onClick={() => setOpen(e)}>Open →</button></td>
@@ -343,14 +352,14 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
                   {e.status === "draft" && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit</button>
                     <button onClick={() => { setOpen(null); act(e, "submit"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
                   {e.display_status === "active" && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit live event</button>
-                    <button onClick={() => { setOpen(null); act(e, "cancel"); }}>Request cancel</button></>}
+                    <button onClick={() => { setOpen(null); act(e, "cancel"); }}>Cancel event</button></>}
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
                   <button onClick={() => { setOpen(null); setHist(e); }}>History</button>
                 </div>
           </div>); })()}
       </Modal>
-      <Modal open={!!edit} onClose={() => setEdit(null)} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Request a change: ${edit?.ev?.title}`}>
+      <Modal open={!!edit} onClose={() => setEdit(null)} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
         {edit && <>
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
           {edit.mode !== "change" && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
@@ -386,19 +395,24 @@ function EventActivity() {
   );
 }
 
-function EventHistory({ id }: { id: number }) {
+/** Who created, changed, switched, cancelled or deleted this event, what changed (old → new) and when. */
+export function EventHistory({ id }: { id: number }) {
   const h = useRpc<{ at: string; who: string; action: string; summary: string; details: Record<string, unknown> }[]>("admin_event_history", { p_id: id });
   if (!h.data) return <div className="skeleton" style={{ minHeight: 120 }} />;
   if (!h.data.length) return <Empty>No history yet.</Empty>;
   return (
     <ol className="adm-timeline">{h.data.map((r, i) => (
       <li key={i}><span className={`dot a-${r.action}`} /><div><b>{r.summary}</b><small>{fmtDT(r.at)} · {r.who}</small>
-        {r.action === "updated" && <ChangedFields d={r.details} />}</div></li>
+        {["updated", "approved", "pending", "draft", "deleted", "restored"].includes(r.action) && <ChangedFields d={r.details} />}
+        {typeof r.details?.reason === "string" && r.details.reason && <small className="muted">Reason: {r.details.reason}</small>}</div></li>
     ))}</ol>
   );
 }
-function ChangedFields({ d }: { d: Record<string, unknown> }) {
-  const keys = Object.keys(d).filter((k) => !["time_label", "end_label", "starts_on", "host_name"].includes(k));
-  if (!keys.length) return null;
-  return <small className="muted">Changed: {keys.join(", ")}</small>;
+function ChangedFields({ d }: { d: Record<string, unknown> | null }) {
+  if (!d) return null;
+  const show = (v: unknown) => v === null || v === undefined || v === "" ? "empty" : typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? fmtDT(v) : typeof v === "object" ? JSON.stringify(v).slice(0, 60) : String(v).slice(0, 60);
+  const rows = Object.entries(d).filter(([k, v]) => !["time_label", "end_label", "starts_on", "host_name", "updated_at"].includes(k) && v && typeof v === "object" && "new" in (v as object))
+    .map(([k, v]) => { const x = v as { old: unknown; new: unknown }; return `${k.replace(/_/g, " ")}: ${show(x.old)} → ${show(x.new)}`; });
+  if (!rows.length) return null;
+  return <small className="muted" style={{ display: "block" }}>{rows.map((t, i) => <span key={i} style={{ display: "block" }}>{t}</span>)}</small>;
 }

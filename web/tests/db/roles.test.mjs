@@ -133,6 +133,23 @@ try {
     ok("one admin starts a refund and it goes to Razorpay at once (processing)", ref.ok && rr?.rq === "approved" && rr?.rf === "processing", ref.err || JSON.stringify(rr));
   } else console.log("  - skipped: refund test (no captured payment on live)");
 
+  console.log("\nBulk active / inactive · events with bookings are never switched off; per-event history");
+  const mkLive = async (title, h) => { const d = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title, city_slug: "ahmedabad", category: "games", starts_at: iso(h), ends_at: iso(h + 2), area: "QA", price: 0, price_type: "free", seats: 6 })]);
+    await as(A.auth, "select public.admin_submit_request('event','create',$1,null,'QA')", [d.row?.v]); return d.row?.v; };
+  const BX = await mkLive("QA_bulk_free", 150), BY = await mkLive("QA_bulk_booked", 152);
+  const byRef = (await q1("select plan_ref from public.custom_plans where id = $1", [BY])).plan_ref;
+  await c.query("insert into public.plan_requests (plan_ref, user_id, status, party_size) values ($1, $2, 'pending', 2)", [byRef, M.uid]);
+  r = await as(H.auth, "select public.admin_bulk_set_active($1::bigint[], false, 'QA') v", [[BX, BY]]); ok("a host can't bulk switch events", !r.ok, r.err);
+  r = await as(A.auth, "select public.admin_bulk_set_active($1::bigint[], false, 'QA') v", [[BX, BY]]);
+  ok("bulk inactive: the event without bookings is switched off", r.ok && r.row.v.changed.map(String).includes(String(BX)) && (await q1("select is_active from public.custom_plans where id = $1", [BX])).is_active === false, r.err || JSON.stringify(r.row?.v));
+  const blk = r.row?.v.blocked?.[0];
+  ok("…the event with a booking is refused and reported (name, seats, date)", blk && String(blk.id) === String(BY) && blk.title === "QA_bulk_booked" && blk.waiting === 2 && !!blk.starts_at && (await q1("select is_active from public.custom_plans where id = $1", [BY])).is_active === true, JSON.stringify(blk));
+  ok("…and its seat request is untouched", (await q1("select status from public.plan_requests where plan_ref = $1", [byRef])).status === "pending");
+  r = await as(B.auth, "select public.admin_bulk_set_active($1::bigint[], true, null) v", [[BX]]); ok("the other admin switches it back on alone", r.ok && (await q1("select is_active from public.custom_plans where id = $1", [BX])).is_active === true, r.err);
+  r = await as(A.auth, "select * from public.admin_event_history($1)", [BX]);
+  ok("event history: created, deactivated, activated, each with who and when", r.ok && ["created", "deactivated", "activated"].every((a) => r.rows.some((x) => x.action === a && x.who && x.at)), r.err || JSON.stringify(r.rows?.map((x) => [x.action, x.who])));
+  r = await as(M.auth, "select * from public.admin_event_history($1)", [BX]); ok("a member can't read event history", !r.ok, r.err);
+
   console.log("\nHost application · one main admin approves, host is active at once (no second approval)");
   r = await as(M.auth, "insert into public.host_applications (city_slug, plan_title, category, pitch, new_event) select 'ahmedabad', 'QA_host_app', 'games', 'QA pitch', $1::jsonb returning id", [JSON.stringify({ title: "QA_host_event", starts_at: iso(120), ends_at: iso(122), area: "QA" })]);
   ok("member applies to host", r.ok, r.err);

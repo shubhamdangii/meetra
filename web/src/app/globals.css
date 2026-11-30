@@ -1772,6 +1772,13 @@ button.lib-hostbtn.empty .lib-av{animation:lib-pulse 2.2s ease-in-out infinite}
 .lib-active{font-size:12.5px;color:var(--ink-2);line-height:1.35;overflow-wrap:anywhere}
 .lib-active b{color:var(--ink)}
 .lib-booked{justify-self:start;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#EAF7EF;color:#14683A}
+.lib-when{font-size:12px;font-weight:600;line-height:1.35;color:var(--ink)}
+.lib-when small{color:var(--muted,#6b6880);font-weight:700}
+.lib-pick{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;justify-self:start;min-height:32px}
+.lib-pick input{width:18px;height:18px;accent-color:var(--violet)}
+.lib-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:8px 10px;border:1.5px solid var(--ink);border-radius:14px;background:#fff;position:sticky;top:64px;z-index:5}
+.lib-dates{margin-top:8px}
+.lib-dates input[type=date]{min-width:0;flex:1 1 140px}
 .lib-hostbtn.needs{border-style:solid;border-color:#E0457B;background:#FFE9F1;color:#B3134B}
 .lib-pending{display:flex;align-items:center;gap:7px;justify-self:start;border:0;background:#FFF6DB;color:#7A5300;font:inherit;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;cursor:pointer}
 .lib-pending .dot{width:7px;height:7px;border-radius:50%;background:#E0A100;animation:lib-pulse 1.8s infinite}
