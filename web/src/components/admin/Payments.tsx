@@ -1,6 +1,6 @@
 "use client";
 // Payments & refunds desk (main admins only): totals, every Razorpay transaction, refund history, and "Refund" with
-// maker-checker. One admin starts a refund here, the OTHER admin approves it in Approvals, then Razorpay refunds it.
+// One main admin starts a refund here and it goes to Razorpay at once (owner's decision, 30 Nov); the other admin gets an FYI.
 // The Razorpay key secret never comes near the website: refunds are sent by the pay-refund edge function.
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -74,7 +74,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
-      <p className="adm-note">Every refund needs the <b>other</b> admin&apos;s approval in Approvals before Razorpay sends the money back. Refunds can never add up to more than what was paid.</p>
+      <p className="adm-note">A refund goes to Razorpay as soon as you send it, and the other admin gets an FYI. Refunds can never add up to more than what was paid.</p>
       {sum.error && <p className="form-msg err">{sum.error}</p>}
       {!x ? <div className="skeleton" style={{ minHeight: 120 }} /> : (
         <div className="dash-cards">{cards.map(([ic, v, l, money], i) => (
@@ -154,7 +154,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
         <Pager pg={refPg} />
       </>}
 
-      <RefundSheet pay={sel} onClose={() => setSel(null)} onDone={(req) => { setSel(null); reload(); setView("refunds"); if (req) setRst("pending_approval"); }} />
+      <RefundSheet pay={sel} onClose={() => setSel(null)} onDone={(req) => { setSel(null); reload(); setView("refunds"); if (req) setRst("processing"); }} />
     </motion.section>
   );
 }
@@ -177,7 +177,7 @@ function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () =>
     if (sending.current) return;                    // double click: only one request
     if (problem) return setErr(problem);
     sending.current = true; setBusy(true); setErr(null);
-    const req = await call<string>("admin_start_refund", { p_payment: pay!.id, p_amount: paise, p_reason: reason.trim() }, `Refund ${rs(paise)} sent for approval ✓`);
+    const req = await call<string>("admin_start_refund", { p_payment: pay!.id, p_amount: paise, p_reason: reason.trim() }, `Refund ${rs(paise)} sent to Razorpay ✓`);
     sending.current = false; setBusy(false);
     if (req) onDone(typeof req === "string" ? req : undefined);
   }
@@ -199,10 +199,10 @@ function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () =>
           <input id="rf-amt" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="e.g. 50" autoFocus /></div>}
         <div className="field"><label htmlFor="rf-why">Reason *</label>
           <textarea id="rf-why" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this money going back?" /></div>
-        <p className="muted" style={{ fontSize: 13, margin: 0 }}>The other admin has to approve this. Then Razorpay sends {Number.isFinite(paise) && paise > 0 && paise <= bal ? rs(paise) : "the money"} back to the customer.</p>
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>This goes to Razorpay right away and can&apos;t be undone. Razorpay sends {Number.isFinite(paise) && paise > 0 && paise <= bal ? rs(paise) : "the money"} back to the customer.</p>
         {err && <p className="form-msg err" role="alert">{err}</p>}
         <div className="adm-row-end"><button type="button" className="btn btn-white btn-sm" onClick={onClose}>Back</button>
-          <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send for approval"}</button></div>
+          <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send refund now"}</button></div>
       </div>
     </Modal>
   );

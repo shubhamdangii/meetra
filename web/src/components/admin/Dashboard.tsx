@@ -31,7 +31,7 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
   const cards: [string, number, string, string?][] = [
     ["🟢", x.events.active, "Active events", "events"], ["📅", x.events.upcoming, "Upcoming"], ["✔️", x.events.completed, "Completed"],
     ["🎟️", x.requests.total, "Seat requests"], ["✅", x.requests.confirmed_seats, "Confirmed seats"], ["⏳", x.requests.pending, "Seat requests to review", "requests"],
-    ["🛂", x.approvals.waiting_for_me, "Approvals waiting for you", "approvals"], ["✕", x.approvals.rejected, "Rejected changes", "approvals"],
+    ["🛂", x.approvals.pending, "Old requests still waiting", "approvals"], ["✕", x.approvals.rejected, "Rejected changes", "approvals"],
   ];
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
@@ -47,10 +47,10 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
         <Panel title="City-wise" wide><CityChart rows={x.by_city} /></Panel>
         <Panel title="Seat occupancy (nearest events)" wide><Occupancy rows={x.occupancy} /></Panel>
         <Panel title="Event pipeline"><Pipeline e={x.events} /></Panel>
-        <Panel title="Pending admin approvals">
-          <div className="dash-big"><b>{x.approvals.pending}</b><span>pending · {x.approvals.waiting_for_me} need you</span></div>
+        <Panel title="Admin changes">
+          <div className="dash-big"><b>{x.approvals.pending}</b><span>old requests still waiting</span></div>
           <div className="dash-mini"><span>✓ {x.approvals.approved} approved</span><span>✕ {x.approvals.rejected} rejected</span></div>
-          <button className="btn btn-ink btn-sm" style={{ marginTop: 10 }} onClick={() => go("approvals")}>Open Approval Center →</button>
+          <button className="btn btn-ink btn-sm" style={{ marginTop: 10 }} onClick={() => go("approvals")}>Open the change history →</button>
         </Panel>
         <Panel title="Host performance (by rating)" wide><HostTable rows={x.hosts} /></Panel>
       </div>

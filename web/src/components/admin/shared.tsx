@@ -138,7 +138,7 @@ const FIELD_LABEL: Record<string, string> = {
   blurb: "Description", steps: "How it unfolds", tags: "Tags", reason: "Reason", name: "Name", bio: "Bio", photo_url: "Photo",
   phone: "Phone", email: "Email", instagram: "Instagram", status: "Status", city: "City", user_id: "Member", gallery: "Gallery",
   event_type: "Event type", image_url: "Event photo", maps_url: "Exact location", category_other: "Category (own words)",
-  event_choice: "Event", assign_event: "Assigned event", new_event: "New event (goes live on approval)",
+  event_choice: "Event", assign_event: "Assigned event", new_event: "New event",
 };
 const show = (k: string, v: unknown) => {
   if (v == null || v === "") return "–";

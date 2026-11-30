@@ -93,7 +93,7 @@ export default function AdminPage() {
       <span className="eyebrow">Team only</span>
       <div className="adm-head"><h1 style={{ fontSize: "clamp(40px,6vw,64px)" }}>{team && !team.is_super ? "City" : "Admin"} <span className="serif">desk.</span></h1>
         {team?.is_super && <AdminBell onOpenLink={openLink} onCount={setUnread} />}</div>
-      {team && <p className="muted" style={{ marginTop: 6 }}>{team.is_super ? "Main admin · every city · changes need the other admin's approval" : `Sub-admin · ${team.cities.map((c) => CONFIG.cities[c]?.name ?? c).join(", ")}`}</p>}
+      {team && <p className="muted" style={{ marginTop: 6 }}>{team.is_super ? "Main admin · every city · your changes go live at once" : `Sub-admin · ${team.cities.map((c) => CONFIG.cities[c]?.name ?? c).join(", ")}`}</p>}
     </section>
   );
   if (!auth.enabled) return <div className="wrap">{head}<div className="setup-note">Login isn&apos;t switched on, so there&apos;s nothing to show.</div></div>;

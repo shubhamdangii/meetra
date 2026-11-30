@@ -1,7 +1,7 @@
 "use client";
 // Event library: every event as a card - real events from the database and the example plans.
 // Admins: add a date (one-time or weekly), reschedule, change location, assign a host, switch Active / Inactive.
-//         Nothing is ever deleted. Changes to live events go to the other admin (maker-checker); the switch is instant + logged.
+//         Nothing is ever deleted. Admin changes to live events are applied at once and logged (FYI to the other admin).
 // Hosts:  add a date from any card (the team approves it).
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -159,7 +159,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     }
     setBusy(false);
     burstFrom(btn, ["🎉", "✨", "📅"], 12);
-    toast(sent.length > 1 ? `${sent.length} dates sent ✓ (${sent[0]}…${sent[sent.length - 1]})` : `${sent[0]} sent ✓ ${admin ? "The other admin approves it" : "The team checks it"}`);
+    toast(sent.length > 1 ? `${sent.length} dates sent ✓ (${sent[0]}…${sent[sent.length - 1]})` : `${sent[0]} ${admin ? "is live now ✓" : "sent ✓ The team checks it"}`);
     setAdd(null); onChange?.();
     } finally { sending.current = false; }
   }
@@ -185,7 +185,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     const name = hostId ? hosts.find((h) => String(h.id) === hostId)?.name ?? "host" : "no host yet";
     const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: e.id, p_payload: { host_id: hostId ? Number(hostId) : null }, p_note: `Assign host: ${name}` });
     if (error) return toast("⚠️ " + error.message);
-    toast(`${data} sent ✓ The other admin approves the new host`); setHostFor(null); onChange?.();
+    toast(`${data} done ✓ The new host is set`); setHostFor(null); onChange?.();
   }
 
   function openQuick(e: LibEvent, kind: "time" | "place") {
@@ -219,7 +219,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: quick.e.id, p_payload: diff, p_note: note }).then((r) => r, (e: Error) => ({ data: null, error: e }));
     sending.current = false; setBusy(false);
     if (error) return setQErr(error.message);
-    toast(`${data} sent ✓ Live event stays the same until the other admin approves`); setQuick(null); onChange?.();
+    toast(`${data} done ✓ Live now`); setQuick(null); onChange?.();
   }
 
   const startT = add?.f.starts.slice(-5) ?? "", endT = add?.f.ends.slice(-5) ?? "";
@@ -285,7 +285,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                     <span className={`lib-hostbtn static${e.host_name ? "" : " empty"}`}><span className="lib-av" aria-hidden="true">{e.host_name ? initials(e.host_name) : "?"}</span><span className="nm">{e.host_name ?? "Host announced soon"}</span></span>
                   ))}
                   {showChip && <span className="lib-status"><Chip s={c.active ? c.status! : "inactive"} /></span>}
-                  {e?.pending_req && <button className="lib-pending" onClick={() => goApprovals?.(e.pending_req!)}><span className="dot" aria-hidden="true" />{e.pending_req} waiting for approval</button>}
+                  {e?.pending_req && <button className="lib-pending" onClick={() => goApprovals?.(e.pending_req!)}><span className="dot" aria-hidden="true" />{e.pending_req} still waiting (old request)</button>}
                 </div>
                 <div className="lib-acts">
                   {c.active && <motion.button whileTap={{ scale: 0.95 }} className="lib-add" onClick={() => openAdd(c)}><span className="pl" aria-hidden="true">+</span>Add date</motion.button>}
@@ -313,7 +313,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                 <div className="field"><label htmlFor="q-st">Starts *</label><input id="q-st" type="time" value={quick.st} onChange={(x) => setQuick({ ...quick, st: x.target.value })} /></div>
                 <div className="field"><label htmlFor="q-en">Ends *</label><input id="q-en" type="time" value={quick.en} onChange={(x) => setQuick({ ...quick, en: x.target.value })} /></div>
               </div>
-              <p className="muted span2" style={{ fontSize: 13 }}>Bookings close 4 hours before the new start. Guests who already have a seat get a notification after approval.</p>
+              <p className="muted span2" style={{ fontSize: 13 }}>Bookings close 4 hours before the new start. Guests who already have a seat get a notification.</p>
             </> : <>
               <div className="field span2"><label htmlFor="q-area">Area *</label><input id="q-area" value={quick.area} maxLength={60} onChange={(x) => setQuick({ ...quick, area: x.target.value })} /></div>
               <div className="field span2"><label htmlFor="q-lm">Landmark <span className="hint">everyone sees it</span></label><input id="q-lm" value={quick.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden" onChange={(x) => setQuick({ ...quick, landmark: x.target.value })} /></div>
@@ -322,12 +322,12 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
               <div className="field span2"><label htmlFor="q-maps">Exact location (Google Maps link)</label><input id="q-maps" type="url" inputMode="url" value={quick.maps} placeholder="https://maps.app.goo.gl/…" onChange={(x) => setQuick({ ...quick, maps: x.target.value })} />
                 <small className="muted">{quick.maps.trim() && !isMapsUrl(quick.maps) ? "⚠️ " + MAPS_HINT : "Only confirmed guests see the exact pin."}</small></div>
             </>}
-            <div className="field span2"><label htmlFor="q-note">Why? (optional, for the other admin)</label><input id="q-note" value={quick.note} maxLength={200} onChange={(x) => setQuick({ ...quick, note: x.target.value })} /></div>
+            <div className="field span2"><label htmlFor="q-note">Why? (optional, for the Activity log)</label><input id="q-note" value={quick.note} maxLength={200} onChange={(x) => setQuick({ ...quick, note: x.target.value })} /></div>
           </div>
           {qErr && <p className="form-msg err" role="alert">{qErr}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" onClick={() => { const e = quick.e; setQuick(null); onEdit?.(e, "change"); }}>All fields…</button>
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={sendQuick}>{busy ? "Sending…" : "Send for approval"}</button>
+            <button className="btn btn-ink btn-sm" disabled={busy} onClick={sendQuick}>{busy ? "Saving…" : "Save, live now"}</button>
           </div>
         </>}
       </Modal>
@@ -337,7 +337,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
         {hostFor && (() => {
           const list = hosts.filter((h) => h.status === "active" && h.city_slug === hostFor.city_slug);
           return <>
-            <p className="adm-note">The other admin approves the change. Until then the current host stays.</p>
+            <p className="adm-note">The new host is set right away.</p>
             <div className="lib-hosts">
               {list.map((h, i) => {
                 const cur = String(hostFor.host_id ?? "") === String(h.id);
@@ -367,7 +367,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
 
       <Modal open={!!add} onClose={() => setAdd(null)} title={add ? `Add a date: ${add.card.title}` : ""}>
         {add && <>
-          <p className="adm-note">Title, description, photo, price and seats are copied from this event. {admin ? "The other admin approves it before it goes live." : "The team approves it before it goes live."}</p>
+          <p className="adm-note">Title, description, photo, price and seats are copied from this event. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
           <div className="adm-form lib-when">
             {admin && !lockCity && <div className="field span2"><span className="lib-lbl" id="lib-city-l">Which city? *</span>
               <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live).map((c) => {
@@ -395,7 +395,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" onClick={() => setAdd(null)}>Close</button>
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={create}>{busy ? "Sending…" : `${repeatDates(add.date, add.rep).length > 1 ? `Add ${repeatDates(add.date, add.rep).length} dates` : "Add"} & send ${admin ? "for approval" : "to the team"}`}</button>
+            <button className="btn btn-ink btn-sm" disabled={busy} onClick={create}>{busy ? "Sending…" : `${repeatDates(add.date, add.rep).length > 1 ? `Add ${repeatDates(add.date, add.rep).length} dates` : "Add"}${admin ? ", live now" : " & send to the team"}`}</button>
           </div>
         </>}
       </Modal>

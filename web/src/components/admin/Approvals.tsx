@@ -16,13 +16,13 @@ export type Req = {
 };
 const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin", refund: "Refund" };
 const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
-const TABS = [["waiting", "Waiting for me"], ["mine", "My requests"], ["pending", "All pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const;
+const TABS = [["waiting", "Old, still waiting"], ["mine", "My requests"], ["pending", "All pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const;
 
 export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged?: () => void }) {
   const r = useRpc<Req[]>("admin_requests_list", { p_status: null, p_limit: 300 });
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("waiting");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const focused = useRef<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -36,8 +36,8 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
     setOpenId(f.id);   // a notification link opens that request's details straight away
   }, [focus, r.data]);
 
-  const list = (r.data ?? []).filter((x) => tab === "all" || (tab === "waiting" ? x.status === "pending" && !x.mine : tab === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === tab));
-  const count = (t: string) => (r.data ?? []).filter((x) => t === "all" || (t === "waiting" ? x.status === "pending" && !x.mine : t === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === t)).length;
+  const list = (r.data ?? []).filter((x) => tab === "all" || (tab === "waiting" ? x.status === "pending" : tab === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === tab));
+  const count = (t: string) => (r.data ?? []).filter((x) => t === "all" || (t === "waiting" ? x.status === "pending" : t === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === t)).length;
   const openReq = (r.data ?? []).find((q) => q.id === openId);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
   const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
@@ -69,7 +69,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <p className="adm-note">Every important change waits here until the <b>other</b> admin approves it. Nothing goes live before that, and nobody can approve their own request.</p>
+      <p className="adm-note">Every admin change is listed here. Main admins don&apos;t need each other: a change is live as soon as one admin makes it, and the other admin gets an FYI. Old requests that still wait can be approved by either admin.</p>
       <div className="adm-seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}
         <button onClick={done} aria-label="Refresh">↻</button></div>
       {r.error && <p className="form-msg err">{r.error}</p>}
@@ -85,7 +85,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
               <td><Chip s={x.status} /></td>
               <td style={{ whiteSpace: "nowrap" }}>{fmtDT(x.created_at)}</td>
               <td style={{ whiteSpace: "nowrap" }}>{x.decided_at ? <>{fmtDT(x.decided_at)}<br /><small className="muted">{x.checker_name ?? ""}</small></> : "–"}</td>
-              <td>{x.status === "pending" && !x.mine ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
+              <td>{x.status === "pending" ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
                 : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button> : null}</td>
             </tr>
           ))}</tbody>
@@ -119,8 +119,8 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
             {x.decided_at && <p className="adm-decided"><b>{x.status === "approved" ? "Approved" : x.status === "rejected" ? "Rejected" : "Closed"}</b>{x.checker_name ? ` by ${x.checker_name}` : ""} · {fmtDT(x.decided_at)}
               {x.checker_remark && <><br />Remark: “{x.checker_remark}”</>}</p>}
             <div className="acts">
-              {x.status === "pending" && !x.mine && <><button className="ok" onClick={() => decide(x, true)}>✓ Approve</button><button className="no" onClick={() => decide(x, false)}>✕ Reject</button></>}
-              {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Waiting for the other admin…</span><button onClick={() => withdraw(x)}>Withdraw</button></>}
+              {x.status === "pending" && <><button className="ok" onClick={() => decide(x, true)}>✓ Approve</button><button className="no" onClick={() => decide(x, false)}>✕ Reject</button></>}
+              {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Still waiting (old request)</span><button onClick={() => withdraw(x)}>Withdraw</button></>}
               {x.status === "rejected" && x.mine && <>{x.entity !== "refund" && <button className="ok" onClick={() => openResubmit(x)}>✎ Edit & resubmit</button>}<button onClick={() => withdraw(x)}>Drop it</button></>}
             </div>
 </div>}
@@ -133,7 +133,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
           {edit.reason !== undefined && edit.req.action === "cancel" && <div className="field"><label>Reason</label><textarea rows={3} value={edit.reason} onChange={(e) => setEdit({ ...edit, reason: e.target.value })} /></div>}
           {edit.reason !== undefined && edit.req.action !== "cancel" && <p className="muted">Nothing to edit for this request. Resubmit it with a note.</p>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
-          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={resubmit}>Resubmit for approval</button></div>
+          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={resubmit}>Save, live now</button></div>
         </>}
       </Modal>
       {ui}

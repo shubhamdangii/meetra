@@ -1,5 +1,5 @@
 "use client";
-// Events: drafts are edited freely; everything that touches the live site goes to the other admin for approval.
+// Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -239,33 +239,33 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       const before = formToPayload(eventToForm(edit.ev)) as Record<string, unknown>;
       const diff = Object.fromEntries(Object.entries(payload).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]) && !(k.endsWith("_at") && v && before[k] && new Date(v as string).getTime() === new Date(before[k] as string).getTime())));
       if (!Object.keys(diff).length) { setBusy(false); return setErr("Nothing changed yet."); }
-      const note = await ask("Send change for approval", "Why this change? (helps the other admin)", { ok: "Send for approval" });
+      const note = await ask("Save change", "Why this change? (optional, for the Activity log)", { ok: "Save, live now" });
       if (note === null) return setBusy(false);
-      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "update", p_target: edit.ev.id, p_payload: diff, p_note: note }, undefined);
+      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "update", p_target: edit.ev.id, p_payload: diff, p_note: note }, "Saved ✓ Live now");
       setBusy(false); if (!no) return;
-      setEdit(null); refresh(); goApprovals(no); return;
+      setEdit(null); refresh(); return;
     }
-    // a new event repeated on several days (alarm-style): one draft per date, each sent for approval
+    // a new event repeated on several days (alarm-style): one draft per date, each published
     const more = edit.mode === "new" ? expandRepeat(edit.f, rep).slice(1) : [];
     if (more.length) {
       for (const g of more) { const p = validateEvent(g); if (p) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${p}`); } }
-      const note = submitAfter ? await ask(`Send ${more.length + 1} dates for approval`, "Note for the other admin", { ok: "Send for approval" }) : "";
+      const note = submitAfter ? await ask(`Publish ${more.length + 1} dates`, "Note (optional, for the Activity log)", { ok: "Publish" }) : "";
       if (note === null) return setBusy(false);
-      let sent = 0; let first: string | undefined;
+      let sent = 0;
       for (const g of [edit.f, ...more]) {
         const did = await call<number>("admin_save_event_draft", { p_id: null, p_payload: formToPayload(g) }, undefined);
         if (!did) break;
-        if (submitAfter) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: did, p_payload: null, p_note: note || `Repeat: ${more.length + 1} dates` }, undefined); if (!no) break; first ??= no; }
+        if (submitAfter) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: did, p_payload: null, p_note: note || `Repeat: ${more.length + 1} dates` }, undefined); if (!no) break; }
         sent++;
       }
-      setBusy(false); toast(`${sent} of ${more.length + 1} dates ${submitAfter ? "sent for approval" : "saved as drafts"} ✓`);
-      setEdit(null); refresh(); if (first) goApprovals(first); return;
+      setBusy(false); toast(`${sent} of ${more.length + 1} dates ${submitAfter ? "live now" : "saved as drafts"} ✓`);
+      setEdit(null); refresh(); return;
     }
     const id = await call<number>("admin_save_event_draft", { p_id: edit.mode === "draft" ? edit.ev!.id : null, p_payload: payload }, submitAfter ? undefined : "Draft saved ✓ (not live)");
     if (!id) return setBusy(false);
     if (submitAfter) {
-      const note = await ask("Send for approval", "Note for the other admin", { ok: "Send for approval" });
-      if (note !== null) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id, p_payload: null, p_note: note }, undefined); if (no) { setBusy(false); setEdit(null); refresh(); goApprovals(no); return; } }
+      const note = await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" });
+      if (note !== null) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id, p_payload: null, p_note: note }, "Published ✓ Live now"); if (no) { setBusy(false); setEdit(null); refresh(); return; } }
     }
     setBusy(false); setEdit(null); refresh();
   }
@@ -274,14 +274,14 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
     if (what === "discard") { if (await call("admin_discard_draft", { p_id: e.id }, "Draft discarded")) refresh(); return; }
     if (what === "submit") {
       const problem = validateEvent(eventToForm(e)); if (problem) return setErr(problem), setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) });
-      const note = await ask("Send for approval", "Note for the other admin", { ok: "Send for approval" }); if (note === null) return;
-      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: e.id, p_payload: null, p_note: note });
-      if (no) { refresh(); goApprovals(no); } return;
+      const note = await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" }); if (note === null) return;
+      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: e.id, p_payload: null, p_note: note }, "Published ✓ Live now");
+      if (no) refresh(); return;
     }
     if (what === "cancel") {
-      const reason = await ask(`Cancel "${e.title}"?`, "Reason (guests may see it)", { required: true, ok: "Request cancel" }); if (!reason) return;
-      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "cancel", p_target: e.id, p_payload: { reason }, p_note: reason });
-      if (no) { refresh(); goApprovals(no); } return;
+      const reason = await ask(`Cancel "${e.title}"?`, "Reason (guests may see it)", { required: true, ok: "Cancel event" }); if (!reason) return;
+      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "cancel", p_target: e.id, p_payload: { reason }, p_note: reason }, "Event cancelled ✓");
+      if (no) refresh(); return;
     }
   }
 
@@ -338,11 +338,11 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
                 <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>
                   <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {e.waitlisted} waiting</small></div>
                 {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
-                {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} waiting for approval →</button>}
+                {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit</button>
-                    <button onClick={() => { setOpen(null); act(e, "submit"); }}>Send for approval</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {e.display_status === "active" && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>Request change</button>
+                    <button onClick={() => { setOpen(null); act(e, "submit"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
+                  {e.display_status === "active" && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit live event</button>
                     <button onClick={() => { setOpen(null); act(e, "cancel"); }}>Request cancel</button></>}
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
@@ -352,15 +352,15 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       </Modal>
       <Modal open={!!edit} onClose={() => setEdit(null)} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Request a change: ${edit?.ev?.title}`}>
         {edit && <>
-          {edit.mode === "change" && <p className="adm-note">The live event stays as it is until the other admin approves this change.</p>}
-          {edit.mode !== "change" && <p className="adm-note">Drafts are never shown on the website. Send it for approval when ready.</p>}
+          {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
+          {edit.mode !== "change" && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
           <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />
           {edit.mode === "new" && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button>
             {edit.mode !== "change" && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "change" ? "Send change for approval" : "Save & send for approval"}</button>
+            <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>
           </div>
         </>}
       </Modal>

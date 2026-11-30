@@ -48,6 +48,7 @@ try {
   const ref = async (r) => (await q1("select plan_ref from public.custom_plans where id = $1", [r.id])).plan_ref;
   OPEN.plan_ref = await ref(OPEN); CLOSED.plan_ref = await ref(CLOSED); STARTED.plan_ref = await ref(STARTED);
   await c.query("insert into public.plan_requests (plan_ref, user_id, status, party_size, icebreaker) values ($1, $2, 'pending', 1, 'QA_pending_started')", [STARTED.plan_ref, M.uid]);
+  await c.query("delete from public.hidden_templates where key = 'salsa'");   // the tests use the Salsa example plan; admins may switch it off on live (rolled back)
   await c.query("set local session_replication_role = origin");
 
   console.log("\nPoint 3 · requests stop at the booking cutoff (server-side)");
@@ -110,14 +111,27 @@ try {
   r = await as(SUB.auth, "select public.admin_save_event_draft(null, '{}'::jsonb)"); ok("sub-admin can't create events (main admins only)", !r.ok && /Main admins only/.test(r.err), r.err);
   r = await as(SUB.auth, "select public.admin_partner_leads()"); ok("sub-admin can't read brand/venue leads", !r.ok);
 
-  console.log("\nMaker-checker · admins");
+  console.log("\nMain admins are independent (30 Nov): one admin's change is live at once, the other only gets an FYI");
   const draft = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_draft", city_slug: "ahmedabad", category: "games", starts_at: iso(72), ends_at: iso(74), area: "QA", price: 0, price_type: "free", seats: 6 })]);
   ok("admin saves an event draft", draft.ok, draft.err);
   const req = await as(A.auth, "select public.admin_submit_request('event','create',$1,null,'QA') v", [draft.row?.v]);
-  const rid = (await q1("select id from public.admin_requests where req_no = $1", [req.row?.v]))?.id;
-  r = await as(A.auth, "select public.admin_decide_request($1, true, 'self')", [rid]); ok("admin can't approve their own request", !r.ok, r.err);
-  r = await as(B.auth, "select public.admin_decide_request($1, true, 'ok')", [rid]); ok("the other admin approves it", r.ok, r.err);
-  ok("approved event is live", (await q1("select status from public.custom_plans where id = $1", [draft.row?.v])).status === "approved");
+  ok("admin publishes the event", req.ok, req.err);
+  const rq = await q1("select id, status, checker_id, maker_id from public.admin_requests where req_no = $1", [req.row?.v]);
+  ok("…it is live at once (no waiting for the other admin)", rq?.status === "approved" && (await q1("select status from public.custom_plans where id = $1", [draft.row?.v]))?.status === "approved", JSON.stringify(rq));
+  ok("…the record says the same admin made and approved it", rq?.checker_id === rq?.maker_id);
+  const fyi = await q1("select kind, title from public.admin_notifications where user_id = $1 and title like '%' || $2 || '%' order by id desc limit 1", [B.uid, req.row?.v]);
+  ok("…the other admin gets an FYI, not an approval request", fyi?.kind === "info", JSON.stringify(fyi));
+  ok("…the maker gets no notification about their own change", +(await q1("select count(*) n from public.admin_notifications where user_id = $1 and title like '%' || $2 || '%'", [A.uid, req.row?.v])).n === 0);
+  const upd = await as(A.auth, "select public.admin_submit_request('event','update',$1,$2::jsonb,'QA') v", [draft.row?.v, JSON.stringify({ area: "QA moved" })]);
+  ok("a change to a live event is applied at once", upd.ok && (await q1("select area from public.custom_plans where id = $1", [draft.row?.v]))?.area === "QA moved", upd.err);
+  const past = await as(A.auth, "select public.admin_submit_request('event','update',$1,$2::jsonb,'QA') v", [draft.row?.v, JSON.stringify({ starts_at: iso(-3), ends_at: iso(-1) })]);
+  ok("a start time in the past is still refused", !past.ok, past.err);
+  const pay = await q1("select id from public.payments where status in ('paid','partially_refunded') and rzp_payment_id is not null and paid_at is not null order by id limit 1");
+  if (pay) {
+    const ref = await as(A.auth, "select public.admin_start_refund($1, 100, 'QA refund test') v", [pay.id]);
+    const rr = await q1("select r.status rq, f.status rf from public.admin_requests r join public.refunds f on f.admin_request_id = r.id where r.req_no = $1", [ref.row?.v]);
+    ok("one admin starts a refund and it goes to Razorpay at once (processing)", ref.ok && rr?.rq === "approved" && rr?.rf === "processing", ref.err || JSON.stringify(rr));
+  } else console.log("  - skipped: refund test (no captured payment on live)");
 
   console.log("\nHost application · one main admin approves, host is active at once (no second approval)");
   r = await as(M.auth, "insert into public.host_applications (city_slug, plan_title, category, pitch, new_event) select 'ahmedabad', 'QA_host_app', 'games', 'QA pitch', $1::jsonb returning id", [JSON.stringify({ title: "QA_host_event", starts_at: iso(120), ends_at: iso(122), area: "QA" })]);
@@ -133,12 +147,23 @@ try {
 
   console.log("\nBUG-5 · withdrawing a new-event request hides its draft");
   const wd = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_withdraw", city_slug: "ahmedabad", category: "games", starts_at: iso(96), ends_at: iso(98), area: "QA", price: 0, price_type: "free", seats: 6 })]);
-  const wreq = await as(A.auth, "select public.admin_submit_request('event','create',$1,null,'QA') v", [wd.row?.v]);
-  const wrid = (await q1("select id from public.admin_requests where req_no = $1", [wreq.row?.v]))?.id;
+  // an old request still pending from the maker-checker days (new ones are approved at once)
+  const legacy = async (planId) => { await c.query("update public.custom_plans set status = 'pending' where id = $1", [planId]);
+    return (await q1("insert into public.admin_requests (entity, action, target_id, target_label, new_value, maker_id) select 'event', 'create', $1, 'QA legacy', '{}'::jsonb, $2 returning id", [planId, A.uid])).id; };
+  const wrid = await legacy(wd.row?.v);
   r = await as(A.auth, "select public.admin_withdraw_request($1)", [wrid]); ok("maker withdraws the request", r.ok, r.err);
   const after = await q1("select status, deleted_at from public.custom_plans where id = $1", [wd.row?.v]);
   ok("…and the draft is hidden (deleted_at set), not left in the list", !!after?.deleted_at, JSON.stringify(after));
   r = await as(A.auth, "select public.admin_withdraw_request($1)", [wrid]); ok("withdrawing twice is refused", !r.ok && /already withdrawn/.test(r.err), r.err);
+  const wd2 = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_legacy2", city_slug: "ahmedabad", category: "games", starts_at: iso(100), ends_at: iso(102), area: "QA", price: 0, price_type: "free", seats: 6 })]);
+  const lrid = await legacy(wd2.row?.v);
+  r = await as(A.auth, "select public.admin_decide_request($1, true, 'ok')", [lrid]); ok("an old pending request can be approved by the same admin now", r.ok, r.err);
+  const wd3 = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_legacy3", city_slug: "ahmedabad", category: "games", starts_at: iso(104), ends_at: iso(106), area: "QA", price: 0, price_type: "free", seats: 6 })]);
+  const rrid = await legacy(wd3.row?.v);
+  await c.query("update public.admin_requests set status = 'rejected', checker_id = $2, checker_remark = 'QA', decided_at = now() where id = $1", [rrid, B.uid]);
+  await c.query("update public.custom_plans set status = 'draft' where id = $1", [wd3.row?.v]);
+  r = await as(A.auth, "select public.admin_resubmit_request($1, null, 'QA again') v", [rrid]);
+  ok("an old rejected request, edited and resubmitted, goes live at once", r.ok && (await q1("select status from public.admin_requests where id = $1", [rrid]))?.status === "approved" && (await q1("select status from public.custom_plans where id = $1", [wd3.row?.v]))?.status === "approved", r.err);
 
   console.log("\nEvents · Active / Inactive switch (no delete)");
   const LIVE = draft.row?.v; const liveRef = (await q1("select plan_ref from public.custom_plans where id = $1", [LIVE])).plan_ref;

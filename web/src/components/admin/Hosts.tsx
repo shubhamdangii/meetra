@@ -1,5 +1,5 @@
 "use client";
-// Hosts, city-wise and event-wise. Adding, editing, deactivating or removing a host goes to the other admin.
+// Hosts, city-wise and event-wise. Adding, editing, deactivating or removing a host is applied at once (FYI to the other admin).
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -134,16 +134,16 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
       body = Object.fromEntries(Object.entries(payload).filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify(before[k] ?? null)));
       if (!Object.keys(body).length) return setErr("Nothing changed yet.");
     }
-    const note = await ask(form.h ? "Send host change for approval" : "Send new host for approval", "Note for the other admin", { ok: "Send for approval" }); if (note === null) return;
-    const no = await call<string>("admin_submit_request", { p_entity: "host", p_action: form.h ? "update" : "create", p_target: form.h?.id ?? null, p_payload: body, p_note: note });
-    if (no) { setForm(null); refresh(); goApprovals(no); }
+    const note = await ask(form.h ? "Save host change" : "Add host", "Note (optional, for the Activity log)", { ok: "Save" }); if (note === null) return;
+    const no = await call<string>("admin_submit_request", { p_entity: "host", p_action: form.h ? "update" : "create", p_target: form.h?.id ?? null, p_payload: body, p_note: note }, "Saved ✓ Live now");
+    if (no) { setForm(null); refresh(); }
   }
   async function act(h: HostRow, action: "activate" | "deactivate" | "delete") {
     const label = { activate: "Activate", deactivate: "Deactivate", delete: "Remove" }[action];
-    const note = await ask(`${label} ${h.name}?`, action === "delete" ? "Why remove? (kept in history, never erased)" : "Reason", { required: action !== "activate", ok: `Request ${label.toLowerCase()}` });
+    const note = await ask(`${label} ${h.name}?`, action === "delete" ? "Why remove? (kept in history, never erased)" : "Reason", { required: action !== "activate", ok: label });
     if (note === null) return;
-    const no = await call<string>("admin_submit_request", { p_entity: "host", p_action: action, p_target: h.id, p_payload: {}, p_note: note });
-    if (no) { refresh(); goApprovals(no); }
+    const no = await call<string>("admin_submit_request", { p_entity: "host", p_action: action, p_target: h.id, p_payload: {}, p_note: note }, `${label} done ✓`);
+    if (no) refresh();
   }
 
   return (
@@ -193,10 +193,10 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
       )}
       <Modal open={!!form} onClose={() => setForm(null)} wide title={form?.h ? `Request edit: ${form.h.name}` : "Add a host"}>
         {form && <>
-          <p className="adm-note">{form.h ? "The host stays as they are until the other admin approves." : "The host is added only after the other admin approves."}</p>
+          <p className="adm-note">{form.h ? "Saving changes the host right away." : "The host is added right away."}</p>
           <HostForm value={form.f} onChange={(f) => setForm({ ...form, f })} />
           {err && <p className="form-msg err" role="alert">{err}</p>}
-          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setForm(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={submit}>Send for approval</button></div>
+          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setForm(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={submit}>Save</button></div>
         </>}
       </Modal>
       <Modal open={!!view} onClose={() => setView(null)} wide title={view ? `${view.name} · ${cityName(view.city_slug)}` : ""}>{view && <>

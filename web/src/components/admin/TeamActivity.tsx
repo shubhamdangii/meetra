@@ -17,20 +17,20 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
     e.preventDefault();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) return setErr("Enter their login email.");
     setErr(null);
-    const note = await ask("Add sub-admin", "Why? (for the other admin)", { ok: "Send for approval" }); if (note === null) return;
-    const no = await call<string>("admin_submit_request", { p_entity: "team", p_action: "add_sub_admin", p_target: null, p_payload: { email: email.trim().toLowerCase(), city }, p_note: note });
-    if (no) { setEmail(""); goApprovals(no); }
+    const note = await ask("Add sub-admin", "Why? (optional, for the Activity log)", { ok: "Add" }); if (note === null) return;
+    const no = await call<string>("admin_submit_request", { p_entity: "team", p_action: "add_sub_admin", p_target: null, p_payload: { email: email.trim().toLowerCase(), city }, p_note: note }, "Sub-admin added ✓");
+    if (no) { setEmail(""); t.reload(); }
   }
   async function remove(x: Member, c: string) {
-    const note = await ask(`Remove ${x.display_name} from ${cityName(c)}?`, "Reason", { required: true, ok: "Request removal" }); if (!note) return;
-    const no = await call<string>("admin_submit_request", { p_entity: "team", p_action: "remove_sub_admin", p_target: null, p_payload: { user_id: x.user_id, city: c, name: x.display_name, email: x.email }, p_note: note });
-    if (no) goApprovals(no);
+    const note = await ask(`Remove ${x.display_name} from ${cityName(c)}?`, "Reason", { required: true, ok: "Remove" }); if (!note) return;
+    const no = await call<string>("admin_submit_request", { p_entity: "team", p_action: "remove_sub_admin", p_target: null, p_payload: { user_id: x.user_id, city: c, name: x.display_name, email: x.email }, p_note: note }, "Removed ✓");
+    if (no) t.reload();
   }
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <h3 className="adm-h">Main admins</h3>
-      <p className="adm-note">Both have full access to every city. Each one's important changes need the other one's approval.</p>
+      <p className="adm-note">Both have full access to every city. Each one works alone: changes go live at once, and the other gets an FYI.</p>
       <div className="adm-list">{(m.data ?? []).map((x) => (
         <div key={x.email} className="adm-card"><div className="adm-card-top"><span className="adm-av ph">{x.email[0].toUpperCase()}</span>
           <div className="grow"><b>{x.email}</b><small>{x.joined ? "Logged in at least once ✓" : "Hasn't logged in yet: ask them to log in with Google using this email"}</small></div>
@@ -57,8 +57,8 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
         <div className="adm-steps">
           <b>How a sub-admin gets in (no separate password):</b>
           <ol>
-            <li>Type their <b>Google email</b> and city below → <i>Request add</i>.</li>
-            <li>The other main admin approves it in <b>Approvals</b>.</li>
+            <li>Type their <b>Google email</b> and city below → <i>Add</i>.</li>
+            <li>It works at once. The other main admin gets an FYI.</li>
             <li>The sub-admin opens the website and taps <b>Log in → Continue with Google</b> with that same email.</li>
             <li>Their account menu (tap their photo, top right) now shows <b>City desk</b>. That&apos;s their admin page.</li>
           </ol>
@@ -68,7 +68,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
       <form className="adm-bar" onSubmit={add}>
         <input className="adm-search" type="email" placeholder="Their login email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
-        <button className="btn btn-sun btn-sm" type="submit">Request add</button>
+        <button className="btn btn-sun btn-sm" type="submit">Add</button>
       </form>
       {err && <p className="form-msg err">{err}</p>}
       {!t.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !subs.length ? <Empty>No sub-admins right now.</Empty> : (
