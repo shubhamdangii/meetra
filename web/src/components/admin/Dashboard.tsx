@@ -29,7 +29,7 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
   if (!d.data) return <div className="skeleton" style={{ minHeight: 300 }} />;
   const x = d.data;
   const cards: [string, number, string, string?][] = [
-    ["🟢", x.events.active, "Active events", "events"], ["📅", x.events.upcoming, "Upcoming"], ["✔️", x.events.completed, "Completed"],
+    ["🟢", x.events.active, "Live events", "events"], ["📅", x.events.upcoming, "Upcoming"], ["✔️", x.events.completed, "Completed"],
     ["🎟️", x.requests.total, "Seat requests"], ["✅", x.requests.confirmed_seats, "Confirmed seats"], ["⏳", x.requests.pending, "Seat requests to review", "requests"],
     ["🛂", x.approvals.pending, "Old requests still waiting", "approvals"], ["✕", x.approvals.rejected, "Rejected changes", "approvals"],
   ];
@@ -129,7 +129,7 @@ function Occupancy({ rows }: { rows: Dash["occupancy"] }) {
 }
 
 function Pipeline({ e }: { e: Dash["events"] }) {
-  const steps: [string, number][] = [["Draft", e.draft], ["Pending approval", e.pending], ["Active", e.active], ["Inactive", e.inactive ?? 0], ["Completed", e.completed], ["Cancelled", e.cancelled]];
+  const steps: [string, number][] = [["Draft", e.draft + e.pending], ["Live", e.active], ["Hidden", e.inactive ?? 0], ["Over", e.completed], ["Cancelled", e.cancelled]];
   return <ol className="dash-pipe">{steps.map(([l, n]) => <li key={l}><b>{n}</b><span>{l}</span></li>)}</ol>;
 }
 

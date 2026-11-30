@@ -2373,3 +2373,72 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .pf-extra{margin-top:16px;border:2px solid var(--ink);border-radius:24px;box-shadow:var(--sh);padding:16px 18px}
 .pf-score{border:2px solid var(--ink);border-radius:24px;box-shadow:var(--sh);padding:14px 18px}
 @media (max-width:560px){.pf-extra summary .muted{display:none}.pf-extra summary b,.pf-score summary b{white-space:nowrap}}
+
+/* ---------- Secret Santa ---------- */
+.ss-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.ss-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;min-height:56px;color:var(--ink)}
+.ss-name span{font-weight:800;font-size:17px;letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere}
+.ss-name small{font-size:12px;font-weight:700;color:var(--violet)}
+.ss-name.seen{background:#EAF7EF;box-shadow:none}
+.ss-name.seen small{color:#14683A}
+.ss-name:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.ss-rules{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.ss-reveal .gm-word{overflow-wrap:anywhere}
+.ss-card h2{overflow-wrap:anywhere}
+.ss-card .btn{white-space:normal;line-height:1.2;text-wrap:balance}
+.ss-card .btn-white{color:var(--ink)}
+.ss-card h2,.ss-card p{text-wrap:balance}
+@media (max-width:380px){.ss-names{grid-template-columns:1fr 1fr}.ss-name span{font-size:15px}}
+
+/* ---- Admin Events: one clear list (30 Nov) ---- */
+.ev-filter-btn{margin-top:8px;width:auto;justify-self:start}
+.ev-filter-btn.on{background:var(--sun)}
+.ev-attn{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.ev-chip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;cursor:pointer;min-height:36px}
+.ev-chip b{font-weight:900}
+.ev-chip.warn{background:#FFF1E6;border-color:#C2410C;color:#7C2D12}
+.ev-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ev-ok{font-size:13px;font-weight:700;color:#14683A;align-self:center}
+.ev-focus{font-size:13px;margin:8px 0 0}
+.ev-days{display:grid;gap:18px;margin-top:12px}
+.ev-day h4{margin:0 0 8px;font-size:14px;font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.ev-day h4 small{font-size:11px;font-weight:800;background:var(--ink);color:#fff;border-radius:999px;padding:1px 8px}
+.ev-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ev-row{display:grid;grid-template-columns:22px 92px minmax(0,1fr) auto 36px;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:14px;background:#fff}
+.ev-row.t-hidden,.ev-row.t-over,.ev-row.t-cancelled{background:#F6F4F1}
+.ev-row.t-hidden .ev-main b,.ev-row.t-over .ev-main b{opacity:.75}
+.ev-pick{width:18px;height:18px;accent-color:var(--violet);margin:0}
+.ev-time,.ev-main{all:unset;cursor:pointer;display:grid;gap:2px;min-width:0;border-radius:8px}
+.ev-time:focus-visible,.ev-main:focus-visible,.ev-more summary:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.ev-time b{font-size:15px;font-weight:900}
+.ev-time small{font-size:11px;color:#6b6880;font-weight:600}
+.ev-main b{font-size:15px;font-weight:800;overflow-wrap:anywhere}
+.ev-main small{font-size:12px;color:#4b4860;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-warn{color:#B42318 !important;font-weight:700}
+.ev-side{display:grid;justify-items:end;gap:4px;text-align:right}
+.ev-pill{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;border:1.5px solid var(--ink);white-space:nowrap;background:#fff}
+.ev-pill.p-live{background:#EAF7EF;border-color:#14683A;color:#14683A}
+.ev-pill.p-hidden{background:#EEE;border-color:#777;color:#444}
+.ev-pill.p-drafts{background:#FFF6D6;border-color:#9A6700;color:#7A5200}
+.ev-pill.p-over{background:#EDEBF7;border-color:#5B54A0;color:#3F3A80}
+.ev-pill.p-cancelled{background:#FDECEC;border-color:#B42318;color:#B42318}
+.ev-seats{font-size:12px;white-space:nowrap}
+.ev-seats em{font-style:normal;color:#C2410C;font-weight:700}
+.ev-price{font-size:11px;color:#6b6880;font-weight:700}
+.ev-more{position:relative}
+.ev-more summary{list-style:none;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--ink);font-weight:900;font-size:18px;line-height:1}
+.ev-more summary::-webkit-details-marker{display:none}
+.ev-more[open] summary{background:var(--ink);color:#fff}
+.ev-menu{position:absolute;right:0;top:40px;z-index:20;min-width:210px;display:grid;background:#fff;border:1.5px solid var(--ink);border-radius:12px;box-shadow:0 8px 24px rgba(22,18,43,.18);overflow:hidden}
+.ev-menu button{all:unset;cursor:pointer;padding:11px 14px;font-size:14px;font-weight:600;border-bottom:1px solid #eee}
+.ev-menu button:last-child{border-bottom:0}
+.ev-menu button:hover,.ev-menu button:focus-visible{background:#FFF6D6}
+@media (max-width:640px){
+  .ev-row{grid-template-columns:22px minmax(0,1fr) 36px;grid-template-areas:"pick main more" "pick time time" "pick side side";row-gap:6px;padding:10px}
+  .ev-pick{grid-area:pick;align-self:start;margin-top:3px}
+  .ev-main{grid-area:main}
+  .ev-time{grid-area:time;grid-auto-flow:column;justify-content:start;gap:6px;align-items:baseline}
+  .ev-side{grid-area:side;display:flex;flex-wrap:wrap;align-items:center;gap:8px;text-align:left}
+  .ev-more{grid-area:more;align-self:start}
+  .ev-time b{font-size:14px}
+}

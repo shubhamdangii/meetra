@@ -207,6 +207,15 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
 }
 
 const FILTERS = ["all", "draft", "pending", "active", "completed", "cancelled"] as const;
+/** The same five words as the Events list: Live, Hidden, Draft, Over, Cancelled. */
+type StatusWord = "live" | "hidden" | "drafts" | "over" | "cancelled";
+const STATUS_LABEL: Record<StatusWord, string> = { live: "🟢 Live", hidden: "⏸ Hidden", drafts: "📝 Draft", over: "🏁 Over", cancelled: "✕ Cancelled" };
+function statusWord(e: AdminEvent): StatusWord {
+  if (e.status === "cancelled" || e.display_status === "cancelled") return "cancelled";
+  if (new Date(e.ends_at).getTime() <= Date.now() || e.display_status === "completed") return "over";
+  if (e.status === "draft" || e.status === "pending") return "drafts";
+  return e.is_active === false ? "hidden" : "live";
+}
 
 export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
@@ -279,6 +288,15 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
     setBusy(false); setEdit(null); refresh();
   }
 
+  /** Hide / show one event (events with bookings are never hidden: the server refuses and says why). */
+  async function showHide(e: AdminEvent) {
+    const on = e.is_active === false;
+    const reason = on ? "" : await ask(`Hide "${e.title}" from the site?`, "Why? (shown in the history)", { ok: "Hide" }); if (reason === null) return;
+    const r = await call<{ changed: number[]; blocked: { booked: number; waiting: number }[] }>("admin_bulk_set_active", { p_ids: [e.id], p_active: on, p_reason: reason || null });
+    refresh(); if (!r) return;
+    if (r.blocked.length) toast(`⚠️ Not hidden: ${r.blocked[0].booked} booked, ${r.blocked[0].waiting} waiting. Cancel it with a reason instead.`);
+    else if (r.changed.length) toast(on ? "Shown on the site ✓" : "Hidden from the site ✓");
+  }
   async function act(e: AdminEvent, what: "submit" | "cancel" | "discard") {
     if (what === "discard") { if (await call("admin_discard_draft", { p_id: e.id }, "Draft discarded")) refresh(); return; }
     if (what === "submit") {
@@ -296,12 +314,8 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="adm-seg ev-view" role="tablist" aria-label="View">
-        <button role="tab" aria-selected={view === "cards"} className={view === "cards" ? "on" : ""} onClick={() => setView("cards")}>🗂 Event library</button>
-        <button role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => setView("list")}>☰ Manage list</button>
-      </div>
       {view === "cards" ? <>
-        <EventLibrary mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick}
+        <EventLibrary mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
           onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || "ahmedabad") }); }}
           onEdit={(e, m) => { setErr(null); setEdit({ mode: m, ev: e, f: eventToForm(e as AdminEvent & Record<string, unknown>) }); }} />
         <EventActivity />
@@ -340,9 +354,9 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
           <div className="adm-card" style={{ boxShadow: "none" }}>
                 <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
-                  <div className="grow"><b>{e.title}</b><small>{cityName(e.city_slug)} · {e.area} · {e.host_name ?? "Host TBA"}</small></div>
-                  <Chip s={e.display_status} /></div>
-                <div className="adm-meta"><span>🗓 {fmtDT(e.starts_at)} → {fmtDT(e.ends_at)}</span><span>⏱ Booking closes {fmtDT(e.booking_closes_at)}</span>
+                  <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
+                  <span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span></div>
+                <div className="adm-meta"><span>🗓 {fmtDT(e.starts_at)} to {fmtDT(e.ends_at)}</span><span>⏱ Booking closes {fmtDT(e.booking_closes_at)}</span>
                   <span>💸 ₹{e.price} {e.price_type}</span></div>
                 <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>
                   <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {e.waitlisted} waiting</small></div>
@@ -351,8 +365,9 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit</button>
                     <button onClick={() => { setOpen(null); act(e, "submit"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {e.display_status === "active" && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit live event</button>
-                    <button onClick={() => { setOpen(null); act(e, "cancel"); }}>Cancel event</button></>}
+                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>✏️ Edit event</button>
+                    <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
+                    <button onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
                   <button onClick={() => { setOpen(null); setHist(e); }}>History</button>

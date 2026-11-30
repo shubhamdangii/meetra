@@ -13,7 +13,7 @@ import { SORT_ALL, SortBar, type SortF } from "./ui";
 import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, useAsk } from "./admin/shared";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
-import { TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
+import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -25,7 +25,8 @@ type Card = {
   /** example plans: one card, one entry per city it runs in (area, price… can differ by city) */
   variants?: { city: string; area: string; form: EventFormValue }[];
 };
-type Tab = "active" | "inactive" | "waiting" | "past";
+type Tab = "active" | "inactive" | "waiting" | "past" | "live" | "hidden" | "drafts" | "over" | "cancelled" | "templates";
+type Focus = null | "nohost" | "requests" | "today" | "tomorrow";
 const to24 = (label: string) => {
   const m = /(\d+)(?::(\d+))?\s*(am|pm)/i.exec(label || ""); if (!m) return "19:00";
   let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return `${String(h).padStart(2, "0")}:${m[2] ?? "00"}`;
@@ -80,12 +81,59 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   }
   return out;
 }
+/** Every event type (a photo folder in public/images/events) that has no full example plan yet gets a simple card:
+ *  name + photo, and "Add date" starts a new event of that type. Category is a best guess the admin can change. */
+const TYPE_CAT: Record<string, string> = {
+  "Acoustic Jam": "music", "Back-to-Back Draw": "art", "Bluff & Deal": "games", "Bollywood Charades": "games", "Book Swap": "books", "Bowling Bash": "sports",
+  "Cake Painting": "art", "Candle Making": "workshop", "Chai & Poetry": "chai", "Chugli Club": "games", "City Scavenger Hunt": "outing", "Coffee Rave": "dance",
+  "Cooking Club": "food", "Cycling Club": "fitness", "Escape Room": "games", "Fake Shaadi": "night", "Find Your Pair": "games", "GTA-Goat": "games",
+  "Go-Karting Night": "sports", "Heritage Walk": "outing", "Hoop & Chill": "sports", "Hot Seat": "games", "Hot Takes Night": "games", "Human Bingo": "games",
+  "Improv Comedy": "comedy", "Jenga Questions": "games", "Laser Tag": "sports", "Listening Party": "music", "Most Likely To": "games", "Movie Pitch": "film",
+  "Murder Mystery": "games", "Mystery Dinner": "food", "Origami & Coffee": "workshop", "Potluck Picnic": "food", "Pottery & Chai": "art", "PowerPoint Night": "comedy",
+  "Rage Room": "other", "Rock Climbing": "fitness", "Silent Reading": "books", "Sip & Paint": "art", "Spyfall": "games", "Supper Club": "food",
+  "Techies Unwind": "tech", "Tote Painting": "art", "Turf Showdown": "sports", "Two Truths, Lie": "games", "UNO Chaos": "games", "Undercover": "games",
+  "Volunteer Drive": "volunteer", "Wavelength": "games", "Whose Story": "games",
+};
+function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
+  const covered = new Set(Object.values(TEMPLATE_TYPE));
+  const cities = Object.keys(CONFIG.cities).filter((c) => CONFIG.cities[c]?.live && (!cityFilter || c === cityFilter));
+  if (!cities.length) return [];
+  return EVENT_TYPES.filter((t) => !covered.has(t)).map((t) => {
+    const img = typeImages(t)[0] ?? null;
+    const variants = cities.map((city) => {
+      const f = blankEvent(city);
+      Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), event_type: t, starts: "19:00", ends: "21:00", emoji: "✨",
+        image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "" });
+      return { city, area: "", form: f };
+    });
+    const key = `type:${t}`;
+    return { id: `y:${t}`, kind: "example" as const, title: t, city: cities[0], area: "", emoji: "✨", image: img, templateKey: key,
+      sub: "Event type · one-off plan", active: !hidden.has(key), form: variants[0].form, variants, cat: variants[0].form.category, aud: "mixed", part: "night" as const };
+  });
+}
 function eventCard(e: LibEvent): Card {
   return { id: `e:${e.id}`, kind: "event", title: e.title, city: e.city_slug, area: e.area, emoji: e.emoji, ev: e,
     image: imgSrc(e.image_url) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
     active: e.is_active !== false, form: eventToForm(e as LibEvent & Record<string, unknown>),
     cat: e.category, aud: e.audience ?? "mixed", part: (e.day_part as "day" | "night" | null) || (new Date(e.starts_at).getHours() < 17 ? "day" : "night") };
 }
+/** Admin: one status per event, the same words everywhere.
+ *  Live = on the website now · Hidden = switched off · Draft = not published yet · Over = already ended · Cancelled. Example plans = Templates. */
+const adminTab = (c: Card): Tab => {
+  if (c.kind === "example") return "templates";
+  const e = c.ev!;
+  if (e.status === "cancelled" || e.display_status === "cancelled") return "cancelled";
+  if (new Date(e.ends_at).getTime() <= Date.now() || e.display_status === "completed") return "over";
+  if (e.status === "draft" || e.status === "pending") return "drafts";
+  return c.active ? "live" : "hidden";
+};
+const PILL: Partial<Record<Tab, string>> = { live: "🟢 Live", hidden: "⏸ Hidden", drafts: "📝 Draft", over: "🏁 Over", cancelled: "✕ Cancelled" };
+const fmtTime = (s: string) => fmtFull(s).slice(12);
+const dayLabel = (ymd: string) => {
+  const now = Date.now(), today = istYmd(now), tom = istYmd(now + 864e5);
+  const d = new Date(`${ymd}T12:00:00+05:30`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return ymd === today ? `Today · ${d}` : ymd === tom ? `Tomorrow · ${d}` : d;
+};
 const tabOf = (c: Card): Tab => {
   if (c.kind === "example") return c.active ? "active" : "inactive";
   const s = c.ev!.display_status;
@@ -94,14 +142,15 @@ const tabOf = (c: Card): Tab => {
   return c.active ? "active" : "inactive";
 };
 
-export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, newTick = 0 }: {
+export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, newTick = 0 }: {
   mode: "admin" | "host"; events: LibEvent[] | null; hosts?: AdminHost[]; city?: string; onChange?: () => void;
-  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; newTick?: number;
+  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onOpen?: (e: LibEvent) => void; newTick?: number;
 }) {
   const auth = useAuth(); const { toast, confirm, hiddenKeys, reloadHidden, reloadCustom } = useApp();
   const { ask, ui } = useAsk();
   const admin = mode === "admin";
-  const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>("active");
+  const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>(mode === "admin" ? "live" : "active");
+  const [focus, setFocus] = useState<Focus>(null); const [showF, setShowF] = useState(false);
   const [city, setCity] = useState(lockCity ?? "");
   const [add, setAdd] = useState<{ card: Card; f: EventFormValue; date: string; rep: Repeat } | null>(null);
   const [sort, setSort] = useState<SortF>(SORT_ALL);
@@ -120,7 +169,8 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
 
   const all = useMemo(() => {
     const cf = lockCity ?? (city || null);
-    return [...(events ?? []).filter((e) => !cf || e.city_slug === cf).map(eventCard), ...exampleCards(cf, hiddenKeys)];
+    return [...(events ?? []).filter((e) => !cf || e.city_slug === cf).map(eventCard), ...exampleCards(cf, hiddenKeys), ...typeCards(cf, hiddenKeys)]
+      .sort((a, b) => (a.kind === "example" && b.kind === "example" ? a.title.localeCompare(b.title) : 0));
   }, [events, hiddenKeys, city, lockCity]);
   /** Active dates of every event with the same title in the same city, so each card can say "Active on 17 Jan, also 24 Jan". */
   const activeDays = useMemo(() => {
@@ -132,7 +182,24 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     for (const v of m.values()) v.sort((a, b) => a.at.localeCompare(b.at));
     return m;
   }, [events]);
-  const counts = useMemo(() => all.reduce((m, c) => { const t = tabOf(c); m[t] = (m[t] ?? 0) + 1; return m; }, {} as Record<Tab, number>), [all]);
+  const tabFor = admin ? adminTab : tabOf;
+  const counts = useMemo(() => all.reduce((m, c) => { const t = tabFor(c); m[t] = (m[t] ?? 0) + 1; return m; }, {} as Record<Tab, number>), [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Needs attention (admin): what to act on today, each one tap away
+  const attn = useMemo(() => {
+    const live = all.filter((c) => adminTab(c) === "live").map((c) => c.ev!);
+    const now = Date.now(), today = istYmd(now), tom = istYmd(now + 864e5);
+    return { nohost: live.filter((e) => !e.host_id).length, requests: live.filter((e) => e.pending > 0).length,
+      today: live.filter((e) => istYmd(e.starts_at) === today).length, tomorrow: live.filter((e) => istYmd(e.starts_at) === tom).length,
+      drafts: all.filter((c) => adminTab(c) === "drafts").length };
+  }, [all]);
+  const focusOk = (c: Card) => {
+    if (!focus || !c.ev) return !focus;
+    const e = c.ev, now = Date.now();
+    if (focus === "nohost") return !e.host_id;
+    if (focus === "requests") return e.pending > 0;
+    return istYmd(e.starts_at) === istYmd(focus === "today" ? now : now + 864e5);
+  };
+  const nF = (sort.cat !== "all" ? 1 : 0) + (sort.aud !== "all" ? 1 : 0) + (sort.part !== "all" ? 1 : 0) + (dateF !== "any" ? 1 : 0);
   const sortOk = (c: Card) => (sort.cat === "all" || c.cat === sort.cat) && (sort.aud === "all" || c.aud === sort.aud) && (sort.part === "all" || c.part === sort.part);
   // date filter: example plans have no date, so any date filter shows real events only
   const dateOk = (c: Card) => {
@@ -146,15 +213,27 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     return (!from || d >= from) && (!to || d <= to);
   };
   // always in date order: nearest upcoming first (newest first on the Past tab); example plans (no date) after the events
-  const cards = all.filter((c) => tabOf(c) === tab && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
+  const cards = all.filter((c) => tabFor(c) === tab && focusOk(c) && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" || tab === "over" || tab === "cancelled" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
+  // admin rows grouped by day (India time)
+  const days = useMemo(() => { const m: [string, Card[]][] = []; for (const c of cards) { if (!c.ev) continue; const d = istYmd(c.ev.starts_at); const last = m[m.length - 1]; if (last && last[0] === d) last[1].push(c); else m.push([d, [c]]); } return m; }, [cards]);
   // bulk Active / Inactive: real events that have the switch
   const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && (c.ev.display_status === "active" || !c.active);
   const pickable = cards.filter(switchable).map((c) => c.ev!.id);
   const allPicked = pickable.length > 0 && pickable.every((id) => sel.has(id));
   useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const TABS: [Tab, string][] = admin ? [["active", "🟢 Active"], ["inactive", "⚪ Inactive"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
+  const TABS: [Tab, string][] = admin ? [["live", "🟢 Live"], ["hidden", "⏸ Hidden"], ["drafts", "📝 Drafts"], ["over", "🏁 Over"], ["cancelled", "✕ Cancelled"], ["templates", "✦ Templates"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
+  const goFocus = (f: Focus) => { setTab("live"); setFocus((x) => (x === f ? null : f)); };
+  const closeMenu = (ev: React.MouseEvent) => { const d = (ev.currentTarget as HTMLElement).closest("details"); if (d) d.open = false; };
+  useEffect(() => {
+    if (!admin) return;
+    const closeAll = (keep?: Element | null) => document.querySelectorAll<HTMLDetailsElement>("details.ev-more[open]").forEach((d) => { if (d !== keep) d.open = false; });
+    const down = (e: PointerEvent) => closeAll((e.target as Element | null)?.closest?.("details.ev-more"));
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closeAll(); };
+    document.addEventListener("pointerdown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key); };
+  }, [admin]);
 
   /** Add a date in another city: copy that city's version of the plan (area, price…), keep the date and time already picked. */
   function pickCity(c: string) {
@@ -276,13 +355,15 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
   return (
     <section className="lib" id="event-library">
       <div className="lib-head">
-        <div><b>📚 Event library</b><small>{admin ? "Every event on the site. Add dates, reschedule, assign hosts, switch active / inactive. Nothing is ever deleted." : "Pick any event and add your own date. The team approves it."}</small></div>
+        <div><b>{admin ? "📅 Events" : "📚 Event library"}</b><small>{admin ? "Every event by date. Tap an event to open it." : "Pick any event and add your own date. The team approves it."}</small></div>
         <button className="btn btn-sun btn-sm" onClick={() => setChooser(true)}>＋ New event</button>
       </div>
       <div className="lib-bar">
         <input className="adm-search" placeholder="Search events…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
         {!lockCity && <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>}
       </div>
+      {admin && <button type="button" className={`btn btn-white btn-sm ev-filter-btn${nF ? " on" : ""}`} aria-expanded={showF} onClick={() => setShowF((v) => !v)}>⚙ Filters{nF ? ` (${nF})` : ""} {showF ? "▴" : "▾"}</button>}
+      {(!admin || showF) && <>
       <SortBar v={sort} onChange={setSort} id={`lib-${mode}`} />
       <div className="lib-bar lib-dates">
         <select className="select" value={dateF} onChange={(e) => setDateF(e.target.value as DateF)} aria-label="Date">
@@ -293,11 +374,23 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
           <input type="date" className="select" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To date" /></>}
         {dateF !== "any" && <button type="button" className="btn btn-white btn-sm" onClick={() => { setDateF("any"); setDay(""); setFrom(""); setTo(""); }}>Clear date</button>}
       </div>
+      </>}
+      {admin && (
+        <div className="ev-attn" aria-label="Needs attention">
+          {attn.nohost > 0 && <button type="button" className={`ev-chip warn${focus === "nohost" ? " on" : ""}`} onClick={() => goFocus("nohost")}>🎙️ <b>{attn.nohost}</b> live without a host</button>}
+          {attn.requests > 0 && <button type="button" className={`ev-chip warn${focus === "requests" ? " on" : ""}`} onClick={() => goFocus("requests")}>🎟 <b>{attn.requests}</b> with seat requests waiting</button>}
+          {attn.drafts > 0 && <button type="button" className="ev-chip" onClick={() => { setFocus(null); setTab("drafts"); }}>📝 <b>{attn.drafts}</b> {attn.drafts === 1 ? "draft" : "drafts"} to publish</button>}
+          {attn.today > 0 && <button type="button" className={`ev-chip${focus === "today" ? " on" : ""}`} onClick={() => goFocus("today")}>📅 <b>{attn.today}</b> today</button>}
+          {attn.tomorrow > 0 && <button type="button" className={`ev-chip${focus === "tomorrow" ? " on" : ""}`} onClick={() => goFocus("tomorrow")}>📅 <b>{attn.tomorrow}</b> tomorrow</button>}
+          {!attn.nohost && !attn.requests && !attn.drafts && <span className="ev-ok">✓ Nothing needs you right now</span>}
+        </div>
+      )}
       <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setFocus(null); }}>
           {tab === k && <motion.span layoutId={`lib-tab-${mode}`} className="lib-tab-bg" transition={spring} />}
           <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
         </button>))}</div>
+      {focus && <p className="ev-focus">Showing live events {focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
       {admin && pickable.length > 0 && (
         <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
           <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select all ({pickable.length})</label>
@@ -308,7 +401,45 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
             <button type="button" className="btn btn-white btn-sm" onClick={() => setSel(new Set())}>Clear</button></>}
         </div>
       )}
-      {events === null ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
+      {admin && tab !== "templates" && events !== null ? (!cards.length ? (
+        <div className="lib-empty"><span aria-hidden="true">🗂️</span><b>{focus ? "Nothing here. " : q ? `Nothing for "${q}". ` : tab === "live" ? "No live events. " : "Nothing here. "}</b>{tab === "live" && !focus && <small>Hidden events are in the Hidden tab.</small>}</div>
+      ) : (
+        <div className="ev-days">{days.map(([d, list]) => (
+          <section key={d} className="ev-day"><h4>{dayLabel(d)} <small>{list.length}</small></h4>
+            <ul className="ev-rows">{list.map((c) => { const e = c.ev!; const t = adminTab(c); const live = t === "live";
+              const ends = istYmd(e.ends_at) !== istYmd(e.starts_at);
+              return (
+                <li key={c.id} className={`ev-row t-${t}`}>
+                  {switchable(c) ? <input type="checkbox" className="ev-pick" checked={sel.has(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : <span className="ev-pick" aria-hidden="true" />}
+                  <button type="button" className="ev-time" onClick={() => onOpen?.(e)}><b>{fmtTime(e.starts_at)}</b><small>to {fmtTime(e.ends_at)}{ends ? ` ${fmtDay(e.ends_at)}` : ""}</small><small>{fmtDur(e.starts_at, e.ends_at)}</small></button>
+                  <button type="button" className="ev-main" onClick={() => onOpen?.(e)}>
+                    <b>{e.emoji} {c.title}</b>
+                    <small>📍 {e.area ? `${e.area}, ` : ""}{cityName(e.city_slug)}</small>
+                    <small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small>
+                  </button>
+                  <div className="ev-side">
+                    <span className={`ev-pill p-${t}`}>{PILL[t]}</span>
+                    <span className="ev-seats"><b>{e.confirmed}/{e.seats}</b> booked{e.pending ? <em> · {e.pending} waiting</em> : null}</span>
+                    <span className="ev-price">{e.price > 0 ? `₹${e.price}` : "Free"}</span>
+                  </div>
+                  <details className="ev-more"><summary aria-label={`More for ${c.title}`}>⋯</summary>
+                    <div className="ev-menu" role="menu">
+                      <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); onOpen?.(e); }}>📋 Open details</button>
+                      {live && !e.pending_req && <>
+                        <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openQuick(e, "time"); }}>🗓 Reschedule</button>
+                        <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openQuick(e, "place"); }}>📍 Change location</button>
+                        <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); setHostFor(e); }}>🎙️ {e.host_name ? "Change host" : "Assign a host"}</button>
+                      </>}
+                      {(live || t === "hidden" || t === "over") && <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openAdd(c); }}>＋ Add another date</button>}
+                      {switchable(c) && <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); toggle(c); }}>{c.active ? "⏸ Hide from the site" : "🟢 Show on the site"}</button>}
+                      {t === "drafts" && <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); onEdit?.(e, "draft"); }}>✏️ Edit draft</button>}
+                      <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); setHistFor(e); }}>🕘 History</button>
+                    </div>
+                  </details>
+                </li>);
+            })}</ul>
+          </section>))}</div>
+      )) : events === null ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
         <motion.div className="lib-empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}><span aria-hidden="true">{tab === "inactive" ? "🌙" : "🗂️"}</span><b>Nothing here{q ? ` for "${q}"` : ""}.</b></motion.div>
       ) : (
         <motion.div className="lib-grid" layout>
@@ -326,11 +457,11 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {c.image ? <img src={c.image} alt="" loading="lazy" /> : <span className="lib-emoji" aria-hidden="true">{c.emoji}</span>}
                   <span className="lib-shade" aria-hidden="true" />
-                  <span className={`lib-kind k-${c.kind}`}>{c.kind === "example" ? "✦ Example" : "● Event"}</span>
+                  <span className={`lib-kind k-${c.kind}`}>{c.kind === "example" ? "✦ Template" : "● Event"}</span>
                   {admin && (c.kind === "example" || live || (!!e && !c.active)) && (
                     <motion.button type="button" whileTap={{ scale: 0.9 }} className={`lib-switch${c.active ? " on" : ""}`} role="switch" aria-checked={c.active}
                       aria-label={`${c.title}: ${c.active ? "active, tap to set inactive" : "inactive, tap to set active"}`} onClick={() => toggle(c)}>
-                      <span className="lib-track"><motion.i layout transition={{ type: "spring", stiffness: 700, damping: 34 }} /></span><b>{c.active ? "Live" : "Off"}</b>
+                      <span className="lib-track"><motion.i layout transition={{ type: "spring", stiffness: 700, damping: 34 }} /></span><b>{c.active ? (c.kind === "example" ? "On" : "Live") : "Off"}</b>
                     </motion.button>
                   )}
                   <span className="lib-datetag">{e ? <>🗓 {fmtDT(e.starts_at)}</> : weekly ? "↻ Repeats weekly" : "◷ One-off plan"}</span>
@@ -427,7 +558,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       {/* "＋ New event": pick from the library (only date/time/place to fill) or create from scratch (all fields) */}
       <Modal open={chooser} onClose={() => setChooser(false)} title="New event">
         <div className="lib-choose">
-          <button type="button" onClick={() => { setChooser(false); setTab("active"); toast("Pick a card below and tap ＋ Add date");
+          <button type="button" onClick={() => { setChooser(false); setTab(admin ? "templates" : "active"); toast("Pick a card below and tap ＋ Add date");
             // the window unlocks scrolling only after the chooser has closed, so scroll a moment later (a scroll while locked does nothing on phones)
             setTimeout(() => document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }}>
             <span aria-hidden="true">📚</span><b>Pick an event</b><small>Copy an existing event. You only set the date, time and place.</small></button>

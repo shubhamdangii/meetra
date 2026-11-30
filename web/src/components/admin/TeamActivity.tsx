@@ -87,8 +87,8 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
 }
 
 type Log = { id: number; at: string; who: string | null; action: string; entity: string; entity_id: string | null; summary: string; details: Record<string, unknown> };
-const ENT = [["", "All"], ["request", "Approvals"], ["event", "Events"], ["host", "Hosts"], ["seat_request", "Seats"], ["partner", "Brands"], ["team", "Team"], ["review", "Reviews"]] as const;
-const ICON: Record<string, string> = { request: "🛂", event: "🚀", host: "🎙️", seat_request: "🎟", partner: "🤝", team: "👥", review: "⭐" };
+const ENT = [["", "All"], ["request", "Approvals"], ["event", "Events"], ["template", "Templates"], ["host", "Hosts"], ["seat_request", "Seats"], ["partner", "Brands"], ["team", "Team"], ["review", "Reviews"]] as const;
+const ICON: Record<string, string> = { request: "🛂", event: "🚀", template: "✦", refund: "↩️", host: "🎙️", seat_request: "🎟", partner: "🤝", team: "👥", review: "⭐" };
 const TONE: Record<string, string> = { approved: "ok", attended: "ok", active: "ok", created: "new", submitted: "wait", resubmitted: "wait", pending: "wait", waitlisted: "wait",
   rejected: "bad", declined: "bad", cancelled: "bad", deleted: "bad", inactive: "bad", withdrawn: "muted", hidden: "muted", updated: "new" };
 const SKIP = new Set(["updated_at", "created_at", "time_label", "end_label", "starts_on", "host_name", "approved_at", "plan_ref", "id", "created_by"]);
