@@ -2,19 +2,21 @@
 import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { deviceId, useAuth } from "../AuthProvider";
 import { Poster } from "../ui";
 import { burst, buzz } from "../fx";
-import { type MeetEvent, eventUrl, hostLine, hostNames, priceLabel, priceShort, relDay, bookingState } from "@/lib/events";
+import { type MeetEvent, EVENT_TYPES, eventUrl, hostLine, hostNames, ideaRef, priceLabel, priceShort, relDay, bookingState, typeImages } from "@/lib/events";
 import { store } from "@/lib/store";
 
 type Reaction = "interested" | "skip";
+/** A deck card: a real dated plan, or an event type with no date yet (an "idea"). */
+type Item = { id: string; e?: MeetEvent; idea?: { type: string; img: string | null } };
 const KEY = "mt-swipes";
 
-function SwipeCard({ e, top, depth, onDecide, onOpen, today }: {
-  e: MeetEvent; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
+function SwipeCard({ e, idea, top, depth, onDecide, onOpen, today }: {
+  e?: MeetEvent; idea?: Item["idea"]; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
 }) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 220], [-14, 14]);
@@ -36,13 +38,26 @@ function SwipeCard({ e, top, depth, onDecide, onOpen, today }: {
       transition={{ type: "spring", stiffness: 260, damping: 24 }}>
       <motion.span className="stamp-lbl yes" style={{ opacity: yes }}>INTERESTED</motion.span>
       <motion.span className="stamp-lbl no" style={{ opacity: no }}>SKIP</motion.span>
-      <Poster e={e} title />
-      <div className="sbody">
-        <span className="when">{relDay(e.date, today)} · {e.time} · {e.area}</span>
-        <h2>{e.title}</h2>
-        <p>{e.blurb}</p>
-        <div className="row"><span><b>{priceShort(e)}</b> {priceLabel(e)}</span><span className="muted">{hostLine(e)}</span></div>
-      </div>
+      {e ? <>
+        <Poster e={e} title />
+        <div className="sbody">
+          <span className="when">{relDay(e.date, today)} · {e.time} · {e.area}</span>
+          <h2>{e.title}</h2>
+          <p>{e.blurb}</p>
+          <div className="row"><span><b>{priceShort(e)}</b> {priceLabel(e)}</span><span className="muted">{hostLine(e)}</span></div>
+        </div>
+      </> : idea && <>
+        <div className="poster idea" style={{ ["--bg" as string]: "#FFE7A8" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {idea.img ? <img className="photo" src={idea.img} alt="" loading="lazy" /> : <><div className="blob" /><span className="em" aria-hidden="true">✨</span></>}
+          <span className="idea-tag">No date yet</span>
+        </div>
+        <div className="sbody">
+          <span className="when">Event idea · would you join?</span>
+          <h2>{idea.type}</h2>
+          <p>Tap ♥ if you would come. When enough people want it, we plan a date and you see it here first.</p>
+        </div>
+      </>}
     </motion.article>
   );
 }
@@ -55,26 +70,50 @@ export default function SwipePage() {
   const [undo, setUndo] = useState<string[]>([]);
   const [lastDir, setLastDir] = useState<Reaction>("skip");
   useEffect(() => { setSwipes(store.get(KEY, {})); }, []);
+  // logged in: your own swipes come from your account, so phone and laptop show the same deck
+  const touched = useRef(new Set<string>());   // swiped or undone on this page: never overwritten by the server answer
+  useEffect(() => {
+    if (!auth.client || !auth.session) return;
+    auth.client.rpc("my_interests").then(({ data }) => {
+      if (!data?.length) return;
+      setSwipes((s) => {
+        const n = { ...s }; const seen = new Set<string>();
+        for (const r of data as { plan_ref: string; reaction: Reaction }[]) {   // newest first: the first one per plan wins
+          if (seen.has(r.plan_ref) || touched.current.has(r.plan_ref)) continue;
+          seen.add(r.plan_ref); n[r.plan_ref] = r.reaction;
+        }
+        store.set(KEY, n); return n;
+      });
+    }, () => {});
+  }, [auth.client, auth.session]);
   useEffect(() => { setUndo([]); }, [city]);
 
   // Every date of every plan still taking requests in the chosen city (same list as Explore minus closed ones), soonest first.
-  const deck = useMemo(() => upcoming.filter(inCity).filter((e) => bookingState(e) === "open"), [upcoming, inCity]);
-  const left = deck.filter((e) => !swipes[e.id]);
+  // Then every event type that has no open date yet, A-Z: the same list on every device.
+  const deck = useMemo((): Item[] => {
+    const evs = upcoming.filter(inCity).filter((e) => bookingState(e) === "open");
+    const dated = new Set(evs.flatMap((e) => [e.eventType ?? "", e.title]));
+    const ideas = EVENT_TYPES.filter((t) => !dated.has(t)).sort((a, b) => a.localeCompare(b))
+      .map((t): Item => ({ id: ideaRef(t, city), idea: { type: t, img: typeImages(t)[0] ?? null } }));
+    return [...evs.map((e): Item => ({ id: e.id, e })), ...ideas];
+  }, [upcoming, inCity, city]);
+  const left = deck.filter((x) => !swipes[x.id]);
   const top = left[0];
 
   const decide = useCallback((r: Reaction) => {
     if (!top) return;
-    setLastDir(r); buzz(r === "interested" ? 18 : 8);
+    setLastDir(r); buzz(r === "interested" ? 18 : 8); touched.current.add(top.id);
     setSwipes((s) => { const n = { ...s, [top.id]: r }; store.set(KEY, n); return n; });
     setUndo((u) => [...u, top.id]);
-    if (r === "interested" && !isSaved(top.id)) toggleSave(top.id);
+    if (r === "interested" && top.e && !isSaved(top.id)) toggleSave(top.id);
     if (r === "interested") burst(window.innerWidth / 2, window.innerHeight * 0.45, ["💖", "🔥", "✨", "😍"], 14);
     if (auth.client) auth.client.rpc("record_interest", { p_device: deviceId(), p_plan_ref: top.id, p_reaction: r }).then(() => {}, () => {});
   }, [top, isSaved, toggleSave, auth.client]);
-  const open = useCallback(() => { if (top) router.push(eventUrl(top)); }, [top, router]);
+  const open = useCallback(() => { if (top?.e) router.push(eventUrl(top.e)); }, [top, router]);
   const back = () => {
     const id = undo[undo.length - 1]; if (!id) return;
-    setUndo((u) => u.slice(0, -1));
+    setUndo((u) => u.slice(0, -1)); touched.current.add(id);
+    if (auth.client) auth.client.rpc("clear_interest", { p_device: deviceId(), p_refs: [id] }).then(() => {}, () => {});
     setSwipes((s) => { const n = { ...s }; delete n[id]; store.set(KEY, n); return n; });
   };
 
@@ -89,7 +128,8 @@ export default function SwipePage() {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   });
 
-  const liked = deck.filter((e) => swipes[e.id] === "interested");
+  const liked = deck.filter((x) => x.e && swipes[x.id] === "interested").map((x) => x.e!);
+  const likedIdeas = deck.filter((x) => x.idea && swipes[x.id] === "interested").length;
   return (
     <div className="wrap">
       <div className="swipe-wrap">
@@ -101,16 +141,20 @@ export default function SwipePage() {
         <div className="deck" style={!left.length && ready ? { height: "auto" } : undefined} aria-live="polite">
           {!ready && <div className="skeleton" style={{ position: "absolute", inset: 0 }} />}
           <AnimatePresence custom={lastDir}>
-            {left.slice(0, 3).map((e, i) => (
-              <SwipeCard key={e.id} e={e} top={i === 0} depth={i} onDecide={decide} onOpen={open} today={today} />
+            {left.slice(0, 3).map((x, i) => (
+              <SwipeCard key={x.id} e={x.e} idea={x.idea} top={i === 0} depth={i} onDecide={decide} onOpen={open} today={today} />
             )).reverse()}
           </AnimatePresence>
           {ready && !left.length && (
             <motion.div className="done-card" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 20 }}>
-              <div style={{ fontSize: 44 }}>🎉</div><h2>That&apos;s every plan for now</h2>
-              <p className="muted">{liked.length ? `You're interested in ${liked.length} plan${liked.length > 1 ? "s" : ""}. Request a seat before they fill up.` : "Nothing caught your eye? New plans are added every week."}</p>
+              <div style={{ fontSize: 44 }}>🎉</div><h2>You&apos;ve seen everything for now</h2>
+              <p className="muted">{liked.length ? `You're interested in ${liked.length} plan${liked.length > 1 ? "s" : ""}. Request a seat before they fill up.` : likedIdeas ? "" : "Nothing caught your eye? New plans are added every week."}{likedIdeas ? `${liked.length ? " " : ""}You want ${likedIdeas} event idea${likedIdeas > 1 ? "s" : ""}. We plan the most wanted ones first.` : ""}</p>
               {liked.length > 0 && <ul className="liked-list">{liked.map((e) => <li key={e.id}><Link href={eventUrl(e)}><span>{e.emoji} {e.title}</span><span className="muted">{relDay(e.date, today)} →</span></Link></li>)}</ul>}
-              <button className="btn btn-white btn-sm" onClick={() => { setSwipes({}); setUndo([]); store.set(KEY, {}); }}>Start over</button>
+              <button className="btn btn-white btn-sm" onClick={() => {
+                const ids = deck.map((x) => x.id); ids.forEach((id) => touched.current.add(id));
+                if (auth.client) for (let i = 0; i < ids.length; i += 400) auth.client.rpc("clear_interest", { p_device: deviceId(), p_refs: ids.slice(i, i + 400) }).then(() => {}, () => {});
+                setSwipes({}); setUndo([]); store.set(KEY, {});
+              }}>Start over</button>
             </motion.div>
           )}
         </div>
@@ -119,7 +163,7 @@ export default function SwipePage() {
           <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={!undo.length} onClick={back} title="Undo (Backspace)" aria-label="Undo last swipe">↩</motion.button>
           <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn no" disabled={!top} onClick={() => decide("skip")} title="Skip (←)" aria-label="Skip this plan">✕</motion.button>
           <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3, scale: 1.05 }} className="sbtn yes" disabled={!top} onClick={() => decide("interested")} title="Interested (→)" aria-label="I'm interested">♥</motion.button>
-          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={!top} onClick={open} title="Details (↑)" aria-label="Open plan details">ⓘ</motion.button>
+          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={!top?.e} onClick={open} title="Details (↑)" aria-label="Open plan details">ⓘ</motion.button>
         </div>
         <p className="swipe-hint">Swipe right if you&apos;re interested, left to skip. Your ♥ plans are saved to <Link href="/saved/" style={{ textDecoration: "underline" }}>Your plans</Link>.</p>
       </div>

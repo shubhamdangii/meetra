@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { type MeetEvent, eventUrl, relDay } from "@/lib/events";
+import { type MeetEvent, eventUrl, ideaFromRef, relDay } from "@/lib/events";
 import { Empty, Pager, cityName, usePaged, useRpc } from "./shared";
 
 type Sum = { plan_ref: string; interested: number; skipped: number; requests: number; approved_seats: number; waitlisted: number };
@@ -30,6 +30,10 @@ export function AdminInterest({ cities }: { cities: string[] }) {
       .sort((a, b) => sort === "day" ? a.e.date.getTime() - b.e.date.getTime() : (Number(b[sort as keyof Row]) - Number(a[sort as keyof Row])) || a.e.date.getTime() - b.e.date.getTime());
   }, [all, inCity, cities, s.data, sort, q, when, activeOnly]);
   const pg = usePaged(rows, 10);
+  // event types with no date yet that people ♥ in Discover: plan these first
+  const ideas = useMemo(() => (s.data ?? []).map((x) => ({ x, i: ideaFromRef(x.plan_ref) }))
+    .filter((r) => r.i && cities.includes(r.i.city) && (!q || r.i.type.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => b.x.interested - a.x.interested || a.x.skipped - b.x.skipped), [s.data, cities, q]);
   const tot = (k: keyof Sum) => rows.reduce((n, r) => n + Number(r[k]), 0);
 
   return (
@@ -45,6 +49,13 @@ export function AdminInterest({ cities }: { cities: string[] }) {
         <label><span>When</span><select className="select" value={when} onChange={(e) => setWhen(e.target.value)}><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All dates</option></select></label>
       </div>
       <label className="check" style={{ margin: "0 0 12px" }}><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} /> Only plans with swipes or requests</label>
+      {ideas.length > 0 && <div style={{ marginBottom: 16 }}>
+        <h3 style={{ margin: "4px 0 8px", fontSize: 16 }}>✨ Event ideas people want (no date yet)</h3>
+        <div className="tbl-wrap"><table className="adm-tbl">
+          <thead><tr><th>Event type</th><th>City</th><th>♥ Interested</th><th>✕ Skipped</th></tr></thead>
+          <tbody>{ideas.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
+        </table></div>
+      </div>}
       {!s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
         <div className="tbl-wrap"><table className="adm-tbl">
           <thead><tr><th>Plan</th><th>When</th><th>♥ Interested</th><th>✕ Skipped</th><th>Interest</th><th>Requests</th><th>Seats filled</th><th>Waiting</th></tr></thead>

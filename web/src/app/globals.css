@@ -2442,3 +2442,7 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
   .ev-more{grid-area:more;align-self:start}
   .ev-time b{font-size:14px}
 }
+
+/* Discover: event ideas (event types with no date yet) */
+.poster.idea{border-bottom:2px solid var(--ink)}
+.idea-tag{position:absolute;top:12px;left:12px;z-index:2;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#fff;border:1.5px solid var(--ink)}

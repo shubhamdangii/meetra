@@ -23,6 +23,15 @@ export const TEMPLATE_TYPE: Record<string, string> = {
   "karaoke": "Karaoke Chaos", "bonfire": "Bonfire Jam", "life-lunch": "Life & Lunch", "badminton": "Smash & Chai", "women-brunch": "Sunday Breakfast Club",
   "salsa": "Salsa Social", "photo-walk": "Photo Walk", "night-sky-trip": "Stargazing Trip",
 };
+/** Discover: an event type with no date yet ("idea"). Swipes on it are stored as plan_ref "idea-<type-slug>-<city>". */
+export const typeSlug = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+export const ideaRef = (type: string, city: string) => `idea-${typeSlug(type)}-${city}`;
+/** "idea-uno-chaos-ahmedabad" → { type: "UNO Chaos", city: "ahmedabad" } (null for normal plans) */
+export const ideaFromRef = (ref: string): { type: string; city: string } | null => {
+  if (!ref.startsWith("idea-")) return null;
+  for (const t of EVENT_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
+  return null;
+};
 /** Photos for an example plan (by its key), from its event-type folder. */
 export const eventImages = (key: string): string[] => typeImages(TEMPLATE_TYPE[key]);
 
