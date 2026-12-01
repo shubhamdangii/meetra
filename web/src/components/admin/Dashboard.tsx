@@ -1,165 +1,147 @@
 "use client";
-// Admin dashboard: summary cards + simple SVG charts (no chart library). Values are always written as text too.
+// Admin dashboard (2 Dec 2026): one time filter + one city filter for everything, numbers in one line,
+// two simple charts with every value written out, the next events, and hosts by rating. No chart library.
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
-import { CountUp } from "../fx";
-import { Chip, Empty, Stars, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
+import { CITIES, Empty, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 type Dash = {
-  events: Record<"active" | "inactive" | "upcoming" | "ongoing" | "completed" | "draft" | "pending" | "cancelled", number>;
-  by_city: { city: string; name: string; active: number; completed: number; cancelled: number; requests: number; confirmed: number }[];
-  requests: Record<"total" | "pending" | "approved" | "attended" | "waitlisted" | "declined" | "cancelled" | "confirmed_seats", number>;
-  approvals: Record<"pending" | "waiting_for_me" | "approved" | "rejected", number>;
-  occupancy: { id: number; title: string; city: string; starts_at: string; seats: number; booked: number; status: string }[];
-  hosts: { id: number; name: string; city: string; status: string; events: number; completed: number; bookings: number; avg_rating: number | null; reviews: number }[];
-  requests_14d: { day: string; n: number }[];
+  from: string; to: string;
+  events: { live: number; upcoming: number; completed: number; hidden: number; no_host: number; seats: number; booked: number };
+  requests: { total: number; pending: number; confirmed: number; waitlisted: number; declined: number; expired: number; cancelled: number };
+  per_day: { day: string; events: number; requests: number }[];
+  next: { id: number; title: string; city: string; starts_at: string; seats: number; booked: number; host: string | null }[];
+  hosts: { id: number; name: string; city: string; avg_rating: number | null; reviews: number; events: number; guests: number }[];
 };
-// validated categorical order (dataviz validator: PASS, contrast WARN → every mark is labelled with its value)
-const C = { violet: "#6C4CF5", teal: "#1BB78A", orange: "#FF7A3D", blue: "#2E8BFF" };
+type Range = "today" | "tomorrow" | "week" | "month";
+const RANGES: [Range, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "This week"], ["month", "This month"]];
+const ist = (ms: number) => new Date(ms + 5.5 * 36e5).toISOString().slice(0, 10);
+function rangeDates(r: Range): [string, string] {
+  const now = Date.now(), today = ist(now);
+  if (r === "today") return [today, today];
+  if (r === "tomorrow") { const t = ist(now + 864e5); return [t, t]; }
+  if (r === "week") return [today, ist(now + 6 * 864e5)];
+  const [y, m] = today.split("-").map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [`${today.slice(0, 8)}01`, `${today.slice(0, 8)}${String(last).padStart(2, "0")}`];
+}
+const dayLabel = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void }) {
-  const d = useRpc<Dash>("admin_dashboard");
-  // always fresh numbers: reload when the admin comes back to this tab or window (approvals change them)
+  const [range, setRange] = useState<Range>("week"); const [city, setCity] = useState("");
+  const [from, to] = useMemo(() => rangeDates(range), [range]);
+  const d = useRpc<Dash>("admin_dashboard_range", { p_from: from, p_to: to, p_city: city || null });
+  // always fresh numbers: reload when the admin comes back to this tab or window
   useEffect(() => {
     const again = () => { if (document.visibilityState === "visible") d.reload(); };
     window.addEventListener("focus", again); document.addEventListener("visibilitychange", again);
     return () => { window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
   }, [d.reload]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (d.error) return <p className="form-msg err">{d.error}</p>;
-  if (!d.data) return <div className="skeleton" style={{ minHeight: 300 }} />;
+
   const x = d.data;
-  const cards: [string, number, string, string?][] = [
-    ["🟢", x.events.active, "Live events", "events"], ["📅", x.events.upcoming, "Upcoming"], ["✔️", x.events.completed, "Completed"],
-    ["🎟️", x.requests.total, "Seat requests"], ["✅", x.requests.confirmed_seats, "Confirmed seats"], ["⏳", x.requests.pending, "Seat requests to review", "requests"],
-    ["🛂", x.approvals.pending, "Old requests still waiting", "approvals"], ["✕", x.approvals.rejected, "Rejected changes", "approvals"],
+  const cards: [string, number | undefined, string, string?][] = [
+    ["🟢", x?.events.live, "Live events", "events"], ["📅", x?.events.upcoming, "Upcoming", "events"], ["🏁", x?.events.completed, "Completed", "events"],
+    ["🎟", x?.requests.total, "Seat requests", "requests"], ["✅", x?.requests.confirmed, "Confirmed seats", "requests"],
+    ["⏳", x?.requests.pending, "To review", "requests"], ["🕒", x?.requests.waitlisted, "Waiting list", "requests"],
   ];
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
-      <RefreshCache />
-      <div className="dash-cards">{cards.map(([ic, n, l, tab], i) => (
-        <motion.button key={l} type="button" className={`dash-card ${tab ? "link" : ""}`} disabled={!tab} onClick={() => tab && go(tab)}
-          initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 20 }}>
-          <span aria-hidden="true">{ic}</span><b><CountUp to={n} /></b><small>{l}</small></motion.button>
-      ))}</div>
-
-      <div className="dash-grid">
-        <Panel title="Seat requests, last 14 days"><Bars14 data={x.requests_14d} /></Panel>
-        <Panel title="Seat request status"><StatusBars r={x.requests} /></Panel>
-        <Panel title="City-wise" wide><CityChart rows={x.by_city} /></Panel>
-        <Panel title="Seat occupancy (nearest events)" wide><Occupancy rows={x.occupancy} /></Panel>
-        <Panel title="Event pipeline"><Pipeline e={x.events} /></Panel>
-        <Panel title="Admin changes">
-          <div className="dash-big"><b>{x.approvals.pending}</b><span>old requests still waiting</span></div>
-          <div className="dash-mini"><span>✓ {x.approvals.approved} approved</span><span>✕ {x.approvals.rejected} rejected</span></div>
-          <button className="btn btn-ink btn-sm" style={{ marginTop: 10 }} onClick={() => go("approvals")}>Open the change history →</button>
-        </Panel>
-        <Panel title="Host performance (by rating)" wide><HostTable rows={x.hosts} /></Panel>
+      <div className="dash-top">
+        <div className="dash-range" role="tablist" aria-label="Time">{RANGES.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={range === k} className={range === k ? "on" : ""} onClick={() => setRange(k)}>{l}</button>))}</div>
+        <select className="select dash-city" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
+          <option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
+        <RefreshCache />
       </div>
+      <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>
+      {d.error && <p className="form-msg err">{d.error}</p>}
+
+      <div className="dash-strip">{cards.map(([ic, n, l, tab]) => (
+        <button key={l} type="button" className="dash-kpi" onClick={() => tab && go(tab)}>
+          <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small></button>))}</div>
+
+      {!x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
+        {(x.events.no_host > 0 || x.requests.pending > 0) && <div className="dash-alerts">
+          {x.events.no_host > 0 && <button type="button" className="ev-chip warn" onClick={() => go("events")}>🎙️ <b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</button>}
+          {x.requests.pending > 0 && <button type="button" className="ev-chip warn" onClick={() => go("requests")}>🎟 <b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</button>}
+        </div>}
+        <div className="dash-two">
+          <Panel title="Seat requests per day"><PerDay data={x.per_day} /></Panel>
+          <Panel title="Where the seat requests stand"><Split r={x.requests} /></Panel>
+        </div>
+        <div className="dash-two">
+          <Panel title="Next events · seats filled"><Next rows={x.next} /></Panel>
+          <Panel title="Hosts by rating"><Hosts rows={x.hosts} /></Panel>
+        </div>
+      </>}
     </motion.section>
   );
 }
 
-function Panel({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
-  return <motion.div className={`dash-panel ${wide ? "wide" : ""}`} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}><h4>{title}</h4>{children}</motion.div>;
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return <div className="dash-panel"><h4>{title}</h4>{children}</div>;
 }
 
-function Bars14({ data }: { data: Dash["requests_14d"] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...data.map((p) => p.n)); const W = 320, H = 130, bw = W / data.length;
-  const total = data.reduce((s, p) => s + p.n, 0);
+/** One bar per day, the number written on every bar; long ranges show every few day labels. */
+function PerDay({ data }: { data: Dash["per_day"] }) {
+  const total = data.reduce((s, p) => s + p.requests, 0);
+  if (!total) return <Empty>No seat requests in this time.</Empty>;
+  const max = Math.max(1, ...data.map((p) => p.requests)); const step = data.length > 14 ? 5 : data.length > 7 ? 2 : 1;
   return (
-    <div className="dash-chart">
-      <p className="dash-sub"><b>{total}</b> requests in 14 days{hover != null ? ` · ${new Date(data[hover].day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}: ${data[hover].n}` : ""}</p>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={`Seat requests per day, last 14 days, ${total} in total`}>
-        <line x1="0" x2={W} y1={H} y2={H} className="axis" />
-        {data.map((p, i) => {
-          const h = (p.n / max) * (H - 16); const x = i * bw + 2;
-          return (
-            <g key={p.day} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onTouchStart={() => setHover(i)}>
-              <rect x={i * bw} y={0} width={bw} height={H} fill="transparent" />
-              <motion.rect x={x} width={bw - 4} rx={3} fill={C.violet} opacity={hover == null || hover === i ? 1 : 0.45}
-                initial={{ y: H, height: 0 }} animate={{ y: H - h, height: h }} transition={{ delay: i * 0.03, type: "spring", stiffness: 140, damping: 18 }} />
-              {p.n > 0 && <text x={x + (bw - 4) / 2} y={H - h - 4} textAnchor="middle" className="val">{p.n}</text>}
-              {i % 2 === 0 && <text x={x + (bw - 4) / 2} y={H + 13} textAnchor="middle" className="tick">{new Date(p.day).getDate()}</text>}
-            </g>
-          );
-        })}
-      </svg>
+    <div className="dash-days">
+      <p className="dash-sub"><b>{total}</b> requests</p>
+      <div className="dash-cols" style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>{data.map((p, i) => (
+        <div key={p.day} className="dash-col" title={`${dayLabel(p.day)}: ${p.requests} requests, ${p.events} events`}>
+          <span className="v">{p.requests || ""}</span>
+          <i style={{ height: `${(p.requests / max) * 100}%` }} />
+          <small>{i % step === 0 ? dayLabel(p.day) : ""}</small>
+        </div>))}</div>
     </div>
   );
 }
 
-function StatusBars({ r }: { r: Dash["requests"] }) {
-  const rows: [string, number, string][] = [["Pending", r.pending, "#B9B3D6"], ["Confirmed", r.approved, C.teal], ["Checked in", r.attended, C.violet], ["Waiting list", r.waitlisted, "#F2B300"], ["Declined", r.declined, "#D6336C"], ["Cancelled", r.cancelled, "#8A8597"]];
-  const max = Math.max(1, ...rows.map((x) => x[1]));
-  return (
-    <ul className="dash-hbars">{rows.map(([l, n, c], i) => (
-      <li key={l}><span>{l}</span><div><motion.i style={{ background: c }} initial={{ width: 0 }} animate={{ width: `${(n / max) * 100}%` }} transition={{ delay: i * 0.05, duration: 0.6 }} /></div><b>{n}</b></li>
-    ))}</ul>
-  );
-}
-
-function CityChart({ rows }: { rows: Dash["by_city"] }) {
-  const series: [keyof Dash["by_city"][number], string, string][] = [["active", "Active events", C.violet], ["completed", "Completed", C.teal], ["requests", "Seat requests", C.orange], ["confirmed", "Confirmed seats", C.blue]];
-  const max = Math.max(1, ...rows.flatMap((r) => series.map(([k]) => Number(r[k]))));
+/** Request status as one line split in parts, with a plain list under it. */
+function Split({ r }: { r: Dash["requests"] }) {
+  const parts: [string, number, string][] = [["Confirmed seats", r.confirmed, "#1BB78A"], ["To review", r.pending, "#6C4CF5"], ["Waiting list", r.waitlisted, "#F2B300"],
+    ["Declined", r.declined, "#D6336C"], ["Expired", r.expired, "#8A8597"], ["Cancelled", r.cancelled, "#C9C4D6"]];
+  const sum = parts.reduce((s, p) => s + p[1], 0);
+  if (!sum) return <Empty>No seat requests in this time.</Empty>;
   return (
     <div>
-      <div className="dash-legend">{series.map(([, l, c]) => <span key={l}><i style={{ background: c }} />{l}</span>)}</div>
-      <div className="dash-groups">{rows.map((r) => (
-        <div key={r.city} className="dash-group"><b>{r.name}</b>
-          {series.map(([k, l, c], i) => <div key={k} className="dash-hbar" title={`${l}: ${r[k]}`}><div><motion.i style={{ background: c }} initial={{ width: 0 }} whileInView={{ width: `${(Number(r[k]) / max) * 100}%` }} viewport={{ once: true }} transition={{ delay: i * 0.06, duration: 0.6 }} /></div><small>{String(r[k])}</small></div>)}
-          {r.cancelled > 0 && <small className="muted">{r.cancelled} cancelled</small>}
-        </div>
-      ))}</div>
+      <div className="dash-split" aria-hidden="true">{parts.filter((p) => p[1] > 0).map(([l, n, c]) => <i key={l} style={{ width: `${(n / sum) * 100}%`, background: c }} />)}</div>
+      <ul className="dash-keys">{parts.map(([l, n, c]) => <li key={l}><i style={{ background: c }} />{l}<b>{n}</b></li>)}</ul>
     </div>
   );
 }
 
-function Occupancy({ rows }: { rows: Dash["occupancy"] }) {
-  if (!rows.length) return <Empty>No live or completed events yet.</Empty>;
+function Next({ rows }: { rows: Dash["next"] }) {
+  if (!rows.length) return <Empty>No live events in this time.</Empty>;
   return (
-    <ul className="dash-occ">{rows.map((e, i) => {
+    <ul className="dash-occ">{rows.map((e) => {
       const pct = Math.min(100, Math.round((e.booked / Math.max(1, e.seats)) * 100));
       return (
-        <li key={e.id}><div className="t"><b>{e.title}</b><small>{cityName(e.city)} · {fmtDT(e.starts_at)}</small></div><Chip s={e.status} />
-          <div className="bar"><motion.i className={pct >= 90 ? "full" : ""} initial={{ width: 0 }} whileInView={{ width: `${pct}%` }} viewport={{ once: true }} transition={{ delay: i * 0.04, duration: 0.7 }} /></div>
-          <span className="v"><b>{e.booked}</b>/{e.seats} · {pct}%</span></li>
+        <li key={e.id}><div className="t"><b>{e.title}</b><small>{fmtDT(e.starts_at)} · {cityName(e.city)} · {e.host ?? <span className="ev-warn">no host</span>}</small></div>
+          <div className="bar"><i className={pct >= 90 ? "full" : ""} style={{ width: `${pct}%` }} /></div>
+          <span className="v"><b>{e.booked}</b>/{e.seats}</span></li>
       );
     })}</ul>
   );
 }
 
-function Pipeline({ e }: { e: Dash["events"] }) {
-  const steps: [string, number][] = [["Draft", e.draft + e.pending], ["Live", e.active], ["Hidden", e.inactive ?? 0], ["Over", e.completed], ["Cancelled", e.cancelled]];
-  return <ol className="dash-pipe">{steps.map(([l, n]) => <li key={l}><b>{n}</b><span>{l}</span></li>)}</ol>;
-}
-
-function HostTable({ rows }: { rows: Dash["hosts"] }) {
-  if (!rows.length) return <Empty>No hosts yet. Add them in the Hosts tab.</Empty>;
-  const sorted = [...rows].sort((a, b) => (Number(b.avg_rating ?? -1) - Number(a.avg_rating ?? -1)) || b.bookings - a.bookings);
-  const medal = ["🥇", "🥈", "🥉"];
+/** Compact: top 5 hosts by rating, then by guests. */
+function Hosts({ rows }: { rows: Dash["hosts"] }) {
+  if (!rows.length) return <Empty>No active hosts here yet.</Empty>;
   return (
-    <ol className="hp-list">
-      {sorted.map((h, i) => {
-        const r = h.avg_rating == null ? null : Number(h.avg_rating);
-        return (
-          <li key={h.id} className={h.status !== "active" ? "off" : ""}>
-            <span className="hp-rank" aria-label={`Rank ${i + 1}`}>{r != null && i < 3 ? medal[i] : i + 1}</span>
-            <span className="hp-av" aria-hidden="true">{h.name[0]}</span>
-            <div className="hp-main">
-              <b>{h.name}</b><small>{cityName(h.city)}{h.status !== "active" ? " · inactive" : ""}</small>
-              <div className="hp-bar" aria-hidden="true"><i style={{ width: `${r ? (r / 5) * 100 : 0}%` }} /></div>
-            </div>
-            <div className="hp-score">{r != null ? <><b>{r.toFixed(1)}</b><span>★ · {h.reviews} review{h.reviews === 1 ? "" : "s"}</span></> : <span className="muted">No reviews yet</span>}</div>
-            <div className="hp-stats"><span><b>{h.events}</b> events</span><span><b>{h.completed}</b> done</span><span><b>{h.bookings}</b> guests</span></div>
-          </li>
-        );
-      })}
-    </ol>
+    <ol className="dash-hosts">{rows.slice(0, 5).map((h, i) => {
+      const r = h.avg_rating == null ? null : Number(h.avg_rating);
+      return (
+        <li key={h.id}><span className="n">{i + 1}</span><b>{h.name}</b><small>{cityName(h.city)}</small>
+          <span className="s">{r != null ? <>★ <b>{r.toFixed(1)}</b> ({h.reviews})</> : <span className="muted">no reviews</span>}</span>
+          <span className="g">{h.events} events · {h.guests} guests</span></li>
+      );
+    })}</ol>
   );
 }
-
 
 /** One tap: every open browser (members, hosts, admins) drops its saved copy of the site and reloads with the newest data. */
 function RefreshCache() {
@@ -168,5 +150,5 @@ function RefreshCache() {
     if (busy || !(await confirm({ title: "Refresh everyone's cache?", body: "Every open phone and laptop reloads the site once within a few minutes and shows the newest events and photos. Nobody is logged out.", ok: "Refresh for everyone" }))) return;
     setBusy(true); await call("admin_refresh_cache", {}, "Done ✓ Everyone gets the fresh site within a few minutes"); setBusy(false);
   }
-  return <div className="dash-refresh"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={go}>♻️ Refresh everyone&apos;s cache</button></div>;
+  return <button type="button" className="btn btn-white btn-sm dash-refresh" disabled={busy} onClick={go}>♻️ Refresh everyone&apos;s cache</button>;
 }
