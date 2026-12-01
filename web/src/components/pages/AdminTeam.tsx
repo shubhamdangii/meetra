@@ -80,6 +80,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const [cityF, setCityF] = useState<string>("all");
   const [dayF, setDayF] = useState<number | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [gq, setGq] = useState("");   // find a guest by name or pass number
   useEffect(() => { if (cities.includes(appCity)) setCityF(appCity); }, [appCity, cities]);
   useEffect(() => { if (dayF === null && days.length) setDayF(days.includes(0) ? 0 : days[0]); }, [days, dayF]);
   const inView = sorted.filter((p) => (cityF === "all" || p.city === cityF) && (dayF === null || p.day === dayF));
@@ -140,6 +141,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
 
         <div className="ci-plans-head">
           <b>{shown.length ? `${shown.length} plan${shown.length === 1 ? "" : "s"} with guests` : "No guests booked here"}</b>
+          {shown.length > 0 && (() => { const t = shown.reduce((acc, p) => { const [a, b] = tally(p.id); return [acc[0] + a, acc[1] + b]; }, [0, 0]); return <span className="muted" style={{ fontSize: 13 }}>{t[0]} of {t[1]} guests in</span>; })()}
           {emptyN > 0 && <button type="button" className="ci-more" onClick={() => setShowEmpty((s) => !s)}>{showEmpty ? "Hide empty" : `+${emptyN} without guests`}</button>}
         </div>
         {shown.length > 0 && <div className="ci-plans" role="tablist" aria-label="Plans at the door" ref={chipsRef}>
@@ -162,8 +164,10 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             <i><motion.em animate={{ width: `${(inCount / total) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></i>
           </div>}
         </div>}
+        {(sel && shown.some((p) => p.id === sel.id)) && (guests?.length ?? 0) > 4 && <input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" />}
         {(sel && shown.some((p) => p.id === sel.id)) && <div className="ci-list">
-          {!guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>Approve requests in Seat requests and they show up here.</small></div> : [...guests].sort((a, b) => Number(a.status === "attended") - Number(b.status === "attended")).map((g) => {
+          {!guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>Approve requests in Seat requests and they show up here.</small></div> : [...guests].filter((g) => !gq || `${g.full_name ?? ""} ${g.display_name ?? ""} ${String(g.request_id).padStart(5, "0")} ${g.phone ?? ""}`.toLowerCase().includes(gq.toLowerCase().replace(/^#/, "")))
+            .sort((a, b) => Number(a.status === "attended") - Number(b.status === "attended")).map((g) => {
             const inn = g.status === "attended";
             return (
               <div key={g.request_id} className={`ci-row ${inn ? "in" : ""}`}>

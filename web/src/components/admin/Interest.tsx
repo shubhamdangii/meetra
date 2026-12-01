@@ -57,21 +57,22 @@ export function AdminInterest({ cities }: { cities: string[] }) {
         </table></div>
       </div>}
       {!s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
-        <div className="tbl-wrap"><table className="adm-tbl">
-          <thead><tr><th>Plan</th><th>When</th><th>♥ Interested</th><th>✕ Skipped</th><th>Interest</th><th>Requests</th><th>Seats filled</th><th>Waiting</th></tr></thead>
-          <tbody>{pg.items.map((r) => (
-            <tr key={r.e.id}>
-              <td><Link href={eventUrl(r.e)} className="adm-link">{r.e.emoji} {r.e.title}</Link><br /><small className="muted">{r.e.area}, {cityName(r.e.city)}</small></td>
-              <td style={{ whiteSpace: "nowrap" }}>{relDay(r.e.date, today)} · {r.e.time}</td>
-              <td className={`num ${r.interested >= 10 ? "hot" : ""}`}>{r.interested}</td>
-              <td className="num">{r.skipped}</td>
-              <td><span className="in-rate"><b>{r.swipes ? Math.round(r.rate * 100) + "%" : "–"}</b><i><em style={{ width: `${Math.round(r.rate * 100)}%` }} /></i></span></td>
-              <td className="num">{r.requests}</td>
-              <td><span className="in-rate"><b>{r.approved_seats}/{r.e.seats}</b><i><em style={{ width: `${Math.round(r.fill * 100)}%`, background: "#1BB78A" }} /></i></span></td>
-              <td className="num">{r.waitlisted}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+        <ul className="int-list">{pg.items.map((r) => {
+          const pct = r.swipes ? Math.round(r.rate * 100) : null; const fill = Math.round(r.fill * 100);
+          return (
+            <li key={r.e.id}>
+              <div className="int-main"><Link href={eventUrl(r.e)} className="adm-link"><b>{r.e.emoji} {r.e.title}</b></Link>
+                <small>{relDay(r.e.date, today)} · {r.e.time} · {r.e.area}, {cityName(r.e.city)}</small></div>
+              <div className="int-nums">
+                <span className={r.interested >= 10 ? "hot" : ""}><b>♥ {r.interested}</b><small>interested</small></span>
+                <span><b>✕ {r.skipped}</b><small>skipped</small></span>
+                <span><b>{pct == null ? "-" : `${pct}%`}</b><small>liked it</small></span>
+                <span><b>🎟 {r.requests}</b><small>requests</small></span>
+              </div>
+              <div className="int-fill" aria-label={`${r.approved_seats} of ${r.e.seats} seats filled`}><i style={{ width: `${fill}%` }} /><small>{r.approved_seats}/{r.e.seats} seats{r.waitlisted ? ` · ${r.waitlisted} waiting` : ""}</small></div>
+            </li>
+          );
+        })}</ul>
       )}
       <Pager pg={pg} />
     </motion.section>

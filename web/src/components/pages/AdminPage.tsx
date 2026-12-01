@@ -37,6 +37,8 @@ export default function AdminPage() {
   const waitingQ = useRpc<{ approvals: { waiting_for_me: number } }>("admin_dashboard");
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the open tab is always visible in the tab row (it scrolls sideways on small screens)
+  useEffect(() => { document.querySelector(".adm-tabs .pill.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab]);
   const setTab = useCallback((t: Tab, req?: string) => {
     setTabState(t); setFocusReq(req);
     try { const u = new URL(window.location.href); u.searchParams.set("tab", t); if (req) u.searchParams.set("req", req); else u.searchParams.delete("req"); window.history.replaceState(null, "", u.toString()); } catch {}
@@ -91,7 +93,7 @@ export default function AdminPage() {
   const head = (
     <section className="page-hero" style={{ paddingBottom: 0 }}>
       <span className="eyebrow">Team only</span>
-      <div className="adm-head"><h1 style={{ fontSize: "clamp(40px,6vw,64px)" }}>{team && !team.is_super ? "City" : "Admin"} <span className="serif">desk.</span></h1>
+      <div className="adm-head"><h1 style={{ fontSize: "clamp(30px,4.5vw,44px)" }}>{team && !team.is_super ? "City" : "Admin"} <span className="serif">desk.</span></h1>
         {team?.is_super && <AdminBell onOpenLink={openLink} onCount={setUnread} />}</div>
       {team && <p className="muted" style={{ marginTop: 6 }}>{team.is_super ? "Main admin · every city · your changes go live at once" : `Sub-admin · ${team.cities.map((c) => CONFIG.cities[c]?.name ?? c).join(", ")}`}</p>}
     </section>
@@ -112,7 +114,7 @@ export default function AdminPage() {
       </nav>
 
       {tab === "dashboard" && isMain ? <AdminDashboard go={(t, r) => setTab(t as Tab, r)} />
-        : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} />
+        : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents goApprovals={(r) => setTab("approvals", r)} />
         : tab === "hosts" ? (isMain ? <AdminHostsDesk goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)

@@ -2514,3 +2514,27 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .soon-card h2{margin:0;font-size:22px;text-wrap:balance}
 .soon-card p{margin:0;text-wrap:balance}
 .soon-card ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ci-find{width:100%;margin:8px 0}
+
+/* ---- Admin interest (2 Dec): one row per plan, cards on phones ---- */
+.int-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.int-list li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr) minmax(120px,1fr);align-items:center;gap:12px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:14px;background:#fff}
+.int-main{display:grid;gap:2px;min-width:0}
+.int-main small{font-size:12px;color:#6b6880}
+.int-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.int-nums span{display:grid}
+.int-nums b{font-size:15px}
+.int-nums small{font-size:11px;color:#6b6880}
+.int-nums .hot b{color:#C2410C}
+.int-fill{display:grid;gap:4px}
+.int-fill i{display:block;height:8px;border-radius:999px;background:#1BB78A;min-width:2px}
+.int-fill small{font-size:12px;color:#4b4860}
+@media (max-width:720px){.int-list li{grid-template-columns:1fr}}
+
+/* ---- Admin desk (2 Dec): tabs in one line and always in reach, calmer header ---- */
+.adm-tabs{position:sticky;top:60px;z-index:30;background:color-mix(in srgb,var(--cream) 94%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding-top:8px;margin-top:10px}
+.adm-tabs .pill{padding:7px 13px;font-size:14px}
+@media (min-width:721px){
+  .adm-tabs{flex-wrap:nowrap;overflow-x:auto}
+}
+.adm-root .page-hero{padding-top:18px}

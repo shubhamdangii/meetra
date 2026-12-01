@@ -18,9 +18,11 @@ const ACTION: Record<string, string> = { create: "New", update: "Change", cancel
 const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
 const TABS = [["all", "All"], ["pending", "Waiting"], ["approved", "Done"], ["rejected", "Rejected"]] as const;
 /** One tab per kind of change, so events, hosts, payments and team changes are never mixed up. */
-const KINDS = [["", "All"], ["event", "🚀 Events"], ["host", "🎙️ Hosts"], ["refund", "💳 Payments"], ["team", "👥 Team"]] as const;
+const KINDS = [["", "All"], ["event", "🚀 Events"], ["host", "🎙️ Hosts"], ["refund", "💳 Payments"], ["team", "👥 Team"], ["brand", "🤝 Brands"]] as const;
+type Lead = { id: number; name: string; company: string; kind: string; city_slug: string | null; status: string; created_at: string };
+const LEAD_ST: Record<string, string> = { new: "New", talking: "Talking", won: "Deal done", not_now: "Not now" };
 
-export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged?: () => void }) {
+export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string; onChanged?: () => void; goBrands?: () => void }) {
   const r = useRpc<Req[]>("admin_requests_list", { p_status: null, p_limit: 300 });
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -41,7 +43,9 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
   const ofKind = (r.data ?? []).filter((x) => !kind || x.entity === kind);
   const list = ofKind.filter((x) => tab === "all" || x.status === tab);   // newest first (as the server sends them)
   const count = (t: string) => ofKind.filter((x) => t === "all" || x.status === t).length;
-  const kindCount = (k: string) => (r.data ?? []).filter((x) => !k || x.entity === k).length;
+  // brand & venue enquiries are not admin changes, but they wait for an answer too: they get their own tab here
+  const leads = useRpc<Lead[]>("admin_partner_leads", undefined, kind === "brand");
+  const kindCount = (k: string) => k === "brand" ? (leads.data ?? []).filter((x) => ["new", "talking"].includes(x.status)).length : (r.data ?? []).filter((x) => !k || x.entity === k).length;
   const pg = usePaged(list, 5);
   const openReq = (r.data ?? []).find((q) => q.id === openId);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
@@ -78,6 +82,14 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
       <div className="adm-seg appr-kinds" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
       <div className="adm-seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}
         <button onClick={done} aria-label="Refresh">↻</button></div>
+      {kind === "brand" ? (!leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !leads.data.length ? <Empty>No brand or venue enquiries yet.</Empty> : (
+        <ul className="appr-list">{leads.data.slice(0, 20).map((x) => (
+          <li key={x.id}>
+            <button type="button" className="appr-main" onClick={() => goBrands?.()}><b>{x.company || x.name}</b>
+              <small>🤝 {x.kind} · {x.name}{x.city_slug ? ` · ${x.city_slug}` : ""} · {fmtDT(x.created_at)}</small></button>
+            <span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{LEAD_ST[x.status] ?? x.status}</span>
+            <button className="adm-cta" onClick={() => goBrands?.()}>Open →</button>
+          </li>))}</ul>)) : <>
       {r.error && <p className="form-msg err">{r.error}</p>}
       {!r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
         <ul className="appr-list">{pg.items.map((x) => (
@@ -94,6 +106,7 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
         ))}</ul>
       )}
       <Pager pg={pg} />
+      </>}
       {(() => { const x = (r.data ?? []).find((q) => q.id === openId); return (
         <Modal open={!!x} onClose={() => setOpenId(null)} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
           {x && <div className="adm-card req" style={{ boxShadow: "none" }}>

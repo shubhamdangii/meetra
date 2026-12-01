@@ -51,11 +51,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [ask]);
 
-  // First visit: ask the browser for the visitor's location (never stored or sent anywhere) and pick the nearest city we
+  // Once per browser: ask for the visitor's location (never stored or sent anywhere) and pick the nearest city we
 // run in. Further than NEAR_KM from all of them: show "Coming soon" with the cities we are in.
   const [soon, setSoon] = useState(false);
   useEffect(() => {
-    if (store.get<string | null>("mt-city", null) || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
+    // asked once per browser, also for people who picked a city before this existed
+    if (store.get("mt-geo", "") || !("geolocation" in navigator)) return;
     if (/^\/(admin|host|login|ticket)/.test(window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))) return;
     store.set("mt-geo", "asked");
     navigator.geolocation.getCurrentPosition((pos) => {

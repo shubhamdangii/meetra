@@ -89,6 +89,10 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
 type Log = { id: number; at: string; who: string | null; action: string; entity: string; entity_id: string | null; summary: string; details: Record<string, unknown> };
 const ENT = [["", "All"], ["request", "Approvals"], ["event", "Events"], ["template", "Templates"], ["host", "Hosts"], ["seat_request", "Seats"], ["partner", "Brands"], ["team", "Team"], ["review", "Reviews"]] as const;
 const ICON: Record<string, string> = { request: "🛂", event: "🚀", template: "✦", refund: "↩️", host: "🎙️", seat_request: "🎟", partner: "🤝", team: "👥", review: "⭐" };
+/** Plain words for the log's action codes. */
+const WORD: Record<string, string> = { created: "Created", updated: "Changed", deleted: "Removed", restored: "Restored", approved: "Approved", rejected: "Rejected",
+  submitted: "Submitted", resubmitted: "Sent again", withdrawn: "Withdrawn", activated: "Shown", deactivated: "Hidden", hidden: "Switched off", shown: "Switched on",
+  pending: "Waiting", draft: "Draft", waitlisted: "Waiting list", declined: "Declined", attended: "Checked in", refreshed: "Refreshed", sent: "Sent", rechecked: "Checked again" };
 const TONE: Record<string, string> = { approved: "ok", attended: "ok", active: "ok", created: "new", submitted: "wait", resubmitted: "wait", pending: "wait", waitlisted: "wait",
   rejected: "bad", declined: "bad", cancelled: "bad", deleted: "bad", inactive: "bad", withdrawn: "muted", hidden: "muted", updated: "new" };
 const SKIP = new Set(["updated_at", "created_at", "time_label", "end_label", "starts_on", "host_name", "approved_at", "plan_ref", "id", "created_by"]);
@@ -133,7 +137,7 @@ export function AdminActivity() {
             <button key={x.id} type="button" className={`act-item ${open === x.id ? "open" : ""}`} onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id}>
               <span className="act-ic" aria-hidden="true">{ICON[x.entity] ?? "•"}</span>
               <span className="act-main">
-                <span className="act-top"><span className={`act-pill t-${TONE[x.action] ?? "new"}`}>{x.action}</span><small>{new Date(x.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })} · {x.who ?? "system"}</small></span>
+                <span className="act-top"><span className={`act-pill t-${TONE[x.action] ?? "new"}`}>{WORD[x.action] ?? x.action}</span><small>{new Date(x.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })} · {x.who ?? "system"}</small></span>
                 <b>{x.summary}</b>
                 {open === x.id && <Changes d={x.details} />}
               </span>
