@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { EventForm, type AdminHost, type EventFormValue, eventToForm, formToPayload, validateEvent } from "./Events";
 import { HostForm, type HostFormValue, hostPayload, hostToForm, validateHost } from "./Hosts";
-import { Chip, Diff, Empty, Modal, fmtDT, useAsk, useCall, useRpc } from "./shared";
+import { Chip, Diff, Empty, Modal, Pager, fmtDT, useAsk, useCall, usePaged, useRpc } from "./shared";
 import { useEventExtras } from "./Events";
 import { rs } from "./Payments";
 
@@ -16,13 +16,15 @@ export type Req = {
 };
 const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin", refund: "Refund" };
 const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
-const TABS = [["waiting", "Old, still waiting"], ["mine", "My requests"], ["pending", "All pending"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const;
+const TABS = [["all", "All"], ["pending", "Waiting"], ["approved", "Done"], ["rejected", "Rejected"]] as const;
+/** One tab per kind of change, so events, hosts, payments and team changes are never mixed up. */
+const KINDS = [["", "All"], ["event", "🚀 Events"], ["host", "🎙️ Hosts"], ["refund", "💳 Payments"], ["team", "👥 Team"]] as const;
 
 export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged?: () => void }) {
   const r = useRpc<Req[]>("admin_requests_list", { p_status: null, p_limit: 300 });
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("all"); const [kind, setKind] = useState<string>("");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const focused = useRef<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -32,12 +34,15 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
     if (!focus || !r.data || focused.current === focus) return;
     const f = r.data.find((x) => x.req_no === focus); if (!f) return;
     focused.current = focus;
-    setTab(f.status === "pending" ? (f.mine ? "mine" : "waiting") : (f.status as typeof tab) in Object.fromEntries(TABS) ? (f.status as typeof tab) : "all");
+    setTab((f.status as typeof tab) in Object.fromEntries(TABS) ? (f.status as typeof tab) : "all"); setKind(f.entity);
     setOpenId(f.id);   // a notification link opens that request's details straight away
   }, [focus, r.data]);
 
-  const list = (r.data ?? []).filter((x) => tab === "all" || (tab === "waiting" ? x.status === "pending" : tab === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === tab));
-  const count = (t: string) => (r.data ?? []).filter((x) => t === "all" || (t === "waiting" ? x.status === "pending" : t === "mine" ? x.mine && ["pending", "rejected"].includes(x.status) : x.status === t)).length;
+  const ofKind = (r.data ?? []).filter((x) => !kind || x.entity === kind);
+  const list = ofKind.filter((x) => tab === "all" || x.status === tab);   // newest first (as the server sends them)
+  const count = (t: string) => ofKind.filter((x) => t === "all" || x.status === t).length;
+  const kindCount = (k: string) => (r.data ?? []).filter((x) => !k || x.entity === k).length;
+  const pg = usePaged(list, 5);
   const openReq = (r.data ?? []).find((q) => q.id === openId);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
   const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
@@ -70,27 +75,25 @@ export function AdminApprovals({ focus, onChanged }: { focus?: string; onChanged
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <p className="adm-note">Every admin change is listed here. Main admins don&apos;t need each other: a change is live as soon as one admin makes it, and the other admin gets an FYI. Old requests that still wait can be approved by either admin.</p>
+      <div className="adm-seg appr-kinds" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
       <div className="adm-seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}
         <button onClick={done} aria-label="Refresh">↻</button></div>
       {r.error && <p className="form-msg err">{r.error}</p>}
-      {!r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>{tab === "waiting" ? "Nothing waiting for you. 🎉" : "No requests here."}</Empty> : (
-        <div className="tbl-wrap"><table className="adm-tbl">
-          <thead><tr><th>Request</th><th>What</th><th>Item</th><th>By</th><th>Status</th><th>Requested</th><th>Decided</th><th /></tr></thead>
-          <tbody>{list.map((x) => (
-            <tr key={x.id} className={focus === x.req_no ? "focus" : ""}>
-              <td><button className="adm-link mono" onClick={() => setOpenId(x.id)}>{x.req_no}</button></td>
-              <td style={{ whiteSpace: "nowrap" }}>{ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}</td>
-              <td><button className="adm-link" onClick={() => setOpenId(x.id)}>{x.target_label}</button></td>
-              <td>{x.mine ? "You" : x.maker_name ?? "admin"}</td>
-              <td><Chip s={x.status} /></td>
-              <td style={{ whiteSpace: "nowrap" }}>{fmtDT(x.created_at)}</td>
-              <td style={{ whiteSpace: "nowrap" }}>{x.decided_at ? <>{fmtDT(x.decided_at)}<br /><small className="muted">{x.checker_name ?? ""}</small></> : "–"}</td>
-              <td>{x.status === "pending" ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
-                : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button> : null}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+      {!r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
+        <ul className="appr-list">{pg.items.map((x) => (
+          <li key={x.id} className={focus === x.req_no ? "focus" : ""}>
+            <button type="button" className="appr-main" onClick={() => setOpenId(x.id)}>
+              <b>{x.target_label}</b>
+              <small>{ENTITY[x.entity]} · {ACTION[x.action] ?? x.action} · by {x.mine ? "you" : x.maker_name ?? "admin"} · {fmtDT(x.created_at)}</small>
+            </button>
+            <Chip s={x.status} />
+            {x.status === "pending" ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
+              : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button>
+              : <button className="adm-link small" onClick={() => setOpenId(x.id)}>Details</button>}
+          </li>
+        ))}</ul>
       )}
+      <Pager pg={pg} />
       {(() => { const x = (r.data ?? []).find((q) => q.id === openId); return (
         <Modal open={!!x} onClose={() => setOpenId(null)} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
           {x && <div className="adm-card req" style={{ boxShadow: "none" }}>

@@ -2489,3 +2489,14 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .dash-hosts .s{grid-area:s;text-align:right}
 .dash-hosts .g{grid-area:g;text-align:right;color:#6b6880;font-size:12px}
 @media (max-width:640px){.dash-top .dash-refresh{margin-left:0}.dash-two{grid-template-columns:1fr}}
+
+/* ---- Admin approvals (2 Dec): one clean row per change, cards on phones ---- */
+.appr-kinds{margin-bottom:6px}
+.appr-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.appr-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:14px;background:#fff}
+.appr-list li.focus{box-shadow:0 0 0 3px var(--violet)}
+.appr-main{all:unset;cursor:pointer;display:grid;gap:2px;min-width:0}
+.appr-main b{font-size:15px;overflow-wrap:anywhere}
+.appr-main small{font-size:12px;color:#6b6880}
+.appr-main:focus-visible{outline:3px solid var(--violet);outline-offset:2px;border-radius:8px}
+@media (max-width:560px){.appr-list li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"m m" "s a"}.appr-main{grid-area:m}}
