@@ -59,6 +59,7 @@ export function AdminBell({ onOpenLink, onCount }: { onOpenLink: (link: string) 
     } catch { setPush("unsupported"); }
   }
   async function markAll() { await auth.client?.rpc("admin_notifications_mark_read", { p_ids: null }); load(); }
+  async function clearAll() { if (!window.confirm("Clear all your notifications?")) return; await auth.client?.rpc("clear_my_notifications"); load(); }
   async function openOne(n: N) {
     if (!n.read_at) await auth.client?.rpc("admin_notifications_mark_read", { p_ids: [n.id] });
     setOpen(false); load(); if (n.link) onOpenLink(n.link);
@@ -72,7 +73,7 @@ export function AdminBell({ onOpenLink, onCount }: { onOpenLink: (link: string) 
       </motion.button>
       <AnimatePresence>{open && (
         <motion.div className="adm-bell-pop" initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }}>
-          <div className="adm-bell-head"><b>Notifications</b>{unread > 0 && <button className="linkish" onClick={markAll}>Mark all read</button>}</div>
+          <div className="adm-bell-head"><b>Notifications</b><span style={{ display: "flex", gap: 12 }}>{unread > 0 && <button className="linkish" onClick={markAll}>Mark all read</button>}{list.length > 0 && <button className="linkish" onClick={clearAll}>Clear</button>}</span></div>
           {push === "off" && <button className="btn btn-sun btn-sm btn-block" onClick={enablePush}>📲 Turn on phone alerts</button>}
           {push === "on" && <p className="muted" style={{ fontSize: 12 }}>📲 Phone alerts are on for this device.</p>}
           {push === "denied" && <p className="muted" style={{ fontSize: 12 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}

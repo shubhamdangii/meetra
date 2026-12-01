@@ -49,7 +49,11 @@ export function useNotifications() {
     setList((l) => l.map((n) => (ids === null || ids.includes(n.id) ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n)));
     loadCount();
   };
-  return { list, unread, reload: load, markRead };
+  const clearAll = async () => {
+    const { error } = await auth.client!.rpc("clear_my_notifications");
+    if (!error) { setList([]); loadCount(); }
+  };
+  return { list, unread, reload: load, markRead, clearAll };
 }
 
 export function usePushToggle() {
@@ -90,7 +94,10 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
         {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
         {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
         {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>For phone alerts, add minglos to your home screen (☰ → Get the app) and open it from there.</p>}
-        {n.unread > 0 && <button className="linkish" style={{ justifySelf: "end", fontSize: 13 }} onClick={() => n.markRead(null)}>Mark all read</button>}
+        {n.list.length > 0 && <div style={{ display: "flex", justifyContent: "flex-end", gap: 14 }}>
+          {n.unread > 0 && <button className="linkish" style={{ fontSize: 13 }} onClick={() => n.markRead(null)}>Mark all read</button>}
+          <button className="linkish" style={{ fontSize: 13 }} onClick={() => { if (window.confirm("Clear all your notifications?")) n.clearAll(); }}>Clear notifications</button>
+        </div>}
         {!n.list.length ? <p className="muted" style={{ textAlign: "center", padding: "20px 0" }}>No notifications yet. We&apos;ll tell you here when your seat is confirmed.</p> : (
           <ul>{n.list.map((x) => (
             <li key={x.id} className={x.read_at ? "" : "new"}>
