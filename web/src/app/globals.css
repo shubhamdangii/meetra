@@ -2506,3 +2506,11 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .dash-cards>*{flex:1 0 120px;min-width:120px}
 .kpis{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px}
 .kpis>*{flex:1 0 110px;min-width:110px}
+
+/* first visit outside our cities: "Coming soon" */
+.soon-wrap{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:rgba(22,18,43,.55);padding:16px}
+.soon-card{background:#FFF7EC;border:2px solid var(--ink);border-radius:22px;box-shadow:6px 6px 0 var(--ink);padding:24px;max-width:420px;width:100%;text-align:center;display:grid;gap:10px;justify-items:center}
+.soon-em{font-size:40px}
+.soon-card h2{margin:0;font-size:22px;text-wrap:balance}
+.soon-card p{margin:0;text-wrap:balance}
+.soon-card ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}

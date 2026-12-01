@@ -7,6 +7,10 @@ import { buildEvents, type CustomPlan, type MeetEvent, startOfToday } from "@/li
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 
+/** City centres for "near me" on the first visit (add a line when a new city goes live). */
+const CITY_AT: Record<string, [number, number]> = { ahmedabad: [23.0225, 72.5714], jaipur: [26.9124, 75.7873] };
+const NEAR_KM = 80;
+
 export type ConfirmOpts = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string };
 type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
@@ -46,6 +50,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { ask.resolve(false); setAsk(null); } };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [ask]);
+
+  // First visit: ask the browser for the visitor's location (never stored or sent anywhere) and pick the nearest city we
+// run in. Further than NEAR_KM from all of them: show "Coming soon" with the cities we are in.
+  const [soon, setSoon] = useState(false);
+  useEffect(() => {
+    if (store.get<string | null>("mt-city", null) || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
+    if (/^\/(admin|host|login|ticket)/.test(window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))) return;
+    store.set("mt-geo", "asked");
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude: la, longitude: lo } = pos.coords;
+      const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+      const near = Object.entries(CITY_AT).filter(([c]) => CONFIG.cities[c]?.live).map(([c, [a, b]]) => [c, km(la, lo, a, b)] as const).sort((x, y) => x[1] - y[1])[0];
+      if (near && near[1] <= NEAR_KM) { setCityState(near[0]); store.set("mt-city", near[0]); }
+      else setSoon(true);
+    }, () => {}, { maximumAge: 6e5, timeout: 15000 });
+  }, []);
 
   // Everything that depends on the date or the visitor's browser starts after mount.
   useEffect(() => {
@@ -129,6 +149,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppCtx.Provider value={value}>
+      {soon && (
+        <div className="soon-wrap" role="dialog" aria-modal="true" aria-label="Coming soon">
+          <div className="soon-card">
+            <span className="soon-em" aria-hidden="true">📍</span>
+            <h2>minglos is coming to your city soon</h2>
+            <p>Right now we host meetups in:</p>
+            <ul>{Object.entries(CONFIG.cities).filter(([, c]) => c.live).map(([k, c]) => (
+              <li key={k}><button type="button" className="btn btn-white btn-sm" onClick={() => { setCityState(k); store.set("mt-city", k); setSoon(false); }}>📍 {c.name}</button></li>))}</ul>
+            <p className="muted">Pick one to look around, or follow us on Instagram to hear first when we launch near you.</p>
+            <a className="btn btn-sun btn-sm" href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Follow on Instagram</a>
+          </div>
+        </div>
+      )}
       {children}
       <AnimatePresence>
         {toastMsg && (
