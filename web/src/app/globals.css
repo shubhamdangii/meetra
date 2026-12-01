@@ -2447,3 +2447,9 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .poster.idea{border-bottom:2px solid var(--ink)}
 .idea-tag{position:absolute;top:12px;left:12px;z-index:2;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#fff;border:1.5px solid var(--ink)}
 .dash-refresh{display:flex;justify-content:flex-end;margin:0 0 10px}
+.rq.s-expired{opacity:.7}
+.rq-st.expired,.rq.s-expired .rq-st{background:#EEE;color:#555}
+.sr-expired{margin-top:16px;border:1.5px solid var(--ink);border-radius:14px;background:#fff;padding:10px 14px}
+.sr-expired summary{cursor:pointer;font-weight:800}
+.sr-expired summary small{font-weight:500;color:#6b6880;margin-left:6px}
+.sr-expired ul{margin:10px 0 0;padding-left:18px;font-size:13px;display:grid;gap:4px}

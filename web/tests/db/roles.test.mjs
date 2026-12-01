@@ -186,6 +186,28 @@ try {
   ok("event history: created, deactivated, activated, each with who and when", r.ok && ["created", "deactivated", "activated"].every((a) => r.rows.some((x) => x.action === a && x.who && x.at)), r.err || JSON.stringify(r.rows?.map((x) => [x.action, x.who])));
   r = await as(M.auth, "select * from public.admin_event_history($1)", [BX]); ok("a member can't read event history", !r.ok, r.err);
 
+  console.log("\nSeat requests · FIFO waiting list, approve/decline only, expired requests are locked (2 Dec)");
+  const two = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title: "QA_two_seats", city_slug: "ahmedabad", category: "games", starts_at: iso(160), ends_at: iso(162), area: "QA", price: 0, price_type: "free", seats: 2 })]);
+  await as(A.auth, "select public.admin_submit_request('event','create',$1,null,'QA')", [two.row?.v]);
+  const twoRef = (await q1("select plan_ref from public.custom_plans where id = $1", [two.row?.v])).plan_ref;
+  const P1 = await mkUser("p1"), P2 = await mkUser("p2"), P3 = await mkUser("p3");
+  const reqAs = async (who) => (await as(who.auth, "insert into public.plan_requests (plan_ref, status, party_size) values ($1, 'pending', 1) returning id", [twoRef])).row?.id;
+  const R1 = await reqAs(P1), R2 = await reqAs(P2), R3 = await reqAs(P3);
+  const st = async (id) => (await q1("select status from public.plan_requests where id = $1", [id]))?.status;
+  ok("2 seats, 3 requests: the first two wait for the admin, the third goes to the waiting list", (await st(R1)) === "pending" && (await st(R2)) === "pending" && (await st(R3)) === "waitlisted", [await st(R1), await st(R2), await st(R3)].join(","));
+  ok("…and the third is told they're on the waiting list", !!(await q1("select 1 x from public.admin_notifications where user_id = $1 and kind = 'seat_waitlisted'", [P3.uid])));
+  r = await as(A.auth, "update public.plan_requests set status = 'approved' where id = any($1::bigint[])", [[R1, R2]]); ok("admin approves the first two", r.ok, r.err);
+  r = await as(P1.auth, "update public.plan_requests set status = 'cancelled' where id = $1", [R1]); ok("one of them cancels", r.ok, r.err);
+  ok("…the first in line moves up automatically and is told", (await st(R3)) === "pending" && !!(await q1("select 1 x from public.admin_notifications where user_id = $1 and kind = 'seat_next'", [P3.uid])), await st(R3));
+  await c.query("set local session_replication_role = replica");
+  await c.query("update public.plan_requests set status = 'declined', auto_closed_at = now() where id = $1", [R3]);
+  await c.query("set local session_replication_role = origin");
+  r = await as(A.auth, "update public.plan_requests set status = 'approved' where id = $1", [R3]); ok("an expired request can't be changed by the admin", !r.ok && /expired/.test(r.err), r.err);
+  const P4 = await mkUser("p4"); const R4 = await reqAs(P4);
+  await c.query("update public.plan_requests set status = 'declined', auto_closed_at = now() where id = $1", [R4]);
+  ok("…and the member gets 'Sorry, better luck next time'", !!(await q1("select 1 x from public.admin_notifications where user_id = $1 and kind = 'seat_expired'", [P4.uid])));
+  r = await as(A.auth, "select count(*)::int n from public.admin_all_requests(null, null) where request_id = $1 and expired", [R4]); ok("…and the admin list marks it expired", r.ok && r.row.n === 1, r.err);
+
   console.log("\nHost application · one main admin approves, host is active at once (no second approval)");
   await c.query("delete from public.host_applications where user_id = $1", [M.uid]);   // rolled back: the member may have a real open application on live
   r = await as(M.auth, "insert into public.host_applications (city_slug, plan_title, category, pitch, new_event) select 'ahmedabad', 'QA_host_app', 'games', 'QA pitch', $1::jsonb returning id", [JSON.stringify({ title: "QA_host_event", starts_at: iso(120), ends_at: iso(122), area: "QA" })]);

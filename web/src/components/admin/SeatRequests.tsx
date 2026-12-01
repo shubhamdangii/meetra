@@ -1,6 +1,7 @@
 "use client";
-// Seat requests: one table for every plan, filtered by event, host and date.
-// Approve / waitlist / decline per row; Auto-fill when a single event is picked.
+// Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
+// The admin only approves or declines. The waiting list moves by itself, first in first out (database queue),
+// and requests still open when the event starts expire: they get their own section and can't be changed.
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,17 +15,18 @@ import { CONFIG } from "@/lib/config";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null;
+  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean;
 };
 const DATES = [["upcoming", "Upcoming"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["past", "Past"], ["all", "Any date"], ["pick", "Pick a date…"]] as const;
-const STATUS = [["", "Any status"], ["pending", "Pending"], ["approved", "Approved"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"]] as const;
+const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["approved", "Approved"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
+const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function SeatRequests({ cities }: { cities: string[] }) {
   const auth = useAuth(); const { byId, today, toast, confirm } = useApp();
   const [rows, setRows] = useState<R[] | null>(null);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
-  const [day, setDay] = useState(""); const [status, setStatus] = useState(""); const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(""); const [status, setStatus] = useState(""); const [minScore, setMinScore] = useState("");
 
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
   const load = useCallback(async () => {
@@ -45,7 +47,7 @@ export function SeatRequests({ cities }: { cities: string[] }) {
   useEffect(() => { load(); }, [load]);
 
   const evOf = useCallback((r: R): MeetEvent | undefined => byId(r.plan_ref), [byId]);
-  const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "–"; }, [evOf]);
+  const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "-"; }, [evOf]);
   const t0 = ymd(today), t1 = ymd(new Date(today.getTime() + 864e5)), t7 = ymd(new Date(today.getTime() + 7 * 864e5));
   const inDate = useCallback((r: R) => {
     const d = r.plan_date;
@@ -62,31 +64,28 @@ export function SeatRequests({ cities }: { cities: string[] }) {
       if (r.status !== "cancelled") x.n++; m.set(r.plan_ref, x); });
     return [...m.values()].sort((a, b) => a.d.localeCompare(b.d));
   }, [scoped, evOf, today]);
-  const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "–").sort(), [rows, cities, hostOf]);
+  const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "-").sort(), [rows, cities, hostOf]);
   useEffect(() => { if (event && !events.some((e) => e.ref === event)) setEvent(""); }, [events, event]);
-  // newest request first; serial numbers count down so #1 is always the oldest
-  const list = useMemo(() => scoped.filter((r) => (!event || r.plan_ref === event) && (!status || r.status === status))
-    .sort((a, b) => b.requested_at.localeCompare(a.requested_at)), [scoped, event, status]);
+  // first come, first served: the oldest request on top, the same order the waiting list moves in
+  const statusOk = (r: R) => !status || (status === "expired" ? !!r.expired : status === "declined" ? r.status === "declined" && !r.expired : r.status === status);
+  const all = useMemo(() => scoped.filter((r) => (!event || r.plan_ref === event) && statusOk(r) && (!minScore || r.profile_score >= Number(minScore)))
+    .sort((a, b) => a.requested_at.localeCompare(b.requested_at)), [scoped, event, status, minScore]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => (status === "expired" ? all : all.filter((r) => !r.expired)), [all, status]);
+  const expired = useMemo(() => (status === "expired" ? [] : all.filter((r) => r.expired)), [all, status]);
+  // place in the waiting list per event (1 = next to move up)
+  const lineNo = useMemo(() => { const m = new Map<number, number>(); const n = new Map<string, number>();
+    (rows ?? []).filter((r) => r.status === "waitlisted").sort((a, b) => a.requested_at.localeCompare(b.requested_at))
+      .forEach((r) => { const k = (n.get(r.plan_ref) ?? 0) + 1; n.set(r.plan_ref, k); m.set(r.request_id, k); }); return m; }, [rows]);
   const pg = usePaged(list, 10);
   const sel = event ? byId(event) : undefined;
   const count = (s: string) => list.filter((r) => r.status === s).length;
 
-  async function setTo(r: R, s: string) {
-    if (s === "declined" && !(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They'll see 'Not this time' for this plan.", danger: true, ok: "Decline" }))) return;
+  async function setTo(r: R, s: "approved" | "declined") {
+    if (s === "declined" && !(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
     const { data, error } = await auth.client!.from("plan_requests").update({ status: s }).eq("id", r.request_id).select("id");
     if (error) return toast("Couldn't update: " + error.message);
     if (!data?.length) { load(); return toast("⚠️ Not saved: you don't have access to this request."); }
-    toast({ approved: "Approved ✓", waitlisted: "Moved to waiting list ✓", declined: "Declined ✓" }[s] ?? "Updated ✓"); load();
-  }
-  async function fill() {
-    if (!sel || !auth.client) return;
-    if (!(await confirm({ title: `Auto-fill ${sel.seats} seats?`, body: "Keeps everyone already approved, approves the highest profile scores until seats run out, and waitlists the rest in order.", ok: "Auto-fill", icon: "🪄" }))) return;
-    setBusy(true);
-    const { data, error } = await auth.client.rpc("admin_fill_plan", { p_plan_ref: sel.id, p_capacity: sel.seats });
-    setBusy(false);
-    if (error) return toast("Couldn't fill: " + error.message);
-    const x = (data as { approved: number; waitlisted: number; seats_left: number }[])[0];
-    toast(`Approved ${x.approved} · waiting list ${x.waitlisted} · ${x.seats_left} seats left ✓`); load();
+    toast(s === "approved" ? "Approved ✓ They got a notification" : "Declined ✓ They got a notification"); load();
   }
 
   return (
@@ -102,22 +101,23 @@ export function SeatRequests({ cities }: { cities: string[] }) {
         {date === "pick" && <label><span>Day</span><input type="date" className="select" value={day} onChange={(e) => setDay(e.target.value)} /></label>}
         <label><span>Status</span><select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
           {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label><span>Priority score</span><select className="select" value={minScore} onChange={(e) => setMinScore(e.target.value)}>
+          {SCORES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>
       <div className="sr-bar">
-        <span className="sr-sum"><b>{list.length}</b> requests · {count("pending")} pending · {count("approved") + count("attended")} confirmed · {count("waitlisted")} waiting</span>
-        {sel && <button className="btn btn-sun btn-sm" disabled={busy} onClick={fill}>🪄 Auto-fill {sel.seats} seats</button>}
+        <span className="sr-sum"><b>{list.length}</b> requests · <b>{count("pending")}</b> waiting for you · {count("approved") + count("attended")} confirmed · {count("waitlisted")} on the waiting list{expired.length ? ` · ${expired.length} expired` : ""}</span>
         {sel && <Link className="btn btn-white btn-sm" href={eventUrl(sel)}>Plan page</Link>}
         <button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh">↻</button>
       </div>
       {!rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
-        <div className="rq-list">{pg.items.map((r, i) => {
+        <div className="rq-list">{pg.items.map((r) => {
           const e = evOf(r);
           const ab = about.get(r.request_id);
           const free = e && (e.priceType === "free" || e.price === 0);
           const pay = r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
-          const stLabel = r.status === "waitlisted" ? "Waiting list" : r.status === "attended" ? "Checked in" : r.status[0].toUpperCase() + r.status.slice(1);
+          const stLabel = r.expired ? "Expired" : r.status === "waitlisted" ? `Waiting list · #${lineNo.get(r.request_id) ?? "?"} in line` : r.status === "pending" ? "Waiting for you" : r.status === "attended" ? "Checked in" : r.status[0].toUpperCase() + r.status.slice(1);
           return (
-            <motion.article key={r.request_id} className={`rq s-${r.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03 }}>
+            <motion.article key={r.request_id} className={`rq s-${r.expired ? "expired" : r.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <div className="rq-top">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph">{(r.display_name || "?")[0]}</span>}
@@ -141,18 +141,21 @@ export function SeatRequests({ cities }: { cities: string[] }) {
                   {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram</a>}
                   {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
                 </div>
-                {r.status !== "attended" && r.status !== "cancelled" && <div className="rq-acts">
+                {!r.expired && ["pending", "waitlisted", "approved", "declined"].includes(r.status) && <div className="rq-acts">
                   {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" onClick={() => setTo(r, "approved")}>Approve</motion.button>}
-                  {r.status !== "waitlisted" && <motion.button whileTap={{ scale: 0.95 }} onClick={() => setTo(r, "waitlisted")}>Waitlist</motion.button>}
                   {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" onClick={() => setTo(r, "declined")}>Decline</motion.button>}
                 </div>}
+                {r.expired && <span className="muted" style={{ fontSize: 13 }}>Expired when the event started. Nothing can be changed.</span>}
               </div>
-              <span className="rq-no" aria-label={`Request ${list.length - (pg.from - 1 + i)}`}>#{list.length - (pg.from - 1 + i)}</span>
             </motion.article>
           );
         })}</div>
       )}
       <Pager pg={pg} />
+      {expired.length > 0 && <details className="sr-expired">
+        <summary>⌛ Expired requests ({expired.length}) <small>not answered before the event started; the member was told</small></summary>
+        <ul>{expired.map((r) => { const e = evOf(r); return <li key={r.request_id}><b>{r.full_name || r.display_name}</b> · {e ? e.title.split(" · ")[0] : r.plan_ref} · {r.plan_date} · requested {fmtDT(r.requested_at)}</li>; })}</ul>
+      </details>}
     </motion.section>
   );
 }
