@@ -57,7 +57,12 @@ export function HostPage() {
   const host = useMyHost();
   const auth = useAuth();
   if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
-  if (host) return <HostDesk host={host} />;
+  if (host && host.status === "active") return <HostDesk host={host} />;
+  if (host) return (
+    <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
+      <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
+      Message the team on WhatsApp or at {CONFIG.email} if you think this is a mistake.</div></div>
+  );
   return <HostApply />;
 }
 

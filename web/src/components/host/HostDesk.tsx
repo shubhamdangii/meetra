@@ -38,7 +38,12 @@ export function useMyHost() {
   useEffect(() => {
     if (!auth.ready) return;
     if (!auth.client || !auth.session) { setHost(null); return; }
-    auth.client.rpc("my_host").then(({ data, error }) => setHost(error ? null : ((data as MyHost) ?? null)));
+    const load = () => auth.client!.rpc("my_host").then(({ data, error }) => setHost(error ? null : ((data as MyHost) ?? null)));
+    load();
+    // a host removed by the team loses the desk as soon as they come back to the page
+    const onShow = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
   }, [auth.ready, auth.client, auth.session]);
   return host;
 }

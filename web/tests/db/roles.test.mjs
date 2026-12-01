@@ -28,13 +28,24 @@ const iso = (h) => new Date(Date.now() + h * 36e5).toISOString();
 await c.connect();
 await c.query("begin");
 try {
-  const id = async (email) => q1("select au.id auth, u.id uid from auth.users au join public.users u on u.auth_id = au.id where lower(au.email) = $1", [email]);
-  const A = await id("shujain19@gmail.com"), B = await id("akash.apply4@gmail.com");      // main admins
-  const SUB = await id("aks100206@gmail.com");                                              // Ahmedabad sub-admin, also host #6
-  const H = await id("shubhamdangii19@gmail.com");                                          // host #23
-  const M = await id("shubham19dangi@gmail.com");                                           // member
-  const hostId = async (uid) => (await q1("select id from public.host_profiles where user_id = $1 and deleted_at is null", [uid]))?.id;
-  const H_ID = await hostId(H.uid), SUB_HOST = await hostId(SUB.uid);
+  // The two main admins are read from the database (no emails in this public repo). Everyone else is created here,
+  // inside the transaction that is rolled back at the end, so nothing is left on live.
+  const admins = (await c.query("select au.id auth, u.id uid from public.main_admin_emails m join auth.users au on lower(au.email) = lower(m.email) join public.users u on u.auth_id = au.id order by au.created_at")).rows;
+  if (admins.length < 2) throw new Error("needs the 2 main admins on the database");
+  const [A, B] = admins;
+  const tag = Date.now().toString(36);
+  const mkUser = async (name) => {
+    const a = await q1(`insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+      values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $1, now(), '{"provider":"email"}', $2::jsonb, now(), now()) returning id`,
+      [`db-test-${name}-${tag}@example.invalid`, JSON.stringify({ full_name: name })]);
+    let u = await q1("select id from public.users where auth_id = $1", [a.id]);
+    if (!u) u = await q1("insert into public.users (auth_id, display_name) values ($1, $2) returning id", [a.id, name]);
+    return { auth: a.id, uid: u.id, email: `db-test-${name}-${tag}@example.invalid` };
+  };
+  const mkHost = async (who) => (await q1("insert into public.host_profiles (name, city_slug, user_id, status) values ($1, 'ahmedabad', $2, 'active') returning id", [who === H ? "Test host" : "Test sub-host", who.uid])).id;
+  const SUB = await mkUser("subadmin"), H = await mkUser("host"), M = await mkUser("member");
+  await c.query("insert into public.city_admins (city_slug, user_id) values ('ahmedabad', $1)", [SUB.uid]);   // Ahmedabad sub-admin
+  const H_ID = await mkHost(H), SUB_HOST = await mkHost(SUB);
 
   // QA events: one open, one closed (deadline passed, not started), one already started
   const mk = async (title, startH, closesH, host = null) => {
@@ -133,6 +144,30 @@ try {
     const rr = await q1("select r.status rq, f.status rf from public.admin_requests r join public.refunds f on f.admin_request_id = r.id where r.req_no = $1", [ref.row?.v]);
     ok("one admin starts a refund and it goes to Razorpay at once (processing)", ref.ok && rr?.rq === "approved" && rr?.rf === "processing", ref.err || JSON.stringify(rr));
   } else console.log("  - skipped: refund test (no captured payment on live)");
+
+  console.log("\nHost access · admin-made host gets the host desk; a removed host loses it (bugs of 2 Dec)");
+  const meHost = async (who) => (await as(who.auth, "select public.my_host() v")).row?.v ?? null;
+  // A) member already exists, admin adds a host with that member's email
+  const X = await mkUser("joiner");
+  let hr = await as(A.auth, "select public.admin_submit_request('host','create',null,$1::jsonb,'QA') v", [JSON.stringify({ name: "Joiner Host", city_slug: "ahmedabad", email: X.email })]);
+  ok("admin adds a host by email", hr.ok, hr.err);
+  ok("…the member with that email is a host right away (host desk)", (await meHost(X))?.status === "active", JSON.stringify(await meHost(X)));
+  // A) host added first, the person signs up later with that email
+  const lateEmail = `db-test-late-${tag}@example.invalid`;
+  hr = await as(A.auth, "select public.admin_submit_request('host','create',null,$1::jsonb,'QA') v", [JSON.stringify({ name: "Late Host", city_slug: "ahmedabad", email: lateEmail })]);
+  const lateA = await q1(`insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $1, now(), '{"provider":"email"}', '{}', now(), now()) returning id`, [lateEmail]);
+  let lateU = await q1("select id from public.users where auth_id = $1", [lateA.id]);
+  if (!lateU) lateU = await q1("insert into public.users (auth_id, display_name) values ($1, 'Late') returning id", [lateA.id]);
+  ok("…a person who signs up later with that email is a host too", (await meHost({ auth: lateA.id }))?.status === "active");
+  // B) removing / deactivating a host takes the host desk away, and closes their approved application
+  const xHost = (await q1("select id from public.host_profiles where user_id = $1 and deleted_at is null", [X.uid])).id;
+  await c.query("insert into public.host_applications (user_id, city_slug, plan_title, category, status, new_event) values ($1, 'ahmedabad', 'QA_old_app', 'games', 'approved', '{}'::jsonb)", [X.uid]);
+  hr = await as(A.auth, "select public.admin_submit_request('host','deactivate',$1,'{}'::jsonb,'QA')", [xHost]);
+  ok("a deactivated host is paused: shown as inactive, no host features", hr.ok && (await meHost(X))?.status === "inactive" && (await as(X.auth, "select private.my_host_id() v")).row?.v == null, hr.err);
+  hr = await as(A.auth, "select public.admin_submit_request('host','delete',$1,'{}'::jsonb,'QA')", [xHost]);
+  ok("a removed host no longer gets the host desk", hr.ok && (await meHost(X)) === null, hr.err);
+  ok("…and their application is no longer 'approved'", (await q1("select status from public.host_applications where user_id = $1 and plan_title = 'QA_old_app'", [X.uid]))?.status === "rejected");
 
   console.log("\nBulk active / inactive · events with bookings are never switched off; per-event history");
   const mkLive = async (title, h) => { const d = await as(A.auth, "select public.admin_save_event_draft(null, $1::jsonb) v", [JSON.stringify({ title, city_slug: "ahmedabad", category: "games", starts_at: iso(h), ends_at: iso(h + 2), area: "QA", price: 0, price_type: "free", seats: 6 })]);

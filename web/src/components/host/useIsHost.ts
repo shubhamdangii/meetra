@@ -4,7 +4,9 @@ import { createElement, Fragment, useEffect, useState, type ReactNode } from "re
 import { useAuth } from "../AuthProvider";
 
 type HostStatus = "none" | "active" | "inactive";
-const cache = new Map<string, Promise<HostStatus>>();
+// answers are kept for one minute only, so a host who is removed (or added) sees it on the next visit
+const cache = new Map<string, { at: number; p: Promise<HostStatus> }>();
+const FRESH_MS = 60_000;
 
 /** "active" / "inactive" host profile, "none", or undefined while loading. */
 export function useHostStatus(): HostStatus | undefined {
@@ -14,10 +16,17 @@ export function useHostStatus(): HostStatus | undefined {
   useEffect(() => {
     if (!auth.ready) return;
     if (!auth.client || !uid) { setSt("none"); return; }
-    if (!cache.has(uid)) cache.set(uid, Promise.resolve(auth.client.rpc("my_host")).then(({ data, error }) =>
-      error || !data ? "none" : (data as { status?: string }).status === "active" ? "active" : "inactive", () => "none" as const));
-    let alive = true; cache.get(uid)!.then((v) => { if (alive) setSt(v); });
-    return () => { alive = false; };
+    let alive = true;
+    const ask = () => {
+      const hit = cache.get(uid);
+      if (!hit || Date.now() - hit.at > FRESH_MS) cache.set(uid, { at: Date.now(), p: Promise.resolve(auth.client!.rpc("my_host")).then(({ data, error }) =>
+        error || !data ? "none" : (data as { status?: string }).status === "active" ? "active" : "inactive", () => "none" as const) });
+      cache.get(uid)!.p.then((v) => { if (alive) setSt(v); });
+    };
+    ask();
+    const onShow = () => { if (document.visibilityState === "visible") ask(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { alive = false; document.removeEventListener("visibilitychange", onShow); };
   }, [auth.ready, auth.client, uid]);
   return st;
 }
