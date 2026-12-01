@@ -1,7 +1,7 @@
 "use client";
 // Admin tab: the host waiting list. The database only answers for admins.
 import { motion } from "framer-motion";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { CONFIG } from "@/lib/config";
@@ -29,7 +29,6 @@ export function AdminHosts() {
   const [approving, setApproving] = useState<H | null>(null);
   const approveHost = (r: H) => setApproving(r);
   const [rows, setRows] = useState<H[] | null>(null);
-  const [showClosed, setShowClosed] = useState(false);
   const [notes, setNotes] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
@@ -46,7 +45,12 @@ export function AdminHosts() {
     toast("Updated ✓"); load();
   };
 
-  const list = (rows ?? []).filter((r) => (city === "all" || r.city_slug === city) && (showClosed || !["rejected", "withdrawn", "approved"].includes(r.status)));
+  // open applications first, then the closed ones (live hosts, rejected, withdrawn) under their own heading
+  const closedSt = ["rejected", "withdrawn", "approved"];
+  const inCityRows = (rows ?? []).filter((r) => city === "all" || r.city_slug === city);
+  const openList = inCityRows.filter((r) => !closedSt.includes(r.status));
+  const closedList = inCityRows.filter((r) => closedSt.includes(r.status));
+  const list = [...openList, ...closedList];
   const count = (s: string) => (rows ?? []).filter((r) => (city === "all" || r.city_slug === city) && r.status === s).length;
 
   return (
@@ -56,17 +60,15 @@ export function AdminHosts() {
           <motion.div key={s} className="kpi" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}><b>{count(s)}</b><span>{l}</span></motion.div>
         ))}
       </div>
-      <div className="toolbar2">
-        <label className="check" style={{ margin: 0 }}><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show live, rejected &amp; withdrawn</label>
-        <button className="btn btn-white btn-sm" onClick={load}>Refresh</button>
-      </div>
+      <div className="toolbar2"><b>Open applications ({openList.length})</b><button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh applications">↻</button></div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>Best profile score first, then who applied earlier. The note is shown to the applicant on their host page. Use it for call times or next steps.</p>
       <div className="tbl-wrap"><table>
         <thead><tr><th>Applicant</th><th>Score</th><th>Contact</th><th>Plan</th><th>Details</th><th>Status</th><th>Note to applicant</th><th /></tr></thead>
         <tbody>
           {!list.length && <tr><td colSpan={8} className="muted">{rows ? "No host applications here yet." : "Loading…"}</td></tr>}
-          {list.map((r, i) => (
-            <motion.tr key={r.id} layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>
+          {list.map((r, i) => (<Fragment key={r.id}>
+            {i === openList.length && <tr className="sec-row"><td colSpan={8}><b>Live, rejected &amp; withdrawn</b> <button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh">↻</button></td></tr>}
+            <motion.tr layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <td><div className="who">{r.avatar_url ? <img src={r.avatar_url} alt="" /> : <span className="ph">{(r.display_name || "?")[0]}</span>}<div><b>{r.full_name || r.display_name}</b><br /><small className="muted">{CONFIG.cities[r.city_slug]?.name ?? r.city_slug} · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small></div></div></td>
               <td><span className="score-pill">{r.profile_score}</span></td>
@@ -87,7 +89,7 @@ export function AdminHosts() {
                 {(NEXT[r.status] ?? []).map(([s, l]) => <button key={s} onClick={() => update(r.id, { status: s })}>{l}</button>)}
               </div></td>
             </motion.tr>
-          ))}
+          </Fragment>))}
         </tbody>
       </table></div>
       <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); load(); }} />

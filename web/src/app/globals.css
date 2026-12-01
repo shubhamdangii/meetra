@@ -2500,3 +2500,9 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .appr-main small{font-size:12px;color:#6b6880}
 .appr-main:focus-visible{outline:3px solid var(--violet);outline-offset:2px;border-radius:8px}
 @media (max-width:560px){.appr-list li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"m m" "s a"}.appr-main{grid-area:m}}
+.sec-row td{background:#F6F4F1;font-size:14px;padding:10px 12px}
+/* every row of stat boxes stays in one line (swipe on phones) */
+.dash-cards{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px}
+.dash-cards>*{flex:1 0 120px;min-width:120px}
+.kpis{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:4px}
+.kpis>*{flex:1 0 110px;min-width:110px}
