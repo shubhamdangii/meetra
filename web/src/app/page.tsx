@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Deck, GroupChat, HostBandPhoto, Hosts, HowItWorks, Moods, SwapHero } from "@/components/Home";
+import { BeenThere, Deck, HostBandPhoto, Hosts, HowItWorks, Moods, Overheard, PlanSearch, PriceRows, SwapHero, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -19,9 +19,12 @@ export default function HomePage() {
   return (
     <>
       <SwapHero />
+      <PlanSearch />
       <Deck />
+      <PriceRows />
       <Moods />
-      <GroupChat />
+      <TripBanner />
+      <Overheard />
 
       <section className="wrap sec" id="how">
         <h2 className="h2 how-h">From solo <span className="serif">to squad</span> in three moves.</h2>
@@ -37,6 +40,8 @@ export default function HomePage() {
           <Hosts />
         </Reveal>
       </section>
+
+      <BeenThere />
 
       <section className="wrap sec home-faq" id="faq">
         <div className="faq-grid">

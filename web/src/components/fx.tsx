@@ -157,6 +157,9 @@ export function buzz(ms = 10) {
 }
 
 /* ---------- headings & highlights animate in as you scroll (works great on phones) ---------- */
+/** React marks every DOM node it has hydrated with a "__reactFiber$…" key. */
+const isHydrated = (el: Element) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+
 export function ScrollFX() {
   const path = usePathname();
   useEffect(() => {
@@ -167,8 +170,11 @@ export function ScrollFX() {
     const reveal = () => {
       raf = 0;
       const limit = window.innerHeight * 0.9;
-      document.querySelectorAll(".h2:not(.fx-in), .group-head:not(.fx-in), .eyebrow:not(.fx-in), .faq-big h2:not(.fx-in), .cta-band h2:not(.fx-in), .page-hero h1:not(.fx-in)")
-        .forEach((el) => { if (el.getBoundingClientRect().top < limit) el.classList.add("fx-in"); });
+      document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])")
+        // Only touch a heading once React has hydrated it: changing server HTML before that makes React
+        // report a hydration mismatch (pages like Explore hydrate later than the layout). Not-yet-hydrated
+        // headings are simply picked up by the next check (scroll or the half-second tick).
+        .forEach((el) => { if (isHydrated(el) && el.getBoundingClientRect().top < limit) el.setAttribute("data-fx", ""); });
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(reveal); };
     reveal();

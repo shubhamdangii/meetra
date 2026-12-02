@@ -133,7 +133,7 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
     <motion.article className={`card${st !== "open" ? " card-closed" : ""}`} style={{ ...tilt.style, ["--gx" as string]: tilt.glareX }} {...tilt.handlers}
       initial={{ opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 }} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
-      whileHover={{ y: -4, boxShadow: "7px 7px 0 #16122B" }} whileTap={{ scale: 0.97 }}>
+      whileHover={{ y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" }} whileTap={{ scale: 0.97 }}>
       <span className="glare" aria-hidden="true" />
       <Poster e={e} />
       {st !== "open" && <span className="closed-badge">{st === "ended" ? "Ended" : "Booking closed"}</span>}

@@ -2,6 +2,7 @@
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
@@ -392,6 +393,21 @@ function onePerKind(list: MeetEvent[], max: number) {
   return out;
 }
 
+/** A slow reel of words beside the hero; the current one is sharp, the rest fade and blur away. */
+function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; at: number }) {
+  const ROW = 34;
+  return (
+    <div className={`swap-reel ${side}`} aria-hidden="true">
+      <motion.ul animate={{ y: -at * ROW }} transition={{ duration: 0.6, ease }}>
+        {items.map((t, k) => {
+          const d = Math.abs(k - at);
+          return <li key={t + k} style={{ height: ROW, opacity: d === 0 ? 1 : Math.max(0.12, 0.5 - d * 0.15), filter: d === 0 ? "none" : `blur(${Math.min(d, 3)}px)` }}>{side === "from" ? <s>{t}</s> : t}{d === 0 && <i className="reel-dot" />}</li>;
+        })}
+      </motion.ul>
+    </div>
+  );
+}
+
 /* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
 const POL_ROT = [5, -8, 7, -3];
 export function SwapHero() {
@@ -410,6 +426,13 @@ export function SwapHero() {
   const photos = useMemo(() => momentPhotos(48).filter((p, k, all) => p.caption && all.findIndex((q) => q.caption === p.caption) === k).slice(0, 4), []);
   return (
     <section className="swap-hero">
+      {picks.length > 2 && (
+        <>
+          {/* big screens: the habits slide by on the left, the plans that replace them on the right */}
+          <SwapReel side="from" items={picks.map((e) => SWAP_FROM[e.cat])} at={i % picks.length} />
+          <SwapReel side="to" items={picks.map((e) => short(e.title))} at={i % picks.length} />
+        </>
+      )}
       <div className="wrap swap-grid">
         <div className="swap-text">
           <HeroCount />
@@ -418,13 +441,13 @@ export function SwapHero() {
             swap{" "}
             <span className="swap-from">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.s key={from} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.35, ease }}>{from}</motion.s>
+                <motion.s key={from} initial={{ y: "105%", filter: "blur(4px)" }} animate={{ y: "0%", filter: "blur(0px)" }} exit={{ y: "-105%", filter: "blur(4px)" }} transition={{ duration: 0.45, ease }}>{from}</motion.s>
               </AnimatePresence>
             </span>{" "}
             for{" "}
             <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={to} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.4, ease }}>{to}.</motion.span>
+                <motion.span key={to} initial={{ y: "105%", filter: "blur(4px)" }} animate={{ y: "0%", filter: "blur(0px)" }} exit={{ y: "-105%", filter: "blur(4px)" }} transition={{ duration: 0.45, ease, delay: 0.08 }}>{to}.</motion.span>
               </AnimatePresence>
             </Link>
           </h1>
@@ -659,4 +682,163 @@ export function HostBandPhoto() {
   if (!photo) return null;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={photo.src} alt={`From a ${photo.caption} meetup`} loading="lazy" />;
+}
+
+/* =========================================================
+   Round 2 (premium layout): search sheet, reviews with photo stacks, price rows, trip banner, past plans
+   ========================================================= */
+
+/* ---------- search + kinds of plans: sticks under the header while you scroll ---------- */
+const QUICK_CATS = ["food", "games", "sports", "night", "outing", "trips", "art", "music"];
+export function PlanSearch() {
+  const { list } = useCityPlans();
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const counts = useMemo(() => { const m: Record<string, number> = {}; for (const e of list) m[e.cat] = (m[e.cat] ?? 0) + 1; return m; }, [list]);
+  const cats = QUICK_CATS.filter((c) => counts[c]);
+  return (
+    <>
+      <div className="sheet-top" aria-hidden="true" />
+      <div className="plan-search">
+        <div className="wrap">
+          <form className="srch-bar" role="search" onSubmit={(ev) => { ev.preventDefault(); const t = q.trim(); router.push(t ? `/events/?q=${encodeURIComponent(t)}` : "/events/"); }}>
+            <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <label className="sr" htmlFor="ps-q">Search plans</label>
+            <input id="ps-q" type="search" placeholder="Search dinners, treks, quiz nights…" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
+            <Link href="/events/" className="ps-btn" aria-label="All filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></Link>
+            <Link href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+          </form>
+        </div>
+      </div>
+      {cats.length > 0 && (
+        <div className="wrap ps-cats-wrap">
+            <nav className="ps-cats" aria-label="Kinds of plans">
+              <Link href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
+              {cats.map((c) => <Link key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
+            </nav>
+        </div>
+      )}
+    </>
+  );
+}
+const CAT_LABEL: Record<string, string> = { food: "Food & cafés", games: "Games & talk", sports: "Sports", night: "Nightlife", outing: "City outings", trips: "Trips", art: "Art", music: "Music" };
+
+/* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
+export function Overheard() {
+  const { city, byId } = useApp();
+  const { data: reviews, loaded } = useFeaturedReviews(city);
+  if (!loaded) return <section className="wrap sec"><div className="skeleton" style={{ minHeight: 220, opacity: 0.4 }} /></section>;
+  return (
+    <section className="wrap sec overheard">
+      <div className="sec-head"><div><span className="eyebrow">Overheard at the table</span><h2 className="h2">Come alone. <span className="serif">Leave with a group chat.</span></h2></div></div>
+      {!reviews.length ? (
+        <div className="oh-empty"><b>Real reviews land here every week.</b><p>Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</p></div>
+      ) : (
+        <Gallery label="Reviews" auto={5200}>
+          {reviews.map((r, k) => {
+            const e = byId(r.plan_ref);
+            const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
+            const pics = e ? [...new Set([coverOf(e), ...typeImages(e.eventType)].filter(Boolean) as string[])].slice(0, 3) : [];
+            return (
+              <motion.figure key={r.first_name + r.created_at} className="oh-card" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55, ease, delay: Math.min(k, 3) * 0.08 }}>
+                <div className="oh-top">
+                  <blockquote>“{r.comment}”</blockquote>
+                  {pics.length > 0 && (
+                    <div className="oh-stack" aria-hidden="true">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {pics.map((src, i) => <img key={src} src={src} alt="" loading="lazy" className={`s${i}`} />)}
+                    </div>
+                  )}
+                </div>
+                <figcaption>
+                  <span><b>{r.first_name}</b> · {title}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></span>
+                  <Link href={e ? eventUrl(e) : "/past/"}>See this plan</Link>
+                </figcaption>
+              </motion.figure>
+            );
+          })}
+        </Gallery>
+      )}
+    </section>
+  );
+}
+
+/* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
+function PlanRow({ e }: { e: MeetEvent }) {
+  const { today } = useApp();
+  const img = coverOf(e);
+  return (
+    <Link href={eventUrl(e)} className="pr-row">
+      <span className="pr-pic">{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}</span>
+      <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
+      <span className="pr-price">{priceShort(e)}</span>
+    </Link>
+  );
+}
+export function PriceRows() {
+  const { ready, list } = useCityPlans();
+  if (!ready) return null;
+  // one row per plan name (a weekly plan shows once, at its next date)
+  const once = (xs: MeetEvent[]) => xs.filter((e, k) => xs.findIndex((x) => short(x.title) === short(e.title)) === k).slice(0, 4);
+  const free = once(list.filter((e) => priceOk(e, "free") && e.day <= 6));
+  const cheap = once(list.filter((e) => priceOk(e, "99") && e.day <= 13));
+  if (!free.length && !cheap.length) return null;
+  const col = (t: string, sub: string, items: MeetEvent[], href: string) => !items.length ? null : (
+    <Reveal className="pr-col">
+      <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link href={href}>See all</Link></div>
+      {items.map((e) => <PlanRow key={e.id} e={e} />)}
+    </Reveal>
+  );
+  return (
+    <section className="wrap sec price-rows">
+      {col("Free this week", "Just turn up.", free, "/events/?price=free")}
+      {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99")}
+    </section>
+  );
+}
+
+/* ---------- "Worth the trip": the next out-of-town plan as a wide banner ---------- */
+export function TripBanner() {
+  const { ready, list, today } = useCityPlans();
+  const e = ready ? list.find((x) => x.cat === "trips") : undefined;
+  if (!e) return null;
+  const img = coverOf(e);
+  return (
+    <section className="wrap sec trip-sec">
+      <div className="sec-head"><div><span className="eyebrow">Worth the trip</span><h2 className="h2">Out of town. <span className="serif">Plan ahead.</span></h2></div></div>
+      <Reveal>
+        <Link href={eventUrl(e)} className="trip-banner">
+          {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
+          <span className="trip-shade" aria-hidden="true" />
+          <span className="trip-txt">
+            <small>{relDay(e.date, today)} · {e.time} · {e.area}</small>
+            <b>{short(e.title)}</b>
+            <span className="trip-cta">{priceShort(e)} · See the plan <Arrow /></span>
+          </span>
+        </Link>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ---------- "Been there": plans that already happened, stamped ---------- */
+export function BeenThere() {
+  const { ready, past, inCity } = useApp();
+  const items = useMemo(() => past.filter(inCity).filter((e, k, xs) => coverOf(e) && xs.findIndex((x) => short(x.title) === short(e.title)) === k).slice(0, 10), [past, inCity]);
+  if (!ready || items.length < 2) return null;
+  return (
+    <section className="wrap sec been">
+      <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
+      <Gallery label="Past plans">
+        {items.map((e) => (
+          <Link key={e.id} href="/past/" className="been-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={coverOf(e) as string} alt="" loading="lazy" />
+            <span className="been-stamp" aria-hidden="true">Happened</span>
+            <b>{short(e.title)}</b><small>{e.date.getDate()} {MON[e.date.getMonth()]} · {e.area}</small>
+          </Link>
+        ))}
+      </Gallery>
+    </section>
+  );
 }

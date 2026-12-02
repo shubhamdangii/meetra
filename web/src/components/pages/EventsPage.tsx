@@ -2,9 +2,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
-import { Chips, Empty, EventCard, SORT_ALL, SortBar, type SortF, sortOk } from "../ui";
+import { EventCard, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
 import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
@@ -50,73 +51,145 @@ export default function EventsPage() {
   const perDay: Record<string, number> = {};
   base.filter((e) => cat === "all" || e.cat === cat).forEach((e) => { const k = fmtDay(e.date); perDay[k] = (perDay[k] || 0) + 1; });
 
+  // ---------- filters panel + active chips (same filters as before, one calm place) ----------
+  const [open, setOpen] = useState(false);
+  const filterBtn = useRef<HTMLButtonElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  // the filters dialog: page behind stops scrolling, Escape closes it, focus moves in and comes back
+  useEffect(() => {
+    if (!open) return;
+    const unlock = lockScroll();
+    const btn = filterBtn.current;
+    const t = setTimeout(() => closeBtn.current?.focus(), 30);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => { clearTimeout(t); unlock(); document.removeEventListener("keydown", onKey); btn?.focus(); };
+  }, [open]);
+  const WHEN_L: Record<string, string> = { all: "All dates", today: "Today", tomorrow: "Tomorrow", weekend: "This weekend", week: "This week", next: "Next week", later: "Later" };
+  const AUD_L: Record<string, string> = { all: "Everyone", mixed: "Mixed", women: "Girls only", men: "Boys only" };
+  const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
+  const priceL = (v: string) => PRICE_BANDS.find(([b]) => b === v)?.[1] ?? v;
+  const setWhen = (v: string) => { setDate(null); setShownDays(28); setParam("when", v); };
+  const clearAll = () => { setQ(""); setPrice("all"); setDate(null); setShownDays(7); setSort(SORT_ALL); setView("list"); router.replace("/events/", { scroll: false }); };
+  const active: [string, () => void][] = [];
+  if (q) active.push([`“${q}”`, () => setQ("")]);
+  if (date) active.push([date, () => setDate(null)]);
+  if (when !== "all") active.push([WHEN_L[when], () => setWhen("all")]);
+  if (price !== "all") active.push([priceL(price), () => setPrice("all")]);
+  if (sort.aud !== "all") active.push([AUD_L[sort.aud], () => setSort({ ...sort, aud: "all" })]);
+  if (sort.part !== "all") active.push([PART_L[sort.part], () => setSort({ ...sort, part: "all" })]);
+  const nFilters = active.filter(([l]) => !l.startsWith("“")).length;
+  const cats = (CATEGORIES as { id: string; label: string }[]).filter((c) => c.id === "all" || c.id === cat || counts[c.id]);
+  const group = (title: string, opts: [string, string][], cur: string, pick: (v: string) => void) => (
+    <fieldset className="xf-group">
+      <legend>{title}</legend>
+      <div className="xf-opts">{opts.map(([v, l]) => <button key={v} type="button" className={`pill ${cur === v ? "on" : ""}`} aria-pressed={cur === v} onClick={() => pick(v)}>{l}</button>)}</div>
+    </fieldset>
+  );
+
   return (
-    <div className="wrap">
-      <section className="page-hero">
+    <div className="wrap explore">
+      <section className="x-hero">
         <span className="eyebrow">Explore</span>
         <h1>Something on, <span className="serif">every day.</span></h1>
         <p>{ready ? `${atLeast(base.filter((e) => isReal(e) && e.day < 28).length, 30)} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Hosted plans every day. Pick a day, pick a vibe."}</p>
       </section>
 
-      <div className="sec-head" style={{ marginBottom: 16 }}>
-        <div className="toolbar">
-          <label className="search"><span>🔍</span><input type="search" value={q} placeholder="Search plans, areas, hosts…" aria-label="Search" onChange={(e) => setQ(e.target.value)} /></label>
-          <select className="select" value={when} aria-label="When" onChange={(e) => { setDate(null); setShownDays(28); setParam("when", e.target.value); }}>
-            <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option>
-            <option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option><option value="later">Later</option>
-          </select>
-          <select className="select" value={price} aria-label="Price" onChange={(e) => setPrice(e.target.value)}>
-            {PRICE_BANDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </div>
-        <button className="btn btn-white btn-sm" onClick={() => { setQ(""); setPrice("all"); setDate(null); setShownDays(7); router.replace("/events/", { scroll: false }); }}>Reset filters</button>
+      <div className="x-bar">
+        <label className="srch-bar x-search">
+          <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <span className="sr">Search plans</span>
+          <input type="search" value={q} placeholder="Search plans, areas, hosts…" onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
+        </label>
+        <button ref={filterBtn} type="button" className={`x-filter-btn ${nFilters ? "set" : ""}`} aria-expanded={open} aria-controls="x-filters" onClick={() => setOpen((o) => !o)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+          Filters{nFilters > 0 && <b>{nFilters}</b>}
+        </button>
       </div>
 
-      <div className="daystrip" aria-label="Pick a day">
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div className="x-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} aria-hidden="true" />
+            <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-label="Filters" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
+              <div className="x-panel-head"><b>Filters</b><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
+              {group("When", WHENS.map((w) => [w, WHEN_L[w]]), when, setWhen)}
+              {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
+              {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
+              {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
+              <div className="x-panel-foot">
+                <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
+                <button type="button" className="btn btn-sun" onClick={() => setOpen(false)}>Show {list.length} plan{list.length === 1 ? "" : "s"}</button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {active.length > 0 && (
+        <div className="x-active" aria-label="Filters in use">
+          {active.map(([l, off]) => <button key={l} type="button" className="x-chip" onClick={off} aria-label={`Remove ${l}`}>{l}<span aria-hidden="true">✕</span></button>)}
+          <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
+        </div>
+      )}
+
+      <div className="x-days" aria-label="Pick a day">
         {ready && Array.from({ length: 28 }, (_, i) => {
           const d = addDays(today, i), k = fmtDay(d), n = perDay[k] || 0;
           return (
-            <motion.button key={k} whileTap={{ scale: 0.92 }} whileHover={{ y: -2 }} className={`day ${date === k ? "on" : ""} ${n ? "" : "none"}`}
+            <button key={k} type="button" className={`x-day ${date === k ? "on" : ""} ${n ? "" : "none"}`} aria-pressed={date === k}
+              aria-label={`${i === 0 ? "Today" : k}, ${n} plan${n === 1 ? "" : "s"}`}
               onClick={() => { setDate(date === k ? null : k); if (when !== "all") setParam("when", "all"); }}>
-              <small>{i === 0 ? "TODAY" : DOW[d.getDay()].toUpperCase()}</small><b>{d.getDate()}</b><em>{n} plan{n === 1 ? "" : "s"}</em>
-            </motion.button>
+              <small>{i === 0 ? "Today" : DOW[d.getDay()]}</small><b>{d.getDate()}</b><i aria-hidden="true" />
+            </button>
           );
         })}
       </div>
-      <Chips value={cat} onChange={(id) => setParam("cat", id)} counts={ready ? counts : undefined} />
-      <SortBar v={sort} onChange={setSort} withCat={false} />
-      <div className="ex-bar">
-        <span className="muted" style={{ fontSize: 13 }}>{ready ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
-        <div className="seg" role="tablist" aria-label="View">
-          {(["list", "map"] as const).map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => { setView(v); setParam("view", v === "map" ? "map" : ""); }}>
-              {view === v && <motion.span layoutId="ex-view-on" className="seg-bg" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
-              <span>{v === "list" ? "☰ List" : "🗺️ Map"}</span>
-            </button>
-          ))}
+
+      <nav className="x-cats" aria-label="Kinds of plans">
+        {cats.map((c) => (
+          <button key={c.id} type="button" className={`x-cat ${cat === c.id ? "on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>
+            {c.id === "all" ? "All" : c.label}{ready && <small>{counts[c.id] ?? 0}</small>}
+          </button>
+        ))}
+      </nav>
+
+      <div className="x-results">
+        <span>{ready ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <div className="x-view" role="tablist" aria-label="View">
+          <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
+          </button>
+          <button type="button" role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => { setView("map"); setParam("view", "map"); }} aria-label="Map view">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+          </button>
         </div>
       </div>
       {view === "map" && ready && <PlansMap list={list} />}
 
       {view === "map" ? null : !ready ? (
-        <div className="grid">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="skeleton" />)}</div>
+        <div className="grid x-grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>
       ) : visible.length ? (
         <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
-            <motion.div key={k} className="group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-              <div className="group-head">
-                <h3>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif muted" style={{ fontSize: ".8em" }}> · {k}</span>}</h3>
+            <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <div className="x-day-head">
+                <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
                 <span>{evs.length} plan{evs.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="grid">{evs.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
-            </motion.div>
+              <div className="grid x-grid">{evs.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+            </motion.section>
           ))}
         </AnimatePresence>
       ) : (
-        <Empty title="No plans match those filters.">Try a different day or category<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</Empty>
+        <div className="x-empty">
+          <b>No plans match those filters.</b>
+          <p>Try a different day or kind of plan<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
+          {active.length > 0 && <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button>}
+        </div>
       )}
       {ready && view === "list" && !date && days.length > shownDays && (
-        <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-sun" onClick={() => setShownDays((n) => n + 7)}>Show more days ({days.length - shownDays} left) ↓</motion.button></div>
+        <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show {Math.min(7, days.length - shownDays)} more days</motion.button></div>
       )}
     </div>
   );

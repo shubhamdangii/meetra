@@ -74,6 +74,7 @@ const I = {
   home: <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" />,
   explore: <><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 5-4.8 2 2.2-5z" /></>,
   plans: <><path d="M4 8.5V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v1.5a2 2 0 0 0 0 4V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2 2 0 0 0 0-4z" /><path d="M14 6v12" strokeDasharray="2 2" /></>,
+  swipe: <><rect x="7" y="4" width="11" height="15" rx="2.5" transform="rotate(8 12.5 11.5)" /><path d="M5.5 7.5 4.6 17a2 2 0 0 0 1.8 2.2l5.6.6" /></>,
   me: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
 };
@@ -217,7 +218,8 @@ function TabBar({ active }: { active: string }) {
   const tabs = [
     { key: "home", href: "/", label: "Home", d: I.home },
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
-    { key: "saved", href: "/saved/", label: "My plans", d: I.plans },
+    { key: "saved", href: "/saved/", label: "My plans", d: I.plans, big: true },
+    { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
     { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
   ];
   return (
@@ -225,7 +227,7 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link key={t.key} href={t.href} className={on ? "active" : ""} aria-current={on ? "page" : undefined} onClick={() => { buzz(); toTop(t.href); }}>
+          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} onClick={() => { buzz(); toTop(t.href); }}>
             {on && <motion.i layoutId="tab-on" className="tab-bg" transition={{ type: "spring", stiffness: 480, damping: 34 }} />}
             <motion.span key={String(on)} initial={on ? { scale: 0.5, y: 6 } : false} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14 }}><Icon d={t.d} /></motion.span>
             <b>{t.label}</b>

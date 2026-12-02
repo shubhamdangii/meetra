@@ -3,7 +3,7 @@
 Guidance for Claude Code when working in this repository.
 
 ## Overview
-meetra: hosted meetups for people coming solo. Static Next.js site on GitHub Pages (https://shubhamdangii.github.io/meetra/), Supabase for auth, database and functions.
+minglos (repo and folder name: meetra): hosted meetups for people coming solo. Static Next.js site on GitHub Pages with a custom domain (https://minglos.in), Supabase for auth, database and functions.
 
 ## Layout
 - `web/` - Next.js 16 + React 19 + Framer Motion, exported as static files. Pages in `web/src/app/<page>/page.tsx`, components in `web/src/components/pages/`, config in `web/src/lib/config.ts`, content in `web/src/lib/data.ts`, styles in `web/src/app/globals.css`.
@@ -14,10 +14,10 @@ meetra: hosted meetups for people coming solo. Static Next.js site on GitHub Pag
 
 ## Commands (run in `web/`)
 - `npm install`
-- `npm run dev` - dev server at http://localhost:3000/meetra/
+- `npm run dev` - dev server at http://localhost:3000/meetra/ (local only, the live build has no /meetra)
 - `npm run build` - static export to `web/out`
 - `npm run typecheck`
-- `npm run test:db` - database role tests
+- `npm run test:db` - database role tests (reads the 2 main admins, creates its other users inside a transaction that is rolled back)
 - `npm run test:e2e` - Playwright tests
 
 ## Notes
@@ -71,7 +71,7 @@ Test every feature the way a real person would use it, as the real chain of role
 Chains that must be tested every time they are touched, by actually performing each step:
 1. Host proposes an event with every field filled: title, categories, dates and times, scheduling or repeat dates, address, Google Maps link, seats, price, house rules. Also test with the optional fields empty (for example no Maps link).
 2. Switch to an admin account and check that the request really ARRIVED in the admin desk with all the data the host entered (dates, Maps link, location, host). Open the Maps link and check it works.
-3. Do the admin approval (one admin for a host proposal; admin-made changes need the friend's approval, never act as him) and check that the event goes live on Explore, the event page, the host desk, the dashboard counts and the Events library, all with the same dates and details.
+3. Do the admin approval (one main admin approves a host proposal or host application; admin-made changes go live at once and the other main admin gets an FYI notification) and check that the event goes live on Explore, the event page, the host desk, the dashboard counts and the Events library, all with the same dates and details.
 4. Assign a host: open the picker, assign, then check that the host sees the event, the event page shows the host, and the dashboard counts match.
 5. As the user account: request a seat, check the host and admin see the request, approve it, check the user's notification and the seat count everywhere.
 6. Add a date, edit a date, change the schedule, cancel, delete and set inactive, and check that every screen updates and nothing is left inconsistent.
@@ -83,35 +83,21 @@ NOTIFICATIONS: These chains notify other main admins. akash.apply4@gmail.com is 
 REPORT: At the end of every task give a table: Chain step | Role | Result | Evidence, and list every step that was NOT tested and why. Never write "all working" if any step is not tested.
 
 # ACCOUNTS (no passwords or keys here, ever)
-There is ONE Supabase project: live (https://shubhamdangii.github.io/meetra/, project eqzwolwhecotwiphmjrd). The separate meetra-test project was deleted on 2026-11-28. All testing happens on live with fake QA_ data, because there are no real users and no real domain yet. The old rule "never touch the original project" is replaced by: touch QA_ data only.
+There is ONE Supabase project: live (https://minglos.in, project eqzwolwhecotwiphmjrd). The separate meetra-test project was deleted on 2026-11-28. All testing happens on live.
 
-## Accounts and test data (live, from 2026-11-29)
-- The QA accounts and all QA_ data are gone. Do NOT create QA_ or "test" data any more.
-- Tests use three real accounts, logged in with "Continue with Google" in the browser pane (the owner signs in to Google himself if Google asks for a password or code; never type one):
-  - Admin: the owner's main admin account (main_admin_emails has exactly two admins: the owner and the friend "main admin 2").
-  - Host: the owner's host account (host_profiles #23).
-  - User: the owner's member account (no admin, no host).
-- Use the live events. Anything a test creates (seat requests, ratings, notifications) must be cancelled or removed right after.
-- Admin changes (add event, assign host) go to the OTHER main admin (the friend) for approval. Host proposals need one admin. The friend is informed, but never act as or approve through his account.
+## Accounts and test data (live, from 2026-11-30)
+- On 2026-11-30 the owner had every account except the 2 main admins deleted, including the test host and member accounts and all host profiles. Backup: `.backups/2026-11-30-delete-users` (git-ignored).
+- Accounts may have been added since. Check what exists before a test, do not assume. A host or member test needs an account the owner provides (a fresh one is created by the owner with "Continue with Google").
+- Do NOT create QA_ or "test" data. Use the live events. Anything a test creates (seat requests, ratings, notifications) must be cancelled or removed right after, and changed events restored.
 - Payments, refunds, WhatsApp, push and the door scanner are not tested on live.
 - Before launch follow `docs/PRE-LAUNCH.md`.
 
 ## Live admins and hosts
 - Main admins are decided by email, not by a role column: an account is admin only if its CONFIRMED email is in public.main_admin_emails. The old "update users set role = 'admin'" in SETUP-LOGIN.md no longer grants admin.
-- A working host is a row in public.host_profiles with user_id = the member's users.id, status 'active', deleted_at null. Normally created by "Approve as host" on an application, which the OTHER main admin must approve (maker-checker).
-- Shubham logs in himself in the browser pane, one account at a time. Never ask for or type a password or code.
+- A working host is a row in public.host_profiles with user_id = the member's users.id, status 'active', deleted_at null. Normally created by "Approve as host" on an application (one main admin approves, active at once).
+- There are exactly two main admins: the owner and a friend ("main admin 2"). Claude has no access to the friend's account and must never use or act as it.
+- Main admins are independent (since 2026-11-30): every admin change (events, hosts, team, refunds) applies the moment one main admin makes it, and the other gets an FYI notification.
+- Switching accounts: Claude may do it in the browser pane (owner's OK, 2026-11-30): log out, click "Continue with Google", pick the account in Google's chooser. Never ask for or type a password or code; if Google asks for one, the owner signs in.
+- Real email addresses are NOT written in this file (the repo is public). The mapping from label to email is in the git-ignored local file accounts-map.md inside the local secrets folder.
 - The deployed site is the last pushed commit on main. Uncommitted local changes and unapplied migrations are NOT live, so test results on live may differ from localhost.
-- Database migrations: show the exact SQL and wait for "approved" before applying. Never touch non-QA rows.
-
-## Owner accounts and temporary test admin (live)
-- Real email addresses are NOT written in this file (the repo is public). The mapping from label to email is in the git-ignored local file accounts-map.md inside the local secrets folder. Read it there when you need an email.
-- Owned by Shubham: "main admin 1" (main admin), "my second admin (temporary, remove before launch)" (main admin), "my host account" (active host, host_profiles id 23).
-- "main admin 2 (friend, no access)" belongs to a friend. Claude has no access and must never use or act as that account. Anything that notifies or needs approval from that account must be skipped unless Shubham says OK.
-- DONE 2026-11-29: "my second admin" was removed from public.main_admin_emails and is now a plain member (the user test account). Undo (replace REPLACE-WITH-EMAIL with the real address from the local accounts map):
-  ```sql
-  delete from public.main_admin_emails where email = 'REPLACE-WITH-EMAIL';
-  update public.users set role = 'member'
-  where auth_id = (select id from auth.users where lower(email) = 'REPLACE-WITH-EMAIL');
-  ```
-- Live migrations 20261128040000 (maps_url optional) and 20261128050000 (dashboard Inactive) were applied to live on 2026-11-28.
-- Accounts are switched by Shubham logging in himself in the browser pane, one at a time. Claude never asks for or types passwords or codes.
+- Database migrations: show the exact SQL and wait for "approved" before applying. Never delete or change real user data. Apply with a node script (see TESTING.md) and record the version in supabase_migrations.schema_migrations (older history is incomplete).
