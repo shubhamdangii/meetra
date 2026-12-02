@@ -224,7 +224,7 @@ function PassReveal({ names, secret, onDone, cta = "Got it, hide" }: { names: st
   useEffect(() => { if (i >= names.length) end.current(); }, [i, names.length]);
   if (i >= names.length) return null;
   return (
-    <FlipCard k={`${i}-${shown}`} color={shown ? "#fff" : "#16122B"}>
+    <FlipCard k={`${i}-${shown}`} color={shown ? "#fff" : "#25302A"}>
       {shown ? (
         <div className="gm-card-in center"><span className="eyebrow">{names[i]}, only you</span>{secret(names[i], i)}
           <button className="btn btn-ink" onClick={() => { setShown(false); setI(i + 1); buzz(); }}>{cta}</button></div>
@@ -308,7 +308,7 @@ function HeadsUp() {
   useEffect(() => { if (count <= 0) return; const k = setTimeout(() => { setCount((c) => c - 1); if (count === 1) t.start(60); }, 800); return () => clearTimeout(k); }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
   const mark = (ok: boolean, el: Element) => { setScore((s) => [...s, { w: words[i], ok }]); setI((x) => x + 1); buzz(ok ? 30 : 80); if (ok) burstFrom(el, ["✅", "✨"], 6); };
   if (!cat) return <div className="gm-cats">{Object.keys(HEADS_UP).map((c) => <button key={c} className="btn btn-white btn-block" onClick={() => begin(c)}>{c}</button>)}</div>;
-  if (count > 0) return <FlipCard k={`c${count}`} color="#16122B"><div className="gm-card-in center dark"><p>Phone on your forehead!</p><span className="gm-count">{count}</span></div></FlipCard>;
+  if (count > 0) return <FlipCard k={`c${count}`} color="#25302A"><div className="gm-card-in center dark"><p>Phone on your forehead!</p><span className="gm-count">{count}</span></div></FlipCard>;
   const over = !t.run || i >= words.length;
   if (over) return (
     <div className="panel gm-panel"><h2>{score.filter((s) => s.ok).length} correct 🎉</h2>
@@ -331,7 +331,7 @@ function HotSeat() {
   return (
     <>
       {t.run || t.left > 0 ? <Ring left={t.left} total={60} /> : <button className="btn btn-pink btn-block" onClick={() => { t.start(60); buzz(); }}>🔥 Start 60 seconds</button>}
-      <FlipCard k={i} color="#FFD6E3"><div className="gm-card-in center"><span className="eyebrow">Hot seat · question {i + 1}</span><h2 className="gm-q">{qs[i % qs.length]}</h2></div></FlipCard>
+      <FlipCard k={i} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">Hot seat · question {i + 1}</span><h2 className="gm-q">{qs[i % qs.length]}</h2></div></FlipCard>
       <button className="btn btn-sun btn-block gm-next" onClick={() => { setI(i + 1); buzz(); }}>Next question →</button>
       {!t.run && t.left === 0 && i > 0 && <button className="btn btn-white btn-block" style={{ marginTop: 8 }} onClick={() => { setI(0); t.start(60); }}>Next person in the seat</button>}
     </>
@@ -399,7 +399,7 @@ function SecretVote({ names }: EP) {
     );
   }
   return (
-    <FlipCard k={`${qi}-${votes.length}-${shown}`} color={shown ? "#FFE9A8" : "#16122B"}>
+    <FlipCard k={`${qi}-${votes.length}-${shown}`} color={shown ? "#EFE3C8" : "#25302A"}>
       {!shown ? (
         <div className="gm-card-in center dark"><span className="gm-big">🗳️</span><h2>Pass to <span className="serif">{voter}</span></h2>
           <button className="btn btn-sun" onClick={() => setShown(true)}>I&apos;m {voter}, let me vote</button></div>
@@ -462,7 +462,7 @@ function SpeedFriending({ names }: EP) {
     <>
       <div className="gm-row small"><span className="tag">Round {r + 1} of {rounds.length}</span></div>
       {t.run || t.left > 0 ? <Ring left={t.left} total={120} /> : <button className="btn btn-pink btn-block" onClick={() => t.start(120)}>⏱ Start 2 minutes</button>}
-      <FlipCard k={r} color="#FFE9A8">
+      <FlipCard k={r} color="#EFE3C8">
         <div className="gm-card-in center"><span className="eyebrow">Prompt</span><h2 className="gm-q">{SPEED_PROMPTS[r % SPEED_PROMPTS.length]}</h2>
           <div className="gm-pairs">{rounds[r].map(([a, b]) => <span key={a + b} className="tag">{a} ↔ {b}</span>)}</div></div>
       </FlipCard>
@@ -478,7 +478,7 @@ function Antakshari() {
   return (
     <>
       <div className="gm-score">{["Team A", "Team B"].map((n, k) => <div key={n} className={k === team ? "on" : ""}><small>{n}</small><b>{score[k]}</b></div>)}</div>
-      <FlipCard k={letter + team + score.join()} color="#FFD6E3"><div className="gm-card-in center"><span className="eyebrow">{team ? "Team B" : "Team A"}, sing a song starting with</span><span className="gm-letter">{letter}</span>
+      <FlipCard k={letter + team + score.join()} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">{team ? "Team B" : "Team A"}, sing a song starting with</span><span className="gm-letter">{letter}</span>
         {t.run || t.left > 0 ? <Ring left={t.left} total={30} /> : <button className="btn btn-white btn-sm" onClick={() => t.start(30)}>Start 30s</button>}</div></FlipCard>
       <div className="gm-row"><button className="btn btn-white" onClick={() => next(false)}>✕ Missed</button><button className="btn btn-sun" onClick={(e) => { burstFrom(e.currentTarget, ["🎤", "🎶"], 8); next(true); }}>🎶 Sang it!</button></div>
     </>
@@ -676,7 +676,7 @@ function SecretSanta({ names }: EP) {
     // Plain card with no exit animation, so the name is gone the moment Hide is tapped.
     return (
       <div className="gm-stage ss-card" onClickCapture={noDoubleTap}>
-        <motion.div key={`${open}-${shown}`} className="gm-card" style={{ ["--cc" as string]: shown ? "#FFD6E3" : "#16122B" }}
+        <motion.div key={`${open}-${shown}`} className="gm-card" style={{ ["--cc" as string]: shown ? "#F3D9CB" : "#25302A" }}
           initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
           {shown ? (
             <div className="gm-card-in center ss-reveal"><span className="eyebrow">{me}, only you</span><p>You are the Secret Santa for</p>

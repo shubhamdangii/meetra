@@ -25,9 +25,14 @@ export function DateBadge({ date }: { date: Date }) {
   );
 }
 
+const SOFT_POSTERS: [string, string][] = [
+  ["#DFE4D5", "#C98F6E"], ["#E8DDC9", "#8E9C6E"], ["#EFE6DA", "#B9774F"], ["#D3D9C9", "#A8735C"],
+  ["#F3D9CB", "#7E8C5A"], ["#E7EBDF", "#C08A66"], ["#EADFCC", "#6F7D52"], ["#E3E7DA", "#B07A60"],
+];
 export function Poster({ e, title = false, badge = true, className = "" }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string }) {
-  const [bg, ac] = palette(e.pal);
-  const dark = bg === "#16122B" || bg === "#6C4CF5";
+  // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
+  const [bg, ac] = SOFT_POSTERS[(e.pal >= 0 ? e.pal : 0) % SOFT_POSTERS.length] ?? palette(e.pal);
+  const dark = false;
   return (
     <div className={`poster p-${e.pattern}${dark ? " dark" : ""} ${className}`} style={{ ["--bg" as string]: bg, ["--ac" as string]: ac }}>
       {e.image ? (

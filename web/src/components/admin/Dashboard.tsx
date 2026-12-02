@@ -102,7 +102,7 @@ function PerDay({ data }: { data: Dash["per_day"] }) {
 
 /** Request status as one line split in parts, with a plain list under it. */
 function Split({ r }: { r: Dash["requests"] }) {
-  const parts: [string, number, string][] = [["Confirmed seats", r.confirmed, "#1BB78A"], ["To review", r.pending, "#6C4CF5"], ["Waiting list", r.waitlisted, "#F2B300"],
+  const parts: [string, number, string][] = [["Confirmed seats", r.confirmed, "#1BB78A"], ["To review", r.pending, "#5E6B3B"], ["Waiting list", r.waitlisted, "#A88B4A"],
     ["Declined", r.declined, "#D6336C"], ["Expired", r.expired, "#8A8597"], ["Cancelled", r.cancelled, "#C9C4D6"]];
   const sum = parts.reduce((s, p) => s + p[1], 0);
   if (!sum) return <Empty>No seat requests in this time.</Empty>;

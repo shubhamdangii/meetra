@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { ExplorePreview, Faces, HeroCount, HeroStack, Hosts, Moments, Stats, Strip, Steps, Wall } from "@/components/Home";
-import { Magnetic, WordReveal, Wavy } from "@/components/fx";
+import { Deck, GroupChat, HostBandPhoto, Hosts, HowItWorks, Moods, SwapHero } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -19,58 +18,31 @@ const STEPS = [
 export default function HomePage() {
   return (
     <>
-      <section className="wrap hero">
-        <div>
-          <HeroCount />
-          <h1>
-            <WordReveal text="Come alone." /><br />
-            <WordReveal text="Leave with a" delay={0.2} />{" "}
-            <span className="serif sweep"><WordReveal text="group chat." delay={0.4} /></span>
-          </h1>
-          <p className="hero-sub">Small, hosted meetups for people who&apos;d love new friends but hate awkward small talk. Every table has a host who breaks the ice for you.</p>
-          <div className="hero-ctas">
-            <Magnetic><Link className="btn btn-sun" href="/events/">Find your next plan →</Link></Magnetic>
-            <Magnetic><Link className="btn btn-white" href="/swipe/">Swipe plans 🔥</Link></Magnetic>
-          </div>
-          <div className="hero-proof"><Faces /><span><b>Hosted every single day.</b><br />Dinners, games, walks, sports &amp; trips.</span></div>
-        </div>
-        <HeroStack />
-      </section>
+      <SwapHero />
+      <Deck />
+      <Moods />
+      <GroupChat />
 
-      <Strip />
-      <ExplorePreview />
-
-      <section className="wrap sec moments" style={{ paddingTop: 10 }}>
-        <Moments head={<div className="sec-head"><div><span className="eyebrow">No stock photos. Ever.</span><h2 className="h2"><Wavy text="Real people," /> <span className="serif" style={{ color: "var(--pink)" }}><Wavy text="real nights." /></span></h2><p>Straight from our meetups in Jaipur and Ahmedabad.</p></div></div>} />
-      </section>
-
-      <section className="wrap sec" id="how" style={{ paddingTop: 10 }}>
-        <div className="sec-head"><div><span className="eyebrow">How it works</span><h2 className="h2"><Wavy text="Three steps to" /> <span className="hl"><Wavy text="new friends" /></span></h2></div></div>
-        <Steps items={STEPS} />
-        <Reveal style={{ marginTop: 22 }}><Link href="/games/" className="games-teaser"><span className="dice" aria-hidden="true">🎲</span><div><b>Party games for any table</b><span>Card decks, Undercover, Mafia, Heads Up and more. One phone, free.</span></div><span className="btn btn-ink btn-sm">Play →</span><span className="tz-go" aria-hidden="true">→</span></Link></Reveal>
+      <section className="wrap sec" id="how">
+        <h2 className="h2 how-h">From solo <span className="serif">to squad</span> in three moves.</h2>
+        <HowItWorks items={STEPS} />
       </section>
 
       <section className="wrap">
-        <Reveal className="band">
+        <Reveal className="band hosts-band">
           <div className="sec-head">
-            <div><span className="eyebrow" style={{ color: "var(--sun)" }}>The people behind every plan</span><h2 className="h2"><Wavy text="Meet your" /> <span className="serif"><Wavy text="hosts." /></span></h2><p>Real people, verified by our team, who love bringing strangers together.</p></div>
-            <NotHost><Magnetic><Link className="btn btn-sun" href="/host/">Become a host →</Link></Magnetic></NotHost>
+            <div><span className="eyebrow">The people behind every plan</span><h2 className="h2">Meet your <span className="serif">hosts.</span></h2><p>Real people, verified by our team, who love bringing strangers together.</p></div>
+            <NotHost><Link className="btn btn-sun" href="/host/">Become a host</Link></NotHost>
           </div>
           <Hosts />
         </Reveal>
       </section>
 
-      <section className="wrap sec">
-        <div className="sec-head"><div><span className="eyebrow">What people say after</span><h2 className="h2"><Wavy text="The group chat," /> <span className="serif" style={{ color: "var(--pink)" }}><Wavy text="after." /></span> 👀</h2></div></div>
-        <Wall />
-        <Stats />
-      </section>
-
-      <section className="wrap sec home-faq" id="faq" style={{ paddingTop: 10 }}>
+      <section className="wrap sec home-faq" id="faq">
         <div className="faq-grid">
           <div className="faq-big">
             <span className="eyebrow">Questions we get asked most</span>
-            <h2 style={{ marginTop: 10 }}><Wavy text="Coming alone?" /> <span className="serif"><Wavy text="Most people do." /></span></h2>
+            <h2 style={{ marginTop: 10 }}>Coming alone? <span className="serif">Most people do.</span></h2>
             <p className="muted" style={{ marginTop: 18, maxWidth: 380 }}>Safety, payments, house rules and more: <Link href="/about/" style={{ textDecoration: "underline" }}>read how it all works</Link>.</p>
           </div>
           <div>{FAQ.map(([q, a], i) => <details key={q} className="acc" open={i === 0}><summary>{q}</summary><div className="acc-body">{a}</div></details>)}</div>
@@ -78,16 +50,16 @@ export default function HomePage() {
       </section>
 
       <NotHost><section className="wrap sec" style={{ paddingTop: 0 }}>
-        <Reveal className="cta-band">
-          <div>
-            <h2><Wavy text="Got a plan people would" /> <span className="serif"><Wavy text="love?" /></span></h2>
+        <Reveal className="host-band">
+          <div className="host-band-text">
+            <span className="eyebrow">Host with minglos</span>
+            <h2 className="h2">Got a table <span className="serif">in you?</span></h2>
             <p>Run a book club, a trek, a board-game night or anything you&apos;re great at. We bring the people, you bring the vibe.</p>
-            <Magnetic><Link className="btn btn-sun" href="/host/">Join the host waiting list →</Link></Magnetic>
+            <Link className="btn btn-ink" href="/host/">Join the host waiting list</Link>
           </div>
-          <div className="big-em" aria-hidden="true">🎙️</div>
+          <div className="host-band-pic"><HostBandPhoto /></div>
         </Reveal>
       </section></NotHost>
-
     </>
   );
 }

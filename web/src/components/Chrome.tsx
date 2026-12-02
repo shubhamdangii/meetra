@@ -26,6 +26,25 @@ const LINKS = [
   { key: "host", href: "/host/", label: "Host", icon: "✨" },
 ];
 
+/** The minglos wordmark: the last "o" is a small kite (the brand mark). */
+export function Logo({ className = "logo", onDark = false }: { className?: string; onDark?: boolean }) {
+  const b = CONFIG.brand, at = b.lastIndexOf("o");
+  const kite = (
+    <svg className="logo-kite" viewBox="0 0 26 30" aria-hidden="true">
+      <path d="M13 1 24 13 13 25 2 13Z" fill="var(--olive)" />
+      <path d="M13 1v24M2 13h22" stroke={onDark ? "var(--ink)" : "var(--cream)"} strokeWidth="1.4" />
+      <path d="M13 25c-2 2 2 3 0 5" stroke="currentColor" strokeWidth="1.4" fill="none" />
+    </svg>
+  );
+  return (
+    <Link className={className} href="/" aria-label={`${b} home`}>
+      {at < 0 ? b : <>{b.slice(0, at)}{kite}{b.slice(at + 1)}</>}
+    </Link>
+  );
+}
+
+const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
+
 /** Desktop nav: secondary pages grouped under "More" so the bar stays clean. */
 const MORE_KEYS = ["swipe", "past", "games"];
 const MORE = [
@@ -94,7 +113,8 @@ function CityPicker() {
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button className="city-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        📍 <span>{ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity].name}</span> <i className="caret" aria-hidden="true">▾</i>
+        <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
+        <span>{ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity].name}</span> <i className="caret" aria-hidden="true">▾</i>
       </button>
       <AnimatePresence>
         {open && (
@@ -267,9 +287,9 @@ export function Header() {
   }, []);
   return (
     <>
-      <header className={`site-header ${scrolled ? "scrolled" : ""}`}>
+      <header className={`site-header ${scrolled ? "scrolled" : path === "/" ? "on-hero" : ""}`}>
         <div className="wrap nav">
-          <Link className="logo" href="/" aria-label={`${CONFIG.brand} home`}>{CONFIG.brand}<i>.</i></Link>
+          <Logo />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link key={l.key} href={l.href} className={active === l.key ? "active" : ""} style={{ position: "relative" }}>
@@ -294,16 +314,21 @@ export function Footer() {
   const live = Object.values(CONFIG.cities).filter((c) => c.live).map((c) => c.name).join(" & ");
   return (
     <footer className="site-footer">
+      {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
+      <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0H1440V96C1310 150 1160 162 996 128C842 96 736 54 586 66C424 80 318 158 156 154C78 152 30 134 0 116Z" fill="var(--cream)" fillOpacity="0.55" />
+        <path d="M0 0H1440V60C1318 116 1176 132 1008 100C856 70 752 22 596 36C430 52 326 132 166 124C86 120 34 100 0 78Z" fill="var(--cream)" />
+      </svg>
       <div className="wrap">
         <div className="foot-grid">
-          <div><Link className="logo" href="/" style={{ color: "#fff" }}>{CONFIG.brand}<i>.</i></Link><p>{CONFIG.tagline} Now in {live}.</p></div>
+          <div><Logo /><p>{CONFIG.tagline} Now in {live}.</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></div>
           <div><h5>Games</h5>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></div>
           <div><h5>Help</h5><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link><Link href="/safety/#contact">Contact support</Link></div>
           <div><h5>{CONFIG.brand}</h5><NotHost><Link href="/host/">Host a meetup</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a><span className="foot-soon" aria-disabled="true">WhatsApp community <small>announcing soon</small></span><a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></div>
         </div>
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
-          {CONFIG.brand}<i>.</i>
+          come solo<i>.</i>
         </motion.div>
         <div className="foot-bottom"><span>© February 2026 {CONFIG.brand}. Made with chai in {live}.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
       </div>

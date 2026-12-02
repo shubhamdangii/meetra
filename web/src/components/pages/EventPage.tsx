@@ -106,7 +106,7 @@ export default function EventPage() {
   const city = CONFIG.cities[e.city].name;
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
-  const hosts = e.hosts.map((h) => ({ name: h, color: "#FFC93C", bio: `Verified ${CONFIG.brand} host.` }));
+  const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
   const gallery = e.eventType ? [...(uploads[e.eventType] ?? []), ...typeImages(e.eventType)] : [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
@@ -249,7 +249,7 @@ export default function EventPage() {
 
           <section className="ev-sec" id="host">
             <h2>Your <span className="serif" style={{ color: "var(--violet)" }}>host</span></h2>
-            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#16122B" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Announced soon</h3><p className="muted">The team is picking the perfect host for this plan. You&apos;ll see who it is here before the day.</p></div></div>
+            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Announced soon</h3><p className="muted">The team is picking the perfect host for this plan. You&apos;ll see who it is here before the day.</p></div></div>
             : e.hostId ? <RealHost id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
               <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
                 <HostAv h={h} />
@@ -438,7 +438,7 @@ function RealHost({ id, planRef }: { id: number; planRef: string }) {
   return (
     <Reveal className="host-row host-row-link" style={{ marginBottom: 14 }}>
       <Link href={`/host-profile/?id=${id}`} className="host-row-hit" aria-label={`Open ${h.name}'s host profile`} />
-      <div className="av" style={{ background: "#6C4CF5" }}>
+      <div className="av" style={{ background: "#5E6B3B" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {h.photo_url ? <img src={h.photo_url} alt={h.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : h.name[0]}
       </div>

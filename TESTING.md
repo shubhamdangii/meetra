@@ -176,3 +176,19 @@ BUG-1 and BUG-2 are fixed by migrations 20261128040000 and 20261128050000 (appli
 - [ ] Push notifications to phones (admin-push): Not touched on live; only in-app notifications are tested.
 - [ ] Second-admin approval (maker-checker, final step): Submitting any request alerts every main admin, including real people (not only QA_admin2). Skipped on live: assign host, host adds an event or a date, admin edits as a request, approve/reject, host applications, partner enquiries.
 - [ ] Door check-in scanner with a camera: Needs a phone camera and a QR scan.
+
+## Linen & Sage redesign (3 Dec, branch minglos-redesign, localhost only, NOT live)
+
+Browser: Microsoft Edge driven by Playwright at desktop 1440px and phone 390px (Playwright's own WebKit/Chromium are not installed). Screenshots are in the session scratchpad (p1 to p5 folders).
+
+- [x] Production build and typecheck - **PASS**: `npm run build` and `tsc --noEmit` clean after the review fixes
+- [x] Homepage: swap hero, card deck, moods, real-review chat, how it works, hosts, FAQ, host band - **PASS**: desktop + phone screenshots, 0 console errors, no sideways scroll at 390px
+- [x] Card deck: swipe changes the card without opening it, a tap opens the event page - **PASS**: Playwright drag 160px at 1280px and 390px, then click lands on /event/?id=...
+- [x] "30+ plans in Ahmedabad" headline unchanged (HeroCount/atLeast untouched) - **PASS**: code review + screenshot
+- [x] Header (kite logo, city pin) and curved sage footer - **PASS**: desktop + phone screenshots of /about/ bottom
+- [x] Events list, event page, swipe, login, saved, past, games, game, merch, partners, safety, about, ticket - **PASS (look only)**: desktop + phone screenshots, 0 console errors (except the dev-only warning below)
+- [x] Admin desk Dashboard + Events tab, profile, host page (logged in) - **PASS (look only)**: browser pane screenshots
+- [ ] iPhone Safari (WebKit) and Android Chrome (Pixel Chromium) - NOT TESTED: Playwright browsers not installed
+- [ ] Seat request, booking, Razorpay, host and admin chains on the new design - NOT TESTED: no logic changed, chains not re-run
+- [ ] Deployed URL - NOT TESTED: branch not pushed
+- Note: /events/ and /past/ show a dev-only hydration warning from the existing scroll-animation code (fx.tsx adds the class "fx-in" before hydration). That code was not changed by the redesign; not re-checked on main.

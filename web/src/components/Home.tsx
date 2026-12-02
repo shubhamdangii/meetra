@@ -9,7 +9,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { MON, PRICE_BANDS, priceOk, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages } from "@/lib/events";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { CITY_CENTER, areaPoint, kmBetween } from "@/lib/geo";
@@ -86,7 +86,7 @@ export function HeroCount() {
   return <span className="tag" style={{ marginBottom: 18, background: "var(--mint)" }}>● {atLeast(n, 30)} plans in {where}</span>;
 }
 
-const FACE_COLORS = ["#FF4F87", "#6C4CF5", "#FF7A3D", "#1BB78A", "#2E8BFF"];
+const FACE_COLORS = ["#9A5B40", "#5E6B3B", "#B9774F", "#7D887B", "#8E6150"];
 export function Faces() {
   const { city } = useApp();
   const { data: hosts } = usePublicHosts(city, 10);
@@ -348,4 +348,315 @@ export function Steps({ items }: { items: string[][] }) {
       ))}
     </Gallery>
   );
+}
+
+/* =========================================================
+   2026 homepage (Linen & Sage): swap hero, a dealt hand of plans, moods, the group chat
+   Everything below reads the same live data as the rest of the site (no sample plans).
+   ========================================================= */
+
+/** A real photo for a plan: its own image, else a photo from its event-type folder. */
+const coverOf = (e: MeetEvent) => e.image || typeImages(e.eventType)[0] || null;
+const short = (t: string) => t.split(" · ")[0];
+
+/** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
+const SWAP_FROM: Record<string, string> = {
+  food: "eating alone", sports: "sunday scaries", games: "doomscrolling", night: "netflix again", outing: "the same weekend",
+  art: "staring at screens", film: "watching alone", trips: "the same four walls", chai: "wfh blues", tech: "another zoom call",
+  bhakti: "a quiet evening", fitness: "snoozing the alarm", music: "singing in the shower", dance: "sitting it out", other: "the usual",
+};
+/** Mood rows: [before the photo, after the photo] per kind of plan. */
+const MOOD: Record<string, [string, string]> = {
+  food: ["Eat", "like a local"], sports: ["Sweat", "it out together"], games: ["Bluff", "your way to friends"], night: ["Stay out", "past midnight"],
+  outing: ["Explore", "your own city"], art: ["Make", "something messy"], film: ["Watch", "with strangers"], trips: ["Escape", "for the weekend"],
+  chai: ["Chai", "and long chats"], tech: ["Unplug", "with fellow techies"], bhakti: ["Sing", "together"], fitness: ["Stretch", "before sunrise"],
+  music: ["Sing it", "badly"], dance: ["Dance", "like nobody's watching"], other: ["Try", "something new"],
+};
+
+const Arrow = ({ up = false }: { up?: boolean }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {up ? <><path d="M7 17 17 7" /><path d="M8 7h9v9" /></> : <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>}
+  </svg>
+);
+
+function useCityPlans() {
+  const { ready, upcoming, inCity, today } = useApp();
+  const list = useMemo(() => upcoming.filter(inCity), [upcoming, inCity]);
+  return { ready, list, today };
+}
+
+/** One plan per kind, soonest first. */
+function onePerKind(list: MeetEvent[], max: number) {
+  const seen = new Set<string>(); const out: MeetEvent[] = [];
+  for (const e of list) { if (!seen.has(e.cat) && SWAP_FROM[e.cat]) { seen.add(e.cat); out.push(e); } if (out.length === max) break; }
+  return out;
+}
+
+/* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
+const POL_ROT = [5, -8, 7, -3];
+export function SwapHero() {
+  const { list } = useCityPlans();
+  const picks = useMemo(() => onePerKind(list, 5), [list]);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (picks.length < 2) return;
+    const t = setInterval(() => { if (!document.hidden) setI((x) => x + 1); }, 3400);
+    return () => clearInterval(t);
+  }, [picks.length]);
+  const cur = picks.length ? picks[i % picks.length] : null;
+  const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
+  const to = cur ? short(cur.title) : "a table of new friends";
+  // four different kinds of meetups (one photo each)
+  const photos = useMemo(() => momentPhotos(48).filter((p, k, all) => p.caption && all.findIndex((q) => q.caption === p.caption) === k).slice(0, 4), []);
+  return (
+    <section className="swap-hero">
+      <div className="wrap swap-grid">
+        <div className="swap-text">
+          <HeroCount />
+          <p className="swap-this">This week,</p>
+          <h1 className="swap-h1">
+            swap{" "}
+            <span className="swap-from">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.s key={from} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -14 }} transition={{ duration: 0.35, ease }}>{from}</motion.s>
+              </AnimatePresence>
+            </span>{" "}
+            for{" "}
+            <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={to} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.4, ease }}>{to}.</motion.span>
+              </AnimatePresence>
+            </Link>
+          </h1>
+          <p className="hero-sub">Small, hosted meetups for people who&apos;d love new friends but hate awkward small talk. Every table has a host who breaks the ice for you.</p>
+          <div className="hero-ctas">
+            <Link className="btn btn-sun btn-arrow" href="/events/">Find my swap <span className="btn-ic"><Arrow /></span></Link>
+            <Link className="swap-link" href="/swipe/">Swipe plans</Link>
+          </div>
+          {picks.length > 1 && (
+            <div className="swap-more">
+              <p className="eyebrow">Or try another swap</p>
+              <div className="swap-chips">
+                {picks.slice(0, 3).map((e) => (
+                  <Link key={e.id} className="swap-chip" href={`/events/?cat=${e.cat}`}>
+                    <s>{SWAP_FROM[e.cat]}</s><Arrow /><span>{short(e.title)}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="swap-art" aria-label="Photos from past minglos meetups">
+          <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
+            <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.4, ease }} />
+          </svg>
+          <motion.svg className="swap-kite" viewBox="0 0 92 140" aria-hidden="true" animate={{ rotate: [12, 18, 12], y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
+            <path d="M46 2 88 48 46 94 4 48Z" fill="var(--olive)" />
+            <path d="M46 2v92M4 48h84" stroke="var(--sage)" strokeWidth="1.8" />
+            <path d="M46 94c-10 10 10 16 0 26s8 12 0 18" stroke="var(--ink)" strokeWidth="1.8" fill="none" />
+            <path d="M38 108l8 4 8-4-8-4z" fill="var(--terra)" />
+          </motion.svg>
+          {photos.map((p, k) => (
+            <motion.figure key={p.src} className={`pol pol-${k}`} initial={{ opacity: 0, y: 60, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: POL_ROT[k] }}
+              transition={{ delay: 0.25 + k * 0.12, type: "spring", stiffness: 110, damping: 15 }} whileHover={{ rotate: 0, scale: 1.05, zIndex: 9 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k < 2 ? "eager" : "lazy"} />
+              <figcaption>{p.caption?.toLowerCase()}</figcaption>
+            </motion.figure>
+          ))}
+          <motion.span className="swap-sticker" initial={{ opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={{ delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- "Deal me in.": this week's plans as a fanned hand of cards ---------- */
+// slot by distance from the front card: 0 front, 1 right, 2 left, 3 far left. The face-down card sits far right.
+const SLOTS = [
+  { x: "0%", rotate: 0, y: -22, scale: 1.1, z: 5 },
+  { x: "75%", rotate: 7, y: 8, scale: 1, z: 3 },
+  { x: "-75%", rotate: -7, y: 8, scale: 1, z: 3 },
+  { x: "-150%", rotate: -15, y: 30, scale: 1, z: 1 },
+];
+const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
+export function Deck() {
+  const { ready, list, today } = useCityPlans();
+  const [when, setWhen] = useState("all");
+  const [front, setFront] = useState(0);
+  const dragged = useRef(false);   // a drag on the front card must not also open the plan
+  const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
+  const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 4), [list, when, sat, sun]);
+  const total = list.filter((e) => isReal(e) && e.day < 30).length;
+  useEffect(() => { setFront(0); }, [when]);
+  const n = hand.length;
+  const go = (d: number) => { if (n > 1) { setFront((f) => (f + d + n) % n); buzz(); } };
+  const cur = n ? hand[front % n] : null;
+  return (
+    <section className="deck-sec" id="deck">
+      <div className="wrap">
+        <div className="deck-head">
+          <span className="eyebrow">This week&apos;s hand</span>
+          <h2 className="h2">Deal me <span className="serif">in.</span></h2>
+        </div>
+        <div className="deck-tabs" role="tablist" aria-label="When">
+          {WHENS.map(([v, l]) => (
+            <button key={v} type="button" role="tab" aria-selected={when === v} className={`pill ${when === v ? "on" : ""}`} onClick={() => { setWhen(v); buzz(); }}>{l}</button>
+          ))}
+        </div>
+
+        {!ready ? <div className="deck-fan"><div className="skeleton deck-skel" /></div> : !n ? (
+          <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
+        ) : (
+          <>
+            <div className="deck-fan">
+              {hand.map((e, k) => {
+                const rel = (k - (front % n) + n) % n;
+                const s = SLOTS[rel] ?? SLOTS[3];
+                const img = coverOf(e);
+                return (
+                  <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }}
+                    initial={{ opacity: 0, y: 120, rotate: 0, x: "0%" }} animate={{ opacity: 1, x: s.x, y: s.y, rotate: s.rotate, scale: s.scale }}
+                    transition={{ type: "spring", stiffness: 140, damping: 18 }}
+                    drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragElastic={0.5}
+                    onDragStart={() => { dragged.current = true; }}
+                    onDragEnd={(_, info) => { if (info.offset.x < -60) go(1); else if (info.offset.x > 60) go(-1); setTimeout(() => { dragged.current = false; }, 60); }}>
+                    {img ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
+                    ) : <Poster e={e} badge={false} className="deck-img" />}
+                    <span className="deck-shade" aria-hidden="true" />
+                    <span className="deck-pip"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>
+                    {rel === 0 && <span className="deck-pip deck-pip-b" aria-hidden="true"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>}
+                    <span className="deck-tag">{e.priceType === "free" ? "Free" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
+                    {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
+                    {rel === 0
+                      ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} onClick={(ev) => { if (dragged.current) ev.preventDefault(); }} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
+                      : <button className="deck-hit" type="button" aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
+                  </motion.div>
+                );
+              })}
+              <motion.div className="deck-card deck-rest" style={{ zIndex: 1 }} initial={{ opacity: 0, y: 120, x: "0%" }} animate={{ opacity: 1, x: "150%", y: 30, rotate: 15 }} transition={{ type: "spring", stiffness: 140, damping: 18, delay: 0.1 }}>
+                <Link href="/events/" className="deck-rest-in"><b>{atLeast(total, 30)}</b><span>more plans<br />this month</span></Link>
+              </motion.div>
+            </div>
+            {cur && (
+              <AnimatePresence mode="wait">
+                <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
+                  <h3>{short(cur.title)}</h3>
+                  <p>{relDay(cur.date, today)}, {cur.time} · {cur.area} · {hostLine(cur)}</p>
+                </motion.div>
+              </AnimatePresence>
+            )}
+            <div className="deck-nav">
+              <button type="button" className="deck-arrow" aria-label="Previous plan" disabled={n < 2} onClick={() => go(-1)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg></button>
+              {cur && <Link className="btn btn-pink" href={eventUrl(cur)}>Request a seat</Link>}
+              <button type="button" className="deck-arrow" aria-label="Next plan" disabled={n < 2} onClick={() => go(1)}><Arrow /></button>
+            </div>
+            <div className="more-row"><Link className="btn btn-white" href="/events/">See every plan, day by day</Link></div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- moods: big editorial lines, one per kind of plan that is on now ---------- */
+export function Moods() {
+  const { ready, list } = useCityPlans();
+  const rows = useMemo(() => {
+    const by = new Map<string, MeetEvent[]>();
+    for (const e of list) if (MOOD[e.cat]) by.set(e.cat, [...(by.get(e.cat) ?? []), e]);
+    return [...by.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+  }, [list]);
+  if (!ready || !rows.length) return null;
+  return (
+    <section className="wrap moods" id="moods">
+      <div className="moods-head">
+        <h2 className="h2">What are you <span className="serif">in the mood for?</span></h2>
+        <p>Pick a feeling, not a calendar slot. We have a table for it.</p>
+      </div>
+      {rows.map(([cat, evs], k) => {
+        const pic = evs.map(coverOf).find(Boolean);
+        const names = [...new Set(evs.map((e) => short(e.title)))].slice(0, 3).join(" · ");
+        const [a, b] = MOOD[cat];
+        return (
+          <Reveal key={cat} delay={k * 0.06}>
+            <Link className="mood-row" href={`/events/?cat=${cat}`}>
+              <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} alt="" loading="lazy" /></span>}{" "}{b}</span>
+              <span className="mood-meta"><span>{names}</span><span className="mood-go"><Arrow up /></span></span>
+            </Link>
+          </Reveal>
+        );
+      })}
+    </section>
+  );
+}
+
+/* ---------- "Come alone. Leave with a group chat.": real reviews as chat bubbles ---------- */
+export function GroupChat() {
+  const { city, byId } = useApp();
+  const { data: reviews, loaded } = useFeaturedReviews(city);
+  const photo = useMemo(() => momentPhotos(24).filter((p) => p.caption)[4] ?? null, []);
+  return (
+    <section className="chat-sec">
+      <div className="wrap chat-grid">
+        <div>
+          <span className="eyebrow">The real souvenir</span>
+          <h2 className="chat-h">Come alone.<span className="serif">Leave with a group chat.</span></h2>
+          <p className="chat-p">Tables are small on purpose. By the end of the night you have names, inside jokes and a chat that keeps going.</p>
+        </div>
+        <div className="chat-art">
+          {photo && (
+            <motion.figure className="pol chat-pol" initial={{ opacity: 0, rotate: 0, y: 30 }} whileInView={{ opacity: 1, rotate: -10, y: 0 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 110, damping: 15 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.src} alt={`From a ${photo.caption} meetup`} loading="lazy" />
+              <figcaption>{photo.caption?.toLowerCase()}</figcaption>
+            </motion.figure>
+          )}
+          <Reveal className="chat-card">
+            <div className="chat-top"><b>Straight from the tables</b><small>{loaded && reviews.length ? `${reviews.length} real reviews` : "Real reviews only"}</small></div>
+            <div className="chat-body">
+              {!loaded ? <div className="skeleton" style={{ minHeight: 160, opacity: 0.4 }} /> : !reviews.length ? (
+                <div className="bubble"><b>minglos</b>Real reviews land here every week. Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</div>
+              ) : reviews.slice(0, 4).map((r, k) => {
+                const title = r.event_title ?? byId(r.plan_ref)?.title.split(" · ")[0] ?? "a minglos plan";
+                return (
+                  <motion.div key={r.first_name + r.created_at} className="bubble" initial={{ opacity: 0, y: 12, scale: 0.96 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true }} transition={{ delay: 0.15 + k * 0.18 }}>
+                    <b>{r.first_name}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></b>
+                    “{r.comment}”
+                    <i>{title}</i>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- how it works: three kite-shaped steps on one string ---------- */
+export function HowItWorks({ items }: { items: string[][] }) {
+  return (
+    <div className="how-steps">
+      <svg className="how-string" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M10 60C200 -10 380 130 600 60S1000 -10 1190 60" /></svg>
+      {items.map(([n, t, d], i) => (
+        <Reveal key={n} delay={i * 0.12} className="how-step">
+          <span className={`how-kite k${i}`}><span>{n}</span></span>
+          <h3>{t}</h3><p>{d}</p>
+        </Reveal>
+      ))}
+    </div>
+  );
+}
+
+/** A real meetup photo for the host band. */
+export function HostBandPhoto() {
+  const photo = useMemo(() => momentPhotos(24).filter((p) => p.caption)[6] ?? null, []);
+  if (!photo) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={photo.src} alt={`From a ${photo.caption} meetup`} loading="lazy" />;
 }

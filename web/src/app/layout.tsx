@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, Schibsted_Grotesk } from "next/font/google";
+import { Caveat, DM_Sans, Fraunces, Unbounded } from "next/font/google";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -9,9 +9,12 @@ import { CONFIG } from "@/lib/config";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
-// Schibsted Grotesk + Newsreader (both free Google Fonts, SIL Open Font License).
-const display = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const serif = Newsreader({ subsets: ["latin"], style: ["italic"], weight: ["400", "500"], variable: "--font-serif", display: "swap" });
+// Unbounded (headings), DM Sans (text), Fraunces italic (accent words), Caveat (photo captions).
+// All free Google Fonts under the SIL Open Font License.
+const display = Unbounded({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const body = DM_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
+const serif = Fraunces({ subsets: ["latin"], style: ["italic"], axes: ["opsz"], variable: "--font-serif", display: "swap" });
+const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap" });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const live = Object.values(CONFIG.cities).filter((c) => c.live).map((c) => c.name).join(" & ");
@@ -20,12 +23,12 @@ export const metadata: Metadata = {
   title: { default: `${CONFIG.brand} · Hosted meetups in ${live}`, template: `%s · ${CONFIG.brand}` },
   description: `Small hosted meetups for people coming solo: dinners, games nights, walks, sports and trips in ${live}.`,
   openGraph: { title: `${CONFIG.brand} · Hosted meetups for people coming solo`, description: "100+ small hosted plans every month. Come alone, leave with a group chat." },
-  icons: { apple: `${BASE}/icons/apple-touch-icon.png`, icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2316122B'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='%23FFC93C' font-family='Arial' font-weight='900'>m</text></svg>" },
+  icons: { apple: `${BASE}/icons/apple-touch-icon.png`, icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%235E6B3B'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='%23F6F3EC' font-family='Arial' font-weight='900'>m</text></svg>" },
   referrer: "strict-origin-when-cross-origin",
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { themeColor: "#FFF7EC", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
+export const viewport: Viewport = { themeColor: "#F6F3EC", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
 
 // Content Security Policy: the browser refuses anything not listed here (blocks injected
 // scripts, unknown trackers, framing tricks). GitHub Pages can't send security headers,
@@ -47,7 +50,7 @@ const CSP = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${serif.variable}`}>
+    <html lang="en" className={`${display.variable} ${body.variable} ${serif.variable} ${hand.variable}`}>
       <head>
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
