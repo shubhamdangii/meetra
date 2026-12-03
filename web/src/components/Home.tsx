@@ -842,3 +842,32 @@ export function BeenThere() {
     </section>
   );
 }
+
+/* ---------- Trending now: Secret Santa straight from the homepage ---------- */
+// Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
+const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
+export function TrendingSanta() {
+  const cover = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/secret-santa.svg`;
+  return (
+    <section className="wrap trend-sec" aria-labelledby="trend-h">
+      <Reveal className="trend">
+        <span className="trend-snow" aria-hidden="true">
+          {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
+        </span>
+        <div className="trend-txt">
+          <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
+          <h2 id="trend-h">Secret Santa is <span className="serif">Trending</span> 🎅</h2>
+          <p>Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends.</p>
+          <div className="trend-ctas">
+            <Link className="btn btn-sun btn-arrow" href="/game/?id=secret-santa">Play Now <span className="btn-ic"><Arrow /></span></Link>
+            <Link className="trend-link" href="/santa/">Play online with friends</Link>
+          </div>
+        </div>
+        <Link href="/game/?id=secret-santa" className="trend-art" aria-label="Open Secret Santa">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cover} alt="" loading="lazy" />
+        </Link>
+      </Reveal>
+    </section>
+  );
+}
