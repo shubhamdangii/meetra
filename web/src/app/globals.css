@@ -677,8 +677,8 @@ html,body{overflow-x:clip}
 /* headings rise in, highlight sweeps on, as they scroll into view */
 .fx-ready .h2:not([data-fx]),.fx-ready .group-head:not([data-fx]),.fx-ready .faq-big h2:not([data-fx]),.fx-ready .cta-band h2:not([data-fx]){opacity:0;transform:translateY(26px) scale(.98)}
 .fx-ready .h2,.fx-ready .group-head,.fx-ready .faq-big h2,.fx-ready .cta-band h2{transition:opacity .6s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}
-.fx-ready .eyebrow:not([data-fx]){opacity:0;letter-spacing:.4em}
-.fx-ready .eyebrow{transition:opacity .6s,letter-spacing .8s cubic-bezier(.2,.8,.2,1)}
+.fx-ready .eyebrow:not([data-fx]){opacity:0;transform:translateY(8px)}
+.fx-ready .eyebrow{transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
 .fx-ready .h2 .hl{background-size:0% 100%;transition:background-size .9s .25s cubic-bezier(.2,.8,.2,1)}
 .fx-ready .h2[data-fx] .hl{background-size:100% 100%}
 .fx-ready .h2 .serif{display:inline-block;transition:transform .8s .2s cubic-bezier(.3,1.6,.5,1)}
@@ -3108,7 +3108,7 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 
 /* buttons + pills: chunky, pill shaped, playful press */
 .btn{font-weight:800;letter-spacing:-.01em;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,background-color .2s}
-.btn:hover{transform:translateY(-2px) rotate(-1deg)}
+.btn:hover{transform:translateY(-2px)}
 .btn:active{transform:scale(.97)}
 .btn-sun{background:var(--neon);color:var(--olive);box-shadow:inset 0 -3px 0 rgba(48,68,4,.18)}
 .btn-sun:hover{background:#E9F512;box-shadow:inset 0 -3px 0 rgba(48,68,4,.18),0 12px 28px rgba(48,68,4,.18)}
@@ -3313,4 +3313,37 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
   .pol figcaption{max-width:none;font-size:16px}
   .deck-tabs{flex-wrap:nowrap;gap:6px}
   .deck-tabs .pill{padding:0 13px;font-size:14px}
+}
+
+/* ---- Landing polish (5 Dec): steady buttons, calm motion, layered hero ---- */
+/* 1. heading variants share one grid cell: the cell is as tall as the longest, so nothing below moves */
+.swap-stack{display:grid}
+.swap-stack>*{grid-area:1/1;align-self:start}
+.swap-ghost{visibility:hidden;pointer-events:none;user-select:none}
+.swap-hero .hero-sub{margin:24px 0 28px}
+.swap-hero .hero-ctas{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;min-height:58px}
+.swap-hero .hero-ctas .btn{flex:none}
+.swap-chips{align-items:flex-start}
+.swap-from,.swap-to{vertical-align:baseline}
+/* 2. motion: transform + opacity only, one easing everywhere */
+.btn,.pill,.swap-chip,.card,.deck-arrow,.mood-row,.mood-go,.trend-art{transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+.swap-chip,.deck-arrow{transition:transform .3s cubic-bezier(.2,.8,.2,1),background-color .3s,box-shadow .3s}
+.swap-from>s,.swap-to>span,.pol,.deck-card{will-change:transform,opacity;backface-visibility:hidden}
+.mood-pic{transition:width .45s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){
+  .swap-hero *,.swap-hero *::before,.deck-sec *,.trend-sec *,.trend-sec *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+/* 3. hero background: olive base with soft neon and pink light, a faint dot grain, deeper at the bottom */
+.swap-hero{background:
+  radial-gradient(60% 55% at 88% 8%,rgba(243,255,37,.16) 0%,rgba(243,255,37,0) 70%),
+  radial-gradient(55% 50% at 4% 92%,rgba(242,53,134,.16) 0%,rgba(242,53,134,0) 70%),
+  radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.4px) 0 0/22px 22px,
+  linear-gradient(180deg,#3A520A 0%,#304404 45%,#263703 100%)}
+.site-header.on-hero{background:#3A520A}
+@media (max-width:560px){
+  .swap-hero{background:
+    radial-gradient(90% 40% at 100% 0%,rgba(243,255,37,.14) 0%,rgba(243,255,37,0) 70%),
+    radial-gradient(90% 35% at 0% 100%,rgba(242,53,134,.14) 0%,rgba(242,53,134,0) 70%),
+    radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px) 0 0/20px 20px,
+    linear-gradient(180deg,#3A520A 0%,#304404 50%,#263703 100%)}
 }

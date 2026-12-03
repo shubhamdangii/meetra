@@ -437,20 +437,27 @@ export function SwapHero() {
         <div className="swap-text">
           <HeroCount />
           <p className="swap-this">This week,</p>
+          {/* Every variant is stacked in one grid cell (only the live one is visible), so the heading is always
+              as tall as its longest variant and the buttons below never move when the words change. */}
+          <div className="swap-stack">
+            {(picks.length ? picks : [null]).map((e, k) => (
+              <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{e ? SWAP_FROM[e.cat] : "netflix again"}</s></span>{" "}for{" "}<span className="swap-to"><span>{e ? short(e.title) : "a table of new friends"}.</span></span></p>
+            ))}
           <h1 className="swap-h1">
             swap{" "}
             <span className="swap-from">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.s key={from} initial={{ y: "105%", filter: "blur(4px)" }} animate={{ y: "0%", filter: "blur(0px)" }} exit={{ y: "-105%", filter: "blur(4px)" }} transition={{ duration: 0.45, ease }}>{from}</motion.s>
+                <motion.s key={from} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease }}>{from}</motion.s>
               </AnimatePresence>
             </span>{" "}
             for{" "}
             <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={to} initial={{ y: "105%", filter: "blur(4px)" }} animate={{ y: "0%", filter: "blur(0px)" }} exit={{ y: "-105%", filter: "blur(4px)" }} transition={{ duration: 0.45, ease, delay: 0.08 }}>{to}.</motion.span>
+                <motion.span key={to} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease, delay: 0.06 }}>{to}.</motion.span>
               </AnimatePresence>
             </Link>
           </h1>
+          </div>
           <p className="hero-sub">Small, hosted meetups for people who&apos;d love new friends but hate awkward small talk. Every table has a host who breaks the ice for you.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Find my swap <span className="btn-ic"><Arrow /></span></Link>
@@ -482,7 +489,7 @@ export function SwapHero() {
           </motion.svg>
           {photos.map((p, k) => (
             <motion.figure key={p.src} className={`pol pol-${k}`} initial={{ opacity: 0, y: 60, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: POL_ROT[k] }}
-              transition={{ delay: 0.25 + k * 0.12, type: "spring", stiffness: 110, damping: 15 }} whileHover={{ rotate: 0, scale: 1.05, zIndex: 9 }}>
+              transition={{ delay: 0.2 + k * 0.1, duration: 0.8, ease }} whileHover={{ rotate: 0, scale: 1.05, zIndex: 9 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k < 2 ? "eager" : "lazy"} />
               <figcaption>{p.caption?.toLowerCase()}</figcaption>
@@ -554,7 +561,7 @@ export function Deck() {
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={{ opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 150, damping: 20 }}
+                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 20, mass: 0.9 }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragElastic={0.5}
                     onDragStart={() => { dragged.current = true; }}
                     onDragEnd={(_, info) => { if (info.offset.x < -60) go(1); else if (info.offset.x > 60) go(-1); setTimeout(() => { dragged.current = false; }, 60); }}>
