@@ -9,6 +9,7 @@
     "start": "npx serve@14.2.4 out -l 3000",
     "typecheck": "tsc --noEmit",
     "test:db": "node tests/db/roles.test.mjs",
+    "test:santa": "node tests/db/santa.test.mjs",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test -c playwright.smoke.config.ts",
     "qa": "node tests/qa/run-qa.mjs",

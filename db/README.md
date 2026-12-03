@@ -103,3 +103,10 @@ It has not yet been run on a real Supabase project.
 
 ## Door check-in
 The door pass QR holds `MEETRA-PASS:<request id>:<plan ref>`. Admin → Door check-in scans it (or the 5-digit pass number) and calls `admin_check_in`, which turns an approved request into `attended` (`checked_in_at`, `checked_in_by`). Scanning twice says "already in"; a pass for another plan or an unconfirmed request is refused.
+
+## Secret Santa online (3 Dec 2026)
+- A logged-in host creates a game (`santa_create`), friends join with a 6-letter code (`santa_join`), the host draws (`santa_draw`: one random loop, nobody gets themselves).
+- **Who sees which pair is decided by the database clock:** the host sees every pair; a player sees only the person they gift; after `reveal_at` every player sees every pair.
+- After the reveal, players post gift-opening photos and videos into the private bucket `santa-media` (folder `<game id>/<login id>/`, 25 MB a file) and vote once per category (`santa_vote`: funniest, surprise, creative; never their own post).
+- The host can move the reveal time before the reveal (`santa_set_reveal`) and delete the whole game (`santa_delete`).
+- Tests: `npm run test:santa` (48 checks, run inside a transaction that is rolled back). Undo: `docs/ROLLBACK-20261203010000-santa-fixes.sql`, then `docs/ROLLBACK-20261203000000-secret-santa.sql`. Fixes in migration 20261203010000: join/leave lock the game, no draw within 10 minutes of the reveal, posts must use the poster's own folder, `santa_status` tells the page if the Santas are revealed.

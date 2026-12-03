@@ -32,6 +32,12 @@ export default function GamePage() {
   return (
     <div className="wrap game-wrap">
       <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
+      {id === "secret-santa" && (
+        <Link className="ss-online" href="/santa/">
+          <b>Play online with friends</b>
+          <span>Everyone on their own phone, a reveal countdown, gift-opening photos and votes.</span>
+        </Link>
+      )}
       {deck ? <DeckGame d={deck} /> : <PartyGame p={party!} />}
     </div>
   );
