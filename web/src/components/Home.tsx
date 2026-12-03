@@ -489,33 +489,42 @@ export function SwapHero() {
             </motion.figure>
           ))}
           <motion.span className="swap-sticker" initial={{ opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={{ delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
+          {/* stickers + doodles */}
+          <motion.span className="hero-badge" aria-hidden="true" initial={{ opacity: 0, scale: 0.5, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ delay: 1.1, type: "spring", stiffness: 220, damping: 12 }}>
+            <svg viewBox="0 0 120 120"><defs><path id="hb-c" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0" /></defs><text><textPath href="#hb-c">COME SOLO · MAKE FRIENDS · </textPath></text></svg>
+            <b>★</b>
+          </motion.span>
+          <svg className="doodle-d d-squiggle" viewBox="0 0 120 40" aria-hidden="true"><path d="M4 26C18 6 30 34 44 18S70 4 84 20 108 30 116 12" /></svg>
+          <svg className="doodle-d d-star" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 11.4L36 16l-9 7.6L29.8 36 20 29.4 10.2 36 13 23.6 4 16l11.4-1.6z" /></svg>
+          <svg className="doodle-d d-spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2v36M2 20h36M7 7l26 26M33 7 7 33" /></svg>
         </div>
       </div>
     </section>
   );
 }
 
-/* ---------- "Deal me in.": this week's plans as a fanned hand of cards ---------- */
-// slot by distance from the front card: 0 front, 1 right, 2 left, 3 far left. The face-down card sits far right.
-const SLOTS = [
-  { x: "0%", rotate: 0, y: -22, scale: 1.1, z: 5 },
-  { x: "75%", rotate: 7, y: 8, scale: 1, z: 3 },
-  { x: "-75%", rotate: -7, y: 8, scale: 1, z: 3 },
-  { x: "-150%", rotate: -15, y: 30, scale: 1, z: 1 },
-];
+/* ---------- "Deal me in.": this week's plans as a swipeable 3D coverflow ---------- */
+// place by signed distance from the centre card: side cards slide out, turn away and shrink
+const flow = (off: number) => {
+  const a = Math.abs(off);
+  return { x: `${off * 62}%`, rotateY: Math.max(-58, Math.min(58, -off * 40)), scale: 1 - Math.min(a, 3) * 0.13, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
+};
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
   const [front, setFront] = useState(0);
   const dragged = useRef(false);   // a drag on the front card must not also open the plan
+  const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
-  const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 4), [list, when, sat, sun]);
+  const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
   const total = list.filter((e) => isReal(e) && e.day < 30).length;
   useEffect(() => { setFront(0); }, [when]);
   const n = hand.length;
   const go = (d: number) => { if (n > 1) { setFront((f) => (f + d + n) % n); buzz(); } };
   const cur = n ? hand[front % n] : null;
+  useEffect(() => { prevFront.current = n ? front % n : null; }, [front, n]);
+  const offOf = (k: number, f: number) => { let o = k - f; if (o > n / 2) o -= n; if (o <= -n / 2) o += n; return o; };
   return (
     <section className="deck-sec" id="deck">
       <div className="wrap">
@@ -535,13 +544,17 @@ export function Deck() {
           <>
             <div className="deck-fan">
               {hand.map((e, k) => {
-                const rel = (k - (front % n) + n) % n;
-                const s = SLOTS[rel] ?? SLOTS[3];
+                let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
+                const rel = off === 0 ? 0 : 1;
+                const s = flow(off);
+                const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
+                const hide = n >= 4 && n % 2 === 0 && off === n / 2;   // the one card left over with an even count stays out of sight
+                const far = Math.abs(off) >= 2;
                 const img = coverOf(e);
                 return (
-                  <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }}
-                    initial={{ opacity: 0, y: 120, rotate: 0, x: "0%" }} animate={{ opacity: 1, x: s.x, y: s.y, rotate: s.rotate, scale: s.scale }}
-                    transition={{ type: "spring", stiffness: 140, damping: 18 }}
+                  <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
+                    initial={{ opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
+                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 150, damping: 20 }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragElastic={0.5}
                     onDragStart={() => { dragged.current = true; }}
                     onDragEnd={(_, info) => { if (info.offset.x < -60) go(1); else if (info.offset.x > 60) go(-1); setTimeout(() => { dragged.current = false; }, 60); }}>
@@ -556,14 +569,12 @@ export function Deck() {
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} onClick={(ev) => { if (dragged.current) ev.preventDefault(); }} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
-                      : <button className="deck-hit" type="button" aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
+                      : <button className="deck-hit" type="button" tabIndex={far || hide ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
                   </motion.div>
                 );
               })}
-              <motion.div className="deck-card deck-rest" style={{ zIndex: 1 }} initial={{ opacity: 0, y: 120, x: "0%" }} animate={{ opacity: 1, x: "150%", y: 30, rotate: 15 }} transition={{ type: "spring", stiffness: 140, damping: 18, delay: 0.1 }}>
-                <Link href="/events/" className="deck-rest-in"><b>{atLeast(total, 30)}</b><span>more plans<br />this month</span></Link>
-              </motion.div>
             </div>
+            {n > 1 && <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button" tabIndex={-1} aria-hidden="true" aria-current={k === front % n || undefined} className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>}
             {cur && (
               <AnimatePresence mode="wait">
                 <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
@@ -577,7 +588,7 @@ export function Deck() {
               {cur && <Link className="btn btn-pink" href={eventUrl(cur)}>Request a seat</Link>}
               <button type="button" className="deck-arrow" aria-label="Next plan" disabled={n < 2} onClick={() => go(1)}><Arrow /></button>
             </div>
-            <div className="more-row"><Link className="btn btn-white" href="/events/">See every plan, day by day</Link></div>
+            <div className="more-row"><Link className="btn btn-white" href="/events/">See all {atLeast(total, 30)} plans this month</Link></div>
           </>
         )}
       </div>

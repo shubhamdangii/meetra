@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, DM_Sans, Fraunces, Unbounded } from "next/font/google";
+import { Caveat, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -9,11 +9,8 @@ import { CONFIG } from "@/lib/config";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
-// Unbounded (headings), DM Sans (text), Fraunces italic (accent words), Caveat (photo captions).
-// All free Google Fonts under the SIL Open Font License.
-const display = Unbounded({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const body = DM_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
-const serif = Fraunces({ subsets: ["latin"], style: ["italic"], axes: ["opsz"], variable: "--font-serif", display: "swap" });
+// Plus Jakarta Sans for everything, Caveat for sticker captions. Both free Google Fonts (SIL Open Font License).
+const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap" });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -28,7 +25,7 @@ export const metadata: Metadata = {
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { themeColor: "#F6F3EC", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
+export const viewport: Viewport = { themeColor: "#304404", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
 
 // Content Security Policy: the browser refuses anything not listed here (blocks injected
 // scripts, unknown trackers, framing tricks). GitHub Pages can't send security headers,
@@ -51,7 +48,7 @@ const CSP = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${serif.variable} ${hand.variable}`}>
+    <html lang="en" className={`${display.variable} ${hand.variable}`}>
       <head>
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
