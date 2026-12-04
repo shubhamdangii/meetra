@@ -6,7 +6,6 @@ import { Footer, Header } from "@/components/Chrome";
 import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { CONFIG } from "@/lib/config";
-import "./globals.css";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Plus Jakarta Sans for everything, Caveat for sticker captions. Both free Google Fonts (SIL Open Font License).
@@ -50,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${hand.variable}`}>
       <head>
+        <link rel="stylesheet" href={`${BASE}/styles.css`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
