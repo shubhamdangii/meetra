@@ -9,10 +9,12 @@ type Manifest = { events: Record<string, string[]> };
 const M = manifest as unknown as Manifest;
 /** Every folder in public/images/events is an event type, named exactly like the folder. */
 export const EVENT_TYPES: string[] = Object.keys(M.events);
-/** Site path of a photo in an event-type folder (stored in the database as this path). */
+/** Site path of an image in an event-type folder (stored in the database as this path). */
 export const typeImagePath = (type: string, file: string) => `/images/events/${encodeURIComponent(type)}/${encodeURIComponent(file)}`;
-/** Photos in public/images/events/<type>/ (cover.* first), as usable URLs. */
+/** Images in public/images/events/<type>/ (cover.* first), as usable URLs. */
 export const typeImages = (type: string | null | undefined): string[] => (type && M.events[type] ? M.events[type].map((f) => BASE + typeImagePath(type, f)) : []);
+/** Real photos only; generated cover art is excluded from sections labeled as meetup photos. */
+export const typePhotos = (type: string | null | undefined): string[] => typeImages(type).filter((src) => !src.endsWith("/cover.webp"));
 /** A stored image: "/images/…" paths get the site prefix, uploaded https:// links stay as they are. */
 export const imgSrc = (u: string | null | undefined): string | null => (!u ? null : u.startsWith("/") ? BASE + u : u);
 /** The example plans' photo folders. */
@@ -32,7 +34,7 @@ export const ideaFromRef = (ref: string): { type: string; city: string } | null 
   for (const t of EVENT_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
   return null;
 };
-/** Photos for an example plan (by its key), from its event-type folder. */
+/** Cover art and photos for an example plan (by its key), from its event-type folder. */
 export const eventImages = (key: string): string[] => typeImages(TEMPLATE_TYPE[key]);
 
 export type MeetEvent = {
@@ -100,7 +102,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
           hosts: ["tba"], price: ov.price ?? t.price, priceType: t.priceType,
           seats, left: Math.max(0, seats - taken), emoji: ov.emoji || t.emoji,
           pal: ov.pal ?? t.pal, pattern: t.pattern, blurb: ov.blurb || t.blurb,
-          steps: t.steps, tags: t.tags || [], image: ov.image || t.image || eventImages(t.key)[0] || null, eventType: TEMPLATE_TYPE[t.key] ?? null,
+          steps: t.steps, tags: t.tags || [], image: eventImages(t.key)[0] || ov.image || t.image || null, eventType: TEMPLATE_TYPE[t.key] ?? null,
           audience: (t.tags || []).includes("Girls only") ? "women" : "mixed",
         });
       });
@@ -117,7 +119,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps?.length ? c.steps : ["Your host starts with an easy game", "Settle in with the group", "Swap numbers only if you want to"],
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), image: imgSrc(c.image_url) ?? typeImages(c.event_type)[0] ?? null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), image: typeImages(c.event_type)[0] ?? imgSrc(c.image_url) ?? null, eventType: c.event_type ?? null,
       hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
@@ -195,8 +197,8 @@ export function downloadCalendar(e: MeetEvent) {
 
 /** Home "real moments" strip: event photos (captioned) interleaved with the miscellaneous folder. */
 export function momentPhotos(limit = 24): { src: string; caption?: string }[] {
-  const ev = EVENT_TYPES.flatMap((t) => typeImages(t).slice(0, 2).map((src) => ({ src, caption: t })));
-  const misc = EVENT_TYPES.flatMap((t) => typeImages(t).slice(2)).map((src) => ({ src }));
+  const ev = EVENT_TYPES.flatMap((t) => typePhotos(t).slice(0, 2).map((src) => ({ src, caption: t })));
+  const misc = EVENT_TYPES.flatMap((t) => typePhotos(t).slice(2)).map((src) => ({ src }));
   const out: { src: string; caption?: string }[] = [];
   for (let i = 0; out.length < limit && (i < ev.length || i < misc.length); i++) {
     if (ev[i]) out.push(ev[i]);

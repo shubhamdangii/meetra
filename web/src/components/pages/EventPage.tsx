@@ -8,7 +8,7 @@ import { useAuth } from "../AuthProvider";
 import { EventCard, HostAv, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, addressDropAt, bookingState, catOf, eventUrl, fmtDay, typeImages, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingState, catOf, eventUrl, fmtDay, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { PhotoStrip } from "../Photos";
@@ -107,7 +107,7 @@ export default function EventPage() {
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
-  const gallery = e.eventType ? [...(uploads[e.eventType] ?? []), ...typeImages(e.eventType)] : [];
+  const gallery = e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   // real events close for requests at their booking deadline; sample plans once their day has passed

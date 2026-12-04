@@ -62,7 +62,7 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   for (const [city, ov] of Object.entries<any>(t.cities ?? {})) {
     if (cityFilter && city !== cityFilter) continue;
     if (!CONFIG.cities[city]?.live) continue;
-    const img = ov.image || t.image || eventImages(t.key)[0] || null;
+    const img = eventImages(t.key)[0] || ov.image || t.image || null;
     img0 ??= img;
     const f = blankEvent(city);
     Object.assign(f, {
@@ -113,7 +113,7 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
 }
 function eventCard(e: LibEvent): Card {
   return { id: `e:${e.id}`, kind: "event", title: e.title, city: e.city_slug, area: e.area, emoji: e.emoji, ev: e,
-    image: imgSrc(e.image_url) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
+    image: typeImages(e.event_type)[0] ?? imgSrc(e.image_url) ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
     active: e.is_active !== false, form: eventToForm(e as LibEvent & Record<string, unknown>),
     cat: e.category, aud: e.audience ?? "mixed", part: (e.day_part as "day" | "night" | null) || (new Date(e.starts_at).getHours() < 17 ? "day" : "night") };
 }

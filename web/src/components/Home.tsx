@@ -356,7 +356,7 @@ export function Steps({ items }: { items: string[][] }) {
    Everything below reads the same live data as the rest of the site (no sample plans).
    ========================================================= */
 
-/** A real photo for a plan: its own image, else a photo from its event-type folder. */
+/** Event cover art: its selected image, else the illustrated cover for its event type. */
 const coverOf = (e: MeetEvent) => e.image || typeImages(e.eventType)[0] || null;
 const short = (t: string) => t.split(" · ")[0];
 
@@ -865,7 +865,7 @@ export function BeenThere() {
 // Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
 const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
 export function TrendingSanta() {
-  const cover = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/secret-santa.svg`;
+  const cover = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/secret-santa.webp`;
   return (
     <section className="wrap trend-sec" aria-labelledby="trend-h">
       <Reveal className="trend">

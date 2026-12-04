@@ -1,150 +1,273 @@
 {
  "events": {
   "2AM Deep Talks": [
+   "cover.webp",
    "IMG_1884.jpg",
    "IMG_1885.jpg"
   ],
-  "Acoustic Jam": [],
-  "Back-to-Back Draw": [],
+  "Acoustic Jam": [
+   "cover.webp"
+  ],
+  "Back-to-Back Draw": [
+   "cover.webp"
+  ],
   "Bluff & Deal": [
+   "cover.webp",
    "IMG_1890.jpg",
    "IMG_1900.jpg"
   ],
   "Boards & Chai": [
+   "cover.webp",
    "IMG_1898.jpg",
    "IMG_1901.jpg",
    "IMG_1902.jpg"
   ],
-  "Bollywood Charades": [],
-  "Bonfire Jam": [],
-  "Book Swap": [],
+  "Bollywood Charades": [
+   "cover.webp"
+  ],
+  "Bonfire Jam": [
+   "cover.webp"
+  ],
+  "Book Swap": [
+   "cover.webp"
+  ],
   "Books & Bites": [
+   "cover.webp",
    "IMG_1914.jpg"
   ],
-  "Bowling Bash": [],
-  "Cake Painting": [],
-  "Candle Making": [],
-  "Chai & Poetry": [],
+  "Bowling Bash": [
+   "cover.webp"
+  ],
+  "Cake Painting": [
+   "cover.webp"
+  ],
+  "Candle Making": [
+   "cover.webp"
+  ],
+  "Chai & Poetry": [
+   "cover.webp"
+  ],
   "Chugli Club": [
+   "cover.webp",
    "IMG_1886.jpg"
   ],
-  "City Scavenger Hunt": [],
-  "Coffee Rave": [],
-  "Cooking Club": [],
-  "Craft & Chill": [],
-  "Cycling Club": [],
-  "Escape Room": [],
-  "Fake Shaadi": [],
-  "Find Your Pair": [],
-  "Go-Karting Night": [],
-  "GTA-Goat": [],
-  "Heritage Walk": [],
+  "City Scavenger Hunt": [
+   "cover.webp"
+  ],
+  "Coffee Rave": [
+   "cover.webp"
+  ],
+  "Cooking Club": [
+   "cover.webp"
+  ],
+  "Craft & Chill": [
+   "cover.webp"
+  ],
+  "Cycling Club": [
+   "cover.webp"
+  ],
+  "Escape Room": [
+   "cover.webp"
+  ],
+  "Fake Shaadi": [
+   "cover.webp"
+  ],
+  "Find Your Pair": [
+   "cover.webp"
+  ],
+  "Go-Karting Night": [
+   "cover.webp"
+  ],
+  "GTA-Goat": [
+   "cover.webp"
+  ],
+  "Heritage Walk": [
+   "cover.webp"
+  ],
   "Home Cinema": [
+   "cover.webp",
    "IMG_1887.jpg",
    "IMG_1889.jpg"
   ],
   "Hoop & Chill": [
+   "cover.webp",
    "IMG_1919.jpg",
    "IMG_1920.jpg",
    "IMG_1921.jpg"
   ],
-  "Hot Seat": [],
-  "Hot Takes Night": [],
-  "Human Bingo": [],
-  "Improv Comedy": [],
-  "Introverts' Dinner": [],
-  "Jenga Questions": [],
+  "Hot Seat": [
+   "cover.webp"
+  ],
+  "Hot Takes Night": [
+   "cover.webp"
+  ],
+  "Human Bingo": [
+   "cover.webp"
+  ],
+  "Improv Comedy": [
+   "cover.webp"
+  ],
+  "Introverts' Dinner": [
+   "cover.webp"
+  ],
+  "Jenga Questions": [
+   "cover.webp"
+  ],
   "Karaoke Chaos": [
+   "cover.webp",
    "IMG_1888.jpg"
   ],
-  "Laser Tag": [],
+  "Laser Tag": [
+   "cover.webp"
+  ],
   "Life & Lunch": [
+   "cover.webp",
    "IMG_1875.jpg",
    "IMG_1876.jpg",
    "IMG_1894.jpg",
    "IMG_1895.jpg"
   ],
-  "Listening Party": [],
+  "Listening Party": [
+   "cover.webp"
+  ],
   "Mafia Night": [
+   "cover.webp",
    "IMG_1883.jpg"
   ],
-  "Most Likely To": [],
-  "Movie Pitch": [],
-  "Murder Mystery": [],
-  "Mystery Dinner": [],
+  "Most Likely To": [
+   "cover.webp"
+  ],
+  "Movie Pitch": [
+   "cover.webp"
+  ],
+  "Murder Mystery": [
+   "cover.webp"
+  ],
+  "Mystery Dinner": [
+   "cover.webp"
+  ],
   "Open Mic": [
+   "cover.webp",
    "IMG_1909.jpg"
   ],
-  "Origami & Coffee": [],
+  "Origami & Coffee": [
+   "cover.webp"
+  ],
   "Photo Walk": [
+   "cover.webp",
    "IMG_1893.jpg"
   ],
   "Pickleball & Dinner": [
+   "cover.webp",
    "IMG_1878.jpg",
    "IMG_1879.jpg",
    "IMG_1880.jpg",
    "IMG_1881.jpg",
    "IMG_1882.jpg"
   ],
-  "Potluck Picnic": [],
-  "Pottery & Chai": [],
-  "PowerPoint Night": [],
+  "Potluck Picnic": [
+   "cover.webp"
+  ],
+  "Pottery & Chai": [
+   "cover.webp"
+  ],
+  "PowerPoint Night": [
+   "cover.webp"
+  ],
   "Quiz Night": [
+   "cover.webp",
    "IMG_1908.jpg"
   ],
-  "Rage Room": [],
-  "Rock Climbing": [],
+  "Rage Room": [
+   "cover.webp"
+  ],
+  "Rock Climbing": [
+   "cover.webp"
+  ],
   "Run & Coffee": [
+   "cover.webp",
    "IMG_1872.jpg",
    "IMG_1873.jpg"
   ],
-  "Salsa Social": [],
-  "Silent Reading": [],
-  "Sip & Paint": [],
+  "Salsa Social": [
+   "cover.webp"
+  ],
+  "Silent Reading": [
+   "cover.webp"
+  ],
+  "Sip & Paint": [
+   "cover.webp"
+  ],
   "Sketch Walk": [
+   "cover.webp",
    "IMG_1916.jpg"
   ],
   "Smash & Chai": [
+   "cover.webp",
    "IMG_1905.jpg",
    "IMG_1906.jpg",
    "IMG_1907.jpg"
   ],
-  "Spyfall": [],
+  "Spyfall": [
+   "cover.webp"
+  ],
   "Stargazing Trip": [
+   "cover.webp",
    "IMG_1897.jpg"
   ],
   "Street Food Walk": [
+   "cover.webp",
    "IMG_1910.jpg",
    "IMG_1911.jpg",
    "IMG_1912.jpg",
    "IMG_1913.jpg"
   ],
-  "Sunday Breakfast Club": [],
-  "Sunrise Trek": [],
+  "Sunday Breakfast Club": [
+   "cover.webp"
+  ],
+  "Sunrise Trek": [
+   "cover.webp"
+  ],
   "Supper Club": [
+   "cover.webp",
    "IMG_1874.jpg",
    "IMG_1877.jpg"
   ],
   "Techies Unwind": [
+   "cover.webp",
    "IMG_1903.jpg",
    "IMG_1904.jpg"
   ],
-  "Tote Painting": [],
+  "Tote Painting": [
+   "cover.webp"
+  ],
   "Turf Showdown": [
+   "cover.webp",
    "IMG_1917.jpg",
    "IMG_1918.jpg"
   ],
-  "Two Truths, Lie": [],
-  "Undercover": [],
+  "Two Truths, Lie": [
+   "cover.webp"
+  ],
+  "Undercover": [
+   "cover.webp"
+  ],
   "UNO Chaos": [
+   "cover.webp",
    "IMG_1865.jpg",
    "IMG_1891.jpg",
    "IMG_1892.jpg",
    "IMG_1899.jpg"
   ],
-  "Volunteer Drive": [],
-  "Wavelength": [],
-  "Whose Story": []
+  "Volunteer Drive": [
+   "cover.webp"
+  ],
+  "Wavelength": [
+   "cover.webp"
+  ],
+  "Whose Story": [
+   "cover.webp"
+  ]
  },
  "hero": [],
  "gallery": []
