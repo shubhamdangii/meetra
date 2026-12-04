@@ -1,257 +1,210 @@
 "use client";
-import { AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { deviceId, useAuth } from "../AuthProvider";
-import { Poster } from "../ui";
-import { burst, buzz } from "../fx";
-import { type MeetEvent, EVENT_TYPES, eventUrl, hostLine, hostNames, ideaRef, priceLabel, priceShort, relDay, bookingState, typeImages } from "@/lib/events";
+import { useAuth } from "../AuthProvider";
+import { bookingState, cityName, EVENT_TYPES, eventUrl, ideaRef, priceLabel, priceShort, relDay, TEMPLATE_TYPE, typeImages } from "@/lib/events";
+import { TEMPLATES } from "@/lib/data";
 import { store } from "@/lib/store";
-import { refreshPlanCount, usePlanCount } from "@/lib/eventMedia";
-import { getSupabase } from "@/lib/supabase";
+import styles from "./SwipePage.module.css";
 
-type Reaction = "interested" | "skip";
-/** A deck card: a real dated plan, or an event type with no date yet (an "idea"). */
-type Item = { id: string; e?: MeetEvent; idea?: { type: string; img: string | null } };
-const KEY = "mt-swipes";
-
-function useRankedCounts(refs: string[]) {
-  const [rows, setRows] = useState<{ ref: string; likes: number }[]>([]);
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const client = getSupabase();
-      if (!client || document.visibilityState !== "visible") return;
-      const result: { plan_ref: string; interested: number }[] = [];
-      for (let i = 0; i < refs.length; i += 300) {
-        const { data, error } = await client.rpc("plan_counts", { p_refs: refs.slice(i, i + 300) });
-        if (error) return;
-        result.push(...(data ?? []));
-      }
-      if (active) setRows(result.map(row => ({ ref: row.plan_ref, likes: row.interested })));
-    };
-    void load();
-    const timer = setInterval(load, 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [refs]);
-  return rows;
+type Direction = "right" | "left";
+type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; time: string; tags: string[]; href?: string; type: string };
+type Choice = { direction: Direction; source: "gesture" | "button" };
+type Count = { plan_ref: string; positive_votes: number };
+const memoryIds = new Map<string, string>();
+function sessionId(scope: string) {
+  const key = `minglos-discover-device-${scope}`;
+  let id = store.get<string>(key, "") || memoryIds.get(key);
+  const guestKey = "minglos-discover-device-visitor";
+  const guest = store.get<string>(guestKey, "");
+  if (!id && scope !== "visitor" && guest && !store.get<string>(`minglos-device-owner-${guest}`, "")) id = guest;
+  if (scope === "visitor" && id && store.get<string>(`minglos-device-owner-${id}`, "")) id = undefined;
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) id = crypto.randomUUID();
+  if (scope !== "visitor") store.set(`minglos-device-owner-${id}`, scope);
+  memoryIds.set(key, id); store.set(key, id); return id;
 }
 
-function SwipeCard({ e, idea, planRef, top, depth, onDecide, onOpen, today }: {
-  e?: MeetEvent; idea?: Item["idea"]; planRef: string; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
-}) {
-  const counts = usePlanCount(planRef, true, top ? 3000 : 0);
+function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolean; votes: number; onSwipe: (d: Direction) => void; create: () => void }) {
+  const [flipped, setFlipped] = useState(false);
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-220, 220], [-14, 14]);
-  const yes = useTransform(x, [20, 110], [0, 1]);
-  const no = useTransform(x, [-110, -20], [1, 0]);
-  const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x > 110 || info.velocity.x > 600) onDecide("interested");
-    else if (info.offset.x < -110 || info.velocity.x < -600) onDecide("skip");
-    else if (info.offset.y < -130) onOpen();
-  };
-  return (
-    <motion.article className="scard" style={{ x, rotate, zIndex: 10 - depth, cursor: top ? "grab" : "default" }}
-      drag={top ? true : false} dragSnapToOrigin dragElastic={0.6} onDragEnd={onDragEnd} whileDrag={{ cursor: "grabbing", scale: 1.02 }}
-      onTap={() => top && Math.abs(x.get()) < 4 && onOpen()}
-      initial={{ scale: 0.9, y: 30, opacity: 0 }}
-      animate={{ scale: 1 - depth * 0.05, y: depth * 14, opacity: depth > 2 ? 0 : 1 - depth * 0.15 }}
-      variants={{ gone: (custom: Reaction) => ({ x: custom === "interested" ? 600 : -600, rotate: custom === "interested" ? 28 : -28, opacity: 0, transition: { duration: 0.35 } }) }}
-      exit="gone"
-      transition={{ type: "spring", stiffness: 260, damping: 24 }}>
-      <motion.span className="stamp-lbl yes" style={{ opacity: yes }}>INTERESTED</motion.span>
-      <motion.span className="stamp-lbl no" style={{ opacity: no }}>SKIP</motion.span>
-      {e ? <>
-        <Poster e={e} title />
-        <div className="sbody">
-          <span className="when">{relDay(e.date, today)} · {e.time} · {e.area}</span>
-          <h2>{e.title}</h2>
-          <p>{e.blurb}</p>
-          <div className="row"><span><b>{priceShort(e)}</b> {priceLabel(e)}</span><span className="muted">{hostLine(e)}</span></div>
-          {counts && counts.skipped !== null && <div className="s-counts" aria-label={`${counts.interested} likes, ${counts.skipped} dislikes`}><span>♥ {counts.interested} likes</span><span>× {counts.skipped} dislikes</span></div>}
+  const rotate = useTransform(x, [-180, 180], [-9, 9]);
+  const yes = useTransform(x, [25, 100], [0, 1]);
+  const no = useTransform(x, [-100, -25], [1, 0]);
+  const controls = useDragControls();
+  const reduced = useReducedMotion();
+  const flip = () => { x.set(0); setFlipped(v => !v); };
+  function dragEnd(_: unknown, info: PanInfo) {
+    if (busy) return;
+    if (Math.abs(info.offset.x) >= 85 || (Math.abs(info.velocity.x) > 650 && Math.abs(info.offset.x) > 20)) onSwipe(info.offset.x > 0 ? "right" : "left");
+  }
+  return <motion.article className={styles.card} style={{ x, rotate }} drag={busy ? false : "x"} dragControls={controls} dragListener={false}
+    dragConstraints={{ left: 0, right: 0 }} dragElastic={0.8} dragSnapToOrigin onDragEnd={dragEnd}
+    onDragStartCapture={e => e.preventDefault()} onPointerDown={e => {
+      if (!busy && !(e.target as HTMLElement).closest("button,a,[data-scroll]")) controls.start(e);
+    }} aria-label={`${plan.title} plan card`}>
+    <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .4 }}>
+      <div className={styles.face} aria-hidden={flipped} inert={flipped}>
+        <div className={styles.photo}>{plan.image ? <img src={plan.image} alt={plan.title} draggable={false} /> : <span>✦</span>}<span className={styles.photoLabel}>{plan.href ? "Upcoming plan" : "Make it happen"}</span></div>
+        <div className={styles.body}><p className={styles.meta}>{plan.place} · {plan.time}</p><h2>{plan.title}</h2><p className={styles.summary}>{plan.description}</p>
+          <div className={styles.cardFoot}><span>♥ {votes} swipe{votes === 1 ? "" : "s"}</span><span>{plan.price}</span></div>
+          <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↗</span></button><Link href="/host/?new=1" onClick={create}>Create This ＋</Link></div>
         </div>
-      </> : idea && <>
-        <div className="poster idea" style={{ ["--bg" as string]: "#FFE7A8" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {idea.img ? <img className="photo" src={idea.img} alt="" loading="lazy" /> : <><div className="blob" /><span className="em" aria-hidden="true">✨</span></>}
-          <span className="idea-tag">No date yet</span>
-        </div>
-        <div className="sbody">
-          <span className="when">Event idea · would you join?</span>
-          <h2>{idea.type}</h2>
-          <p>Tap ♥ if you would come. When enough people want it, we plan a date and you see it here first.</p>
-          {counts && counts.skipped !== null && <div className="s-counts" aria-label={`${counts.interested} likes, ${counts.skipped} dislikes`}><span>♥ {counts.interested} likes</span><span>× {counts.skipped} dislikes</span></div>}
-        </div>
-      </>}
-    </motion.article>
-  );
+      </div>
+      <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped} inert={!flipped}>
+        <div className={styles.backHeader}><span className={styles.eyebrow}>The plan</span><button onClick={flip} disabled={busy}>← Back</button></div>
+        <div className={styles.details} data-scroll><h2>{plan.title}</h2><p>{plan.description}</p><h3>How it unfolds</h3>
+          {plan.steps.length ? <ol>{plan.steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p>The host will confirm the schedule when this idea becomes a dated plan.</p>}
+          <dl><dt>Per person</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd></dl>
+          <div className={styles.tags}>{plan.tags.map(t => <span key={t}>{t}</span>)}</div>
+          {plan.href && <Link className={styles.eventLink} href={plan.href}>View event & booking details ↗</Link>}
+        </div><p className={styles.dragHint}>Swipe this footer to vote, or use the controls below</p>
+      </div>
+    </motion.div>
+    <motion.span className={`${styles.stamp} ${styles.yes}`} style={{ opacity: yes }}>WANT IN</motion.span>
+    <motion.span className={`${styles.stamp} ${styles.no}`} style={{ opacity: no }}>PASS</motion.span>
+  </motion.article>;
 }
 
 export default function SwipePage() {
-  const { ready, upcoming, inCity, today, isSaved, toggleSave, city, toast } = useApp();
+  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast } = useApp();
   const auth = useAuth();
-  const router = useRouter();
-  const [swipes, setSwipes] = useState<Record<string, Reaction>>({});
-  const [undo, setUndo] = useState<string[]>([]);
-  const [lastDir, setLastDir] = useState<Reaction>("skip");
-  useEffect(() => { setSwipes(store.get(KEY, {})); }, []);
-  // logged in: your own swipes come from your account, so phone and laptop show the same deck
-  const touched = useRef(new Set<string>());   // swiped or undone on this page: never overwritten by the server answer
-  useEffect(() => {
-    if (!auth.client || !auth.session) return;
-    auth.client.rpc("my_interests").then(({ data }) => {
-      if (!data?.length) return;
-      setSwipes((s) => {
-        const n = { ...s }; const seen = new Set<string>();
-        for (const r of data as { plan_ref: string; reaction: Reaction }[]) {   // newest first: the first one per plan wins
-          if (seen.has(r.plan_ref) || touched.current.has(r.plan_ref)) continue;
-          seen.add(r.plan_ref); n[r.plan_ref] = r.reaction;
-        }
-        store.set(KEY, n); return n;
-      });
-    }, () => {});
-  }, [auth.client, auth.session]);
-  const lock = useRef(false);
+  const scope = auth.session?.user.id ?? "visitor";
+  const key = `minglos-discover-choices-v2-${scope}`;
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [history, setHistory] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState<Item | null>(null);
-  const totals = usePlanCount(receipt?.id ?? "", !!receipt, 3000);
-  const [showAllRanks, setShowAllRanks] = useState(false);
-  useEffect(() => { setUndo([]); setReceipt(null); }, [city]);
-
-  // Every date of every plan still taking requests in the chosen city (same list as Explore minus closed ones), soonest first.
-  // Then every event type that has no open date yet, A-Z: the same list on every device.
-  const deck = useMemo((): Item[] => {
-    const evs = upcoming.filter(inCity).filter((e) => bookingState(e) === "open");
-    const dated = new Set(evs.flatMap((e) => [e.eventType ?? "", e.title]));
-    const ideas = EVENT_TYPES.filter((t) => !dated.has(t)).sort((a, b) => a.localeCompare(b))
-      .map((t): Item => ({ id: ideaRef(t, city), idea: { type: t, img: typeImages(t)[0] ?? null } }));
-    return [...evs.map((e): Item => ({ id: e.id, e })), ...ideas];
-  }, [upcoming, inCity, city]);
-  const rankRefs = useMemo(() => deck.map(item => item.id), [deck]);
-  const ranked = useRankedCounts(rankRefs);
-  const left = deck.filter((x) => !swipes[x.id]);
-  const top = left[0];
-
-  const current = useRef(top?.id);
-  current.current = top?.id;
-  async function commit(items: Item[], reaction?: Reaction) {
-    if (lock.current || !items.length) return;
-    const client = auth.client;
-    if (!client) { toast("Couldn’t connect. Please try again."); return; }
-    lock.current = true;
-    setBusy(true);
-    try {
-      const device = deviceId();
-      for (let i = 0; i < items.length; i += 400) {
-        const ids = items.slice(i, i + 400).map(item => item.id);
-        const { error } = reaction
-          ? await client.rpc("record_interest", { p_device: device, p_plan_ref: ids[0], p_reaction: reaction })
-          : await client.rpc("clear_interest", { p_device: device, p_refs: ids });
-        if (error) throw error;
-        ids.forEach(id => { touched.current.add(id); refreshPlanCount(id); });
-        setSwipes(previous => {
-          const next = { ...previous };
-          for (const id of ids) {
-            if (reaction) next[id] = reaction;
-            else delete next[id];
-          }
-          store.set(KEY, next);
-          return next;
-        });
-        setUndo(u => reaction ? [...u, ids[0]] : u.filter(id => !ids.includes(id)));
-      }
-      const item = items[0];
-      setReceipt(items.length === 1 ? item : null);
-      if (reaction) {
-        setLastDir(reaction);
-        buzz(reaction === "interested" ? 18 : 8);
-        if (reaction === "interested") {
-          if (item.e && !isSaved(item.id)) toggleSave(item.id);
-          burst(window.innerWidth / 2, window.innerHeight * 0.45, ["💖", "🔥", "✨", "😍"], 14);
-        }
-      }
-    } catch {
-      toast("Couldn’t save your change. Please try again.");
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  const decide = (r: Reaction) => {
-    if (top && current.current === top.id) void commit([top], r);
-  };
-  const open = useCallback(() => { if (!lock.current && top?.e) router.push(eventUrl(top.e)); }, [top, router]);
-  const back = () => {
-    const item = deck.find(x => x.id === undo[undo.length - 1]);
-    if (item) void commit([item]);
-  };
-
+  const [message, setMessage] = useState("");
+  const [direction, setDirection] = useState<Direction>("right");
+  const [revision, setRevision] = useState(0);
+  const [counts, setCounts] = useState<Count[]>([]);
+  const [rankError, setRankError] = useState(false);
+  const [rankReady, setRankReady] = useState(false);
+  const lock = useRef(false);
+  const reduced = useReducedMotion();
+  const changed = useRef(new Set<string>());
   useEffect(() => {
-    const k = (ev: KeyboardEvent) => {
-      if ((ev.target as HTMLElement).closest("input,textarea,select")) return;
-      if (ev.key === "ArrowRight") decide("interested");
-      else if (ev.key === "ArrowLeft") decide("skip");
-      else if (ev.key === "ArrowUp") open();
-      else if (ev.key === "Backspace") { ev.preventDefault(); back(); }
-    };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
-  });
+    let active = true;
+    changed.current.clear(); setHistory([]); setLoaded(false);
+    const local = store.get<Record<string, Choice>>(key, {}); setChoices(local);
+    if (!auth.client) return;
+    auth.client.rpc("my_discover_swipes", { p_device: sessionId(scope) }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setMessage("Saved votes could not be loaded. Retrying a swipe will still count only once."); setLoaded(true); return; }
+      setChoices(previous => {
+        const next = { ...previous };
+        for (const row of data ?? []) if (!changed.current.has(row.plan_ref)) next[row.plan_ref] = { direction: row.direction, source: "gesture" };
+        store.set(key, next); return next;
+      }); setLoaded(true);
+    }, () => { if (active) { setLoaded(true); setMessage("Could not load previous votes. Please check your connection."); } });
+    return () => { active = false; };
+  }, [key, scope, auth.client]);
+  useEffect(() => { setHistory([]); setMessage(""); }, [city]);
 
-  const liked = deck.filter((x) => x.e && swipes[x.id] === "interested").map((x) => x.e!);
-  const likedIdeas = deck.filter((x) => x.idea && swipes[x.id] === "interested").length;
-  return (
-    <div className="wrap">
-      <div className="swipe-wrap">
-        <div className="swipe-top">
-          <div><span className="eyebrow">Discover</span><h1>Swipe your <span className="serif">week.</span></h1></div>
-          <span className="muted" style={{ fontWeight: 700, fontSize: 14 }}>{ready && deck.length ? `${Math.min(deck.length - left.length + 1, deck.length)} of ${deck.length}` : ""}</span>
-        </div>
-
-        <div role="status" style={{ display: "flex", gap: 8, minHeight: 20, margin: "-6px 0 8px", fontSize: 13, alignItems: "center" }}>
-          {busy ? "Saving…" : receipt && <>
-            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{receipt.e?.title ?? receipt.idea?.type}</span>
-            <span style={{ flexShrink: 0 }}>{totals && totals.skipped !== null ? `♥ ${totals.interested} likes · × ${totals.skipped} dislikes` : "Updating totals…"}</span>
-          </>}
-        </div>
-        <div className="deck" onDragStartCapture={event => event.preventDefault()} style={!left.length && ready ? { height: "auto" } : undefined} aria-live="polite">
-          {!ready && <div className="skeleton" style={{ position: "absolute", inset: 0 }} />}
-          <AnimatePresence custom={lastDir}>
-            {left.slice(0, 3).map((x, i) => (
-              <SwipeCard key={x.id} e={x.e} idea={x.idea} planRef={x.id} top={i === 0} depth={i} onDecide={decide} onOpen={open} today={today} />
-            )).reverse()}
-          </AnimatePresence>
-          {ready && !left.length && (
-            <motion.div className="done-card" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 20 }}>
-              <div style={{ fontSize: 44 }}>🎉</div><h2>You&apos;ve seen everything for now</h2>
-              <p className="muted">{liked.length ? `You're interested in ${liked.length} plan${liked.length > 1 ? "s" : ""}. Request a seat before they fill up.` : likedIdeas ? "" : "Nothing caught your eye? New plans are added every week."}{likedIdeas ? `${liked.length ? " " : ""}You want ${likedIdeas} event idea${likedIdeas > 1 ? "s" : ""}. We plan the most wanted ones first.` : ""}</p>
-              {liked.length > 0 && <ul className="liked-list">{liked.map((e) => <li key={e.id}><Link href={eventUrl(e)}><span>{e.emoji} {e.title}</span><span className="muted">{relDay(e.date, today)} →</span></Link></li>)}</ul>}
-              <button className="btn btn-white btn-sm" disabled={busy} onClick={() => void commit(deck)}>Start over</button>
-            </motion.div>
-          )}
-        </div>
-
-        {ranked.length > 0 && <section className="most-wanted" aria-label="Most wanted plans">
-          <button className="mw-heading" aria-expanded={showAllRanks} onClick={() => setShowAllRanks(v => !v)}>
-            <span><small>THE CROWD PICK</small><b>🔥 Most wanted this week</b></span>
-            <span>{showAllRanks ? "Show less ↑" : "Top picks ↓"}</span>
-          </button>
-          <div className="mw-list">{[...ranked].sort((a,b) => b.likes-a.likes || a.ref.localeCompare(b.ref)).slice(0,showAllRanks?8:3).map((row,index) => {
-            const item=deck.find(entry=>entry.id===row.ref); if(!item) return null;
-            const max=Math.max(1,...ranked.map(x=>x.likes));
-            return <div className="mw-row" key={row.ref}><span className="mw-rank">{String(index+1).padStart(2,"0")}</span><span className="mw-name">{item.e?.title??item.idea?.type}</span><span className="mw-votes">♥ {row.likes}</span><span className="mw-track"><i style={{width:`${row.likes?Math.max(8,row.likes/max*100):0}%`}}/></span></div>;
-          })}</div>
-        </section>}
-
-        <div className="swipe-btns">
-          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={busy || !undo.length} onClick={back} title="Undo (Backspace)" aria-label="Undo last swipe">↩</motion.button>
-          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn no" disabled={busy || !top} onClick={() => decide("skip")} title="Skip (←)" aria-label="Skip this plan">✕</motion.button>
-          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3, scale: 1.05 }} className="sbtn yes" disabled={busy || !top} onClick={() => decide("interested")} title="Interested (→)" aria-label="I'm interested">♥</motion.button>
-          <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={busy || !top?.e} onClick={open} title="Details (↑)" aria-label="Open plan details">ⓘ</motion.button>
-        </div>
-        <p className="swipe-hint">Swipe right if you&apos;re interested, left to skip. Your ♥ plans are saved to <Link href="/saved/" style={{ textDecoration: "underline" }}>Your plans</Link>.</p>
-      </div>
+  const plans = useMemo<Plan[]>(() => {
+    if (!city) return [];
+    const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
+    const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
+    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(city)}`, time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
+      ...EVENT_TYPES.filter(t => !types.has(t)).sort().map(type => {
+        const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
+        return { id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
+          description: template?.blurb ?? `Bring people together for ${type.toLowerCase()}. Swipe right if you want this plan in your city.`,
+          steps: template?.steps ?? [], price: "Price to be confirmed", place: cityName(city), time: "Date to be announced", tags: ["Event idea"], type };
+      })];
+  }, [upcoming,inCity,city,today]);
+  const refs = useMemo(() => plans.map(p => p.id), [plans]);
+  useEffect(() => {
+    let active = true, fetching = false;
+    setCounts([]); setRankReady(false); setRankError(false);
+    async function refresh() {
+      if (!auth.client || fetching || document.visibilityState !== "visible") return;
+      fetching = true;
+      try {
+        const rows: Count[] = [];
+        for (let i=0;i<refs.length;i+=300) {
+          const { data,error } = await auth.client.rpc("discover_swipe_counts",{p_refs:refs.slice(i,i+300)});
+          if (error) throw error;
+          rows.push(...(data ?? []).map((r: Count) => ({...r, positive_votes:Number(r.positive_votes)})));
+        }
+        if (active) { setCounts(rows); setRankError(false); setRankReady(true); }
+      } catch { if (active) setRankError(true); }
+      finally { fetching = false; }
+    }
+    void refresh(); const timer=setInterval(refresh,5000);
+    document.addEventListener("visibilitychange",refresh);
+    return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
+  }, [refs,revision,auth.client]);
+  const remaining = plans.filter(p => !choices[p.id]);
+  const top = remaining[0];
+  const topId = useRef(top?.id); topId.current=top?.id;
+  function remember(id: string, choice?: Choice) {
+    changed.current.add(id);
+    setChoices(previous => { const next={...previous}; if(choice) next[id]=choice; else delete next[id]; store.set(key,next); return next; });
+  }
+  async function decide(id: string, d: Direction, source: Choice["source"]) {
+    if (lock.current || topId.current !== id || !loaded) return;
+    lock.current=true; setBusy(true); setMessage(source==="gesture" ? "Saving your swipe…" : "");
+    try {
+      if (source==="gesture") {
+        if (!auth.client) throw new Error();
+        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:d});
+        if(error) throw error;
+        setRevision(v=>v+1);
+      } else if(d==="right" && top?.href && !isSaved(id)) toggleSave(id);
+      setDirection(d); remember(id,{direction:d,source}); setHistory(h=>[...h,id]);
+      setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe gestures determine the ranking." : "Passed. No vote added.");
+    } catch { setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
+    finally { lock.current=false; setBusy(false); }
+  }
+  async function undo() {
+    const id=history.at(-1); if(!id || lock.current) return;
+    lock.current=true; setBusy(true);
+    try {
+      if(choices[id]?.source==="gesture") {
+        if(!auth.client) throw new Error();
+        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:null});
+        if(error) throw error; setRevision(v=>v+1);
+      }
+      remember(id); setHistory(h=>h.slice(0,-1)); setMessage("Last choice undone.");
+    } catch { setMessage("Couldn’t undo. Please try again."); }
+    finally { lock.current=false;setBusy(false); }
+  }
+  const ranked=[...counts].filter(r=>r.positive_votes>0).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
+  const max=ranked[0]?.positive_votes || 1;
+  return <main className={styles.page}>
+    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}</span><h1>Find your next <em>yes.</em></h1></div><span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span></div>
+    <p className={styles.intro}>Swipe right to make it wanted. Left to pass.</p>
+    <div className={styles.stage} aria-busy={busy}>
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
+        {ready && loaded && top ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
+          initial={{opacity:0,scale:.97}} animate={{opacity:1,scale:1,x:0}}
+          variants={{exit:(d:Direction)=>({opacity:0,x:reduced?0:d==="right"?90:-90,scale:.96})}} exit="exit" transition={{duration:reduced?0:.2}}>
+          <Card plan={top} busy={busy} votes={counts.find(r=>r.plan_ref===top.id)?.positive_votes??0} onSwipe={d=>void decide(top.id,d,"gesture")}
+            create={()=>{try{sessionStorage.setItem("minglos-discover-create",top.type)}catch{}}}/>
+        </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded ? "Loading your plans…" : <><span>✦</span><h2>You’re all caught up.</h2><p>Use Undo to revisit your last choice, or explore more plans.</p><Link href="/events/">Explore plans ↗</Link></>}</div>}
+      </AnimatePresence>
     </div>
-  );
+    <div className={styles.actions}>
+      <button disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice">↶<small>Undo</small></button>
+      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>×<small>Pass</small></button>
+      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>♡<small>Save & next</small></button>
+    </div>
+    <p className={styles.actionNote}>Buttons save or pass. Only right-swipe gestures add ranking votes.</p>
+    <p role="status" className={styles.status}>{message || "Interest only. Swiping never books a seat."}</p>
+    <section className={styles.ranking} aria-labelledby="most-wanted">
+      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>Chosen by your city</span><h2 id="most-wanted">Most Wanted</h2></div><span className={styles.live}>● Live Top 5</span></div>
+      <p className={styles.rankNote}>Ranked by unique right swipes. Updates automatically.</p>
+      {rankError && <p role="alert">Counts are temporarily unavailable. <button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
+      {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}
+      {rankReady&&!ranked.length&&<p className={styles.noVotes}>No swipe votes yet. Your next right swipe could start the list.</p>}
+      <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
+        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} alt="" loading="lazy"/>}
+        <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small></div>
+          <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
+        </div></li>})}</ol>
+    </section>
+  </main>;
 }

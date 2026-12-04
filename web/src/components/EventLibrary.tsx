@@ -161,7 +161,13 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   // A fast double click runs the handler twice before "busy" disables the button, so lock it right away.
   const sending = useRef(false);
-  useEffect(() => { if (newTick) setChooser(true); }, [newTick]);
+  useEffect(() => {
+    if (!newTick) return;
+    let requested = "";
+    try { requested = sessionStorage.getItem("minglos-discover-create") ?? ""; sessionStorage.removeItem("minglos-discover-create"); } catch {}
+    if (requested) { setQ(requested.slice(0,120)); setTab(mode === "admin" ? "templates" : "active"); setChooser(false); }
+    else setChooser(true);
+  }, [newTick, mode]);
   // quick changes on a live event: just the time, or just the place (full form stays one tap away)
   const [quick, setQuick] = useState<{ e: LibEvent; kind: "time" | "place"; date: string; st: string; en: string; area: string; maps: string; landmark: string; meet: string; address: string; note: string } | null>(null);
   const [qErr, setQErr] = useState("");
