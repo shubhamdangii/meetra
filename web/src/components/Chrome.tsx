@@ -26,19 +26,12 @@ const LINKS = [
   { key: "host", href: "/host/", label: "Host", icon: "✨" },
 ];
 
-/** The minglos wordmark: the last "o" is a small kite (the brand mark). */
-export function Logo({ className = "logo", onDark = false }: { className?: string; onDark?: boolean }) {
-  const b = CONFIG.brand, at = b.lastIndexOf("o");
-  const kite = (
-    <svg className="logo-kite" viewBox="0 0 26 30" aria-hidden="true">
-      <path d="M13 1 24 13 13 25 2 13Z" fill="var(--olive)" />
-      <path d="M13 1v24M2 13h22" stroke={onDark ? "var(--ink)" : "var(--cream)"} strokeWidth="1.4" />
-      <path d="M13 25c-2 2 2 3 0 5" stroke="currentColor" strokeWidth="1.4" fill="none" />
-    </svg>
-  );
+/** The minglos wordmark. */
+export function Logo({ className = "logo" }: { className?: string; onDark?: boolean }) {
+  const b = CONFIG.brand;
   return (
     <Link className={className} href="/" aria-label={`${b} home`}>
-      {at < 0 ? b : <>{b.slice(0, at)}{kite}{b.slice(at + 1)}</>}
+      {b}
     </Link>
   );
 }
