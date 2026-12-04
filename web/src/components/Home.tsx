@@ -13,7 +13,7 @@ import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages } from "@/lib/events";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
-import { CITY_CENTER, areaPoint, kmBetween } from "@/lib/geo";
+import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { AreaMap } from "./AreaMap";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
@@ -83,7 +83,7 @@ export function HeroStack() {
 export function HeroCount() {
   const { ready, upcoming, inCity, city } = useApp();
   const n = upcoming.filter(inCity).filter((e) => isReal(e) && e.day < 30).length;
-  const where = ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity].name;
+  const where = ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity]?.name ?? "your city";
   return <span className="tag" style={{ marginBottom: 18, background: "var(--mint)" }}>● {atLeast(n, 30)} plans in {where}</span>;
 }
 
@@ -161,13 +161,14 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
   const groups = new Map<string, MeetEvent[]>();
   soon.forEach((e) => { const k = `${e.city}|${e.area}`; groups.set(k, [...(groups.get(k) ?? []), e]); });
   const all = [...groups.entries()].map(([k, es]) => { const p = areaPoint(es[0].area, es[0].city); return { id: k, lat: p.lat, lon: p.lon, label: `${es[0].area}: ${es.length} plans`, emoji: es[0].emoji, count: es.length, es }; });
-  const cityCenter = CITY_CENTER[list[0]?.city] ?? CITY_CENTER.jaipur;
-  const near = all.filter((p) => kmBetween([p.lat, p.lon], cityCenter) < 30);
+  const fallbackCenter: [number, number] = all.length ? [all.reduce((n, p) => n + p.lat, 0) / all.length, all.reduce((n, p) => n + p.lon, 0) / all.length] : [0, 0];
+  const center = cityCenterFor(list[0]?.city) ?? fallbackCenter;
+  const near = all.filter((p) => kmBetween([p.lat, p.lon], center) < 30);
   const far = all.length - near.length;
   const picked = all.find((p) => p.id === sel);
   return (
     <motion.div className="pmap" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-      {near.length ? <AreaMap center={cityCenter} pins={near} fit height={380} onPin={(p) => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">No plans on the map for these filters.</div>}
+      {near.length ? <AreaMap center={center} pins={near} fit height={380} onPin={(p) => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">No plans on the map for these filters.</div>}
       <p className="fine" style={{ marginTop: 8 }}>Approximate areas only. Exact spots go to confirmed guests.{far ? ` Plus ${far} trip${far > 1 ? "s" : ""} outside the city.` : ""}</p>
       <AnimatePresence mode="wait">
         {picked && (

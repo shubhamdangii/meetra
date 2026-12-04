@@ -9,18 +9,18 @@ const V = "meetra-" + BUILD;
 const B = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const esc = B.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Admin phone alerts (sent by the admin-push function)
+// Member and admin phone alerts (sent by the admin-push function)
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "minglos", body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "minglos admin", {
+  e.waitUntil(self.registration.showNotification(d.title || "Minglos", {
     body: d.body || "", tag: d.tag, renotify: true, icon: B + "/icons/icon-192.png", badge: B + "/icons/icon-192.png",
-    data: { url: d.url || B + "/admin/" },
+    data: { url: d.url || B + "/saved/" },
   }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const raw = (e.notification.data && (e.notification.data.url || e.notification.data.link)) || B + "/admin/";
-  // old links may carry "/meetra"; links from the database start at "/admin"
+  const raw = (e.notification.data && (e.notification.data.url || e.notification.data.link)) || B + "/saved/";
+  // old links may carry "/meetra"; notification links start at a site-relative page
   const path = raw.replace(/^\/meetra(?=\/)/, "");
   const url = path.startsWith("/") ? B + path : raw;
   e.waitUntil((async () => {

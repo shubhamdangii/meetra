@@ -7,9 +7,15 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
+import { cityLabel } from "@/lib/cities";
 
-export const cityName = (c: string | null | undefined) => (c ? CONFIG.cities[c]?.name ?? c : "");
-export const CITIES = Object.keys(CONFIG.cities);
+export const cityName = (c: string | null | undefined) => (c ? cityLabel(c) : "");
+/** Read the current database-backed catalog at render time. */
+export const CITIES: string[] = new Proxy([] as string[], { get: (_target, key) => {
+  const active = Object.keys(CONFIG.cities).filter((slug) => CONFIG.cities[slug]?.live);
+  const value = Reflect.get(active, key);
+  return typeof value === "function" ? value.bind(active) : value;
+} });
 export const CATS = ["food", "chai", "sports", "fitness", "games", "tech", "bhakti", "music", "dance", "comedy", "books", "workshop", "networking", "volunteer", "night", "outing", "art", "film", "trips"] as const;
 
 export const fmtDT = (s: string | null | undefined) => {

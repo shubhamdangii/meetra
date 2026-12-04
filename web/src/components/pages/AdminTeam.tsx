@@ -8,10 +8,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { burst, buzz } from "../fx";
-import { CONFIG } from "@/lib/config";
+import { cityName } from "@/lib/events";
 import { type MeetEvent, eventUrl, relDay } from "@/lib/events";
 
-const cityName = (c: string) => CONFIG.cities[c]?.name ?? c;
 
 /* ======================= Door check-in ======================= */
 type G = { request_id: number; display_name: string; full_name: string | null; avatar_url: string | null; phone: string | null; status: string; party_size: number };

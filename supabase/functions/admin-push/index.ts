@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
   const { data: n } = await admin.from("admin_notifications").select("id,user_id,title,body,link").eq("id", id).maybeSingle();
   if (!n) return new Response("Not found", { status: 404 });
   const { data: subs } = await admin.from("admin_push_subs").select("endpoint,p256dh,auth").eq("user_id", n.user_id);
-  const payload = JSON.stringify({ title: n.title, body: n.body, url: SITE + (n.link ?? "/admin/").replace(/^\/meetra(?=\/)/, ""), tag: "adm-" + n.id });
+  const payload = JSON.stringify({ title: n.title, body: n.body, url: SITE + (n.link ?? "/saved/").replace(/^\/meetra(?=\/)/, ""), tag: "minglos-" + n.id });
   let sent = 0;
   for (const s of subs ?? []) {
     try {

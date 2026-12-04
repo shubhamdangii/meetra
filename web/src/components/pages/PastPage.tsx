@@ -21,6 +21,7 @@ export default function PastPage() {
 function PastList() {
   const { ready, past, inCity, today, city } = useApp();
   const diaries = useDiaries(city);
+  const photosByPlan = new Map((diaries ?? []).map((d) => [d.plan_ref, d.cover]));
   const [cat, setCat] = useState("all");
   const [limit, setLimit] = useState(9);
   const list = past.filter((e) => inCity(e) && (cat === "all" || e.cat === cat));
@@ -43,11 +44,15 @@ function PastList() {
           const h = hash(e.id);
           const a = { ...e, emoji: EXTRAS[h % 8], pal: (e.pal + 3) % 10, pattern: "dots" };
           const b = { ...e, emoji: EXTRAS[(h >> 3) % 8], pal: (e.pal + 6) % 10, pattern: "stripes" };
+          const realPhoto = photosByPlan.get(e.id);
           return (
             <motion.div key={e.id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
               transition={{ duration: 0.5, ease, delay: (i % 3) * 0.08 }} whileHover={{ y: -6, rotate: -0.6 }}>
               <Link className="story" href={eventUrl(e)} style={{ display: "block" }}>
-                <div className="collage"><Poster e={e} /><Poster e={a} badge={false} /><Poster e={b} badge={false} /></div>
+                {realPhoto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="story-photo" src={realPhoto} alt={`A real photo from ${e.title}`} loading="lazy" />
+                ) : <div className="collage"><Poster e={e} /><Poster e={a} badge={false} /><Poster e={b} badge={false} /></div>}
                 <div className="sb"><span className="eyebrow">{relDay(e.date, today)} · {e.area}</span><h3>{e.title}</h3>
                   <span className="muted" style={{ fontSize: 14 }}>{e.seats - (h % 4)} strangers · {hostLine(e).replace(/^Hosted/, "hosted")}</span></div>
               </Link>

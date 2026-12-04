@@ -10,11 +10,11 @@ import { useApp } from "./AppProvider";
 import { compressImage } from "@/lib/imageCompress";
 import { SANTA_THEMES } from "@/lib/games";
 import {
-  CATS, VIDEO_MAX_MB, type SantaGame, type SantaMedia, type SantaPair, type SantaPlayer, type SantaVote, type VoteCat,
+  CATS, VIDEO_MAX_MB, type SantaGame, type SantaJoinRequest, type SantaMedia, type SantaPair, type SantaPlayer, type SantaVote, type VoteCat,
   addPost, createGame, deleteGame, errText, joinGame, loadGame, myGames, removePost, rpc, toLocalInput,
 } from "@/lib/santa";
 
-type Data = { revealed: boolean; game: SantaGame | null; players: SantaPlayer[]; pairs: SantaPair[]; media: SantaMedia[]; votes: SantaVote[] };
+type Data = { revealed: boolean; game: SantaGame | null; players: SantaPlayer[]; pairs: SantaPair[]; media: SantaMedia[]; votes: SantaVote[]; requests: SantaJoinRequest[]; room: NonNullable<Awaited<ReturnType<typeof loadGame>>["room"]> | null };
 
 export default function SantaOnline() {
   const auth = useAuth();
@@ -129,12 +129,35 @@ function Lobby({ code }: { code: string | null }) {
 function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 
 function GameView({ id }: { id: string }) {
-  const auth = useAuth(); const sb = auth.client!; const { toast } = useApp(); const router = useRouter();
+  const auth = useAuth(); const sb = auth.client!; const { toast, confirm } = useApp(); const router = useRouter();
   const meId = auth.me?.id ?? ""; const authId = auth.session?.user.id ?? "";
   const [d, setD] = useState<Data | null>(null); const [err, setErr] = useState("");
+  const [joinMinutes, setJoinMinutes] = useState(10); const [nextReveal, setNextReveal] = useState(() => toLocalInput(new Date(Date.now() + 24 * 36e5)));
   const now = useNow();
   const load = useCallback(async () => { try { setD(await loadGame(sb, id)); setErr(""); } catch (x) { setErr(errText(x)); } }, [sb, id]);
+  const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active");
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    if (!sb) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const refresh = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) load(); }, 180); };
+    const channel = sb.channel(`santa-room-${id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_games", filter: `id=eq.${id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_players", filter: `game_id=eq.${id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_pairs", filter: `game_id=eq.${id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_join_requests", filter: `game_id=eq.${id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_media", filter: `game_id=eq.${id}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "santa_votes", filter: `game_id=eq.${id}` }, refresh)
+      .subscribe();
+    return () => { if (timer) clearTimeout(timer); sb.removeChannel(channel); };
+  }, [sb, id, load]);
+  useEffect(() => {
+    if (!playing) return;
+    const beat = () => { if (!document.hidden && navigator.onLine) sb.rpc("santa_heartbeat", { p_game: id }); };
+    beat(); const t = setInterval(beat, 25000);
+    document.addEventListener("visibilitychange", beat); window.addEventListener("online", beat);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", beat); window.removeEventListener("online", beat); };
+  }, [playing, sb, id]);
   const game = d?.game;
   const revealAt = game ? +new Date(game.reveal_at) : 0;
   // The phone clock only drives the countdown digits. "Revealed" also needs proof from the database:
@@ -154,11 +177,35 @@ function GameView({ id }: { id: string }) {
   );
 
   const isHost = game.host_id === meId;
-  const playing = d.players.some((p) => p.user_id === meId);
   const nameOf = (uid: string) => d.players.find((p) => p.user_id === uid)?.name ?? "Someone";
   const myPair = d.pairs.find((p) => p.giver_id === meId);
   const mySanta = d.pairs.find((p) => p.receiver_id === meId);
+  const currentRound = game.current_round ?? 1;
+  const currentPlayers = d.players.filter((p) => p.joined_round <= currentRound);
+  const activePlayers = currentPlayers.filter((p) => p.status === "active");
+  const disconnected = activePlayers.filter((p) => now - new Date(p.last_seen_at).getTime() > 75000);
+  const online = activePlayers.length - disconnected.length;
+  const pendingRequests = d.requests.filter((r) => r.status === "pending");
+  const myRequest = d.requests.find((r) => r.user_id === meId);
+  const presence = (p: SantaPlayer) => p.status === "removed" ? "Removed" : p.status === "left" ? "Left" : now - new Date(p.last_seen_at).getTime() > 75000 ? "Disconnected" : "Active";
   const run = async (fn: () => Promise<void>, ok?: string, reload = true) => { try { await fn(); if (ok) toast(ok); if (reload) await load(); return true; } catch (x) { toast(errText(x)); return false; } };
+  const decideJoin = async (r: SantaJoinRequest, decision: "current" | "next" | "reject") => {
+    if (decision === "current" && !await confirm({ title: "Add them to this draw?", body: "Everyone’s current assignments will be re-shuffled. The host is confirming this change.", ok: "Re-shuffle this draw", cancel: "Keep current draw", icon: "🎲" })) return;
+    await run(() => rpc(sb, "santa_decide_join", { p_game: game.id, p_user: r.user_id, p_decision: decision }), decision === "current" ? "Added to this draw and assignments re-shuffled" : decision === "next" ? "Queued for the next round" : "Join request declined");
+  };
+  const openWindow = () => run(() => rpc(sb, "santa_join_window", { p_game: game.id, p_open: true, p_minutes: joinMinutes }), `Joining open for ${joinMinutes} minutes`);
+  const closeWindow = () => run(() => rpc(sb, "santa_join_window", { p_game: game.id, p_open: false, p_minutes: joinMinutes }), "Joining closed. Pending requests declined.");
+  const handleDeparture = async (p: SantaPlayer, action: "keep" | "skip" | "redraw") => {
+    const copy = action === "keep" ? "Keep this participant’s current assignment unchanged?" : action === "skip" ? "Remove this participant from the visible draw without changing anyone else’s assignment?" : "Re-shuffle every active participant’s assignment?";
+    if (!await confirm({ title: "Confirm draw change", body: copy, ok: "Confirm", cancel: "Go back", icon: "🎁" })) return;
+    await run(() => rpc(sb, "santa_handle_departure", { p_game: game.id, p_user: p.user_id, p_action: action }), action === "redraw" ? "Active players re-shuffled" : action === "skip" ? "Participant skipped" : "Assignment kept");
+  };
+  const startNextRound = async () => {
+    const at = new Date(nextReveal);
+    if (isNaN(at.getTime())) { toast("Choose a valid reveal date and time"); return; }
+    if (!await confirm({ title: "Start the next round?", body: "The eligible active players will get new assignments. The previous round stays unchanged.", ok: "Draw next round", cancel: "Not yet", icon: "🎲" })) return;
+    await run(() => rpc(sb, "santa_start_next_round", { p_game: game.id, p_reveal_at: at.toISOString() }), "Next round drawn");
+  };
   const link = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname.replace(/santa\/?$/, "santa/")}?code=${game.code}` : "";
   const share = async () => {
     const text = `Join my Secret Santa "${game.title}" on minglos. Code: ${game.code}`;
@@ -173,13 +220,20 @@ function GameView({ id }: { id: string }) {
       {err && <p className="santa-err" role="alert">{err}</p>}
       <Countdown revealAt={revealAt} now={now} drawn={!!game.drawn_at} revealed={revealed} />
 
+      {game.drawn_at && !playing && !isHost && <section className="santa-card santa-late-state" role="status">
+        {myRequest?.status === "pending" ? <><span className="eyebrow">Request sent</span><h2>The host has your request.</h2><p>We’ll update this room as soon as they decide.</p></>
+          : myRequest?.status === "queued_next" ? <><span className="eyebrow">Next round</span><h2>You’re in for the next round.</h2><p>Your name won’t change the assignments in progress.</p></>
+          : myRequest?.status === "rejected" ? <><span className="eyebrow">Joining closed</span><h2>This draw is closed to new players.</h2><p>Ask the host to open a new joining window, or wait for another round.</p></>
+          : <><span className="eyebrow">Draw in progress</span><h2>Ask the host to join.</h2><p>They control the joining window and decide whether you join this draw or the next one.</p></>}
+      </section>}
+
       {!game.drawn_at && (
         <section className="santa-card">
           <div className="santa-code"><span>Game code</span><b>{game.code}</b><button className="btn btn-white btn-sm" type="button" onClick={share}>Share invite</button></div>
-          <h2>{d.players.length} {d.players.length === 1 ? "player" : "players"} joined</h2>
+          <h2>{activePlayers.length} {activePlayers.length === 1 ? "player" : "players"} joined</h2>
           <ul className="santa-players">
-            {d.players.map((p) => (
-              <li key={p.user_id}><span>{p.name}{p.user_id === game.host_id ? " · host" : ""}{p.user_id === meId ? " (you)" : ""}</span>
+            {currentPlayers.map((p) => (
+              <li key={p.user_id}><span>{p.name}{p.user_id === game.host_id ? " · host" : ""}{p.user_id === meId ? " (you)" : ""} <i className={`santa-presence ${presence(p).toLowerCase()}`}>{presence(p)}</i></span>
                 {(isHost || p.user_id === meId) && <button type="button" className="santa-x" aria-label={`Remove ${p.name}`} onClick={async () => { const leaving = p.user_id === meId && !isHost; if (await run(() => rpc(sb, "santa_leave", { p_game: game.id, p_user: p.user_id }), leaving ? "You left the game" : `${p.name} removed`, !leaving) && leaving) router.push("/santa/"); }}>✕</button>}
               </li>
             ))}
@@ -200,6 +254,35 @@ function GameView({ id }: { id: string }) {
           <AllPairs pairs={d.pairs} nameOf={nameOf} hidden={!revealed} />
         </section>
       )}
+
+      {game.drawn_at && isHost && <section className="santa-card santa-room-panel">
+        <div className="santa-room-title"><div><span className="eyebrow">Host controls</span><h2>Room status</h2></div><span className={`santa-room-pill ${d.room?.draw_status ?? ""}`}>{d.room?.draw_status === "not_started" ? "Not started" : d.room?.draw_status === "completed" ? "Completed" : "In progress"}</span></div>
+        <div className="santa-room-metrics">
+          <div><b>{d.players.length}</b><small>Total players</small></div><div><b>{online}</b><small>Active</small></div><div><b>{pendingRequests.length}</b><small>Join requests</small></div><div><b>{disconnected.length}</b><small>Disconnected</small></div>
+        </div>
+        <div className={`santa-window-status ${d.room?.join_open ? "open" : ""}`}><span className="santa-live-dot" /> Joining window {d.room?.join_open ? "Open" : "Closed"}{d.room?.join_open && d.room.join_until ? <small>until {new Date(d.room.join_until).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</small> : null}</div>
+        {d.room?.draw_status === "in_progress" && <div className="santa-window-actions">
+          <label className="santa-field"><span>Window length</span><select value={joinMinutes} onChange={(e) => setJoinMinutes(Number(e.target.value))}>{[5,10,15,30].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
+          <button className="btn btn-sun btn-sm" type="button" disabled={!!d.room?.join_open} onClick={openWindow}>Open joining</button>
+          {(d.room?.join_open || pendingRequests.length > 0) && <button className="btn btn-white btn-sm" type="button" onClick={closeWindow}>Close &amp; decline pending</button>}
+        </div>}
+        {pendingRequests.length > 0 && <div className="santa-requests"><h3>Late join requests</h3>
+          {pendingRequests.map((r) => <div className="santa-request" key={r.user_id}><span><b>{r.name}</b><small>Requested {new Date(r.requested_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</small></span>
+            <div><button className="btn btn-sun btn-sm" type="button" disabled={!d.room?.join_open} onClick={() => decideJoin(r, "current")}>Add to this draw</button><button className="btn btn-white btn-sm" type="button" disabled={!d.room?.join_open} onClick={() => decideJoin(r, "next")}>Next round</button><button className="linkish" type="button" onClick={() => decideJoin(r, "reject")}>Decline</button></div>
+          </div>)}
+        </div>}
+        <div className="santa-roster"><h3>Participants</h3><ul className="santa-players">{d.players.map((p) => {
+          const state = p.joined_round > currentRound ? "Next round" : presence(p);
+          const assigned = d.pairs.some((pair) => pair.giver_id === p.user_id || pair.receiver_id === p.user_id);
+          return <li key={p.user_id}><span>{p.name}{p.user_id === game.host_id ? " · host" : ""}{p.user_id === meId ? " (you)" : ""} <i className={`santa-presence ${state.toLowerCase().replace(/\s/g, "-")}`}>{state}</i></span>
+            <span className="santa-roster-actions">{p.status === "active" && p.user_id !== meId && <button className="linkish" type="button" onClick={async () => { if (await confirm({ title: `Remove ${p.name}?`, body: "Their draw assignment will stay unchanged until you choose how to handle it.", ok: "Remove", cancel: "Keep player", danger: true })) await run(() => rpc(sb, "santa_leave", { p_game: game.id, p_user: p.user_id }), `${p.name} removed`); }}>Remove</button>}
+              {p.status === "removed" && <button className="linkish" type="button" onClick={() => run(() => rpc(sb, "santa_allow_rejoin", { p_game: game.id, p_user: p.user_id }), `${p.name} may request to rejoin`)}>Allow rejoin</button>}
+              {p.status !== "active" && assigned && <><button className="linkish" type="button" onClick={() => handleDeparture(p, "keep")}>Keep assignment</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "skip")}>Skip</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "redraw")}>Re-shuffle</button></>}
+            </span></li>;
+        })}</ul></div>
+        {!revealed && playing && <button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: "Your draw result will stay as it is until the host chooses how to handle it.", ok: "Leave room", cancel: "Stay", danger: true })) { await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false); router.push("/santa/"); } }}>Leave room</button>}
+        {revealed && <div className="santa-next-round"><h3>Start a new round</h3><label className="santa-field"><span>Next reveal date and time</span><input type="datetime-local" min={toLocalInput(new Date(Date.now() + 10 * 60e3))} value={nextReveal} onChange={(e) => setNextReveal(e.target.value)} /></label><button className="btn btn-ink btn-sm" type="button" onClick={startNextRound}>Draw round {currentRound + 1}</button></div>}
+      </section>}
 
       {revealed && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
 
@@ -290,10 +373,10 @@ function GiftWall({ d, meId, authId, isHost, playing, nameOf, reload }: { d: Dat
       if (file.type.startsWith("video/")) {
         if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error(`Videos can be up to ${VIDEO_MAX_MB} MB. Trim it and try again.`);
         if (!["video/mp4", "video/quicktime", "video/webm"].includes(file.type)) throw new Error("Use an MP4, MOV or WebM video.");
-        await addPost(sb, game.id, authId, meId, file, file.type === "video/quicktime" ? "mov" : file.type === "video/webm" ? "webm" : "mp4", "video", caption);
+        await addPost(sb, game.id, authId, meId, game.current_round ?? 1, file, file.type === "video/quicktime" ? "mov" : file.type === "video/webm" ? "webm" : "mp4", "video", caption);
       } else {
         const c = await compressImage(file, "gallery");
-        await addPost(sb, game.id, authId, meId, c.blob, c.ext, "photo", caption);
+        await addPost(sb, game.id, authId, meId, game.current_round ?? 1, c.blob, c.ext, "photo", caption);
       }
       setCaption(""); toast("Posted"); await reload();
     } catch (x) { toast(errText(x)); }

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
+import { NotificationOptIn } from "./NotificationOptIn";
 import { NotHost, useHostStatus, useIsHost } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
@@ -100,25 +101,43 @@ const menuMotion = {
   transition: { duration: 0.16 },
 };
 
+const MENU_ICON: Record<string, React.ReactNode> = {
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></>,
+  user: <><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.3 3.2-5 7-5s6.2 1.7 7 5"/></>,
+  ticket: <><path d="M4 8V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2.5 2.5 0 0 0 0-5Z"/><path d="M13 5v2m0 4v2m0 4v2"/></>,
+  game: <><path d="M6 10h12a3 3 0 0 1 2.9 3.7l-1 4A2.5 2.5 0 0 1 16 19l-2.4-2h-3.2L8 19a2.5 2.5 0 0 1-3.9-1.3l-1-4A3 3 0 0 1 6 10Z"/><path d="M7 13v4m-2-2h4m6-1h.01M17 16h.01"/></>,
+  discover: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4m-1.8-7.2-2.1 4.5-4.5 2.1 2.1-4.5z"/></>,
+  logout: <><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
+  plus: <><path d="M12 5v14M5 12h14"/></>,
+};
+function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
+
 function CityPicker() {
-  const { city, setCity, toast, ready } = useApp();
+  const { city, setCity, toast, ready, cities } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button className="city-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span>{ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity].name}</span> <i className="caret" aria-hidden="true">▾</i>
+        <span>{ready ? cityName(city) || "Choose city" : "Choose city"}</span> <i className="caret" aria-hidden="true">▾</i>
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div className="city-menu open" role="menu" style={{ top: 50, right: 0 }} {...menuMotion}>
-            {Object.entries(CONFIG.cities).filter(([, c]) => c.live).map(([k, c]) => (
-              <button key={k} role="menuitem" disabled={!c.live} className={city === k ? "on" : ""}
-                onClick={() => { setCity(k); setOpen(false); toast(`📍 Showing ${c.name}`); }}>
-                <span>{c.name}</span><small>{c.live ? c.tag : "coming soon"}</small>
-              </button>
-            ))}
+          <motion.div className="city-menu city-picker-panel open" role="dialog" aria-label="Choose your city" style={{ top: 50, right: 0 }} {...menuMotion}>
+            <div className="city-picker-head"><span className="eyebrow">Minglos, near you</span><b>Choose Your City</b><small>Pick where you want to find your people.</small></div>
+            <div className="city-picker-list" role="listbox" aria-label="Available cities">
+              {cities.filter((c) => c.is_live).map((c) => (
+                <button key={c.slug} type="button" role="option" aria-selected={city === c.slug} className={city === c.slug ? "on" : ""}
+                  onClick={() => { setCity(c.slug); setOpen(false); toast(`📍 Showing ${c.name}`); }}>
+                  {c.image_url ? <span className="city-card-image" style={{ backgroundImage: `linear-gradient(0deg,rgba(22,30,10,.5),transparent),url("${c.image_url.replace(/"/g, "")}")` }} /> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
+                  <span className="city-card-copy"><b>{c.name}</b><small>{c.description || "Good people, good plans."}</small></span>
+                  <svg className="city-card-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN}/></svg>
+                  {city === c.slug && <span className="city-card-check" aria-label="Selected">✓</span>}
+                </button>
+              ))}
+              {!cities.some((c) => c.is_live) && <p className="muted city-empty">Cities are loading. Please try again in a moment.</p>}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -134,6 +153,7 @@ function AccountSlot() {
   const [sheet, setSheet] = useState(false);
   const isHost = useIsHost();
   const ref = useOutsideClose(open, () => setOpen(false));
+  const path = usePathname() ?? "/";
   if (!enabled) return null;
   if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/">Log in</Link>;
   const name = me?.display_name || "Your account";
@@ -147,15 +167,21 @@ function AccountSlot() {
       <AnimatePresence>
         {open && (
           <motion.div className="city-menu account-menu open" role="menu" {...menuMotion}>
-            <div className="acct-head"><b>{name}</b><small>Profile score {me?.profile_score ?? 0}/100{me?.profile_complete ? " · complete ✓" : ""}</small></div>
-            <button role="menuitem" onClick={() => { setOpen(false); setSheet(true); }}><span>🔔 Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread} new</small>}</button>
-            {isHost && <Link href="/host/?new=1" role="menuitem" onClick={() => setOpen(false)}><span>＋ Add a plan</span><small>host desk</small></Link>}
-            <Link href="/profile/" role="menuitem" onClick={() => setOpen(false)}><span>My profile</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
-            <Link href="/saved/" role="menuitem" onClick={() => setOpen(false)}><span>Your plans &amp; passes</span></Link>
-            <Link href="/games/" role="menuitem" onClick={() => setOpen(false)}><span>Party games</span></Link>
-            <Link href="/swipe/" role="menuitem" onClick={() => setOpen(false)}><span>Discover plans</span></Link>
-            {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "main admin" : team.cities.map((c) => CONFIG.cities[c]?.name ?? c).join(", ")}</small></Link>}
-            <button role="menuitem" onClick={async () => { setOpen(false); await logout(); toast("Logged out ✓ See you soon"); }}><span>Log out</span></button>
+            <div className="acct-head">
+              <span className="acct-avatar">{me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}</span>
+              <span className="acct-who"><b>{name}</b><small>Profile completion</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
+              <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
+            </div>
+            <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
+            <div className="acct-divider" />
+            <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My profile</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
+            <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
+            <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
+            <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
+            {isHost && <Link href="/host/?new=1" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Add a plan</span></Link>}
+            {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
+            <div className="acct-divider" />
+            <button role="menuitem" className="acct-logout" onClick={async () => { setOpen(false); await logout(); toast("Logged out ✓ See you soon"); }}><MenuIcon name="logout"/><span>Log out</span></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -298,6 +324,7 @@ export function Header() {
         </div>
       </header>
       <ProfileNudge />
+      <NotificationOptIn />
       <TabBar active={active} />
       <InviteClaimer />
     </>

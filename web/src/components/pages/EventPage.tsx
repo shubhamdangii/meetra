@@ -8,7 +8,7 @@ import { useAuth } from "../AuthProvider";
 import { EventCard, HostAv, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, addressDropAt, bookingState, catOf, eventUrl, fmtDay, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingState, catOf, cityName, eventUrl, fmtDay, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { PhotoStrip } from "../Photos";
@@ -54,7 +54,7 @@ export default function EventPage() {
   // Tab title ("Introverts' Dinner · Jaipur · minglos"). Set after Next applies its own page title.
   useEffect(() => {
     if (!e) return;
-    const t = `${e.title} · ${CONFIG.cities[e.city].name} · ${CONFIG.brand}`;
+    const t = `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`;
     document.title = t; const id = setTimeout(() => { document.title = t; }, 60);
     return () => clearTimeout(id);
   }, [e]);
@@ -103,7 +103,7 @@ export default function EventPage() {
     </section>
   );
 
-  const city = CONFIG.cities[e.city].name;
+  const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));

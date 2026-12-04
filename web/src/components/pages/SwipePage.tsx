@@ -9,15 +9,17 @@ import { Poster } from "../ui";
 import { burst, buzz } from "../fx";
 import { type MeetEvent, EVENT_TYPES, eventUrl, hostLine, hostNames, ideaRef, priceLabel, priceShort, relDay, bookingState, typeImages } from "@/lib/events";
 import { store } from "@/lib/store";
+import { usePlanCount } from "@/lib/eventMedia";
 
 type Reaction = "interested" | "skip";
 /** A deck card: a real dated plan, or an event type with no date yet (an "idea"). */
 type Item = { id: string; e?: MeetEvent; idea?: { type: string; img: string | null } };
 const KEY = "mt-swipes";
 
-function SwipeCard({ e, idea, top, depth, onDecide, onOpen, today }: {
-  e?: MeetEvent; idea?: Item["idea"]; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
+function SwipeCard({ e, idea, planRef, top, depth, onDecide, onOpen, today }: {
+  e?: MeetEvent; idea?: Item["idea"]; planRef: string; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
 }) {
+  const counts = usePlanCount(planRef, true, 15000);
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 220], [-14, 14]);
   const yes = useTransform(x, [20, 110], [0, 1]);
@@ -45,6 +47,7 @@ function SwipeCard({ e, idea, top, depth, onDecide, onOpen, today }: {
           <h2>{e.title}</h2>
           <p>{e.blurb}</p>
           <div className="row"><span><b>{priceShort(e)}</b> {priceLabel(e)}</span><span className="muted">{hostLine(e)}</span></div>
+          {counts && counts.skipped !== null && <div className="s-counts" aria-label={`${counts.interested} interested, ${counts.skipped} skipped`}><span>♥ {counts.interested} interested</span><span>× {counts.skipped} skipped</span></div>}
         </div>
       </> : idea && <>
         <div className="poster idea" style={{ ["--bg" as string]: "#FFE7A8" }}>
@@ -56,6 +59,7 @@ function SwipeCard({ e, idea, top, depth, onDecide, onOpen, today }: {
           <span className="when">Event idea · would you join?</span>
           <h2>{idea.type}</h2>
           <p>Tap ♥ if you would come. When enough people want it, we plan a date and you see it here first.</p>
+          {counts && counts.skipped !== null && <div className="s-counts" aria-label={`${counts.interested} interested, ${counts.skipped} skipped`}><span>♥ {counts.interested} interested</span><span>× {counts.skipped} skipped</span></div>}
         </div>
       </>}
     </motion.article>
@@ -142,7 +146,7 @@ export default function SwipePage() {
           {!ready && <div className="skeleton" style={{ position: "absolute", inset: 0 }} />}
           <AnimatePresence custom={lastDir}>
             {left.slice(0, 3).map((x, i) => (
-              <SwipeCard key={x.id} e={x.e} idea={x.idea} top={i === 0} depth={i} onDecide={decide} onOpen={open} today={today} />
+              <SwipeCard key={x.id} e={x.e} idea={x.idea} planRef={x.id} top={i === 0} depth={i} onDecide={decide} onOpen={open} today={today} />
             )).reverse()}
           </AnimatePresence>
           {ready && !left.length && (

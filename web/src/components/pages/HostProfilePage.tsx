@@ -8,8 +8,9 @@ import { useApp } from "../AppProvider";
 import { HostPhoto } from "../Home";
 import { PhotoStrip } from "../Photos";
 import { EventCard, Reveal } from "../ui";
-import { CONFIG } from "@/lib/config";
 import { getSupabase } from "@/lib/supabase";
+import { cityName } from "@/lib/events";
+import { CONFIG } from "@/lib/config";
 
 type Profile = {
   id: number; name: string; city: string; bio: string; photo_url: string | null; gallery: string[]; avg_rating: number | null;
@@ -39,7 +40,7 @@ export default function HostProfilePage() {
   const past = p.events.filter((e) => !e.upcoming && e.status === "approved");
 
   const hosted = p.events.filter((e) => e.status === "approved").length;
-  const cityLabel = CONFIG.cities[p.city]?.name ?? p.city;
+  const cityLabel = cityName(p.city);
   const cover = p.gallery[0] ?? null;
   const avg = count ? Number(p.avg_rating) : null;
   const share = async () => {

@@ -13,7 +13,7 @@ const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap" });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const live = Object.values(CONFIG.cities).filter((c) => c.live).map((c) => c.name).join(" & ");
+const live = "India";
 
 export const metadata: Metadata = {
   title: { default: `${CONFIG.brand} · Hosted meetups in ${live}`, template: `%s · ${CONFIG.brand}` },

@@ -1,7 +1,6 @@
 // Secret Santa online: permission and reveal-timing tests against the real database,
 // inside ONE transaction that is always ROLLED BACK (nothing is left on live).
-// If migration 20261203000000 is not applied yet, it is applied inside the same transaction
-// first, so this file is also the dry run of that migration.
+// Missing migrations are applied inside the same transaction first, so this file is also a dry run.
 // Run: npm run test:santa   (needs ../.secrets/supabase.env and ../supabase/.temp/pooler-url, both git-ignored)
 import fs from "node:fs"; import path from "node:path"; import pg from "pg";
 
@@ -28,7 +27,11 @@ const inDays = (d) => new Date(Date.now() + d * 864e5).toISOString();
 await c.connect();
 await c.query("begin");
 try {
-  for (const v of ["20261203000000_secret_santa_online", "20261203010000_santa_fixes"]) {
+  for (const v of [
+    "20261203000000_secret_santa_online", "20261203010000_santa_fixes",
+    "20261204125255_discover_public_vote_counts", "20261204125317_member_notification_preferences",
+    "20261204125327_city_details", "20261204125356_santa_room_controls",
+  ]) {
     const done = (await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length;
     if (!done) { await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`); }
   }
@@ -41,7 +44,7 @@ try {
     if (!row) row = await q1("insert into public.users (auth_id, display_name) values ($1, $2) returning id", [a.id, name]);
     return { auth: a.id, uid: row.id };
   };
-  const H = await mkUser("host"), P1 = await mkUser("p1"), P2 = await mkUser("p2"), P3 = await mkUser("p3"), X = await mkUser("outsider");
+  const H = await mkUser("host"), P1 = await mkUser("p1"), P2 = await mkUser("p2"), P3 = await mkUser("p3"), X = await mkUser("outsider"), Y = await mkUser("late");
 
   // ---- create ----
   let r = await as("anon", "select public.santa_create('x', null, null, $1, true, 'Anon') v", [inDays(2)]);
@@ -88,10 +91,9 @@ try {
     && pairs.every((p) => ids.includes(p.giver_id) && ids.includes(p.receiver_id)));
   r = await as(H.auth, "select public.santa_draw($1)", [G]);
   ok("drawing twice is refused", !r.ok && /already drawn/.test(r.err), r.err);
-  r = await as(X.auth, "select public.santa_join($1, 'Late')", [code]);
-  ok("nobody can join after the draw", !r.ok && /already drawn/.test(r.err), r.err);
-  r = await as(P1.auth, "select public.santa_leave($1)", [G]);
-  ok("nobody can leave after the draw", !r.ok);
+  r = await as(Y.auth, "select public.santa_join($1, 'Late')", [code]);
+  const closedStatus = await as(Y.auth, "select my_request_status from public.santa_status($1)", [G]);
+  ok("a late join outside the host window is clearly rejected", r.ok && closedStatus.row?.my_request_status === "rejected");
 
   // ---- before the reveal ----
   r = await as(P1.auth, "select giver_id, receiver_id from public.santa_pairs where game_id = $1", [G]);
@@ -168,6 +170,83 @@ try {
   r = await as(H.auth, "select public.santa_delete($1)", [G]);
   const left = await q1("select (select count(*) from public.santa_players where game_id = $1)::int p, (select count(*) from public.santa_pairs where game_id = $1)::int q, (select count(*) from public.santa_media where game_id = $1)::int m", [G]);
   ok("host deletes the game; players, pairs and posts go with it", r.ok && left.p === 0 && left.q === 0 && left.m === 0, JSON.stringify(left));
+
+  // ---- host-controlled late joins and participant lifecycle ----
+  r = await as(H.auth, "select public.santa_create('Room controls', null, null, $1, true, 'Host') v", [inDays(2)]);
+  const code2 = r.row?.v;
+  const G2 = (await q1("select id from public.santa_games where code = $1", [code2])).id;
+  await as(P1.auth, "select public.santa_join($1, 'Pia')", [code2]);
+  await as(P2.auth, "select public.santa_join($1, 'Ravi')", [code2]);
+  await as(P3.auth, "select public.santa_join($1, 'Meera')", [code2]);
+  r = await as(H.auth, "select public.santa_draw($1)", [G2]);
+  ok("host starts the room draw after three participants join", r.ok, r.err);
+  r = await as(P1.auth, "select public.santa_join_window($1, true, 10)", [G2]);
+  ok("a participant cannot open the host-controlled joining window", !r.ok);
+  r = await as(H.auth, "select public.santa_join_window($1, true, 10)", [G2]);
+  ok("host opens a bounded late-join window", r.ok, r.err);
+  r = await as(Y.auth, "select public.santa_join($1, 'Late')", [code2]);
+  let requestState = await as(Y.auth, "select my_request_status from public.santa_status($1)", [G2]);
+  ok("late user creates a pending request instead of joining automatically", r.ok && requestState.row?.my_request_status === "pending");
+  await as(Y.auth, "select public.santa_join($1, 'Late')", [code2]);
+  let n = (await q1("select count(*)::int n from public.santa_join_requests where game_id=$1 and user_id=$2", [G2, Y.uid])).n;
+  ok("repeated taps do not create duplicate late requests", n === 1);
+  r = await as(Y.auth, "select public.santa_join($1, 'Late')", [code2]);
+  r = await as(H.auth, "select public.santa_decide_join($1,$2,'current')", [G2, Y.uid]);
+  let livePlayers = (await c.query("select user_id,name from public.santa_players where game_id=$1 and status='active' and joined_round<=1", [G2])).rows;
+  let livePairs = (await c.query("select giver_id,receiver_id from public.santa_pairs where game_id=$1 and round_no=1", [G2])).rows;
+  ok("host accepts the late request into this draw and the reshuffle remains complete",
+    r.ok && livePlayers.length === 5 && livePairs.length === 5
+      && livePairs.every((p) => p.giver_id !== p.receiver_id && livePlayers.some((x) => x.user_id === p.giver_id) && livePlayers.some((x) => x.user_id === p.receiver_id))
+      && new Set(livePairs.map((p) => p.giver_id)).size === 5 && new Set(livePairs.map((p) => p.receiver_id)).size === 5, r.err);
+  r = await as(X.auth, "select public.santa_join($1, 'Another late user')", [code2]);
+  requestState = await as(X.auth, "select my_request_status from public.santa_status($1)", [G2]);
+  ok("second late user waits while the window is open", r.ok && requestState.row?.my_request_status === "pending");
+  r = await as(H.auth, "select public.santa_join_window($1, false)", [G2]);
+  requestState = await as(X.auth, "select my_request_status,join_open from public.santa_status($1)", [G2]);
+  ok("closing the window rejects pending requests and changes room state", r.ok && requestState.row?.my_request_status === "rejected" && requestState.row?.join_open === false);
+  r = await as(H.auth, "select public.santa_decide_join($1,$2,'current')", [G2, X.uid]);
+  ok("a closed window cannot accept a late join", !r.ok && /closed/.test(r.err), r.err);
+
+  // Simulate a stale heartbeat, then ensure reconnect refreshes the server timestamp.
+  await c.query("update public.santa_players set last_seen_at=now()-interval '2 minutes' where game_id=$1 and user_id=$2", [G2,Y.uid]);
+  r = await as(Y.auth, "select public.santa_heartbeat($1) ok", [G2]);
+  const heartbeat = (await q1("select last_seen_at > now()-interval '1 minute' fresh from public.santa_players where game_id=$1 and user_id=$2", [G2,Y.uid])).fresh;
+  ok("a reconnecting participant refreshes their heartbeat", r.ok && r.row.ok && heartbeat);
+
+  r = await as(H.auth, "select public.santa_leave($1,$2)", [G2,P1.uid]);
+  ok("host removes a participant during the draw", r.ok, r.err);
+  r = await as(P1.auth, "select public.santa_join($1,'Pia')", [code2]);
+  ok("removed participant cannot rejoin without host permission", !r.ok && /removed/.test(r.err), r.err);
+  r = await as(H.auth, "select public.santa_handle_departure($1,$2,'skip')", [G2,P1.uid]);
+  livePlayers = (await c.query("select user_id from public.santa_players where game_id=$1 and status='active' and joined_round<=1", [G2])).rows;
+  livePairs = (await c.query("select giver_id,receiver_id from public.santa_pairs where game_id=$1 and round_no=1", [G2])).rows;
+  ok("host skips a removed participant without breaking the remaining assignments", r.ok && livePlayers.length === 4 && livePairs.length === 4
+      && livePairs.every((p) => p.giver_id !== p.receiver_id && livePlayers.some((x) => x.user_id === p.giver_id) && livePlayers.some((x) => x.user_id === p.receiver_id))
+      && new Set(livePairs.map((p) => p.giver_id)).size === 4 && new Set(livePairs.map((p) => p.receiver_id)).size === 4, r.err);
+  r = await as(H.auth, "select public.santa_allow_rejoin($1,$2)", [G2,P1.uid]);
+  ok("host explicitly allows the removed participant to rejoin", r.ok, r.err);
+  await as(H.auth, "select public.santa_join_window($1,true,10)", [G2]);
+  r = await as(P1.auth, "select public.santa_join($1,'Pia')", [code2]);
+  requestState = await as(P1.auth, "select my_request_status from public.santa_status($1)", [G2]);
+  ok("allowed removed participant still needs host approval to return", r.ok && requestState.row?.my_request_status === "pending");
+  r = await as(H.auth, "select public.santa_decide_join($1,$2,'next')", [G2,P1.uid]);
+  const queued = await q1("select status,joined_round from public.santa_players where game_id=$1 and user_id=$2", [G2,P1.uid]);
+  ok("host queues a returning participant for the next round", r.ok && queued.status === "active" && queued.joined_round === 2, r.err);
+  await as(H.auth, "select public.santa_join_window($1,false)", [G2]);
+  r = await as(P2.auth, "select public.santa_leave($1)", [G2]);
+  ok("participant can voluntarily leave during the active draw", r.ok, r.err);
+  r = await as(H.auth, "select public.santa_handle_departure($1,$2,'skip')", [G2,P2.uid]);
+  livePlayers = (await c.query("select user_id from public.santa_players where game_id=$1 and status='active' and joined_round<=1", [G2])).rows;
+  livePairs = (await c.query("select giver_id,receiver_id from public.santa_pairs where game_id=$1 and round_no=1", [G2])).rows;
+  ok("host skip bypasses a participant who left without changing other draw assignments", r.ok && livePlayers.length === 3 && livePairs.length === 3
+      && livePairs.every((p) => p.giver_id !== p.receiver_id && livePlayers.some((x) => x.user_id === p.giver_id) && livePlayers.some((x) => x.user_id === p.receiver_id))
+      && new Set(livePairs.map((p) => p.giver_id)).size === 3 && new Set(livePairs.map((p) => p.receiver_id)).size === 3, r.err);
+  await c.query("update public.santa_games set reveal_at=now()-interval '1 minute' where id=$1", [G2]);
+  r = await as(H.auth, "select public.santa_start_next_round($1,$2)", [G2,inDays(2)]);
+  livePairs = (await c.query("select giver_id,receiver_id from public.santa_pairs where game_id=$1 and round_no=2", [G2])).rows;
+  ok("host starts a fresh round with active and queued participants after reveal", r.ok && livePairs.length === 4
+      && livePairs.every((p) => p.giver_id !== p.receiver_id)
+      && new Set(livePairs.map((p) => p.giver_id)).size === 4 && new Set(livePairs.map((p) => p.receiver_id)).size === 4, r.err);
 } catch (e) { fail++; fails.push("CRASH " + e.message); console.log("  ✗ CRASH", e.message); }
 await c.query("rollback");
 await c.end();

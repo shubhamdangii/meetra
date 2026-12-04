@@ -103,30 +103,52 @@ export function crowdLine(a: Attendees): string {
 }
 
 /* ---------- seat numbers for cards (batched: one request for all cards on screen) ---------- */
-export type PlanCount = { approved_seats: number; waitlisted: number; interested: number };
+export type PlanCount = { approved_seats: number; waitlisted: number; interested: number; skipped: number | null };
 const countCache = new Map<string, PlanCount>();
 const countWant = new Set<string>();
+const countFetching = new Set<string>();
 const countSubs = new Set<() => void>();
 let countTimer: ReturnType<typeof setTimeout> | null = null;
+let countForce = false;
+function queueCounts(ref: string, force = false) {
+  if (!ref) return;
+  countWant.add(ref); countForce ||= force;
+  if (!countTimer) countTimer = setTimeout(flushCounts, 40);
+}
 function flushCounts() {
   countTimer = null;
-  const refs = [...countWant].filter((r) => !countCache.has(r)); countWant.clear();
+  const force = countForce; countForce = false;
+  const refs = [...countWant].filter((r) => (force || !countCache.has(r)) && !countFetching.has(r)); countWant.clear();
   const sb = getSupabase(); if (!sb || !refs.length) return;
-  sb.rpc("plan_counts", { p_refs: refs }).then(({ data }) => {
-    for (const r of refs) countCache.set(r, { approved_seats: 0, waitlisted: 0, interested: 0 });
-    for (const row of (data ?? []) as (PlanCount & { plan_ref: string })[]) countCache.set(row.plan_ref, row);
+  refs.forEach((r) => countFetching.add(r));
+  Promise.resolve(sb.rpc("plan_counts", { p_refs: refs })).then(({ data, error }) => {
+    if (error) return;
+    for (const r of refs) if (!countCache.has(r)) countCache.set(r, { approved_seats: 0, waitlisted: 0, interested: 0, skipped: null });
+    for (const row of (data ?? []) as (Partial<PlanCount> & { plan_ref: string; approved_seats: number; waitlisted: number; interested: number })[]) {
+      countCache.set(row.plan_ref, { approved_seats: row.approved_seats, waitlisted: row.waitlisted, interested: row.interested, skipped: typeof row.skipped === "number" ? row.skipped : null });
+    }
+  }).catch(() => {
+    // Keep the last good totals and retry on the next visible refresh.
+  }).finally(() => {
+    refs.forEach((r) => countFetching.delete(r));
     countSubs.forEach((fn) => fn());
   });
 }
-export function usePlanCount(ref: string, enabled: boolean): PlanCount | null {
+export function usePlanCount(ref: string, enabled: boolean, refreshMs = 0): PlanCount | null {
   const [, bump] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     const fn = () => bump((x) => x + 1);
     countSubs.add(fn);
-    if (!countCache.has(ref)) { countWant.add(ref); if (!countTimer) countTimer = setTimeout(flushCounts, 40); }
+    queueCounts(ref);
+    if (refreshMs > 0) {
+      const refresh = () => { if (document.visibilityState === "visible") queueCounts(ref, true); };
+      const interval = setInterval(refresh, refreshMs);
+      document.addEventListener("visibilitychange", refresh);
+      return () => { countSubs.delete(fn); clearInterval(interval); document.removeEventListener("visibilitychange", refresh); };
+    }
     return () => { countSubs.delete(fn); };
-  }, [ref, enabled]);
+  }, [ref, enabled, refreshMs]);
   return enabled ? countCache.get(ref) ?? null : null;
 }
 export function useAttendees(planRef: string | null) {

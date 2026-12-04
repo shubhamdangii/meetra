@@ -3,11 +3,13 @@
 // all pairs any time for the host. See supabase/migrations/20261203000000_secret_santa_online.sql.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SantaGame = { id: string; code: string; host_id: string; title: string; budget: string | null; theme: string | null; reveal_at: string; drawn_at: string | null; created_at: string };
-export type SantaPlayer = { game_id: string; user_id: string; name: string; joined_at: string };
+export type SantaGame = { id: string; code: string; host_id: string; title: string; budget: string | null; theme: string | null; reveal_at: string; drawn_at: string | null; created_at: string; current_round: number; join_open: boolean; join_until: string | null };
+export type SantaPlayer = { game_id: string; user_id: string; name: string; joined_at: string; status: "active" | "left" | "removed"; last_seen_at: string; can_rejoin: boolean; joined_round: number };
+export type SantaJoinRequest = { game_id: string; user_id: string; name: string; status: "pending" | "accepted_current" | "queued_next" | "rejected"; requested_at: string };
 export type SantaPair = { giver_id: string; receiver_id: string };
-export type SantaMedia = { id: number; game_id: string; user_id: string; path: string; kind: "photo" | "video"; caption: string | null; created_at: string; url?: string };
-export type SantaVote = { voter_id: string; category: VoteCat; media_id: number };
+export type SantaMedia = { id: number; game_id: string; user_id: string; path: string; kind: "photo" | "video"; caption: string | null; created_at: string; round_no: number; url?: string };
+export type SantaVote = { voter_id: string; category: VoteCat; media_id: number; round_no: number };
+export type SantaRoom = { revealed: boolean; server_now: string; current_round: number; draw_status: "not_started" | "in_progress" | "completed"; join_open: boolean; join_until: string | null; pending_requests: number; my_request_status: SantaJoinRequest["status"] | null };
 export type VoteCat = "funniest" | "surprise" | "creative";
 export const CATS: [VoteCat, string][] = [["funniest", "Funniest Gift"], ["surprise", "Best Surprise"], ["creative", "Most Creative Santa"]];
 export const BUCKET = "santa-media";
@@ -40,15 +42,19 @@ export async function joinGame(sb: SupabaseClient, code: string, name: string) {
 
 /** Everything about one game this person may see, in one go. */
 export async function loadGame(sb: SupabaseClient, id: string) {
-  const [g, p, pr, m, v, st] = await Promise.all([
-    sb.from("santa_games").select("*").eq("id", id).maybeSingle(),
+  const g = await sb.from("santa_games").select("*").eq("id", id).maybeSingle();
+  if (g.error) throw g.error;
+  if (!g.data) return { revealed: false, game: null, players: [] as SantaPlayer[], pairs: [] as SantaPair[], media: [] as SantaMedia[], votes: [] as SantaVote[], requests: [] as SantaJoinRequest[], room: null as SantaRoom | null };
+  const round = Number(g.data.current_round ?? 1);
+  const [p, pr, m, v, requests, st] = await Promise.all([
     sb.from("santa_players").select("*").eq("game_id", id).order("joined_at"),
-    sb.from("santa_pairs").select("giver_id, receiver_id").eq("game_id", id),
-    sb.from("santa_media").select("*").eq("game_id", id).order("created_at", { ascending: false }),
-    sb.from("santa_votes").select("voter_id, category, media_id").eq("game_id", id),
+    sb.from("santa_pairs").select("giver_id, receiver_id").eq("game_id", id).eq("round_no", round),
+    sb.from("santa_media").select("*").eq("game_id", id).eq("round_no", round).order("created_at", { ascending: false }),
+    sb.from("santa_votes").select("voter_id, category, media_id, round_no").eq("game_id", id).eq("round_no", round),
+    sb.from("santa_join_requests").select("*").eq("game_id", id).order("requested_at", { ascending: true }),
     sb.rpc("santa_status", { p_game: id }),
   ]);
-  for (const r of [g, p, pr, m, v, st]) if (r.error) throw r.error;
+  for (const r of [p, pr, m, v, requests, st]) if (r.error) throw r.error;
   const media = (m.data ?? []) as SantaMedia[];
   // Signed links are cached: signing again on every refresh gives a new link, which restarts playing videos.
   const need = media.map((x) => x.path).filter((p) => { const c = SIGNED.get(p); return !c || c.exp < Date.now() + 10 * 6e4; });
@@ -57,8 +63,8 @@ export async function loadGame(sb: SupabaseClient, id: string) {
     (signed ?? []).forEach((s) => { if (s.path && s.signedUrl) SIGNED.set(s.path, { url: s.signedUrl, exp: Date.now() + 3600e3 }); });
   }
   media.forEach((x) => { x.url = SIGNED.get(x.path)?.url; });
-  const status = ((st.data as { revealed: boolean }[] | null) ?? [])[0];
-  return { revealed: !!status?.revealed, game: g.data as SantaGame | null, players: (p.data ?? []) as SantaPlayer[], pairs: (pr.data ?? []) as SantaPair[], media, votes: (v.data ?? []) as SantaVote[] };
+  const status = ((st.data as SantaRoom[] | null) ?? [])[0];
+  return { revealed: !!status?.revealed, game: g.data as SantaGame, players: (p.data ?? []) as SantaPlayer[], pairs: (pr.data ?? []) as SantaPair[], media, votes: (v.data ?? []) as SantaVote[], requests: (requests.data ?? []) as SantaJoinRequest[], room: status ?? null };
 }
 
 const SIGNED = new Map<string, { url: string; exp: number }>();
@@ -69,11 +75,11 @@ export const rpc = async (sb: SupabaseClient, fn: string, args: Record<string, u
 };
 
 /** Uploads a photo (already made smaller) or a video into <game>/<login id>/, then records the post. */
-export async function addPost(sb: SupabaseClient, gameId: string, authId: string, userId: string, file: Blob, ext: string, kind: "photo" | "video", caption: string) {
+export async function addPost(sb: SupabaseClient, gameId: string, authId: string, userId: string, round: number, file: Blob, ext: string, kind: "photo" | "video", caption: string) {
   const path = `${gameId}/${authId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
   const up = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (up.error) throw up.error;
-  const { error } = await sb.from("santa_media").insert({ game_id: gameId, user_id: userId, path, kind, caption: caption.trim() || null });
+  const { error } = await sb.from("santa_media").insert({ game_id: gameId, user_id: userId, round_no: round, path, kind, caption: caption.trim() || null });
   if (error) { await sb.storage.from(BUCKET).remove([path]); throw error; }
 }
 

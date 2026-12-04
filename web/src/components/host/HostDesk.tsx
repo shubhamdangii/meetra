@@ -13,6 +13,7 @@ import { DiaryUploader } from "../Diary";
 import { EventLibrary } from "../EventLibrary";
 import type { AdminEvent } from "../admin/Events";
 import { usePlanCount } from "@/lib/eventMedia";
+import { cityName } from "@/lib/events";
 
 function WaitCount({ planRef }: { planRef: string }) {
   const c = usePlanCount(planRef, true);
@@ -142,7 +143,7 @@ export function HostDesk({ host }: { host: MyHost }) {
         <div className="grow">
           <span className="eyebrow">Your host desk</span>
           <h2>Hi {host.name.split(" ")[0]} 👋</h2>
-          <p className="muted">{CONFIG.cities[host.city_slug]?.name} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
+          <p className="muted">{cityName(host.city_slug)} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
         </div>
         <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
       </motion.div>

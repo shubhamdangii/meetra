@@ -6,7 +6,7 @@ import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingState, dayPart, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingState, cityName, dayPart, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -141,7 +141,7 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
       {e.tags.length > 0 && <div className="tagrow">{e.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
       <div className="card-body">
         {extra}
-        <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${CONFIG.cities[e.city].name}` : ""}</FitLine>
+        <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</FitLine>
         <span className="card-tt" title={e.title}><FitLine group="card-title" floor={13.5} min={9} as="h3">{e.title.split(" · ")[0]}</FitLine></span>
         <FitLine group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</FitLine>
         <div className="card-foot">

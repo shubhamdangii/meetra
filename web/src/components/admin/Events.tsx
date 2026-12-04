@@ -12,6 +12,7 @@ import { EventLibrary } from "../EventLibrary";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
 import { useEffect, useRef } from "react";
+import { CONFIG } from "@/lib/config";
 
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
@@ -41,10 +42,10 @@ export type EventFormValue = {
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
 };
 const H4 = 4 * 3600e3;   // bookings close at least 4 hours before the start
-export const blankEvent = (city = "jaipur"): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
+export const blankEvent = (city = CONFIG.defaultCity): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
   price: "99", price_type: "reservation", seats: "12", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
 export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): EventFormValue => ({
-  title: String(e.title ?? ""), city_slug: String(e.city_slug ?? "jaipur"), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
+  title: String(e.title ?? ""), city_slug: String(e.city_slug ?? CONFIG.defaultCity), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
   price: String(e.price ?? 0), price_type: String(e.price_type ?? "reservation"), seats: String(e.seats ?? 12), emoji: String(e.emoji ?? "✨"),
   blurb: String(e.blurb ?? ""), steps: ((e.steps as string[]) ?? []).join("\n"), tags: ((e.tags as string[]) ?? []).join(", "),
@@ -184,7 +185,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
         <option value="">Not decided yet (shows "Host announced soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
       <EventTypePicker type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
-      <div className="field"><label>Area *</label><input value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder={value.city_slug === "jaipur" ? "e.g. C-Scheme" : "e.g. Prahlad Nagar"} /></div>
+      <div className="field"><label>Area *</label><input value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
       <div className="field"><label>Exact location (Google Maps link)</label><input type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} />
         <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Only confirmed guests who have paid see it, in Your plans."}</small></div>
       <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
@@ -316,7 +317,7 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {view === "cards" ? <>
         <EventLibrary mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
-          onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || "ahmedabad") }); }}
+          onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
           onEdit={(e, m) => { setErr(null); setEdit({ mode: m, ev: e, f: eventToForm(e as AdminEvent & Record<string, unknown>) }); }} />
         <EventActivity />
       </> : <>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burstFrom } from "./fx";
+import { cityName as labelCity } from "@/lib/events";
 import { CONFIG } from "@/lib/config";
 
 export const WORDS = ["Curious", "Warm", "Witty", "Calm", "Adventurous", "Thoughtful", "Loyal", "Spontaneous", "Goofy", "Kind", "Bold", "Chill",
@@ -31,7 +32,7 @@ export function useQuestData() {
 
 export function Quests({ q }: { q: ReturnType<typeof useQuestData> }) {
   const auth = useAuth(); const { toast, city } = useApp();
-  const cityName = CONFIG.cities[city]?.name ?? "your city";
+  const cityName = labelCity(city) || "your city";
   const d = q.data;
   const [words, setWords] = useState<string[]>([]);
   const [pq, setPq] = useState(PROMPTS[0]); const [pa, setPa] = useState("");

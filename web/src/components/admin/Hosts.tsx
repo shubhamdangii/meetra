@@ -12,6 +12,7 @@ import { ApproveHostDialog, type HostApp } from "./ApproveHost";
 import { compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
 import { CITIES, Chip, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
+import { CONFIG } from "@/lib/config";
 
 export type HostRow = {
   id: number; name: string; city_slug: string; bio: string; photo_url: string | null; phone: string | null; email: string | null; instagram: string | null;
@@ -19,8 +20,8 @@ export type HostRow = {
   avg_rating: number | null; reviews: number; cities: string[]; pending_req: string | null; created_at: string; gallery: string[];
 };
 export type HostFormValue = { name: string; city_slug: string; bio: string; photo_url: string; phone: string; email: string; instagram: string; gallery: string[] };
-export const blankHost = (city = "ahmedabad"): HostFormValue => ({ name: "", city_slug: city, bio: "", photo_url: "", phone: "", email: "", instagram: "", gallery: [] });
-export const hostToForm = (h: Partial<HostRow> & Record<string, unknown>): HostFormValue => ({ name: String(h.name ?? ""), city_slug: String(h.city_slug ?? "ahmedabad"), bio: String(h.bio ?? ""),
+export const blankHost = (city = CONFIG.defaultCity): HostFormValue => ({ name: "", city_slug: city, bio: "", photo_url: "", phone: "", email: "", instagram: "", gallery: [] });
+export const hostToForm = (h: Partial<HostRow> & Record<string, unknown>): HostFormValue => ({ name: String(h.name ?? ""), city_slug: String(h.city_slug ?? CONFIG.defaultCity), bio: String(h.bio ?? ""),
   photo_url: String(h.photo_url ?? ""), phone: String(h.phone ?? "").replace(/^\+91/, ""), email: String(h.email ?? ""), instagram: String(h.instagram ?? ""),
   gallery: Array.isArray(h.gallery) ? (h.gallery as string[]) : [] });
 export const hostPayload = (f: HostFormValue) => ({ name: f.name.trim(), city_slug: f.city_slug, bio: f.bio.trim(), photo_url: f.photo_url.trim() || null,
@@ -149,7 +150,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="adm-bar">
-        <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || "jaipur") }); }}>＋ Add host</button>
+        <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
         <input className="adm-search" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
         <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
         <select className="select" value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event"><option value="">All events</option>

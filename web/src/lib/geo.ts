@@ -1,8 +1,10 @@
 // Approximate centre of every area used by plans. Only the AREA is ever shown,
 // never the meeting point (that's shared with confirmed guests on WhatsApp).
 // Add an area here when you add one in data.ts or from the admin page.
-export const CITY_CENTER: Record<string, [number, number]> = {
-  jaipur: [26.9124, 75.7873], ahmedabad: [23.0225, 72.5714], udaipur: [24.5854, 73.7125],
+import { getCity } from "./cities";
+export const cityCenter = (slug: string | undefined): [number, number] | null => {
+  const c = slug ? getCity(slug) : undefined;
+  return c?.latitude != null && c.longitude != null ? [c.latitude, c.longitude] : null;
 };
 
 export const AREAS: Record<string, [number, number]> = {
@@ -21,7 +23,7 @@ export const AREAS: Record<string, [number, number]> = {
 /** Area → coordinates, falling back to the city centre. `exact` is false for the fallback. */
 export function areaPoint(area: string, city: string): { lat: number; lon: number; exact: boolean } {
   const k = Object.keys(AREAS).find((a) => a.toLowerCase() === area.trim().toLowerCase());
-  const p = k ? AREAS[k] : CITY_CENTER[city] ?? CITY_CENTER.jaipur;
+  const p = k ? AREAS[k] : cityCenter(city) ?? [0, 0];
   return { lat: p[0], lon: p[1], exact: !!k };
 }
 

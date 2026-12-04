@@ -47,9 +47,7 @@ const PERKS = [
 ];
 const DRAFT_KEY = "mt-host-draft";
 const cats = (CATEGORIES as { id: string; label: string; icon: string }[]).filter((c) => c.id !== "all");
-const liveCities = Object.entries(CONFIG.cities).filter(([, c]) => c.live);
-
-const blank = (city: string) => ({ city_slug: CONFIG.cities[city]?.live ? city : CONFIG.defaultCity, plan_title: "", category: "games", pitch: "", experience: "", frequency: "monthly", group_size: "10", availability: "",
+const blank = (city: string) => ({ city_slug: city || CONFIG.defaultCity, plan_title: "", category: "games", pitch: "", experience: "", frequency: "monthly", group_size: "10", availability: "",
   choice: "new" as "new" | "existing", plan_id: "", event_type: "", area: "", starts: "", ends: "" });
 
 /** /host/: approved hosts get their Host desk; everyone else sees the application. */
@@ -67,7 +65,8 @@ export function HostPage() {
 }
 
 function HostApply() {
-  const { city, toast, confirm } = useApp();
+  const { city, toast, confirm, cities } = useApp();
+  const liveCities = cities.filter((c) => c.is_live);
   const auth = useAuth();
   const [v, setV] = useState(() => blank(city));
   const [app, setApp] = useState<App | null | undefined>(undefined); // undefined = loading
@@ -197,7 +196,7 @@ function HostApply() {
                     {app?.status === "rejected" ? "Not this time last round. Try a new idea! " : app?.status === "withdrawn" ? "Welcome back. " : ""}
                     Takes 2 minutes. {auth.enabled ? "You'll get your place in the host line straight away." : "We reply on WhatsApp within a day."}
                   </p>
-                  <div className="field"><label htmlFor="hcity">City</label><select id="hcity" value={v.city_slug} onChange={(e) => { cityTouched.current = true; set("city_slug")(e); }}>{liveCities.map(([slug, c]) => <option key={slug} value={slug}>{c.name}</option>)}</select></div>
+                  <div className="field"><label htmlFor="hcity">City</label><select id="hcity" value={v.city_slug} onChange={(e) => { cityTouched.current = true; set("city_slug")(e); }}>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select></div>
                   <fieldset className="ev-choice">
                     <legend>Which event will you host? *</legend>
                     <div className="seg2" role="radiogroup">
@@ -217,7 +216,7 @@ function HostApply() {
                         <div className="field"><label htmlFor="ht">Event type</label><select id="ht" value={v.event_type} onChange={set("event_type")}><option value="">Choose…</option>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
                         <div className="field"><label htmlFor="hc">Kind of plan</label><select id="hc" value={v.category} onChange={set("category")}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Something else</option></select></div>
                       </div>
-                      <div className="field"><label htmlFor="har">Area *</label><input id="har" maxLength={60} placeholder={v.city_slug === "jaipur" ? "e.g. C-Scheme" : "e.g. Prahlad Nagar"} value={v.area} onChange={set("area")} /></div>
+                      <div className="field"><label htmlFor="har">Area *</label><input id="har" maxLength={60} placeholder="e.g. neighbourhood or area" value={v.area} onChange={set("area")} /></div>
                       <div className="field-row dt-row">
                         <div className="field"><label htmlFor="hs">Starts *</label><input id="hs" type="datetime-local" min={nowLocalInput()} value={v.starts} onChange={set("starts")} /></div>
                         <div className="field"><label htmlFor="he2">Ends *</label><input id="he2" type="datetime-local" min={v.starts || nowLocalInput()} value={v.ends} onChange={set("ends")} /></div>

@@ -1,6 +1,7 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
+import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
 
@@ -74,10 +75,10 @@ export type CustomPlan = {
 const PATTERNS = ["dots", "grid", "rings", "stripes", "sun", "waves"];
 export const customPlanId = (c: Pick<CustomPlan, "id" | "city_slug" | "starts_on"> & { plan_ref?: string }) => c.plan_ref || `x${c.id}-${c.city_slug}-${c.starts_on.replace(/-/g, "")}`;
 
-export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<string> = new Set()) {
+export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<string> = new Set(), activeCitySlugs = Object.keys(CONFIG.cities)) {
   const diff = (d: Date) => Math.round((d.getTime() - today.getTime()) / 864e5);
   const all: MeetEvent[] = [];
-  Object.entries(CONFIG.cities).filter(([, c]) => c.live).forEach(([city]) => {
+  activeCitySlugs.forEach((city) => {
     (CONFIG.samplePlans ? TEMPLATES : []).filter((t: any) => !hidden.has(t.key)).forEach((t: any) => {
       const ov = t.cities && t.cities[city]; if (!ov) return;
       const dates: Date[] = [];
@@ -151,7 +152,7 @@ export const priceLabel = (e: MeetEvent) =>
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
 export const eventUrl = (e: MeetEvent | string) => `/event/?id=${encodeURIComponent(typeof e === "string" ? e : e.id)}`;
 export const palette = (i: number): [string, string] => PALETTES[i % PALETTES.length];
-export const cityName = (c: string) => (c === "all" ? "All cities" : CONFIG.cities[c]?.name ?? c);
+export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c));
 
 export function whatsappLink(text: string) {
   return `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;

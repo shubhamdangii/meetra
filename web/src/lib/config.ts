@@ -4,7 +4,7 @@
    ========================================================= */
 export const CONFIG: {
   brand: string; tagline: string; whatsapp: string; email: string; instagram: string; whatsappCommunity: string;
-  defaultCity: string; cities: Record<string, { name: string; tag: string; live: boolean }>;
+  defaultCity: string; cities: Record<string, { name: string; tag: string; live: boolean; description?: string; image_url?: string | null; timezone?: string; latitude?: number | null; longitude?: number | null }>;
   showSampleNotice: boolean; samplePlans: boolean; siteUrl: string; supabaseUrl: string; supabaseAnonKey: string; loginWithGoogle: boolean; googleClientId: string; loginWithWhatsApp: boolean; mobileVerification: boolean; vapidPublicKey: string;
 } = {
   brand: "minglos",                 // shown as "minglos." everywhere
@@ -14,11 +14,8 @@ export const CONFIG: {
   instagram: "https://instagram.com/minglos.in",
   whatsappCommunity: "https://chat.whatsapp.com/",
 
-  defaultCity: "ahmedabad",
-  cities: {
-    ahmedabad: { name: "Ahmedabad", tag: "Amdavad",         live: true },
-    jaipur:    { name: "Jaipur",    tag: "the Pink City",   live: true },
-  },
+  defaultCity: "",
+  cities: {},
 
   // Set to false once you replace the sample reviews/stories with real ones.
   showSampleNotice: true,

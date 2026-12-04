@@ -6,15 +6,16 @@ import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
+import { setCityCatalog, type City } from "@/lib/cities";
 
-/** City centres for "near me" on the first visit (add a line when a new city goes live). */
-const CITY_AT: Record<string, [number, number]> = { ahmedabad: [23.0225, 72.5714], jaipur: [26.9124, 75.7873] };
 const NEAR_KM = 80;
 
 export type ConfirmOpts = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string };
 type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
+  cities: City[];
+  reloadCities: () => Promise<City[]>;
   customLoaded: boolean;                // real events (from the database) have arrived
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
@@ -37,6 +38,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [customLoaded, setCustomLoaded] = useState(false);
   const [today, setToday] = useState(() => new Date(0));
   const [city, setCityState] = useState(CONFIG.defaultCity);
+  const [cities, setCities] = useState<City[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [requests, setRequests] = useState<Req[]>([]);
   const [custom, setCustom] = useState<CustomPlan[]>([]);
@@ -51,37 +53,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [ask]);
 
-  // Once per browser: ask for the visitor's location (never stored or sent anywhere) and pick the nearest city we
-// run in. Further than NEAR_KM from all of them: show "Coming soon" with the cities we are in.
   const [soon, setSoon] = useState(false);
+  const reloadCities = useCallback(async () => {
+    const sb = getSupabase();
+    if (!sb) { setCities([]); setCityCatalog([]); return []; }
+    let { data, error } = await sb.from("cities").select("slug,name,description,image_url,is_live,timezone,latitude,longitude").order("name");
+    if (error) {
+      const fallback = await sb.from("cities").select("slug,name,is_live,timezone").order("name");
+      data = fallback.data as typeof data; error = fallback.error;
+    }
+    const rows = error ? [] : ((data ?? []) as Partial<City>[]).map((c) => ({
+      slug: c.slug ?? "", name: c.name ?? c.slug ?? "", description: c.description ?? "",
+      image_url: c.image_url ?? null, is_live: !!c.is_live, timezone: c.timezone ?? "Asia/Kolkata",
+      latitude: c.latitude ?? null, longitude: c.longitude ?? null,
+    })).filter((c) => !!c.slug);
+    setCities(rows); setCityCatalog(rows); return rows;
+  }, []);
+
+  // Everything that depends on the date or the visitor's browser starts after mount.
   useEffect(() => {
-    // asked once per browser, also for people who picked a city before this existed
-    if (store.get("mt-geo", "") || !("geolocation" in navigator)) return;
+    let alive = true;
+    setToday(startOfToday());
+    setSaved(store.get<string[]>("mt-saved", []));
+    setRequests(store.get<Req[]>("mt-requests", []));
+    setReady(true);
+    const selectedCity = (loadedCities: City[]) => {
+      if (!alive) return;
+      const chosen = store.get("mt-city", "");
+      const first = loadedCities.find((x) => x.is_live)?.slug ?? "";
+      const selected = loadedCities.some((x) => x.slug === chosen && x.is_live) ? chosen : first;
+      setCityState(selected); if (selected) store.set("mt-city", selected);
+    };
+    reloadCities().then(selectedCity).catch(() => {});
+    const sb = getSupabase();
+    const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    if (!sb) setCustomLoaded(true);
+    else sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data }) => {
+      if (!alive) return;
+      if (data?.length) setCustom(data as CustomPlan[]);
+      setCustomLoaded(true);
+    }, () => { if (alive) setCustomLoaded(true); });
+    return () => { alive = false; };
+  }, [reloadCities]);
+
+  useEffect(() => {
+    const sb = getSupabase(); if (!sb) return;
+    const ch = sb.channel("active-cities").on("postgres_changes", { event: "*", schema: "public", table: "cities" }, () => { reloadCities(); }).subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, [reloadCities]);
+
+  useEffect(() => {
+    if (!ready || !cities.length || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
     if (/^\/(admin|host|login|ticket)/.test(window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))) return;
     store.set("mt-geo", "asked");
     navigator.geolocation.getCurrentPosition((pos) => {
       const { latitude: la, longitude: lo } = pos.coords;
       const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-      const near = Object.entries(CITY_AT).filter(([c]) => CONFIG.cities[c]?.live).map(([c, [a, b]]) => [c, km(la, lo, a, b)] as const).sort((x, y) => x[1] - y[1])[0];
+      const near = cities.filter((c) => c.is_live && c.latitude != null && c.longitude != null).map((c) => [c.slug, km(la, lo, c.latitude!, c.longitude!)] as const).sort((x, y) => x[1] - y[1])[0];
       if (near && near[1] <= NEAR_KM) { setCityState(near[0]); store.set("mt-city", near[0]); }
       else setSoon(true);
     }, () => {}, { maximumAge: 6e5, timeout: 15000 });
-  }, []);
-
-  // Everything that depends on the date or the visitor's browser starts after mount.
-  useEffect(() => {
-    setToday(startOfToday());
-    const c = store.get("mt-city", CONFIG.defaultCity);
-    setCityState(CONFIG.cities[c]?.live ? c : CONFIG.defaultCity);   // "all" is no longer offered
-    setSaved(store.get<string[]>("mt-saved", []));
-    setRequests(store.get<Req[]>("mt-requests", []));
-    setReady(true);
-    // Plans the team added from the admin page (launches, specials).
-    const sb = getSupabase();
-    const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-    if (!sb) setCustomLoaded(true);
-    sb?.from("custom_plans").select("*").gte("starts_on", from).then(({ data }) => { if (data?.length) setCustom(data as CustomPlan[]); setCustomLoaded(true); }, () => setCustomLoaded(true));
-  }, []);
+  }, [ready, cities]);
 
   const [hiddenKeys, setHidden] = useState<Set<string>>(new Set());
   const reloadHidden = useCallback(() => {
@@ -115,7 +147,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const t = setInterval(check, 5 * 60_000);
     return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
-  const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys]);
+  const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
 
   const toast = useCallback((msg: string) => {
@@ -125,10 +157,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value: Ctx = {
-    ready, customLoaded, today, ...data, hiddenKeys, reloadHidden,
+    ready, cities, reloadCities, customLoaded, today, ...data, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
     city,
-    setCity: (c) => { setCityState(c); store.set("mt-city", c); },
+    setCity: (c) => { if (!cities.some((x) => x.slug === c && x.is_live)) return; setCityState(c); store.set("mt-city", c); },
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,

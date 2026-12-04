@@ -10,7 +10,7 @@ import { useAuth } from "./AuthProvider";
 import { burstFrom, buzz } from "./fx";
 import { noteInvite } from "./xp";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, downloadCalendar, eventUrl, fmtDay } from "@/lib/events";
+import { type MeetEvent, cityName, downloadCalendar, eventUrl, fmtDay } from "@/lib/events";
 import { absUrl } from "@/lib/store";
 
 export type ReqStatus = "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended";
@@ -83,7 +83,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
       <div className="pass-top">
         <span className="pass-eyebrow">Your door pass · show at entry</span>
         <b className="pass-title">{e.title}</b>
-        <span className="pass-when">{fmtDay(e.date)} · {e.time} · {e.area}, {CONFIG.cities[e.city].name}</span>
+        <span className="pass-when">{fmtDay(e.date)} · {e.time} · {e.area}, {cityName(e.city)}</span>
         <span className="pass-name">{name}{partySize > 1 ? <small> +1</small> : null}</span>
         <span className="pass-em" aria-hidden="true">{e.emoji}</span>
       </div>

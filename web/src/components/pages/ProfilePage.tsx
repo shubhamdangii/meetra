@@ -12,6 +12,7 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
+import { usePushToggle } from "../Notifications";
 
 type Form = {
   displayName: string; city: string; occupation: string; bio: string; fullName: string; dob: string; gender: string;
@@ -52,7 +53,8 @@ const HOUSE_RULES = [
 
 export default function ProfilePage() {
   const auth = useAuth();
-  const { toast, city } = useApp();
+  const push = usePushToggle();
+  const { toast, city, cities } = useApp();
   const router = useRouter();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -224,7 +226,7 @@ export default function ProfilePage() {
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
-                <option value="">Choose…</option>{Object.entries(CONFIG.cities).filter(([, c]) => c.live).map(([k, c]) => <option key={k} value={k}>{c.name}</option>)}
+                <option value="">Choose…</option>{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you <span className="hint">{f.bio.trim().length}/500 · 80+ gets full points</span></label>
@@ -282,6 +284,18 @@ export default function ProfilePage() {
         </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
+
+      {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
+        <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
+          <p className="muted">Choose whether Minglos can send plan and seat updates to this device.</p>
+          {push.state === "on" && <small className="notify-state on">On for this device</small>}
+          {push.state === "off" && <small className="notify-state">Off for this device</small>}
+          {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Change site permissions in your browser to enable alerts.</small>}
+          {push.state === "unsupported" && <small className="notify-state">This browser or device does not support push alerts. On iPhone, open Minglos from the Home Screen if available.</small>}
+        </div>
+        {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
+          : <button className="btn btn-ink btn-sm" type="button" disabled={push.state === "unsupported" || push.state === "unknown"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
+      </section>}
 
       {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
         <details className="pf-extra" open={false}>

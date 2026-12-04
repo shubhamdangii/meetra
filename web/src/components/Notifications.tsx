@@ -56,30 +56,57 @@ export function useNotifications() {
   return { list, unread, reload: load, markRead, clearAll };
 }
 
+export type PushState = "unknown" | "on" | "off" | "unsupported" | "denied";
 export function usePushToggle() {
   const auth = useAuth();
-  const [state, setState] = useState<"unknown" | "on" | "off" | "unsupported" | "denied">("unknown");
-  useEffect(() => {
-    (async () => {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !CONFIG.vapidPublicKey) return setState("unsupported");
-      if (Notification.permission === "denied") return setState("denied");
-      const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
-      setState(sub ? "on" : "off");
-    })().catch(() => setState("unsupported"));
-  }, []);
-  const enable = async () => {
+  const [state, setState] = useState<PushState>("unknown");
+  const refresh = useCallback(async (): Promise<PushState> => {
     try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || !CONFIG.vapidPublicKey) { setState("unsupported"); return "unsupported"; }
+      if (Notification.permission === "denied") { setState("denied"); return "denied"; }
+      const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
+      const next = sub ? "on" : "off"; setState(next); return next;
+    } catch { setState("unsupported"); return "unsupported"; }
+  }, []);
+  const syncExisting = useCallback(async () => {
+    try {
+      if (!auth.client || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
+      if (!sub) { setState("off"); return; }
+      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) return;
+      const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      setState(error ? "off" : "on");
+    } catch { setState("unsupported"); }
+  }, [auth.client]);
+  useEffect(() => { refresh().then((s) => { if (s === "on") syncExisting(); }); }, [refresh, syncExisting, auth.me?.id]);
+  const enable = useCallback(async () => {
+    try {
+      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) || !CONFIG.vapidPublicKey || !auth.client) { setState("unsupported"); return false; }
       const perm = await Notification.requestPermission();
-      if (perm !== "granted") return setState(perm === "denied" ? "denied" : "off");
+      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); return false; }
       const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` }));
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapidPublicKey) }));
-      const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      const { error } = await auth.client!.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-      setState(error ? "off" : "on");
-    } catch { setState("unsupported"); }
-  };
-  return { state, enable };
+      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) { setState("off"); return false; }
+      const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      setState(error ? "off" : "on"); return !error;
+    } catch { setState("unsupported"); return false; }
+  }, [auth.client]);
+  const disable = useCallback(async () => {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub && auth.client) {
+        const { error } = await auth.client.rpc("remove_my_push_sub", { p_endpoint: sub.endpoint });
+        if (error) return false;
+        if (!await sub.unsubscribe()) return false;
+      }
+      await refresh(); return true;
+    } catch { return false; }
+  }, [auth.client, refresh]);
+  return { state, enable, disable, refresh, syncExisting };
 }
 
 const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
@@ -92,6 +119,7 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
       <div className="nt">
         {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" onClick={push.enable}>📲 Turn on phone alerts</button>}
         {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
+        {push.state === "on" && <button className="linkish" type="button" onClick={async () => { if (await push.disable()) return; }}>Turn off on this device</button>}
         {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
         {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>For phone alerts, add minglos to your home screen (☰ → Get the app) and open it from there.</p>}
         {n.list.length > 0 && <div style={{ display: "flex", justifyContent: "flex-end", gap: 14 }}>

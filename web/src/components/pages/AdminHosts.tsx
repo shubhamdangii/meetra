@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { CONFIG } from "@/lib/config";
 import { ApproveHostDialog, type HostApp } from "../admin/ApproveHost";
+import { cityName } from "@/lib/events";
 
 type H = { id: number; created_at: string; city_slug: string; plan_title: string; category: string; pitch: string | null; experience: string | null;
   frequency: string | null; group_size: number | null; availability: string | null; status: string; team_note: string | null;
@@ -70,7 +70,7 @@ export function AdminHosts() {
             {i === openList.length && <tr className="sec-row"><td colSpan={8}><b>Live, rejected &amp; withdrawn</b> <button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh">↻</button></td></tr>}
             <motion.tr layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <td><div className="who">{r.avatar_url ? <img src={r.avatar_url} alt="" /> : <span className="ph">{(r.display_name || "?")[0]}</span>}<div><b>{r.full_name || r.display_name}</b><br /><small className="muted">{CONFIG.cities[r.city_slug]?.name ?? r.city_slug} · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small></div></div></td>
+              <td><div className="who">{r.avatar_url ? <img src={r.avatar_url} alt="" /> : <span className="ph">{(r.display_name || "?")[0]}</span>}<div><b>{r.full_name || r.display_name}</b><br /><small className="muted">{cityName(r.city_slug)} · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small></div></div></td>
               <td><span className="score-pill">{r.profile_score}</span></td>
               <td style={{ whiteSpace: "nowrap" }}>{r.phone ? <a href={`https://wa.me/${r.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>{r.phone}</a> : <span className="muted">no phone</span>}<br />
                 {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram </a>}{r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}</td>
