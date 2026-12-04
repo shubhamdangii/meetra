@@ -6,7 +6,7 @@ import { DECKS, PARTY } from "@/lib/games";
 import { CONFIG } from "@/lib/config";
 import { Wavy } from "../fx";
 
-const gameCover = (id: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/${id}.svg`;
+const gameCover = (id: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/${id}.webp`;
 
 export default function GamesPage() {
   return (
