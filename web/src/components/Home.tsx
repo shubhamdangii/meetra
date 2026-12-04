@@ -1,6 +1,6 @@
 "use client";
 // Interactive parts of the home page.
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -412,6 +412,7 @@ function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; a
 const POL_ROT = [5, -8, 7, -3];
 export function SwapHero() {
   const { list } = useCityPlans();
+  const reduceMotion = useReducedMotion();
   const picks = useMemo(() => onePerKind(list, 5), [list]);
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -481,15 +482,21 @@ export function SwapHero() {
           <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
             <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.4, ease }} />
           </svg>
-          <motion.svg className="swap-kite" viewBox="0 0 92 140" aria-hidden="true" animate={{ rotate: [12, 18, 12], y: [0, -8, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
-            <path d="M46 2 88 48 46 94 4 48Z" fill="var(--olive)" />
-            <path d="M46 2v92M4 48h84" stroke="var(--sage)" strokeWidth="1.8" />
-            <path d="M46 94c-10 10 10 16 0 26s8 12 0 18" stroke="var(--ink)" strokeWidth="1.8" fill="none" />
-            <path d="M38 108l8 4 8-4-8-4z" fill="var(--terra)" />
+          <motion.svg className="swap-spark" viewBox="0 0 64 64" aria-hidden="true"
+            animate={reduceMotion ? undefined : { rotate: [0, 12, 0], scale: [1, 0.88, 1] }}
+            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}>
+            <path d="M32 2 38 25 62 32 38 39 32 62 26 39 2 32 26 25Z" fill="var(--hot)" />
           </motion.svg>
           {photos.map((p, k) => (
-            <motion.figure key={p.src} className={`pol pol-${k}`} initial={{ opacity: 0, y: 60, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: POL_ROT[k] }}
-              transition={{ delay: 0.2 + k * 0.1, duration: 0.8, ease }} whileHover={{ rotate: 0, scale: 1.05, zIndex: 9 }}>
+            <motion.figure key={p.src} className={`pol pol-${k}`}
+              initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
+              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: [0, -4, 0], rotate: POL_ROT[k] }}
+              transition={reduceMotion ? { duration: 0 } : {
+                opacity: { delay: 0.2 + k * 0.1, duration: 0.8 },
+                rotate: { delay: 0.2 + k * 0.1, duration: 0.8, ease },
+                y: { delay: k * 0.3, duration: 4.6, repeat: Infinity, ease: "easeInOut" },
+              }}
+              whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k < 2 ? "eager" : "lazy"} />
               <figcaption>{p.caption?.toLowerCase()}</figcaption>
