@@ -50,7 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${display.variable} ${hand.variable}`}>
       <head>
         <link rel="stylesheet" href={`${BASE}/styles.css?v=20261204-2`} />
-        <link rel="stylesheet" href={`${BASE}/css-vars.css`} />
+        <link rel="stylesheet" href={`${BASE}/css-vars.css?v=20261204-3`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
