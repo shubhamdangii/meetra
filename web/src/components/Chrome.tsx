@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
+import wordmark from "./Wordmark.module.css";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -28,11 +29,15 @@ const LINKS = [
 ];
 
 /** The minglos wordmark. */
-export function Logo({ className = "logo" }: { className?: string; onDark?: boolean }) {
+export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const b = CONFIG.brand;
   return (
     <Link className={className} href="/" aria-label={`${b} home`}>
-      {b}
+      {animated ? <span aria-hidden="true" className={wordmark.brand}>
+        {Array.from(b).map((letter, index) => (
+          <span key={index} style={{ animationDelay: `${index * 55}ms` }}>{letter}</span>
+        ))}
+      </span> : b}
     </Link>
   );
 }
@@ -310,7 +315,7 @@ export function Header() {
     <>
       <header className={`site-header ${scrolled ? "scrolled" : path === "/" ? "on-hero" : ""}`}>
         <div className="wrap nav">
-          <Logo />
+          <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link key={l.key} href={l.href} className={active === l.key ? "active" : ""} style={{ position: "relative" }}>

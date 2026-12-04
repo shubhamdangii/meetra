@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import styles from "./EventPage.module.css";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
@@ -205,24 +206,37 @@ export default function EventPage() {
 
   return (
     <div className="wrap">
-      <nav className="crumbs"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link> / <span>{city}</span></nav>
-      <div className="ev-head">
+      <div className={styles.toolbar}>
+        <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
+        <div className={styles.actions}>
+          <SaveButton id={e.id} label />
+          <button className="btn btn-white btn-sm" onClick={share} aria-label="Share">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share
+          </button>
+        </div>
+      </div>
+      <div className={`ev-head ${styles.heading}`}>
         <div>
-          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>{e.title}</motion.h1>
-          <div className="meta"><span>{fmtDay(e.date)}</span>·<span>{e.time} – {e.end}</span>·<span>{e.area}, {city}</span>{e.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>
+          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>{e.title}</motion.h1>
+          <div className={styles.facts}>
+            <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+              <span>{fmtDay(e.date)} · {e.time}{e.end && ` – ${e.end}`}</span></div>
+            <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+              <span>{[e.area, city].filter(Boolean).join(", ")}</span></div>
+          </div>
           <div className="meta" style={{ marginTop: 8 }}>
             {hostTba(e) ? <span className="host-tba">🎙️ Host announced soon</span> : <>
             <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>
             hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}<span className="verified">✓</span></>}
+            {e.tags.map(t => <span key={t} className="tag">{t}</span>)}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 10 }}><SaveButton id={e.id} label /><button className="btn btn-white btn-sm" onClick={share}>↗ Share</button></div>
       </div>
 
-      <div className="ev-layout">
+      <div className={`ev-layout ${styles.layout}`}>
         <div>
           {(e.day >= 0 || pastPhoto) && <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} title /></motion.div>}
-          <p className="lede">{e.blurb}</p>
+          <EventIntro key={e.id} text={e.blurb} />
           <SectionNav price={priceShort(e)} cta={showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (state === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}
             items={[...(gallery.length > 1 ? [["photos", "Photos"]] : []), ["unfolds", "How it unfolds"], ["going", "Who's coming"], ["host", "Host"], ["where", "Location"], ["before", "Before you go"]] as [string, string][]} />
 
@@ -239,7 +253,7 @@ export default function EventPage() {
             <ol className="timeline">
               {e.steps.map((s, i) => (
                 <motion.li key={s} initial={{ opacity: 0, x: -16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.12 }}>
-                  <b>{s}</b><span className="muted">{["Everyone arrives, gets a name tag and a drink.", "This is where the table really starts talking.", "Most people stay longer than planned."][i] || ""}</span>
+                  <b>{s}</b>
                 </motion.li>
               ))}
             </ol>
@@ -452,5 +466,20 @@ function RealHost({ id, planRef }: { id: number; planRef: string }) {
         {rev.length > 0 && <ul className="host-reviews">{rev.map((x, i) => <li key={i}><b>{"★".repeat(x.rating)}</b> “{x.comment}” <small>– {x.first_name}</small></li>)}</ul>}
       </div>
     </Reveal>
+  );
+}
+
+function EventIntro({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!text?.trim()) return null;
+  const long = text.length > 165;
+  const preview = text.slice(0, 155).replace(/\s+\S*$/, "").trimEnd();
+  return (
+    <div className={styles.intro}>
+      <p id="event-intro">{long && !expanded ? preview + "…" : text}</p>
+      {long && <button type="button" aria-expanded={expanded} aria-controls="event-intro" onClick={() => setExpanded(value => !value)}>
+        {expanded ? "Show less" : "Read more"}
+      </button>}
+    </div>
   );
 }

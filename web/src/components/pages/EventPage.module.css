@@ -1,0 +1,37 @@
+.toolbar, .actions, .facts > div {
+  display: flex;
+  align-items: center;
+}
+.toolbar { justify-content: space-between; gap: 6px; padding: 10px 0 12px; }
+.toolbar nav { padding: 0; gap: 5px; font-size: 13px; }
+.actions { gap: 6px; flex-shrink: 0; }
+.actions button { min-height: 40px; padding: 7px 12px; gap: 5px; font-size: 13px; }
+.heading:global(.ev-head) { margin-bottom: 16px; overflow-wrap: anywhere; }
+.heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.046em; }
+.heading :global(.meta) { gap: 6px; font-size: 13px; font-weight: 500; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.facts > div { gap: 7px; }
+.facts svg { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.layout :global(.ev-hero) { border-radius: 20px; box-shadow: var(--sh); }
+.intro { margin: 17px 0 12px; max-width: 64ch; color: var(--ink-2); font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+.intro p { white-space: pre-line; }
+.intro button { color: var(--terra); font-weight: 700; font-size: 14px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.layout :global(.ev-sec) { padding: 24px 0; }
+.layout :global(.ev-sec) h2 { font-size: clamp(23px, 3vw, 28px); line-height: 1.2; margin-bottom: 14px; }
+.layout :global(.timeline) li { padding: 4px 0 20px 46px; min-height: 36px; }
+.layout :global(.timeline) li:last-child { padding-bottom: 0; }
+.layout :global(.timeline) li::after { background: var(--bd); }
+.layout :global(.timeline) b { font-size: 16px; font-weight: 600; line-height: 1.5; }
+@media (min-width: 1024px) {
+  .layout :global(.ev-hero) :global(.poster) { aspect-ratio: 1.75; }
+}
+@media (max-width: 720px) {
+  .toolbar { padding: 5px 0 10px; }
+  .toolbar nav { font-size: 12px; }
+  .actions button { padding: 7px 9px; font-size: 12px; }
+  .facts { flex-direction: column; font-size: 14px; gap: 4px; margin-top: 10px; }
+  .layout :global(.ev-hero) :global(.poster) { aspect-ratio: 16/10; }
+  .intro { font-size: 15px; margin: 14px 0 8px; }
+  .layout :global(.ev-sec) { padding: 20px 0; }
+  .layout :global(.timeline) b { font-size: 15px; }
+}

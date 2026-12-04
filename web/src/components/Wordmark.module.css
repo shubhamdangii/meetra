@@ -1,0 +1,22 @@
+.brand {
+  display: inline-flex;
+  white-space: nowrap;
+}
+.brand > span {
+  display: inline-block;
+  transform-origin: 50% 80%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand > span {
+    animation: pop 4.2s cubic-bezier(.33, 0, .2, 1) infinite;
+  }
+  .brand > span:nth-child(-n+3) { --spread: -.18em; --tilt: -7deg; }
+  .brand > span:nth-child(n+5) { --spread: .18em; --tilt: 7deg; }
+}
+@keyframes pop {
+  0%, 19%, 100% { transform: none; }
+  3% { transform: translateY(.055em) scale(1.07, .88); }
+  8% { transform: translate(var(--spread, 0), -.21em) rotate(var(--tilt, 0deg)) scale(1.1); }
+  12% { transform: translateY(.04em) scale(1.04, .94); }
+  15% { transform: translateY(-.035em); }
+}
