@@ -491,11 +491,10 @@ export function SwapHero() {
           {photos.map((p, k) => (
             <motion.figure key={p.src} className={`pol pol-${k}`}
               initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
-              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: [0, -14, 0], rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
+              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: 0, rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
               transition={reduceMotion ? { duration: 0 } : {
                 opacity: { delay: 0.2 + k * 0.1, duration: 0.8 },
-                y: { delay: k * 0.32, duration: 2.8, repeat: Infinity, ease: "easeInOut" },
-                rotate: { delay: 0.2 + k * 0.32, duration: 2.8, repeat: Infinity, ease: "easeInOut" },
+                rotate: { delay: 0.2 + k * 0.32, duration: 3.2, repeat: Infinity, ease: "easeInOut" },
               }}
               whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -701,8 +700,11 @@ export function HowItWorks({ items }: { items: string[][] }) {
       <svg className="how-string" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M10 60C200 -10 380 130 600 60S1000 -10 1190 60" /></svg>
       {items.map(([n, t, d], i) => (
         <Reveal key={n} delay={i * 0.12} className="how-step">
-          <span className={`how-kite k${i}`}><span>{n}</span></span>
-          <h3>{t}</h3><p>{d}</p>
+          <div className="how-step-head">
+            <span className={`how-kite k${i}`}><span>{n}</span></span>
+            <h3>{t}</h3>
+          </div>
+          <p>{d}</p>
         </Reveal>
       ))}
     </div>

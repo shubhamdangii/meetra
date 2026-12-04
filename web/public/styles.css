@@ -3369,7 +3369,18 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .pol{transform-origin:50% 55%}
 .hero-badge{will-change:transform}
 .foot-wave{animation:footer-wave-float 5s ease-in-out infinite;will-change:transform}
-@keyframes footer-wave-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes footer-wave-float{0%,100%{transform:translate3d(0,0,0) scaleY(1)}50%{transform:translate3d(0,-16px,0) scaleY(1.08)}}
+.pol{--pol-float-height:18px;animation:polaroid-float 3s ease-in-out infinite;will-change:transform,translate}
+.pol-1{animation-delay:-.65s}.pol-2{animation-delay:-1.3s}.pol-3{animation-delay:-1.95s}
+@keyframes polaroid-float{0%,100%{translate:0 0}50%{translate:0 calc(0px - var(--pol-float-height))}}
+.how-step-head{display:flex;align-items:center;gap:12px;min-width:0}
+.how-step-head .how-kite{flex:0 0 40px;width:40px;height:40px;margin:0 6px 0 3px}
+.how-step-head .how-kite span{font-size:15px}
+.how-step-head h3{flex:1;min-width:0;margin:0;font-size:clamp(15px,2vw,19px);line-height:1.2}
+.how-step>p{margin-top:14px}
+.site-footer .foot-grid>div:first-child p{max-width:none;white-space:nowrap;font-size:clamp(11px,3.5vw,14px);letter-spacing:-.035em}
+@media (min-width:901px) and (max-width:1100px){.site-footer .foot-grid>div:first-child p{font-size:10px}}
+@media (min-width:1101px) and (max-width:1199px){.site-footer .foot-grid>div:first-child p{font-size:12px}}
 .how-h{font-size:clamp(27px,3.4vw,44px);margin-bottom:22px}
 .how-kite{width:48px;height:48px}
 .how-step h3{margin-top:16px}
@@ -3377,5 +3388,6 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 @media (max-width:560px){
   .swap-hero{padding-bottom:64px}
   .swap-spark{left:1%;right:auto;top:3%;width:32px}
+  .pol{--pol-float-height:24px}
 }
-@media (prefers-reduced-motion:reduce){.foot-wave{animation:none;will-change:auto}}
+@media (prefers-reduced-motion:reduce){.foot-wave,.pol{animation:none;will-change:auto;translate:none}}
