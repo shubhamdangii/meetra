@@ -10,11 +10,34 @@ import { burst, buzz } from "../fx";
 import { type MeetEvent, EVENT_TYPES, eventUrl, hostLine, hostNames, ideaRef, priceLabel, priceShort, relDay, bookingState, typeImages } from "@/lib/events";
 import { store } from "@/lib/store";
 import { refreshPlanCount, usePlanCount } from "@/lib/eventMedia";
+import { getSupabase } from "@/lib/supabase";
 
 type Reaction = "interested" | "skip";
 /** A deck card: a real dated plan, or an event type with no date yet (an "idea"). */
 type Item = { id: string; e?: MeetEvent; idea?: { type: string; img: string | null } };
 const KEY = "mt-swipes";
+
+function useRankedCounts(refs: string[]) {
+  const [rows, setRows] = useState<{ ref: string; likes: number }[]>([]);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const client = getSupabase();
+      if (!client || document.visibilityState !== "visible") return;
+      const result: { plan_ref: string; interested: number }[] = [];
+      for (let i = 0; i < refs.length; i += 300) {
+        const { data, error } = await client.rpc("plan_counts", { p_refs: refs.slice(i, i + 300) });
+        if (error) return;
+        result.push(...(data ?? []));
+      }
+      if (active) setRows(result.map(row => ({ ref: row.plan_ref, likes: row.interested })));
+    };
+    void load();
+    const timer = setInterval(load, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [refs]);
+  return rows;
+}
 
 function SwipeCard({ e, idea, planRef, top, depth, onDecide, onOpen, today }: {
   e?: MeetEvent; idea?: Item["idea"]; planRef: string; top: boolean; depth: number; onDecide: (r: Reaction) => void; onOpen: () => void; today: Date;
@@ -94,6 +117,7 @@ export default function SwipePage() {
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<Item | null>(null);
   const totals = usePlanCount(receipt?.id ?? "", !!receipt, 3000);
+  const [showAllRanks, setShowAllRanks] = useState(false);
   useEffect(() => { setUndo([]); setReceipt(null); }, [city]);
 
   // Every date of every plan still taking requests in the chosen city (same list as Explore minus closed ones), soonest first.
@@ -105,6 +129,8 @@ export default function SwipePage() {
       .map((t): Item => ({ id: ideaRef(t, city), idea: { type: t, img: typeImages(t)[0] ?? null } }));
     return [...evs.map((e): Item => ({ id: e.id, e })), ...ideas];
   }, [upcoming, inCity, city]);
+  const rankRefs = useMemo(() => deck.map(item => item.id), [deck]);
+  const ranked = useRankedCounts(rankRefs);
   const left = deck.filter((x) => !swipes[x.id]);
   const top = left[0];
 
@@ -189,7 +215,7 @@ export default function SwipePage() {
             <span style={{ flexShrink: 0 }}>{totals && totals.skipped !== null ? `♥ ${totals.interested} likes · × ${totals.skipped} dislikes` : "Updating totals…"}</span>
           </>}
         </div>
-        <div className="deck" onDragStartCapture={event => event.preventDefault()} style={!left.length && ready ? { height: "auto" } : { minHeight: "min(480px, 119vw)" }} aria-live="polite">
+        <div className="deck" onDragStartCapture={event => event.preventDefault()} style={!left.length && ready ? { height: "auto" } : undefined} aria-live="polite">
           {!ready && <div className="skeleton" style={{ position: "absolute", inset: 0 }} />}
           <AnimatePresence custom={lastDir}>
             {left.slice(0, 3).map((x, i) => (
@@ -205,6 +231,18 @@ export default function SwipePage() {
             </motion.div>
           )}
         </div>
+
+        {ranked.length > 0 && <section className="most-wanted" aria-label="Most wanted plans">
+          <button className="mw-heading" aria-expanded={showAllRanks} onClick={() => setShowAllRanks(v => !v)}>
+            <span><small>THE CROWD PICK</small><b>🔥 Most wanted this week</b></span>
+            <span>{showAllRanks ? "Show less ↑" : "Top picks ↓"}</span>
+          </button>
+          <div className="mw-list">{[...ranked].sort((a,b) => b.likes-a.likes || a.ref.localeCompare(b.ref)).slice(0,showAllRanks?8:3).map((row,index) => {
+            const item=deck.find(entry=>entry.id===row.ref); if(!item) return null;
+            const max=Math.max(1,...ranked.map(x=>x.likes));
+            return <div className="mw-row" key={row.ref}><span className="mw-rank">{String(index+1).padStart(2,"0")}</span><span className="mw-name">{item.e?.title??item.idea?.type}</span><span className="mw-votes">♥ {row.likes}</span><span className="mw-track"><i style={{width:`${row.likes?Math.max(8,row.likes/max*100):0}%`}}/></span></div>;
+          })}</div>
+        </section>}
 
         <div className="swipe-btns">
           <motion.button whileTap={{ scale: 0.85 }} whileHover={{ y: -3 }} className="sbtn small" disabled={busy || !undo.length} onClick={back} title="Undo (Backspace)" aria-label="Undo last swipe">↩</motion.button>
