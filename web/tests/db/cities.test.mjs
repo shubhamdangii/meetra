@@ -25,8 +25,10 @@ async function as(who, sql, p = []) {
 await c.connect();
 await c.query("begin");
 try {
-  const done = (await c.query("select 1 from supabase_migrations.schema_migrations where version = '20261205000000'")).rows.length;
-  if (!done) { await c.query(fs.readFileSync(`${root}/supabase/migrations/20261205000000_city_activation_new_badge.sql`, "utf8")); console.log("  (migration 20261205000000 applied inside this rolled-back transaction: dry run)"); }
+  for (const v of ["20261205000000_city_activation_new_badge", "20261205010000_city_first_activation_only"]) {
+    const done = (await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length;
+    if (!done) { await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`); }
+  }
   const admin = await q1("select au.id auth from public.main_admin_emails m join auth.users au on lower(au.email) = lower(m.email) order by au.created_at limit 1");
   const tag = Date.now().toString(36);
   const a = await q1(`insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -47,14 +49,21 @@ try {
   ok("switching it on records the activation time", r.ok && r.row.activated_at !== null, r.err);
   r = await as("anon", "select public.is_new(cities.*) n from public.cities where slug = 'test-city'");
   ok("a freshly activated city is NEW", r.ok && r.row.n === true);
+  // pretend 31 days have passed: only the test can do this (the trigger ignores hand-set dates), so it is switched off for this one step
+  await c.query("alter table public.cities disable trigger cities_activated");
   await c.query("update public.cities set activated_at = now() - interval '31 days' where slug = 'test-city'");
+  await c.query("alter table public.cities enable trigger cities_activated");
   r = await as("anon", "select public.is_new(cities.*) n from public.cities where slug = 'test-city'");
   ok("after 30 days the NEW badge is gone", r.ok && r.row.n === false);
   await as(admin.auth, "update public.cities set is_live = false where slug = 'test-city'");
-  r = await as(admin.auth, "update public.cities set is_live = true where slug = 'test-city' returning activated_at > now() - interval '1 minute' fresh");
-  ok("switching off and on again starts a new 30 days", r.ok && r.row.fresh === true);
-  r = await as(admin.auth, "update public.cities set description = 'changed' where slug = 'test-city' returning activated_at > now() - interval '1 minute' kept");
-  ok("editing the description does not reset the activation time", r.ok && r.row.kept === true);
+  r = await as(admin.auth, "update public.cities set is_live = true where slug = 'test-city' returning activated_at < now() - interval '30 days' kept, cities.is_new n");
+  ok("switching off and on again keeps the FIRST activation date (no NEW again)", r.ok && r.row.kept === true && r.row.n === false, JSON.stringify(r.row));
+  r = await as(admin.auth, "update public.cities set activated_at = now() where slug = 'test-city' returning activated_at < now() - interval '30 days' kept");
+  ok("an activation date typed in by hand is ignored", r.ok && r.row.kept === true, JSON.stringify(r.row));
+  r = await as(admin.auth, "insert into public.cities (slug, name, is_live, activated_at) values ('test-city-3', 'Livepur', true, '2020-01-01') returning activated_at > now() - interval '1 minute' fresh");
+  ok("a city added as active gets today as its first activation", r.ok && r.row.fresh === true, r.err);
+  r = await as(admin.auth, "update public.cities set description = 'changed' where slug = 'test-city' returning activated_at < now() - interval '30 days' kept");
+  ok("editing the description does not change the activation time", r.ok && r.row.kept === true);
   r = await as(admin.auth, "insert into public.cities (slug, name) values ('test-city-2', '  testpur ')");
   ok("a duplicate city name (any case, spaces) is refused", !r.ok && /cities_name_unique/.test(r.err), r.err);
   r = await as(admin.auth, "select slug, events, plans from public.admin_city_usage() where slug in ('ahmedabad','test-city') order by slug");
