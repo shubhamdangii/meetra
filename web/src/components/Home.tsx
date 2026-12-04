@@ -11,6 +11,7 @@ import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages } from "@/lib/events";
+import { usePastPhoto } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
@@ -859,17 +860,28 @@ export function TripBanner() {
 
 /* ---------- "Been there": plans that already happened, stamped ---------- */
 export function BeenThere() {
-  const { ready, past, inCity } = useApp();
-  const items = useMemo(() => past.filter(inCity).filter((e, k, xs) => coverOf(e) && xs.findIndex((x) => short(x.title) === short(e.title)) === k).slice(0, 10), [past, inCity]);
-  if (!ready || items.length < 2) return null;
+  const { ready, past, inCity, city } = useApp();
+  const { photoFor } = usePastPhoto(city);
+  const items: { event: MeetEvent; photo: string }[] = [];
+  const seen = new Set<string>();
+  for (const event of past) {
+    const title = short(event.title);
+    if (!inCity(event) || seen.has(title)) continue;
+    const photo = photoFor(event);
+    if (!photo) continue;
+    items.push({ event, photo });
+    seen.add(title);
+    if (items.length === 10) break;
+  }
+  if (!ready || !items.length) return null;
   return (
     <section className="wrap sec been">
       <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
       <Gallery label="Past plans">
-        {items.map((e) => (
+        {items.map(({ event: e, photo }) => (
           <Link key={e.id} href="/past/" className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverOf(e) as string} alt="" loading="lazy" />
+            <img src={photo} alt={`Meetup photo · ${e.title}`} loading="lazy" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
             <b>{short(e.title)}</b><small>{e.date.getDate()} {MON[e.date.getMonth()]} · {e.area}</small>
           </Link>

@@ -8,7 +8,8 @@ import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { Lightbox, type Photo } from "./Photos";
 import { compressImage } from "@/lib/imageCompress";
-import { cityName, fmtTime } from "@/lib/events";
+import { cityName, fmtTime, typePhotos, hash, type MeetEvent } from "@/lib/events";
+import { useTypeUploads } from "@/lib/eventMedia";
 import { getSupabase } from "@/lib/supabase";
 
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string };
@@ -48,13 +49,34 @@ export function DiaryUploader({ planRef, label = "📸 Add to photo diary" }: { 
   );
 }
 
-export function useDiaries(city: string | null) {
+export function useDiaries(city: string | null | undefined) {
   const [rows, setRows] = useState<DiaryRow[] | null>(null);
   useEffect(() => {
+    if (city === undefined) return;
     const sb = getSupabase(); if (!sb) { setRows([]); return; }
-    sb.rpc("photo_diaries", { p_city: city }).then(({ data }) => setRows((data as DiaryRow[]) ?? []));
+    let active = true;
+    sb.rpc("photo_diaries", { p_city: city }).then(({ data }) => {
+      if (active) setRows((data as DiaryRow[]) ?? []);
+    });
+    return () => { active = false; };
   }, [city]);
   return rows;
+}
+
+export function usePastPhoto(city: string | null | undefined) {
+  const diaries = useDiaries(city);
+  const uploads = useTypeUploads();
+  const photoFor = (event: MeetEvent) => {
+    const diary = diaries?.find(row => row.plan_ref === event.id)?.cover;
+    const isPhoto = (url?: string | null): url is string =>
+      !!url && !/\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
+    if (isPhoto(diary)) return diary;
+    if (isPhoto(event.photoUrl)) return event.photoUrl;
+    const type = event.eventType || event.title.split(" · ")[0];
+    const photos = [...(uploads[type] ?? []), ...typePhotos(type)].filter(isPhoto);
+    return photos.length ? photos[hash(event.id) % photos.length] : null;
+  };
+  return { diaries, photoFor };
 }
 
 export function DiaryCards({ rows }: { rows: DiaryRow[] }) {

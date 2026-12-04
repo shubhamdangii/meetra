@@ -3,13 +3,11 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { DiaryCards, DiaryView, useDiaries } from "../Diary";
+import { DiaryCards, DiaryView, usePastPhoto } from "../Diary";
 import { useApp } from "../AppProvider";
-import { Chips, Empty, Poster, ease } from "../ui";
-import { CONFIG } from "@/lib/config";
-import { eventUrl, hash, hostLine, hostNames, relDay } from "@/lib/events";
+import { Chips, Empty, ease } from "../ui";
 
-const EXTRAS = ["📸", "🥂", "😂", "🎉", "🤝", "☕", "🌟", "🫶"];
+import { eventUrl, hash, hostLine, relDay } from "@/lib/events";
 
 export default function PastPage() {
   // /past/?diary=<plan> opens one photo diary
@@ -20,8 +18,7 @@ export default function PastPage() {
 
 function PastList() {
   const { ready, past, inCity, today, city } = useApp();
-  const diaries = useDiaries(city);
-  const photosByPlan = new Map((diaries ?? []).map((d) => [d.plan_ref, d.cover]));
+  const { diaries, photoFor } = usePastPhoto(city);
   const [cat, setCat] = useState("all");
   const [limit, setLimit] = useState(9);
   const list = past.filter((e) => inCity(e) && (cat === "all" || e.cat === cat));
@@ -42,17 +39,15 @@ function PastList() {
         {ready && !list.length && <Empty title="No past nights here yet.">Check back after the first few plans.</Empty>}
         {list.slice(0, limit).map((e, i) => {
           const h = hash(e.id);
-          const a = { ...e, emoji: EXTRAS[h % 8], pal: (e.pal + 3) % 10, pattern: "dots" };
-          const b = { ...e, emoji: EXTRAS[(h >> 3) % 8], pal: (e.pal + 6) % 10, pattern: "stripes" };
-          const realPhoto = photosByPlan.get(e.id);
+          const realPhoto = photoFor(e);
           return (
             <motion.div key={e.id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
               transition={{ duration: 0.5, ease, delay: (i % 3) * 0.08 }} whileHover={{ y: -6, rotate: -0.6 }}>
               <Link className="story" href={eventUrl(e)} style={{ display: "block" }}>
                 {realPhoto ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img className="story-photo" src={realPhoto} alt={`A real photo from ${e.title}`} loading="lazy" />
-                ) : <div className="collage"><Poster e={e} /><Poster e={a} badge={false} /><Poster e={b} badge={false} /></div>}
+                  <img className="story-photo" src={realPhoto} alt={`Meetup photo · ${e.title}`} loading="lazy" />
+                ) : null}
                 <div className="sb"><span className="eyebrow">{relDay(e.date, today)} · {e.area}</span><h3>{e.title}</h3>
                   <span className="muted" style={{ fontSize: 14 }}>{e.seats - (h % 4)} strangers · {hostLine(e).replace(/^Hosted/, "hosted")}</span></div>
               </Link>

@@ -106,6 +106,13 @@ export function crowdLine(a: Attendees): string {
 export type PlanCount = { approved_seats: number; waitlisted: number; interested: number; skipped: number | null };
 const countCache = new Map<string, PlanCount>();
 const countWant = new Set<string>();
+const invalidated = new Set<string>();
+export function refreshPlanCount(ref: string) {
+  countCache.delete(ref);
+  if (countFetching.has(ref)) invalidated.add(ref);
+  else queueCounts(ref, true);
+  countSubs.forEach(fn => fn());
+}
 const countFetching = new Set<string>();
 const countSubs = new Set<() => void>();
 let countTimer: ReturnType<typeof setTimeout> | null = null;
@@ -123,14 +130,18 @@ function flushCounts() {
   refs.forEach((r) => countFetching.add(r));
   Promise.resolve(sb.rpc("plan_counts", { p_refs: refs })).then(({ data, error }) => {
     if (error) return;
-    for (const r of refs) if (!countCache.has(r)) countCache.set(r, { approved_seats: 0, waitlisted: 0, interested: 0, skipped: null });
+    for (const r of refs) if (!invalidated.has(r) && !countCache.has(r)) countCache.set(r, { approved_seats: 0, waitlisted: 0, interested: 0, skipped: null });
     for (const row of (data ?? []) as (Partial<PlanCount> & { plan_ref: string; approved_seats: number; waitlisted: number; interested: number })[]) {
+      if (invalidated.has(row.plan_ref)) continue;
       countCache.set(row.plan_ref, { approved_seats: row.approved_seats, waitlisted: row.waitlisted, interested: row.interested, skipped: typeof row.skipped === "number" ? row.skipped : null });
     }
   }).catch(() => {
     // Keep the last good totals and retry on the next visible refresh.
   }).finally(() => {
-    refs.forEach((r) => countFetching.delete(r));
+    refs.forEach((r) => {
+      countFetching.delete(r);
+      if (invalidated.delete(r)) queueCounts(r, true);
+    });
     countSubs.forEach((fn) => fn());
   });
 }
@@ -140,7 +151,7 @@ export function usePlanCount(ref: string, enabled: boolean, refreshMs = 0): Plan
     if (!enabled) return;
     const fn = () => bump((x) => x + 1);
     countSubs.add(fn);
-    queueCounts(ref);
+    queueCounts(ref, refreshMs > 0);
     if (refreshMs > 0) {
       const refresh = () => { if (document.visibilityState === "visible") queueCounts(ref, true); };
       const interval = setInterval(refresh, refreshMs);

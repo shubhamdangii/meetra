@@ -15,6 +15,7 @@ import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
 import { areaPoint } from "@/lib/geo";
 import { ExactLocation, WhoComing } from "../EventBits";
+import { usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
@@ -60,6 +61,7 @@ export default function EventPage() {
   }, [e]);
 
   const uploads = useTypeUploads();
+  const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [pos, setPos] = useState<number | null>(null);
@@ -103,6 +105,7 @@ export default function EventPage() {
     </section>
   );
 
+  const pastPhoto = e.day < 0 ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
@@ -218,7 +221,7 @@ export default function EventPage() {
 
       <div className="ev-layout">
         <div>
-          <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={e} title /></motion.div>
+          {(e.day >= 0 || pastPhoto) && <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} title /></motion.div>}
           <p className="lede">{e.blurb}</p>
           <SectionNav price={priceShort(e)} cta={showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (state === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}
             items={[...(gallery.length > 1 ? [["photos", "Photos"]] : []), ["unfolds", "How it unfolds"], ["going", "Who's coming"], ["host", "Host"], ["where", "Location"], ["before", "Before you go"]] as [string, string][]} />

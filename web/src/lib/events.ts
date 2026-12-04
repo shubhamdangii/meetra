@@ -45,6 +45,7 @@ export type MeetEvent = {
   seats: number; left: number; emoji: string; pal: number; pattern: string;
   blurb: string; steps: string[]; tags: string[]; image: string | null;
   hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
+  photoUrl?: string | null;
   eventType?: string | null;                 // folder name in public/images/events
   audience: Audience;                        // who can come
   part?: "day" | "night";                    // chosen by the team; empty = from the start time
@@ -120,7 +121,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps?.length ? c.steps : ["Your host starts with an easy game", "Settle in with the group", "Swap numbers only if you want to"],
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), image: typeImages(c.event_type)[0] ?? imgSrc(c.image_url) ?? null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), photoUrl: imgSrc(c.image_url), image: typeImages(c.event_type)[0] ?? imgSrc(c.image_url) ?? null, eventType: c.event_type ?? null,
       hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
