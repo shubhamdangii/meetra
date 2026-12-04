@@ -3504,3 +3504,8 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .mw-list{margin-top:8px}.mw-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
 .mw-rank{font-size:12px;font-weight:800;color:var(--terra)}.mw-name{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mw-votes{font-size:11px;font-weight:800;color:var(--terra)}.mw-track{grid-column:2/4;height:4px;border-radius:8px;background:var(--bd);overflow:hidden}.mw-track i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--sun));border-radius:inherit}
 @media(max-width:820px){.deck{aspect-ratio:4/5;max-height:560px}.swipe-btns{margin-top:14px}}
+
+/* ---- city NEW badge (database decides: live and activated less than 30 days ago) ---- */
+.city-new{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--terra);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle;line-height:1.6}
+.city-admin-info h3+.city-new{margin-left:0}
+.city-admin-buttons{flex-wrap:wrap}

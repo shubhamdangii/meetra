@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
+import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
 import { DiaryUploader } from "../Diary";
@@ -223,7 +224,12 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [view, setView] = useState<"cards" | "list">("cards"); const [newTick, setNewTick] = useState(0);
-  const [city, setCity] = useState(""); const [host, setHost] = useState(""); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
+  const [city, setCity] = useState(""); const [host, setHost] = useState("");
+  // opened from Manage cities with ?city=<slug>: start filtered to that city
+  useEffect(() => {
+    const u = new URL(window.location.href); const c = u.searchParams.get("city");
+    if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
+  }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
   const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change"; ev?: AdminEvent; f: EventFormValue } | null>(null);
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
@@ -324,7 +330,7 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setView("cards"); setNewTick((n) => n + 1); }}>＋ New event</button>
         <input className="adm-search" placeholder="Search title, area, host…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
+        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}{city && !CITIES.includes(city) && <option value={city}>{cityLabel(city)} (inactive)</option>}</select>
         <select className="select" value={host} onChange={(e) => setHost(e.target.value)} aria-label="Host"><option value="">All hosts</option><option value="team">Host not decided yet</option>
           {hosts.filter((h) => !city || h.city_slug === city).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={refresh}>↻</button>

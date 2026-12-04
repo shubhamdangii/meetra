@@ -9,6 +9,8 @@ export type City = {
   timezone: string;
   latitude: number | null;
   longitude: number | null;
+  activated_at?: string | null;   // when it was last switched on (set by the database)
+  is_new?: boolean;               // live and activated less than 30 days ago (worked out by the database)
 };
 
 let catalog: City[] = [];

@@ -57,7 +57,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reloadCities = useCallback(async () => {
     const sb = getSupabase();
     if (!sb) { setCities([]); setCityCatalog([]); return []; }
-    let { data, error } = await sb.from("cities").select("slug,name,description,image_url,is_live,timezone,latitude,longitude").order("name");
+    let { data, error } = await sb.from("cities").select("slug,name,description,image_url,is_live,timezone,latitude,longitude,activated_at,is_new").order("name");
     if (error) {
       const fallback = await sb.from("cities").select("slug,name,is_live,timezone").order("name");
       data = fallback.data as typeof data; error = fallback.error;
@@ -66,6 +66,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       slug: c.slug ?? "", name: c.name ?? c.slug ?? "", description: c.description ?? "",
       image_url: c.image_url ?? null, is_live: !!c.is_live, timezone: c.timezone ?? "Asia/Kolkata",
       latitude: c.latitude ?? null, longitude: c.longitude ?? null,
+      activated_at: c.activated_at ?? null, is_new: !!c.is_new,
     })).filter((c) => !!c.slug);
     setCities(rows); setCityCatalog(rows); return rows;
   }, []);

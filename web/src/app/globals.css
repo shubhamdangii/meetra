@@ -3493,3 +3493,8 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .santa-late-state{border-color:#dce3cb;background:linear-gradient(140deg,#fff 0%,#f7f8ef 100%)}.santa-late-state h2{margin:1px 0 0;font-size:21px}.santa-late-state p{margin:0;color:var(--muted);font-size:13px}
 @media(max-width:620px){.santa-room-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.santa-request{align-items:flex-start;flex-direction:column}.santa-request>div{justify-content:flex-start}.santa-roster .santa-players li{align-items:flex-start;flex-direction:column}.santa-roster-actions{justify-content:flex-start}.santa-next-round{grid-template-columns:1fr}.santa-next-round h3{grid-column:1}.santa-next-round .btn{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.santa-live-dot{box-shadow:none}}
+
+/* ---- city NEW badge (database decides: live and activated less than 30 days ago) ---- */
+.city-new{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--terra);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle;line-height:1.6}
+.city-admin-info h3+.city-new{margin-left:0}
+.city-admin-buttons{flex-wrap:wrap}

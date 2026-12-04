@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import type { City } from "@/lib/cities";
@@ -18,6 +18,30 @@ export function AdminCities() {
   const [busy, setBusy] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
   const [error, setError] = useState("");
+  // events and plans per city (from admin_city_usage): a city with any is only switched off, never deleted
+  const [usage, setUsage] = useState<Record<string, { events: number; plans: number; team: number }>>({});
+  const [sure, setSure] = useState<string | null>(null);
+  const [usageErr, setUsageErr] = useState("");
+  const loadUsage = async () => {
+    if (!client) return;
+    // events and plans per city, plus sub-admin links (those rows would be removed silently with the city)
+    const [u, ca, inv] = await Promise.all([client.rpc("admin_city_usage"), client.from("city_admins").select("city_slug"), client.from("sub_admin_invites").select("city_slug")]);
+    if (u.error) { setUsageErr(u.error.message); return; }
+    const team = new Map<string, number>();
+    for (const r of [...((ca.data ?? []) as { city_slug: string }[]), ...((inv.data ?? []) as { city_slug: string }[])]) team.set(r.city_slug, (team.get(r.city_slug) ?? 0) + 1);
+    const teamKnown = !ca.error && !inv.error;
+    setUsageErr("");
+    setUsage(Object.fromEntries(((u.data ?? []) as { slug: string; events: number; plans: number }[]).map((r) => [r.slug, { events: Number(r.events), plans: Number(r.plans), team: teamKnown ? team.get(r.slug) ?? 0 : 1 }])));
+  };
+  useEffect(() => { loadUsage(); }, [client, cities.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const remove = async (c: City) => {
+    if (!client || busy) return;
+    setBusy(true);
+    const { error: err, count } = await client.from("cities").delete({ count: "exact" }).eq("slug", c.slug);
+    if (err || !count) toast(err && /foreign key/i.test(err.message) ? `${c.name} has events or members, so it can only be deactivated` : `Could not delete ${c.name}${err ? ": " + err.message : ""}`);
+    else { await reloadCities(); toast(`${c.name} deleted`); }
+    setSure(null); setBusy(false);
+  };
   const ordered = useMemo(() => [...cities].sort((a, b) => Number(b.is_live) - Number(a.is_live) || a.name.localeCompare(b.name)), [cities]);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((old) => ({ ...old, [key]: value }));
   const startEdit = (c?: City) => {
@@ -36,7 +60,7 @@ export function AdminCities() {
     setBusy(true); setError("");
     const payload = { slug, name: draft.name.trim(), description: draft.description.trim(), image_url: draft.image_url.trim() || null, latitude: lat, longitude: lng, is_live: draft.is_live };
     const result = editSlug ? await client.from("cities").update(payload).eq("slug", editSlug) : await client.from("cities").insert(payload);
-    if (result.error) { setError(result.error.message); setBusy(false); return; }
+    if (result.error) { setError(/cities_name_unique|cities_pkey|duplicate key/.test(result.error.message) ? "A city with this name or slug already exists." : result.error.message); setBusy(false); return; }
     await reloadCities(); setBusy(false); setEditSlug(null); setEditing(false); setDraft(blank); toast(editSlug ? "City updated" : "City added");
   };
   const toggle = async (c: City) => {
@@ -76,10 +100,15 @@ export function AdminCities() {
       {error && <p className="form-msg err" role="alert">{error}</p>}
       <div className="city-admin-actions"><button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={() => { setEditing(false); setEditSlug(null); setDraft(blank); }}>Cancel</button><button className="btn btn-ink btn-sm" disabled={busy}>{busy ? "Saving…" : "Save city"}</button></div>
     </form> : null}
+    {usageErr && <p className="form-msg err" role="alert">Could not load event counts: {usageErr}</p>}
     <div className="city-admin-list">{ordered.map((c) => <article className="city-admin-card" key={c.slug}>
       <div className="city-admin-thumb" style={c.image_url ? { backgroundImage: `url("${c.image_url.replace(/"/g, "")}")` } : undefined}><span>⌖</span></div>
-      <div className="city-admin-info"><div><h3>{c.name}</h3><span className={`city-admin-status ${c.is_live ? "live" : ""}`}>{c.is_live ? "Active" : "Inactive"}</span></div><p>{c.description || "No description added yet."}</p><small>/{c.slug}</small></div>
-      <div className="city-admin-buttons"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => startEdit(c)}>Edit</button><button type="button" className={`btn btn-sm ${c.is_live ? "btn-white" : "btn-ink"}`} disabled={busy} onClick={() => toggle(c)}>{c.is_live ? "Deactivate" : "Activate"}</button></div>
+      <div className="city-admin-info"><div><h3>{c.name}</h3>{c.is_new && <span className="city-new">New</span>}<span className={`city-admin-status ${c.is_live ? "live" : ""}`}>{c.is_live ? "Active" : "Inactive"}</span></div><p>{c.description || "No description added yet."}</p><small>/{c.slug} · {usage[c.slug] ? `${usage[c.slug].events} events, ${usage[c.slug].plans} plans` : "…"}{c.is_new && c.activated_at ? ` · live since ${new Date(c.activated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}</small></div>
+      <div className="city-admin-buttons"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => startEdit(c)}>Edit</button><button type="button" className={`btn btn-sm ${c.is_live ? "btn-white" : "btn-ink"}`} disabled={busy} onClick={() => toggle(c)}>{c.is_live ? "Deactivate" : "Activate"}</button>
+        <a className="btn btn-white btn-sm" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin/?tab=events&city=${encodeURIComponent(c.slug)}`}>Manage events</a>
+        {usage[c.slug] && usage[c.slug].events + usage[c.slug].plans + usage[c.slug].team === 0 && (sure === c.slug
+          ? <><button type="button" className="btn btn-pink btn-sm" disabled={busy} onClick={() => remove(c)}>Yes, delete {c.name}</button><button type="button" className="btn btn-white btn-sm" onClick={() => setSure(null)}>Keep</button></>
+          : <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setSure(c.slug)}>Delete</button>)}</div>
     </article>)}{!ordered.length && <p className="muted">No cities loaded yet.</p>}</div>
   </section>;
 }
