@@ -10,7 +10,7 @@ export type MerchItem = {
 const C = {
   bone: { name: "Bone", hex: "#F1E9DA" }, ink: { name: "Ink", hex: "#26213F" }, violet: { name: "Violet", hex: "#6C4CF5" },
   sun: { name: "Sun", hex: "#FFC93C" }, rose: { name: "Rose", hex: "#F7A8BF" }, sage: { name: "Sage", hex: "#B9D3A8" },
-  rust: { name: "Rust", hex: "#C8653A" }, sky: { name: "Sky", hex: "#A9D2F2" }, plum: { name: "Plum", hex: "#5B2A4E" },
+  rust: { name: "Rust", hex: "#C8653A" }, sky: { name: "Sky", hex: "#A9D2F2" }, plum: { name: "Plum", hex: "#5B2A4E" }, forest: { name: "Forest", hex: "#355442" },
 };
 const ALL = ["XS", "S", "M", "L", "XL", "XXL"];
 const ONE = ["One size"];
@@ -18,9 +18,9 @@ const ONE = ["One size"];
 export const MERCH_CATS = ["Tops", "Shirts & dresses", "Bottoms", "Layers", "Accessories"] as const;
 
 export const MERCH: MerchItem[] = [
-  { id: "come-alone-baby-tee", code: "W01", name: "Come Alone Baby Tee", gender: "women", cat: "Tops", shape: "tee", motif: "chai",
-    colours: [C.bone, C.rose, C.ink], sizes: ALL, fit: "Cropped, close fit", fabric: "Cotton rib jersey",
-    blurb: "A cropped baby tee with a tiny minglos. on the chest and a big chai glass circled by a violet orbit on the back. For the first plan you came to alone.", pairs: ["rooftop-wrap-skirt", "show-up-trousers"] },
+  { id: "come-alone-baby-tee", code: "W01", name: "Come Alone Box Tee", gender: "women", cat: "Tops", shape: "boxtee", motif: "chai",
+    colours: [C.bone, C.rose, C.ink], sizes: ALL, fit: "Oversized, dropped shoulder", fabric: "Heavy cotton, 240 gsm",
+    blurb: "A soft oversized box tee with a small minglos chest mark and a chai-inspired back print. Made for the first plan you came to alone.", pairs: ["rooftop-wrap-skirt", "show-up-trousers"] },
   { id: "group-chat-box-tee", code: "W02", name: "Group Chat Box Tee", gender: "women", cat: "Tops", shape: "boxtee", motif: "wave",
     colours: [C.ink, C.bone, C.sage], sizes: ALL, fit: "Boxy, dropped shoulder", fabric: "Heavy cotton, 240 gsm",
     blurb: "Boxy and heavy, with three little chat waves on the back. The tee for the morning after the group chat was born.", pairs: ["show-up-trousers", "regulars-cardigan"] },
@@ -28,10 +28,10 @@ export const MERCH: MerchItem[] = [
     colours: [C.plum, C.bone, C.sun], sizes: ALL, fit: "Slim, hip length", fabric: "Stretch cotton rib",
     blurb: "A ribbed tank with a steaming chai glass on the back. Easy on warm Jaipur evenings, easy under a shirt.", pairs: ["night-walk-camp-shirt", "rooftop-wrap-skirt"] },
   { id: "table-starter-longsleeve", code: "W04", name: "Table Starter Longsleeve", gender: "women", cat: "Tops", shape: "longsleeve", motif: "table",
-    colours: [C.bone, C.violet], sizes: ALL, fit: "Regular, long sleeve", fabric: "Cotton jersey",
+    colours: [C.bone, C.violet], sizes: ALL, fit: "Oversized, relaxed sleeve", fabric: "Cotton jersey",
     blurb: "For the person who always breaks the ice. A round table of six on the back, one seat still free.", pairs: ["show-up-trousers"] },
   { id: "host-mode-polo", code: "W05", name: "Host Mode Polo", gender: "women", cat: "Tops", shape: "polo", motif: "sun",
-    colours: [C.sage, C.bone, C.ink], sizes: ALL, fit: "Relaxed, short sleeve", fabric: "Cotton piqué",
+    colours: [C.sage, C.bone, C.ink], sizes: ALL, fit: "Relaxed oversized", fabric: "Cotton piqué",
     blurb: "A soft piqué polo with a rising sun on the back. Smart enough for a café, relaxed enough for a board-game night.", pairs: ["rooftop-wrap-skirt"] },
   { id: "sunday-plans-dress", code: "W06", name: "Sunday Plans Shirt Dress", gender: "women", cat: "Shirts & dresses", shape: "dress", motif: "chai",
     colours: [C.bone, C.sky], sizes: ALL, fit: "Relaxed, knee length", fabric: "Cotton poplin",
@@ -46,7 +46,7 @@ export const MERCH: MerchItem[] = [
     colours: [C.rust, C.sage, C.ink], sizes: ALL, fit: "Midi, wrap tie", fabric: "Linen blend",
     blurb: "A midi wrap skirt that moves when you do. Made for rooftop open mics.", pairs: ["come-alone-baby-tee", "chai-break-tank"] },
   { id: "strangers-to-friends-hoodie", code: "W10", name: "Strangers to Friends Hoodie", gender: "unisex", cat: "Layers", shape: "hoodie", motif: "table",
-    colours: [C.violet, C.bone, C.ink], sizes: ALL, fit: "Oversized", fabric: "Brushed fleece, 320 gsm",
+    colours: [C.bone, C.ink, C.violet], sizes: ALL, fit: "Oversized", fabric: "Brushed fleece, 320 gsm",
     blurb: "The big one. A round table on the back with every seat taken. Front pocket, soft inside, made for winter plans.", pairs: ["show-up-trousers", "run-club-shorts"] },
   { id: "regulars-cardigan", code: "W11", name: "Regulars Cardigan", gender: "women", cat: "Layers", shape: "cardigan", motif: "sun",
     colours: [C.sun, C.bone], sizes: ALL, fit: "Cropped, relaxed", fabric: "Cotton knit",
@@ -55,10 +55,10 @@ export const MERCH: MerchItem[] = [
     colours: [C.ink, C.bone, C.sage], sizes: ALL, fit: "Boxy, dropped shoulder", fabric: "Heavy cotton, 240 gsm",
     blurb: "Heavyweight and boxy. Three chat waves across the back, a small minglos. on the chest.", pairs: ["show-up-chinos", "plan-b-zip-jacket"] },
   { id: "pickleball-polo", code: "M02", name: "Pickleball Polo", gender: "men", cat: "Tops", shape: "polo", motif: "sun",
-    colours: [C.bone, C.sky, C.ink], sizes: ALL, fit: "Regular", fabric: "Cotton piqué",
+    colours: [C.bone, C.sky, C.ink], sizes: ALL, fit: "Relaxed oversized", fabric: "Cotton piqué",
     blurb: "Court to café. A clean piqué polo with a sun rising on the back.", pairs: ["run-club-shorts", "show-up-chinos"] },
   { id: "late-table-camp-shirt", code: "M03", name: "Late Table Camp Shirt", gender: "men", cat: "Shirts & dresses", shape: "shirt", motif: "chai",
-    colours: [C.rust, C.ink, C.bone], sizes: ALL, fit: "Boxy, short sleeve", fabric: "Cotton poplin",
+    colours: [C.rust, C.ink, C.bone], sizes: ALL, fit: "Boxy oversized", fabric: "Cotton poplin",
     blurb: "For the table that stays an hour after the bill. One chai glass and a violet orbit on the back.", pairs: ["show-up-chinos"] },
   { id: "show-up-chinos", code: "M04", name: "Show-Up Chinos", gender: "men", cat: "Bottoms", shape: "trousers", motif: "sun",
     colours: [C.bone, C.ink, C.sage], sizes: ALL, fit: "Relaxed, straight leg", fabric: "Cotton twill",
@@ -67,7 +67,7 @@ export const MERCH: MerchItem[] = [
     colours: [C.ink, C.violet], sizes: ALL, fit: "Above knee, drawstring", fabric: "Quick-dry nylon",
     blurb: "Light, quick-dry shorts for the 6:30 am run club and the chai after it.", pairs: ["pickleball-polo", "strangers-to-friends-hoodie"] },
   { id: "plan-b-zip-jacket", code: "M06", name: "Plan B Zip Jacket", gender: "men", cat: "Layers", shape: "zip", motif: "dice",
-    colours: [C.ink, C.sage], sizes: ALL, fit: "Regular, hip length", fabric: "Cotton canvas",
+    colours: [C.forest, C.ink], sizes: ALL, fit: "Oversized, dropped shoulder", fabric: "Cotton canvas",
     blurb: "When it rains on the trek, there's always board games. Two dice on the back, full zip front.", pairs: ["group-chat-tee-men"] },
   { id: "sunrise-trek-cap", code: "A01", name: "Sunrise Trek Cap", gender: "unisex", cat: "Accessories", shape: "cap", motif: "sun",
     colours: [C.ink, C.bone, C.violet], sizes: ONE, fit: "Adjustable strap", fabric: "Washed cotton twill",

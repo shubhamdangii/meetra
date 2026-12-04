@@ -7,11 +7,30 @@ import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { burstFrom } from "../fx";
 import { Modal } from "../admin/shared";
-import { MerchArt } from "../MerchArt";
 import { DROP_FAQ, MERCH, MERCH_CATS, type MerchItem, merchById } from "@/lib/merch";
 
 type Mine = { item: string; colour: string; size: string };
 const GENDERS = [["women", "Women"], ["men", "Men"], ["all", "All"]] as const;
+
+function MerchRender({ m, side, colour, alt }: { m: MerchItem; side: "cover" | "back"; colour?: string; alt: string }) {
+  const src = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}.webp`;
+  const mask = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}-fabric-mask.webp`;
+  const detailMask = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}-detail-mask.webp`;
+  const tinted = colour && colour.toLowerCase() !== m.colours[0].hex.toLowerCase();
+  return (
+    <span className={`mx-product-render${tinted ? " tinted" : ""}`}>
+      {tinted && <>
+        <span className="mx-product-tint" aria-hidden="true" style={{ backgroundColor: colour, maskImage: `url("${mask}")`, WebkitMaskImage: `url("${mask}")` }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="mx-product-shading" src={src} alt="" aria-hidden="true" style={{ maskImage: `url("${mask}")`, WebkitMaskImage: `url("${mask}")` }} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="mx-product-print" src={src} alt="" aria-hidden="true" style={{ maskImage: `url("${detailMask}")`, WebkitMaskImage: `url("${detailMask}")` }} />
+      </>}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {!tinted && <img className="mx-product-cover" src={src} alt={alt} decoding="async" width={480} height={600} />}
+    </span>
+  );
+}
 
 export default function MerchPage() {
   const auth = useAuth(); const { toast, confirm } = useApp();
@@ -64,8 +83,9 @@ export default function MerchPage() {
                   transition={{ type: "spring", stiffness: 300, damping: 28, delay: Math.min(i, 8) * 0.03 }}>
                   <button type="button" className="mx-img" onClick={() => setOpen(m)} aria-label={`Open ${m.name}`}>
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.span key={b ? "b" : "f"} className="mx-face" initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ rotateY: -90, opacity: 0 }} transition={{ duration: 0.22 }}>
-                        <MerchArt shape={m.shape} motif={m.motif} colour={m.colours[0].hex} side={b ? "back" : "front"} />
+                      <motion.span key={b ? "back" : "front"} className="mx-face" initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ rotateY: -90, opacity: 0 }} transition={{ duration: 0.22 }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img className="mx-product-cover" src={`/images/merch/${m.id}-${b ? "back" : "cover"}.webp`} alt={`3D ${b ? "back" : "front"} view of ${m.name}`} loading={i < 4 ? "eager" : "lazy"} decoding="async" width={480} height={600} />
                       </motion.span>
                     </AnimatePresence>
                     {joined && <span className="mx-joined">✓ Joined</span>}
@@ -113,14 +133,27 @@ function Piece({ m, mine, onJoin, onLeave, onOpen }: { m: MerchItem; mine?: Mine
   const [colour, setColour] = useState(mine?.colour ?? m.colours[0].name);
   const [size, setSize] = useState(mine?.size ?? (m.sizes.length === 1 ? m.sizes[0] : ""));
   useEffect(() => { setColour(mine?.colour ?? m.colours[0].name); setSize(mine?.size ?? (m.sizes.length === 1 ? m.sizes[0] : "")); }, [m.id, mine]);
-  const hex = m.colours.find((c) => c.name === colour)?.hex ?? m.colours[0].hex;
+  const baseColour = m.colours[0].hex;
+  const selectedHex = m.colours.find((c) => c.name === colour)?.hex ?? baseColour;
   const pairs = m.pairs.map(merchById).filter(Boolean) as MerchItem[];
   return (
     <div className="mx-piece">
       <div className="mx-views">
-        {(["front", "back"] as const).map((s) => (
-          <motion.figure key={s + hex} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}><MerchArt shape={m.shape} motif={m.motif} colour={hex} side={s} /><figcaption>{s === "front" ? "Front" : "Back"}</figcaption></motion.figure>
-        ))}
+        <motion.figure initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <MerchRender m={m} side="cover" colour={selectedHex} alt={`3D front view of ${m.name}`} />
+          <figcaption>3D front</figcaption>
+        </motion.figure>
+        <motion.figure initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <MerchRender m={m} side="back" colour={selectedHex} alt={`3D back view of ${m.name}`} />
+          <figcaption>3D back</figcaption>
+        </motion.figure>
+        <motion.figure initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mx-product-detail" src={`/images/merch/${m.id}-detail.webp`} alt={`${m.name} styled on a model`} decoding="async" width={640} height={800} />
+          <figcaption>Fit reference</figcaption>
+        </motion.figure>
       </div>
       <span className="mx-code">{m.gender === "unisex" ? "Unisex" : m.gender === "women" ? "Women" : "Men"} · {m.cat} · {m.code}</span>
       <h2 className="mx-name">{m.name}</h2>
@@ -148,7 +181,11 @@ function Piece({ m, mine, onJoin, onLeave, onOpen }: { m: MerchItem; mine?: Mine
       </div>
       {DROP_FAQ.slice(0, 1).concat(DROP_FAQ.slice(2)).map(([q, a]) => <details key={q} className="acc"><summary>{q}</summary><div className="acc-body">{a}</div></details>)}
       {pairs.length > 0 && <div className="mx-pairs"><span className="mx-lbl">Wear it with</span>
-        <div>{pairs.map((p) => <button key={p.id} type="button" onClick={() => onOpen(p.id)}><MerchArt shape={p.shape} motif={p.motif} colour={p.colours[0].hex} /><span>{p.name}</span></button>)}</div></div>}
+        <div>{pairs.map((p) => <button key={p.id} type="button" onClick={() => onOpen(p.id)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mx-pair-img" src={`/images/merch/${p.id}-cover.webp`} alt={`3D product render of ${p.name}`} loading="lazy" decoding="async" width={480} height={600} />
+          <span>{p.name}</span>
+        </button>)}</div></div>}
       <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}>Questions? <Link href="/safety/#contact" style={{ textDecoration: "underline" }}>Contact us</Link></p>
     </div>
   );

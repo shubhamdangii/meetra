@@ -28,7 +28,7 @@ export default function HomePage() {
       <Overheard />
 
       <section className="wrap sec" id="how">
-        <h2 className="h2 how-h">From solo <span className="serif">to squad</span> in three moves.</h2>
+        <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
         <HowItWorks items={STEPS} />
       </section>
 

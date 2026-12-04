@@ -396,9 +396,10 @@ function onePerKind(list: MeetEvent[], max: number) {
 /** A slow reel of words beside the hero; the current one is sharp, the rest fade and blur away. */
 function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; at: number }) {
   const ROW = 34;
+  const reduceMotion = useReducedMotion();
   return (
     <div className={`swap-reel ${side}`} aria-hidden="true">
-      <motion.ul animate={{ y: -at * ROW }} transition={{ duration: 0.6, ease }}>
+      <motion.ul animate={{ y: -at * ROW }} transition={reduceMotion ? { duration: 0 } : { duration: 0.6, ease }}>
         {items.map((t, k) => {
           const d = Math.abs(k - at);
           return <li key={t + k} style={{ height: ROW, opacity: d === 0 ? 1 : Math.max(0.12, 0.5 - d * 0.15), filter: d === 0 ? "none" : `blur(${Math.min(d, 3)}px)` }}>{side === "from" ? <s>{t}</s> : t}{d === 0 && <i className="reel-dot" />}</li>;
@@ -416,10 +417,10 @@ export function SwapHero() {
   const picks = useMemo(() => onePerKind(list, 5), [list]);
   const [i, setI] = useState(0);
   useEffect(() => {
-    if (picks.length < 2) return;
+    if (reduceMotion || picks.length < 2) return;
     const t = setInterval(() => { if (!document.hidden) setI((x) => x + 1); }, 3400);
     return () => clearInterval(t);
-  }, [picks.length]);
+  }, [picks.length, reduceMotion]);
   const cur = picks.length ? picks[i % picks.length] : null;
   const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
   const to = cur ? short(cur.title) : "a table of new friends";
@@ -447,15 +448,15 @@ export function SwapHero() {
           <h1 className="swap-h1">
             swap{" "}
             <span className="swap-from">
-              <AnimatePresence mode="wait" initial={false}>
+              {reduceMotion ? <s>{from}</s> : <AnimatePresence mode="wait" initial={false}>
                 <motion.s key={from} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease }}>{from}</motion.s>
-              </AnimatePresence>
+              </AnimatePresence>}
             </span>{" "}
             for{" "}
             <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
-              <AnimatePresence mode="wait" initial={false}>
+              {reduceMotion ? <span>{to}.</span> : <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={to} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease, delay: 0.06 }}>{to}.</motion.span>
-              </AnimatePresence>
+              </AnimatePresence>}
             </Link>
           </h1>
           </div>
@@ -480,7 +481,7 @@ export function SwapHero() {
 
         <div className="swap-art" aria-label="Photos from past minglos meetups">
           <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
-            <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, delay: 0.4, ease }} />
+            <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={reduceMotion ? { duration: 0 } : { duration: 1.6, delay: 0.4, ease }} />
           </svg>
           <motion.svg className="swap-spark" viewBox="0 0 64 64" aria-hidden="true"
             animate={reduceMotion ? undefined : { rotate: [0, 12, 0], scale: [1, 0.88, 1] }}
@@ -490,11 +491,11 @@ export function SwapHero() {
           {photos.map((p, k) => (
             <motion.figure key={p.src} className={`pol pol-${k}`}
               initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
-              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: [0, -4, 0], rotate: POL_ROT[k] }}
+              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: [0, -14, 0], rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
               transition={reduceMotion ? { duration: 0 } : {
                 opacity: { delay: 0.2 + k * 0.1, duration: 0.8 },
-                rotate: { delay: 0.2 + k * 0.1, duration: 0.8, ease },
-                y: { delay: k * 0.3, duration: 4.6, repeat: Infinity, ease: "easeInOut" },
+                y: { delay: k * 0.32, duration: 2.8, repeat: Infinity, ease: "easeInOut" },
+                rotate: { delay: 0.2 + k * 0.32, duration: 2.8, repeat: Infinity, ease: "easeInOut" },
               }}
               whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -502,9 +503,16 @@ export function SwapHero() {
               <figcaption>{p.caption?.toLowerCase()}</figcaption>
             </motion.figure>
           ))}
-          <motion.span className="swap-sticker" initial={{ opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={{ delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
+          <motion.span className="swap-sticker" initial={reduceMotion ? false : { opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={reduceMotion ? { duration: 0 } : { delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
           {/* stickers + doodles */}
-          <motion.span className="hero-badge" aria-hidden="true" initial={{ opacity: 0, scale: 0.5, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ delay: 1.1, type: "spring", stiffness: 220, damping: 12 }}>
+          <motion.span className="hero-badge" aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, scale: 0.5, rotate: -20 }}
+            animate={reduceMotion ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 1, scale: 1, rotate: 0, y: [0, -10, 0] }}
+            transition={reduceMotion ? { duration: 0 } : {
+              opacity: { delay: 1.1, duration: 0.3 },
+              scale: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
+              rotate: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
+              y: { delay: 1.1, duration: 2.7, repeat: Infinity, ease: "easeInOut" },
+            }}>
             <svg viewBox="0 0 120 120"><defs><path id="hb-c" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0" /></defs><text><textPath href="#hb-c">COME SOLO · MAKE FRIENDS · </textPath></text></svg>
             <b>★</b>
           </motion.span>

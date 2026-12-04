@@ -306,7 +306,6 @@ export function Header() {
 
 const FOOT_GAMES: [string, string][] = [["two-truths", "Two Truths & a Lie"], ["would-you-rather", "Would You Rather"], ["dumb-charades", "Dumb Charades"], ["antakshari", "Antakshari"], ["trivia", "Table Trivia"], ["word-chain", "Word Chain"]];
 export function Footer() {
-  const live = Object.values(CONFIG.cities).filter((c) => c.live).map((c) => c.name).join(" & ");
   return (
     <footer className="site-footer">
       {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
@@ -316,7 +315,7 @@ export function Footer() {
       </svg>
       <div className="wrap">
         <div className="foot-grid">
-          <div><Logo /><p>{CONFIG.tagline} Now in {live}.</p></div>
+          <div><Logo /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></div>
           <div><h5>Games</h5>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></div>
           <div><h5>Help</h5><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link><Link href="/safety/#contact">Contact support</Link></div>
@@ -325,7 +324,7 @@ export function Footer() {
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           come solo<i>.</i>
         </motion.div>
-        <div className="foot-bottom"><span>© February 2026 {CONFIG.brand}. Made with chai in {live}.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
+        <div className="foot-bottom"><span>© February 2026 {CONFIG.brand}. Made with chai.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
       </div>
     </footer>
   );
