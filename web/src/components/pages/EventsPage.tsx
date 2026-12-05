@@ -110,11 +110,12 @@ export default function EventsPage() {
       </section>
 
       <div className="x-bar">
-        <label className="srch-bar x-search">
+        <div className="srch-bar x-search">
           <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <span className="sr">Search plans</span>
-          <input type="search" value={q} placeholder="Search plans, areas, hosts…" onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
-        </label>
+          <label htmlFor="explore-search" className="sr">Search plans</label>
+          <input id="explore-search" type="search" value={q} placeholder="Search plans" onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
+          {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("explore-search")?.focus(); }}>×</button>}
+        </div>
         <button ref={filterBtn} type="button" className={`x-filter-btn ${nFilters ? "set" : ""}`} aria-expanded={open} aria-controls="x-filters" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
           Filters{nFilters > 0 && <b>{nFilters}</b>}
@@ -182,7 +183,7 @@ export default function EventsPage() {
       {view === "map" && ready && <PlansMap list={list} />}
 
       {view === "map" ? null : !ready || !customLoaded ? (
-        <div className="grid x-grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>
+        <div className="grid x-grid" role="status" aria-label="Loading plans">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>
       ) : visible.length ? (
         <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
@@ -197,9 +198,9 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <div className="x-empty">
-          <b>No plans match those filters.</b>
+          <b>{active.length || cat !== "all" ? "No plans match those filters." : "No upcoming plans here yet."}</b>
           <p>Try a different day or kind of plan<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
-          {active.length > 0 && <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button>}
+          {active.length > 0 || cat !== "all" ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
         </div>
       )}
       {ready && view === "list" && !date && days.length > shownDays && (

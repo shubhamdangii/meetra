@@ -263,7 +263,7 @@ export default function SwipePage() {
           variants={{exit:(d:Direction)=>({opacity:0,x:reduced?0:d==="right"?420:-420,rotate:reduced?0:d==="right"?14:-14,transition:{duration:reduced?0:.28,ease:[0.4,0,1,1]}})}} exit="exit" transition={{duration:reduced?0:.28,ease:[0.22,1,0.36,1]}}>
           <Card plan={top} busy={busy} votes={counts.find(r=>r.plan_ref===top.id)?.positive_votes??0} onSwipe={d=>void decide(top.id,d,"gesture")}
             create={()=>{try{sessionStorage.setItem("minglos-discover-create",top.type)}catch{}}}/>
-        </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded ? "Loading your plans…" : <><span>✦</span><h2>You’re all caught up.</h2><p>Use Undo to revisit your last choice, add your own idea, or explore more plans.</p><div className={styles.emptyButtons}><button type="button" onClick={() => setTab("idea")}>💡 Add an idea</button><Link href="/events/">Explore plans ↗</Link></div></>}</div>}
+        </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded||!customLoaded ? <div role="status" aria-label="Loading plans" className="skeleton swipe-loading" /> : <><span>✦</span><h2>{plans.length ? "You’re all caught up." : "No cards here yet."}</h2><p>{history.length ? "Undo your last choice or suggest something new." : "Suggest a meetup you’d like to join or browse upcoming plans."}</p><div className={styles.emptyButtons}><button type="button" onClick={() => setTab("idea")}>💡 Add an idea</button><Link href="/events/">Explore plans ↗</Link></div></>}</div>}
       </AnimatePresence>
     </div>
     <div className={styles.actions}>

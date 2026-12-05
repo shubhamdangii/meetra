@@ -450,19 +450,15 @@ export function SwapHero() {
           <h1 className="swap-h1">
             swap{" "}
             <span className="swap-from">
-              {reduceMotion ? <s>{from}</s> : <AnimatePresence mode="wait" initial={false}>
-                <motion.s key={from} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease }}>{from}</motion.s>
-              </AnimatePresence>}
+              <motion.s key={from} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{from}</motion.s>
             </span>{" "}
             for{" "}
             <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
-              {reduceMotion ? <span>{to}.</span> : <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={to} initial={{ opacity: 0, y: "35%" }} animate={{ opacity: 1, y: "0%" }} exit={{ opacity: 0, y: "-35%" }} transition={{ duration: 0.5, ease, delay: 0.06 }}>{to}.</motion.span>
-              </AnimatePresence>}
+              <motion.span key={to} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{to}.</motion.span>
             </Link>
           </h1>
           </div>
-          <p className="hero-sub">Small, hosted meetups for people who&apos;d love new friends but hate awkward small talk. Every table has a host who breaks the ice for you.</p>
+          <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Find my swap <span className="btn-ic"><Arrow /></span></Link>
             <Link className="swap-link" href="/swipe/">Swipe plans</Link>
@@ -536,6 +532,7 @@ const flow = (off: number, cardWidth: number) => {
 };
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
+  const reduceMotion = useReducedMotion();
   const { catalogError, customLoaded } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
@@ -587,7 +584,12 @@ export function Deck() {
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>
-            <div className="deck-fan" ref={fanRef}>
+            <div className="deck-fan" ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
+              if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+                ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
+                requestAnimationFrame(() => fanRef.current?.querySelector<HTMLElement>(".front .deck-hit")?.focus({preventScroll:true}));
+              }
+            }}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
@@ -595,12 +597,12 @@ export function Deck() {
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
                 const hide = n >= 4 && n % 2 === 0 && off === n / 2;   // the one card left over with an even count stays out of sight
                 const far = Math.abs(off) >= 2;
-                const swipeThreshold = Math.max(54, Math.min(82, cardWidth * 0.3));
+                const swipeThreshold = Math.max(40, Math.min(72, cardWidth * 0.24));
                 const img = coverOf(e);
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
-                    initial={{ opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 30, mass: 0.72 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
+                    transition={jump || reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 265, damping: 30, mass: 0.78 }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
                     dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
                     onPointerDownCapture={(ev) => { if (rel !== 0 || ev.button !== 0) return; pointerStart.current = { x: ev.clientX, y: ev.clientY, at: performance.now() }; pointerSwipeCommitted.current = false; }}
@@ -618,7 +620,7 @@ export function Deck() {
                     onDragStart={() => { dragged.current = true; }}
                     onDragEnd={(_, info) => {
                       if (pointerSwipeCommitted.current) { pointerSwipeCommitted.current = false; return; }
-                      const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 360;
+                      const travel = info.offset.x; const fast = Math.abs(travel) > 22 && Math.abs(info.velocity.x) > 360 && Math.abs(travel) > Math.abs(info.offset.y);
                       if (travel < -swipeThreshold || (fast && info.velocity.x < 0)) go(1); else if (travel > swipeThreshold || (fast && info.velocity.x > 0)) go(-1);
                       setTimeout(() => { dragged.current = false; }, 240);
                     }}>
@@ -647,6 +649,7 @@ export function Deck() {
                 </motion.div>
               </AnimatePresence>
             )}
+            <div className="deck-position" aria-live="polite" aria-atomic="true"><span className="sr">{cur?.title} </span>{front % n + 1} / {n}</div>
             <div className="deck-nav">
               <button type="button" className="deck-arrow" aria-label="Previous plan" disabled={n < 2} onClick={() => go(-1)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg></button>
               {cur && <Link className="btn btn-pink" href={eventUrl(cur)}>Request a seat</Link>}
@@ -778,8 +781,9 @@ export function PlanSearch() {
           <form className="srch-bar" role="search" onSubmit={(ev) => { ev.preventDefault(); const t = q.trim(); router.push(t ? `/events/?q=${encodeURIComponent(t)}` : "/events/"); }}>
             <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <label className="sr" htmlFor="ps-q">Search plans</label>
-            <input id="ps-q" type="search" placeholder="Search dinners, treks, quiz nights…" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
-            <Link href="/events/" className="ps-btn" aria-label="All filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></Link>
+            <input id="ps-q" type="search" placeholder="Search plans" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
+            {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("ps-q")?.focus(); }}>×</button>}
+            <Link href={q.trim() ? `/events/?q=${encodeURIComponent(q.trim())}` : "/events/"} className="ps-btn" aria-label="All filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></Link>
             <Link href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
           </form>
         </div>
