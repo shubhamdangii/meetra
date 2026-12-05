@@ -55,11 +55,19 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
     loadOne(r.plan_ref);
   }, [auth.client, toast, loadOne, plans]);
 
-  const onCode = useCallback((text: string) => {
-    const m = /-PASS:(\d+):/.exec(text) ?? /^#?0*(\d{1,9})$/.exec(text.trim());
-    if (!m) { setHit({ kind: "bad", title: "Not a minglos pass", sub: text.slice(0, 60) }); buzz(300); return; }
-    checkIn(Number(m[1]));
-  }, [checkIn]);
+  const onCode = useCallback(async (text: string) => {
+    const token = /^MINGLOS-V2:([0-9a-f-]{36})$/i.exec(text.trim())?.[1];
+    if (!token || !auth.client) {
+      setHit({ kind: "bad", title: "Refresh the guest’s pass", sub: "For an older pass, verify the guest using the list." });
+      return;
+    }
+    const { data, error } = await auth.client.rpc("resolve_door_token", { p_token: token });
+    if (error || !data) {
+      setHit({ kind: "bad", title: "Pass could not be verified", sub: "Refresh the pass or check the guest list." });
+      return;
+    }
+    await checkIn(Number(data));
+  }, [auth.client, checkIn]);
 
   // keep the chosen plan's chip in view (arrows, scans, taps)
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -115,10 +123,10 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             </motion.button>
           )}
         </AnimatePresence>
-        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (code.trim()) onCode(code); else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
+        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (/^#?[0-9]+$/.test(code.trim())) { setGq(code.trim().replace(/^#0*|^0+/, "")); toast("Verify the guest before tapping Check in"); } else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
           <span className="ci-hash" aria-hidden="true">#</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" placeholder="Pass number" aria-label="Pass number, for example 00123" />
-          <motion.button whileTap={{ scale: 0.95 }} className="ci-go" type="submit">Check in</motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} className="ci-go" type="submit">Find guest</motion.button>
         </form>
 
         <div className="ci-filters">

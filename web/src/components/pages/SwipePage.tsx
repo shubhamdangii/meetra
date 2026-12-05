@@ -11,7 +11,7 @@ import styles from "./SwipePage.module.css";
 
 type Direction = "right" | "left";
 type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; type: string };
-type Choice = { direction: Direction; source: "gesture" | "button" };
+type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
 const memoryIds = new Map<string, string>();
 function sessionId(scope: string) {
@@ -215,13 +215,14 @@ export default function SwipePage() {
     if (lock.current || topId.current !== id || !loaded) return;
     lock.current=true; setBusy(true); setMessage(source==="gesture" ? "Saving your swipe…" : "");
     try {
+      const addedSave = source === "button" && d === "right" && !!top?.href && !isSaved(id);
       if (source==="gesture") {
         if (!auth.client) throw new Error();
         const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:d});
         if(error) throw error;
         setRevision(v=>v+1);
-      } else if(d==="right" && top?.href && !isSaved(id)) toggleSave(id);
-      setDirection(d); remember(id,{direction:d,source}); setHistory(h=>[...h,id]);
+      } else if(addedSave) toggleSave(id);
+      setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
       setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe gestures determine the ranking." : "Passed. No vote added.");
     } catch { setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
     finally { lock.current=false; setBusy(false); }
@@ -235,6 +236,7 @@ export default function SwipePage() {
         const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:null});
         if(error) throw error; setRevision(v=>v+1);
       }
+      if (choices[id]?.addedSave && isSaved(id)) toggleSave(id);
       remember(id); setHistory(h=>h.slice(0,-1)); setMessage("Last choice undone.");
     } catch { setMessage("Couldn’t undo. Please try again."); }
     finally { lock.current=false;setBusy(false); }

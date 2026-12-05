@@ -18,13 +18,13 @@ export default function SavedPage() {
   const { ready, upcoming, byId, requests, savedIds, toast, confirm } = useApp();
   const auth = useAuth();
   const isHost = useIsHost();
-  const { rows, setRows, reload } = useMyRequests();
+  const { rows, setRows, reload, loadError } = useMyRequests();
   const now = Date.now();
 
   // Logged in: the database is the truth. Logged out: requests saved on this device.
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
     ? rows.filter((r) => r.status !== "cancelled").map((r) => ({ e: byId(r.plan_ref)!, r })).filter((x) => x.e)
-    : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
+    : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
   const nextPass = live.find((x) => (x.r?.status === "approved" && !needsPayment(x.e, x.r)) || x.r?.status === "attended");
@@ -60,7 +60,7 @@ export default function SavedPage() {
       )}
       <div className="group">
         <div className="group-head"><h3>Coming up</h3><span>{live.length ? `${live.length} plan${live.length > 1 ? "s" : ""}` : ""}</span></div>
-        {!ready || (auth.session && !rows && auth.enabled) ? <div className="skeleton" style={{ minHeight: 140 }} /> : live.length ? (
+        {loadError ? <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p> : !ready || (auth.session && !rows && auth.enabled) ? <div className="skeleton" style={{ minHeight: 140 }} /> : live.length ? (
           <div className="plan-list">
             <AnimatePresence>
               {live.map(({ e, r }, i) => <PlanRow key={e.id} e={e} r={r} i={i} onCancel={cancel} onPaid={reload} />)}
@@ -69,7 +69,7 @@ export default function SavedPage() {
         ) : <Empty title="No plans yet.">Request a seat on any plan and it shows up here with its status.<div>{find}</div></Empty>}
       </div>
 
-      {live.some((x) => x.r?.status === "approved") && <div className="group"><InviteBox e={nextPass?.e} /></div>}
+      {nextPass && <div className="group"><InviteBox e={nextPass?.e} /></div>}
 
       <div className="group">
         <div className="group-head"><h3>Saved for later ♥</h3><span>{saved.length ? `${saved.length} saved` : ""}</span></div>
@@ -147,11 +147,11 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid }: { e: MeetEvent; r:
         <div className="pay-box"><b>A seat is yours! Pay {priceShort(e)}{r!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : "Pay & confirm →"}</button></div>
       )}
-      {r?.paid_at && !past && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
+      {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
       {!past && r?.status === "approved" && !unpaid && (
         <div className="plan-acts">
           <ExactLocation planRef={e.id} />
-          <span className="drop">{dropped ? "📍 Exact spot shared above and on WhatsApp" : `📍 Host shares the final details by ${fmtWhen(drop)}`}</span>
+          <span className="drop">{dropped ? "📍 Check event details for the exact spot" : `📍 Host shares the final details by ${fmtWhen(drop)}`}</span>
           <div className="plan-btns">
             <Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link>
             <CalendarButton e={e} />
@@ -159,10 +159,10 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid }: { e: MeetEvent; r:
           </div>
         </div>
       )}
-      {!past && r?.status === "waitlisted" && <p className="plan-note">We&apos;ll WhatsApp you the moment a seat opens up.</p>}
-      {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. You&apos;ll hear back on WhatsApp.</p>}
+      {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
-      {r?.status === "attended" && Date.now() >= startsAt(e).getTime() + 30 * 60e3 && <RateBox planRef={e.id} />}
+      {r?.status === "attended" && Date.now() >= startsAt(e).getTime() + 30 * 60e3 && (r.checked_in_at && Date.now() >= Date.parse(r.checked_in_at) + 30 * 86400000 ? <p className="plan-note">Review period closed.</p> : <RateBox planRef={e.id} />)}
       {r?.status === "attended" && Date.now() < startsAt(e).getTime() + 30 * 60e3 && <p className="plan-note">⭐ You can rate your host 30 minutes after the plan starts.</p>}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
     </motion.article>

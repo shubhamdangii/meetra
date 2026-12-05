@@ -80,7 +80,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     setToday(startOfToday());
     setSaved(store.get<string[]>("mt-saved", []));
-    setRequests(store.get<Req[]>("mt-requests", []));
+    try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     setReady(true);
     const selectedCity = (loadedCities: City[]) => {
       if (!alive) return;
@@ -197,7 +197,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     },
     requests,
-    addRequest: (r) => setRequests((l) => { const next = [r, ...l.filter((x) => x.id !== r.id)]; store.set("mt-requests", next); return next; }),
+    addRequest: (r) => setRequests((l) => { const next = [r, ...l.filter((x) => x.id !== r.id)]; return next; }),
     toast,
     confirm: confirmFn,
     reloadCustom: () => { const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10); getSupabase()?.from("custom_plans").select("*").gte("starts_on", from).then(({ data }) => setCustom((data as CustomPlan[]) ?? [])); },

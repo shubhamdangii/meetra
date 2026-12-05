@@ -18,19 +18,22 @@ export default function EventsPage() {
   const { ready, upcoming, inCity, today, city } = useApp();
   const params = useSearchParams();
   const router = useRouter();
-  const [q, setQ] = useState(params.get("q") ?? "");
+  const [q, setQuery] = useState(params.get("q") ?? "");
+  useEffect(() => { setQuery(new URLSearchParams(window.location.search).get("q") ?? ""); }, [params]);
+  const setQ = (v: string) => { setQuery(v); setParam("q", v); };
   const cat = CATEGORIES.some((c: any) => c.id === params.get("cat")) ? (params.get("cat") as string) : "all";
   const when = WHENS.includes(params.get("when") ?? "") ? (params.get("when") as string) : "all";
-  const [price, setPrice] = useState(PRICE_BANDS.some(([v]) => v === params.get("price")) ? (params.get("price") as string) : "all");
+  const price = PRICE_BANDS.some(([v]) => v === params.get("price")) ? (params.get("price") as string) : "all";
+  const setPrice = (v: string) => setParam("price", v);
   const [date, setDate] = useState<string | null>(null);
   const [shownDays, setShownDays] = useState(when === "all" ? 7 : 28);
   const [sort, setSort] = useState<SortF>(SORT_ALL);
   const [view, setView] = useState<"list" | "map">(params.get("view") === "map" ? "map" : "list");
 
   const setParam = (k: string, v: string) => {
-    const u = new URLSearchParams(params.toString());
-    v === "all" || !v ? u.delete(k) : u.set(k, v);
-    router.replace(`/events/${u.toString() ? "?" + u : ""}`, { scroll: false });
+    const u = new URLSearchParams(window.location.search);
+    (k !== "q" && v === "all") || !v ? u.delete(k) : u.set(k, v);
+    window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
   };
 
   const td = today.getDay(), satOff = (6 - td + 7) % 7, sunOff = td === 0 ? 0 : 7 - td;
@@ -70,7 +73,7 @@ export default function EventsPage() {
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
   const priceL = (v: string) => PRICE_BANDS.find(([b]) => b === v)?.[1] ?? v;
   const setWhen = (v: string) => { setDate(null); setShownDays(28); setParam("when", v); };
-  const clearAll = () => { setQ(""); setPrice("all"); setDate(null); setShownDays(7); setSort(SORT_ALL); setView("list"); router.replace("/events/", { scroll: false }); };
+  const clearAll = () => { setQuery(""); setDate(null); setShownDays(7); setSort(SORT_ALL); setView("list"); router.replace("/events/", { scroll: false }); };
   const active: [string, () => void][] = [];
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);

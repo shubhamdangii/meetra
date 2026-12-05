@@ -14,13 +14,14 @@ export default function TicketPage() {
   const id = useSearchParams().get("id") ?? "";
   const { ready, byId } = useApp();
   const auth = useAuth();
-  const { rows } = useMyRequests();
+  const { rows, loadError, reload } = useMyRequests();
   const e = byId(id);
   const r = rows?.find((x) => x.plan_ref === id);
   const unpaid = needsPayment(e, r);
   const ok = !!e && ((r?.status === "approved" && !unpaid) || r?.status === "attended");
   useEffect(() => { if (ok) { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.35, ["🎫", "🎉", "✨", "💜"], 16), 500); return () => clearTimeout(t); } }, [ok]);
 
+  if (loadError) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
   if (!ready || (auth.enabled && auth.session && !rows)) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
   if (auth.enabled && !auth.session) return (
     <section className="wrap page-hero"><h1>Log in to see <span className="serif">your pass.</span></h1>

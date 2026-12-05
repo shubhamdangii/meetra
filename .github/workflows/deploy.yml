@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
@@ -44,6 +44,12 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
+      - name: Require complete export before publishing
+        run: |
+          for page in index events/index saved/index ticket/index login/index game/index admin/index; do
+            test -s "out/$page.html"
+          done
+          test -d out/_next/static
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/out

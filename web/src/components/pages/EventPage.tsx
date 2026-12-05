@@ -39,6 +39,12 @@ const normTitle = (t: string) => t.split(" · ")[0].trim().toLowerCase();
 const sameTitle = (a: string, b: string) => normTitle(a) === normTitle(b);
 
 export default function EventPage() {
+  const id = useSearchParams().get("id");
+  const auth = useAuth();
+  return <EventDetails key={JSON.stringify([id, auth.me?.id])} />;
+}
+
+function EventDetails() {
   const params = useSearchParams();
   const { ready, customLoaded, byId, upcoming, today, addRequest, toast, confirm } = useApp();
   const auth = useAuth();
@@ -82,10 +88,13 @@ export default function EventPage() {
     if (!e || !auth.client) return;
     auth.client.rpc("plan_counts", { p_refs: [e.id] }).then(({ data }) => setCounts(data?.[0] ?? null));
   }, [e, auth.client]);
+  const [bookingError, setBookingError] = useState(false);
+  const generation = useRef(0);
   const loadMine = useCallback(() => {
     if (!e || !auth.client || !auth.me) { setMyReq(null); return; }
+    const seq = ++generation.current;
     auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", e.id).eq("user_id", auth.me.id).maybeSingle()
-      .then(({ data }) => setMyReq(data as MyReq));
+      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) setMyReq(data as MyReq); });
   }, [e, auth.client, auth.me]);
   useEffect(() => {
     loadMine();
@@ -94,7 +103,10 @@ export default function EventPage() {
   useLiveRefresh(loadMine, 60000);
   useSeatStream(loadMine);
   useEffect(() => {
-    if (myReq?.status === "waitlisted" && auth.client && e) auth.client.rpc("my_waitlist_position", { p_plan_ref: e.id }).then(({ data }) => setPos(data ?? null));
+    let active = true;
+    setPos(null);
+    if (myReq?.status === "waitlisted" && auth.client && e) auth.client.rpc("my_waitlist_position", { p_plan_ref: e.id }).then(({ data }) => { if (active) setPos(data ?? null); });
+    return () => { active = false; };
   }, [myReq, auth.client, e]);
 
   // real events (x…) come from the database: wait for them before saying "not found"
@@ -141,11 +153,20 @@ export default function EventPage() {
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
     if (!e) return;
+    if (left === 1 && friend) return toast("Only one seat remains. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
     if (auth.enabled) {
       if (!auth.requireLogin(`/event/?id=${e.id}`)) return;
       if (!auth.client || !auth.me) return toast("Still loading your account. Try again in a second.");
+      if (friend && !full) {
+        setBusy(true);
+        const { data, error } = await auth.client.rpc("plan_counts", { p_refs: [e.id] });
+        setBusy(false);
+        if (error || !data?.[0]) return toast("Couldn’t verify availability. Please retry.");
+        setCounts(data[0]);
+        if (e.seats - data[0].approved_seats < 2) return toast("Two seats are no longer available. Please check the updated count.");
+      }
       // paid plans: pay first (Razorpay); the verified payment creates the seat request. Waiting list stays free.
       if (paid && !full) {
         setBusy(true);
@@ -153,7 +174,7 @@ export default function EventPage() {
           const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, price_hint: e.price });
           setBusy(false);
           if (!seat) return toast("Payment cancelled. No seat requested, nothing charged.");
-          addRequest({ id: e.id, name, friend, at: Date.now() });
+          generation.current++;
           burstFrom(submitBtn, ["🎉", "🥳", "✨", "💖", "💸"]);
           setMyReq({ id: seat.id, status: seat.status as NonNullable<MyReq>["status"], party_size: seat.party_size, paid_at: seat.paid_at ?? new Date().toISOString() });
           toast("Paid ✓ Request sent. Refunded automatically if you don't get a seat");
@@ -172,7 +193,7 @@ export default function EventPage() {
       }
       setBusy(false);
       if (res.error) return toast("Couldn't send your request: " + res.error.message);
-      addRequest({ id: e.id, name, friend, at: Date.now() });
+      generation.current++;
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
       toast(full ? "Added to the waiting list ✓" : "Request sent ✓");
@@ -302,7 +323,7 @@ export default function EventPage() {
             </ul>
 
             <AnimatePresence mode="wait">
-              {waText ? (
+              {bookingError ? <div key="booking-error" role="alert">Couldn’t check your booking. <button type="button" onClick={loadMine}>Retry</button></div> : waText ? (
                 <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
               ) : !showStatus && closed ? (
                 <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -314,24 +335,24 @@ export default function EventPage() {
               ) : showStatus ? (
                 <motion.div key="status" className={`status-card s-${myReq!.status}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
                   <motion.div className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.div>
-                  <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : statusText(myReq!.status)[1]}</b>
-                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Your payment is refunded in full." : " Nothing was charged."}` : statusText(myReq!.status)[2]}</p>
+                  <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : needsPay ? "Seat held" : statusText(myReq!.status)[1]}</b>
+                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : needsPay ? "Pay to unlock your door pass." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
                   {needsPay && <div className="pay-box"><b>One step left: pay {priceShort(e)}{myReq!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
                   {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
-                    <p className="drop-note">{Date.now() >= addressDropAt(e).getTime() ? "📍 Exact spot is on your WhatsApp." : `📍 Exact spot drops ${fmtWhen(addressDropAt(e))}`}</p>
+                    <p className="drop-note">{Date.now() >= addressDropAt(e).getTime() ? "📍 Check the location section for venue details." : `📍 Exact spot drops ${fmtWhen(addressDropAt(e))}`}</p>
                     <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /></div>
                   </>}
                   {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
                 </motion.div>
               ) : (
                 <motion.form key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>
+                  {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
                   <div className="field"><label htmlFor="ice">What could someone ask you about that makes you forget the small talk?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
-                  <label className="check"><input type="checkbox" checked={friend} onChange={(x) => setFriend(x.target.checked)} /> I&apos;m bringing a friend</label>
-                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Opening payment…" : full ? "Join the waiting list (free)" : paid ? `Pay ${priceShort(e)}${friend ? " × 2" : ""} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+                  <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label>
+                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : full ? "Join the waiting list (free)" : paid ? `Pay ${priceShort(e)}${friend ? " × 2" : ""} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
                   {paid && !full && !closed && <p className="pay-hint">🔒 Secure payment by Razorpay: UPI / QR, cards, netbanking, wallets. <b>Full refund</b> if you don&apos;t get a seat.</p>}
                   {auth.enabled && (
                     <div className="priority">
@@ -345,7 +366,7 @@ export default function EventPage() {
                   <p className="fine">{!auth.enabled ? "Opens WhatsApp with your request. Your host confirms there, then you pay. Only your host sees your number."
                     : auth.session ? (paid && !full ? "You pay now to hold your place. The team confirms your seat, and if you don't get one, the full amount is refunded automatically. Only your host sees your number."
                       : paid ? "The waiting list is free. If a seat opens, you pay then to confirm it. Only your host sees your number."
-                      : "Your request is saved. The team confirms your seat here and on WhatsApp. Only your host sees your number.")
+                      : "Your request is saved. Check Your plans for updates.")
                     : (CONFIG.loginWithWhatsApp ? "You'll log in with Google or WhatsApp first (takes 10 seconds)." : "You'll log in with Google first (takes 10 seconds).")}</p>
                 </motion.form>
               )}

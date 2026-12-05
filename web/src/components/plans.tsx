@@ -14,7 +14,7 @@ import { type MeetEvent, cityName, downloadCalendar, eventUrl, fmtDay } from "@/
 import { absUrl } from "@/lib/store";
 
 export type ReqStatus = "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended";
-export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
+export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
 
 /** All my seat requests (newest first). null while loading or when logged out. */
 /** Re-run `load` when the tab comes back into view and every 20 s while it's visible,
@@ -44,16 +44,26 @@ export function useSeatStream(load: () => void) {
 
 export function useMyRequests() {
   const auth = useAuth();
+  const [owner, setOwner] = useState<string>();
+  const [loadError, setLoadError] = useState(false);
+  const sequence = useRef(0);
   const [rows, setRows] = useState<MyRequest[] | null>(null);
   const load = useCallback(() => {
-    if (!auth.client || !auth.me) { setRows(null); return; }
-    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at").eq("user_id", auth.me.id).order("created_at", { ascending: false })
-      .then(({ data }) => setRows((data as MyRequest[]) ?? []));
+    const seq = ++sequence.current;
+    const uid = auth.me?.id;
+    if (!auth.client || !auth.me) { setOwner(undefined); setRows(null); setLoadError(false); return; }
+    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at").eq("user_id", auth.me.id).order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (sequence.current !== seq) return;
+        setOwner(uid);
+        setLoadError(!!error);
+        setRows(error ? null : (data as MyRequest[]) ?? []);
+      });
   }, [auth.client, auth.me]);
   useEffect(load, [load]);
   useLiveRefresh(load, 60000);
   useSeatStream(load);
-  return { rows, reload: load, setRows };
+  return { rows: owner === auth.me?.id ? rows : null, loadError: owner === auth.me?.id && loadError, reload: load, setRows };
 }
 
 /** An approved seat on a paid plan that hasn't been paid yet (waitlist promotions, older requests). */
@@ -64,20 +74,27 @@ export const needsPayment = (e: { price: number; priceType: string } | undefined
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {
   pending: { label: "Requested ⏳", tone: "#FFF2C7", past: "Not picked this time" },
   waitlisted: { label: "On the waitlist 🕒", tone: "#FFE9A8", past: "Not picked this time" },
-  approved: { label: "You're in ✅", tone: "#C9F5E4", past: "You went 🎉" },
+  approved: { label: "You're in ✅", tone: "#C9F5E4", past: "Not checked in" },
   declined: { label: "Not this time", tone: "#FFE3EC", past: "Not picked this time" },
   attended: { label: "Checked in 🎉", tone: "#C9F5E4", past: "You went 🎉" },
 };
 
-/** Short value printed in the QR code. A host scanning it sees who this is and for which plan. */
-export const passCode = (reqId: number, planRef: string) => `${CONFIG.brand.toUpperCase()}-PASS:${reqId}:${planRef}`;
-
 export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: MeetEvent; name: string; reqId: number; partySize?: number; used?: boolean }) {
   const [svg, setSvg] = useState<string | null>(null);
+  const { client } = useAuth();
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    QRCode.toString(passCode(reqId, e.id), { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } })
-      .then(setSvg).catch(() => setSvg(null));
-  }, [reqId, e.id]);
+    let active = true;
+    setSvg(null);
+    async function generate() {
+      if (!client) throw new Error();
+      const { data, error } = await client.rpc("my_door_token", { p_id: reqId });
+      if (error || !data) throw new Error();
+      return QRCode.toString("MINGLOS-V2:" + data, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } });
+    }
+    generate().then(v => { if (active) setSvg(v); }).catch(() => { if (active) setSvg(""); });
+    return () => { active = false; };
+  }, [client, reqId, e.id, retry]);
   return (
     <motion.div className="pass" initial={{ rotateX: 70, opacity: 0, y: 30 }} animate={{ rotateX: 0, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 16 }}>
       <div className="pass-top">
@@ -89,7 +106,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
       </div>
       <div className="pass-cut" aria-hidden="true" />
       <div className="pass-qr">
-        {svg ? <div className="qr" role="img" aria-label={`Door pass for ${name}`} dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr skeleton" />}
+        {svg === "" ? <button onClick={() => setRetry(n => n + 1)}>Retry QR or ask the host to check the guest list</button> : svg ? <div className="qr" role="img" aria-label={`Door pass for ${name}`} dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr skeleton" />}
         <span className="pass-shine" aria-hidden="true" />
         {used && <motion.span className="pass-stamp" initial={{ scale: 2.4, opacity: 0, rotate: -30 }} animate={{ scale: 1, opacity: 1, rotate: -14 }} transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.5 }}>Checked in ✓</motion.span>}
         <small>Turn your brightness up. Only your host scans this.</small>
