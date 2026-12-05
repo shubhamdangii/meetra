@@ -34,9 +34,10 @@ const TEXT = {
 await c.connect();
 await c.query("begin");
 try {
-  const v = "20261205030000_host_application_notify_applicant";
-  if (!(await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length) {
-    await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`);
+  for (const v of ["20261205030000_host_application_notify_applicant", "20261205040000_host_application_notify_fixes"]) {
+    if (!(await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length) {
+      await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`);
+    }
   }
   const admin = await q1("select au.id auth from public.main_admin_emails m join auth.users au on lower(au.email) = lower(m.email) order by au.created_at limit 1");
   const tag = Date.now().toString(36);
@@ -114,6 +115,22 @@ try {
   ok("withdrawing your own application sends you nothing", r.ok && (await notes(B.uid, "host_app_withdrawn")).length === 0, r.err);
   await setStatus(app3, "waitlisted").catch(() => {});
   ok("no messages for statuses outside the list", (await notes(B.uid)).filter((x) => x.kind.startsWith("host_app_")).length === 1);
+  // a quick correction is never swallowed: shortlisted, rejected by mistake, shortlisted again (within 2 minutes)
+  const C = await mk("corrected", "+919844444444");
+  r = await as(C.auth, "insert into public.host_applications (city_slug) values ('ahmedabad') returning id");
+  const app4 = r.row?.id;
+  await setStatus(app4, "shortlisted"); await setStatus(app4, "rejected"); await setStatus(app4, "shortlisted");
+  n = await notes(C.uid);
+  ok("a quick correction still reaches the applicant (last message is the right one)", n.map((x) => x.kind).join() === "host_app_shortlisted,host_app_rejected,host_app_shortlisted", JSON.stringify(n.map((x) => x.kind)));
+  // removing a host closes their approved application as rejected, without a message
+  const before = await notes(A.uid);
+  // exactly what the admin Hosts tab does for "Remove"
+  const hp = await q1("select id from public.host_profiles where user_id = $1 and deleted_at is null", [A.uid]);
+  r = await as(admin.auth, "select public.admin_submit_request('host', 'delete', $1, '{}'::jsonb, 'Not hosting any more')", [hp.id]);
+  const closed = await q1("select status from public.host_applications where id = $1", [app]);
+  ok("removing a host closes their application (rejected)", r.ok && closed.status === "rejected", r.err ?? JSON.stringify(closed));
+  const after = await notes(A.uid);
+  ok("and sends them no 'application update' message", after.filter((x) => x.kind === "host_app_rejected").length === 0 && after.filter((x) => x.kind.startsWith("host_app_")).length === before.filter((x) => x.kind.startsWith("host_app_")).length, JSON.stringify(after.map((x) => x.kind)));
   ok("every message fires the phone push trigger (the same one the bell uses)", !!(await q1("select 1 x from pg_trigger where tgname = 'admin_notifications_push' and tgrelid = 'public.admin_notifications'::regclass")));
 } catch (e) { fail++; fails.push("CRASH " + e.message); console.log("  ✗ CRASH", e.message); }
 await c.query("rollback");
