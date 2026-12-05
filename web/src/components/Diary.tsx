@@ -230,8 +230,11 @@ export function DiaryView({ planRef }: { planRef: string }) {
       <Lightbox photos={photos} index={open} onIndex={setOpen} />
       <div className="diary-next"><b>Next meetup</b><span>{nextPlan ? `${nextPlan.date.getDate()} ${MON[nextPlan.date.getMonth()]} · ${nextPlan.time} · ${nextPlan.area}` : "Next date is being planned."}</span>{nextPlan && <Link href={eventUrl(nextPlan)}>See details →</Link>}</div>
       <section className="diary-reviews" aria-label="Guest reviews">
-        <div className="diary-review-head"><b>Guest notes</b>{avgRating !== null ? <span className="diary-rating"><b>★ {avgRating.toFixed(1)}</b><small> / 5 · {reviewCount} review{reviewCount === 1 ? "" : "s"}</small></span> : <span className="diary-no-rating">No rating yet</span>}</div>
-        {reviews.length > 0 ? reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>) : <p className="diary-review-empty">Guest reviews will appear here when attendees share their feedback.</p>}
+        <div className="diary-review-head">
+          <div className="diary-review-title"><span aria-hidden="true">✦</span><div><h2>Guest feedback</h2><p>Notes and ratings from people who joined</p></div></div>
+          {avgRating !== null ? <span className="diary-rating"><b>★ {avgRating.toFixed(1)}</b><small>/ 5 · {reviewCount} review{reviewCount === 1 ? "" : "s"}</small></span> : <span className="diary-no-rating"><span aria-hidden="true">☆</span> No ratings yet</span>}
+        </div>
+        {reviews.length > 0 ? reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>) : <div className="diary-review-empty"><span className="diary-empty-mark" aria-hidden="true">✎</span><div><b>The first note is still to come</b><p>Attendee reviews will appear here as they’re shared.</p></div></div>}
       </section>
       <div className="past-host-invite"><span className="eyebrow">Make the next memory</span><h2>Want to host one too?</h2><p>Bring an idea. We’ll help you bring people together.</p><Link className="btn btn-ink" href="/host/">Host a meetup →</Link></div>
     </section>
