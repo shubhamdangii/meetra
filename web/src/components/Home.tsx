@@ -542,6 +542,8 @@ export function Deck() {
   const [cardWidth, setCardWidth] = useState(210);
   const fanRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);   // a drag on the front card must not also open the plan
+  const pointerStart = useRef<{ x: number; y: number; at: number } | null>(null);
+  const pointerSwipeCommitted = useRef(false);
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
   const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
@@ -600,8 +602,25 @@ export function Deck() {
                     transition={jump ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 30, mass: 0.72 }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
                     dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
+                    onPointerDownCapture={(ev) => { if (rel !== 0 || ev.button !== 0) return; pointerStart.current = { x: ev.clientX, y: ev.clientY, at: performance.now() }; pointerSwipeCommitted.current = false; }}
+                    onPointerUpCapture={(ev) => {
+                      const start = pointerStart.current; pointerStart.current = null;
+                      if (!start || rel !== 0 || n < 2) return;
+                      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+                      const speed = Math.abs(dx) / Math.max(1, performance.now() - start.at) * 1000;
+                      if (Math.abs(dx) < swipeThreshold && !(Math.abs(dx) > 22 && speed > 360) || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+                      // Capture phase handles touch reliably even when the full-card link is the event target.
+                      ev.preventDefault(); dragged.current = true; pointerSwipeCommitted.current = true; go(dx < 0 ? 1 : -1);
+                      window.setTimeout(() => { dragged.current = false; }, 240);
+                    }}
+                    onPointerCancelCapture={() => { pointerStart.current = null; }}
                     onDragStart={() => { dragged.current = true; }}
-                    onDragEnd={(_, info) => { const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 360; if (travel < -swipeThreshold || (fast && info.velocity.x < 0)) go(1); else if (travel > swipeThreshold || (fast && info.velocity.x > 0)) go(-1); setTimeout(() => { dragged.current = false; }, 180); }}>
+                    onDragEnd={(_, info) => {
+                      if (pointerSwipeCommitted.current) { pointerSwipeCommitted.current = false; return; }
+                      const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 360;
+                      if (travel < -swipeThreshold || (fast && info.velocity.x < 0)) go(1); else if (travel > swipeThreshold || (fast && info.velocity.x > 0)) go(-1);
+                      setTimeout(() => { dragged.current = false; }, 240);
+                    }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
