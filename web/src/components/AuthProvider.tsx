@@ -8,7 +8,16 @@ import { getSupabase, loginEnabled } from "@/lib/supabase";
 export type Me = {
   id: string; display_name: string; avatar_url: string | null; city_slug: string | null; role: string;
   is_host: boolean; profile_score: number; profile_complete: boolean; phone_verified: boolean; email_verified: boolean;
+  /** The 4 things a new member is asked for right after their first login (Instagram is optional). */
+  setup?: Setup;
 };
+export type Setup = { name: boolean; photo: boolean; phone: boolean; city: boolean };
+/** How many of the 4 setup details are still missing (0 when unknown, so nobody is sent anywhere by mistake). */
+export const setupLeft = (m: Me | null | undefined) => (m?.setup ? Object.values(m.setup).filter((v) => !v).length : 0);
+const skipKey = (uid: string) => `mt-setup-skip-${uid}`;
+/** "Skip for now": no setup page after login for 3 days (a small reminder still shows). */
+export const skipSetup = (uid: string) => { try { localStorage.setItem(skipKey(uid), String(Date.now() + 3 * 864e5)); } catch {} };
+const setupSkipped = (uid: string) => { try { return Number(localStorage.getItem(skipKey(uid)) || 0) > Date.now(); } catch { return false; } };
 /** Team access: main admin (everything) or city admin (only these cities). */
 export type Team = { is_super: boolean; cities: string[] };
 type Ctx = {
@@ -18,11 +27,18 @@ type Ctx = {
   logout: () => Promise<void>;
   requireLogin: (next?: string) => boolean;   // true if logged in; otherwise goes to /login/
   rememberNext: (url: string) => void; takeNext: (fallback?: string) => string;
+  /** Where to go right after a login: the short profile setup for a member who still misses name, photo,
+   *  mobile or city (unless they skipped it lately), otherwise the page they wanted, otherwise Explore. */
+  routeAfterLogin: (fallback?: string) => Promise<string>;
+  /** Called when a login is started on this tab, so the page we land on after Google knows to route the member. */
+  markLoginStarted: () => void;
 };
 const AuthCtx = createContext<Ctx | null>(null);
 export const useAuth = () => { const c = useContext(AuthCtx); if (!c) throw new Error("useAuth outside AuthProvider"); return c; };
 
 const NEXT_KEY = "mt-after-login";
+const PENDING_KEY = "mt-login-pending";
+const SETUP_PATH = "/profile/?welcome=1";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -41,6 +57,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const p = (async () => {
       const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
       const m = error ? null : ((Array.isArray(data) ? data[0] : data) as Me) || null;
+      if (m) {   // own private row (full name, mobile): only to know which setup details are missing
+        const pr = await c.from("user_private").select("full_name,phone").eq("user_id", m.id).maybeSingle();
+        if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!pr.data?.phone, city: !!m.city_slug };
+      }
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
       setTeam(tm && (tm.is_super || tm.cities?.length) ? tm : null);
       setMe(m); return m;
@@ -69,6 +89,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Google sometimes lands people on the home page instead of /login/. Still send them back to
         // the plan they were booking (the login page does this itself when that's where they landed).
         if (evt === "SIGNED_IN" && !/\/login\/?$/.test(window.location.pathname)) {
+          // only right after a login this tab started (Supabase also says SIGNED_IN when an old session wakes up)
+          let pending = false;
+          // a login started in the last 10 minutes (a cancelled Google login must not route the member later)
+          try { pending = Number(sessionStorage.getItem(PENDING_KEY) || 0) > Date.now() - 10 * 6e4; sessionStorage.removeItem(PENDING_KEY); } catch {}
+          if (pending) { void routeAfter(c, s, "").then((to) => { if (to) router.replace(to); }); return; }
           let next: string | null = null;
           try { next = sessionStorage.getItem(NEXT_KEY); if (next) sessionStorage.removeItem(NEXT_KEY); } catch {}
           if (next && next.startsWith("/") && !next.startsWith("//")) router.replace(next);
@@ -91,8 +116,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const takeNext = (fallback = "/events/") => {
     let u: string | null = null;
     try { u = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY); } catch {}
-    return u && u.startsWith("/") && !u.startsWith("//") ? u : fallback;   // same-site paths only
+    // same-site paths only, and never the setup page itself (that would show the form again after saving)
+    return u && u.startsWith("/") && !u.startsWith("//") && !u.startsWith(SETUP_PATH) ? u : fallback;
   };
+  // the saved page is kept while the member fills in the setup, and used when they finish or skip it
+  async function routeAfter(c: SupabaseClient | null, s: Session | null, fallback: string) {
+    const m = await loadMe(c, s);
+    if (m && setupLeft(m) > 0 && !setupSkipped(m.id)) return SETUP_PATH;
+    return takeNext(fallback);
+  }
 
   const value: Ctx = {
     enabled: loginEnabled, ready, client, session, me, team,
@@ -106,6 +138,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return false;
     },
     rememberNext, takeNext,
+    routeAfterLogin: (fallback = "/events/") => routeAfter(client, session, fallback),
+    markLoginStarted: () => { try { sessionStorage.setItem(PENDING_KEY, String(Date.now())); } catch {} },
   };
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

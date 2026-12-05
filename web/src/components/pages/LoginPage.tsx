@@ -56,8 +56,8 @@ export default function LoginPage() {
     if (!auth.ready || !auth.session || went.current || resetMode) return;
     went.current = true;
     (async () => {
-      const m = auth.me ?? (await auth.refreshMe());
-      router.replace(auth.takeNext("/"));
+      try { sessionStorage.removeItem("mt-login-pending"); } catch {}
+      router.replace(await auth.routeAfterLogin("/events/"));
     })();
   }, [auth.ready, auth.session]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,6 +131,7 @@ export default function LoginPage() {
   async function google() {
     if (!auth.client) return;
     try { sessionStorage.removeItem("mt-login-retry"); } catch {}
+    auth.markLoginStarted();   // if Google lands us on another page, that page still routes the member
     setBusy(true);
     if (directGoogle()) {
       const nonce = randomHex(); const state = randomHex();

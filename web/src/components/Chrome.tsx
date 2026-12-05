@@ -13,7 +13,7 @@ import { NotificationOptIn } from "./NotificationOptIn";
 import { NotHost, useHostStatus, useIsHost } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
-import { useAuth } from "./AuthProvider";
+import { setupLeft, useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
@@ -160,7 +160,7 @@ function AccountSlot() {
   const ref = useOutsideClose(open, () => setOpen(false));
   const path = usePathname() ?? "/";
   if (!enabled) return null;
-  if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/">Log in</Link>;
+  if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -200,13 +200,14 @@ function ProfileNudge() {
   const path = usePathname();
   const [hidden, setHidden] = useState(true);
   useEffect(() => { setHidden(store.get("mt-nudge-off", 0) > Date.now()); }, []);
-  if (hidden || !session || !me || me.profile_score >= 70 || /\/(profile|admin|login|swipe)\/?$/.test(path)) return null;
+  const left = setupLeft(me);
+  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe)\/?$/.test(path)) return null;
   const close = () => { store.set("mt-nudge-off", Date.now() + 3 * 864e5); setHidden(true); }; // back in 3 days
   return (
     <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>
       <div className="wrap">
-        <span>⭐ Profile {me.profile_score}/100 · fuller profiles get seats first</span>
-        <Link className="btn btn-sun btn-sm" href="/profile/">Boost it →</Link>
+        {left ? <><span>👋 Finish your profile: {4 - left} of 4 done</span><Link className="btn btn-sun btn-sm" href="/profile/?welcome=1">Finish it →</Link></>
+          : <><span>⭐ Profile {me.profile_score}/100 · fuller profiles get seats first</span><Link className="btn btn-sun btn-sm" href="/profile/">Boost it →</Link></>}
         <button type="button" className="nudge-x" onClick={close} aria-label="Hide this reminder">×</button>
       </div>
     </motion.div>
@@ -214,7 +215,7 @@ function ProfileNudge() {
 }
 
 function TabBar({ active }: { active: string }) {
-  const { session } = useAuth();
+  const { session, enabled } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
   const [typing, setTyping] = useState(false);
@@ -245,9 +246,9 @@ function TabBar({ active }: { active: string }) {
     { key: "saved", href: "/saved/", label: "My plans", d: I.plans, big: true },
     { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
     { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
-  ];
+  ].filter((t) => t.key !== "me" || session || !enabled);
   return (
-    <nav className={`tabbar${typing ? " typing" : ""}`} aria-label="Main (mobile)">
+    <nav className={`tabbar${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
         return (
