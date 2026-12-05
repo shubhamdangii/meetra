@@ -7,7 +7,7 @@ import { useAuth } from "../AuthProvider";
 import { ApproveHostDialog, type HostApp } from "../admin/ApproveHost";
 import { cityName } from "@/lib/events";
 
-type H = { id: number; created_at: string; city_slug: string; plan_title: string; category: string; pitch: string | null; experience: string | null;
+type H = { id: number; created_at: string; city_slug: string; plan_title: string | null; category: string | null; email?: string | null; pitch: string | null; experience: string | null;
   frequency: string | null; group_size: number | null; availability: string | null; status: string; team_note: string | null;
   display_name: string; full_name: string | null; avatar_url: string | null; phone: string | null; instagram_url: string | null; linkedin_url: string | null; profile_score: number;
   host_id: number | null; pending_req: string | null; plan_id: number | null; plan_event: string | null; new_event: HostApp["new_event"] };
@@ -73,8 +73,8 @@ export function AdminHosts() {
               <td><div className="who">{r.avatar_url ? <img src={r.avatar_url} alt="" /> : <span className="ph">{(r.display_name || "?")[0]}</span>}<div><b>{r.full_name || r.display_name}</b><br /><small className="muted">{cityName(r.city_slug)} · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</small></div></div></td>
               <td><span className="score-pill">{r.profile_score}</span></td>
               <td style={{ whiteSpace: "nowrap" }}>{r.phone ? <a href={`https://wa.me/${r.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>{r.phone}</a> : <span className="muted">no phone</span>}<br />
-                {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram </a>}{r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}</td>
-              <td style={{ maxWidth: 260 }}><b>{r.plan_title}</b><br /><small className="muted">{r.category} · {r.frequency ?? "?"} · {r.group_size ?? "?"} people</small>{r.pitch && <p style={{ fontSize: 13, marginTop: 4 }}>{r.pitch}</p>}</td>
+                {r.email && <><a href={`mailto:${r.email}`} style={{ textDecoration: "underline" }}>{r.email}</a><br /></>}{r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram </a>}{r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}</td>
+              <td style={{ maxWidth: 260 }}>{r.plan_title ? <><b>{r.plan_title}</b><br /><small className="muted">{r.category} · {r.frequency ?? "?"} · {r.group_size ?? "?"} people</small></> : <span className="muted">No event yet (short application)</span>}{r.pitch && <p style={{ fontSize: 13, marginTop: 4 }}><b>Why:</b> {r.pitch}</p>}</td>
               <td style={{ maxWidth: 200, fontSize: 13 }}>{r.experience && <p><b>Before:</b> {r.experience}</p>}{r.availability && <p><b>Free:</b> {r.availability}</p>}</td>
               <td><span className={`st ${r.status === "approved" ? "approved" : r.status === "rejected" || r.status === "withdrawn" ? "declined" : r.status === "waitlisted" ? "waitlisted" : "pending"}`}>{LABEL[r.status]}</span></td>
               <td style={{ minWidth: 180 }}>

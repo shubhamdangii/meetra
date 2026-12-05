@@ -165,7 +165,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
             <div key={a.id} className="hw-row">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {a.avatar_url ? <img src={a.avatar_url} alt="" /> : <span className="ph">{(a.display_name || "?")[0]}</span>}
-              <div className="grow"><b>{a.full_name || a.display_name}</b><small>{cityName(a.city_slug)} · “{a.plan_title}”</small></div>
+              <div className="grow"><b>{a.full_name || a.display_name}</b><small>{cityName(a.city_slug)}{a.plan_title ? ` · “${a.plan_title}”` : ""}</small></div>
               {a.pending_req ? <button className="adm-cta" onClick={() => goApprovals(a.pending_req!)}>⏳ {a.pending_req}</button>
                 : <button className="adm-cta" onClick={() => makeProfile(a)}>Create profile</button>}
             </div>

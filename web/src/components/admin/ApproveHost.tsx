@@ -8,7 +8,7 @@ import { EventForm, type EventFormValue, blankEvent, formToPayload, validateEven
 import { Modal, cityName, fmtDT } from "./shared";
 
 export type HostApp = {
-  id: number; city_slug: string; plan_title: string; category?: string; display_name: string; full_name: string | null;
+  id: number; city_slug: string; plan_title: string | null; category?: string | null; display_name: string; full_name: string | null;
   plan_id?: number | null; plan_event?: string | null; new_event?: { title?: string; starts_at?: string; area?: string } | null;
 };
 type Unassigned = { id: number; plan_ref: string; title: string; city_slug: string; event_type: string | null; starts_at: string; area: string; status: string };
