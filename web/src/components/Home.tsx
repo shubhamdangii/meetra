@@ -11,7 +11,7 @@ import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
-import { usePastPhoto } from "./Diary";
+import { useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
@@ -266,7 +266,7 @@ export function Hosts() {
   return (
     <Gallery label="Hosts" className="on-dark">
       {list.map((h, i) => (
-        <motion.div key={h.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+        <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
           transition={{ delay: Math.min(i, 5) * 0.07, duration: 0.5, ease }} whileHover={{ y: -6, rotate: -2 }}>
           <Link href={`/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
@@ -903,33 +903,22 @@ export function TripBanner() {
 
 /* ---------- "Been there": plans that already happened, stamped ---------- */
 export function BeenThere() {
-  const { ready, past, inCity, city } = useApp();
-  const { diaries } = usePastPhoto(city);
-  const items: { event: MeetEvent; photo: string }[] = [];
-  const seen = new Set<string>();
-  for (const event of past) {
-    const title = short(event.title);
-    if (!event.hostId || !inCity(event) || seen.has(title)) continue;
-    const photo = diaries?.find((d) => d.plan_ref === event.id)?.cover;
-    if (!photo) continue;
-    items.push({ event, photo });
-    seen.add(title);
-    if (items.length === 10) break;
-  }
-  if (!ready || !items.length) return null;
+  const { ready, city } = useApp();
+  const { rows, loading } = useHostedMemories(city);
+  if (!ready) return null;
   return (
     <section className="wrap sec been">
       <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
-      <Gallery label="Past plans">
-        {items.map(({ event: e, photo }) => (
-          <Link key={e.id} href={`/past/?diary=${encodeURIComponent(e.id)}`} className="been-card">
+      {loading ? <div className="skeleton" style={{ minHeight: 220 }} /> : rows?.length ? <Gallery label="Past plans">
+        {rows.slice(0, 10).map((e) => (
+          <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo} alt={`Meetup photo · ${e.title}`} loading="lazy" />
+            <img src={e.cover} alt={`Meetup photo · ${e.title}`} loading="lazy" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
-            <b>{short(e.title)}</b><small>{e.date.getDate()} {MON[e.date.getMonth()]} · {e.area}</small>
+            <b>{short(e.title)}</b><small>{new Date(e.starts_at).getDate()} {MON[new Date(e.starts_at).getMonth()]} · {e.area}</small>
           </Link>
         ))}
-      </Gallery>
+      </Gallery> : <div className="been-empty">Real photos from hosted meetups will appear here.</div>}
     </section>
   );
 }

@@ -1,11 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { DiaryCards, DiaryView, usePastPhoto } from "../Diary";
+import { DiaryCards, DiaryView, useHostedMemories } from "../Diary";
 import { useApp } from "../AppProvider";
 import { Empty } from "../ui";
-import { getSupabase } from "@/lib/supabase";
 
 export default function PastPage() {
   // /past/?diary=<plan> opens one photo diary
@@ -16,19 +14,7 @@ export default function PastPage() {
 
 function PastList() {
   const { city } = useApp();
-  const { diaries } = usePastPhoto(city);
-  const [hostedRefs, setHostedRefs] = useState<Set<string> | null>(null);
-  useEffect(() => {
-    let active = true;
-    const sb = getSupabase();
-    if (!sb) { setHostedRefs(new Set()); return; }
-    sb.from("custom_plans").select("plan_ref").not("host_id", "is", null)
-      .eq("status", "approved").is("deleted_at", null).lt("ends_at", new Date().toISOString())
-      .then(({ data }) => { if (active) setHostedRefs(new Set((data ?? []).map((x) => x.plan_ref))); }, () => { if (active) setHostedRefs(new Set()); });
-    return () => { active = false; };
-  }, []);
-  const memories = (diaries ?? []).filter((d) => hostedRefs?.has(d.plan_ref));
-  const loading = diaries === null || hostedRefs === null;
+  const { rows: memories, loading } = useHostedMemories(city);
   return (
     <div className="wrap">
       <section className="page-hero">
@@ -37,8 +23,8 @@ function PastList() {
         <p>From the first awkward hello to the group photo at the end. A look inside the plans that already happened.</p>
       </section>
       <section className="past-memories">
-        <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories.length} event{memories.length === 1 ? "" : "s"}</span></div>
-        {loading ? <div className="skeleton" style={{ minHeight: 180 }} /> : memories.length
+        <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
+        {loading ? <div className="skeleton" style={{ minHeight: 180 }} /> : memories?.length
           ? <DiaryCards rows={memories} />
           : <Empty title="No hosted memories yet.">Once a hosted meetup has photos, its memory will appear here.</Empty>}
       </section>
