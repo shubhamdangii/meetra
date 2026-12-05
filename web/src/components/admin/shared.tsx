@@ -42,7 +42,7 @@ export const toLocalInput = (s: string | null | undefined) => {
 /** "2026-12-01T19:00" typed in a box (IST) -> milliseconds. */
 export const istMs = (v: string) => (v ? new Date(`${v.slice(0, 16)}:00+05:30`).getTime() : NaN);
 export const fromLocalInput = (v: string) => (v ? new Date(istMs(v)).toISOString() : "");
-export const nowLocalInput = () => toLocalInput(new Date(Date.now() + 5 * 60e3).toISOString());
+export const nowLocalInput = () => toLocalInput(new Date(Date.now()).toISOString());   // events may start minutes from now
 
 /** Calls a Supabase RPC and keeps data / loading / error together. */
 export function useRpc<T>(fn: string, args?: Record<string, unknown>, enabled = true) {

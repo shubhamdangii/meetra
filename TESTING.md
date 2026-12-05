@@ -1,5 +1,14 @@
 # TESTING.md
 
+## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
+- [x] Events can start minutes from now (create and edit), any booking close time up to the start, empty = open until the start _(admin/host)_ - **PASS**: `npm run test:event-times` (21/21, rolled back); `npm run test:unit` (2/2)
+- [x] Clear refusals: close after the start, start in the past, a new close time already past _(admin/host)_ - **PASS**: test:event-times, test:unit; browser screenshot et-phone-error.png (scratchpad)
+- [x] Editing other details of an event whose bookings already closed still works (website and database) _(admin/host)_ - **PASS**: test:event-times, test:unit
+- [x] Requests stop once the close time passes; never after the start; existing events keep their saved close times _(user)_ - **PASS**: test:event-times
+- [x] Host "Propose an event" form: hint, max, 20-minute event saves, close follows the start, 0 console errors (Pixel 7, desktop) _(host)_ - **PASS**: mocked browser test 16/16 (fake login, no database writes)
+- [ ] Admin create and edit event in the browser, quick reschedule in the Events library _(admin)_ - **NOT TESTED in the browser**: saving events as admin notifies the other main admin; waits for "akash is informed". Same form and same database rule are covered above
+- [ ] Real host account proposing an event on live _(host)_ - **NOT TESTED**: needs a host account from the owner
+
 ## Host self-edit profile and photo upload (5 Dec 2026, migrations 20261205070000 + 20261205080000 live)
 - [x] Host uploads a photo into their own folder; replace works _(host)_ - **PASS**: `npm run test:host-profile` (32/32, rolled back); mocked browser test on iPhone 13 size, Pixel 7, desktop 1280 (54/54)
 - [x] Host cannot upload into another host's folder or outside their folder; a member who is not a host cannot upload; admins still can _(host/user/admin)_ - **PASS**: test:host-profile

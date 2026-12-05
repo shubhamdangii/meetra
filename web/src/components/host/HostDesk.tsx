@@ -91,7 +91,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
 
   async function save(send: boolean, ev: React.MouseEvent<HTMLButtonElement>) {
     if (!form) return;
-    const p = validateEvent(form.f); if (p) return setErr(p);
+    const was = form.id ? (events ?? []).find((x) => x.id === form.id) : undefined;
+    const p = validateEvent(form.f, { original: was ? formOf(was) : undefined }); if (p) return setErr(p);
     setErr(""); setBusy(true);
     const btn = ev.currentTarget;
     // a new event repeated on several days (alarm-style): one draft per date

@@ -334,13 +334,16 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       const starts = `${quick.date}T${quick.st}`; let ends = `${quick.date}T${quick.en}`; if (quick.en <= quick.st) ends = nextDay(ends);
       f = { ...base, starts, ends, closes: "" };
     } else f = { ...base, area: quick.area, maps_url: quick.maps, landmark: quick.landmark, meeting_point: quick.meet, address: quick.address };
-    const problem = validateEvent(f); if (problem) return setQErr(problem);
+    const problem = validateEvent(f, { original: base }); if (problem) return setQErr(problem);
     const p = formToPayload(f);
     let diff: Record<string, unknown>;
     if (quick.kind === "time") {
       const s = new Date(p.starts_at as string).getTime(), en = new Date(p.ends_at as string).getTime();
       if (s === new Date(quick.e.starts_at).getTime() && en === new Date(quick.e.ends_at).getTime()) return setQErr("Pick a new date or time first.");
-      diff = { starts_at: p.starts_at, ends_at: p.ends_at, booking_closes_at: new Date(s - 4 * 3600e3).toISOString() };
+      // the close time keeps the same gap before the start as before; if that moment has already passed, open until the start
+      const oldS = new Date(quick.e.starts_at).getTime(), oldC = quick.e.booking_closes_at ? new Date(quick.e.booking_closes_at).getTime() : oldS;
+      const gap = Math.max(0, oldS - oldC), close = s - gap > Date.now() ? s - gap : s;
+      diff = { starts_at: p.starts_at, ends_at: p.ends_at, booking_closes_at: new Date(close).toISOString() };
     } else {
       const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
       if (same(p.area, quick.e.area) && same(p.maps_url, quick.e.maps_url) && same(p.landmark, quick.e.landmark) && same(p.meeting_point, quick.e.meeting_point) && same(p.address, quick.e.address)) return setQErr("Change something first.");
@@ -521,7 +524,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
                 <div className="field"><label htmlFor="q-st">Starts *</label><input id="q-st" type="time" value={quick.st} onChange={(x) => setQuick({ ...quick, st: x.target.value })} /></div>
                 <div className="field"><label htmlFor="q-en">Ends *</label><input id="q-en" type="time" value={quick.en} onChange={(x) => setQuick({ ...quick, en: x.target.value })} /></div>
               </div>
-              <p className="muted span2" style={{ fontSize: 13 }}>Bookings close 4 hours before the new start. Guests who already have a seat get a notification.</p>
+              <p className="muted span2" style={{ fontSize: 13 }}>Booking close time keeps the same gap before the start as now (if that time has passed, bookings stay open until the start). Guests who already have a seat get a notification.</p>
             </> : <>
               <div className="field span2"><label htmlFor="q-area">Area *</label><input id="q-area" value={quick.area} maxLength={60} onChange={(x) => setQuick({ ...quick, area: x.target.value })} /></div>
               <div className="field span2"><label htmlFor="q-lm">Landmark <span className="hint">everyone sees it</span></label><input id="q-lm" value={quick.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden" onChange={(x) => setQuick({ ...quick, landmark: x.target.value })} /></div>
@@ -599,7 +602,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
             {admin && <div className="field span2"><label htmlFor="lib-host">Host</label><select id="lib-host" value={add.f.host_id} onChange={(e) => setF({ host_id: e.target.value })}>
               <option value="">Not decided yet (shows &quot;Host announced soon&quot;)</option>{addHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>}
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "Free" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings close 4 hours before the start</p>
+          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "Free" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings stay open until the start</p>
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" onClick={() => setAdd(null)}>Close</button>
