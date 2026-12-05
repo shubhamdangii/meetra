@@ -528,15 +528,19 @@ export function SwapHero() {
 
 /* ---------- "Deal me in.": this week's plans as a swipeable 3D coverflow ---------- */
 // place by signed distance from the centre card: side cards slide out, turn away and shrink
-const flow = (off: number) => {
+const flow = (off: number, cardWidth: number) => {
   const a = Math.abs(off);
-  return { x: `${off * 62}%`, rotateY: Math.max(-58, Math.min(58, -off * 40)), scale: 1 - Math.min(a, 3) * 0.13, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
+  // Keep the stack position in pixels. Percentage x values fight Framer Motion's
+  // pixel-based drag offset and make cards jump when the gesture is released.
+  return { x: off * cardWidth * 0.58, rotateY: Math.max(-48, Math.min(48, -off * 34)), scale: 1 - Math.min(a, 3) * 0.11, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
 };
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
   const [front, setFront] = useState(0);
+  const [cardWidth, setCardWidth] = useState(210);
+  const fanRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);   // a drag on the front card must not also open the plan
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
@@ -544,6 +548,21 @@ export function Deck() {
   const total = list.filter((e) => isReal(e) && e.day < 30).length;
   useEffect(() => { setFront(0); }, [when]);
   const n = hand.length;
+  useEffect(() => {
+    const fan = fanRef.current;
+    if (!fan || !n) return;
+    const measure = () => {
+      const card = fan.querySelector<HTMLElement>(".deck-card");
+      if (card) setCardWidth((width) => Math.abs(width - card.getBoundingClientRect().width) > 1 ? card.getBoundingClientRect().width : width);
+    };
+    measure();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(fan);
+    const card = fan.querySelector<HTMLElement>(".deck-card");
+    if (card) observer?.observe(card);
+    window.addEventListener("resize", measure, { passive: true });
+    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [n]);
   const go = (d: number) => { if (n > 1) { setFront((f) => (f + d + n) % n); buzz(); } };
   const cur = n ? hand[front % n] : null;
   useEffect(() => { prevFront.current = n ? front % n : null; }, [front, n]);
@@ -565,22 +584,24 @@ export function Deck() {
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>
-            <div className="deck-fan">
+            <div className="deck-fan" ref={fanRef}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
-                const s = flow(off);
+                const s = flow(off, cardWidth);
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
                 const hide = n >= 4 && n % 2 === 0 && off === n / 2;   // the one card left over with an even count stays out of sight
                 const far = Math.abs(off) >= 2;
+                const swipeThreshold = Math.max(54, Math.min(82, cardWidth * 0.3));
                 const img = coverOf(e);
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={{ opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 20, mass: 0.9 }}
-                    drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragMomentum={false} dragElastic={0.42}
+                    transition={jump ? { duration: 0 } : { type: "spring", stiffness: 220, damping: 30, mass: 0.72 }}
+                    drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
+                    dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
                     onDragStart={() => { dragged.current = true; }}
-                    onDragEnd={(_, info) => { const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 420; if (travel < -55 || (fast && info.velocity.x < 0)) go(1); else if (travel > 55 || (fast && info.velocity.x > 0)) go(-1); setTimeout(() => { dragged.current = false; }, 140); }}>
+                    onDragEnd={(_, info) => { const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 360; if (travel < -swipeThreshold || (fast && info.velocity.x < 0)) go(1); else if (travel > swipeThreshold || (fast && info.velocity.x > 0)) go(-1); setTimeout(() => { dragged.current = false; }, 180); }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
