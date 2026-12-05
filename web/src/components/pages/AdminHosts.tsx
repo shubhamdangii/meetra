@@ -45,7 +45,11 @@ export function AdminHosts() {
   const update = async (id: number, patch: Partial<H>) => {
     const { error } = await auth.client!.from("host_applications").update(patch).eq("id", id);
     if (error) return toast("Couldn't update: " + error.message);
-    toast("Updated ✓"); load();
+    // the database tells the applicant about these (bell + phone alert), so say so
+    const told = patch.status ? ["shortlisted", "call_scheduled", "trial", "rejected"].includes(patch.status)
+      : !!patch.team_note?.trim() && rows?.find((r) => r.id === id)?.status === "call_scheduled";
+    const what = patch.status ? `Moved to ${LABEL[patch.status] ?? patch.status} ✓` : "Note saved ✓";
+    toast(told ? `${what} The applicant got a notification` : what); load();
   };
 
   // open applications first, then the closed ones (live hosts, rejected, withdrawn) under their own heading

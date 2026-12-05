@@ -3,7 +3,7 @@
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { burstFrom } from "../fx";
@@ -33,19 +33,18 @@ type HE = {
 };
 
 /** Loads the logged-in member's host profile (null = not a host, undefined = still loading). */
-export function useMyHost() {
+/** rev: bump it to load again (the /host/ page does when the application changes live). */
+export function useMyHost(rev = 0) {
   const auth = useAuth();
   const [host, setHost] = useState<MyHost | null | undefined>(undefined);
+  const seq = useRef(0);
   useEffect(() => {
     if (!auth.ready) return;
     if (!auth.client || !auth.session) { setHost(null); return; }
-    const load = () => auth.client!.rpc("my_host").then(({ data, error }) => setHost(error ? null : ((data as MyHost) ?? null)));
-    load();
-    // a host removed by the team loses the desk as soon as they come back to the page
-    const onShow = () => { if (document.visibilityState === "visible") load(); };
-    document.addEventListener("visibilitychange", onShow);
-    return () => document.removeEventListener("visibilitychange", onShow);
-  }, [auth.ready, auth.client, auth.session]);
+    // the /host/ page bumps rev when the tab is opened again, so a host removed by the team loses the desk then
+    const n = ++seq.current;
+    auth.client.rpc("my_host").then(({ data, error }) => { if (n === seq.current) setHost(error ? null : ((data as MyHost) ?? null)); });
+  }, [auth.ready, auth.client, auth.session, rev]);
   return host;
 }
 

@@ -3498,3 +3498,17 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .city-new{display:inline-flex;align-items:center;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--terra);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle;line-height:1.6}
 .city-admin-info h3+.city-new{margin-left:0}
 .city-admin-buttons{flex-wrap:wrap}
+/* host application progress tracker (applicant view, updates live) */
+.host-track{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);width:100%;margin:16px 0 8px;padding:0}
+.host-track li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12px;font-weight:700;color:var(--faded);min-width:0}
+.host-track li::before{content:"";position:absolute;top:15px;left:calc(-50% + 18px);right:calc(50% + 18px);height:3px;border-radius:3px;background:var(--bd);transition:background .4s}
+.host-track li:first-child::before{display:none}
+.host-track .dot{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--sage);color:var(--olive);font-size:13px;font-weight:800;transition:background .4s,color .4s,transform .4s,box-shadow .4s}
+.host-track li.done::before,.host-track li.now::before{background:var(--olive)}
+.host-track li.done .dot{background:var(--olive);color:#fff}
+.host-track li.now{color:var(--olive)}
+.host-track li.now .dot{background:var(--neon);color:var(--olive);box-shadow:0 0 0 2px var(--olive);transform:scale(1.08)}
+.host-track .lbl{white-space:nowrap}
+@media (max-width:380px){.host-track li{font-size:10.5px;letter-spacing:-.01em}.host-track .dot{width:28px;height:28px;font-size:12px}.host-track li::before{top:13px;left:calc(-50% + 16px);right:calc(50% + 16px)}}
+@media (max-width:350px){.host-track li{font-size:9.5px;letter-spacing:-.02em}}
+@media (prefers-reduced-motion:reduce){.host-track li::before,.host-track .dot{transition:none}}

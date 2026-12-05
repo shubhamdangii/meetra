@@ -20,6 +20,8 @@ const STATUS_NOTE: Record<string, string> = {
   trial: "You're on a trial plan with a buddy host. Going live comes next.",
   waitlisted: "We have enough hosts in your city right now. You keep your place in line.",
 };
+// the progress tracker on the application (waiting list sits at the first step)
+const STEPS: [string, string][] = [["applied", "Applied"], ["shortlisted", "Shortlisted"], ["call_scheduled", "Call"], ["trial", "Trial"], ["approved", "Approved"]];
 const STATUS_LABEL: Record<string, string> = {
   applied: "Pending", shortlisted: "Shortlisted", call_scheduled: "Verification call booked", trial: "Trial plan", waitlisted: "On the waiting list", approved: "Approved",
 };
@@ -30,8 +32,22 @@ const cleanInsta = (i: string) => i.trim().replace(/^https?:\/\/(www\.)?instagra
 
 /** /host/: approved hosts get their Host desk; everyone else sees the application. */
 export function HostPage() {
-  const host = useMyHost();
   const auth = useAuth();
+  // Live: when the team changes this person's application, load it (and host access) again, no page refresh.
+  // Also on (re)connect, when the internet comes back and when the tab is opened again, so nothing is missed.
+  const [rev, setRev] = useState(0);
+  const uid = auth.me?.id;
+  useEffect(() => {
+    if (!auth.client || !uid) return;
+    const bump = () => setRev((r) => r + 1);
+    const ch = auth.client.channel(`host-app-${uid}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "host_applications", filter: `user_id=eq.${uid}` }, bump)
+      .subscribe((s) => { if (s === "SUBSCRIBED") bump(); });
+    const onShow = () => { if (document.visibilityState === "visible") bump(); };
+    window.addEventListener("online", bump); document.addEventListener("visibilitychange", onShow);
+    return () => { auth.client?.removeChannel(ch); window.removeEventListener("online", bump); document.removeEventListener("visibilitychange", onShow); };
+  }, [auth.client, uid]);
+  const host = useMyHost(rev);
   if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
   if (host && host.status === "active") return <HostDesk host={host} />;
   if (host) return (
@@ -39,10 +55,10 @@ export function HostPage() {
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
       Message the team on WhatsApp or at {CONFIG.email} if you think this is a mistake.</div></div>
   );
-  return <HostApply />;
+  return <HostApply rev={rev} />;
 }
 
-function HostApply() {
+function HostApply({ rev }: { rev: number }) {
   const { city, toast, confirm, cities } = useApp();
   const liveCities = cities.filter((c) => c.is_live);
   const auth = useAuth();
@@ -63,13 +79,18 @@ function HostApply() {
   // a form typed before logging in comes back
   useEffect(() => { try { const d = sessionStorage.getItem(DRAFT_KEY); if (d) { const draft = JSON.parse(d) as Partial<Form>; if (draft.city) setCityTouched(true); setF((x) => ({ ...x, ...draft })); sessionStorage.removeItem(DRAFT_KEY); } } catch {} }, []);
 
+  const seq = useRef(0); const filled = useRef(false);
   const load = useCallback(async () => {
     if (!auth.client || !auth.me) { setApp(auth.ready ? null : undefined); return; }
+    const n = ++seq.current;
     const [{ data }, { data: p }] = await Promise.all([
       auth.client.from("host_applications").select("id,city_slug,status,team_note,created_at").eq("user_id", auth.me.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       auth.client.from("user_private").select("full_name,phone,email,instagram_url").eq("user_id", auth.me.id).maybeSingle(),
     ]);
+    if (n !== seq.current) return;   // a newer load is on its way
     setApp((data as App) ?? null);
+    if (filled.current) return;   // never refill fields the person cleared or is typing in
+    filled.current = true;
     const pr = (p ?? {}) as { full_name?: string | null; phone?: string | null; email?: string | null; instagram_url?: string | null };
     const me = auth.me.display_name && auth.me.display_name !== "New member" ? auth.me.display_name : "";
     loaded.current = { name: pr.full_name || "", email: pr.email || "", instagram: pr.instagram_url ? cleanInsta(pr.instagram_url) : "" };
@@ -81,7 +102,7 @@ function HostApply() {
       instagram: x.instagram || (pr.instagram_url ? cleanInsta(pr.instagram_url) : ""),
     }));
   }, [auth.client, auth.me, auth.ready, auth.session]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, rev]);
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
@@ -142,6 +163,12 @@ function HostApply() {
           ) : open ? (
             <motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
               <span className={`host-status s-${app!.status}`}>{STATUS_LABEL[app!.status] ?? app!.status}</span>
+              <ol className="host-track" aria-label="Application progress">
+                {STEPS.map(([s, l], i) => { const cur = Math.max(0, STEPS.findIndex(([x]) => x === app!.status)); return (
+                  <li key={s} className={i < cur ? "done" : i === cur ? "now" : ""} aria-current={i === cur ? "step" : undefined}>
+                    <span className="dot">{i < cur ? "✓" : i + 1}</span><span className="lbl">{l}</span>
+                  </li>); })}
+              </ol>
               <h1>You&apos;re one step closer to becoming a Minglos Host!&nbsp;🎉</h1>
               <p>Our team will contact you for a quick conversation and verification. Once approved, you&apos;ll be able to create and host your own experiences.</p>
               {STATUS_NOTE[app!.status] && <p className="host-step-note">{STATUS_NOTE[app!.status]}</p>}
