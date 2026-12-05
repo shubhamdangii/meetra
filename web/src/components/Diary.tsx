@@ -137,6 +137,8 @@ export function DiaryView({ planRef }: { planRef: string }) {
   const [meta, setMeta] = useState<DiaryRow | null>(null);
   const [validMemory, setValidMemory] = useState<boolean | null>(null);
   const [reviews, setReviews] = useState<{ rating: number; comment: string; first_name: string }[]>([]);
+  const [avgRating, setAvgRating] = useState<number | null>(null);
+  const [reviewCount, setReviewCount] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const nextPlan = useMemo(() => {
@@ -163,8 +165,12 @@ export function DiaryView({ planRef }: { planRef: string }) {
           starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at });
         setValidMemory(!!plan.host_id && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) < new Date());
       } else { setMeta(null); setValidMemory(false); }
-      setReviews(((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => r.rating || r.comment?.trim()).slice(0, 2));
-    }).catch(() => { setPs([]); setMeta(null); setValidMemory(false); setReviews([]); });
+      const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => r.rating || r.comment?.trim());
+      const ratedReviews = allReviews.filter((r) => r.rating > 0);
+      setAvgRating(ratedReviews.length ? ratedReviews.reduce((sum, r) => sum + r.rating, 0) / ratedReviews.length : null);
+      setReviewCount(allReviews.length);
+      setReviews(allReviews.slice(0, 2));
+    }).catch(() => { setPs([]); setMeta(null); setValidMemory(false); setReviews([]); setAvgRating(null); setReviewCount(0); });
   }, [planRef]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -223,7 +229,10 @@ export function DiaryView({ planRef }: { planRef: string }) {
       </ol>}
       <Lightbox photos={photos} index={open} onIndex={setOpen} />
       <div className="diary-next"><b>Next meetup</b><span>{nextPlan ? `${nextPlan.date.getDate()} ${MON[nextPlan.date.getMonth()]} · ${nextPlan.time} · ${nextPlan.area}` : "Next date is being planned."}</span>{nextPlan && <Link href={eventUrl(nextPlan)}>See details →</Link>}</div>
-      {reviews.length > 0 && <section className="diary-reviews" aria-label="Guest reviews"><b>Guest notes</b>{reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>)}</section>}
+      <section className="diary-reviews" aria-label="Guest reviews">
+        <div className="diary-review-head"><b>Guest notes</b>{avgRating !== null ? <span className="diary-rating"><b>★ {avgRating.toFixed(1)}</b><small> / 5 · {reviewCount} review{reviewCount === 1 ? "" : "s"}</small></span> : <span className="diary-no-rating">No rating yet</span>}</div>
+        {reviews.length > 0 ? reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>) : <p className="diary-review-empty">Guest reviews will appear here when attendees share their feedback.</p>}
+      </section>
       <div className="past-host-invite"><span className="eyebrow">Make the next memory</span><h2>Want to host one too?</h2><p>Bring an idea. We’ll help you bring people together.</p><Link className="btn btn-ink" href="/host/">Host a meetup →</Link></div>
     </section>
   );
