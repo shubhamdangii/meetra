@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BeenThere, Deck, HostBandPhoto, Hosts, HowItWorks, Moods, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
+import { BeenThere, Deck, HostBandPhoto, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -23,7 +23,6 @@ export default function HomePage() {
       <TrendingSanta />
       <Deck />
       <PriceRows />
-      <Moods />
       <TripBanner />
       <Overheard />
 

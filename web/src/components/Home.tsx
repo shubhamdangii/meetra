@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
 import { usePastPhoto } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -578,9 +578,9 @@ export function Deck() {
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={{ opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
                     transition={jump ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 20, mass: 0.9 }}
-                    drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragElastic={0.5}
+                    drag={rel === 0 && n > 1 ? "x" : false} dragSnapToOrigin dragMomentum={false} dragElastic={0.42}
                     onDragStart={() => { dragged.current = true; }}
-                    onDragEnd={(_, info) => { if (info.offset.x < -60) go(1); else if (info.offset.x > 60) go(-1); setTimeout(() => { dragged.current = false; }, 60); }}>
+                    onDragEnd={(_, info) => { const travel = info.offset.x; const fast = Math.abs(info.velocity.x) > 420; if (travel < -55 || (fast && info.velocity.x < 0)) go(1); else if (travel > 55 || (fast && info.velocity.x > 0)) go(-1); setTimeout(() => { dragged.current = false; }, 140); }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
@@ -699,14 +699,10 @@ export function GroupChat() {
 export function HowItWorks({ items }: { items: string[][] }) {
   return (
     <div className="how-steps">
-      <svg className="how-string" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M10 60C200 -10 380 130 600 60S1000 -10 1190 60" /></svg>
       {items.map(([n, t, d], i) => (
-        <Reveal key={n} delay={i * 0.12} className="how-step">
-          <div className="how-step-head">
-            <span className={`how-kite k${i}`}><span>{n}</span></span>
-            <h3>{t}</h3>
-          </div>
-          <p>{d}</p>
+        <Reveal key={n} delay={i * 0.08} className="how-step">
+          <div className="how-step-head"><span className={`how-kite k${i}`}>{n}</span><div><h3>{t}</h3><p>{d}</p></div></div>
+          <span className="how-arrow" aria-hidden="true">↗</span>
         </Reveal>
       ))}
     </div>
@@ -801,29 +797,36 @@ export function Overheard() {
 }
 
 /* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
-function PlanRow({ e }: { e: MeetEvent }) {
+function PlanRow({ e, now }: { e: MeetEvent; now: number }) {
   const { today } = useApp();
   const img = coverOf(e);
+  const elapsed = now - startsAt(e).getTime();
+  const state = elapsed >= 2 * 36e5 ? "ended" : elapsed >= 0 ? "live" : "";
   return (
     <Link href={eventUrl(e)} className="pr-row">
-      <span className="pr-pic">{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}</span>
+      <span className={`pr-pic ${state === "ended" ? "pr-ended" : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className="pr-price">{priceShort(e)}</span>
     </Link>
   );
 }
 export function PriceRows() {
-  const { ready, list } = useCityPlans();
+  const { ready, all, inCity, today } = useApp();
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer); }, []);
   if (!ready) return null;
+  const weekStart = new Date(today); weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 7);
+  const list = all.filter((e) => inCity(e) && e.date >= weekStart && e.date < weekEnd);
   // one row per plan name (a weekly plan shows once, at its next date)
   const once = (xs: MeetEvent[]) => xs.filter((e, k) => xs.findIndex((x) => short(x.title) === short(e.title)) === k).slice(0, 4);
-  const free = once(list.filter((e) => priceOk(e, "free") && e.day <= 6));
-  const cheap = once(list.filter((e) => priceOk(e, "99") && e.day <= 13));
+  const free = once(list.filter((e) => priceOk(e, "free")));
+  const cheap = once(list.filter((e) => priceOk(e, "99")));
   if (!free.length && !cheap.length) return null;
   const col = (t: string, sub: string, items: MeetEvent[], href: string) => !items.length ? null : (
     <Reveal className="pr-col">
       <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link href={href}>See all</Link></div>
-      {items.map((e) => <PlanRow key={e.id} e={e} />)}
+      {items.map((e) => <PlanRow key={e.id} e={e} now={now} />)}
     </Reveal>
   );
   return (
@@ -861,13 +864,13 @@ export function TripBanner() {
 /* ---------- "Been there": plans that already happened, stamped ---------- */
 export function BeenThere() {
   const { ready, past, inCity, city } = useApp();
-  const { photoFor } = usePastPhoto(city);
+  const { diaries } = usePastPhoto(city);
   const items: { event: MeetEvent; photo: string }[] = [];
   const seen = new Set<string>();
   for (const event of past) {
     const title = short(event.title);
-    if (!inCity(event) || seen.has(title)) continue;
-    const photo = photoFor(event);
+    if (!event.hostId || !inCity(event) || seen.has(title)) continue;
+    const photo = diaries?.find((d) => d.plan_ref === event.id)?.cover;
     if (!photo) continue;
     items.push({ event, photo });
     seen.add(title);
@@ -879,7 +882,7 @@ export function BeenThere() {
       <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
       <Gallery label="Past plans">
         {items.map(({ event: e, photo }) => (
-          <Link key={e.id} href="/past/" className="been-card">
+          <Link key={e.id} href={`/past/?diary=${encodeURIComponent(e.id)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={photo} alt={`Meetup photo · ${e.title}`} loading="lazy" />
             <span className="been-stamp" aria-hidden="true">Happened</span>

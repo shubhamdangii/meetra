@@ -74,6 +74,7 @@ const I = {
   explore: <><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2.2 5-4.8 2 2.2-5z" /></>,
   plans: <><path d="M4 8.5V7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v1.5a2 2 0 0 0 0 4V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4.5a2 2 0 0 0 0-4z" /><path d="M14 6v12" strokeDasharray="2 2" /></>,
   swipe: <><rect x="7" y="4" width="11" height="15" rx="2.5" transform="rotate(8 12.5 11.5)" /><path d="M5.5 7.5 4.6 17a2 2 0 0 0 1.8 2.2l5.6.6" /></>,
+  games: <><rect x="3.5" y="5" width="17" height="14" rx="4" /><path d="M8 9v6m-3-3h6m5-2h.01M18 13h.01" /></>,
   me: <><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5" /></>,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
 };
@@ -240,13 +241,21 @@ function TabBar({ active }: { active: string }) {
     if (same) window.scrollTo({ top: 0, behavior: "smooth" });
     else requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
   };
-  const tabs = [
+  const signedInTabs = [
     { key: "home", href: "/", label: "Home", d: I.home },
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
     { key: "saved", href: "/saved/", label: "My plans", d: I.plans, big: true },
     { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
     { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
-  ].filter((t) => t.key !== "me" || session || !enabled);
+  ];
+  // Keep the signed-in five unchanged. For guests, Party games takes the final slot
+  // so My plans stays in the centre of the five-tab bar.
+  const guestTabs = [
+    signedInTabs[0], signedInTabs[1], signedInTabs[2],
+    { key: "games", href: "/games/", label: "Games", d: I.games },
+    signedInTabs[3],
+  ];
+  const tabs = session ? signedInTabs : guestTabs;
   return (
     <nav className={`tabbar${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
