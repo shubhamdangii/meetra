@@ -27,7 +27,8 @@
     "qa:config": "node tests/qa/config-default.test.mjs",
     "qa:test": "playwright test -c playwright.qa.config.ts",
     "qa:report": "node tests/qa/report.mjs",
-    "test:unit": "playwright test -c playwright.unit.config.ts"
+    "test:unit": "playwright test -c playwright.unit.config.ts",
+    "test:host-profile": "node tests/db/host-profile.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",

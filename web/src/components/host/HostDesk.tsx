@@ -23,8 +23,11 @@ import { Modal, fmtDT, statusLabel } from "../admin/shared";
 import { AdminCheckIn } from "../pages/AdminTeam";
 import { HostPhoto } from "../Home";
 import { CONFIG } from "@/lib/config";
+import { HostProfileEdit } from "./HostProfileEdit";
 
-export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number };
+export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number;
+  /** only the host themself gets these (for Edit profile) */
+  phone?: string | null; email?: string | null; instagram?: string | null };
 type HE = {
   id: number; plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; ends_at: string; booking_closes_at: string;
   area: string; price: number; price_type: string; seats: number; emoji: string; blurb: string; steps: string[]; tags: string[];
@@ -48,8 +51,12 @@ export function useMyHost(rev = 0) {
   return host;
 }
 
-export function HostDesk({ host }: { host: MyHost }) {
+export function HostDesk({ host: loaded }: { host: MyHost }) {
   const auth = useAuth(); const { toast, confirm, all, reloadCustom } = useApp();
+  // the host's own edits show here at once (the page reloads the profile from the database later as usual)
+  const [host, setHost] = useState(loaded);
+  useEffect(() => setHost(loaded), [loaded]);
+  const [editOpen, setEditOpen] = useState(false);
   const [events, setEvents] = useState<HE[] | null>(null);
   const [form, setForm] = useState<{ id: number | null; f: EventFormValue } | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -144,8 +151,12 @@ export function HostDesk({ host }: { host: MyHost }) {
           <h2>Hi {host.name.split(" ")[0]} 👋</h2>
           <p className="muted">{cityName(host.city_slug)} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
         </div>
-        <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
+        <div className="hd-head-btns">
+          <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>✏️ Edit profile</button>
+          <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
+        </div>
       </motion.div>
+      <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
       <div className="hd-actions">
         <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={pickOrCreate}>＋ Propose an event</motion.button>

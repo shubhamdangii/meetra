@@ -1,5 +1,16 @@
 # TESTING.md
 
+## Host self-edit profile and photo upload (5 Dec 2026, migrations 20261205070000 + 20261205080000 live)
+- [x] Host uploads a photo into their own folder; replace works _(host)_ - **PASS**: `npm run test:host-profile` (32/32, rolled back); mocked browser test on iPhone 13 size, Pixel 7, desktop 1280 (54/54)
+- [x] Host cannot upload into another host's folder or outside their folder; a member who is not a host cannot upload; admins still can _(host/user/admin)_ - **PASS**: test:host-profile
+- [x] Host edits name, about, mobile, contact email, Instagram; saved at once, no approval queue; visitors see the new name and photo _(host/public)_ - **PASS**: test:host-profile; mocked browser test (save, refresh, values kept)
+- [x] Validation: short name, long about, bad mobile, bad email, bad Instagram, photo link from another site, another host's photo, `../` or sub-folder photo links _(host)_ - **PASS**: test:host-profile; browser test shows each message
+- [x] Host cannot change another host's row, their own status, city or account; paused or removed host cannot edit; visitors and members cannot call it _(host/user/public)_ - **PASS**: test:host-profile
+- [x] Details the team typed earlier (non-Indian mobile, odd Instagram) are kept when the host leaves them unchanged _(host)_ - **PASS**: test:host-profile
+- [x] Edit profile button, photo preview, progress steps, remove photo with confirm, double-click saves once, no sideways scroll, no console errors _(host)_ - **PASS**: mocked browser test, screenshots he-*.png (scratchpad)
+- [ ] Real host account end to end on live (upload a real photo, then check host page, event page, host cards) _(host)_ - **NOT TESTED**: the live hosts are real people; needs a host account from the owner
+- [ ] Real iPhone Safari (WebKit) _(host)_ - **NOT TESTED**: WebKit is not installed for Playwright
+
 ## Minglos notifications, profile menu, city selector and Scene room updates (4 Dec 2026, local changes only)
 
 | Check | Role/device | Result | Evidence |
