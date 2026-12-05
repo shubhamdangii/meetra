@@ -28,7 +28,7 @@ import { type MeetEvent, cityName, eventUrl, relDay } from "@/lib/events";
 
 export default function AdminPage() {
   const auth = useAuth();
-  const { all, inCity, byId, today, toast, ready } = useApp();
+  const { adminAll, byId, today, toast, ready } = useApp();
   const router = useRouter();
   type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
   const [tab, setTabState] = useState<Tab>("interest");
@@ -46,7 +46,7 @@ export default function AdminPage() {
   }, []);
   const team = auth.team;
   const isAdmin = !!team;
-  const mine = useCallback((e: MeetEvent) => !!team && team.cities.includes(e.city), [team]);
+  const mine = useCallback((e: MeetEvent) => !!team && (team.is_super || team.cities.includes(e.city)), [team]);
 
   useEffect(() => { if (auth.enabled && auth.ready && !auth.session) { auth.rememberNext("/admin/" + window.location.search); router.replace("/login/"); } }, [auth, router]);
 
@@ -123,8 +123,8 @@ export default function AdminPage() {
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
-        : tab === "door" ? <AdminCheckIn plans={all.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.cities} />
-        : <SeatRequests cities={team!.cities} />}
+        : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
+        : <SeatRequests cities={team!.is_super ? null : team!.cities} />}
     </div>
   );
 }

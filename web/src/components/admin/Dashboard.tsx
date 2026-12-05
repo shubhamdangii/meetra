@@ -4,7 +4,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CITIES, Empty, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { ALL_CITIES, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 type Dash = {
   from: string; to: string;
@@ -50,7 +50,7 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
         <div className="dash-range" role="tablist" aria-label="Time">{RANGES.map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={range === k} className={range === k ? "on" : ""} onClick={() => setRange(k)}>{l}</button>))}</div>
         <select className="select dash-city" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
-          <option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
+          <option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <RefreshCache />
       </div>
       <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>

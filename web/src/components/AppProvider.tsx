@@ -20,6 +20,8 @@ type Ctx = {
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
   byId: (id: string) => MeetEvent | undefined;
+  /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
+  adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
   isSaved: (id: string) => boolean; toggleSave: (id: string) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
@@ -150,6 +152,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
+  const adminData = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.map((x) => x.slug)).all : []), [ready, today, custom, hiddenKeys, cities]);
+  const adminIndex = useMemo(() => new Map(adminData.map((e) => [e.id, e])), [adminData]);
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -160,6 +164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     ready, cities, reloadCities, customLoaded, today, ...data, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
+    adminAll: adminData, adminById: (id) => adminIndex.get(id),
     city,
     setCity: (c) => { if (!cities.some((x) => x.slug === c && x.is_live)) return; setCityState(c); store.set("mt-city", c); },
     inCity: (e) => city === "all" || e.city === city,

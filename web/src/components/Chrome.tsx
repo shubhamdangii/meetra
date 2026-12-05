@@ -325,7 +325,7 @@ export function Header() {
             ))}
             <MoreMenu active={active} />
           </nav>
-          <div className="nav-right"><CityPicker /><AccountSlot /><MobileMenu /></div>
+          <div className="nav-right">{!(path ?? "").startsWith("/admin") && <CityPicker />}<AccountSlot /><MobileMenu /></div>
         </div>
       </header>
       <ProfileNudge />

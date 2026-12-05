@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
+import { ALL_CITIES, cityOpt, CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
 import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
@@ -330,7 +330,7 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setView("cards"); setNewTick((n) => n + 1); }}>＋ New event</button>
         <input className="adm-search" placeholder="Search title, area, host…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}{city && !CITIES.includes(city) && <option value={city}>{cityLabel(city)} (inactive)</option>}</select>
+        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <select className="select" value={host} onChange={(e) => setHost(e.target.value)} aria-label="Host"><option value="">All hosts</option><option value="team">Host not decided yet</option>
           {hosts.filter((h) => !city || h.city_slug === city).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={refresh}>↻</button>

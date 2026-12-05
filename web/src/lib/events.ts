@@ -111,7 +111,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
     });
   });
   custom.forEach((c) => {
-    if (c.status !== "approved" || c.deleted_at || c.is_active === false || !CONFIG.cities[c.city_slug]) return;
+    if (c.status !== "approved" || c.deleted_at || c.is_active === false || !activeCitySlugs.includes(c.city_slug)) return;
     const [y, m, dd] = c.starts_on.split("-").map(Number);
     const d = new Date(y, m - 1, dd);
     const id = customPlanId(c);

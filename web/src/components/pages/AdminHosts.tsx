@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { ApproveHostDialog, type HostApp } from "../admin/ApproveHost";
+import { ALL_CITIES, cityOpt } from "../admin/shared";
 import { cityName } from "@/lib/events";
 
 type H = { id: number; created_at: string; city_slug: string; plan_title: string | null; category: string | null; email?: string | null; pitch: string | null; experience: string | null;
@@ -24,7 +25,9 @@ const LABEL: Record<string, string> = { applied: "applied", shortlisted: "shortl
 
 export function AdminHosts() {
   const auth = useAuth();
-  const { city, toast, confirm } = useApp();
+  const { toast, confirm } = useApp();
+  // the admin chooses a city here; the public navbar city never limits this list (default: all cities)
+  const [city, setCity] = useState("all");
   const isMain = !!auth.team?.is_super;
   const [approving, setApproving] = useState<H | null>(null);
   const approveHost = (r: H) => setApproving(r);
@@ -52,6 +55,8 @@ export function AdminHosts() {
   const closedList = inCityRows.filter((r) => closedSt.includes(r.status));
   const list = [...openList, ...closedList];
   const count = (s: string) => (rows ?? []).filter((r) => (city === "all" || r.city_slug === city) && r.status === s).length;
+  // main admin: every city; a city sub-admin: their own cities (the server only sends those rows anyway)
+  const cityOptions = [...new Set([...(isMain ? ALL_CITIES : auth.team?.cities ?? []), ...(rows ?? []).map((r) => r.city_slug)])].sort((a, b) => cityName(a).localeCompare(cityName(b)));
 
   return (
     <motion.section key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -60,7 +65,12 @@ export function AdminHosts() {
           <motion.div key={s} className="kpi" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}><b>{count(s)}</b><span>{l}</span></motion.div>
         ))}
       </div>
-      <div className="toolbar2"><b>Open applications ({openList.length})</b><button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh applications">↻</button></div>
+      <div className="toolbar2 apps-city">
+        <label htmlFor="apps-city">City</label>
+        <select id="apps-city" className="select" value={city} onChange={(e) => setCity(e.target.value)}><option value="all">All cities</option>{cityOptions.map((c) => <option key={c} value={c}>{cityOpt(c)}{(rows ?? []).some((r) => r.city_slug === c) ? ` (${(rows ?? []).filter((r) => r.city_slug === c).length})` : ""}</option>)}</select>
+        {city !== "all" && <button type="button" className="btn btn-white btn-sm" onClick={() => setCity("all")}>Reset to all cities</button>}
+      </div>
+      <div className="toolbar2"><b>Open applications ({openList.length}{city !== "all" ? ` in ${cityName(city)}` : ", all cities"})</b><button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh applications">↻</button></div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>Best profile score first, then who applied earlier. The note is shown to the applicant on their host page. Use it for call times or next steps.</p>
       <div className="tbl-wrap"><table>
         <thead><tr><th>Applicant</th><th>Score</th><th>Contact</th><th>Plan</th><th>Details</th><th>Status</th><th>Note to applicant</th><th /></tr></thead>

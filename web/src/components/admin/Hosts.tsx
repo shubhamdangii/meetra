@@ -11,7 +11,7 @@ import type { AdminEvent } from "./Events";
 import { ApproveHostDialog, type HostApp } from "./ApproveHost";
 import { compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
-import { CITIES, Chip, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
+import { ALL_CITIES, CITIES, Chip, cityOpt, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
 import { CONFIG } from "@/lib/config";
 
 export type HostRow = {
@@ -152,7 +152,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
         <input className="adm-search" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
+        <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <select className="select" value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event"><option value="">All events</option>
           {(ev.data ?? []).filter((e) => e.host_id && (!city || e.city_slug === city)).map((e) => <option key={e.id} value={e.id}>{e.title} · {fmtDT(e.starts_at)}</option>)}</select>
         <select className="select" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Status"><option value="all">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>

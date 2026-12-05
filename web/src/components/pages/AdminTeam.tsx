@@ -73,14 +73,12 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const sel = plans.find((p) => p.id === plan);
 
   // at the door you want: this city, today, plans that actually have guests. Everything else is one tap away.
-  const { city: appCity } = useApp();
   const cities = useMemo(() => [...new Set(sorted.map((p) => p.city))], [sorted]);
   const days = useMemo(() => [-1, 0, 1].filter((d) => sorted.some((p) => p.day === d)), [sorted]);
   const [cityF, setCityF] = useState<string>("all");
   const [dayF, setDayF] = useState<number | null>(null);
   const [showEmpty, setShowEmpty] = useState(false);
   const [gq, setGq] = useState("");   // find a guest by name or pass number
-  useEffect(() => { if (cities.includes(appCity)) setCityF(appCity); }, [appCity, cities]);
   useEffect(() => { if (dayF === null && days.length) setDayF(days.includes(0) ? 0 : days[0]); }, [days, dayF]);
   const inView = sorted.filter((p) => (cityF === "all" || p.city === cityF) && (dayF === null || p.day === dayF));
   const isEmpty = (ref: string) => !!lists[ref] && tally(ref)[1] === 0;

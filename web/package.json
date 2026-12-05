@@ -12,6 +12,7 @@
     "test:santa": "node tests/db/santa.test.mjs",
     "test:cities": "node tests/db/cities.test.mjs",
     "test:host-apply": "node tests/db/host-apply.test.mjs",
+    "test:admin-cities": "node tests/db/admin-cities.test.mjs",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test -c playwright.smoke.config.ts",
     "qa": "node tests/qa/run-qa.mjs",

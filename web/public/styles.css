@@ -3539,3 +3539,8 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .host-done .linkish{min-height:44px;padding:10px 0}
 .host-step-note{margin-top:6px;padding:10px 14px;border-radius:14px;background:var(--sage);font-size:15px!important}
 .host-form [aria-invalid="true"],.host-phone:has([aria-invalid="true"]){border-color:var(--terra)!important}
+
+/* admin host applications: city filter (default all cities) */
+.apps-city{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.apps-city label{font-weight:700;font-size:14px}
+.apps-city .select{min-width:200px}

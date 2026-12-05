@@ -22,8 +22,8 @@ const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["approved",
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function SeatRequests({ cities }: { cities: string[] }) {
-  const auth = useAuth(); const { byId, today, toast, confirm } = useApp();
+export function SeatRequests({ cities }: { cities: string[] | null }) {   // null = main admin: every city
+  const auth = useAuth(); const { adminById: byId, today, toast, confirm } = useApp();
   const [rows, setRows] = useState<R[] | null>(null);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
   const [day, setDay] = useState(""); const [status, setStatus] = useState(""); const [minScore, setMinScore] = useState("");
@@ -57,14 +57,14 @@ export function SeatRequests({ cities }: { cities: string[] }) {
     }
   }, [date, day, t0, t1, t7]);
 
-  const scoped = useMemo(() => (rows ?? []).filter((r) => cities.includes(r.city_slug) && inDate(r) && (!host || hostOf(r) === host)), [rows, cities, inDate, host, hostOf]);
+  const scoped = useMemo(() => (rows ?? []).filter((r) => (!cities || cities.includes(r.city_slug)) && inDate(r) && (!host || hostOf(r) === host)), [rows, cities, inDate, host, hostOf]);
   const events = useMemo(() => {
     const m = new Map<string, { ref: string; label: string; n: number; d: string }>();
     scoped.forEach((r) => { const e = evOf(r); const x = m.get(r.plan_ref) ?? { ref: r.plan_ref, d: r.plan_date, n: 0, label: e ? `${relDay(e.date, today)} · ${e.title}` : r.plan_ref };
       if (r.status !== "cancelled") x.n++; m.set(r.plan_ref, x); });
     return [...m.values()].sort((a, b) => a.d.localeCompare(b.d));
   }, [scoped, evOf, today]);
-  const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "-").sort(), [rows, cities, hostOf]);
+  const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => !cities || cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "-").sort(), [rows, cities, hostOf]);
   useEffect(() => { if (event && !events.some((e) => e.ref === event)) setEvent(""); }, [events, event]);
   // first come, first served: the oldest request on top, the same order the waiting list moves in
   const statusOk = (r: R) => !status || (status === "expired" ? !!r.expired : status === "declined" ? r.status === "declined" && !r.expired : r.status === status);

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
-import { cityLabel } from "@/lib/cities";
+import { cityLabel, getCityCatalog } from "@/lib/cities";
 
 export const cityName = (c: string | null | undefined) => (c ? cityLabel(c) : "");
 /** Read the current database-backed catalog at render time. */
@@ -15,6 +15,14 @@ export const CITIES: string[] = new Proxy([] as string[], { get: (_target, key) 
   const active = Object.keys(CONFIG.cities).filter((slug) => CONFIG.cities[slug]?.live);
   const value = Reflect.get(active, key);
   return typeof value === "function" ? value.bind(active) : value;
+} });
+/** Label for an admin filter option: the city name, marked when the city is paused. */
+export const cityOpt = (c: string) => cityName(c) + (getCityCatalog().some((x) => x.slug === c && !x.is_live) ? " (paused)" : "");
+/** Admin FILTERS: every city in the catalog, active or not (forms that create things keep CITIES, active only). */
+export const ALL_CITIES: string[] = new Proxy([] as string[], { get: (_target, key) => {
+  const all = getCityCatalog().map((c) => c.slug);
+  const value = Reflect.get(all, key);
+  return typeof value === "function" ? value.bind(all) : value;
 } });
 export const CATS = ["food", "chai", "sports", "fitness", "games", "tech", "bhakti", "music", "dance", "comedy", "books", "workshop", "networking", "volunteer", "night", "outing", "art", "film", "trips"] as const;
 

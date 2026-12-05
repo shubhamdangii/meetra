@@ -12,14 +12,14 @@ type Sum = { plan_ref: string; interested: number; skipped: number; requests: nu
 type Row = Sum & { e: MeetEvent; rate: number; swipes: number; fill: number };
 const SORTS: [string, string][] = [["interested", "Most ♥ interested"], ["requests", "Most seat requests"], ["rate", "Best interest %"], ["fill", "Fullest first"], ["day", "Soonest first"]];
 
-export function AdminInterest({ cities }: { cities: string[] }) {
-  const { all, inCity, today } = useApp();
+export function AdminInterest({ cities }: { cities: string[] | null }) {   // null = main admin: every city
+  const { adminAll: all, today } = useApp();
   const s = useRpc<Sum[]>("admin_interest_summary");
   const [sort, setSort] = useState("interested"); const [q, setQ] = useState(""); const [when, setWhen] = useState("upcoming"); const [activeOnly, setActiveOnly] = useState(false);
 
   const rows = useMemo(() => {
     const by = new Map((s.data ?? []).map((x) => [x.plan_ref, x]));
-    return all.filter((e) => inCity(e) && cities.includes(e.city) && (when === "all" || (when === "upcoming" ? e.day >= 0 : e.day < 0))
+    return all.filter((e) => (!cities || cities.includes(e.city)) && (when === "all" || (when === "upcoming" ? e.day >= 0 : e.day < 0))
       && (!q || `${e.title} ${e.area}`.toLowerCase().includes(q.toLowerCase())))
       .map((e): Row => {
         const x = by.get(e.id) ?? { plan_ref: e.id, interested: 0, skipped: 0, requests: 0, approved_seats: 0, waitlisted: 0 };
@@ -28,11 +28,11 @@ export function AdminInterest({ cities }: { cities: string[] }) {
       })
       .filter((r) => !activeOnly || r.swipes || r.requests)
       .sort((a, b) => sort === "day" ? a.e.date.getTime() - b.e.date.getTime() : (Number(b[sort as keyof Row]) - Number(a[sort as keyof Row])) || a.e.date.getTime() - b.e.date.getTime());
-  }, [all, inCity, cities, s.data, sort, q, when, activeOnly]);
+  }, [all, cities, s.data, sort, q, when, activeOnly]);
   const pg = usePaged(rows, 10);
   // event types with no date yet that people ♥ in Discover: plan these first
   const ideas = useMemo(() => (s.data ?? []).map((x) => ({ x, i: ideaFromRef(x.plan_ref) }))
-    .filter((r) => r.i && cities.includes(r.i.city) && (!q || r.i.type.toLowerCase().includes(q.toLowerCase())))
+    .filter((r) => r.i && (!cities || cities.includes(r.i.city)) && (!q || r.i.type.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => b.x.interested - a.x.interested || a.x.skipped - b.x.skipped), [s.data, cities, q]);
   const tot = (k: keyof Sum) => rows.reduce((n, r) => n + Number(r[k]), 0);
 
