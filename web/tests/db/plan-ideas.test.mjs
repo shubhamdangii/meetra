@@ -12,9 +12,11 @@ const c = new pg.Client({ host: u.hostname, port: +u.port, user: decodeURICompon
 let pass = 0, fail = 0; const fails = [];
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  ✓", name); } else { fail++; fails.push(name); console.log("  ✗", name, extra); } };
 const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
-async function as(who, sql, p = []) {
+// ip: the address PostgREST passes in the request headers (x-forwarded-for), like a real visitor
+async function as(who, sql, p = [], ip = null) {
   await c.query("savepoint s");
   try {
+    await c.query("select set_config('request.headers', $1, true)", [ip ? JSON.stringify({ "x-forwarded-for": `${ip}, 10.0.0.1` }) : ""]);
     await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(who === "anon" ? { role: "anon" } : { sub: who, role: "authenticated" })]);
     await c.query(`set local role ${who === "anon" ? "anon" : "authenticated"}`);
     const r = await c.query(sql, p);
@@ -28,9 +30,10 @@ const age = () => c.query("update public.plan_ideas set created_at = created_at 
 await c.connect();
 await c.query("begin");
 try {
-  const v = "20261205050000_plan_ideas";
-  if (!(await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length) {
-    await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`);
+  for (const v of ["20261205050000_plan_ideas", "20261205060000_plan_ideas_ip_limit"]) {
+    if (!(await c.query("select 1 from supabase_migrations.schema_migrations where version = $1", [v.slice(0, 14)])).rows.length) {
+      await c.query(fs.readFileSync(`${root}/supabase/migrations/${v}.sql`, "utf8")); console.log(`  (migration ${v} applied inside this rolled-back transaction: dry run)`);
+    }
   }
   const admin = await q1("select au.id auth from public.main_admin_emails m join auth.users au on lower(au.email) = lower(m.email) order by au.created_at limit 1");
   const tag = Date.now().toString(36);
@@ -123,6 +126,25 @@ try {
   ok("a member cannot change an idea", !r.ok);
   ok("no event was created by any idea", Number((await q1("select count(*) n from public.custom_plans")).n) === plansBefore);
   ok("every live city accepts ideas", live.length > 0);
+
+  // per network: a script that changes its device id every time is still limited by its address
+  const ipA = "203.0.113.7", ipB = "198.51.100.9";
+  const viaIp = (title, ip, device = randomUUID()) => as("anon", "select public.submit_plan_idea('ahmedabad', $1, null, null, $2) id", [title, device], ip);
+  await age();
+  r = await viaIp("Network idea 1", ipA);
+  ok("a visitor idea is saved with a hash of the address, never the address", r.ok && /^[0-9a-f]{32}$/.test((await q1("select ip_hash from public.plan_ideas where id = $1", [r.row?.id]))?.ip_hash ?? ""), r.err);
+  r = await viaIp("Network idea 2", ipA);
+  ok("a new device id on the same network within 30 seconds is refused", !r.ok && /wait/.test(r.err), r.err);
+  r = await viaIp("Network idea 2", ipB);
+  ok("another network at the same moment is fine", r.ok, r.err);
+  for (let i = 2; i <= 15; i++) { await age(); const x = await viaIp(`Network idea ${i + 1}`, ipA); if (!x.ok) { ok(`idea ${i} from one network is accepted`, false, x.err); break; } }
+  await age();
+  r = await viaIp("Network idea 99", ipA);
+  ok("the 16th idea in a day from one network is refused, even with new device ids", !r.ok && /network/.test(r.err), r.err);
+  r = await viaIp("Network idea 100", ipB);
+  ok("other networks are not blocked by it", r.ok, r.err);
+  r = await as("anon", "select public.submit_plan_idea('jaipur', 'No header idea', null, null, $1) id", [randomUUID()]);
+  ok("a call without the address header still works (device limits apply)", r.ok, r.err);
 } catch (e) { fail++; fails.push("CRASH " + e.message); console.log("  ✗ CRASH", e.message); }
 await c.query("rollback");
 await c.end();
