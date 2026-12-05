@@ -3558,3 +3558,9 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 @media (max-width:380px){.host-track li{font-size:10.5px;letter-spacing:-.01em}.host-track .dot{width:28px;height:28px;font-size:12px}.host-track li::before{top:13px;left:calc(-50% + 16px);right:calc(50% + 16px)}}
 @media (max-width:350px){.host-track li{font-size:9.5px;letter-spacing:-.02em}}
 @media (prefers-reduced-motion:reduce){.host-track li::before,.host-track .dot{transition:none}}
+/* city menu on phones: always inside the screen (it was pinned to the button and slid off the left edge) */
+@media(max-width:560px){.city-picker-panel{position:fixed!important;left:8px!important;right:8px!important;top:calc(env(safe-area-inset-top,0px) + 64px)!important;width:auto;max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain}}
+.city-card-copy b{display:flex;align-items:center;gap:6px;min-width:0}
+.city-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.city-card-copy b .city-new{flex:none}
+.city-week{display:inline-flex;justify-self:start;margin:3px 0 2px;padding:2px 8px;border-radius:999px;background:var(--neon);color:var(--olive);font-size:11px;font-weight:800;letter-spacing:.01em;white-space:nowrap}

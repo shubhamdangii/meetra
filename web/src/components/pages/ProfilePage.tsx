@@ -54,7 +54,7 @@ const HOUSE_RULES = [
 export default function ProfilePage() {
   const auth = useAuth();
   const push = usePushToggle();
-  const { toast, city, cities } = useApp();
+  const { toast, city, cities, weekCount, customLoaded } = useApp();
   const router = useRouter();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -226,7 +226,7 @@ export default function ProfilePage() {
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
-                <option value="">Choose…</option>{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                <option value="">Choose…</option>{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you <span className="hint">{f.bio.trim().length}/500 · 80+ gets full points</span></label>

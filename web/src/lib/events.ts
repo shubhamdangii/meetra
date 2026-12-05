@@ -60,6 +60,15 @@ export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 
 export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+/** Real events per city in the week of `today`, Monday to Sunday. Only published events reach this list
+ *  (approved, active, not cancelled or deleted, in a live city), so the counts follow them automatically. */
+export function weekCounts(events: MeetEvent[], today: Date): Record<string, number> {
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  const nextMonday = addDays(monday, 7);
+  const out: Record<string, number> = {};
+  for (const e of events) if (e.date >= monday && e.date < nextMonday) out[e.city] = (out[e.city] ?? 0) + 1;
+  return out;
+}
 const ymd = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 export const mins = (t: string) => { const m = /(\d+)(?::(\d+))?\s*(am|pm)/i.exec(t || ""); if (!m) return 0; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return h * 60 + (+m[2] || 0); };
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); };

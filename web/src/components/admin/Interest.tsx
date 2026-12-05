@@ -6,7 +6,40 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { type MeetEvent, eventUrl, ideaFromRef, relDay } from "@/lib/events";
-import { Empty, Pager, cityName, usePaged, useRpc } from "./shared";
+import { Empty, Pager, cityName, useCall, usePaged, useRpc } from "./shared";
+
+type Idea = { id: number; city_slug: string; title: string; description: string | null; best_time: string | null; status: string; member_name: string | null; created_at: string };
+const IDEA_ST: [string, string][] = [["new", "New"], ["reviewed", "Reviewed"], ["planned", "Planned"], ["declined", "Declined"]];
+const WHEN_LABEL: Record<string, string> = { weekday_evening: "Weekday evening", weekend: "Weekend", late_night: "Late night" };
+
+/** Ideas sent from Discover > Add Idea. The team reviews them; an idea never becomes an event on its own. */
+function SuggestedIdeas({ cities, q }: { cities: string[] | null; q: string }) {
+  const r = useRpc<Idea[]>("admin_plan_ideas"); const call = useCall();
+  const [show, setShow] = useState("open");
+  const list = (r.data ?? []).filter((i) => (!cities || cities.includes(i.city_slug))
+    && (show === "all" || (show === "open" ? ["new", "reviewed"].includes(i.status) : i.status === show))
+    && (!q || `${i.title} ${i.description ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+  const fresh = (r.data ?? []).filter((i) => i.status === "new" && (!cities || cities.includes(i.city_slug))).length;
+  const pg = usePaged(list, 8);
+  const setStatus = async (i: Idea, status: string) => { if (await call("admin_update_plan_idea", { p_id: i.id, p_status: status }, `Marked ${IDEA_ST.find(([k]) => k === status)?.[1]} ✓`) !== undefined) r.reload(); };
+  return <div style={{ marginBottom: 18 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "4px 0 8px" }}>
+      <h3 style={{ fontSize: 16 }}>💡 Ideas from Discover{fresh ? <span className="st pending" style={{ marginLeft: 8 }}>{fresh} new</span> : null}</h3>
+      <select className="select" aria-label="Show ideas" value={show} onChange={(e) => setShow(e.target.value)}><option value="open">New and reviewed</option>{IDEA_ST.map(([k, l]) => <option key={k} value={k}>{l} only</option>)}<option value="all">All ideas</option></select>
+    </div>
+    {r.error ? <Empty>Couldn&apos;t load ideas: {r.error}</Empty> : !r.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !list.length ? <Empty>No ideas here yet.</Empty> : (
+      <ul className="int-list">{pg.items.map((i) => <li key={i.id}>
+        <div className="int-main"><b>{i.title}</b>
+          <small>{cityName(i.city_slug)}{i.best_time ? ` · ${WHEN_LABEL[i.best_time] ?? i.best_time}` : ""} · {new Date(i.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {i.member_name ?? "Visitor"}</small>
+          {i.description && <p style={{ fontSize: 13, margin: "6px 0 0", overflowWrap: "anywhere" }}>{i.description}</p>}</div>
+        <div className="row-actions" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+          <span className={`st ${i.status === "planned" ? "approved" : i.status === "declined" ? "declined" : "pending"}`}>{IDEA_ST.find(([k]) => k === i.status)?.[1] ?? i.status}</span>
+          {IDEA_ST.filter(([k]) => k !== i.status).map(([k, l]) => <button key={k} className="btn btn-white btn-sm" onClick={() => void setStatus(i, k)}>{l}</button>)}
+        </div>
+      </li>)}</ul>)}
+    <Pager pg={pg} />
+  </div>;
+}
 
 type Sum = { plan_ref: string; interested: number; skipped: number; requests: number; approved_seats: number; waitlisted: number };
 type Row = Sum & { e: MeetEvent; rate: number; swipes: number; fill: number };
@@ -49,6 +82,7 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
         <label><span>When</span><select className="select" value={when} onChange={(e) => setWhen(e.target.value)}><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All dates</option></select></label>
       </div>
       <label className="check" style={{ margin: "0 0 12px" }}><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} /> Only plans with swipes or requests</label>
+      <SuggestedIdeas cities={cities} q={q} />
       {ideas.length > 0 && <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: "4px 0 8px", fontSize: 16 }}>✨ Event ideas people want (no date yet)</h3>
         <div className="tbl-wrap"><table className="adm-tbl">

@@ -118,7 +118,7 @@ const MENU_ICON: Record<string, React.ReactNode> = {
 function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
 
 function CityPicker() {
-  const { city, setCity, toast, ready, cities } = useApp();
+  const { city, setCity, toast, ready, cities, weekCount, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
   return (
@@ -136,7 +136,7 @@ function CityPicker() {
                 <button key={c.slug} type="button" role="option" aria-selected={city === c.slug} className={city === c.slug ? "on" : ""}
                   onClick={() => { setCity(c.slug); setOpen(false); toast(`📍 Showing ${c.name}`); }}>
                   {c.image_url ? <span className="city-card-image" style={{ backgroundImage: `linear-gradient(0deg,rgba(22,30,10,.5),transparent),url("${c.image_url.replace(/"/g, "")}")` }} /> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
-                  <span className="city-card-copy"><b>{c.name}{c.is_new && <span className="city-new">New</span>}</b><small>{c.description || "Good people, good plans."}</small></span>
+                  <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span>{c.is_new && <span className="city-new">New</span>}</b>{customLoaded && <span className="city-week">{weekCount(c.slug)} this week</span>}<small>{c.description || "Good people, good plans."}</small></span>
                   <svg className="city-card-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN}/></svg>
                   {city === c.slug && <span className="city-card-check" aria-label="Selected">✓</span>}
                 </button>

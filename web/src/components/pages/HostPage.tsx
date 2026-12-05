@@ -59,7 +59,7 @@ export function HostPage() {
 }
 
 function HostApply({ rev }: { rev: number }) {
-  const { city, toast, confirm, cities } = useApp();
+  const { city, toast, confirm, cities, weekCount, customLoaded } = useApp();
   const liveCities = cities.filter((c) => c.is_live);
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
@@ -183,7 +183,7 @@ function HostApply({ rev }: { rev: number }) {
               <p className="muted">{app?.status === "rejected" ? "Not this time last round, but you're welcome to apply again. " : ""}Takes a minute. Our team will call you to verify.</p>
               <div className="field"><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-err" : undefined} /></div>
               <div className="field"><label htmlFor="h-city">City <span aria-hidden="true">*</span></label>
-                <select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-err" : undefined} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select></div>
+                <select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-err" : undefined} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}</select></div>
               <div className="field"><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label>
                 <div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-err h-phone-hint" : "h-phone-hint"} /></div>
                 <small id="h-phone-hint" className="muted">{phoneLocked ? "Your verified number. Change it from your profile." : "We'll call this number for a quick verification."}</small></div>

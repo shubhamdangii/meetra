@@ -10,7 +10,7 @@ import { store } from "@/lib/store";
 import styles from "./SwipePage.module.css";
 
 type Direction = "right" | "left";
-type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; time: string; tags: string[]; href?: string; type: string };
+type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; type: string };
 type Choice = { direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
 const memoryIds = new Map<string, string>();
@@ -44,22 +44,30 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     onDragStartCapture={e => e.preventDefault()} onPointerDown={e => {
       if (!busy && !(e.target as HTMLElement).closest("button,a,[data-scroll]")) controls.start(e);
     }} aria-label={`${plan.title} plan card`}>
-    <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .4 }}>
+    <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
-        <div className={styles.photo}>{plan.image ? <img src={plan.image} alt={plan.title} draggable={false} /> : <span>✦</span>}<span className={styles.photoLabel}>{plan.href ? "Upcoming plan" : "Make it happen"}</span></div>
-        <div className={styles.body}><p className={styles.meta}>{plan.place} · {plan.time}</p><h2>{plan.title}</h2><p className={styles.summary}>{plan.description}</p>
-          <div className={styles.cardFoot}><span>♥ {votes} swipe{votes === 1 ? "" : "s"}</span><span>{plan.price}</span></div>
-          <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↗</span></button><Link href="/host/?new=1" onClick={create}>Create This ＋</Link></div>
+        <div className={styles.photo}>
+          {plan.image ? <img src={plan.image} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          <span className={styles.photoShade} aria-hidden="true" />
+          <div className={styles.photoChips}><span>{plan.href ? "Upcoming plan" : "Idea, make it happen"}</span><span>📍 {plan.city}</span></div>
+          <span className={styles.interest}>♥ {votes} interested</span>
+        </div>
+        <div className={styles.body}>
+          <p className={styles.meta}>{plan.time}</p>
+          <h2>{plan.title}</h2>
+          <p className={styles.summary}>{plan.description}</p>
+          <p className={styles.where}><span>{plan.place}</span><span>{plan.price}</span></p>
+          <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↻</span></button><Link href="/host/?new=1" onClick={create}>Create This <span aria-hidden="true">＋</span></Link></div>
         </div>
       </div>
       <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped} inert={!flipped}>
         <div className={styles.backHeader}><span className={styles.eyebrow}>The plan</span><button onClick={flip} disabled={busy}>← Back</button></div>
         <div className={styles.details} data-scroll><h2>{plan.title}</h2><p>{plan.description}</p><h3>How it unfolds</h3>
           {plan.steps.length ? <ol>{plan.steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p>The host will confirm the schedule when this idea becomes a dated plan.</p>}
-          <dl><dt>Per person</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd></dl>
+          <dl><dt>Per person</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd><dt>Interested</dt><dd>{votes} {votes === 1 ? "person" : "people"}</dd></dl>
           <div className={styles.tags}>{plan.tags.map(t => <span key={t}>{t}</span>)}</div>
           {plan.href && <Link className={styles.eventLink} href={plan.href}>View event & booking details ↗</Link>}
-        </div><p className={styles.dragHint}>Swipe this footer to vote, or use the controls below</p>
+        </div><p className={styles.dragHint}>Swipe this footer to vote, or use the buttons below</p>
       </div>
     </motion.div>
     <motion.span className={`${styles.stamp} ${styles.yes}`} style={{ opacity: yes }}>WANT IN</motion.span>
@@ -67,11 +75,69 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
   </motion.article>;
 }
 
+// "Need a spark?": tap one to fill the form, then change anything
+const SPARKS: { title: string; description: string; when: string }[] = [
+  { title: "Sunrise trek and chai", description: "Meet before sunrise, take an easy trail and share chai and breakfast at the top.", when: "weekend" },
+  { title: "Pottery and playlists", description: "A small clay session with good music. Everyone takes home what they make.", when: "weekday_evening" },
+  { title: "Street food walk", description: "Five local stops with a host who knows them, splitting the bill as we go.", when: "weekend" },
+  { title: "Open mic at a café", description: "Poems, songs or stories, five minutes each. Listeners are welcome too.", when: "weekday_evening" },
+  { title: "Midnight Maggi and card games", description: "Late night snacks, easy card games and new friends.", when: "late_night" },
+  { title: "Book swap picnic", description: "Bring a book you loved, leave with a new one and talk about both in the park.", when: "weekend" },
+];
+const WHEN: [string, string][] = [["weekday_evening", "Weekday evening"], ["weekend", "Weekend"], ["late_night", "Late night"]];
+
+function AddIdea({ city, scope, back }: { city: string; scope: string; back: () => void }) {
+  const auth = useAuth(); const { toast } = useApp();
+  const [title, setTitle] = useState(""); const [desc, setDesc] = useState(""); const [when, setWhen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [sent, setSent] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null); const sending = useRef(false);
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (sending.current) return;
+    const t = title.trim().replace(/\s+/g, " ");
+    if (t.length < 3) { setErr("Give your plan a title (3 to 80 characters)."); titleRef.current?.focus(); return; }
+    if (!city) { setErr("Choose a city at the top first."); return; }
+    if (!auth.client) { setErr("Ideas can't be sent right now. Please try again in a moment."); return; }
+    sending.current = true; setBusy(true); setErr("");
+    try {
+      const { error } = await auth.client.rpc("submit_plan_idea", { p_city: city, p_title: t, p_description: desc.trim() || null, p_best_time: when, p_device: sessionId(scope) });
+      if (error) { setErr(error.code === "23514" ? error.message : /fetch|network/i.test(error.message) ? "No connection. Check your internet and try again." : "Couldn't send your idea. Please try again in a moment."); return; }
+      setSent(t); setTitle(""); setDesc(""); setWhen(null); toast("💡 Idea sent. Thank you!");
+    } catch { setErr("No connection. Check your internet and try again."); }
+    finally { sending.current = false; setBusy(false); }
+  }
+  if (sent) return <div className={styles.ideaDone} role="status">
+    <span aria-hidden="true">💡</span><h2>Idea sent for {cityName(city)}</h2>
+    <p>&ldquo;{sent}&rdquo; is with the Minglos team. We read every idea, and the popular ones become real plans you can book.</p>
+    <div className={styles.ideaDoneButtons}><button type="button" onClick={() => setSent(null)}>Add another idea</button><button type="button" className={styles.primary} onClick={back}>Back to swiping</button></div>
+  </div>;
+  return <form className={styles.idea} onSubmit={submit} noValidate>
+    <h2>Got a plan in mind?</h2>
+    <p className={styles.ideaIntro}>Tell us what you&apos;d love to do in {cityName(city) || "your city"}. The team reviews every idea.</p>
+    <label htmlFor="idea-title">Plan title <span>Required</span></label>
+    <input ref={titleRef} id="idea-title" value={title} maxLength={80} placeholder="e.g. Sunday cycling and breakfast" autoComplete="off"
+      aria-invalid={err.includes("title") || undefined} aria-describedby={err ? "idea-err" : undefined} onChange={e => { setTitle(e.target.value); setErr(""); }} />
+    <label htmlFor="idea-desc">What happens? <span>Optional</span></label>
+    <textarea id="idea-desc" value={desc} maxLength={500} rows={3} placeholder="A few lines on how the plan goes" onChange={e => { setDesc(e.target.value); setErr(""); }} />
+    <small className={styles.chars}>{desc.length}/500</small>
+    <fieldset className={styles.when}><legend>When would it work? <span>Optional</span></legend>
+      {WHEN.map(([v, l]) => <button key={v} type="button" aria-pressed={when === v} className={when === v ? styles.on : undefined} onClick={() => setWhen(w => w === v ? null : v)}>{l}</button>)}
+    </fieldset>
+    <div className={styles.spark}><h3>Need a spark?</h3><p>Tap one, then make it yours.</p>
+      <div className={styles.sparkList}>{SPARKS.map(s => <button key={s.title} type="button" onClick={() => { setTitle(s.title); setDesc(s.description); setWhen(s.when); setErr(""); titleRef.current?.focus(); }}>{s.title}</button>)}</div>
+    </div>
+    {err && <p id="idea-err" className={styles.ideaErr} role="alert">{err}</p>}
+    <button type="submit" className={styles.ideaSubmit} disabled={busy}>{busy ? "Sending…" : "Send my idea"}</button>
+    <p className={styles.ideaFine}>Ideas are never published on their own. You can send up to 5 a day.</p>
+  </form>;
+}
+
 export default function SwipePage() {
-  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast } = useApp();
+  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded } = useApp();
   const auth = useAuth();
   const scope = auth.session?.user.id ?? "visitor";
   const key = `minglos-discover-choices-v2-${scope}`;
+  const [tab, setTab] = useState<"swipe" | "idea">("swipe");
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [history, setHistory] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -107,15 +173,16 @@ export default function SwipePage() {
     if (!city) return [];
     const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
     const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
-    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(city)}`, time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
+    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(city)}`, city: cityName(city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
       ...EVENT_TYPES.filter(t => !types.has(t)).sort().map(type => {
         const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
         return { id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
           description: template?.blurb ?? `Bring people together for ${type.toLowerCase()}. Swipe right if you want this plan in your city.`,
-          steps: template?.steps ?? [], price: "Price to be confirmed", place: cityName(city), time: "Date to be announced", tags: ["Event idea"], type };
+          steps: template?.steps ?? [], price: "Price to be confirmed", place: cityName(city), city: cityName(city), time: "Date to be announced", tags: ["Event idea"], type };
       })];
   }, [upcoming,inCity,city,today]);
-  const refs = useMemo(() => plans.map(p => p.id), [plans]);
+  const refsKey = plans.map(p => p.id).join("|");
+  const refs = useMemo(() => (refsKey ? refsKey.split("|") : []), [refsKey]);
   useEffect(() => {
     let active = true, fetching = false;
     setCounts([]); setRankReady(false); setRankError(false);
@@ -174,17 +241,26 @@ export default function SwipePage() {
   }
   const ranked=[...counts].filter(r=>r.positive_votes>0).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
+  const showCards = ready && loaded && !!top;
   return <main className={styles.page}>
-    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}</span><h1>Find your next <em>yes.</em></h1></div><span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span></div>
+    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{customLoaded && city ? `, ${weekCount(city)} this week` : ""}</span><h1>Find your next <em>yes.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+    <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
+      <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
+      <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
+    </div>
+    <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
+    <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
     <p className={styles.intro}>Swipe right to make it wanted. Left to pass.</p>
     <div className={styles.stage} aria-busy={busy}>
+      {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
+        {p.image ? <img src={p.image} alt="" draggable={false} /> : null}</div>)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
-        {ready && loaded && top ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
-          initial={{opacity:0,scale:.97}} animate={{opacity:1,scale:1,x:0}}
-          variants={{exit:(d:Direction)=>({opacity:0,x:reduced?0:d==="right"?90:-90,scale:.96})}} exit="exit" transition={{duration:reduced?0:.2}}>
+        {showCards ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
+          initial={{opacity:0,y:reduced?0:14,scale:.96}} animate={{opacity:1,y:0,scale:1,x:0,rotate:0}}
+          variants={{exit:(d:Direction)=>({opacity:0,x:reduced?0:d==="right"?420:-420,rotate:reduced?0:d==="right"?14:-14,transition:{duration:reduced?0:.28,ease:[0.4,0,1,1]}})}} exit="exit" transition={{duration:reduced?0:.28,ease:[0.22,1,0.36,1]}}>
           <Card plan={top} busy={busy} votes={counts.find(r=>r.plan_ref===top.id)?.positive_votes??0} onSwipe={d=>void decide(top.id,d,"gesture")}
             create={()=>{try{sessionStorage.setItem("minglos-discover-create",top.type)}catch{}}}/>
-        </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded ? "Loading your plans…" : <><span>✦</span><h2>You’re all caught up.</h2><p>Use Undo to revisit your last choice, or explore more plans.</p><Link href="/events/">Explore plans ↗</Link></>}</div>}
+        </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded ? "Loading your plans…" : <><span>✦</span><h2>You’re all caught up.</h2><p>Use Undo to revisit your last choice, add your own idea, or explore more plans.</p><div className={styles.emptyButtons}><button type="button" onClick={() => setTab("idea")}>💡 Add an idea</button><Link href="/events/">Explore plans ↗</Link></div></>}</div>}
       </AnimatePresence>
     </div>
     <div className={styles.actions}>
@@ -194,6 +270,7 @@ export default function SwipePage() {
     </div>
     <p className={styles.actionNote}>Buttons save or pass. Only right-swipe gestures add ranking votes.</p>
     <p role="status" className={styles.status}>{message || "Interest only. Swiping never books a seat."}</p>
+    </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
       <div className={styles.rankHeading}><div><span className={styles.eyebrow}>Chosen by your city</span><h2 id="most-wanted">Most Wanted</h2></div><span className={styles.live}>● Live Top 5</span></div>
       <p className={styles.rankNote}>Ranked by unique right swipes. Updates automatically.</p>

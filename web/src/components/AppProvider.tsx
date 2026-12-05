@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
-import { buildEvents, type CustomPlan, type MeetEvent, startOfToday } from "@/lib/events";
+import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 import { setCityCatalog, type City } from "@/lib/cities";
@@ -20,6 +20,8 @@ type Ctx = {
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
   byId: (id: string) => MeetEvent | undefined;
+  /** Published events in a city this week (Monday to Sunday). */
+  weekCount: (citySlug: string) => number;
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
@@ -152,6 +154,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
+  const perWeek = useMemo(() => weekCounts(data.all, today), [data, today]);
+  // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
+  useEffect(() => {
+    if (!ready) return;
+    const sb = getSupabase(); if (!sb) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+      sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => { if (!error && data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
+    };
+    const t = setInterval(refresh, 2 * 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
+  }, [ready]);
   const adminData = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.map((x) => x.slug)).all : []), [ready, today, custom, hiddenKeys, cities]);
   const adminIndex = useMemo(() => new Map(adminData.map((e) => [e.id, e])), [adminData]);
 
@@ -164,6 +180,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     ready, cities, reloadCities, customLoaded, today, ...data, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
+    weekCount: (slug) => perWeek[slug] ?? 0,
     adminAll: adminData, adminById: (id) => adminIndex.get(id),
     city,
     setCity: (c) => { if (!cities.some((x) => x.slug === c && x.is_live)) return; setCityState(c); store.set("mt-city", c); },

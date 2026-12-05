@@ -14,6 +14,7 @@
     "test:host-apply": "node tests/db/host-apply.test.mjs",
     "test:admin-cities": "node tests/db/admin-cities.test.mjs",
     "test:host-app-notify": "node tests/db/host-app-notify.test.mjs",
+    "test:plan-ideas": "node tests/db/plan-ideas.test.mjs",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test -c playwright.smoke.config.ts",
     "qa": "node tests/qa/run-qa.mjs",
