@@ -536,6 +536,7 @@ const flow = (off: number, cardWidth: number) => {
 };
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
+  const { catalogError, customLoaded } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
   const [front, setFront] = useState(0);
@@ -582,7 +583,7 @@ export function Deck() {
           ))}
         </div>
 
-        {!ready ? <div className="deck-fan"><div className="skeleton deck-skel" /></div> : !n ? (
+        {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div> : !ready || !customLoaded ? <div className="deck-fan"><div className="skeleton deck-skel" /></div> : !n ? (
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>

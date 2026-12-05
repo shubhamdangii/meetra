@@ -46,20 +46,26 @@ export default function GamePage() {
 /* ---------------- shared bits ---------------- */
 function usePlayers() {
   const [names, setNames] = useState<string[]>([]);
-  useEffect(() => { setNames(store.get<string[]>("mt-players", [])); }, []);
+  useEffect(() => { setNames(store.get<string[]>("mt-players", []).filter((v,i,list) => list.findIndex(n => n.toLowerCase() === v.toLowerCase()) === i)); }, []);
   const save = (n: string[]) => { setNames(n); store.set("mt-players", n); };
-  return { names, add: (n: string) => { const t = n.trim().slice(0, 18); if (t && !names.includes(t)) save([...names, t]); }, remove: (n: string) => save(names.filter((x) => x !== n)) };
+  return { names, add: (n: string) => { const t = n.trim().slice(0, 18); if (t && !names.some(x => x.toLowerCase() === t.toLowerCase())) save([...names, t]); }, remove: (n: string) => save(names.filter((x) => x !== n)) };
 }
 
 function Players({ pl, min, max }: { pl: ReturnType<typeof usePlayers>; min: number; max?: number }) {
+  const [problem, setProblem] = useState("");
   const full = !!max && pl.names.length >= max;
   const [v, setV] = useState("");
   return (
     <div className="gm-players">
-      <form className="gm-add" onSubmit={(e) => { e.preventDefault(); pl.add(v); setV(""); buzz(); }}>
-        <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Add a name" aria-label="Player name" maxLength={18} disabled={full} />
+      <form className="gm-add" onSubmit={(e) => { e.preventDefault();
+        const next = v.trim();
+        if (!next) return setProblem("Enter a player name.");
+        if (pl.names.some(n => n.toLowerCase() === next.toLowerCase())) return setProblem("That name is taken. Add an initial or nickname.");
+        setProblem(""); pl.add(next); setV(""); buzz(); }}>
+        <input value={v} onChange={(e) => { setProblem(""); setV(e.target.value); }} placeholder="Add a name" aria-label="Player name" maxLength={18} disabled={full} />
         <button className="btn btn-ink btn-sm" type="submit" disabled={full}>+ Add</button>
       </form>
+      {problem && <p role="alert">{problem}</p>}
       <div className="gm-names">
         <AnimatePresence>
           {pl.names.map((n) => (
@@ -200,7 +206,7 @@ function PartyGame({ p }: { p: Party }) {
   const pl = usePlayers();
   const [go, setGo] = useState(false);
   const needs = !["heads-up", "emoji-charades", "would-you-rather", "antakshari", "hot-seat", "taboo", "dumb-charades", "trivia"].includes(p.id);
-  const ok = !needs || (pl.names.length >= p.min && (!p.max || pl.names.length <= p.max));
+  const ok = !needs || (new Set(pl.names.map(n => n.toLowerCase())).size === pl.names.length && pl.names.length >= p.min && (!p.max || pl.names.length <= p.max));
   const Engine = ENGINES[p.id];
   if (go && ok) return (
     <div className="gm-play">

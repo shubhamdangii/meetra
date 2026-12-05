@@ -44,7 +44,7 @@ export type MeetEvent = {
   price: number; priceType: "free" | "reservation" | "per person" | "estimate";
   seats: number; left: number; emoji: string; pal: number; pattern: string;
   blurb: string; steps: string[]; tags: string[]; image: string | null;
-  hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
+  startInstant?: string; endInstant?: string; hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
   photoUrl?: string | null;
   eventType?: string | null;                 // folder name in public/images/events
   audience: Audience;                        // who can come
@@ -58,7 +58,13 @@ export const dayPart = (e: Pick<MeetEvent, "time"> & { part?: "day" | "night" })
 export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+// Indian meetup calendar dates are represented as local date-only values.
+const indiaDay = (instant: Date) => {
+  const [y,m,d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant)
+    .reduce((out, part) => { const i = ["year","month","day"].indexOf(part.type); if (i >= 0) out[i] = Number(part.value); return out; }, [] as number[]);
+  return new Date(y,m-1,d);
+};
+export const startOfToday = () => indiaDay(new Date());
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 /** Real events per city in the week of `today`, Monday to Sunday. Only published events reach this list
  *  (approved, active, not cancelled or deleted, in a live city), so the counts follow them automatically. */
@@ -131,7 +137,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps?.length ? c.steps : ["Your host starts with an easy game", "Settle in with the group", "Swap numbers only if you want to"],
       tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), photoUrl: imgSrc(c.image_url), image: typeImages(c.event_type)[0] ?? imgSrc(c.image_url) ?? null, eventType: c.event_type ?? null,
-      hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
+      startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
   });
@@ -162,7 +168,7 @@ export const priceLabel = (e: MeetEvent) =>
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
 export const eventUrl = (e: MeetEvent | string) => `/event/?id=${encodeURIComponent(typeof e === "string" ? e : e.id)}`;
 export const palette = (i: number): [string, string] => PALETTES[i % PALETTES.length];
-export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c));
+export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c) || "your city");
 
 export function whatsappLink(text: string) {
   return `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
@@ -175,9 +181,15 @@ export const priceOk = (e: MeetEvent, b: string) =>
   b === "all" || (b === "free" ? e.priceType === "free" || e.price === 0 : b === "99" ? e.priceType !== "free" && e.price > 0 && e.price <= 99 : e.priceType !== "free" && e.price > 99);
 
 /* ---------- plan times (used by Your plans, the door pass and calendar files) ---------- */
-export const startsAt = (e: MeetEvent) => { const d = new Date(e.date); const m = mins(e.time); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d; };
-export const endsAt = (e: MeetEvent) => { const s = startsAt(e); const m = mins(e.end); if (!m) return new Date(s.getTime() + 2 * 36e5); const d = new Date(e.date); d.setHours(Math.floor(m / 60), m % 60, 0, 0); return d <= s ? new Date(d.getTime() + 864e5) : d; };
-/** When requests stop: the event's own deadline, else the start. */
+const indianTime = (day: Date, minutes: number) => new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes - 330));
+export const startsAt = (e: MeetEvent) => e.startInstant ? new Date(e.startInstant) : indianTime(e.date, mins(e.time));
+export const endsAt = (e: MeetEvent) => {
+  if (e.endInstant) return new Date(e.endInstant);
+  const start = startsAt(e);
+  if (!e.end) return new Date(+start + 7200000);
+  const end = indianTime(e.date, mins(e.end));
+  return end <= start ? new Date(+end + 86400000) : end;
+};
 export const bookingClosesAt = (e: MeetEvent) => e.bookingClosesAt ?? startsAt(e);
 /** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
@@ -185,11 +197,11 @@ export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" 
 /** The exact spot is shared 2 hours before the start (8 pm the night before for morning plans). */
 export const addressDropAt = (e: MeetEvent) => {
   const s = startsAt(e);
-  if (s.getHours() < 10) { const d = new Date(s); d.setDate(d.getDate() - 1); d.setHours(20, 0, 0, 0); return d; }
+  if (+s - +indianTime(indiaDay(s), 0) < 10 * 36e5) return indianTime(indiaDay(s), -240);
   return new Date(s.getTime() - 2 * 36e5);
 };
-export const fmtTime = (d: Date) => d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " ").toLowerCase();
-export const fmtWhen = (d: Date) => `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}, ${fmtTime(d)}`;
+export const fmtTime = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " ").toLowerCase();
+export const fmtWhen = (d: Date) => `${fmtDay(indiaDay(d))}, ${fmtTime(d)}`;
 
 /** Downloads an .ics file so the plan lands in the phone's calendar. */
 export function downloadCalendar(e: MeetEvent) {

@@ -1,0 +1,26 @@
+/* Touch layout overrides after the main theme */
+.gm-setup .btn:disabled,.gm-players .btn:disabled{background:#e4e8de;color:#59634f;box-shadow:none;cursor:not-allowed;transform:none}
+.gm-players [role=alert]{color:#962944;font-size:.9rem;margin-top:8px}
+@media(max-width:900px){
+ html{scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+ #main{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+ .tabbar.reading:not(:focus-within){transform:translateY(160%);pointer-events:none;opacity:0}
+ .explore .x-bar{display:flex;min-width:0;gap:8px}
+ .explore .x-search{min-width:0;flex:1 1 0;width:0;padding-inline:12px}
+ .explore .x-search input{min-width:0;width:100%;flex:1 1 0}
+ .x-filter-btn{flex:none}
+ .site-header .city-btn span{white-space:normal;overflow:visible;max-width:none;overflow-wrap:anywhere;line-height:1.1}
+ .site-header .city-btn{max-width:128px;min-height:42px;padding:6px 9px}
+}
+@media(max-width:430px){
+ .site-header .nav{gap:5px;width:calc(100% - 24px);padding-inline:0}
+ .site-header .nav-right{gap:5px;min-width:0}
+ .site-header .logo{font-size:clamp(20px,6.6vw,28px);flex-shrink:0}
+ .site-header .city-btn{max-width:calc(100vw - 235px);font-size:12px;min-width:0;gap:3px;padding-inline:5px}
+ .site-header .city-btn span{max-width:none}
+ .site-header .login-btn{padding-inline:9px}
+}
+@media(max-width:360px){
+ .site-header .city-btn .caret,.site-header .city-btn .city-pin{display:none}
+ .site-header .city-btn{max-width:calc(100vw - 223px);font-size:11px}
+}

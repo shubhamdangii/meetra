@@ -16,6 +16,7 @@ type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
   cities: City[];
   reloadCities: () => Promise<City[]>;
+  catalogError: boolean;
   customLoaded: boolean;                // real events (from the database) have arrived
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
@@ -39,6 +40,8 @@ export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Er
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [cityError, setCityError] = useState(false);
+  const [planError, setPlanError] = useState(false);
   const [customLoaded, setCustomLoaded] = useState(false);
   const [today, setToday] = useState(() => new Date(0));
   const [city, setCityState] = useState(CONFIG.defaultCity);
@@ -66,7 +69,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const fallback = await sb.from("cities").select("slug,name,is_live,timezone").order("name");
       data = fallback.data as typeof data; error = fallback.error;
     }
-    const rows = error ? [] : ((data ?? []) as Partial<City>[]).map((c) => ({
+    setCityError(!!error);
+    if (error) return [];
+    const rows = ((data ?? []) as Partial<City>[]).map((c) => ({
       slug: c.slug ?? "", name: c.name ?? c.slug ?? "", description: c.description ?? "",
       image_url: c.image_url ?? null, is_live: !!c.is_live, timezone: c.timezone ?? "Asia/Kolkata",
       latitude: c.latitude ?? null, longitude: c.longitude ?? null,
@@ -78,7 +83,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Everything that depends on the date or the visitor's browser starts after mount.
   useEffect(() => {
     let alive = true;
-    setToday(startOfToday());
+    let clock: ReturnType<typeof setTimeout>;
+    const refreshDay = () => {
+      clearTimeout(clock);
+      const day = startOfToday();
+      setToday(prev => +prev === +day ? prev : day);
+      clock = setTimeout(refreshDay, 86400000 - ((Date.now() + 19800000) % 86400000) + 50);
+    };
+    refreshDay();
+    document.addEventListener("visibilitychange", refreshDay);
     setSaved(store.get<string[]>("mt-saved", []));
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     setReady(true);
@@ -89,16 +102,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const selected = loadedCities.some((x) => x.slug === chosen && x.is_live) ? chosen : first;
       setCityState(selected); if (selected) store.set("mt-city", selected);
     };
-    reloadCities().then(selectedCity).catch(() => {});
+    reloadCities().then(selectedCity).catch(() => setCityError(true));
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-    if (!sb) setCustomLoaded(true);
-    else sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data }) => {
+    if (!sb) { setPlanError(true); setCustomLoaded(true); }
+    else sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => {
       if (!alive) return;
+      setPlanError(!!error);
       if (data?.length) setCustom(data as CustomPlan[]);
       setCustomLoaded(true);
-    }, () => { if (alive) setCustomLoaded(true); });
-    return () => { alive = false; };
+    }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
+    return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
   }, [reloadCities]);
 
   useEffect(() => {
@@ -162,7 +176,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-      sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => { if (!error && data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
+      sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => { setPlanError(!!error); if (!error && data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
     };
     const t = setInterval(refresh, 2 * 60_000);
     document.addEventListener("visibilitychange", refresh);
@@ -178,7 +192,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value: Ctx = {
-    ready, cities, reloadCities, customLoaded, today, ...data, hiddenKeys, reloadHidden,
+    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
     weekCount: (slug) => perWeek[slug] ?? 0,
     adminAll: adminData, adminById: (id) => adminIndex.get(id),

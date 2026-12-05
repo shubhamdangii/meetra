@@ -124,9 +124,9 @@ function CityPicker() {
   const ref = useOutsideClose(open, () => setOpen(false));
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button className="city-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className="city-btn" aria-label={city ? cityName(city) : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span>{ready ? cityName(city) || "Choose city" : "Choose city"}</span> <i className="caret" aria-hidden="true">▾</i>
+        <span>{ready && city ? cityName(city) : "City"}</span> <i className="caret" aria-hidden="true">▾</i>
       </button>
       <AnimatePresence>
         {open && (
@@ -256,8 +256,21 @@ function TabBar({ active }: { active: string }) {
     signedInTabs[3],
   ];
   const tabs = session ? signedInTabs : guestTabs;
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    setReading(false);
+    let last = window.scrollY;
+    const scroll = () => {
+      const y = Math.max(0, window.scrollY);
+      if (Math.abs(y - last) < 10 && y > 60) return;
+      setReading(y > 60 && y > last);
+      last = y;
+    };
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => window.removeEventListener("scroll", scroll);
+  }, [path]);
   return (
-    <nav className={`tabbar${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
+    <nav onFocus={() => setReading(false)} className={`tabbar${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
         return (
@@ -340,7 +353,7 @@ export function Header() {
       </header>
       <ProfileNudge />
       <NotificationOptIn />
-      <TabBar active={active} />
+      {!/^\/login\/?$/.test(path ?? "") && <TabBar active={active} />}
       <InviteClaimer />
     </>
   );

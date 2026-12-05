@@ -133,7 +133,7 @@ function AddIdea({ city, scope, back }: { city: string; scope: string; back: () 
 }
 
 export default function SwipePage() {
-  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded } = useApp();
+  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded, catalogError } = useApp();
   const auth = useAuth();
   const scope = auth.session?.user.id ?? "visitor";
   const key = `minglos-discover-choices-v2-${scope}`;
@@ -244,6 +244,7 @@ export default function SwipePage() {
   const ranked=[...counts].filter(r=>r.positive_votes>0).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
+  if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   return <main className={styles.page}>
     <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{customLoaded && city ? `, ${weekCount(city)} this week` : ""}</span><h1>Find your next <em>yes.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>

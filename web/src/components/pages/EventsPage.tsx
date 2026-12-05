@@ -15,7 +15,7 @@ import { PlansMap } from "../Home";
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
 export default function EventsPage() {
-  const { ready, upcoming, inCity, today, city } = useApp();
+  const { ready, catalogError, customLoaded, upcoming, inCity, today, city } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
@@ -25,9 +25,11 @@ export default function EventsPage() {
   const when = WHENS.includes(params.get("when") ?? "") ? (params.get("when") as string) : "all";
   const price = PRICE_BANDS.some(([v]) => v === params.get("price")) ? (params.get("price") as string) : "all";
   const setPrice = (v: string) => setParam("price", v);
-  const [date, setDate] = useState<string | null>(null);
+  const date = params.get("date");
+  const setDate = (date: string | null) => setParam("date", date ?? "");
   const [shownDays, setShownDays] = useState(when === "all" ? 7 : 28);
-  const [sort, setSort] = useState<SortF>(SORT_ALL);
+  const sort: SortF = { ...SORT_ALL, aud: ["women","men","mixed"].includes(params.get("aud") ?? "") ? params.get("aud")! : "all", part: ["day","night"].includes(params.get("part") ?? "") ? params.get("part")! : "all" };
+  const setSort = (v: SortF) => { setParam("aud", v.aud); setParam("part", v.part); };
   const [view, setView] = useState<"list" | "map">(params.get("view") === "map" ? "map" : "list");
 
   const setParam = (k: string, v: string) => {
@@ -41,18 +43,21 @@ export default function EventsPage() {
     week: e.day <= 6, next: e.day > 6 && e.day <= 13, later: e.day > 13 } as Record<string, boolean>)[when];
   const priceFits = (e: MeetEvent) => priceOk(e, price);
   const base = useMemo(() => upcoming.filter(inCity), [upcoming, inCity]);
-  const list = base.filter((e) => (cat === "all" || e.cat === cat) && sortOk(e, { ...sort, cat: "all" }) && whenOk(e) && priceFits(e) && (!date || fmtDay(e.date) === date)
-    && (!q || `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().includes(q.toLowerCase())));
+  const needle = q.trim().toLowerCase().replace(/\s+/g, " ");
+  const matching = base.filter(e => sortOk(e, { ...sort, cat: "all" }) && priceFits(e) &&
+    (!needle || `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().replace(/\s+/g, " ").includes(needle)));
+  const inRange = matching.filter(e => whenOk(e) && (!date || fmtDay(e.date) === date));
+  const list = inRange.filter(e => cat === "all" || e.cat === cat);
 
   const byDay = new Map<string, MeetEvent[]>();
   list.forEach((e) => { const k = fmtDay(e.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); });
   const days = [...byDay.entries()];
   const visible = date ? days : days.slice(0, shownDays);
 
-  const counts: Record<string, number> = { all: base.length };
-  base.forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
+  const counts: Record<string, number> = { all: inRange.length };
+  inRange.forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
   const perDay: Record<string, number> = {};
-  base.filter((e) => cat === "all" || e.cat === cat).forEach((e) => { const k = fmtDay(e.date); perDay[k] = (perDay[k] || 0) + 1; });
+  matching.filter((e) => cat === "all" || e.cat === cat).forEach((e) => { const k = fmtDay(e.date); perDay[k] = (perDay[k] || 0) + 1; });
 
   // ---------- filters panel + active chips (same filters as before, one calm place) ----------
   const [open, setOpen] = useState(false);
@@ -64,10 +69,16 @@ export default function EventsPage() {
     const unlock = lockScroll();
     const btn = filterBtn.current;
     const t = setTimeout(() => closeBtn.current?.focus(), 30);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Tab") return;
+      const items = document.querySelectorAll<HTMLElement>("#x-filters button:not(:disabled)");
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } };
     document.addEventListener("keydown", onKey);
     return () => { clearTimeout(t); unlock(); document.removeEventListener("keydown", onKey); btn?.focus(); };
   }, [open]);
+  if (catalogError) return <section className="wrap page-hero" role="alert"><h1>Plans couldn’t load</h1><p>Check your connection and try again.</p><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   const WHEN_L: Record<string, string> = { all: "All dates", today: "Today", tomorrow: "Tomorrow", weekend: "This weekend", week: "This week", next: "Next week", later: "Later" };
   const AUD_L: Record<string, string> = { all: "Everyone", mixed: "Mixed", women: "Girls only", men: "Boys only" };
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
@@ -170,7 +181,7 @@ export default function EventsPage() {
       </div>
       {view === "map" && ready && <PlansMap list={list} />}
 
-      {view === "map" ? null : !ready ? (
+      {view === "map" ? null : !ready || !customLoaded ? (
         <div className="grid x-grid">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>
       ) : visible.length ? (
         <AnimatePresence mode="popLayout">
