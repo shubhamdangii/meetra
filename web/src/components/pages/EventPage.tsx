@@ -74,6 +74,9 @@ function EventDetails() {
   const [pos, setPos] = useState<number | null>(null);
   const [name, setName] = useState(""); const [ice, setIce] = useState(""); const [friend, setFriend] = useState(false);
   const [busy, setBusy] = useState(false);
+  const bookingLock = useRef(false);
+  const cancelLock = useRef(false);
+  const [cancelling, setCancelling] = useState(false);
   const [waText, setWaText] = useState<string | null>(null);
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
@@ -152,7 +155,9 @@ function EventDetails() {
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!e) return;
+    if (!e || bookingLock.current || cancelLock.current) return;
+    bookingLock.current = true;
+    try {
     if (left === 1 && friend) return toast("Only one seat remains. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
@@ -184,12 +189,13 @@ function EventDetails() {
       setBusy(true);
       const row = { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, status: full ? "waitlisted" : "pending" };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
-      let res = myReq
-        ? await auth.client.from("plan_requests").update({ status: row.status, party_size: row.party_size, icebreaker: row.icebreaker }).eq("id", myReq.id).select("id,status,party_size").single()
+      if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
+      const res = myReq
+        ? await auth.client.from("plan_requests").update({ status: row.status, party_size: row.party_size, icebreaker: row.icebreaker }).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
         : await auth.client.from("plan_requests").insert(row).select("id,status,party_size").single();
-      if (res.error && /duplicate|unique/i.test(res.error.message)) {
-        res = await auth.client.from("plan_requests").update({ status: row.status, party_size: row.party_size, icebreaker: row.icebreaker })
-          .eq("plan_ref", e.id).eq("user_id", auth.me.id).select("id,status,party_size").single();
+      if (res.error?.code === "23505" || (!res.error && !res.data)) {
+        loadMine();
+        return toast("Your request already exists or changed in another tab. Status refreshed.");
       }
       setBusy(false);
       if (res.error) return toast("Couldn't send your request: " + res.error.message);
@@ -204,16 +210,24 @@ function EventDetails() {
     addRequest({ id: e.id, name, friend, at: Date.now() });
     setWaText(msg);
     toast("Saved to Your plans ✓");
+    } catch { toast("Couldn’t send your request. Check your connection and retry."); }
+    finally { bookingLock.current = false; setBusy(false); }
   }
 
   async function cancel() {
-    if (!myReq || !auth.client || !e) return;
+    if (!myReq || !auth.client || !e || cancelLock.current || bookingLock.current) return;
+    cancelLock.current = true;
+    setCancelling(true);
+    try {
     const ok = await confirm({ title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e.title} · ${fmtDay(e.date)}${myReq.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ""}` });
     if (!ok) return;
     const { error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id);
     if (error) return toast("Couldn't cancel: " + error.message);
+    generation.current++;
     setMyReq({ ...myReq, status: "cancelled" }); toast("Cancelled ✓");
+    } catch { toast("Couldn’t cancel. Check your connection and retry."); }
+    finally { cancelLock.current = false; setCancelling(false); }
   }
 
   const share = async () => {
@@ -345,7 +359,7 @@ function EventDetails() {
                     <p className="drop-note">{Date.now() >= addressDropAt(e).getTime() ? "📍 Check the location section for venue details." : `📍 Exact spot drops ${fmtWhen(addressDropAt(e))}`}</p>
                     <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /></div>
                   </>}
-                  {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
+                  {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" disabled={cancelling} onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
                 </motion.div>
               ) : (
                 <motion.form key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
