@@ -190,10 +190,11 @@ export const endsAt = (e: MeetEvent) => {
   const end = indianTime(e.date, mins(e.end));
   return end <= start ? new Date(+end + 86400000) : end;
 };
-/** The event's real-time phase. Booking closes at start, but the event stays live until end. */
+/** The event's real-time phase. Booking stops one hour before start, while the event stays live until end. */
 export const eventPhase = (e: MeetEvent, now = Date.now()): "upcoming" | "live" | "ended" =>
   now < startsAt(e).getTime() ? "upcoming" : now < endsAt(e).getTime() ? "live" : "ended";
-export const bookingClosesAt = (e: MeetEvent) => e.bookingClosesAt ?? startsAt(e);
+/** All events use the same booking cutoff: one hour before the scheduled start. */
+export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
 /** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
   now >= startsAt(e).getTime() ? "ended" : now >= bookingClosesAt(e).getTime() ? "closed" : "open";

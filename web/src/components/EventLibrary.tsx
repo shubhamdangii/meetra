@@ -341,9 +341,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
       const s = new Date(p.starts_at as string).getTime(), en = new Date(p.ends_at as string).getTime();
       if (s === new Date(quick.e.starts_at).getTime() && en === new Date(quick.e.ends_at).getTime()) return setQErr("Pick a new date or time first.");
       // the close time keeps the same gap before the start as before; if that moment has already passed, open until the start
-      const oldS = new Date(quick.e.starts_at).getTime(), oldC = quick.e.booking_closes_at ? new Date(quick.e.booking_closes_at).getTime() : oldS;
-      const gap = Math.max(0, oldS - oldC), close = s - gap > Date.now() ? s - gap : s;
-      diff = { starts_at: p.starts_at, ends_at: p.ends_at, booking_closes_at: new Date(close).toISOString() };
+      diff = { starts_at: p.starts_at, ends_at: p.ends_at, booking_closes_at: p.booking_closes_at };
     } else {
       const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
       if (same(p.area, quick.e.area) && same(p.maps_url, quick.e.maps_url) && same(p.landmark, quick.e.landmark) && same(p.meeting_point, quick.e.meeting_point) && same(p.address, quick.e.address)) return setQErr("Change something first.");
