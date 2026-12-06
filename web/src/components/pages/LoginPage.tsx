@@ -206,7 +206,7 @@ export default function LoginPage() {
               </motion.section>
             )}
           </AnimatePresence>
-          <p className="fine" style={{ marginTop: 20 }}>By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/about/#safety" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
+          <p className="fine" style={{ marginTop: 20 }}>By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
         </motion.div>
       </div>
     </div>

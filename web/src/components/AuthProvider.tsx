@@ -50,10 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // One profile load per logged-in user: the initial session, SIGNED_IN and TOKEN_REFRESHED events all
   // arrive within the first second and used to load the profile three times. `force` reloads (after saving).
+  const profileGeneration = useRef(0);
   const inflight = useRef<{ uid: string; p: Promise<Me | null> } | null>(null);
   const loadMe = useCallback(async (c: SupabaseClient | null, s: Session | null, force = false): Promise<Me | null> => {
-    if (!c || !s) { inflight.current = null; setMe(null); setTeam(null); return null; }
+    if (!c || !s) { profileGeneration.current++; inflight.current = null; setMe(null); setTeam(null); return null; }
     if (!force && inflight.current?.uid === s.user.id) return inflight.current.p;
+    const generation = ++profileGeneration.current;
     const p = (async () => {
       const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
       const m = error ? null : ((Array.isArray(data) ? data[0] : data) as Me) || null;
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!pr.data?.phone, city: !!m.city_slug };
       }
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
+      if (generation !== profileGeneration.current) return null;
       setTeam(tm && (tm.is_super || tm.cities?.length) ? tm : null);
       setMe(m); return m;
     })();
@@ -129,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     enabled: loginEnabled, ready, client, session, me, team,
     refreshMe: () => loadMe(client, session, true),
-    logout: async () => { try { await client?.auth.signOut(); } catch {} setSession(null); setMe(null); setTeam(null); router.push("/"); },
+    logout: async () => { profileGeneration.current++; inflight.current = null; try { await client?.auth.signOut(); } catch {} setSession(null); setMe(null); setTeam(null); router.push("/"); },
     requireLogin: (next) => {
       if (!loginEnabled) return true;
       if (session) return true;
