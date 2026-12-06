@@ -163,13 +163,10 @@ export default function ProfilePage() {
     };
     if (!me.phone_verified) pri.phone = phoneVal;                 // verified values are locked
     if (!me.email_verified) pri.email = f.email.trim().toLowerCase() || null;
-    // one after the other, then one final score recompute (two parallel saves could leave a stale score everywhere else)
-    const r1 = await auth.client.from("users").update(pub).eq("id", me.id);
-    const r2 = r1.error ? { error: null } : await auth.client.from("user_private").update(pri).eq("user_id", me.id);
-    if (!r1.error && !r2.error) await auth.client.rpc("refresh_my_profile");
-    setSaving(false);
-    const err = r1.error || r2.error;
-    if (err) return setMsg({ text: /18 or older/.test(err.message) ? "You must be 18 or older to join." : "Couldn't save: " + err.message, ok: false });
+    try {
+    // Both rows are committed in one database transaction.
+    const { error } = await auth.client.rpc("save_my_profile", { p_public: pub, p_private: pri });
+    if (error) throw error;
     setAcceptedAt((pri.accepted_rules_at as string) ?? null); setSaved(JSON.stringify(f));
     const m = await auth.refreshMe();
     setMsg({ text: `Saved ✓ Your priority score is ${m?.profile_score ?? score}/100.`, ok: true });
@@ -177,6 +174,9 @@ export default function ProfilePage() {
     if ((m?.profile_score ?? score) >= 70) burst(window.innerWidth / 2, window.innerHeight / 2, ["⭐", "🎉", "✨", "💪"]);
     const next = auth.takeNext("");
     if (next) setTimeout(() => router.push(next), 900);
+    } catch (error) {
+      setMsg({ text: "Couldn’t save your profile. " + (error instanceof Error ? error.message : "Please retry."), ok: false });
+    } finally { setSaving(false); }
   }
 
   const field = (id: keyof Form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, full = false) => (
@@ -184,6 +184,10 @@ export default function ProfilePage() {
       <input id={id} value={f[id] as string} onChange={(e) => set(id, e.target.value as never)} {...props} /></div>
   );
 
+  if (!loaded && auth.enabled) return <section className="wrap page-hero" aria-busy={!msg}>
+    {msg && !msg.ok ? <div role="alert"><p>{msg.text}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
+    : <div role="status" aria-label="Loading profile" className="skeleton" style={{minHeight:320}} />}
+  </section>;
   const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? CONFIG.cities[f.city]?.name : "";
   return (
