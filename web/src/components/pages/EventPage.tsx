@@ -448,7 +448,7 @@ function BeforeYouGo({ e, city, payNote, confirmed }: { e: MeetEvent; city: stri
             ))}
           </div>
           <ul className="byg-facts">
-            {facts.map(([ic, k, v]) => <li key={k}><span className="byg-ic" aria-hidden="true">{ic}</span><div><b>{k}</b><p>{v}</p></div>)}
+            {facts.map(([ic, k, v]) => <li key={k}><span className="byg-ic" aria-hidden="true">{ic}</span><div><b>{k}</b><p>{v}</p></div></li>)}
           </ul>
         </div>
       </details>
