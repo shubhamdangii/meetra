@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
 import { useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -548,7 +548,7 @@ function useEventPhaseClock(events: MeetEvent[]) {
     const schedule = () => {
       const current = Date.now();
       setNow(current);
-      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime()])
+      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime(), bookingClosesAt(event).getTime()])
         .filter((at) => at > current).sort((a, b) => a - b)[0];
       if (next) timer = window.setTimeout(schedule, Math.max(50, next - current + 80));
     };
@@ -683,7 +683,9 @@ export function Deck() {
             <div className="deck-position" aria-live="polite" aria-atomic="true"><span className="sr">{cur?.title} </span>{front % n + 1} / {n}</div>
             <div className="deck-nav">
               <button type="button" className="deck-arrow" aria-label="Previous plan" disabled={n < 2} onClick={() => go(-1)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg></button>
-              {cur && <Link className="btn btn-pink" href={eventUrl(cur)}>Request a seat</Link>}
+              {cur && <Link className={`btn ${bookingState(cur, phaseNow) === "open" ? "btn-pink" : "btn-white"}`} href={eventUrl(cur)}>
+                {bookingState(cur, phaseNow) === "open" ? "Request a seat" : eventPhase(cur, phaseNow) === "live" ? "Live · booking closed" : eventPhase(cur, phaseNow) === "ended" ? "Ended · view details" : "Booking closed"}
+              </Link>}
               <button type="button" className="deck-arrow" aria-label="Next plan" disabled={n < 2} onClick={() => go(1)}><Arrow /></button>
             </div>
             <div className="more-row"><Link className="btn btn-white" href="/events/">See all {atLeast(total, 30)} plans this month</Link></div>

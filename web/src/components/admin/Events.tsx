@@ -55,7 +55,7 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
 export const formToPayload = (f: EventFormValue) => ({
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
-  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : null,
+  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.starts ? new Date(new Date(fromLocalInput(f.starts)).getTime() - 60 * 60 * 1000).toISOString() : null,
   area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 12, emoji: f.emoji.trim() || "✨",
   blurb: f.blurb.trim(), steps: f.steps.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6),
   tags: f.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4),
@@ -73,14 +73,12 @@ export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolea
   if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location me Google Maps ka link daaliye (google.com/maps ya maps.app.goo.gl), ya box khali chhod dijiye.";
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.starts)) return "Start date aur time chuniye.";   // also catches a cleared date ("T20:00")
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.ends)) return "End date aur time chuniye.";
-  // booking close: any time up to the start (empty = open until the start); no fixed gap
-  const s = istMs(f.starts), e = istMs(f.ends), c = f.closes ? istMs(f.closes) : s;
-  const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends, closeMoved = !o || o.closes !== f.closes;
+  // Booking always closes one hour before the start.
+  const s = istMs(f.starts), e = istMs(f.ends);
+  const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends;
   if (!opts.allowPastStart && startMoved && s <= Date.now()) return "Start time beet chuka hai. Aage ki date ya time chuniye.";
   if (e <= s) return "End time start ke baad hona chahiye. End time aage kijiye.";
   if (e - s > 7 * 864e5) return "Event 7 din se lamba nahi ho sakta. End date pehle kijiye.";
-  if (c > s) return "Booking band hone ka time event shuru hone ke baad nahi ho sakta. Booking closes pehle kijiye, ya Reset dabaiye.";
-  if (!opts.allowPastStart && f.closes && closeMoved && c <= Date.now()) return "Booking band hone ka time beet chuka hai. Booking closes aage kijiye, ya Reset dabaiye.";
   const seats = Number(f.seats); if (!(seats >= 2 && seats <= 500)) return "Seats 2 se 500 ke beech rakhiye.";
   const price = Number(f.price); if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return "Price 0 se 1,00,000 ke beech rakhiye.";
   return null;
@@ -170,13 +168,11 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-/** The close time moves with the start (same gap); anything unreadable is cleared (= open until the start). */
-const shiftClose = (closes: string, from: string, to: string) => { const ms = istMs(closes) + istMs(to) - istMs(from); return Number.isFinite(ms) ? toLocalInput(new Date(ms).toISOString()) : ""; };
 export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
-  const closesMax = value.starts || undefined;   // up to the start itself
+  const closesAt = value.starts ? toLocalInput(new Date(istMs(value.starts) - 60 * 60 * 1000).toISOString()) : "";
   const cats = CATEGORIES as { id: string; label: string; icon: string }[];
   return (
     <div className="adm-form">
@@ -196,10 +192,10 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
       <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
       <div className="field"><label>Meeting point <span className="hint">everyone sees it</span></label><input value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
-      <div className="field"><label>Starts *</label><input type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, ...(value.ends && value.ends <= v ? { ends: "" } : {}), ...(value.closes && value.starts ? { closes: value.closes === value.starts || !v ? "" : shiftClose(value.closes, value.starts, v) } : {}) }); }} /></div>
+      <div className="field"><label>Starts *</label><input type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
       <div className="field"><label>Ends *</label><input type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
-      <div className="field"><label>Booking closes {value.closes && <button type="button" className="linkish" style={{ marginLeft: 8, fontSize: 12 }} onClick={() => set("closes", "")}>Reset</button>}</label><input type="datetime-local" min={min} max={closesMax} value={value.closes} onChange={(e) => set("closes", e.target.value)} />
-        <small className="muted">{value.closes ? "Start se pehle koi bhi time, ya bilkul start pe. Reset = event shuru hone tak booking khuli." : "Khali = event shuru hone tak booking khuli rahegi (IST)."}</small></div>
+      <div className="field"><label>Booking closes (1 hour before)</label><input type="datetime-local" value={closesAt} readOnly aria-readonly="true" />
+        <small className="muted">Bookings close automatically one hour before the event starts (IST).</small></div>
       <div className="field"><label>Seats *</label><input type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
       <div className="field"><label>Price type</label><select value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
