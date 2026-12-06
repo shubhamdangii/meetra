@@ -18,7 +18,8 @@ export const LEVELS: [number, string, string][] = [
 
 /** Call when a game starts, so it counts for XP. */
 export function noteGamePlayed(id: string) {
-  const s = store.get<string[]>("mt-games", []);
+  const raw = store.get<unknown>("mt-games", []);
+  const s = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
   if (!s.includes(id)) store.set("mt-games", [...s, id]);
 }
 export function noteInvite() { store.set("mt-invited", 1); }

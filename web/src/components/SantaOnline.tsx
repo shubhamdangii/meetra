@@ -1,4 +1,5 @@
 "use client";
+import "./games.css";
 // Secret Santa, online: a logged-in host creates a game, friends join with a code on their own phones,
 // the database draws and decides who may see which pair (see lib/santa.ts). The one-phone game stays
 // in GamePage.tsx, untouched.
@@ -22,11 +23,11 @@ export default function SantaOnline() {
   const gameId = params.get("game");
   const code = params.get("code");
 
-  if (!auth.ready) return <div className="wrap santa"><div className="skeleton" style={{ minHeight: 240 }} /></div>;
+  if (!auth.ready) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 240 }} /></div>;
   if (!auth.session || !auth.client) {
     const back = `/santa/${gameId ? `?game=${gameId}` : code ? `?code=${encodeURIComponent(code)}` : ""}`;
     return (
-      <div className="wrap santa">
+      <div className="wrap santa"><OnlineRules />
         <SantaHead title="Secret Santa," accent="online." line="Everyone plays on their own phone. Log in to host or join a game." />
         <div className="santa-card">
           <p>Your name and the person you gift stay private. Only the host sees every pair before the reveal.</p>
@@ -36,8 +37,17 @@ export default function SantaOnline() {
       </div>
     );
   }
-  if (gameId) return <GameView id={gameId} />;
+  if (gameId) return <GameView key={gameId} id={gameId} />;
   return <Lobby code={code} />;
+}
+
+function OnlineRules() {
+  return <details className="acc gm-how"><summary>How to play · online Secret Santa rules</summary><div className="acc-body">
+    <h3>How to play</h3><ol><li>Log in, create a room and share its six-character code. Each friend joins from their own account.</li><li>Agree on a budget, theme and gift date. The host draws once at least three players have joined.</li><li>Show your own recipient privately and hide the screen afterwards. Nobody draws themselves.</li><li>At the reveal time, the server unlocks all pairs. Afterwards, share gift photos or videos and vote.</li></ol>
+    <h3>Rules</h3><ul><li>Only the host controls the draw, joining window, departures and new rounds.</li><li>A late join needs host approval. Adding someone to the current draw changes everyone’s assignment; queuing them preserves this round.</li><li>The host can see every pair before reveal. Other players see only their own recipient.</li><li>One vote per category; you may change it but cannot vote for your own post.</li></ul>
+    <h3>Do</h3><ul><li>Use your own account, keep your code within the group and respect the agreed budget.</li><li>Reconnect with the same account and room link after a connection drop.</li><li>Ask permission before uploading someone’s photo or video.</li></ul>
+    <h3>Don’t</h3><ul><li>Don’t share assignments early or redraw without telling everyone.</li><li>Don’t use another person’s account or upload personal contact details.</li><li>Don’t assume an action completed after a network error; reconnect and check the room before repeating it.</li></ul>
+  </div></details>;
 }
 
 function SantaHead({ title, accent, line }: { title: string; accent: string; line: string }) {
@@ -86,7 +96,7 @@ function Lobby({ code }: { code: string | null }) {
   };
 
   return (
-    <div className="wrap santa">
+    <div className="wrap santa"><OnlineRules />
       <SantaHead title="Secret Santa," accent="online." line="Everyone plays on their own phone. Santas stay secret until the reveal time you pick." />
       {err && <p className="santa-err" role="alert">{err}</p>}
       <div className="santa-grid">
@@ -134,9 +144,11 @@ function GameView({ id }: { id: string }) {
   const [d, setD] = useState<Data | null>(null); const [err, setErr] = useState("");
   const [joinMinutes, setJoinMinutes] = useState(10); const [nextReveal, setNextReveal] = useState(() => toLocalInput(new Date(Date.now() + 24 * 36e5)));
   const now = useNow();
-  const load = useCallback(async () => { try { setD(await loadGame(sb, id)); setErr(""); } catch (x) { setErr(errText(x)); } }, [sb, id]);
+  const loadVersion = useRef(0);
+  const actionPending = useRef(false);
+  const load = useCallback(async () => { const version = ++loadVersion.current; try { const data = await loadGame(sb, id); if (version === loadVersion.current) { setD(data); setErr(""); } } catch (x) { if (version === loadVersion.current) setErr(errText(x)); } }, [sb, id]);
   const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active");
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { const refresh = () => { if (!document.hidden && navigator.onLine) void load(); }; refresh(); const t = setInterval(refresh, 30000); window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh); return () => { clearInterval(t); ++loadVersion.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
   useEffect(() => {
     if (!sb) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -153,7 +165,7 @@ function GameView({ id }: { id: string }) {
   }, [sb, id, load]);
   useEffect(() => {
     if (!playing) return;
-    const beat = () => { if (!document.hidden && navigator.onLine) sb.rpc("santa_heartbeat", { p_game: id }); };
+    const beat = () => { if (!document.hidden && navigator.onLine) void Promise.resolve(sb.rpc("santa_heartbeat", { p_game: id })).catch(() => {}); };
     beat(); const t = setInterval(beat, 25000);
     document.addEventListener("visibilitychange", beat); window.addEventListener("online", beat);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", beat); window.removeEventListener("online", beat); };
@@ -170,10 +182,10 @@ function GameView({ id }: { id: string }) {
   const wasRevealed = useRef(revealed);
   useEffect(() => { if (revealed && !wasRevealed.current) load(); wasRevealed.current = revealed; }, [revealed, load]);
 
-  if (err && !d) return <div className="wrap santa"><p className="santa-err" role="alert">{err}</p><Link className="btn btn-white" href="/santa/">Back</Link></div>;
-  if (!d) return <div className="wrap santa"><div className="skeleton" style={{ minHeight: 320 }} /></div>;
+  if (err && !d) return <div className="wrap santa"><OnlineRules /><p className="santa-err" role="alert">{err}</p><Link className="btn btn-white" href="/santa/">Back</Link></div>;
+  if (!d) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 320 }} /></div>;
   if (!game) return (
-    <div className="wrap santa"><SantaHead title="Game not" accent="found." line="It was deleted, or you are not in it. Ask the host for the code." /><Link className="btn btn-sun" href="/santa/">Join with a code</Link></div>
+    <div className="wrap santa"><OnlineRules /><SantaHead title="Game not" accent="found." line="It was deleted, or you are not in it. Ask the host for the code." /><Link className="btn btn-sun" href="/santa/">Join with a code</Link></div>
   );
 
   const isHost = game.host_id === meId;
@@ -188,7 +200,7 @@ function GameView({ id }: { id: string }) {
   const pendingRequests = d.requests.filter((r) => r.status === "pending");
   const myRequest = d.requests.find((r) => r.user_id === meId);
   const presence = (p: SantaPlayer) => p.status === "removed" ? "Removed" : p.status === "left" ? "Left" : now - new Date(p.last_seen_at).getTime() > 75000 ? "Disconnected" : "Active";
-  const run = async (fn: () => Promise<void>, ok?: string, reload = true) => { try { await fn(); if (ok) toast(ok); if (reload) await load(); return true; } catch (x) { toast(errText(x)); return false; } };
+  const run = async (fn: () => Promise<void>, ok?: string, reload = true) => { if (actionPending.current) return false; actionPending.current = true; try { await fn(); if (ok) toast(ok); if (reload) await load(); return true; } catch (x) { toast(errText(x)); return false; } finally { actionPending.current = false; } };
   const decideJoin = async (r: SantaJoinRequest, decision: "current" | "next" | "reject") => {
     if (decision === "current" && !await confirm({ title: "Add them to this draw?", body: "Everyone’s current assignments will be re-shuffled. The host is confirming this change.", ok: "Re-shuffle this draw", cancel: "Keep current draw", icon: "🎲" })) return;
     await run(() => rpc(sb, "santa_decide_join", { p_game: game.id, p_user: r.user_id, p_decision: decision }), decision === "current" ? "Added to this draw and assignments re-shuffled" : decision === "next" ? "Queued for the next round" : "Join request declined");
@@ -213,7 +225,7 @@ function GameView({ id }: { id: string }) {
   };
 
   return (
-    <div className="wrap santa">
+    <div className="wrap santa"><OnlineRules />
       <Link className="btn btn-white btn-sm back-btn" href="/santa/">‹ Your games</Link>
       <SantaHead title={game.title} accent={isHost ? "(you host)" : ""} line={[game.budget && `Budget ${game.budget}`, game.theme && `Theme: ${game.theme}`].filter(Boolean).join(" · ") || "Secret Santa"} />
 
@@ -246,12 +258,12 @@ function GameView({ id }: { id: string }) {
         </section>
       )}
 
-      {game.drawn_at && playing && myPair && <MyPerson name={nameOf(myPair.receiver_id)} santa={revealed && mySanta ? nameOf(mySanta.giver_id) : null} budget={game.budget} theme={game.theme} />}
+      {game.drawn_at && playing && myPair && <MyPerson key={`${game.current_round}-${myPair?.receiver_id}`} name={nameOf(myPair.receiver_id)} santa={revealed && mySanta ? nameOf(mySanta.giver_id) : null} budget={game.budget} theme={game.theme} />}
 
       {game.drawn_at && (isHost || revealed) && (
         <section className="santa-card">
           <h2>{revealed ? "Who was whose Santa" : "All Santas (only you, the host, can see this)"}</h2>
-          <AllPairs pairs={d.pairs} nameOf={nameOf} hidden={!revealed} />
+          <AllPairs key={currentRound} pairs={d.pairs} nameOf={nameOf} hidden={!revealed} />
         </section>
       )}
 
@@ -313,7 +325,7 @@ function Countdown({ revealAt, now, drawn, revealed }: { revealAt: number; now: 
 
 function MyPerson({ name, santa, budget, theme }: { name: string; santa: string | null; budget: string | null; theme: string | null }) {
   const [show, setShow] = useState(false);
-  useEffect(() => { const off = () => setShow(false); addEventListener("pagehide", off); return () => removeEventListener("pagehide", off); }, []);
+  useEffect(() => { const off = () => setShow(false); addEventListener("pagehide", off); document.addEventListener("visibilitychange", off); return () => { removeEventListener("pagehide", off); document.removeEventListener("visibilitychange", off); }; }, []);
   return (
     <section className="santa-card santa-me">
       <span className="eyebrow">Only you can see this</span>
@@ -329,6 +341,7 @@ function MyPerson({ name, santa, budget, theme }: { name: string; santa: string 
 
 function AllPairs({ pairs, nameOf, hidden }: { pairs: SantaPair[]; nameOf: (u: string) => string; hidden: boolean }) {
   const [show, setShow] = useState(!hidden);
+  useEffect(() => { const hide = () => { if (hidden && document.hidden) setShow(false); }; document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, [hidden]);
   if (!show) return <button className="btn btn-white" type="button" onClick={() => setShow(true)}>Show all {pairs.length} pairs</button>;
   return (
     <>

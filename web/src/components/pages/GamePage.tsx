@@ -1,13 +1,16 @@
 "use client";
+import "../games.css";
 // /game/?id=… - plays one deck or one party game on a single phone.
 // Everything runs on this device; names are kept only in this browser.
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { burst, burstFrom, buzz } from "../fx";
 import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
+import { GameSession, useGameState, clearGameRound } from "@/lib/game-session";
+import { GAME_GUIDES } from "@/lib/game-guides";
 import { store } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
 import {
@@ -32,7 +35,7 @@ function recordGamePlay(gameId: string) {
   try { session = JSON.parse(sessionStorage.getItem(key) ?? "null") as { id: string; at: number } | null; } catch { /* use a fresh anonymous id */ }
   if (!session || Date.now() - session.at >= 30 * 60 * 1000) session = { id: randomSessionId(), at: Date.now() };
   try { sessionStorage.setItem(key, JSON.stringify(session)); } catch { /* game play still counts without browser storage */ }
-  void getSupabase()?.rpc("record_game_play", { p_game_id: gameId, p_session_id: session.id });
+  void Promise.resolve(getSupabase()?.rpc("record_game_play", { p_game_id: gameId, p_session_id: session.id })).catch(() => {});
 }
 
 export default function GamePage() {
@@ -48,7 +51,7 @@ export default function GamePage() {
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/games/">All games →</Link></div></section>
   );
   return (
-    <div className="wrap game-wrap">
+    <div className="wrap game-wrap" onClickCapture={noDoubleTap}>
       <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
       {id === "secret-santa" && (
         <Link className="ss-online" href="/santa/">
@@ -56,7 +59,7 @@ export default function GamePage() {
           <span>Everyone on their own phone, a reveal countdown, gift-opening photos and votes.</span>
         </Link>
       )}
-      {deck ? <DeckGame d={deck} /> : <PartyGame p={party!} />}
+      <GameSession key={id} id={id}>{deck ? <DeckGame key={id} d={deck} /> : <PartyGame key={id} p={party!} />}</GameSession>
     </div>
   );
 }
@@ -64,14 +67,15 @@ export default function GamePage() {
 /* ---------------- shared bits ---------------- */
 function usePlayers() {
   const [names, setNames] = useState<string[]>([]);
-  useEffect(() => { setNames(store.get<string[]>("mt-players", []).filter((v,i,list) => list.findIndex(n => n.toLowerCase() === v.toLowerCase()) === i)); }, []);
+  useEffect(() => { const raw = store.get<unknown>("mt-players", []); const safe = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string").map(v => v.trim().slice(0, 18)).filter(Boolean).slice(0, 30) : []; setNames(safe.filter((v,i,list) => list.findIndex(n => n.toLowerCase() === v.toLowerCase()) === i)); }, []);
   const save = (n: string[]) => { setNames(n); store.set("mt-players", n); };
   return { names, add: (n: string) => { const t = n.trim().slice(0, 18); if (t && !names.some(x => x.toLowerCase() === t.toLowerCase())) save([...names, t]); }, remove: (n: string) => save(names.filter((x) => x !== n)) };
 }
 
 function Players({ pl, min, max }: { pl: ReturnType<typeof usePlayers>; min: number; max?: number }) {
   const [problem, setProblem] = useState("");
-  const full = !!max && pl.names.length >= max;
+  max ??= 30;
+  const full = pl.names.length >= max;
   const [v, setV] = useState("");
   return (
     <div className="gm-players">
@@ -99,20 +103,32 @@ function Players({ pl, min, max }: { pl: ReturnType<typeof usePlayers>; min: num
 }
 
 function useTimer(onEnd?: () => void) {
-  const [left, setLeft] = useState(0); const [run, setRun] = useState(false);
+  const [deadline, setDeadline] = useGameState<number | null>("engine.timer", null);
+  const [left, setLeft] = useState(() => deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0);
   const end = useRef(onEnd); end.current = onEnd;
+  const active = useRef(deadline); active.current = deadline;
+  const finish = useCallback(() => {
+    const at = active.current;
+    if (at === null || Date.now() < at) return false;
+    active.current = null; setDeadline(null); setLeft(0); end.current?.(); buzz(200); return true;
+  }, [setDeadline]);
   useEffect(() => {
-    if (!run) return;
-    const t = setInterval(() => setLeft((s) => { if (s <= 1) { setRun(false); end.current?.(); buzz(200); return 0; } return s - 1; }), 1000);
-    return () => clearInterval(t);
-  }, [run]);
-  return { left, run, start: (s: number) => { setLeft(s); setRun(true); }, stop: () => setRun(false) };
+    if (deadline === null) return;
+    const tick = () => { if (!finish()) setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))); };
+    tick(); const timer = setInterval(tick, 200);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [deadline, finish]);
+  return { left, run: deadline !== null && left > 0,
+    start: (s: number) => { const at = Date.now() + s * 1000; active.current = at; setLeft(s); setDeadline(at); },
+    stop: () => { active.current = null; setDeadline(null); setLeft(0); },
+    expired: () => active.current !== null && finish() };
 }
 
 function Ring({ left, total }: { left: number; total: number }) {
   const r = 34, C = 2 * Math.PI * r;
   return (
-    <div className={`gm-ring ${left <= 5 && left > 0 ? "hurry" : ""}`}>
+    <div role="timer" aria-label={`${left} seconds remaining`} className={`gm-ring ${left <= 5 && left > 0 ? "hurry" : ""}`}>
       <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r={r} className="bg" /><circle cx="40" cy="40" r={r} className="fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - left / total) }} /></svg>
       <b>{left}</b>
     </div>
@@ -123,18 +139,28 @@ function Head({ eyebrow, title, line }: { eyebrow: string; title: string; line: 
   return <section className="gm-head"><span className="eyebrow">{eyebrow}</span><h1>{title}<i style={{ color: "var(--pink)" }}>.</i></h1><p>{line}</p></section>;
 }
 
-function How({ steps }: { steps: string[] }) {
-  return <details className="acc gm-how"><summary>How to play</summary><div className="acc-body"><ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol></div></details>;
+function How({ steps, id }: { steps: string[]; id: string }) {
+  const guide = GAME_GUIDES[id];
+  return <details className="acc gm-how"><summary>How to play · rules &amp; do’s / don’ts</summary><div className="acc-body">
+    <p>One phone for the group. Take turns and keep secret screens away from other players.</p>
+    <h3>How to play</h3><ol>{steps.map(s => <li key={s}>{s}</li>)}</ol>
+    <h3>Rules &amp; scoring</h3><ul>{guide.rules.map(s => <li key={s}>{s}</li>)}</ul>
+    <h3>Do</h3><ul><li>Agree on teams, language and any house rules before starting.</li><li>Let anyone skip a personal question or dare without explaining.</li>{guide.dos.map(s => <li key={s}>{s}</li>)}</ul>
+    <h3>Don’t</h3><ul><li>Don’t pressure, insult or record anyone without permission.</li><li>Don’t share private messages, photos or someone else’s secrets.</li>{guide.donts.map(s => <li key={s}>{s}</li>)}</ul>
+    <p className="fine">Progress stays in this browser tab through a refresh when storage is available. Timers keep running while the phone is in the background. Closing the tab can clear the round. Secret Santa draws also stay on this device until replaced.</p>
+  </div></details>;
 }
 
 /** Big card that flips in from the side every time `k` changes. */
 function FlipCard({ k, children, color = "#fff", dir = 1 }: { k: string | number; children: React.ReactNode; color?: string; dir?: number }) {
+  const reduceMotion = useReducedMotion();
+  if (reduceMotion) return <div className="gm-stage"><div className="gm-card" style={{ ["--cc" as string]: color }}>{children}</div></div>;
   return (
     <div className="gm-stage">
       <AnimatePresence mode="popLayout" custom={dir}>
         <motion.div key={k} className="gm-card" style={{ ["--cc" as string]: color }}
           initial={{ x: dir * 260, rotate: dir * 14, opacity: 0, scale: 0.9 }} animate={{ x: 0, rotate: 0, opacity: 1, scale: 1 }}
-          exit={{ x: -dir * 300, rotate: -dir * 16, opacity: 0, transition: { duration: 0.25 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
+          exit={{ pointerEvents: "none", x: -dir * 300, rotate: -dir * 16, opacity: 0, transition: { duration: 0.25 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
           {children}
         </motion.div>
       </AnimatePresence>
@@ -146,19 +172,19 @@ function FlipCard({ k, children, color = "#fff", dir = 1 }: { k: string | number
 function DeckGame({ d }: { d: Deck }) {
   const pl = usePlayers();
   const kinds = Object.keys(d.kinds);
-  const [on, setOn] = useState<string[]>(kinds);
-  const [playing, setPlaying] = useState(false);
-  const [order, setOrder] = useState<number[]>([]);
-  const [i, setI] = useState(0); const [dir, setDir] = useState(1); const [kept, setKept] = useState(0);
+  const [on, setOn] = useGameState<string[]>("engine.DeckGame.on", kinds);
+  const [playing, setPlaying] = useGameState("engine.DeckGame.playing", false);
+  const [order, setOrder] = useGameState<number[]>("engine.DeckGame.order", []);
+  const [i, setI] = useGameState("engine.DeckGame.i", 0); const [dir, setDir] = useGameState("engine.DeckGame.dir", 1); const [answered, setAnswered] = useGameState<number[]>("engine.DeckGame.answered", []);
   const pool = useMemo(() => d.cards.map((c, n) => [c, n] as const).filter(([c]) => on.includes(c.k)).map(([, n]) => n), [d, on]);
   const start = () => {
     if (!pool.length) return;
     // Warm-ups first, the rest shuffled.
     const warm = shuffle(pool.filter((n) => d.cards[n].k === "warm")), rest = shuffle(pool.filter((n) => d.cards[n].k !== "warm"));
-    setOrder([...warm.slice(0, 3), ...shuffle([...warm.slice(3), ...rest])]); setI(0); setKept(0); setPlaying(true); buzz(); noteGamePlayed(d.id); recordGamePlay(d.id);
+    setOrder([...warm.slice(0, 3), ...shuffle([...warm.slice(3), ...rest])]); setI(0); setAnswered([]); setPlaying(true); buzz(); noteGamePlayed(d.id); recordGamePlay(d.id);
     setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
   };
-  const go = (n: number, keep = false) => { setDir(n); if (keep) setKept((k) => k + 1); setI((x) => Math.max(0, Math.min(order.length, x + n))); buzz(); };
+  const go = (n: number, keep = false) => { setDir(n); if (keep) setAnswered(a => a.includes(i) ? a : [...a, i]); setI((x) => Math.max(0, Math.min(order.length, x + n))); buzz(); };
 
   if (!playing) return (
     <>
@@ -179,7 +205,7 @@ function DeckGame({ d }: { d: Deck }) {
         </>}
         <button className="btn btn-sun btn-block" style={{ marginTop: 22 }} onClick={start}>▶ Start playing · {pool.length} cards</button>
       </div>
-      <How steps={["Pull a card. Read it out. Answer it, or pass it on.", "Skipping is always allowed. No follow-ups unless they want them.", "One answer at a time. Phones face down (except this one).", "What's said at the table stays at the table."]} />
+      <How id={d.id} steps={["Pull a card. Read it out. Answer it, or pass it on.", "Skipping is always allowed. No follow-ups unless they want them.", "One answer at a time. Phones face down (except this one).", "What's said at the table stays at the table."]} />
     </>
   );
 
@@ -188,9 +214,10 @@ function DeckGame({ d }: { d: Deck }) {
   const who = pl.names.length > 1 ? pl.names[i % pl.names.length] : null;
   return (
     <div className="gm-play">
+      <How id={d.id} steps={["Read the card aloud, then answer or skip.", "Pass the phone clockwise after your turn."]} />
       {done ? (
         <FlipCard k="done" color={d.color}>
-          <div className="gm-card-in center"><span className="gm-big">🎉</span><h2>Deck finished!</h2><p>{kept} cards answered. Shuffle and go again?</p>
+          <div className="gm-card-in center"><span className="gm-big">🎉</span><h2>Deck finished!</h2><p>{answered.length} cards answered. Shuffle and go again?</p>
             <button className="btn btn-ink" onClick={() => { start(); burst(innerWidth / 2, innerHeight / 2); }}>Shuffle again</button></div>
         </FlipCard>
       ) : (
@@ -222,15 +249,17 @@ function DeckGame({ d }: { d: Deck }) {
 /* ---------------- party games ---------------- */
 function PartyGame({ p }: { p: Party }) {
   const pl = usePlayers();
-  const [go, setGo] = useState(false);
+  const [go, setGo] = useGameState("engine.PartyGame.go", false);
+  const [roster, setRoster] = useGameState<string[]>("engine.PartyGame.roster", []);
   const needs = !["heads-up", "emoji-charades", "would-you-rather", "antakshari", "hot-seat", "taboo", "dumb-charades", "trivia"].includes(p.id);
   const ok = !needs || (new Set(pl.names.map(n => n.toLowerCase())).size === pl.names.length && pl.names.length >= p.min && (!p.max || pl.names.length <= p.max));
   const Engine = ENGINES[p.id];
-  if (go && ok) return (
+  if (go && (!needs || roster.length >= p.min)) return (
     <div className="gm-play">
       <div className="gm-mini-head"><span className="party-ic sm" style={{ background: p.color, color: p.color === "#16122B" ? "#fff" : undefined }}>{p.icon}</span><b>{p.name}</b>
-        <button className="pill" onClick={() => setGo(false)}>⚙︎ Setup</button></div>
-      <Engine names={pl.names} p={p} />
+        <button className="pill" onClick={() => { if (window.confirm("End this round and return to setup? Scores and turns will reset.")) { clearGameRound(p.id); setGo(false); } }}>⚙︎ Setup</button></div>
+      <How id={p.id} steps={p.how} />
+      <Engine names={roster} p={p} />
     </div>
   );
   return (
@@ -238,9 +267,9 @@ function PartyGame({ p }: { p: Party }) {
       <Head eyebrow={`Party mode · ${p.players}`} title={p.name} line={p.line} />
       <div className="panel gm-setup">
         {needs ? <><h3>Who&apos;s playing?</h3><Players pl={pl} min={p.min} max={p.max} /></> : <p className="muted" style={{ marginBottom: 4 }}>No setup needed. Gather round.</p>}
-        <button className="btn btn-sun btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={() => { setGo(true); buzz(); noteGamePlayed(p.id); recordGamePlay(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>▶ Start</button>
+        <button className="btn btn-sun btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={() => { setRoster([...pl.names]); setGo(true); buzz(); noteGamePlayed(p.id); recordGamePlay(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>▶ Start</button>
       </div>
-      <How steps={p.how} />
+      <How id={p.id} steps={p.how} />
     </>
   );
 }
@@ -249,12 +278,13 @@ type EP = { names: string[]; p: Party };
 
 /** Pass-the-phone secret reveal used by Undercover, Mafia and Secret Vote. */
 function PassReveal({ names, secret, onDone, cta = "Got it, hide" }: { names: string[]; secret: (n: string, i: number) => React.ReactNode; onDone: () => void; cta?: string }) {
-  const [i, setI] = useState(0); const [shown, setShown] = useState(false);
+  const [i, setI] = useGameState("engine.PassReveal.i", 0); const [shown, setShown] = useState(false);
   const end = useRef(onDone); end.current = onDone;
-  useEffect(() => { if (i >= names.length) end.current(); }, [i, names.length]);
+  useEffect(() => { if (i >= names.length) { setI(0); end.current(); } }, [i, names.length]);
+  useEffect(() => { const hide = () => { if (document.hidden) setShown(false); }; document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, []);
   if (i >= names.length) return null;
   return (
-    <FlipCard k={`${i}-${shown}`} color={shown ? "#fff" : "#25302A"}>
+    <div className="gm-stage"><div className="gm-card">
       {shown ? (
         <div className="gm-card-in center"><span className="eyebrow">{names[i]}, only you</span>{secret(names[i], i)}
           <button className="btn btn-ink" onClick={() => { setShown(false); setI(i + 1); buzz(); }}>{cta}</button></div>
@@ -262,18 +292,19 @@ function PassReveal({ names, secret, onDone, cta = "Got it, hide" }: { names: st
         <div className="gm-card-in center dark"><span className="gm-big">🤫</span><h2>Pass to <span className="serif">{names[i]}</span></h2><p>Nobody else look.</p>
           <button className="btn btn-sun" onClick={() => { setShown(true); buzz(30); }}>I&apos;m {names[i]}, show me</button></div>
       )}
-    </FlipCard>
+    </div></div>
   );
 }
 
 function Undercover({ names }: EP) {
-  const [round, setRound] = useState(0);
-  const deal = useMemo(() => { const [a, b] = shuffle(pick(UNDERCOVER_PAIRS)); return { civ: a, und: b, who: pick(names) }; }, [names, round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [stage, setStage] = useState<"deal" | "play" | "end">("deal");
-  const [out, setOut] = useState<string[]>([]);
-  const [msg, setMsg] = useState("");
+  const [round, setRound] = useGameState("engine.Undercover.round", 0);
+  const makeDeal = () => { const [a, b] = shuffle(pick(UNDERCOVER_PAIRS)); return { civ: a, und: b, who: pick(names) }; };
+  const [deal, setDeal] = useGameState("engine.Undercover.deal", makeDeal); // eslint-disable-line react-hooks/exhaustive-deps
+  const [stage, setStage] = useGameState<"deal" | "play" | "end">("engine.Undercover.stage", "deal");
+  const [out, setOut] = useGameState<string[]>("engine.Undercover.out", []);
+  const [msg, setMsg] = useGameState("engine.Undercover.msg", "");
   const alive = names.filter((n) => !out.includes(n));
-  const restart = () => { setRound((r) => r + 1); setStage("deal"); setOut([]); setMsg(""); };
+  const restart = () => { setDeal(makeDeal()); setRound((r) => r + 1); setStage("deal"); setOut([]); setMsg(""); };
   const vote = (n: string, el: Element) => {
     const nextOut = [...out, n]; setOut(nextOut);
     if (n === deal.who) { setMsg(`${n} was the undercover! Town wins 🎉`); setStage("end"); burstFrom(el, ["🎉", "🕵️", "✨"]); return; }
@@ -281,7 +312,7 @@ function Undercover({ names }: EP) {
     if (left <= 3) { setMsg(`${deal.who} survived to the last three. Undercover wins 🕵️`); setStage("end"); return; }
     setMsg(`${n} was not the undercover. Keep going…`); buzz(60);
   };
-  if (stage === "deal") return <PassReveal names={names} onDone={() => setStage("play")} secret={(n) => <h2 className="gm-word">{n === deal.who ? deal.und : deal.civ}</h2>} />;
+  if (stage === "deal") return <PassReveal key={round} names={names} onDone={() => setStage("play")} secret={(n) => <h2 className="gm-word">{n === deal.who ? deal.und : deal.civ}</h2>} />;
   return (
     <div className="panel gm-panel">
       {stage === "end" ? <>
@@ -298,18 +329,20 @@ function Undercover({ names }: EP) {
 }
 
 function Mafia({ names }: EP) {
-  const [round, setRound] = useState(0);
-  const roles = useMemo(() => {
+  const [round, setRound] = useGameState("engine.Mafia.round", 0);
+  const makeRoles = () => {
     const n = names.length, m = Math.max(1, Math.floor(n / 4));
     const list = [...Array(m).fill("Mafia"), "Doctor", ...(n >= 6 ? ["Detective"] : [])];
     while (list.length < n) list.push("Villager");
     return Object.fromEntries(shuffle(names).map((x, i) => [x, list[i]])) as Record<string, string>;
-  }, [names, round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [stage, setStage] = useState<"deal" | "script">("deal");
+  };
+  const [roles, setRoles] = useGameState("engine.Mafia.roles", makeRoles);
+  const [stage, setStage] = useGameState<"deal" | "script">("engine.Mafia.stage", "deal");
   const [showAll, setShowAll] = useState(false);
+  useEffect(() => { const hide = () => { if (document.hidden) setShowAll(false); }; document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, []);
   const ICON: Record<string, string> = { Mafia: "🔪", Doctor: "🩺", Detective: "🔎", Villager: "🏡" };
   const LINE: Record<string, string> = { Mafia: "Pick someone each night. Don't get caught.", Doctor: "Save one person each night (yourself too).", Detective: "Ask the narrator about one person each night.", Villager: "Find the mafia by day. Trust nobody." };
-  if (stage === "deal") return <PassReveal names={names} onDone={() => setStage("script")} secret={(n) => <><span className="gm-big">{ICON[roles[n]]}</span><h2 className="gm-word">{roles[n]}</h2><p>{LINE[roles[n]]}</p></>} />;
+  if (stage === "deal") return <PassReveal key={round} names={names} onDone={() => setStage("script")} secret={(n) => <><span className="gm-big">{ICON[roles[n]]}</span><h2 className="gm-word">{roles[n]}</h2><p>{LINE[roles[n]]}</p></>} />;
   return (
     <div className="panel gm-panel">
       <h3>Narrator script 🎙️</h3>
@@ -323,20 +356,20 @@ function Mafia({ names }: EP) {
       </ol>
       <button className="btn btn-white btn-block" onClick={() => setShowAll((s) => !s)}>{showAll ? "Hide roles" : "Narrator only: show all roles"}</button>
       {showAll && <div className="gm-roles">{names.map((n) => <span key={n} className="tag">{ICON[roles[n]]} {n}: {roles[n]}</span>)}</div>}
-      <button className="btn btn-sun btn-block" style={{ marginTop: 10 }} onClick={() => { setRound((r) => r + 1); setStage("deal"); setShowAll(false); }}>Deal new roles</button>
+      <button className="btn btn-sun btn-block" style={{ marginTop: 10 }} onClick={() => { setRoles(makeRoles()); setRound((r) => r + 1); setStage("deal"); setShowAll(false); }}>Deal new roles</button>
     </div>
   );
 }
 
 function HeadsUp() {
-  const [cat, setCat] = useState<string | null>(null);
-  const [words, setWords] = useState<string[]>([]); const [i, setI] = useState(0);
-  const [score, setScore] = useState<{ w: string; ok: boolean }[]>([]);
-  const [count, setCount] = useState(0);
+  const [cat, setCat] = useGameState<string | null>("engine.HeadsUp.cat", null);
+  const [words, setWords] = useGameState<string[]>("engine.HeadsUp.words", []); const [i, setI] = useGameState("engine.HeadsUp.i", 0);
+  const [score, setScore] = useGameState<{ w: string; ok: boolean }[]>("engine.HeadsUp.score", []);
+  const [count, setCount] = useGameState("engine.HeadsUp.count", 0);
   const t = useTimer();
   const begin = (c: string) => { setCat(c); setWords(shuffle(HEADS_UP[c])); setI(0); setScore([]); setCount(3); };
   useEffect(() => { if (count <= 0) return; const k = setTimeout(() => { setCount((c) => c - 1); if (count === 1) t.start(60); }, 800); return () => clearTimeout(k); }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mark = (ok: boolean, el: Element) => { setScore((s) => [...s, { w: words[i], ok }]); setI((x) => x + 1); buzz(ok ? 30 : 80); if (ok) burstFrom(el, ["✅", "✨"], 6); };
+  const mark = (ok: boolean, el: Element) => { if (t.expired() || !t.run || i >= words.length) return; setScore((s) => [...s, { w: words[i], ok }]); setI((x) => x + 1); if (i + 1 >= words.length) t.stop(); buzz(ok ? 30 : 80); if (ok) burstFrom(el, ["✅", "✨"], 6); };
   if (!cat) return <div className="gm-cats">{Object.keys(HEADS_UP).map((c) => <button key={c} className="btn btn-white btn-block" onClick={() => begin(c)}>{c}</button>)}</div>;
   if (count > 0) return <FlipCard k={`c${count}`} color="#25302A"><div className="gm-card-in center dark"><p>Phone on your forehead!</p><span className="gm-count">{count}</span></div></FlipCard>;
   const over = !t.run || i >= words.length;
@@ -344,7 +377,7 @@ function HeadsUp() {
     <div className="panel gm-panel"><h2>{score.filter((s) => s.ok).length} correct 🎉</h2>
       <div className="gm-roles">{score.map((s, n) => <span key={n} className="tag" style={{ background: s.ok ? "#C9F5E4" : "#FFE3EC" }}>{s.ok ? "✓" : "✕"} {s.w}</span>)}</div>
       <button className="btn btn-sun btn-block" onClick={() => begin(cat)}>Next player</button>
-      <button className="btn btn-white btn-block" style={{ marginTop: 8 }} onClick={() => setCat(null)}>Change category</button></div>
+      <button className="btn btn-white btn-block" style={{ marginTop: 8 }} onClick={() => { t.stop(); setCat(null); }}>Change category</button></div>
   );
   return (
     <>
@@ -356,20 +389,21 @@ function HeadsUp() {
 }
 
 function HotSeat() {
-  const [qs] = useState(() => shuffle(HOT_SEAT)); const [i, setI] = useState(0);
-  const t = useTimer();
-  return (
-    <>
-      {t.run || t.left > 0 ? <Ring left={t.left} total={60} /> : <button className="btn btn-pink btn-block" onClick={() => { t.start(60); buzz(); }}>🔥 Start 60 seconds</button>}
-      <FlipCard k={i} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">Hot seat · question {i + 1}</span><h2 className="gm-q">{qs[i % qs.length]}</h2></div></FlipCard>
-      <button className="btn btn-sun btn-block gm-next" onClick={() => { setI(i + 1); buzz(); }}>Next question →</button>
-      {!t.run && t.left === 0 && i > 0 && <button className="btn btn-white btn-block" style={{ marginTop: 8 }} onClick={() => { setI(0); t.start(60); }}>Next person in the seat</button>}
-    </>
-  );
+  const [qs] = useGameState("engine.HotSeat.qs", () => shuffle(HOT_SEAT));
+  const [i, setI] = useGameState("engine.HotSeat.i", 0);
+  const [played, setPlayed] = useGameState("engine.HotSeat.played", false);
+  const t = useTimer(() => setPlayed(true));
+  const start = () => { setPlayed(false); t.start(60); buzz(); };
+  return <>
+    {t.run ? <Ring left={t.left} total={60} /> : <button className="btn btn-pink btn-block" onClick={start}>{played ? "Next person · start 60 seconds" : "🔥 Start 60 seconds"}</button>}
+    <FlipCard k={i} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">Hot seat · question {i + 1}</span>
+      {t.run ? <h2 className="gm-q">{qs[i % qs.length]}</h2> : <h2>{played ? "Time! Pass to the next person." : "Ready for the hot seat?"}</h2>}</div></FlipCard>
+    <button className="btn btn-sun btn-block gm-next" disabled={!t.run} onClick={() => { if (!t.expired() && t.run) { setI(i + 1); buzz(); } }}>Next question →</button>
+  </>;
 }
 
 function WouldYouRather() {
-  const [qs] = useState(() => shuffle(WYR)); const [i, setI] = useState(0);
+  const [qs] = useGameState("engine.WouldYouRather.qs", () => shuffle(WYR)); const [i, setI] = useGameState("engine.WouldYouRather.i", 0);
   const [a, b] = qs[i % qs.length];
   return (
     <>
@@ -384,7 +418,7 @@ function WouldYouRather() {
 }
 
 function EmojiCharades() {
-  const [qs] = useState(() => shuffle(EMOJI_CLUES)); const [i, setI] = useState(0); const [show, setShow] = useState(false);
+  const [qs] = useGameState("engine.EmojiCharades.qs", () => shuffle(EMOJI_CLUES)); const [i, setI] = useGameState("engine.EmojiCharades.i", 0); const [show, setShow] = useGameState("engine.EmojiCharades.show", false);
   const [e, ans] = qs[i % qs.length];
   return (
     <>
@@ -399,7 +433,7 @@ function EmojiCharades() {
 }
 
 function TwoTruths({ names }: EP) {
-  const [order] = useState(() => shuffle(names)); const [i, setI] = useState(0);
+  const [order] = useGameState("engine.TwoTruths.order", () => shuffle(names)); const [i, setI] = useGameState("engine.TwoTruths.i", 0);
   const t = useTimer();
   const who = order[i % order.length];
   return (
@@ -412,9 +446,10 @@ function TwoTruths({ names }: EP) {
 }
 
 function SecretVote({ names }: EP) {
-  const [qs] = useState(() => shuffle(VOTE_Q)); const [qi, setQi] = useState(0);
-  const [votes, setVotes] = useState<string[]>([]); const [stage, setStage] = useState<"vote" | "show">("vote");
+  const [qs] = useGameState("engine.SecretVote.qs", () => shuffle(VOTE_Q)); const [qi, setQi] = useGameState("engine.SecretVote.qi", 0);
+  const [votes, setVotes] = useGameState<string[]>("engine.SecretVote.votes", []); const [stage, setStage] = useGameState<"vote" | "show">("engine.SecretVote.stage", "vote");
   const [shown, setShown] = useState(false);
+  useEffect(() => { const hide = () => { if (document.hidden) setShown(false); }; document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, []);
   const voter = names[votes.length];
   const next = () => { setQi(qi + 1); setVotes([]); setStage("vote"); setShown(false); };
   if (stage === "show") {
@@ -422,14 +457,14 @@ function SecretVote({ names }: EP) {
     return (
       <div className="panel gm-panel"><span className="eyebrow">{qs[qi % qs.length]}</span>
         <div className="gm-bars">{tally.map(([n, v], k) => (
-          <div key={n} className="gm-bar"><span>{k === 0 && v > 0 ? "👑 " : ""}{n}</span>
+          <div key={n} className="gm-bar"><span>{v > 0 && v === tally[0][1] ? "👑 " : ""}{n}</span>
             <motion.i initial={{ width: 0 }} animate={{ width: `${(v / names.length) * 100}%` }} transition={{ delay: 0.15 * k, type: "spring", stiffness: 120 }} /><b>{v}</b></div>
         ))}</div>
         <button className="btn btn-sun btn-block" onClick={next}>Next question</button></div>
     );
   }
   return (
-    <FlipCard k={`${qi}-${votes.length}-${shown}`} color={shown ? "#EFE3C8" : "#25302A"}>
+    <div className="gm-stage"><div className="gm-card">
       {!shown ? (
         <div className="gm-card-in center dark"><span className="gm-big">🗳️</span><h2>Pass to <span className="serif">{voter}</span></h2>
           <button className="btn btn-sun" onClick={() => setShown(true)}>I&apos;m {voter}, let me vote</button></div>
@@ -439,20 +474,22 @@ function SecretVote({ names }: EP) {
             const v = [...votes, n]; setVotes(v); setShown(false); buzz(); if (v.length >= names.length) { setStage("show"); burst(innerWidth / 2, innerHeight / 3, ["🗳️", "👑", "✨"]); }
           }}>{n}</button>)}</div></div>
       )}
-    </FlipCard>
+    </div></div>
   );
 }
 
 function Spin({ names }: EP) {
-  const [rot, setRot] = useState(0); const [who, setWho] = useState<number | null>(null); const [task, setTask] = useState("");
+  const [rot, setRot] = useGameState("engine.Spin.rot", 0); const [who, setWho] = useGameState<number | null>("engine.Spin.who", null); const [task, setTask] = useGameState("engine.Spin.task", "");
   const [spinning, setSpinning] = useState(false);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (pending.current) clearTimeout(pending.current); }, []);
   const n = names.length, step = 360 / n;
   const spin = () => {
     if (spinning) return;
     const target = Math.floor(Math.random() * n);
     const base = rot - (rot % 360) + 360 * 5;
     setRot(base + target * step); setSpinning(true); setWho(null); buzz();
-    setTimeout(() => { setWho(target); setTask(pick(SPIN_TASKS)); setSpinning(false); buzz(60); }, 2600);
+    pending.current = setTimeout(() => { setWho(target); setTask(pick(SPIN_TASKS)); setSpinning(false); buzz(60); }, 2600);
   };
   return (
     <>
@@ -484,7 +521,7 @@ function SpeedFriending({ names }: EP) {
     }
     return out;
   }, [names]);
-  const [r, setR] = useState(0);
+  const [r, setR] = useGameState("engine.SpeedFriending.r", 0);
   const t = useTimer();
   const done = r >= rounds.length;
   if (done) return <div className="panel gm-panel"><h2>Everyone has met everyone 🎉</h2><button className="btn btn-sun btn-block" onClick={() => setR(0)}>Start over</button></div>;
@@ -502,27 +539,36 @@ function SpeedFriending({ names }: EP) {
 }
 
 function Antakshari() {
-  const [letter, setLetter] = useState(() => pick(ANTAKSHARI_LETTERS)); const [team, setTeam] = useState(0); const [score, setScore] = useState([0, 0]);
+  const [letter, setLetter] = useGameState("engine.Antakshari.letter", () => pick(ANTAKSHARI_LETTERS));
+  const [team, setTeam] = useGameState("engine.Antakshari.team", 0);
+  const [score, setScore] = useGameState("engine.Antakshari.score", [0, 0]);
+  const [nextLetter, setNextLetter] = useGameState("engine.Antakshari.nextLetter", "");
+  const [played, setPlayed] = useGameState("engine.Antakshari.played", false);
   const t = useTimer();
-  const next = (point: boolean) => { if (point) setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); setTeam(1 - team); setLetter(pick(ANTAKSHARI_LETTERS)); t.start(30); buzz(); };
-  return (
-    <>
-      <div className="gm-score">{["Team A", "Team B"].map((n, k) => <div key={n} className={k === team ? "on" : ""}><small>{n}</small><b>{score[k]}</b></div>)}</div>
-      <FlipCard k={letter + team + score.join()} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">{team ? "Team B" : "Team A"}, sing a song starting with</span><span className="gm-letter">{letter}</span>
-        {t.run || t.left > 0 ? <Ring left={t.left} total={30} /> : <button className="btn btn-white btn-sm" onClick={() => t.start(30)}>Start 30s</button>}</div></FlipCard>
-      <div className="gm-row"><button className="btn btn-white" onClick={() => next(false)}>✕ Missed</button><button className="btn btn-sun" onClick={(e) => { burstFrom(e.currentTarget, ["🎤", "🎶"], 8); next(true); }}>🎶 Sang it!</button></div>
-    </>
-  );
+  const next = (point: boolean) => {
+    if (point && (t.expired() || !t.run || !nextLetter.trim())) return;
+    if (!played) return;
+    if (point) setScore(s => s.map((v, k) => k === team ? v + 1 : v));
+    t.stop(); setTeam(1 - team); setLetter(point ? nextLetter.trim() : pick(ANTAKSHARI_LETTERS)); setNextLetter(""); setPlayed(false); buzz();
+  };
+  return <>
+    <div className="gm-score">{["Team A", "Team B"].map((n, k) => <div key={n} className={k === team ? "on" : ""}><small>{n}</small><b>{score[k]}</b></div>)}</div>
+    <FlipCard k={letter + team + score.join()} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">{team ? "Team B" : "Team A"}, sing a song starting with</span><span className="gm-letter">{letter}</span>
+      {t.run ? <Ring left={t.left} total={30} /> : played ? <p role="status">Time! Tap Missed to pass to the other team.</p> : <button className="btn btn-white btn-sm" onClick={() => { setPlayed(true); t.start(30); }}>Start 30s</button>}
+    </div></FlipCard>
+    <label>Last sung letter for the next team<input className="gm-input" aria-label="Next starting letter" maxLength={4} value={nextLetter} onChange={e => setNextLetter(e.target.value.replace(/[^\p{L}\p{M}]/gu, "").toUpperCase())} placeholder="For example M or म" /></label>
+    <div className="gm-row"><button className="btn btn-white" disabled={!played} onClick={() => next(false)}>✕ Missed</button><button className="btn btn-sun" disabled={!t.run || !nextLetter.trim()} onClick={() => next(true)}>🎶 Sang it!</button></div>
+  </>;
 }
 
 function StoryChain({ names }: EP) {
-  const [lines, setLines] = useState(() => [pick(STORY_STARTS)]); const [v, setV] = useState(""); const [end, setEnd] = useState(false);
+  const [lines, setLines] = useGameState("engine.StoryChain.lines", () => [pick(STORY_STARTS)]); const [v, setV] = useGameState("engine.StoryChain.v", ""); const [end, setEnd] = useGameState("engine.StoryChain.end", false);
   const turns = names.length * 2;
   const who = names[(lines.length - 1) % names.length];
   const add = useCallback(() => { if (!v.trim()) return; const l = [...lines, v.trim()]; setLines(l); setV(""); buzz(); if (l.length > turns) setEnd(true); }, [v, lines, turns]);
   if (end) return (
     <div className="panel gm-panel"><h3>The whole story 📜</h3><ol className="gm-script">{lines.map((l, k) => <motion.li key={k} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: k * 0.25 }}>{l}</motion.li>)}</ol>
-      <button className="btn btn-sun btn-block" onClick={() => { setLines([pick(STORY_STARTS)]); setEnd(false); }}>New story</button></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setLines([pick(STORY_STARTS)]); setV(""); setEnd(false); }}>New story</button></div>
   );
   return (
     <FlipCard k={lines.length} color="#DDEBB8">
@@ -536,10 +582,10 @@ function StoryChain({ names }: EP) {
 
 /** Shared by Taboo and Dumb Charades: two teams, a word, a timer, points. */
 function TeamRound({ secs, deck, render }: { secs: number; deck: () => number; render: (i: number) => React.ReactNode }) {
-  const [team, setTeam] = useState(0); const [score, setScore] = useState([0, 0]); const [i, setI] = useState(() => deck()); const [live, setLive] = useState(false);
-  const [played, setPlayed] = useState(false);
+  const [team, setTeam] = useGameState("engine.TeamRound.team", 0); const [score, setScore] = useGameState("engine.TeamRound.score", [0, 0]); const [i, setI] = useGameState("engine.TeamRound.i", () => deck()); const [live, setLive] = useGameState("engine.TeamRound.live", false);
+  const [played, setPlayed] = useGameState("engine.TeamRound.played", false);
   const t = useTimer(() => { setLive(false); setPlayed(true); });
-  const point = (ok: boolean, el?: Element) => { if (ok) { setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); if (el) burstFrom(el, ["✅", "✨"], 6); } else buzz(120); setI(deck()); };
+  const point = (ok: boolean, el?: Element) => { if (t.expired() || !t.run) return; if (ok) { setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); if (el) burstFrom(el, ["✅", "✨"], 6); } else buzz(120); setI(deck()); };
   return (
     <>
       <div className="gm-score">{["Team A", "Team B"].map((n, k) => <div key={n} className={k === team ? "on" : ""}><small>{n}</small><b>{score[k]}</b></div>)}</div>
@@ -571,8 +617,8 @@ function DumbCharades() {
 
 /** Two teams, one question at a time; reveal, then give the point. First to 7. */
 function Trivia() {
-  const order = useRef(shuffle(TRIVIA.map((_, k) => k))); const [n, setN] = useState(0);
-  const [score, setScore] = useState([0, 0]); const [open, setOpen] = useState(false);
+  const order = useRef(shuffle(TRIVIA.map((_, k) => k))); const [n, setN] = useGameState("engine.Trivia.n", 0);
+  const [score, setScore] = useGameState("engine.Trivia.score", [0, 0]); const [open, setOpen] = useGameState("engine.Trivia.open", false);
   const [q, a] = TRIVIA[order.current[n % order.current.length]];
   const win = score.findIndex((s) => s >= 7);
   const next = (team: number | null, el?: Element) => {
@@ -601,21 +647,24 @@ function Trivia() {
 
 /** Say a word that starts with the last letter of the one before. 10 seconds, no repeats, last one standing wins. */
 function WordChain({ names }: EP) {
-  const [theme, setTheme] = useState<string | null>(null);
-  const [alive, setAlive] = useState<string[]>(names); const [turn, setTurn] = useState(0);
-  const [words, setWords] = useState<string[]>([]); const [v, setV] = useState(""); const [err, setErr] = useState("");
+  const [theme, setTheme] = useGameState<string | null>("engine.WordChain.theme", null);
+  const [alive, setAlive] = useGameState<string[]>("engine.WordChain.alive", names); const [turn, setTurn] = useGameState("engine.WordChain.turn", 0);
+  const [words, setWords] = useGameState<string[]>("engine.WordChain.words", []); const [v, setV] = useGameState("engine.WordChain.v", ""); const [err, setErr] = useGameState("engine.WordChain.err", "");
   const out = useRef<() => void>(() => {});
   const t = useTimer(() => out.current());
   const who = alive[turn % Math.max(1, alive.length)];
   const need = words.length ? words[words.length - 1].slice(-1).toUpperCase() : null;
   const knock = (why: string) => {
+    if (alive.length <= 1) return;
     const rest = alive.filter((x) => x !== who); setErr(`${who} is out: ${why}`); buzz(200);
     setAlive(rest); setTurn((k) => (rest.length ? k % rest.length : 0)); setV("");
     if (rest.length > 1) t.start(10);
   };
   out.current = () => knock("time's up");
   const submit = () => {
-    const w = v.trim().toLowerCase().replace(/[^a-z\s-]/g, ""); if (!w) return;
+    if (t.expired()) return;
+    const w = v.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!/^[a-z]+(?:[ -][a-z]+)*$/.test(w)) return setErr("Use English letters, with spaces or hyphens between words.");
     if (need && w[0].toUpperCase() !== need) return setErr(`It has to start with ${need}`);
     if (words.includes(w)) return knock(`"${w}" was already said`);
     setWords([...words, w]); setV(""); setErr(""); setTurn((k) => (k + 1) % alive.length); buzz(); t.start(10);
@@ -626,7 +675,7 @@ function WordChain({ names }: EP) {
   );
   if (alive.length <= 1) return (
     <div className="panel gm-panel center"><span className="gm-big">🔗</span><h2>{alive[0] ?? "Nobody"} wins!</h2><p className="muted">{words.length} words in the chain.</p>
-      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); }}>Play again</button></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); t.stop(); }}>Play again</button></div>
   );
   return (
     <>
@@ -682,7 +731,7 @@ function SecretSanta({ names }: EP) {
     setLoaded(true);
   }, [names]);
   // Safari can bring a page back from its cache: never come back with a name on screen.
-  useEffect(() => { const off = () => { setShown(false); setOpen(null); }; addEventListener("pagehide", off); return () => removeEventListener("pagehide", off); }, []);
+  useEffect(() => { const off = () => { setShown(false); setOpen(null); }; addEventListener("pagehide", off); document.addEventListener("visibilitychange", off); return () => { removeEventListener("pagehide", off); document.removeEventListener("visibilitychange", off); }; }, []);
   const save = (x: SantaSave | null) => { setD(x); store.set(SANTA_KEY, x ?? { names: [], to: [], seen: [], budget, theme }); };
   const draw = (el: Element) => { save({ names, to: santaDraw(names.length), seen: names.map(() => false), budget: budget.trim(), theme: theme.trim() }); setSure(false); burstFrom(el, ["🎁", "✨", "🎄"], 10); buzz(); };
   const hide = () => { if (d && open !== null) save({ ...d, seen: d.seen.map((v, k) => v || k === open) }); setShown(false); setOpen(null); buzz(); };

@@ -1,0 +1,12 @@
+
+/* Shared-phone games: keep long names, rules and controls usable on small screens. */
+.game-wrap{overflow-x:clip}
+.gm-card,.gm-card-in{min-width:0}
+.gm-card-in h2,.gm-word,.gm-who,.gm-names .pill,.gm-mini-head b{overflow-wrap:anywhere}
+.gm-how ul{padding-left:20px;display:grid;gap:6px}
+.gm-how h3{font-size:17px;margin:16px 0 8px}
+.gm-how summary{min-height:44px}
+.gm-play button,.gm-players button{min-height:44px}
+.gm-card-in textarea{min-height:100px}
+@media(max-width:380px){.gm-card{padding:8px}.gm-card-in{padding:14px}.spin-name{max-width:76px;padding:4px 7px}.gm-mini-head{flex-wrap:wrap}.gm-row>.btn{min-width:110px}}
+@media(prefers-reduced-motion:reduce){.gm-card,.gm-ring circle{transition:none!important}.gm-ring.hurry b{animation:none}}
