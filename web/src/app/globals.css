@@ -3570,3 +3570,20 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .hpe-note{font-size:12.5px;color:var(--muted)}
 .hpe-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 @media (max-width:520px){.hpe-actions .btn{flex:1 1 0}.hpe-photo{align-items:flex-start}.hpe-av{width:72px;height:72px}}
+
+
+/* Footer creator invitation: a clear, compact route into the existing host application. */
+.foot-creator{display:flex;align-items:center;justify-content:space-between;gap:28px;margin:0 0 clamp(36px,6vw,72px);padding:clamp(24px,4vw,42px);border:1px solid rgba(255,255,255,.18);border-radius:28px;background:linear-gradient(120deg,#fff 0%,#f5f7ef 100%);color:var(--ink);box-shadow:0 20px 48px rgba(19,29,2,.16)}
+.foot-creator-copy{max-width:690px;min-width:0}
+.foot-creator-kicker{display:inline-block;color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.foot-creator h2{margin:8px 0 6px;font-family:var(--display);font-size:clamp(25px,3.2vw,38px);line-height:1.05;letter-spacing:-.045em;color:var(--ink)}
+.foot-creator h2 span{color:var(--terra);font-style:italic}
+.foot-creator p{max-width:600px;margin:0;color:#5c6250;font-size:14px;line-height:1.55}
+.foot-creator-points{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;color:#4f5f2b;font-size:12px;font-weight:650}
+.foot-creator-points i{color:var(--terra);font-style:normal}
+.foot-creator-cta{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:14px;min-height:50px;padding:0 20px;border-radius:999px;background:var(--ink);color:#fff!important;font-size:14px;font-weight:750;text-decoration:none;transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
+.foot-creator-cta span{font-size:18px;line-height:1}
+.foot-creator-cta:hover{transform:translateY(-2px);background:#455e0c;box-shadow:0 9px 22px rgba(48,68,4,.2)}
+.foot-creator-cta:focus-visible{outline:3px solid var(--terra);outline-offset:4px}
+@media(max-width:640px){.foot-creator{align-items:stretch;flex-direction:column;gap:18px;border-radius:22px}.foot-creator-cta{width:100%;min-height:48px}.foot-creator-points{gap:6px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.foot-creator-cta{transition:none}}
