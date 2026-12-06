@@ -9,6 +9,7 @@ import { burst, burstFrom, buzz } from "../fx";
 import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
 import { store } from "@/lib/store";
+import { getSupabase } from "@/lib/supabase";
 import {
   ANTAKSHARI_LETTERS, CHARADES, DECKS, TABOO, TRIVIA, WORD_THEMES, EMOJI_CLUES, HEADS_UP, HOT_SEAT, PARTY, SANTA_THEMES, SPEED_PROMPTS, SPIN_TASKS, STORY_STARTS,
   UNDERCOVER_PAIRS, VOTE_Q, WYR, type Deck, type Party,
@@ -16,6 +17,23 @@ import {
 
 const shuffle = <T,>(a: T[]) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+function randomSessionId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function recordGamePlay(gameId: string) {
+  const key = `minglos-game-session:${gameId}`;
+  let session: { id: string; at: number } | null = null;
+  try { session = JSON.parse(sessionStorage.getItem(key) ?? "null") as { id: string; at: number } | null; } catch { /* use a fresh anonymous id */ }
+  if (!session || Date.now() - session.at >= 30 * 60 * 1000) session = { id: randomSessionId(), at: Date.now() };
+  try { sessionStorage.setItem(key, JSON.stringify(session)); } catch { /* game play still counts without browser storage */ }
+  void getSupabase()?.rpc("record_game_play", { p_game_id: gameId, p_session_id: session.id });
+}
 
 export default function GamePage() {
   const id = useSearchParams().get("id") ?? "";
@@ -137,7 +155,7 @@ function DeckGame({ d }: { d: Deck }) {
     if (!pool.length) return;
     // Warm-ups first, the rest shuffled.
     const warm = shuffle(pool.filter((n) => d.cards[n].k === "warm")), rest = shuffle(pool.filter((n) => d.cards[n].k !== "warm"));
-    setOrder([...warm.slice(0, 3), ...shuffle([...warm.slice(3), ...rest])]); setI(0); setKept(0); setPlaying(true); buzz(); noteGamePlayed(d.id);
+    setOrder([...warm.slice(0, 3), ...shuffle([...warm.slice(3), ...rest])]); setI(0); setKept(0); setPlaying(true); buzz(); noteGamePlayed(d.id); recordGamePlay(d.id);
     setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 50);
   };
   const go = (n: number, keep = false) => { setDir(n); if (keep) setKept((k) => k + 1); setI((x) => Math.max(0, Math.min(order.length, x + n))); buzz(); };
@@ -220,7 +238,7 @@ function PartyGame({ p }: { p: Party }) {
       <Head eyebrow={`Party mode · ${p.players}`} title={p.name} line={p.line} />
       <div className="panel gm-setup">
         {needs ? <><h3>Who&apos;s playing?</h3><Players pl={pl} min={p.min} max={p.max} /></> : <p className="muted" style={{ marginBottom: 4 }}>No setup needed. Gather round.</p>}
-        <button className="btn btn-sun btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={() => { setGo(true); buzz(); noteGamePlayed(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>▶ Start</button>
+        <button className="btn btn-sun btn-block" style={{ marginTop: 18 }} disabled={!ok} onClick={() => { setGo(true); buzz(); noteGamePlayed(p.id); recordGamePlay(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>▶ Start</button>
       </div>
       <How steps={p.how} />
     </>

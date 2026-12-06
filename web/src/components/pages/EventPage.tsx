@@ -6,10 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { EventCard, HostAv, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
+import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, addressDropAt, bookingState, catOf, cityName, eventUrl, fmtDay, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { PhotoStrip } from "../Photos";
@@ -26,7 +26,7 @@ const STATUS = {
   approved: ["🎉", "You're in!", "Your door pass is ready. Show its QR code at the door."],
   waitlisted: ["🕒", "You're on the waiting list", "If a seat opens up, the highest-priority person on the list gets it. Complete your profile to move up."],
   declined: ["🙏", "Not this time", "This plan is full. Try another date. There's something on every day."],
-  attended: ["✅", "You're checked in!", "Have the best time. You can rate your host 30 minutes after the plan starts, in Your plans."],
+  attended: ["✅", "You're checked in!", "Have the best time. We’ll remind you to rate your host after the event."],
 } as const;
 // any status we don't know yet shows a neutral card instead of crashing the page
 const statusText = (s: string) => (STATUS as Record<string, readonly [string, string, string]>)[s] ?? ["📌", "Your request", "Check Your plans for the latest status."];
@@ -80,6 +80,15 @@ function EventDetails() {
   const [waText, setWaText] = useState<string | null>(null);
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!e) return;
+    const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime()]
+      .filter((at) => at > clock).sort((a, b) => a - b)[0];
+    if (!next) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
+    return () => window.clearTimeout(timer);
+  }, [e, clock]);
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
@@ -113,7 +122,7 @@ function EventDetails() {
   }, [myReq, auth.client, e]);
 
   // real events (x…) come from the database: wait for them before saying "not found"
-  if (!ready || (!e && /^x\d/.test(rawId) && !customLoaded)) return <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 420 }} /></div>;
+  if (!ready || (!e && /^x\d/.test(rawId) && !customLoaded)) return <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
@@ -130,10 +139,11 @@ function EventDetails() {
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   // real events close for requests at their booking deadline; sample plans once their day has passed
-  const state = bookingState(e);
+  const state = bookingState(e, clock);
+  const phase = eventPhase(e, clock);
   const closed = state !== "open";
-  const closedTitle = state === "ended" ? "This event has ended" : "Registration closed";
-  const closedText = state === "ended" ? "This date is over, so it no longer takes requests." : "This event is no longer accepting requests.";
+  const closedTitle = phase === "live" ? "This event is live" : phase === "ended" ? "This event has ended" : "Registration closed";
+  const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : phase === "ended" ? "This event is over, so it no longer takes requests." : "This event is no longer accepting requests.";
   const pct = Math.round((1 - left / e.seats) * 100);
   const sameKey = upcoming.filter((x) => x.key === e.key && x.city === e.city && x.id !== e.id).slice(0, 4);
   const others = upcoming.filter((x) => x.city === e.city && x.key !== e.key && x.day <= e.day + 7).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i).slice(0, 4);
@@ -253,6 +263,7 @@ function EventDetails() {
       <div className={`ev-head ${styles.heading}`}>
         <div>
           <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>{e.title}</motion.h1>
+          {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · booking closed</> : "Ended"}</span>}
           <div className={styles.facts}>
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
               <span>{fmtDay(e.date)} · {e.time}{e.end && ` – ${e.end}`}</span></div>
@@ -272,7 +283,7 @@ function EventDetails() {
         <div>
           {(e.day >= 0 || pastPhoto) && <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} title /></motion.div>}
           <EventIntro key={e.id} text={e.blurb} />
-          <SectionNav price={priceShort(e)} cta={showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (state === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}
+          <SectionNav price={priceShort(e)} cta={showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (phase === "live" ? "Live · booking closed" : phase === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}
             items={[...(gallery.length > 1 ? [["photos", "Photos"]] : []), ["unfolds", "How it unfolds"], ["going", "Who's coming"], ["host", "Host"], ["where", "Location"], ["before", "Before you go"]] as [string, string][]} />
 
           {gallery.length > 1 && (
@@ -392,7 +403,7 @@ function EventDetails() {
       {sameKey.length > 0 && <section className="sec" style={{ paddingBottom: 0 }}><div className="group-head"><h3>More dates for {e.title.split(" · ")[0]}</h3></div><div className="grid">{sameKey.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
       <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>
 
-      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (state === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}</a></div>
+      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (phase === "live" ? "Live · booking closed" : phase === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}</a></div>
     </div>
   );
 }

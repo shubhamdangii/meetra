@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BeenThere, Deck, HostBandPhoto, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
+import { Deck, HostBandPhoto, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -41,8 +41,6 @@ export default function HomePage() {
         </Reveal>
       </section>
 
-      <BeenThere />
-
       <section className="wrap sec home-faq" id="faq">
         <div className="faq-grid">
           <div className="faq-big">
@@ -54,7 +52,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <NotHost><section className="wrap sec" style={{ paddingTop: 0 }}>
+      <NotHost><section className="wrap sec home-host-section" style={{ paddingTop: 0 }}>
         <Reveal className="host-band">
           <div className="host-band-text">
             <span className="eyebrow">Host with minglos</span>

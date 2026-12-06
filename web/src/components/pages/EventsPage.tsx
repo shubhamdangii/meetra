@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
-import { EventCard, SORT_ALL, type SortF, sortOk } from "../ui";
+import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { atLeast, isReal } from "@/lib/publicData";
 import { PlansMap } from "../Home";
@@ -49,7 +49,11 @@ export default function EventsPage() {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const base = useMemo(() => upcoming.filter(inCity).filter(e => +endsAt(e) > now), [upcoming, inCity, now]);
+  const base = useMemo(() => upcoming.filter(inCity).filter(e => {
+    if (+endsAt(e) > now) return true;
+    // Keep today's completed plans visible with an Ended badge until the local day rolls over.
+    return eventPhase(e, now) === "ended" && startsAt(e).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }), [upcoming, inCity, now]);
   const needle = q.trim().toLowerCase().replace(/\s+/g, " ");
   const matching = base.filter(e => sortOk(e, { ...sort, cat: "all" }) && priceFits(e) &&
     (!needle || `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().replace(/\s+/g, " ").includes(needle)));
@@ -190,7 +194,7 @@ export default function EventsPage() {
       {view === "map" && ready && <PlansMap list={list} />}
 
       {view === "map" ? null : !ready || !customLoaded ? (
-        <div className="grid x-grid" role="status" aria-label="Loading plans">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton" />)}</div>
+        <EventGridSkeleton count={6} className="x-grid" />
       ) : visible.length ? (
         <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (

@@ -1,12 +1,12 @@
 "use client";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingState, cityName, dayPart, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort, startsAt } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -127,16 +127,25 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
   const low = left <= 4;
-  const st = bookingState(e);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime()].filter((at) => at > clock).sort((a, b) => a - b)[0];
+    if (!next) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
+    return () => window.clearTimeout(timer);
+  }, [e, clock]);
+  const st = bookingState(e, clock);
+  const phase = eventPhase(e, clock);
+  const live = phase === "live";
   const tilt = useTilt(6);
   return (
-    <motion.article className={`card${st !== "open" ? " card-closed" : ""}`} style={{ ...tilt.style, ["--gx" as string]: tilt.glareX }} {...tilt.handlers}
+    <motion.article className={`card${phase === "ended" ? " card-closed" : ""}${live ? " card-live" : ""}`} style={{ ...tilt.style, ["--gx" as string]: tilt.glareX }} {...tilt.handlers}
       initial={{ opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 }} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
       whileHover={{ y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" }} whileTap={{ scale: 0.97 }}>
       <span className="glare" aria-hidden="true" />
       <Poster e={e} />
-      {st !== "open" && <span className="closed-badge">{st === "ended" ? "Ended" : "Booking closed"}</span>}
+      {live ? <span className="live-badge"><i aria-hidden="true" />Live · booking closed</span> : st !== "open" && <span className="closed-badge">{phase === "ended" ? "Ended" : "Booking closed"}</span>}
       <SaveButton id={e.id} />
       {e.tags.length > 0 && <div className="tagrow">{e.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
       <div className="card-body">
@@ -146,7 +155,7 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
         <FitLine group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</FitLine>
         <div className="card-foot">
           <FitLine group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></FitLine>
-          {st !== "open" ? <FitLine group="card-stats" floor={10.5} as="p" className="card-stats closed"><b>{st === "ended" ? "🏁 Event ended" : "🔒 Registration closed"}</b></FitLine> :
+          {st !== "open" ? <FitLine group="card-stats" floor={10.5} as="p" className={`card-stats closed${live ? " live" : ""}`}><b>{live ? "🔵 Event is live · no bookings" : phase === "ended" ? "🏁 Event ended" : "🔒 Registration closed"}</b></FitLine> :
           <FitLine group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</FitLine>}
         </div>
@@ -154,6 +163,28 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
       <Link className="card-link" href={eventUrl(e)} aria-label={e.title} />
     </motion.article>
   );
+}
+
+/** Shimmer placeholder matching the event card's image and text proportions. */
+export function EventCardSkeleton() {
+  return <div className="event-card-skeleton" aria-hidden="true"><div className="skeleton ecs-image" /><div className="ecs-copy"><div className="skeleton ecs-line wide" /><div className="skeleton ecs-line" /><div className="skeleton ecs-line short" /></div></div>;
+}
+
+export function EventGridSkeleton({ count = 6, className = "" }: { count?: number; className?: string }) {
+  return <div className={`grid ${className}`} role="status" aria-label="Loading plans">{Array.from({ length: count }, (_, i) => <EventCardSkeleton key={i} />)}</div>;
+}
+
+export function MemoryGridSkeleton({ count = 6 }: { count?: number }) {
+  return <div className="memory-grid-skeleton" role="status" aria-label="Loading meetup memories">
+    {Array.from({ length: count }, (_, i) => <div className="memory-card-skeleton" key={i} aria-hidden="true"><div className="skeleton mcs-image" /><div className="skeleton mcs-line short" /><div className="skeleton mcs-line" /></div>)}
+  </div>;
+}
+
+export function PageContentSkeleton() {
+  return <div className="page-content-skeleton" role="status" aria-label="Loading event details">
+    <div className="skeleton pcs-kicker" /><div className="skeleton pcs-title" />
+    <div className="pcs-layout"><div className="pcs-main"><div className="skeleton pcs-hero" /><div className="skeleton pcs-line" /><div className="skeleton pcs-line short" /><div className="skeleton pcs-block" /></div><div className="skeleton pcs-side" /></div>
+  </div>;
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
