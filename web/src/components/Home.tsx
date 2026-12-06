@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
 import { useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -418,23 +418,34 @@ export function SwapHero() {
   const reduceMotion = useReducedMotion();
   const picks = useMemo(() => onePerKind(list, 5), [list]);
   const [i, setI] = useState(0);
+  const [seed, setSeed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const pauseTimer = useRef<number | null>(null);
+  useEffect(() => { setSeed(picks.length ? Math.floor(Math.random() * picks.length) : 0); setI(0); }, [picks.length]);
   useEffect(() => {
-    if (reduceMotion || picks.length < 2) return;
-    const t = setInterval(() => { if (!document.hidden) setI((x) => x + 1); }, 3400);
+    if (reduceMotion || picks.length < 2 || paused) return;
+    const t = setInterval(() => { if (!document.hidden) setI((x) => x + 1); }, 7800);
     return () => clearInterval(t);
-  }, [picks.length, reduceMotion]);
-  const cur = picks.length ? picks[i % picks.length] : null;
+  }, [picks.length, reduceMotion, paused]);
+  useEffect(() => () => { if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); }, []);
+  const hold = () => { setPaused(true); if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); };
+  const resumeAfterTouch = () => { if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); pauseTimer.current = window.setTimeout(() => setPaused(false), 6500); };
+  const at = picks.length ? (i + seed) % picks.length : 0;
+  const cur = picks.length ? picks[at] : null;
   const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
   const to = cur ? short(cur.title) : "a table of new friends";
-  // four different kinds of meetups (one photo each)
-  const photos = useMemo(() => momentPhotos(48).filter((p, k, all) => p.caption && all.findIndex((q) => q.caption === p.caption) === k).slice(0, 4), []);
+  // Admin-managed event covers keep the landing art tied to the live event catalogue.
+  const photos = useMemo(() => {
+    const withImage = list.filter((e) => !!e.image);
+    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ src: e.image!, caption: short(e.title) }));
+  }, [list, seed]);
   return (
-    <section className="swap-hero">
+    <section className="swap-hero" onMouseEnter={hold} onMouseLeave={() => setPaused(false)} onTouchStart={hold} onTouchEnd={resumeAfterTouch} onFocusCapture={hold} onBlurCapture={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setPaused(false); }}>
       {picks.length > 2 && (
         <>
           {/* big screens: the habits slide by on the left, the plans that replace them on the right */}
-          <SwapReel side="from" items={picks.map((e) => SWAP_FROM[e.cat])} at={i % picks.length} />
-          <SwapReel side="to" items={picks.map((e) => short(e.title))} at={i % picks.length} />
+          <SwapReel side="from" items={picks.map((e) => SWAP_FROM[e.cat])} at={at} />
+          <SwapReel side="to" items={picks.map((e) => short(e.title))} at={at} />
         </>
       )}
       <div className="wrap swap-grid">
@@ -461,7 +472,7 @@ export function SwapHero() {
           <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Find my swap <span className="btn-ic"><Arrow /></span></Link>
-            <Link className="swap-link" href="/swipe/">Swipe plans</Link>
+            <Link className="swap-link" href="/swipe/">Swipe plans <span aria-hidden="true">→</span></Link>
           </div>
           {picks.length > 1 && (
             <div className="swap-more">
@@ -530,6 +541,23 @@ const flow = (off: number, cardWidth: number) => {
   // pixel-based drag offset and make cards jump when the gesture is released.
   return { x: off * cardWidth * 0.58, rotateY: Math.max(-48, Math.min(48, -off * 34)), scale: 1 - Math.min(a, 3) * 0.11, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
 };
+function useEventPhaseClock(events: MeetEvent[]) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let timer: number | undefined;
+    const schedule = () => {
+      const current = Date.now();
+      setNow(current);
+      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime()])
+        .filter((at) => at > current).sort((a, b) => a - b)[0];
+      if (next) timer = window.setTimeout(schedule, Math.max(50, next - current + 80));
+    };
+    const onVisible = () => { if (!document.hidden) schedule(); };
+    schedule(); document.addEventListener("visibilitychange", onVisible);
+    return () => { if (timer) window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [events]);
+  return now;
+}
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
   const reduceMotion = useReducedMotion();
@@ -545,6 +573,7 @@ export function Deck() {
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
   const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
+  const phaseNow = useEventPhaseClock(hand);
   const total = list.filter((e) => isReal(e) && e.day < 30).length;
   useEffect(() => { setFront(0); }, [when]);
   const n = hand.length;
@@ -589,7 +618,20 @@ export function Deck() {
                 ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
                 requestAnimationFrame(() => fanRef.current?.querySelector<HTMLElement>(".front .deck-hit")?.focus({preventScroll:true}));
               }
-            }}>
+            }} onPointerDownCapture={(ev) => {
+              if (ev.button !== 0 && ev.pointerType !== "touch") return;
+              pointerStart.current = { x: ev.clientX, y: ev.clientY, at: performance.now() };
+              pointerSwipeCommitted.current = false;
+            }} onPointerUpCapture={(ev) => {
+              const start = pointerStart.current; pointerStart.current = null;
+              if (!start || n < 2 || pointerSwipeCommitted.current) return;
+              const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+              const speed = Math.abs(dx) / Math.max(1, performance.now() - start.at) * 1000;
+              const threshold = Math.max(40, Math.min(72, cardWidth * 0.24));
+              if ((Math.abs(dx) < threshold && !(Math.abs(dx) > 22 && speed > 360)) || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+              ev.preventDefault(); dragged.current = true; pointerSwipeCommitted.current = true; go(dx < 0 ? 1 : -1);
+              window.setTimeout(() => { dragged.current = false; pointerSwipeCommitted.current = false; }, 260);
+            }} onPointerCancelCapture={() => { pointerStart.current = null; }}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
@@ -599,24 +641,13 @@ export function Deck() {
                 const far = Math.abs(off) >= 2;
                 const swipeThreshold = Math.max(40, Math.min(72, cardWidth * 0.24));
                 const img = coverOf(e);
+                const phase = eventPhase(e, phaseNow);
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
                     transition={jump || reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 265, damping: 30, mass: 0.78 }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
                     dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
-                    onPointerDownCapture={(ev) => { if (rel !== 0 || ev.button !== 0) return; pointerStart.current = { x: ev.clientX, y: ev.clientY, at: performance.now() }; pointerSwipeCommitted.current = false; }}
-                    onPointerUpCapture={(ev) => {
-                      const start = pointerStart.current; pointerStart.current = null;
-                      if (!start || rel !== 0 || n < 2) return;
-                      const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
-                      const speed = Math.abs(dx) / Math.max(1, performance.now() - start.at) * 1000;
-                      if (Math.abs(dx) < swipeThreshold && !(Math.abs(dx) > 22 && speed > 360) || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-                      // Capture phase handles touch reliably even when the full-card link is the event target.
-                      ev.preventDefault(); dragged.current = true; pointerSwipeCommitted.current = true; go(dx < 0 ? 1 : -1);
-                      window.setTimeout(() => { dragged.current = false; }, 240);
-                    }}
-                    onPointerCancelCapture={() => { pointerStart.current = null; }}
                     onDragStart={() => { dragged.current = true; }}
                     onDragEnd={(_, info) => {
                       if (pointerSwipeCommitted.current) { pointerSwipeCommitted.current = false; return; }
@@ -631,7 +662,7 @@ export function Deck() {
                     <span className="deck-shade" aria-hidden="true" />
                     <span className="deck-pip"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>
                     {rel === 0 && <span className="deck-pip deck-pip-b" aria-hidden="true"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>}
-                    <span className="deck-tag">{e.priceType === "free" ? "Free" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
+                    <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : e.priceType === "free" ? "Free" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} onClick={(ev) => { if (dragged.current) ev.preventDefault(); }} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
@@ -755,10 +786,12 @@ export function HowItWorks({ items }: { items: string[][] }) {
 
 /** A real meetup photo for the host band. */
 export function HostBandPhoto() {
-  const photo = useMemo(() => momentPhotos(24).filter((p) => p.caption)[6] ?? null, []);
-  if (!photo) return null;
+  const { list } = useCityPlans();
+  const photo = list.find((e) => e.image && /host|dinner|supper|table/i.test(e.title))?.image
+    ?? list.find((e) => e.image)?.image
+    ?? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Supper%20Club/IMG_1874.jpg`;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={photo.src} alt={`From a ${photo.caption} meetup`} loading="lazy" />;
+  return <img src={photo} alt="A minglos host welcoming guests around the table" loading="lazy" decoding="async" />;
 }
 
 /* =========================================================
@@ -816,17 +849,10 @@ export function Overheard() {
           {reviews.map((r, k) => {
             const e = byId(r.plan_ref);
             const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
-            const pics = e ? [...new Set([coverOf(e), ...typeImages(e.eventType)].filter(Boolean) as string[])].slice(0, 3) : [];
             return (
               <motion.figure key={r.first_name + r.created_at} className="oh-card" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55, ease, delay: Math.min(k, 3) * 0.08 }}>
                 <div className="oh-top">
                   <blockquote>“{r.comment}”</blockquote>
-                  {pics.length > 0 && (
-                    <div className="oh-stack" aria-hidden="true">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {pics.map((src, i) => <img key={src} src={src} alt="" loading="lazy" className={`s${i}`} />)}
-                    </div>
-                  )}
                 </div>
                 <figcaption>
                   <span><b>{r.first_name}</b> · {title}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></span>
@@ -845,11 +871,11 @@ export function Overheard() {
 function PlanRow({ e, now }: { e: MeetEvent; now: number }) {
   const { today } = useApp();
   const img = coverOf(e);
-  const elapsed = now - startsAt(e).getTime();
-  const state = elapsed >= 2 * 36e5 ? "ended" : elapsed >= 0 ? "live" : "";
+  const phase = eventPhase(e, now);
+  const state = phase === "live" ? "live" : phase === "ended" ? "ended" : "";
   return (
     <Link href={eventUrl(e)} className="pr-row">
-      <span className={`pr-pic ${state === "ended" ? "pr-ended" : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
+      <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className="pr-price">{priceShort(e)}</span>
     </Link>
@@ -857,8 +883,7 @@ function PlanRow({ e, now }: { e: MeetEvent; now: number }) {
 }
 export function PriceRows() {
   const { ready, all, inCity, today } = useApp();
-  const [now, setNow] = useState(0);
-  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(timer); }, []);
+  const now = useEventPhaseClock(all);
   if (!ready) return null;
   const weekStart = new Date(today); weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
   const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 7);

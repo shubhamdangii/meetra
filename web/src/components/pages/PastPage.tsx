@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DiaryCards, DiaryView, useHostedMemories } from "../Diary";
 import { useApp } from "../AppProvider";
-import { Empty } from "../ui";
+import { Empty, MemoryGridSkeleton } from "../ui";
 
 export default function PastPage() {
   // /past/?diary=<plan> opens one photo diary
@@ -24,7 +24,7 @@ function PastList() {
       </section>
       <section className="past-memories">
         <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
-        {loading ? <div className="skeleton" style={{ minHeight: 180 }} /> : memories?.length
+        {loading ? <MemoryGridSkeleton count={6} /> : memories?.length
           ? <DiaryCards rows={memories} />
           : <Empty title="No hosted memories yet.">Once a hosted meetup has photos, its memory will appear here.</Empty>}
       </section>

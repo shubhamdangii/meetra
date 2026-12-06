@@ -9,7 +9,8 @@ import { useIsHost } from "../host/useIsHost";
 import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
-import { Empty, EventCard, Poster } from "../ui";
+import { Empty, EventCard, EventGridSkeleton, Poster } from "../ui";
+import { PhotoStrip } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
 import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt } from "@/lib/events";
@@ -85,16 +86,16 @@ export default function SavedPage() {
 
       <div className="group">
         <div className="group-head"><h3>Saved for later ♥</h3><span>{saved.length ? `${saved.length} saved` : ""}</span></div>
-        <div className="grid">
-          {!ready ? <div className="skeleton" /> : saved.length ? saved.map((e, i) => <EventCard key={e.id} e={e} index={i} />)
-            : <Empty title="Nothing saved yet.">Tap the ♡ on any plan, or swipe right on <Link href="/swipe/" style={{ textDecoration: "underline" }}>Discover</Link>.<div>{find}</div></Empty>}
-        </div>
+        {!ready ? <EventGridSkeleton count={3} /> : saved.length ? <div className="grid">{saved.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+          : <Empty title="Nothing saved yet.">Tap the ♡ on any plan, or swipe right on <Link href="/swipe/" style={{ textDecoration: "underline" }}>Discover</Link>.<div>{find}</div></Empty>}
       </div>
 
       {past.length > 0 && (
         <div className="group">
           <div className="group-head"><h3>Past plans</h3><span>{past.length}</span></div>
-          <div className="plan-list past">{past.map(({ e, r }, i) => <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div>
+          <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
+            ? <AttendedMemoryCard key={e.id} e={e} i={i} />
+            : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div>
         </div>
       )}
     </div>
@@ -102,6 +103,27 @@ export default function SavedPage() {
 }
 
 const endTime = (e: MeetEvent) => endsAt(e).getTime();
+
+function AttendedMemoryCard({ e, i }: { e: MeetEvent; i: number }) {
+  const auth = useAuth();
+  const [photos, setPhotos] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!auth.client) { setPhotos([]); return; }
+    let active = true;
+    auth.client.from("event_photos").select("url").eq("plan_ref", e.id).order("taken_at").limit(12)
+      .then(({ data }) => { if (active) setPhotos(((data ?? []) as { url: string }[]).map((p) => p.url)); }, () => { if (active) setPhotos([]); });
+    return () => { active = false; };
+  }, [auth.client, e.id]);
+  return (
+    <motion.article className="attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
+      <h3>{e.title.split(" · ")[0]}</h3>
+      {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
+        : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
+          : <p className="attended-no-photos">No event photos have been shared yet.</p>}
+      <RateBox planRef={e.id} />
+    </motion.article>
+  );
+}
 
 /** "I'm in ✅": re-confirm you're still coming (opens 3 days before the plan). Hosts see it on their door list. */
 function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
@@ -210,6 +232,7 @@ function RateBox({ planRef }: { planRef: string }) {
       <div className="rate-stars sm" role="radiogroup" aria-label={`Your rating: ${done} of 5. Tap to change`}>
         {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={done === n} aria-label={`Change to ${n} star${n > 1 ? "s" : ""}`} className={done >= n ? "on" : ""} onClick={() => { setStars(n); setEditing(true); }}>★</button>)}
       </div>
+      {text.trim() && <p className="rate-review-quote">“{text.trim()}”</p>}
       <button type="button" className="linkish" onClick={() => { setStars(done); setEditing(true); }}>Edit</button>
     </div>
   );
