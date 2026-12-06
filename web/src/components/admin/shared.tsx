@@ -47,24 +47,26 @@ export const nowLocalInput = () => toLocalInput(new Date(Date.now()).toISOString
 /** Calls a Supabase RPC and keeps data / loading / error together. */
 export function useRpc<T>(fn: string, args?: Record<string, unknown>, enabled = true) {
   const auth = useAuth();
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const key = JSON.stringify(args ?? {});
+  const scope = JSON.stringify([auth.me?.id ?? null, auth.team, fn, key, enabled]);
+  const [result, setResult] = useState<{ scope: string; data: T | null; error: string | null; loading: boolean } | null>(null);
   const seq = useRef(0);
-  const who = auth.me?.id ?? null;   // another account logged in = load again
   const load = useCallback(async () => {
-    if (!auth.client || !enabled) return;
-    const mine = ++seq.current;      // only the newest answer counts: an older, slower one must not overwrite it
-    setLoading(true);
-    const { data: d, error: e } = await auth.client.rpc(fn, JSON.parse(key));
-    if (mine !== seq.current) return;
-    setLoading(false);
-    if (e) { setError(e.message); return; }
-    setError(null); setData(d as T);
-  }, [auth.client, fn, key, enabled, who]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [load]);
-  return { data, error, loading, reload: load };
+    const mine = ++seq.current;
+    if (!auth.client || !auth.me || !enabled) { setResult(null); return; }
+    setResult(prev => ({ scope, data: prev?.scope === scope ? prev.data : null, error: null, loading: true }));
+    try {
+      const { data, error } = await auth.client.rpc(fn, JSON.parse(key));
+      if (mine !== seq.current) return;
+      setResult({ scope, data: error ? null : data as T, error: error?.message ?? null, loading: false });
+    } catch {
+      if (mine === seq.current) setResult({ scope, data: null, error: "Couldn’t load data. Check your connection and retry.", loading: false });
+    }
+  }, [auth.client, auth.me?.id, fn, key, enabled, scope]);
+  useEffect(() => { load(); return () => { ++seq.current; }; }, [load]);
+  const current = result?.scope === scope && enabled && !!auth.me ? result : null;
+  return { data: current?.data ?? null, error: current?.error ?? null,
+    loading: !!auth.client && !!auth.me && enabled && (!current || current.loading), reload: load };
 }
 
 /** Run an RPC with a toast for errors. Returns data or undefined. */
@@ -72,10 +74,15 @@ export function useCall() {
   const auth = useAuth(); const { toast } = useApp();
   return useCallback(async <T,>(fn: string, args: Record<string, unknown>, okMsg?: string): Promise<T | undefined> => {
     if (!auth.client) return;
-    const { data, error } = await auth.client.rpc(fn, args);
-    if (error) { toast("⚠️ " + error.message); return undefined; }
-    if (okMsg) toast(okMsg);
-    return (data ?? true) as T;
+    try {
+      const { data, error } = await auth.client.rpc(fn, args);
+      if (error) { toast("⚠️ " + error.message); return undefined; }
+      if (okMsg) toast(okMsg);
+      return (data ?? true) as T;
+    } catch {
+      toast("Couldn’t confirm the action. Refresh its status before retrying.");
+      return undefined;
+    }
   }, [auth.client, toast]);
 }
 

@@ -177,13 +177,16 @@ function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () =>
     if (sending.current) return;                    // double click: only one request
     if (problem) return setErr(problem);
     sending.current = true; setBusy(true); setErr(null);
-    const req = await call<string>("admin_start_refund", { p_payment: pay!.id, p_amount: paise, p_reason: reason.trim() }, `Refund ${rs(paise)} sent to Razorpay ✓`);
-    sending.current = false; setBusy(false);
-    if (req) onDone(typeof req === "string" ? req : undefined);
+    try {
+      const req = await call<string>("admin_start_refund", { p_payment: pay!.id, p_amount: paise, p_reason: reason.trim() }, `Refund ${rs(paise)} submitted ✓`);
+      if (req) onDone(typeof req === "string" ? req : undefined);
+      else setErr("Refund status is unconfirmed. Refresh Payments before retrying to avoid a duplicate refund.");
+    } catch { setErr("Refund status is unconfirmed. Refresh Payments before retrying."); }
+    finally { sending.current = false; setBusy(false); }
   }
 
   return (
-    <Modal open onClose={onClose} title={`Refund ${pay.customer_name ?? "member"}`}>
+    <Modal open onClose={() => { if (!sending.current) onClose(); }} title={`Refund ${pay.customer_name ?? "member"}`}>
       <div style={{ display: "grid", gap: 12 }}>
         <dl className="rq-facts" style={{ margin: 0 }}>
           <div><dt>Original amount</dt><dd><b>{rs(pay.amount)}</b></dd></div>
@@ -192,16 +195,16 @@ function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () =>
           <div><dt>Payment ID</dt><dd className="mono" style={{ fontSize: 12 }}>{pay.rzp_payment_id}</dd></div>
         </dl>
         <div className="adm-seg" style={{ marginBottom: 0 }}>
-          <button type="button" className={mode === "full" ? "on" : ""} onClick={() => setMode("full")}>Full refund {rs(bal)}</button>
-          <button type="button" className={mode === "partial" ? "on" : ""} onClick={() => setMode("partial")}>Partial refund</button>
+          <button type="button" disabled={busy} className={mode === "full" ? "on" : ""} onClick={() => setMode("full")}>Full refund {rs(bal)}</button>
+          <button type="button" disabled={busy} className={mode === "partial" ? "on" : ""} onClick={() => setMode("partial")}>Partial refund</button>
         </div>
         {mode === "partial" && <div className="field"><label htmlFor="rf-amt">Amount in ₹ (up to {rs(bal)})</label>
-          <input id="rf-amt" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="e.g. 50" autoFocus /></div>}
+          <input id="rf-amt" disabled={busy} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="e.g. 50" autoFocus /></div>}
         <div className="field"><label htmlFor="rf-why">Reason *</label>
-          <textarea id="rf-why" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this money going back?" /></div>
+          <textarea id="rf-why" disabled={busy} rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this money going back?" /></div>
         <p className="muted" style={{ fontSize: 13, margin: 0 }}>This goes to Razorpay right away and can&apos;t be undone. Razorpay sends {Number.isFinite(paise) && paise > 0 && paise <= bal ? rs(paise) : "the money"} back to the customer.</p>
         {err && <p className="form-msg err" role="alert">{err}</p>}
-        <div className="adm-row-end"><button type="button" className="btn btn-white btn-sm" onClick={onClose}>Back</button>
+        <div className="adm-row-end"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={onClose}>Back</button>
           <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send refund now"}</button></div>
       </div>
     </Modal>

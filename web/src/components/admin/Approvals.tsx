@@ -28,6 +28,8 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("all"); const [kind, setKind] = useState<string>("");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const actionLock = useRef(false);
+  const [pending, setPending] = useState(false);
   const focused = useRef<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const hostNames = useMemo(() => new Map((hs.data ?? []).map((h) => [h.id, h.name])), [hs.data]);
@@ -51,19 +53,29 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
   const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
 
-  async function decide(x: Req, approve: boolean) {
+  async function runAction(action: () => Promise<void>) {
+    if (actionLock.current) return;
+    actionLock.current = true; setPending(true); setErr(null);
+    try { await action(); }
+    catch { setErr("Couldn’t confirm this action. Refresh the status before retrying."); }
+    finally { actionLock.current = false; setPending(false); }
+  }
+  const decide = (x: Req, approve: boolean) => runAction(() => decideAction(x, approve));
+  const withdraw = (x: Req) => runAction(() => withdrawAction(x));
+  const resubmit = () => runAction(resubmitAction);
+  async function decideAction(x: Req, approve: boolean) {
     const remark = await ask(approve ? `Approve ${x.req_no}?` : `Reject ${x.req_no}?`, approve ? "Remark" : "Reason for rejecting (the maker sees this)", { required: !approve, ok: approve ? "Approve ✓" : "Reject" });
     if (remark === null) return;
     if (await call("admin_decide_request", { p_id: x.id, p_approve: approve, p_remark: remark }, approve ? (x.entity === "refund" ? `${x.req_no} approved ✓ Sent to Razorpay` : `${x.req_no} approved ✓ Live now`) : `${x.req_no} rejected`)) { setOpenId(null); done(); }
   }
-  async function withdraw(x: Req) { if (await call("admin_withdraw_request", { p_id: x.id }, `${x.req_no} withdrawn`)) { setOpenId(null); done(); } }
+  async function withdrawAction(x: Req) { if (await call("admin_withdraw_request", { p_id: x.id }, `${x.req_no} withdrawn`)) { setOpenId(null); done(); } }
   function openResubmit(x: Req) {
     setErr(null); setOpenId(null);
     if (x.entity === "event" && ["create", "update"].includes(x.action)) setEdit({ req: x, ev: eventToForm({ ...(x.old_value ?? {}), ...x.new_value }) });
     else if (x.entity === "host" && ["create", "update"].includes(x.action)) setEdit({ req: x, host: hostToForm({ ...(x.old_value ?? {}), ...x.new_value }) });
     else setEdit({ req: x, reason: String(x.new_value.reason ?? "") });
   }
-  async function resubmit() {
+  async function resubmitAction() {
     if (!edit) return; const x = edit.req; let payload: Record<string, unknown> | null = null;
     if (edit.ev) { const p = validateEvent(edit.ev); if (p) return setErr(p); const full = formToPayload(edit.ev) as Record<string, unknown>;
       const base = formToPayload(eventToForm({ ...(x.old_value ?? {}), ...x.new_value })) as Record<string, unknown>;
@@ -82,7 +94,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       <div className="adm-seg appr-kinds" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
       <div className="adm-seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}
         <button onClick={done} aria-label="Refresh">↻</button></div>
-      {kind === "brand" ? (!leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !leads.data.length ? <Empty>No brand or venue enquiries yet.</Empty> : (
+      {kind === "brand" ? (leads.error ? <div role="alert">{leads.error} <button className="pill" onClick={leads.reload}>Retry</button></div> : !leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !leads.data.length ? <Empty>No brand or venue enquiries yet.</Empty> : (
         <ul className="appr-list">{leads.data.slice(0, 20).map((x) => (
           <li key={x.id}>
             <button type="button" className="appr-main" onClick={() => goBrands?.()}><b>{x.company || x.name}</b>
@@ -90,8 +102,8 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
             <span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{LEAD_ST[x.status] ?? x.status}</span>
             <button className="adm-cta" onClick={() => goBrands?.()}>Open →</button>
           </li>))}</ul>)) : <>
-      {r.error && <p className="form-msg err">{r.error}</p>}
-      {!r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
+      {r.error && <div className="form-msg err" role="alert">{r.error} <button type="button" className="pill" onClick={r.reload}>Retry</button></div>}
+      {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
         <ul className="appr-list">{pg.items.map((x) => (
           <li key={x.id} className={focus === x.req_no ? "focus" : ""}>
             <button type="button" className="appr-main" onClick={() => setOpenId(x.id)}>
@@ -100,7 +112,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
             </button>
             <Chip s={x.status} />
             {x.status === "pending" ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
-              : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" onClick={() => openResubmit(x)}>Fix →</button>
+              : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" disabled={pending} onClick={() => openResubmit(x)}>Fix →</button>
               : <button className="adm-link small" onClick={() => setOpenId(x.id)}>Details</button>}
           </li>
         ))}</ul>
@@ -108,7 +120,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       <Pager pg={pg} />
       </>}
       {(() => { const x = (r.data ?? []).find((q) => q.id === openId); return (
-        <Modal open={!!x} onClose={() => setOpenId(null)} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
+        <Modal open={!!x} onClose={() => { if (!actionLock.current) setOpenId(null); }} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
           {x && <div className="adm-card req" style={{ boxShadow: "none" }}>
             <div className="adm-card-top"><span className="adm-reqno">{x.req_no}</span>
               <div className="grow"><b>{ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}: {x.target_label}</b>
@@ -135,13 +147,14 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
             {x.decided_at && <p className="adm-decided"><b>{x.status === "approved" ? "Approved" : x.status === "rejected" ? "Rejected" : "Closed"}</b>{x.checker_name ? ` by ${x.checker_name}` : ""} · {fmtDT(x.decided_at)}
               {x.checker_remark && <><br />Remark: “{x.checker_remark}”</>}</p>}
             <div className="acts">
-              {x.status === "pending" && <><button className="ok" onClick={() => decide(x, true)}>✓ Approve</button><button className="no" onClick={() => decide(x, false)}>✕ Reject</button></>}
-              {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Still waiting (old request)</span><button onClick={() => withdraw(x)}>Withdraw</button></>}
-              {x.status === "rejected" && x.mine && <>{x.entity !== "refund" && <button className="ok" onClick={() => openResubmit(x)}>✎ Edit & resubmit</button>}<button onClick={() => withdraw(x)}>Drop it</button></>}
+              {pending && <p role="status">Processing request…</p>}
+              {x.status === "pending" && <><button className="ok" disabled={pending} onClick={() => decide(x, true)}>✓ Approve</button><button className="no" disabled={pending} onClick={() => decide(x, false)}>✕ Reject</button></>}
+              {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Still waiting (old request)</span><button disabled={pending} onClick={() => withdraw(x)}>Withdraw</button></>}
+              {x.status === "rejected" && x.mine && <>{x.entity !== "refund" && <button className="ok" disabled={pending} onClick={() => openResubmit(x)}>✎ Edit & resubmit</button>}<button disabled={pending} onClick={() => withdraw(x)}>Drop it</button></>}
             </div>
 </div>}
         </Modal>); })()}
-      <Modal open={!!edit} onClose={() => setEdit(null)} wide title={edit ? `Edit & resubmit ${edit.req.req_no}` : ""}>
+      <Modal open={!!edit} onClose={() => { if (!actionLock.current) setEdit(null); }} wide title={edit ? `Edit & resubmit ${edit.req.req_no}` : ""}>
         {edit && <>
           {edit.req.checker_remark && <p className="adm-quote">Rejected because: “{edit.req.checker_remark}”</p>}
           {edit.ev && <EventForm value={edit.ev} onChange={(f) => setEdit({ ...edit, ev: f })} hosts={hs.data ?? []} lockCity={edit.req.action === "update"} />}
@@ -149,7 +162,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
           {edit.reason !== undefined && edit.req.action === "cancel" && <div className="field"><label>Reason</label><textarea rows={3} value={edit.reason} onChange={(e) => setEdit({ ...edit, reason: e.target.value })} /></div>}
           {edit.reason !== undefined && edit.req.action !== "cancel" && <p className="muted">Nothing to edit for this request. Resubmit it with a note.</p>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
-          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={resubmit}>Save, live now</button></div>
+          <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button><button className="btn btn-ink btn-sm" disabled={pending} onClick={resubmit}>Save, live now</button></div>
         </>}
       </Modal>
       {ui}
