@@ -847,7 +847,7 @@ export function Overheard() {
       {!reviews.length ? (
         <div className="oh-empty"><b>Real reviews land here every week.</b><p>Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</p></div>
       ) : (
-        <Gallery label="Reviews" auto={5200}>
+        <Gallery label="Reviews" auto={7200}>
           {reviews.map((r, k) => {
             const e = byId(r.plan_ref);
             const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";

@@ -340,7 +340,6 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     if (quick.kind === "time") {
       const s = new Date(p.starts_at as string).getTime(), en = new Date(p.ends_at as string).getTime();
       if (s === new Date(quick.e.starts_at).getTime() && en === new Date(quick.e.ends_at).getTime()) return setQErr("Pick a new date or time first.");
-      // the close time keeps the same gap before the start as before; if that moment has already passed, open until the start
       diff = { starts_at: p.starts_at, ends_at: p.ends_at, booking_closes_at: p.booking_closes_at };
     } else {
       const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
