@@ -202,7 +202,7 @@ function ProfileNudge() {
   const [hidden, setHidden] = useState(true);
   useEffect(() => { setHidden(store.get("mt-nudge-off", 0) > Date.now()); }, []);
   const left = setupLeft(me);
-  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe)\/?$/.test(path)) return null;
+  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe|ticket)\/?$/.test(path)) return null;
   const close = () => { store.set("mt-nudge-off", Date.now() + 3 * 864e5); setHidden(true); }; // back in 3 days
   return (
     <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>
@@ -353,7 +353,7 @@ export function Header() {
       </header>
       <ProfileNudge />
       <NotificationOptIn />
-      {!/^\/login\/?$/.test(path ?? "") && <TabBar active={active} />}
+      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} />}
       <InviteClaimer />
     </>
   );

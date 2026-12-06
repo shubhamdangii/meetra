@@ -79,3 +79,11 @@
 @media(prefers-reduced-motion:reduce){
  .deck-fan *,.skeleton,.tabbar,.swap-hero *{transition-duration:0s!important;animation:none!important}
 }
+
+/* Keep the entire profile reminder readable on narrow screens. */
+@media(max-width:760px){
+ .nudge>.wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding-block:10px;position:relative;padding-right:38px}
+ .nudge .wrap>span{min-width:0;max-width:none;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}
+ .nudge .wrap>.btn{min-height:44px;margin:0;white-space:nowrap}
+ .nudge .nudge-x{position:absolute;right:0;top:50%;transform:translateY(-50%);width:36px;min-height:44px}
+}

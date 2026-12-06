@@ -65,11 +65,16 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [libOpen, setLibOpen] = useState(false); const [newTick, setNewTick] = useState(0);
   const pickOrCreate = () => { setLibOpen(true); setNewTick((n) => n + 1); };
 
+  const [loadError, setLoadError] = useState(false);
+  const saveLock = useRef(false);
   const load = useCallback(async () => {
     if (!auth.client) return;
+    try {
     const { data, error } = await auth.client.rpc("host_my_events");
-    if (error) { toast("Couldn't load your events: " + error.message); setEvents([]); return; }
-    setEvents(data as HE[]);
+    setLoadError(!!error);
+    if (error) { toast("Couldn't load your events: " + error.message); return; }
+    setEvents((data ?? []) as HE[]);
+    } catch { setLoadError(true); }
   }, [auth.client, toast]);
   useEffect(() => { load(); }, [load]);
   const extras = useEventExtras(events ? events.map((x) => x.id) : null);
@@ -84,39 +89,48 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   }, [host.city_slug]);
 
   const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T | undefined> => {
+    try {
     const { data, error } = await auth.client!.rpc(fn, args);
     if (error) { toast("⚠️ " + error.message); return undefined; }
     return (data ?? true) as T;
+    } catch { toast("Couldn’t reach the server. Please retry."); return undefined; }
   };
 
   async function save(send: boolean, ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!form) return;
+    if (!form || saveLock.current) return;
     const was = form.id ? (events ?? []).find((x) => x.id === form.id) : undefined;
     const p = validateEvent(form.f, { original: was ? formOf(was) : undefined }); if (p) return setErr(p);
+    saveLock.current = true;
     setErr(""); setBusy(true);
+    try {
     const btn = ev.currentTarget;
     // a new event repeated on several days (alarm-style): one draft per date
     const dates = form.id ? [form.f] : expandRepeat(form.f, rep);
     if (dates.length > 1) {
       for (const g of dates) { const q = validateEvent(g); if (q) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${q}`); } }
-      let ok = 0;
+      let ok = 0, created = 0;
       for (const g of dates) {
         const did = await call<number>("host_save_event_draft", { p_id: null, p_payload: formToPayload(g) });
         if (!did) break;
+        created++;
         if (send && !(await call<string>("host_submit_event", { p_id: did, p_note: null }))) break;
         ok++;
       }
       setBusy(false);
+      if (created && ok < dates.length) { toast(`${ok} dates completed. Check My events for saved drafts before retrying.`); setForm(null); setRep({ days: [], weeks: 4 }); await load(); return; }
       if (ok) { burstFrom(btn, ["🎉", "✨", "🙌"], 14); toast(`${ok} of ${dates.length} dates ${send ? "sent to the team" : "saved as drafts"} ✓`); setForm(null); setRep({ days: [], weeks: 4 }); load(); }
       return;
     }
     const id = await call<number>("host_save_event_draft", { p_id: form.id, p_payload: formToPayload(form.f) });
+    if (id) setForm({ id, f: form.f });
     if (id && send) {
       const no = await call<string>("host_submit_event", { p_id: id, p_note: null });
+      if (!no) { await load(); return; }
       if (no) { burstFrom(btn, ["🎉", "✨", "🙌"], 14); toast(`Sent to the team ✓ (${no}) You'll see their answer here`); }
     } else if (id) toast("Draft saved ✓ (not public yet)");
     setBusy(false);
     if (id) { setForm(null); load(); }
+    } catch { setErr("Couldn’t save. Please retry."); } finally { saveLock.current = false; setBusy(false); }
   }
   async function send(e: HE) {
     const p = validateEvent(formOf(e)); if (p) { setErr(p); setForm({ id: e.id, f: formOf(e) }); return; }
@@ -179,7 +193,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         <li><b>1</b>Propose an event</li><li><b>2</b>The team checks it</li><li><b>3</b>It goes live everywhere</li>
       </ol>
 
-      {!events ? <div className="skeleton" style={{ minHeight: 160 }} /> : !events.length ? (
+      {loadError ? <div role="alert">Couldn’t load your events. <button className="pill" onClick={load}>Retry</button></div> : !events ? <div className="skeleton" style={{ minHeight: 160 }} /> : !events.length ? (
         <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team usually replies within a day.</p></div>
       ) : groups.filter(([, l]) => l.length).map(([title, list]) => (
         <div key={title} className="hd-group">

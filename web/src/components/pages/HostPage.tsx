@@ -121,6 +121,7 @@ function HostApply({ rev }: { rev: number }) {
     if (!auth.session) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch {} auth.requireLogin("/host/"); return; }
     if (!auth.client || !auth.me) return fail("", "Still loading your account. Try again in a second.");
     setBusy(true); setErr(""); setBad("");
+    try {
     // Mobile, email and Instagram live in the profile row made at sign-up (the admin approval reads them there).
     // Only changed, non-empty values are sent, so leaving an optional field empty never wipes the profile.
     const pri: Record<string, string> = {};
@@ -137,6 +138,7 @@ function HostApply({ rev }: { rev: number }) {
     if (error) return fail("", /one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a (meetra|minglos) host/i.test(error.message) ? "You're already a host. Reload to open your Host Dashboard." : error.message);
     await load();
     window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch { fail("", "Couldn’t submit your application. Please retry."); } finally { setBusy(false); }
   }
 
   async function withdraw() {
