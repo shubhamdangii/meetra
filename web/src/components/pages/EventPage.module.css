@@ -35,3 +35,8 @@
   .layout :global(.ev-sec) { padding: 20px 0; }
   .layout :global(.timeline) b { font-size: 15px; }
 }
+
+.layout:global(.ev-layout) { grid-template-areas: "content booking"; }
+.layout > div:first-child { grid-area: content; }
+.layout > aside { grid-area: booking; }
+@media (max-width:980px) { .layout:global(.ev-layout) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "booking" "content"; } }
