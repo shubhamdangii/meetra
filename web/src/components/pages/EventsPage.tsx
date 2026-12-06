@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { atLeast, isReal } from "@/lib/publicData";
 import { PlansMap } from "../Home";
@@ -42,7 +42,14 @@ export default function EventsPage() {
   const whenOk = (e: MeetEvent) => ({ all: true, today: e.day === 0, tomorrow: e.day === 1, weekend: (e.day === satOff || e.day === sunOff) && e.day <= 6,
     week: e.day <= 6, next: e.day > 6 && e.day <= 13, later: e.day > 13 } as Record<string, boolean>)[when];
   const priceFits = (e: MeetEvent) => priceOk(e, price);
-  const base = useMemo(() => upcoming.filter(inCity), [upcoming, inCity]);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const update = () => setNow(Date.now()); update();
+    const timer = setInterval(update, 60000);
+    document.addEventListener("visibilitychange", update);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+  }, []);
+  const base = useMemo(() => upcoming.filter(inCity).filter(e => +endsAt(e) > now), [upcoming, inCity, now]);
   const needle = q.trim().toLowerCase().replace(/\s+/g, " ");
   const matching = base.filter(e => sortOk(e, { ...sort, cat: "all" }) && priceFits(e) &&
     (!needle || `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().replace(/\s+/g, " ").includes(needle)));
