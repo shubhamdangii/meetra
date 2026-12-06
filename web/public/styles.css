@@ -583,7 +583,7 @@ td.num{text-align:right;font-weight:700}
 
 /* swipeable galleries */
 .gallery{position:relative;margin:0 -20px}
-.gallery-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:6px 20px 14px;scrollbar-width:none;cursor:grab;
+.gallery-track{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;scroll-snap-type:x mandatory;scroll-padding:0 20px;padding:6px 20px 14px;scrollbar-width:none;cursor:grab;
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 48px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 48px),transparent 100%)}
 .gallery-track.at-start{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent 100%);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent 100%)}
 .gallery-track.at-end{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24px);mask-image:linear-gradient(90deg,transparent 0,#000 24px)}
@@ -3557,11 +3557,31 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .city-admin-info h3+.city-new{margin-left:0}
 .city-admin-buttons{flex-wrap:wrap}
 
-/* ---- short host application (/host/) ---- */
-.host-apply{max-width:560px;margin:0 auto;padding:clamp(24px,5vw,56px) 0 64px}
+/* ---- IRL creator application (/host/) ---- */
+.host-apply{max-width:1120px;margin:0 auto;padding:clamp(24px,5vw,56px) 0 64px}
+.host-apply-layout{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1fr);align-items:start;gap:clamp(18px,4vw,48px)}
+.host-intro{position:sticky;top:92px;display:grid;gap:14px;padding:clamp(22px,4vw,38px);border:1px solid var(--bd);border-radius:28px;background:linear-gradient(150deg,#fff 0%,#F5F8EE 100%);box-shadow:0 18px 44px rgba(48,68,4,.07)}
+.host-intro h1{max-width:12ch;font-size:clamp(36px,5vw,60px);line-height:.99;letter-spacing:-.055em;text-wrap:balance}
+.host-intro h1 .serif{color:var(--terra)}
+.host-intro>p{max-width:44ch;color:var(--muted);font-size:15px;line-height:1.65}
+.host-apply-steps{display:grid;gap:0;list-style:none;margin:8px 0;padding:0}
+.host-apply-steps li{position:relative;display:flex;align-items:flex-start;gap:12px;padding:0 0 18px;min-width:0}
+.host-apply-steps li:not(:last-child)::after{position:absolute;content:"";left:17px;top:38px;bottom:2px;width:1px;background:var(--bd)}
+.host-apply-steps li>span{z-index:1;display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--bd);border-radius:12px;background:var(--sun);font-size:12px;font-weight:800}
+.host-apply-steps li div{display:grid;gap:2px;padding-top:1px}
+.host-apply-steps b{font-size:14px}
+.host-apply-steps small{font-size:12.5px;color:var(--muted);line-height:1.4}
+.host-apply-faq{padding:12px 0;border-top:1px solid var(--bd)}
+.host-apply-faq summary{font-size:13px;font-weight:750;cursor:pointer;list-style:none}
+.host-apply-faq summary::-webkit-details-marker{display:none}
+.host-apply-faq summary::after{content:"+";float:right;color:var(--olive);font-size:18px;line-height:1}
+.host-apply-faq[open] summary::after{content:"−"}
+.host-apply-faq p{padding:8px 18px 0 0;color:var(--muted);font-size:12.5px;line-height:1.55}
 .host-form,.host-done{display:flex;flex-direction:column;gap:4px;padding:clamp(22px,4vw,34px);border-radius:28px;background:var(--paper);border:1.5px solid var(--bd);box-shadow:0 18px 44px rgba(48,68,4,.08)}
 .host-form h1,.host-done h1{font-size:clamp(28px,4.4vw,40px);line-height:1.06;letter-spacing:-.04em;margin:8px 0 6px;text-wrap:balance}
-.host-form>.muted{margin-bottom:16px}
+.host-form-heading{display:grid;gap:6px;margin-bottom:10px}
+.host-form-heading h2{font-size:clamp(21px,2.8vw,28px);line-height:1.15;letter-spacing:-.035em}
+.host-form-heading .muted{font-size:13px}
 .host-form .field{margin-bottom:14px}
 .host-form .field label{font-size:14px;font-weight:700}
 .host-form .field label small{font-weight:500}
@@ -3586,6 +3606,9 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .host-done .linkish{min-height:44px;padding:10px 0}
 .host-step-note{margin-top:6px;padding:10px 14px;border-radius:14px;background:var(--sage);font-size:15px!important}
 .host-form [aria-invalid="true"],.host-phone:has([aria-invalid="true"]){border-color:var(--terra)!important}
+@media(max-width:800px){.host-apply-layout{grid-template-columns:minmax(0,1fr);gap:14px}.host-intro{position:static;gap:12px;padding:22px;border-radius:22px}.host-intro h1{font-size:clamp(34px,9vw,48px)}.host-intro>p{font-size:14px}.host-apply-steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0}.host-apply-steps li{display:grid;align-content:start;gap:8px;padding:0}.host-apply-steps li:not(:last-child)::after{display:none}.host-apply-steps li div{gap:3px}.host-apply-steps b{font-size:12px;line-height:1.3}.host-apply-steps small{font-size:11px}.host-form{padding:22px;border-radius:22px}}
+@media(max-width:420px){.host-apply-steps{gap:5px}.host-apply-steps li>span{width:32px;height:32px;border-radius:10px}.host-apply-steps b{font-size:11px}.host-apply-steps small{font-size:10.5px}}
+@media(prefers-reduced-motion:reduce){.host-apply-steps li:not(:last-child)::after{transition:none}}
 
 /* admin host applications: city filter (default all cities) */
 .apps-city{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}

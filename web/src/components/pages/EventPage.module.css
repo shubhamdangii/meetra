@@ -22,8 +22,14 @@
 .layout :global(.timeline) li:last-child { padding-bottom: 0; }
 .layout :global(.timeline) li::after { background: var(--bd); }
 .layout :global(.timeline) b { font-size: 16px; font-weight: 600; line-height: 1.5; }
+.layout:global(.ev-layout) { grid-template-areas: "content booking"; }
+.layout > div:first-child { grid-area: content; }
+.layout > aside { grid-area: booking; }
 @media (min-width: 1024px) {
   .layout :global(.ev-hero) :global(.poster) { aspect-ratio: 1.75; }
+}
+@media (max-width: 980px) {
+  .layout:global(.ev-layout) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "booking" "content"; }
 }
 @media (max-width: 720px) {
   .toolbar { padding: 5px 0 10px; }

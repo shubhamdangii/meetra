@@ -179,10 +179,21 @@ function HostApply({ rev }: { rev: number }) {
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
             </motion.div>
           ) : (
-            <motion.form key="form" className="host-form" onSubmit={submit} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-              <span className="eyebrow">Host with Minglos</span>
-              <h1>Become a <span className="serif">Minglos Host</span></h1>
-              <p className="muted">{app?.status === "rejected" ? "Not this time last round, but you're welcome to apply again. " : ""}Takes a minute. Our team will call you to verify.</p>
+            <motion.div key="form" className="host-apply-layout" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+            <aside className="host-intro" aria-labelledby="host-apply-title">
+              <span className="eyebrow">Create with Minglos</span>
+              <h1 id="host-apply-title">Become an <span className="serif">IRL creator.</span></h1>
+              <p>{app?.status === "rejected" ? "You’re welcome to apply again. " : "Bring an idea that gets people together. We’ll help you take it from an idea to a real Minglos plan."}</p>
+              <ol className="host-apply-steps">
+                <li><span>01</span><div><b>Share your idea</b><small>Tell us what you’d love to host.</small></div></li>
+                <li><span>02</span><div><b>Meet our team</b><small>A quick conversation and verification.</small></div></li>
+                <li><span>03</span><div><b>Host your first plan</b><small>Once approved, create an experience in your city.</small></div></li>
+              </ol>
+              <details className="host-apply-faq"><summary>Do I need an event idea already?</summary><p>No. Share what you enjoy doing, and the team can talk through the next step with you.</p></details>
+              <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
+            </aside>
+            <motion.form className="host-form" aria-labelledby="host-apply-title" onSubmit={submit} noValidate>
+              <div className="host-form-heading"><span className="eyebrow">Your application</span><h2>A few details, then we’ll talk.</h2><p className="muted">About two minutes. Fields marked * are required.</p></div>
               <div className="field"><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-err" : undefined} /></div>
               <div className="field"><label htmlFor="h-city">City <span aria-hidden="true">*</span></label>
                 <select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-err" : undefined} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}</select></div>
@@ -195,9 +206,10 @@ function HostApply({ rev }: { rev: number }) {
               <div className="field"><label htmlFor="h-why">Why do you want to become a Minglos Host? <small className="muted">(optional)</small></label>
                 <textarea id="h-why" rows={3} maxLength={500} value={f.reason} onChange={set("reason")} /></div>
               {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
-              <button className="btn btn-sun btn-block" type="submit" disabled={busy}>{busy ? "Sending…" : "Apply to Become a Host →"}</button>
+              <button className="btn btn-sun btn-block" type="submit" disabled={busy}>{busy ? "Sending…" : "Apply to become an IRL creator →"}</button>
               {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link>.</> : "You'll log in with Google first. Already applied? Your status shows here once you log in."}</p>}
             </motion.form>
+            </motion.div>
           )}
       </AnimatePresence>
     </section>

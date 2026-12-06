@@ -90,6 +90,11 @@ export function Gallery({ children, label, auto = 0, className = "" }: { childre
   const [progress, setProgress] = useState(0);
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
   const hover = useRef(false);
+  const touchPauseUntil = useRef(0);
+
+  const pauseAfterTouch = () => {
+    touchPauseUntil.current = Date.now() + 6500;
+  };
 
   const update = useCallback(() => {
     const el = ref.current; if (!el) return;
@@ -102,20 +107,20 @@ export function Gallery({ children, label, auto = 0, className = "" }: { childre
   const step = (dir: 1 | -1) => {
     const el = ref.current; if (!el) return;
     const card = el.firstElementChild as HTMLElement | null;
-    el.scrollBy({ left: dir * ((card?.offsetWidth ?? 280) + 16) * (window.innerWidth > 720 ? 2 : 1), behavior: reducedMotion() ? "auto" : "smooth" });
+    el.scrollBy({ left: dir * ((card?.offsetWidth ?? 280) + 16), behavior: reducedMotion() ? "auto" : "smooth" });
   };
-  // gentle auto-advance (pauses on hover/touch, loops back at the end)
+  // Slow auto-advance. Touch, pointer hover and keyboard focus pause the track.
   useEffect(() => {
     if (!auto || reducedMotion()) return;
     const t = setInterval(() => {
-      const el = ref.current; if (!el || hover.current || document.hidden) return;
+      const el = ref.current; if (!el || hover.current || Date.now() < touchPauseUntil.current || document.hidden) return;
       if (el.scrollLeft >= el.scrollWidth - el.clientWidth - 8) el.scrollTo({ left: 0, behavior: "smooth" }); else step(1);
     }, auto);
     return () => clearInterval(t);
   }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`gallery ${className}`} onPointerEnter={() => { hover.current = true; }} onPointerLeave={() => { hover.current = false; }}>
+    <div className={`gallery ${className}`} onPointerEnter={() => { hover.current = true; }} onPointerLeave={() => { hover.current = false; }} onTouchStart={pauseAfterTouch} onTouchEnd={pauseAfterTouch} onFocusCapture={() => { hover.current = true; }} onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hover.current = false; }}>
       <div ref={ref} className={`gallery-track ${edge.start ? "at-start" : ""} ${edge.end ? "at-end" : ""}`} role="region" aria-label={label} tabIndex={0}
         onScroll={update}
         onPointerDown={(e) => { if (e.pointerType !== "mouse") return; drag.current = { x: e.clientX, left: ref.current!.scrollLeft, moved: false }; }}
