@@ -1,0 +1,4 @@
+// Isolated PostgreSQL-WASM tests. No credentials, network extensions or provider calls.
+// Install @electric-sql/pglite separately and set PGLITE_MODULE to its module path.
+const fs=require('fs'),path=require('path');
+(async()=>{const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');const root=path.resolve(__dirname,'../../..');const db=new PGlite();try{const read=p=>fs.readFileSync(path.join(root,p),'utf8');await db.exec(read('supabase/tests/payment_fixture.sql'));await db.exec('BEGIN;'+read('supabase/migrations/20261206172218_payment_checkout_integrity.sql'));await db.exec(read('supabase/migrations/20261206173938_payment_refund_dispatch.sql'));await db.exec('SET LOCAL ROLE service_role');const results=await db.exec(read('supabase/tests/payment_checkout_integrity.sql'));console.log(results.at(-1).rows[0].result);await db.exec('ROLLBACK');}finally{await db.close()}})().catch(e=>{console.error(e.message);process.exitCode=1});

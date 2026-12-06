@@ -101,9 +101,6 @@ Deno.serve(async (req) => {
   }
   let ok = 0, failed = 0;
   for (const r of rows) { const s = await sendOne(r); if (s === "ok") ok++; else if (s === "failed") failed++; }
-  // automatic refunds: the seat shows the result (only if it is still the declined/cancelled one, not re-paid since)
-  if (requestId && (ok || failed)) {
-    await admin.from("plan_requests").update({ refund_status: failed ? "failed" : "refunded" }).eq("id", requestId).eq("refund_status", "pending");
-  }
+  // refunds_sync updates member-visible status only after the provider reports processed/failed.
   return new Response(JSON.stringify({ ok, failed }), { headers: { "content-type": "application/json" } });
 });

@@ -29,14 +29,19 @@ async function onPayment(event: string, p: any) {
   if (!pay) return;   // not one of our orders
   const extra = { method: cut(p.method, 40), rzp_email: cut(p.email, 200), rzp_contact: cut(p.contact, 40) };
   if (event === "payment.captured") {
-    // money is in: record it even if the browser never came back to verify (the seat itself is still made by "verify")
-    const upd: Record<string, unknown> = { ...extra, error_reason: null };
-    if (pay.status === "created" || pay.status === "failed") Object.assign(upd, { status: "paid", rzp_payment_id: p.id, paid_at: new Date((Number(p.created_at) || Date.now() / 1000) * 1000).toISOString() });
-    must(await admin.from("payments").update(upd).eq("id", pay.id));
+    const captured = must(await admin.rpc("payment_finalize_capture", {
+      p_order:String(p.order_id),p_payment:String(p.id),p_amount:Number(p.amount),p_currency:String(p.currency),
+      p_meta:{method:p.method,email:p.email,contact:p.contact},
+    }));
+    if (captured.data?.refund_id) {
+      const secret = Deno.env.get("PUSH_HOOK_SECRET");
+      if (!secret) throw new Error("Refund dispatch pending");
+      must(await admin.functions.invoke("pay-refund", {body:{refund_id:captured.data.refund_id},headers:{"x-push-secret":secret}}));
+    }
   } else if (event === "payment.failed") {
     // a failed try; the member may still pay the same order again, so only a not-yet-paid order is marked failed
     if (pay.status === "created" || pay.status === "failed") {
-      must(await admin.from("payments").update({ ...extra, status: "failed", error_reason: cut([p.error_description, p.error_reason].filter(Boolean).join(" · "), 300) }).eq("id", pay.id));
+      must(await admin.from("payments").update({ ...extra, status: "failed", error_reason: cut([p.error_description, p.error_reason].filter(Boolean).join(" · "), 300) }).eq("id", pay.id).in("status", ["created","failed"]));
     }
   }
 }

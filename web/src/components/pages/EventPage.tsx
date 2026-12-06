@@ -151,13 +151,14 @@ function EventDetails() {
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e) return;
+    if (closed) return toast("Payment closes one hour before the event.");
     const btn = ev.currentTarget; setBusy(true);
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
       setBusy(false);
-      if (!seat) return toast("Payment cancelled. Your seat is held for now, pay soon to keep it.");
-      burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, paid_at: seat.paid_at ?? new Date().toISOString() });
-      toast("Paid ✓ Your seat is confirmed and your door pass is ready");
+      if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
+      burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
+      toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
     } catch (err) { setBusy(false); toast("⚠️ " + (err as Error).message); }
   }
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "Free. Just show up on time.";
@@ -188,7 +189,7 @@ function EventDetails() {
         try {
           const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, price_hint: e.price });
           setBusy(false);
-          if (!seat) return toast("Payment cancelled. No seat requested, nothing charged.");
+          if (!seat) return toast("Checkout closed. Check Your plans before retrying if money was deducted.");
           generation.current++;
           burstFrom(submitBtn, ["🎉", "🥳", "✨", "💖", "💸"]);
           setMyReq({ id: seat.id, status: seat.status as NonNullable<MyReq>["status"], party_size: seat.party_size, paid_at: seat.paid_at ?? new Date().toISOString() });
@@ -363,9 +364,10 @@ function EventDetails() {
                   <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : needsPay ? "Seat held" : statusText(myReq!.status)[1]}</b>
                   <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : needsPay ? "Pay to unlock your door pass." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-                  {needsPay && <div className="pay-box"><b>One step left: pay {priceShort(e)}{myReq!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+                  {needsPay && closed && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
+                  {needsPay && !closed && <div className="pay-box"><b>One step left: pay {priceShort(e)}{myReq!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
-                  {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
+                  {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
                   {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
                     <p className="drop-note">{Date.now() >= addressDropAt(e).getTime() ? "📍 Check the location section for venue details." : `📍 Exact spot drops ${fmtWhen(addressDropAt(e))}`}</p>
                     <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /></div>

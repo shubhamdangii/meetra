@@ -13,7 +13,7 @@ import { Empty, EventCard, EventGridSkeleton, Poster } from "../ui";
 import { PhotoStrip } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
-import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt } from "@/lib/events";
+import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt, bookingState } from "@/lib/events";
 
 export default function SavedPage() {
   const { ready, upcoming, byId, requests, savedIds, toast, confirm } = useApp();
@@ -153,15 +153,17 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
   const [paying, setPaying] = useState(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
-  const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? "Seat held · pay to confirm 💳" : past ? st?.past : st?.label;
+  const paymentOpen = bookingState(e) === "open";
+  const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? (paymentOpen ? "Seat held · pay to confirm 💳" : "Payment deadline passed") : past ? st?.past : st?.label;
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r) return;
+    if (!paymentOpen) return toast("Payment closes one hour before the event.");
     const btn = ev.currentTarget; setPaying(true);
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
       setPaying(false);
-      if (!seat) return toast("Payment cancelled. Your seat is held for now, pay soon to keep it.");
-      burstFrom(btn, ["🎉", "🎫", "✨"]); toast("Paid ✓ Your seat is confirmed and your door pass is ready"); onPaid?.();
+      if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
+      burstFrom(btn, ["🎉", "🎫", "✨"]); toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status."); onPaid?.();
     } catch (err) { setPaying(false); toast("⚠️ " + (err as Error).message); }
   }
   const tone = !r ? "#E7F9EF" : past ? (r.status === "approved" || r.status === "attended" ? "#C9F5E4" : "#F1EEF6") : st?.tone;
@@ -179,11 +181,12 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
           <motion.span className="plan-status" style={{ background: tone }} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 12, delay: 0.2 }}>{label}</motion.span>
         </span>
       </Link>
-      {!past && unpaid && (
+      {!past && unpaid && !paymentOpen && <p className="plan-note">Payment deadline passed. Contact support about your seat.</p>}
+      {!past && unpaid && paymentOpen && (
         <div className="pay-box"><b>A seat is yours! Pay {priceShort(e)}{r!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : "Pay & confirm →"}</button></div>
       )}
-      {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
+      {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && hasDoorPass(e, r) && r?.status === "approved" && (
         <div className="plan-acts">
           <ExactLocation planRef={e.id} />
