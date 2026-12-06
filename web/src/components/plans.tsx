@@ -58,7 +58,7 @@ export function useMyRequests() {
         setOwner(uid);
         setLoadError(!!error);
         setRows(error ? null : (data as MyRequest[]) ?? []);
-      });
+      }, () => { if (sequence.current === seq) { setOwner(uid); setLoadError(true); setRows(null); } });
   }, [auth.client, auth.me]);
   useEffect(load, [load]);
   useLiveRefresh(load, 60000);
@@ -69,6 +69,9 @@ export function useMyRequests() {
 /** An approved seat on a paid plan that hasn't been paid yet (waitlist promotions, older requests). */
 export const needsPayment = (e: { price: number; priceType: string } | undefined, r: { status: string; paid_at?: string | null } | null | undefined) =>
   !!e && !!r && r.status === "approved" && !r.paid_at && e.priceType !== "free" && e.price > 0;
+
+export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
+  !!e && !!r && ["approved", "attended"].includes(r.status) && r.refund_status !== "refunded" && (e.priceType === "free" || e.price === 0 || !!r.paid_at);
 
 /** Friendly words for every status, upcoming and past. */
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {

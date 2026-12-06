@@ -6,20 +6,28 @@ import Link from "next/link";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useIsHost } from "../host/useIsHost";
-import { CalendarButton, InviteBox, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
+import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, EventCard, Poster } from "../ui";
 import { burstFrom, buzz } from "../fx";
-import { useEffect, useState } from "react";
-import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt } from "@/lib/events";
+import { useEffect, useRef, useState } from "react";
+import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt } from "@/lib/events";
 
 export default function SavedPage() {
   const { ready, upcoming, byId, requests, savedIds, toast, confirm } = useApp();
   const auth = useAuth();
   const isHost = useIsHost();
   const { rows, setRows, reload, loadError } = useMyRequests();
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
+  }, []);
+  const cancelLock = useRef(false);
+  const [cancelling, setCancelling] = useState(false);
 
   // Logged in: the database is the truth. Logged out: requests saved on this device.
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
@@ -27,12 +35,14 @@ export default function SavedPage() {
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
-  const nextPass = live.find((x) => (x.r?.status === "approved" && !needsPayment(x.e, x.r)) || x.r?.status === "attended");
+  const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
   const find = <Link className="btn btn-sun btn-sm" href="/events/" style={{ marginTop: 16 }}>Find a plan →</Link>;
 
   async function cancel(r: MyRequest) {
-    if (!auth.client) return;
+    if (!auth.client || cancelLock.current) return;
+    cancelLock.current = true; setCancelling(true);
+    try {
     const e = byId(r.plan_ref);
     const ok = await confirm({ title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e?.title ?? "This plan"}${r.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ". You can request again later if seats are left."}` });
@@ -40,6 +50,8 @@ export default function SavedPage() {
     const { error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id);
     if (error) return toast("Couldn't cancel: " + error.message);
     setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); toast("Cancelled ✓ We've let the host know"); buzz();
+    } catch { toast("Couldn’t cancel. Check your connection and retry."); }
+    finally { cancelLock.current = false; setCancelling(false); }
   }
 
   return (
@@ -63,7 +75,7 @@ export default function SavedPage() {
         {loadError ? <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p> : !ready || (auth.session && !rows && auth.enabled) ? <div className="skeleton" style={{ minHeight: 140 }} /> : live.length ? (
           <div className="plan-list">
             <AnimatePresence>
-              {live.map(({ e, r }, i) => <PlanRow key={e.id} e={e} r={r} i={i} onCancel={cancel} onPaid={reload} />)}
+              {live.map(({ e, r }, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} />)}
             </AnimatePresence>
           </div>
         ) : <Empty title="No plans yet.">Request a seat on any plan and it shows up here with its status.<div>{find}</div></Empty>}
@@ -89,7 +101,7 @@ export default function SavedPage() {
   );
 }
 
-const endTime = (e: MeetEvent) => startsAt(e).getTime() + 3 * 36e5;
+const endTime = (e: MeetEvent) => endsAt(e).getTime();
 
 /** "I'm in ✅": re-confirm you're still coming (opens 3 days before the plan). Hosts see it on their door list. */
 function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
@@ -103,16 +115,18 @@ function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
     <button type="button" className="btn btn-sun btn-sm imin" disabled={busy} onClick={async (ev) => {
       if (!auth.client) return;
       const btn = ev.currentTarget; setBusy(true);
+      try {
       const { data, error } = await auth.client.rpc("reconfirm_seat", { p_request_id: r.id });
       setBusy(false);
       if (error) return toast("⚠️ " + error.message);
       setAt(String(data)); burstFrom(btn, ["✅", "🙌", "✨"], 10); toast("Your host knows you're coming ✓");
+      } catch { toast("Couldn’t reconfirm. Please retry."); } finally { setBusy(false); }
     }}>I&apos;m in ✅</button>
   );
 }
 export const REVIEW_TAGS: [string, string][] = [["welcome", "made me feel welcome"], ["flowing", "kept it flowing"], ["safe", "felt safe"], ["fun", "so much fun"], ["organised", "well organised"]];
 
-function PlanRow({ e, r, i, past = false, onCancel, onPaid }: { e: MeetEvent; r: MyRequest | null; i: number; past?: boolean; onCancel?: (r: MyRequest) => void; onPaid?: () => void }) {
+function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: MeetEvent; r: MyRequest | null; i: number; past?: boolean; onCancel?: (r: MyRequest) => void; onPaid?: () => void; cancelling?: boolean }) {
   const auth = useAuth(); const { toast } = useApp();
   const [paying, setPaying] = useState(false);
   const st = r ? STATUS_UI[r.status] : null;
@@ -148,7 +162,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid }: { e: MeetEvent; r:
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : "Pay & confirm →"}</button></div>
       )}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund on its way ↩" : ""}</p>}
-      {!past && r?.status === "approved" && !unpaid && (
+      {!past && hasDoorPass(e, r) && r?.status === "approved" && (
         <div className="plan-acts">
           <ExactLocation planRef={e.id} />
           <span className="drop">{dropped ? "📍 Check event details for the exact spot" : `📍 Host shares the final details by ${fmtWhen(drop)}`}</span>
@@ -164,7 +178,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid }: { e: MeetEvent; r:
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {r?.status === "attended" && Date.now() >= startsAt(e).getTime() + 30 * 60e3 && (r.checked_in_at && Date.now() >= Date.parse(r.checked_in_at) + 30 * 86400000 ? <p className="plan-note">Review period closed.</p> : <RateBox planRef={e.id} />)}
       {r?.status === "attended" && Date.now() < startsAt(e).getTime() + 30 * 60e3 && <p className="plan-note">⭐ You can rate your host 30 minutes after the plan starts.</p>}
-      {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
+      {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
     </motion.article>
   );
 }

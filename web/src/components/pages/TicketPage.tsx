@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { CalendarButton, DoorPass, InviteBox, STATUS_UI, needsPayment, useMyRequests } from "../plans";
+import { CalendarButton, DoorPass, hasDoorPass, InviteBox, STATUS_UI, needsPayment, useMyRequests } from "../plans";
 import { burst } from "../fx";
 import { CONFIG } from "@/lib/config";
 import { addressDropAt, eventUrl, fmtWhen } from "@/lib/events";
@@ -18,7 +18,7 @@ export default function TicketPage() {
   const e = byId(id);
   const r = rows?.find((x) => x.plan_ref === id);
   const unpaid = needsPayment(e, r);
-  const ok = !!e && ((r?.status === "approved" && !unpaid) || r?.status === "attended");
+  const ok = hasDoorPass(e, r);
   useEffect(() => { if (ok) { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.35, ["🎫", "🎉", "✨", "💜"], 16), 500); return () => clearTimeout(t); } }, [ok]);
 
   if (loadError) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
@@ -43,7 +43,7 @@ export default function TicketPage() {
       <Link className="btn btn-white btn-sm back-btn" href="/saved/">‹ Your plans</Link>
       <DoorPass e={e} name={name} reqId={r!.id} partySize={r!.party_size} used={r!.status === "attended"} />
       <div className="ticket-facts">
-        <p>{Date.now() >= drop.getTime() ? "📍 The exact spot is on your WhatsApp." : <>📍 Exact spot arrives <b>{fmtWhen(drop)}</b> on WhatsApp.</>}</p>
+        <p>{Date.now() >= drop.getTime() ? "📍 Check Plan details below for the exact spot." : <>📍 Exact spot arrives <b>{fmtWhen(drop)}</b>. Check Plan details below.</>}</p>
         <p>👋 Look for {CONFIG.brand}&apos;s host sign. Your host starts with a game, so nobody has to break the ice alone.</p>
         <div className="plan-btns"><CalendarButton e={e} /><Link className="btn btn-white btn-sm" href={eventUrl(e)}>Plan details</Link><Link className="btn btn-white btn-sm" href="/games/">🎲 Warm-up games</Link></div>
       </div>
