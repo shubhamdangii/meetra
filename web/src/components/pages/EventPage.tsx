@@ -438,15 +438,20 @@ function BeforeYouGo({ e, city, payNote, confirmed }: { e: MeetEvent; city: stri
   return (
     <section className="ev-sec" id="before" style={{ border: 0 }}>
       <h2>Before <span className="serif" style={{ color: "var(--violet)" }}>you go</span></h2>
-      <div className="byg-loc">
-        <div className="byg-loc-head"><b>How to find us</b>{!confirmed && real && <small>Address and pin unlock after confirmation</small>}</div>
-        {rows.map(([ic, k, v, soft]) => (
-          <div key={k} className="byg-row"><span className="byg-ic" aria-hidden="true">{ic}</span><div><small>{k}</small><p className={soft ? "soft" : ""}>{v}</p></div></div>
-        ))}
-      </div>
-      <ul className="byg-facts">
-        {facts.map(([ic, k, v]) => <li key={k}><span className="byg-ic" aria-hidden="true">{ic}</span><div><b>{k}</b><p>{v}</p></div></li>)}
-      </ul>
+      <details className="byg-details">
+        <summary><span>Practical details, address and help</span><span className="byg-details-toggle" aria-hidden="true">+</span></summary>
+        <div className="byg-details-body">
+          <div className="byg-loc">
+            <div className="byg-loc-head"><b>How to find us</b>{!confirmed && real && <small>Address and pin unlock after confirmation</small>}</div>
+            {rows.map(([ic, k, v, soft]) => (
+              <div key={k} className="byg-row"><span className="byg-ic" aria-hidden="true">{ic}</span><div><small>{k}</small><p className={soft ? "soft" : ""}>{v}</p></div></div>
+            ))}
+          </div>
+          <ul className="byg-facts">
+            {facts.map(([ic, k, v]) => <li key={k}><span className="byg-ic" aria-hidden="true">{ic}</span><div><b>{k}</b><p>{v}</p></div>)}
+          </ul>
+        </div>
+      </details>
     </section>
   );
 }
