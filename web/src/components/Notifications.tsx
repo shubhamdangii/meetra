@@ -7,106 +7,143 @@ import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burst, buzz } from "./fx";
 import { Modal } from "./admin/shared";
+import { safeReturnPath } from "@/lib/profile-validation";
+import { disconnectDevicePush } from "@/lib/push-device";
 import { CONFIG } from "@/lib/config";
 
 export type Note = { id: number; kind: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string };
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const b64ToBytes = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
 
+const toastedNotes = new Set<string>();
 export function useNotifications() {
   const auth = useAuth(); const { toast } = useApp();
-  const [list, setList] = useState<Note[]>([]);
-  const [unread, setUnread] = useState(0);   // the real number of unread notifications, not just the ones in the list below (which shows the latest 30)
   const uid = auth.me?.id;
+  const [snapshot, setSnapshot] = useState<{ uid?: string; list: Note[]; unread: number }>({ list: [], unread: 0 });
+  const [error, setError] = useState("");
+  const countGeneration = useRef(0);
+  const generation = useRef(0), current = useRef(uid); current.current = uid;
+  const seen = useRef(new Set<number>());
+  const arriving = useRef(new Map<number, Note>());
   const loadCount = useCallback(async () => {
-    if (!auth.client || !uid) { setUnread(0); return; }
-    const { count } = await auth.client.from("admin_notifications").select("id", { count: "exact", head: true }).is("read_at", null);
-    setUnread(count ?? 0);
+    if (!auth.client || !uid) return;
+    const version = ++countGeneration.current;
+    try { const { count, error } = await auth.client.from("admin_notifications").select("id", { count: "exact", head: true }).eq("user_id", uid).is("read_at", null);
+    if (!error && version === countGeneration.current && current.current === uid) setSnapshot(s => s.uid === uid ? { ...s, unread: count ?? 0 } : s);
+    } catch { /* keep the last known count until a retry succeeds */ }
   }, [auth.client, uid]);
   const load = useCallback(async () => {
-    if (!auth.client || !uid) { setList([]); return; }
-    const { data } = await auth.client.from("admin_notifications").select("*").order("created_at", { ascending: false }).limit(30);
-    setList((data as Note[]) ?? []);
-    loadCount();
+    if (!auth.client || !uid) return;
+    const version = ++generation.current; arriving.current.clear();
+    try {
+      const { data, error } = await auth.client.from("admin_notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(30);
+      if (version !== generation.current || current.current !== uid) return;
+      if (error) throw error;
+      const list = [...new Map([...((data ?? []) as Note[]), ...arriving.current.values()].map(n => [n.id,n])).values()].sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,30); arriving.current.clear(); list.forEach(n => seen.current.add(n.id));
+      setSnapshot({ uid, list, unread: 0 }); setError(""); await loadCount();
+    } catch { if (current.current === uid) setError("Couldn’t load notifications. Please retry."); }
   }, [auth.client, uid, loadCount]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    ++generation.current; seen.current.clear(); setError(""); setSnapshot({ uid, list: [], unread: 0 }); void load();
+    const refresh = () => { if (!document.hidden) void load(); };
+    window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
+    return () => { ++generation.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [uid, load]);
   const toastRef = useRef(toast); toastRef.current = toast;
   useEffect(() => {
     if (!auth.client || !uid) return;
     const ch = auth.client.channel(`notes-${uid}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications", filter: `user_id=eq.${uid}` }, (p) => {
-        const n = p.new as Note;
-        setList((l) => [n, ...l.filter((x) => x.id !== n.id)].slice(0, 30));
-        loadCount();
+      .on("postgres_changes", { event: "*", schema: "public", table: "admin_notifications", filter: `user_id=eq.${uid}` }, p => {
+        if (current.current !== uid) return;
+        if (p.eventType !== "INSERT") { void load(); return; }
+        const n = p.new as Note & { user_id?: string };
+        if (!Number.isSafeInteger(n.id) || (n.user_id && n.user_id !== uid)) return;
+        if (seen.current.has(n.id)) return;
+        seen.current.add(n.id); arriving.current.set(n.id,n);
+        setSnapshot(s => ({ uid, list: [n, ...(s.uid === uid ? s.list : []).filter(x => x.id !== n.id)].slice(0,30), unread: s.uid === uid ? s.unread : 0 }));
+        void loadCount().catch(() => {});
+        const toastKey = `${uid}:${n.id}`; if (toastedNotes.has(toastKey)) return; toastedNotes.add(toastKey); if (toastedNotes.size > 500) toastedNotes.delete(toastedNotes.values().next().value!);
         toastRef.current(n.title);
-        if (/approved|checked_in/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨", "💜", "🥳"], 18); }
-      })
-      .subscribe();
-    return () => { auth.client?.removeChannel(ch); };
-  }, [auth.client, uid, loadCount]);
+        if (/approved|checked_in/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨"], 12); }
+      }).subscribe(status => { if (status === "SUBSCRIBED" && current.current === uid) void load(); });
+    return () => { void auth.client?.removeChannel(ch); };
+  }, [auth.client, uid, load, loadCount]);
   const markRead = async (ids: number[] | null) => {
-    await auth.client?.rpc("admin_notifications_mark_read", { p_ids: ids });
-    setList((l) => l.map((n) => (ids === null || ids.includes(n.id) ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n)));
-    loadCount();
+    if (!auth.client || !uid) return false;
+    try { const { error } = await auth.client.rpc("admin_notifications_mark_read", { p_ids: ids }); if (error) throw error;
+      if (current.current !== uid) return false;
+      ++generation.current;
+      setSnapshot(s => s.uid === uid ? { ...s, list: s.list.map(n => ids === null || ids.includes(n.id) ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n) } : s);
+      await loadCount(); setError(""); return true;
+    } catch { if (current.current === uid) setError("Couldn’t mark notifications as read. Please retry."); return false; }
   };
   const clearAll = async () => {
-    const { error } = await auth.client!.rpc("clear_my_notifications");
-    if (!error) { setList([]); loadCount(); }
+    if (!auth.client || !uid) return false;
+    try { const { error } = await auth.client.rpc("clear_my_notifications"); if (error) throw error;
+      if (current.current === uid) { setSnapshot({ uid, list: [], unread: 0 }); setError(""); await load(); } return true;
+    } catch { if (current.current === uid) setError("Couldn’t clear notifications. Please retry."); return false; }
   };
-  return { list, unread, reload: load, markRead, clearAll };
+  return { list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
 }
 
 export type PushState = "unknown" | "on" | "off" | "unsupported" | "denied";
+let pushBusy = false;
+const pushChanged = () => window.dispatchEvent(new Event("minglos-push-change"));
+const PUSH_OWNER = "minglos-push-owner";
+const owner = () => { try { return localStorage.getItem(PUSH_OWNER); } catch { return null; } };
+const setOwner = (uid: string | null) => { try { uid ? localStorage.setItem(PUSH_OWNER, uid) : localStorage.removeItem(PUSH_OWNER); } catch {} };
 export function usePushToggle() {
-  const auth = useAuth();
-  const [state, setState] = useState<PushState>("unknown");
+  const auth = useAuth(), uid = auth.me?.id;
+  const active = useRef(uid); active.current = uid;
+  const [state, setState] = useState<PushState>("unknown"), [busy, setBusy] = useState(pushBusy);
   const refresh = useCallback(async (): Promise<PushState> => {
     try {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || !CONFIG.vapidPublicKey) { setState("unsupported"); return "unsupported"; }
+      if (!uid) { setState("off"); return "off"; }
       if (Notification.permission === "denied") { setState("denied"); return "denied"; }
-      const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
-      const next = sub ? "on" : "off"; setState(next); return next;
-    } catch { setState("unsupported"); return "unsupported"; }
-  }, []);
-  const syncExisting = useCallback(async () => {
-    try {
-      if (!auth.client || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || Notification.permission !== "granted") return;
-      const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
-      if (!sub) { setState("off"); return; }
-      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-      if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) return;
-      const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-      setState(error ? "off" : "on");
-    } catch { setState("unsupported"); }
-  }, [auth.client]);
-  useEffect(() => { refresh().then((s) => { if (s === "on") syncExisting(); }); }, [refresh, syncExisting, auth.me?.id]);
+      const reg = await navigator.serviceWorker.getRegistration(`${BASE}/`), sub = await reg?.pushManager.getSubscription();
+      if (active.current !== uid) return "off";
+      // A browser permission is not account consent. Never silently transfer an old subscription.
+      if (sub && owner() !== uid && !pushBusy) { try { await sub.unsubscribe(); } catch {} }
+      const next = sub && owner() === uid ? "on" : "off"; setState(next); return next;
+    } catch { setState("off"); return "off"; }
+  }, [uid]);
+  useEffect(() => {
+    const sync = () => { setBusy(pushBusy); void refresh(); };
+    sync(); window.addEventListener("minglos-push-change", sync); window.addEventListener("focus", sync);
+    return () => { window.removeEventListener("minglos-push-change", sync); window.removeEventListener("focus", sync); };
+  }, [refresh]);
   const enable = useCallback(async () => {
+    if (pushBusy || !uid || !auth.session || !auth.client) return false;
+    pushBusy = true; pushChanged();
+    let created: PushSubscription | null = null;
     try {
-      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) || !CONFIG.vapidPublicKey || !auth.client) { setState("unsupported"); return false; }
-      const perm = await Notification.requestPermission();
+      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) || !CONFIG.vapidPublicKey) { setState("unsupported"); return false; }
+      // Keep requestPermission directly in the click handler's call stack (required by Safari).
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); return false; }
-      const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` }));
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapidPublicKey) }));
-      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-      if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth) { setState("off"); return false; }
+      let reg = await navigator.serviceWorker.getRegistration(`${BASE}/`);
+      if (!reg) reg = await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` });
+      await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error("Worker not ready")), 15000))]);
+      if (active.current !== uid) return false;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && owner() !== uid) { if (!await sub.unsubscribe()) throw new Error("Old subscription could not close"); sub = null; }
+      created = sub ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapidPublicKey) });
+      const j = created.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+      if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth || active.current !== uid) throw new Error("Incomplete subscription");
       const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-      setState(error ? "off" : "on"); return !error;
-    } catch { setState("unsupported"); return false; }
-  }, [auth.client]);
+      if (error || active.current !== uid) throw error || new Error("Account changed");
+      setOwner(uid); setState("on"); return true;
+    } catch { if (created) { try { await created.unsubscribe(); } catch {} } setOwner(null); if (active.current === uid) setState("off"); return false; }
+    finally { pushBusy = false; pushChanged(); }
+  }, [auth.client, auth.session, uid]);
   const disable = useCallback(async () => {
-    try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      if (sub && auth.client) {
-        const { error } = await auth.client.rpc("remove_my_push_sub", { p_endpoint: sub.endpoint });
-        if (error) return false;
-        if (!await sub.unsubscribe()) return false;
-      }
-      await refresh(); return true;
-    } catch { return false; }
-  }, [auth.client, refresh]);
-  return { state, enable, disable, refresh, syncExisting };
+    if (pushBusy || !uid || !auth.client) return false;
+    pushBusy = true; pushChanged();
+    try { const ok = await disconnectDevicePush(auth.client); await refresh(); return ok; }
+    finally { pushBusy = false; pushChanged(); }
+  }, [auth.client, uid, refresh]);
+  return { state, busy, enable, disable, refresh, syncExisting: refresh };
 }
 
 const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
@@ -117,9 +154,10 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
   return (
     <Modal open={open} onClose={onClose} title="Notifications">
       <div className="nt">
-        {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" onClick={push.enable}>📲 Turn on phone alerts</button>}
+        {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
+        {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={push.enable}>📲 Turn on phone alerts</button>}
         {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
-        {push.state === "on" && <button className="linkish" type="button" onClick={async () => { if (await push.disable()) return; }}>Turn off on this device</button>}
+        {push.state === "on" && <button className="linkish" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) window.alert("Couldn’t turn off alerts. Please retry."); }}>Turn off on this device</button>}
         {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
         {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>For phone alerts, add minglos to your home screen (☰ → Get the app) and open it from there.</p>}
         {n.list.length > 0 && <div style={{ display: "flex", justifyContent: "flex-end", gap: 14 }}>
@@ -129,7 +167,7 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
         {!n.list.length ? <p className="muted" style={{ textAlign: "center", padding: "20px 0" }}>No notifications yet. We&apos;ll tell you here when your seat is confirmed.</p> : (
           <ul>{n.list.map((x) => (
             <li key={x.id} className={x.read_at ? "" : "new"}>
-              <Link href={(x.link || "/saved/").replace(/^\/meetra/, "")} onClick={() => { if (!x.read_at) n.markRead([x.id]); onClose(); }}>
+              <Link href={safeReturnPath((x.link || "/saved/").replace(/^\/meetra(?=\/)/, ""), "/saved/")} onClick={() => { if (!x.read_at) n.markRead([x.id]); onClose(); }}>
                 <b>{x.title}</b><span>{x.body}</span><small>{fmt(x.created_at)}</small>
               </Link>
             </li>

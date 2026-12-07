@@ -75,7 +75,7 @@ function ProfileForm() {
 
   useEffect(() => {
     if (!auth.enabled || !auth.ready) return;
-    if (!auth.session) { auth.rememberNext("/profile/"); router.replace("/login/"); return; }
+    if (!auth.session) { if (auth.loggingOut) return; auth.rememberNext("/profile/"); router.replace("/login/"); return; }
     if (!me || !auth.client || loaded) return;
     let cancelled = false;
     (async () => {
@@ -98,7 +98,7 @@ function ProfileForm() {
       } catch { if (!cancelled) setMsg({ text: "Couldn’t load your profile. Check your connection and retry.", ok: false }); }
     })();
     return () => { cancelled = true; };
-  }, [auth.enabled, auth.ready, auth.session, me, auth.client, loaded, city, router]);
+  }, [auth.enabled, auth.ready, auth.session, me, auth.client, auth.loggingOut, loaded, city, router]);
   useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
@@ -330,8 +330,8 @@ function ProfileForm() {
           {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Change site permissions in your browser to enable alerts.</small>}
           {push.state === "unsupported" && <small className="notify-state">This browser or device does not support push alerts. On iPhone, open Minglos from the Home Screen if available.</small>}
         </div>
-        {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
-          : <button className="btn btn-ink btn-sm" type="button" disabled={push.state === "unsupported" || push.state === "unknown"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
+        {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
+          : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unsupported" || push.state === "unknown"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
       </section>}
 
       {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
@@ -347,7 +347,7 @@ function ProfileForm() {
           <div id="invite"><InviteCard inv={invites} /></div>
         </details>
       )}
-      {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
+      {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>
   );

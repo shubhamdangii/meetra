@@ -1,8 +1,9 @@
 "use client";
 // Login state (Supabase Auth). If login is switched off in config, everything here is a no-op.
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { disconnectDevicePush } from "@/lib/push-device";
 import { safeReturnPath } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
 
@@ -22,7 +23,7 @@ const setupSkipped = (uid: string) => { try { return Number(localStorage.getItem
 /** Team access: main admin (everything) or city admin (only these cities). */
 export type Team = { is_super: boolean; cities: string[] };
 type Ctx = {
-  enabled: boolean; ready: boolean; team: Team | null;
+  enabled: boolean; ready: boolean; loggingOut: boolean; team: Team | null;
   client: SupabaseClient | null; session: Session | null; me: Me | null;
   refreshMe: () => Promise<Me | null>;
   logout: () => Promise<void>;
@@ -43,6 +44,9 @@ const SETUP_PATH = "/profile/?welcome=1";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const path = usePathname();
+  const [loggingOut, setLoggingOut] = useState(false);
+  useEffect(() => { setLoggingOut(false); }, [path]);
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Me | null>(null);
@@ -132,14 +136,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const value: Ctx = {
-    enabled: loginEnabled, ready, client, session, me, team,
+    enabled: loginEnabled, ready, loggingOut, client, session, me, team,
     refreshMe: () => loadMe(client, session, true),
     logout: async () => {
+      setLoggingOut(true);
+      try {
+      await disconnectDevicePush(client);
       if (client) { const { error } = await client.auth.signOut({ scope: "local" });
         if (error) { const { data } = await client.auth.getSession(); if (data.session) throw error; } }
       profileGeneration.current++; inflight.current = null; setSession(null); setMe(null); setTeam(null);
       try { [NEXT_KEY, PENDING_KEY, "mt-wa-login", "mt-google-direct", "mt-login-retry"].forEach(k => sessionStorage.removeItem(k)); } catch {}
       router.push("/");
+      } catch (error) { setLoggingOut(false); throw error; }
     },
     requireLogin: (next) => {
       if (!loginEnabled) return true;

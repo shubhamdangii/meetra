@@ -9,24 +9,46 @@ const V = "meetra-" + BUILD;
 const B = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const esc = B.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Member and admin phone alerts (sent by the admin-push function)
-self.addEventListener("push", (e) => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "minglos", body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Minglos", {
-    body: d.body || "", tag: d.tag, renotify: true, icon: B + "/icons/icon-192.png", badge: B + "/icons/icon-192.png",
-    data: { url: d.url || B + "/saved/" },
+// Restrict every notification target to this site's scope (including older /meetra links).
+function notificationUrl(raw) {
+  const fallback = new URL(B + "/saved/", self.location.origin);
+  if (typeof raw !== "string" || /[\\\u0000-\u0020]/.test(raw)) return fallback.href;
+  try {
+    const u = new URL(raw, self.location.origin);
+    if (u.origin !== self.location.origin || !/^https?:$/.test(u.protocol)) return fallback.href;
+    const path = u.pathname.replace(/^\/meetra(?=\/)/, "");
+    u.pathname = B && !path.startsWith(B + "/") ? B + path : path;
+    return u.href;
+  } catch { return fallback.href; }
+}
+let pushQueue = Promise.resolve();
+self.addEventListener("push", e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Minglos", body: e.data && e.data.text() }; }
+  if (!d || typeof d !== "object") d = {};
+  e.waitUntil(pushQueue = pushQueue.catch(() => {}).then(async () => {
+    const tag = typeof d.tag === "string" ? d.tag.slice(0,160) : undefined;
+    let receipts = null; try { receipts = await caches.open("minglos-notification-receipts"); } catch { /* delivery still works if cache storage is unavailable */ }
+    const key = tag ? new URL("/__push_receipts/" + encodeURIComponent(tag), self.location.origin).href : null;
+    if (key && receipts && await receipts.match(key)) return;
+    await self.registration.showNotification(typeof d.title === "string" ? d.title : "Minglos", {
+      body: typeof d.body === "string" ? d.body : "", tag, renotify: false,
+      icon: B + "/icons/icon-192.png", badge: B + "/icons/icon-192.png", data: { url: notificationUrl(d.url || d.link) },
+    });
+    if (key && receipts) { await receipts.put(key, new Response("shown")); const keys = await receipts.keys(); for (const old of keys.slice(0, Math.max(0,keys.length-200))) await receipts.delete(old); }
   }));
 });
-self.addEventListener("notificationclick", (e) => {
+self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const raw = (e.notification.data && (e.notification.data.url || e.notification.data.link)) || B + "/saved/";
-  // old links may carry "/meetra"; notification links start at a site-relative page
-  const path = raw.replace(/^\/meetra(?=\/)/, "");
-  const url = path.startsWith("/") ? B + path : raw;
+  const url = notificationUrl(e.notification.data && (e.notification.data.url || e.notification.data.link));
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) if (new URL(c.url).pathname.startsWith(B + "/")) { await c.focus(); return c.navigate(url).catch(() => self.clients.openWindow(url)); }
-    return self.clients.openWindow(url);
+    for (const c of all) {
+      const current = new URL(c.url);
+      if (current.origin !== self.location.origin || !current.pathname.startsWith(B + "/")) continue;
+      try { const next = await c.navigate(url); if (next) { await next.focus(); return; } } catch { /* open a fresh tab */ }
+      break;
+    }
+    await self.clients.openWindow(url);
   })());
 });
 const HASHED = new RegExp("^" + esc + "/_next/static/");            // file name changes with every build, so a saved copy is never wrong
@@ -40,7 +62,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   // keep this build and the build before it (a tab left open during a deploy may still ask for its code files), delete the rest
   const built = (k) => { const m = /^meetra-(\d+)-/.exec(k); return m ? Number(m[1]) : -1; };
-  const others = (await caches.keys()).filter((k) => k !== V).sort((a, b) => built(b) - built(a));
+  const others = (await caches.keys()).filter((k) => k !== V && /^meetra-\d+-/.test(k)).sort((a, b) => built(b) - built(a));
   const keep = others.length && built(others[0]) > 0 ? others[0] : null;
   for (const k of others) if (k !== keep) await caches.delete(k);
   await self.clients.claim();
