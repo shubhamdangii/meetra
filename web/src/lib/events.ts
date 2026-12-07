@@ -166,7 +166,7 @@ export function runningCover(e: MeetEvent): string | null {
   if (!/\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(`${e.title} ${e.eventType ?? ""}`)) return null;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
   const order = [1, 6, 3, 8, 2, 5, 7, 4];
-  return `/images/run-club/cover-${order[((day % order.length) + order.length) % order.length]}.webp`;
+  return `/images/run-club/editorial-${order[((day % order.length) + order.length) % order.length]}.webp`;
 }
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
