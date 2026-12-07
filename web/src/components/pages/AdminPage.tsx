@@ -27,6 +27,21 @@ import { type MeetEvent, cityName, eventUrl, relDay } from "@/lib/events";
 
 
 
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
+const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities"];
+const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
+const eventKinds: DashboardEventScope["kind"][] = ["Live events", "Upcoming", "Completed", "Live events without a host"];
+const requestKinds: DashboardRequestScope["kind"][] = ["Seat requests", "To review", "Waiting list", "Confirmed seats"];
+
+function readScope<K extends string>(params: URLSearchParams, kinds: readonly K[]) {
+  const kind = kinds.find(value => value === params.get("filter"));
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  if (!kind || !date.test(from) || !date.test(to) || from > to) return undefined;
+  return { kind, from, to, city: params.get("dashCity") ?? "" };
+}
+
 export default function AdminPage() {
   const auth = useAuth();
   const { adminAll, byId, today, toast, ready } = useApp();
@@ -41,11 +56,31 @@ export default function AdminPage() {
     finally { accessLock.current = false; setCheckingAccess(false); }
   }
   const retryAccessButton = <button type="button" className="btn btn-white btn-sm" disabled={checkingAccess} onClick={retryAccess}>{checkingAccess ? "Checking…" : "Retry access"}</button>;
-  type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
-  const [tab, setTabState] = useState<Tab>("interest");
-  const [requestScope, setRequestScope] = useState<DashboardRequestScope>();
-  const [eventScope, setEventScope] = useState<DashboardEventScope>();
-  const [focusReq, setFocusReq] = useState<string | undefined>();
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const sync = () => setSearch(window.location.search);
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const team = auth.team;
+  const isMain = !!team?.is_super;
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? (isMain ? "dashboard" : "requests");
+  const focusReq = params.get("req") ?? undefined;
+  const eventScope = isMain && tab === "events" ? readScope(params, eventKinds) : undefined;
+  const requestScope = isMain && tab === "requests" ? readScope(params, requestKinds) : undefined;
+  const changeView = useCallback((changes: Record<string, string | undefined>, replace = false) => {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href === window.location.href) return;
+    if (replace) window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState(null, "", url);
+    setSearch(url.search);
+  }, []);
   const [unread, setUnread] = useState(0);
   // the Approvals tab shows how many requests are really waiting for THIS admin (not the unread bell count)
   const waitingQ = useRpc<{ approvals: { waiting_for_me: number } }>("admin_dashboard", undefined, !!auth.team?.is_super);
@@ -54,24 +89,18 @@ export default function AdminPage() {
   // the open tab is always visible in the tab row (it scrolls sideways on small screens)
   useEffect(() => { document.querySelector(".adm-tabs .pill.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab]);
   const setTab = useCallback((t: Tab, req?: string) => {
-    setRequestScope(undefined); setEventScope(undefined); setTabState(t); setFocusReq(req);
-    try { const u = new URL(window.location.href); u.searchParams.set("tab", t); if (req) u.searchParams.set("req", req); else u.searchParams.delete("req"); window.history.replaceState(null, "", u.toString()); } catch {}
-  }, []);
-  const team = auth.team;
+    changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
+  }, [changeView]);
+  function openEvent(id: number) {
+    changeView({ tab: "events", event: String(id), req: undefined, filter: undefined, from: undefined, to: undefined });
+  }
+  function openScope(t: "events" | "requests", scope: DashboardEventScope | DashboardRequestScope) {
+    changeView({ tab: t, filter: scope.kind, from: scope.from, to: scope.to, dashCity: scope.city, event: undefined, req: undefined });
+  }
   const isAdmin = !!team;
   const mine = useCallback((e: MeetEvent) => !!team && (team.is_super || team.cities.includes(e.city)), [team]);
 
   useEffect(() => { if (auth.enabled && auth.ready && !auth.session) { auth.rememberNext("/admin/" + window.location.search); router.replace("/login/"); } }, [auth, router]);
-
-  // open the tab from the link (notifications use /admin/?tab=approvals&req=REQ-1001)
-  const isMain = !!team?.is_super;
-  useEffect(() => {
-    if (!team) return;
-    const p = new URLSearchParams(window.location.search);
-    const want = p.get("tab") as Tab | null; const req = p.get("req") ?? undefined;
-    const allowed: Tab[] = isMain ? ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities"] : ["requests", "door", "interest", "hosts"];
-    setTabState(want && allowed.includes(want) ? want : isMain ? "dashboard" : "requests"); setFocusReq(req);
-  }, [team, isMain]);
 
   // Safety: the admin desk logs you out after 30 minutes without any activity.
   useEffect(() => {
@@ -129,16 +158,29 @@ export default function AdminPage() {
       </nav>
 
       {tab === "cities" && isMain ? <AdminCities />
-        : tab === "dashboard" && isMain ? <AdminDashboard openEvents={(scope) => { setTab("events"); setEventScope(scope); }} openRequests={(scope) => { setTab("requests"); setRequestScope(scope); }} />
+        : tab === "dashboard" && isMain ? <AdminDashboard
+            rangeParam={params.get("range")}
+            city={params.get("dashCity") ?? ""}
+            onFilter={(key, value) => changeView({ [key]: value }, true)}
+            openEvent={openEvent}
+            openEvents={(scope) => openScope("events", scope)}
+            openRequests={(scope) => openScope("requests", scope)}
+          />
         : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
-        : tab === "events" && isMain ? <AdminEvents dashboardScope={eventScope} clearScope={() => setEventScope(undefined)} goApprovals={(r) => setTab("approvals", r)} />
+        : tab === "events" && isMain ? <AdminEvents
+            dashboardScope={eventScope}
+            clearScope={() => setTab("events")}
+            eventId={Number(params.get("event")) || null}
+            selectEvent={(id) => changeView({ event: id ? String(id) : undefined }, true)}
+            goApprovals={(r) => setTab("approvals", r)}
+          />
         : tab === "hosts" ? (isMain ? <AdminHostsDesk goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
         : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
-        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} clearScope={() => setRequestScope(undefined)} cities={team!.is_super ? null : team!.cities} />}
+        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
     </div>
   );
 }

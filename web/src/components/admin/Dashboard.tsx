@@ -31,8 +31,15 @@ function rangeDates(r: Range): [string, string] {
 }
 const dayLabel = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-export function AdminDashboard({ openRequests, openEvents }: { openEvents: (scope: DashboardEventScope) => void; openRequests: (scope: DashboardRequestScope) => void }) {
-  const [range, setRange] = useState<Range>("week"); const [city, setCity] = useState("");
+export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam, city, onFilter }: {
+  openEvents: (scope: DashboardEventScope) => void;
+  openRequests: (scope: DashboardRequestScope) => void;
+  openEvent: (id: number) => void;
+  rangeParam: string | null;
+  city: string;
+  onFilter: (key: "range" | "dashCity", value: string) => void;
+}) {
+  const range = RANGES.find(([value]) => value === rangeParam)?.[0] ?? "week";
   const [from, to] = useMemo(() => rangeDates(range), [range]);
   const d = useRpc<Dash>("admin_dashboard_range", { p_from: from, p_to: to, p_city: city || null });
   // always fresh numbers: reload when the admin comes back to this tab or window
@@ -52,8 +59,8 @@ export function AdminDashboard({ openRequests, openEvents }: { openEvents: (scop
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
       <div className="dash-top">
         <div className="dash-range" role="tablist" aria-label="Time">{RANGES.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={range === k} className={range === k ? "on" : ""} onClick={() => setRange(k)}>{l}</button>))}</div>
-        <select className="select dash-city" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City">
+          <button key={k} type="button" role="tab" aria-selected={range === k} className={range === k ? "on" : ""} onClick={() => onFilter("range", k)}>{l}</button>))}</div>
+        <select className="select dash-city" value={city} onChange={(e) => onFilter("dashCity", e.target.value)} aria-label="City">
           <option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <RefreshCache />
       </div>
@@ -73,7 +80,7 @@ export function AdminDashboard({ openRequests, openEvents }: { openEvents: (scop
           <Panel title="Where the seat requests stand"><Split r={x.requests} /></Panel>
         </div>
         <div className="dash-two">
-          <Panel title="Next events · seats filled"><Next rows={x.next} /></Panel>
+          <Panel title="Next events · seats filled"><Next rows={x.next} openEvent={openEvent} /></Panel>
           <Panel title="Hosts by rating"><Hosts rows={x.hosts} /></Panel>
         </div>
       </>}
@@ -117,13 +124,13 @@ function Split({ r }: { r: Dash["requests"] }) {
   );
 }
 
-function Next({ rows }: { rows: Dash["next"] }) {
+function Next({ rows, openEvent }: { rows: Dash["next"]; openEvent: (id: number) => void }) {
   if (!rows.length) return <Empty>No live events in this time.</Empty>;
   return (
     <ul className="dash-occ">{rows.map((e) => {
       const pct = Math.min(100, Math.round((e.booked / Math.max(1, e.seats)) * 100));
       return (
-        <li key={e.id}><div className="t"><b>{e.title}</b><small>{fmtDT(e.starts_at)} · {cityName(e.city)} · {e.host ?? <span className="ev-warn">no host</span>}</small></div>
+        <li key={e.id}><div className="t"><button type="button" className="adm-link" onClick={() => openEvent(e.id)}>{e.title}</button><small>{fmtDT(e.starts_at)} · {cityName(e.city)} · {e.host ?? <span className="ev-warn">no host</span>}</small></div>
           <div className="bar"><i className={pct >= 90 ? "full" : ""} style={{ width: `${pct}%` }} /></div>
           <span className="v"><b>{e.booked}</b>/{e.seats}</span></li>
       );
