@@ -3822,3 +3822,5 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .meetup-carousel-dots span{width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.4}
 .meetup-carousel-dots button[aria-current=true] span{width:18px;opacity:1}
 @media(max-width:760px){.meetup-carousel{flex-basis:auto}.meetup-carousel-frame{border-radius:20px}}
+.swap-hero:has(.meetup-carousel){padding-bottom:clamp(88px,9vw,120px)}
+.sheet-top{pointer-events:none}
