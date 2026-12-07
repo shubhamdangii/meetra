@@ -161,6 +161,13 @@ export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba")
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host will be assigned soon" : `Hosted by ${hostNames(e)}`);
+/** Keep recurring running covers stable and distinct across consecutive dates. */
+export function runningCover(e: MeetEvent): string | null {
+  if (!/\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(`${e.title} ${e.eventType ?? ""}`)) return null;
+  const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
+  const order = [1, 6, 3, 8, 2, 5, 7, 4];
+  return `/images/run-club/cover-${order[((day % order.length) + order.length) % order.length]}.webp`;
+}
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>

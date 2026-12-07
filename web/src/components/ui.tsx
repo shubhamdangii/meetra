@@ -6,7 +6,7 @@ import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort, startsAt } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -33,18 +33,19 @@ export function Poster({ e, title = false, badge = true, className = "" }: { e: 
   // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
   const [bg, ac] = SOFT_POSTERS[(e.pal >= 0 ? e.pal : 0) % SOFT_POSTERS.length] ?? palette(e.pal);
   const dark = false;
+  const cover = runningCover(e) || e.image;
   return (
     <div className={`poster p-${e.pattern}${dark ? " dark" : ""} ${className}`} style={{ ["--bg" as string]: bg, ["--ac" as string]: ac }}>
-      {e.image ? (
+      {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="photo" src={e.image} alt="" loading="lazy" />
+        <img className="photo" src={cover} alt="" loading="lazy" />
       ) : (
         <>
           <div className="blob" />
           <span className="em" aria-hidden="true">{e.emoji}</span>
         </>
       )}
-      {title && !e.image && <span className="ptitle">{e.title.split(" · ")[0]}</span>}
+      {title && !cover && <span className="ptitle">{e.title.split(" · ")[0]}</span>}
       {badge && <DateBadge date={e.date} />}
     </div>
   );

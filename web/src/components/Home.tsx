@@ -1,6 +1,6 @@
 "use client";
 // Interactive parts of the home page.
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -359,7 +359,7 @@ export function Steps({ items }: { items: string[][] }) {
    ========================================================= */
 
 /** Event cover art: its selected image, else the illustrated cover for its event type. */
-const coverOf = (e: MeetEvent) => e.image || typeImages(e.eventType)[0] || null;
+const coverOf = (e: MeetEvent) => runningCover(e) || e.image || typeImages(e.eventType)[0] || null;
 const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
@@ -436,8 +436,8 @@ export function SwapHero() {
   const to = cur ? short(cur.title) : "a table of new friends";
   // Admin-managed event covers keep the landing art tied to the live event catalogue.
   const photos = useMemo(() => {
-    const withImage = list.filter((e) => !!e.image);
-    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ src: e.image!, caption: short(e.title) }));
+    const withImage = list.filter((e) => !!(runningCover(e) || e.image));
+    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ src: runningCover(e) || e.image!, caption: short(e.title) }));
   }, [list, seed]);
   return (
     <section className="swap-hero" onMouseEnter={hold} onMouseLeave={() => setPaused(false)} onTouchStart={hold} onTouchEnd={resumeAfterTouch} onFocusCapture={hold} onBlurCapture={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setPaused(false); }}>
@@ -571,9 +571,43 @@ export function Deck() {
   const [deckVisible, setDeckVisible] = useState(false);
   const [cardWidth, setCardWidth] = useState(210);
   const fanRef = useRef<HTMLDivElement>(null);
-  const dragged = useRef(false);   // a drag on the front card must not also open the plan
-  const pointerStart = useRef<{ x: number; y: number; at: number } | null>(null);
-  const pointerSwipeCommitted = useRef(false);
+  const offset = useMotionValue(0);
+  const settling = useRef<ReturnType<typeof animate> | null>(null);
+  const pointerStart = useRef<{ id: number; x: number; y: number; at: number; horizontal: boolean } | null>(null);
+  const suppressClickUntil = useRef(0);
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const previousSlide = useRef(front);
+  useEffect(() => () => { settling.current?.stop(); void audio.current?.close().catch(() => {}); audio.current = null; }, []);
+  useEffect(() => {
+    const changed = previousSlide.current !== front;
+    previousSlide.current = front;
+    const context = audio.current;
+    if (!changed || !sound || context?.state !== "running") return;
+    const start = context.currentTime;
+    const tone = context.createOscillator();
+    const volume = context.createGain();
+    tone.type = "sine";
+    tone.frequency.setValueAtTime(490, start);
+    tone.frequency.exponentialRampToValueAtTime(245, start + 0.13);
+    volume.gain.setValueAtTime(0.001, start);
+    volume.gain.linearRampToValueAtTime(0.06, start + 0.018);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+    tone.connect(volume).connect(context.destination);
+    tone.start(start);
+    tone.stop(start + 0.17);
+    tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+  }, [front, sound]);
+
+  async function toggleSound() {
+    if (sound) { setSound(false); return; }
+    if (typeof AudioContext === "undefined") return;
+    try {
+      audio.current ??= new AudioContext();
+      await audio.current.resume();
+      setSound(audio.current.state === "running");
+    } catch { setSound(false); }
+  }
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
   const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
@@ -634,25 +668,47 @@ export function Deck() {
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>
-            <div className="deck-fan" ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
+            <motion.div className="deck-fan" style={{ x: offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
               if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
                 ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
                 requestAnimationFrame(() => fanRef.current?.querySelector<HTMLElement>(".front .deck-hit")?.focus({preventScroll:true}));
               }
-            }} onPointerDownCapture={(ev) => {
-              if (ev.button !== 0 && ev.pointerType !== "touch") return;
-              pointerStart.current = { x: ev.clientX, y: ev.clientY, at: performance.now() };
-              pointerSwipeCommitted.current = false;
-            }} onPointerUpCapture={(ev) => {
-              const start = pointerStart.current; pointerStart.current = null;
-              if (!start || n < 2 || pointerSwipeCommitted.current) return;
-              const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
-              const speed = Math.abs(dx) / Math.max(1, performance.now() - start.at) * 1000;
-              const threshold = Math.max(40, Math.min(72, cardWidth * 0.24));
-              if ((Math.abs(dx) < threshold && !(Math.abs(dx) > 22 && speed > 360)) || Math.abs(dx) < Math.abs(dy) * 1.15) return;
-              ev.preventDefault(); dragged.current = true; pointerSwipeCommitted.current = true; go(dx < 0 ? 1 : -1);
-              window.setTimeout(() => { dragged.current = false; pointerSwipeCommitted.current = false; }, 260);
-            }} onPointerCancelCapture={() => { pointerStart.current = null; }}>
+            }} onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0 || n < 2) return;
+              suppressClickUntil.current = 0;
+              settling.current?.stop();
+              offset.set(0);
+              pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), horizontal: false };
+            }} onPointerMove={(event) => {
+              const start = pointerStart.current;
+              if (!start || start.id !== event.pointerId) return;
+              const x = event.clientX - start.x;
+              const y = event.clientY - start.y;
+              if (!start.horizontal && Math.abs(x) > 8 && Math.abs(x) > Math.abs(y) * 1.15) {
+                start.horizontal = true;
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }
+              if (start.horizontal) offset.set(Math.max(-cardWidth, Math.min(cardWidth, x * 0.85)));
+            }} onPointerUp={(event) => {
+              const start = pointerStart.current;
+              pointerStart.current = null;
+              if (!start?.horizontal) return;
+              suppressClickUntil.current = performance.now() + 320;
+              const travel = event.clientX - start.x;
+              const speed = Math.abs(travel) / Math.max(1, performance.now() - start.at) * 1000;
+              if (Math.abs(travel) >= Math.max(38, cardWidth * 0.22) || (Math.abs(travel) > 24 && speed > 360)) go(travel < 0 ? 1 : -1);
+              settling.current = animate(offset, 0, { duration: reduceMotion ? 0 : 0.58, ease: [0.22, 1, 0.36, 1] });
+            }} onPointerCancel={() => {
+              pointerStart.current = null;
+              offset.set(0);
+            }} onPointerLeave={() => {
+              if (!pointerStart.current?.horizontal) pointerStart.current = null;
+            }} onClickCapture={(event) => {
+              if (event.detail && performance.now() < suppressClickUntil.current) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
@@ -660,22 +716,12 @@ export function Deck() {
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
                 const hide = n >= 4 && n % 2 === 0 && off === n / 2;   // the one card left over with an even count stays out of sight
                 const far = Math.abs(off) >= 2;
-                const swipeThreshold = Math.max(40, Math.min(72, cardWidth * 0.24));
                 const img = coverOf(e);
                 const phase = eventPhase(e, phaseNow);
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
-                    drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
-                    dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
-                    onDragStart={() => { dragged.current = true; }}
-                    onDragEnd={(_, info) => {
-                      if (pointerSwipeCommitted.current) { pointerSwipeCommitted.current = false; return; }
-                      const travel = info.offset.x; const fast = Math.abs(travel) > 22 && Math.abs(info.velocity.x) > 360 && Math.abs(travel) > Math.abs(info.offset.y);
-                      if (travel < -swipeThreshold || (fast && info.velocity.x < 0)) go(1); else if (travel > swipeThreshold || (fast && info.velocity.x > 0)) go(-1);
-                      setTimeout(() => { dragged.current = false; }, 240);
-                    }}>
+                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", duration: 0.58, ease: [0.22, 1, 0.36, 1] }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
@@ -686,16 +732,17 @@ export function Deck() {
                     <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : e.priceType === "free" ? "Free" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
-                      ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} onClick={(ev) => { if (dragged.current) ev.preventDefault(); }} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
+                      ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
                       : <button className="deck-hit" type="button" tabIndex={far || hide ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
                   </motion.div>
                 );
               })}
-            </div>
+            </motion.div>
             {n > 1 && <div className="deck-navigation" aria-label="Carousel controls">
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
                 className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
+              <button className="pill deck-sound" type="button" aria-pressed={sound} onClick={() => void toggleSound()}>Sound {sound ? "on" : "off"}</button>
               {!reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}

@@ -3813,3 +3813,5 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .deck-navigation .flow-dots{margin:0}
 .deck-navigation .flow-dots button{position:relative;flex-shrink:0}
 .deck-navigation .flow-dots button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.deck-fan{touch-action:pan-y;user-select:none}
+.deck-navigation .deck-sound{padding-inline:10px;font-size:.78rem;white-space:nowrap}
