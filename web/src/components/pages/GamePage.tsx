@@ -581,11 +581,12 @@ function StoryChain({ names }: EP) {
 }
 
 /** Shared by Taboo and Dumb Charades: two teams, a word, a timer, points. */
-function TeamRound({ secs, deck, render }: { secs: number; deck: () => number; render: (i: number) => React.ReactNode }) {
-  const [team, setTeam] = useGameState("engine.TeamRound.team", 0); const [score, setScore] = useGameState("engine.TeamRound.score", [0, 0]); const [i, setI] = useGameState("engine.TeamRound.i", () => deck()); const [live, setLive] = useGameState("engine.TeamRound.live", false);
+function TeamRound({ secs, order, render }: { secs: number; order: number[]; render: (i: number) => React.ReactNode }) {
+  const [team, setTeam] = useGameState("engine.TeamRound.team", 0); const [score, setScore] = useGameState("engine.TeamRound.score", [0, 0]); const [i, setI] = useGameState("engine.TeamRound.i", () => order[0]); const [live, setLive] = useGameState("engine.TeamRound.live", false);
   const [played, setPlayed] = useGameState("engine.TeamRound.played", false);
+  const [position, setPosition] = useGameState("engine.TeamRound.position", () => Math.max(0, order.indexOf(i)));
   const t = useTimer(() => { setLive(false); setPlayed(true); });
-  const point = (ok: boolean, el?: Element) => { if (t.expired() || !t.run) return; if (ok) { setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); if (el) burstFrom(el, ["✅", "✨"], 6); } else buzz(120); setI(deck()); };
+  const point = (ok: boolean, el?: Element) => { if (t.expired() || !t.run) return; if (ok) { setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); if (el) burstFrom(el, ["✅", "✨"], 6); } else buzz(120); setPosition(position + 1); setI(order[(position + 1) % order.length]); };
   return (
     <>
       <div className="gm-score">{["Team A", "Team B"].map((n, k) => <div key={n} className={k === team ? "on" : ""}><small>{n}</small><b>{score[k]}</b></div>)}</div>
@@ -601,15 +602,15 @@ function TeamRound({ secs, deck, render }: { secs: number; deck: () => number; r
 }
 
 function Taboo() {
-  const order = useRef(shuffle(TABOO.map((_, k) => k))); const n = useRef(0);
-  return <TeamRound secs={60} deck={() => order.current[n.current++ % order.current.length]} render={(i) => (
+  const [order] = useGameState("engine.Taboo.order", () => shuffle(TABOO.map((_, k) => k)));
+  return <TeamRound secs={60} order={order} render={(i) => (
     <div className="gm-card-in center"><span className="eyebrow">Describe</span><h2 className="gm-word">{TABOO[i][0]}</h2>
       <div className="taboo-no"><small>Don&apos;t say</small>{TABOO[i][1].map((w) => <s key={w}>{w}</s>)}</div></div>)} />;
 }
 
 function DumbCharades() {
-  const order = useRef(shuffle(CHARADES.map((_, k) => k))); const n = useRef(0);
-  return <TeamRound secs={90} deck={() => order.current[n.current++ % order.current.length]} render={(i) => {
+  const [order] = useGameState("engine.DumbCharades.order", () => shuffle(CHARADES.map((_, k) => k)));
+  return <TeamRound secs={90} order={order} render={(i) => {
     const words = CHARADES[i].split(" ").length;
     return <div className="gm-card-in center"><span className="eyebrow">Act out this film · {words} word{words > 1 ? "s" : ""}</span><h2 className="gm-word">{CHARADES[i]}</h2><p className="muted">No talking. Fingers for words. Tug your ear for &ldquo;sounds like&rdquo;.</p></div>;
   }} />;
@@ -617,9 +618,9 @@ function DumbCharades() {
 
 /** Two teams, one question at a time; reveal, then give the point. First to 7. */
 function Trivia() {
-  const order = useRef(shuffle(TRIVIA.map((_, k) => k))); const [n, setN] = useGameState("engine.Trivia.n", 0);
+  const [order] = useGameState("engine.Trivia.order", () => shuffle(TRIVIA.map((_, k) => k))); const [n, setN] = useGameState("engine.Trivia.n", 0);
   const [score, setScore] = useGameState("engine.Trivia.score", [0, 0]); const [open, setOpen] = useGameState("engine.Trivia.open", false);
-  const [q, a] = TRIVIA[order.current[n % order.current.length]];
+  const [q, a] = TRIVIA[order[n % order.length]];
   const win = score.findIndex((s) => s >= 7);
   const next = (team: number | null, el?: Element) => {
     if (team !== null) { setScore((s) => s.map((v, k) => (k === team ? v + 1 : v))); if (el) burstFrom(el, ["🧠", "✨"], 8); }

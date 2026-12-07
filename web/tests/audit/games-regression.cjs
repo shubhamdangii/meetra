@@ -101,6 +101,14 @@ async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(pro
     await expect(page.locator('.gm-bar').first()).toHaveText(/Asha6/); await page.reload(); await expect(page.locator('.gm-bar').first()).toHaveText(/Asha6/);
     await click('Next question'); await expect(button("I'm Asha, let me vote")).toBeVisible();
   });
+  await check('Trivia keeps the same question and revealed answer through reload',async()=>{
+    await start('trivia');const question=await page.locator('.gm-q').textContent();await click('Reveal answer');const answer=await page.locator('.gm-answer').textContent();await page.reload();await expect(page.locator('.gm-q')).toHaveText(question);await expect(page.locator('.gm-answer')).toHaveText(answer);await click('Nobody');const next=await page.locator('.gm-q').textContent();await page.reload();await expect(page.locator('.gm-q')).toHaveText(next);await expect(button('Reveal answer')).toBeVisible();
+  });
+  for(const id of ['taboo','dumb-charades'])await check(`${id}: reload preserves the current word and next-card sequence`,async()=>{
+    await start(id);if(!global.gameClockInstalled){await page.clock.install();global.gameClockInstalled=true;}await page.getByRole('button',{name:/Team A: start/}).click();
+    const seen=[];for(let i=0;i<4;i++){await expect(page.locator('.gm-word')).toBeVisible();seen.push(await page.locator('.gm-word').textContent());await click('✅ Got it');}
+    const current=await page.locator('.gm-word').textContent();await page.reload();await expect(page.locator('.gm-word')).toHaveText(current);const saved=await page.evaluate(id=>JSON.parse(sessionStorage.getItem(`minglos-round:v1:${id}:engine.TeamRound.position`)).value,id);expect(saved).toBe(4);await click('⏭ Skip / buzz');const cursor=await page.evaluate(id=>JSON.parse(sessionStorage.getItem(`minglos-round:v1:${id}:engine.TeamRound.position`)).value,id);expect(cursor).toBe(5);expect(seen).not.toContain(await page.locator('.gm-word').textContent());await page.clock.resume();
+  });
   await check('Table Trivia: scoring, first to seven, winner survives reload and rematch', async () => {
     await start('trivia');
     for(let i=0;i<7;i++){await click('Reveal answer'); await click('Team A ✓');}
