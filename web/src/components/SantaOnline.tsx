@@ -37,14 +37,14 @@ export default function SantaOnline() {
       </div>
     );
   }
-  if (gameId) return <GameView key={gameId} id={gameId} />;
-  return <Lobby code={code} />;
+  if (gameId) return <GameView key={JSON.stringify([gameId, auth.session.user.id, auth.me?.id])} id={gameId} />;
+  return <Lobby key={JSON.stringify([auth.session.user.id, auth.me?.id])} code={code} />;
 }
 
 function OnlineRules() {
   return <details className="acc gm-how"><summary>How to play · online Secret Santa rules</summary><div className="acc-body">
     <h3>How to play</h3><ol><li>Log in, create a room and share its six-character code. Each friend joins from their own account.</li><li>Agree on a budget, theme and gift date. The host draws once at least three players have joined.</li><li>Show your own recipient privately and hide the screen afterwards. Nobody draws themselves.</li><li>At the reveal time, the server unlocks all pairs. Afterwards, share gift photos or videos and vote.</li></ol>
-    <h3>Rules</h3><ul><li>Only the host controls the draw, joining window, departures and new rounds.</li><li>A late join needs host approval. Adding someone to the current draw changes everyone’s assignment; queuing them preserves this round.</li><li>The host can see every pair before reveal. Other players see only their own recipient.</li><li>One vote per category; you may change it but cannot vote for your own post.</li></ul>
+    <h3>Rules</h3><ul><li>Only the host controls the draw, joining window, departures and new rounds. Leaving the draw does not transfer hosting: the host can return through Your games to manage the room.</li><li>A late join needs host approval. Adding someone to the current draw changes everyone’s assignment; queuing them preserves this round.</li><li>The host can see every pair before reveal. Other players see only their own recipient.</li><li>One vote per category; you may change it but cannot vote for your own post.</li></ul>
     <h3>Do</h3><ul><li>Use your own account, keep your code within the group and respect the agreed budget.</li><li>Reconnect with the same account and room link after a connection drop.</li><li>Ask permission before uploading someone’s photo or video.</li></ul>
     <h3>Don’t</h3><ul><li>Don’t share assignments early or redraw without telling everyone.</li><li>Don’t use another person’s account or upload personal contact details.</li><li>Don’t assume an action completed after a network error; reconnect and check the room before repeating it.</li></ul>
   </div></details>;
@@ -61,24 +61,30 @@ function Lobby({ code }: { code: string | null }) {
   const [name, setName] = useState(auth.me?.display_name ?? "");
   const [joinCode, setJoinCode] = useState(code ?? "");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const actionLock = useRef(false); const createdCode = useRef<string | null>(null);
+  const [gamesError, setGamesError] = useState(false);
   const tomorrow8 = useMemo(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(20, 0, 0, 0); return d; }, []);
   const [f, setF] = useState({ title: "", budget: "", theme: "", reveal: toLocalInput(tomorrow8), play: true });
-  useEffect(() => { myGames(sb).then(setGames).catch(() => setGames([])); }, [sb]);
+  const listVersion = useRef(0);
+  const loadGames = useCallback(async () => { const version = ++listVersion.current; setGamesError(false); try { const list = await myGames(sb); if (version === listVersion.current) setGames(list); } catch { if (version === listVersion.current) setGamesError(true); } }, [sb]);
+  useEffect(() => { void loadGames(); return () => { ++listVersion.current; }; }, [loadGames]);
   useEffect(() => { if (!name && auth.me?.display_name) setName(auth.me.display_name); }, [auth.me, name]);
 
   const create = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy) return; setErr("");
+    e.preventDefault(); if (busy || actionLock.current) return; setErr("");
     const at = new Date(f.reveal);
     if (!f.title.trim()) return setErr("Give the game a name.");
     if (isNaN(at.getTime())) return setErr("Pick the reveal date and time.");
     if (f.play && !name.trim()) return setErr("Type your name for the draw.");
-    setBusy(true);
+    actionLock.current = true; setBusy(true);
     try {
-      const c = await createGame(sb, { title: f.title, budget: f.budget, theme: f.theme, revealAt: at, play: f.play, name });
+      const c = createdCode.current ?? await createGame(sb, { title: f.title, budget: f.budget, theme: f.theme, revealAt: at, play: f.play, name });
+      createdCode.current = c;
       const id = await joinOrFind(c);
       toast("Game created. Share the code with your friends.");
       router.push(`/santa/?game=${id}`);
-    } catch (x) { setErr(errText(x)); setBusy(false); }
+    } catch (x) { setErr(createdCode.current ? `Game created. Code: ${createdCode.current}. Retry opening it; a new game won’t be created.` : errText(x)); setBusy(false); }
+    finally { actionLock.current = false; }
   };
   // the host who does not play cannot "join"; find the new game in their list instead
   const joinOrFind = async (c: string) => {
@@ -87,12 +93,13 @@ function Lobby({ code }: { code: string | null }) {
     return g.id;
   };
   const join = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy) return; setErr("");
+    e.preventDefault(); if (busy || actionLock.current) return; setErr("");
     if (!/^[A-Za-z0-9]{6}$/.test(joinCode.trim())) return setErr("The code has 6 letters and numbers.");
     if (!name.trim()) return setErr("Type your name for the draw.");
-    setBusy(true);
+    actionLock.current = true; setBusy(true);
     try { const id = await joinGame(sb, joinCode.trim(), name); router.push(`/santa/?game=${id}`); }
     catch (x) { setErr(errText(x)); setBusy(false); }
+    finally { actionLock.current = false; }
   };
 
   return (
@@ -117,10 +124,11 @@ function Lobby({ code }: { code: string | null }) {
               <select value={f.theme} onChange={(e) => setF({ ...f, theme: e.target.value })}><option value="">No theme</option>{SANTA_THEMES.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
             <label className="santa-check"><input type="checkbox" checked={f.play} onChange={(e) => setF({ ...f, play: e.target.checked })} /><span>I&apos;m playing too (put me in the draw)</span></label>
             {f.play && <label className="santa-field"><span>Your name in the draw</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={30} /></label>}
-            <button className="btn btn-ink" type="submit" disabled={busy}>Create game</button>
+            <button className="btn btn-ink" type="submit" disabled={busy}>{createdCode.current ? "Open created game" : "Create game"}</button>
           </form>
         )}
       </div>
+      {gamesError && <p className="santa-err" role="alert">Couldn’t load your games. <button type="button" onClick={loadGames}>Retry</button></p>}
       {!!games?.length && (
         <section className="santa-mine">
           <h2>Your games</h2>
@@ -147,7 +155,7 @@ function GameView({ id }: { id: string }) {
   const loadVersion = useRef(0);
   const actionPending = useRef(false);
   const load = useCallback(async () => { const version = ++loadVersion.current; try { const data = await loadGame(sb, id); if (version === loadVersion.current) { setD(data); setErr(""); } } catch (x) { if (version === loadVersion.current) setErr(errText(x)); } }, [sb, id]);
-  const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active");
+  const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active" && (p.joined_round ?? 1) <= (d.game?.current_round ?? 1));
   useEffect(() => { const refresh = () => { if (!document.hidden && navigator.onLine) void load(); }; refresh(); const t = setInterval(refresh, 30000); window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh); return () => { clearInterval(t); ++loadVersion.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
   useEffect(() => {
     if (!sb) return;
@@ -182,7 +190,7 @@ function GameView({ id }: { id: string }) {
   const wasRevealed = useRef(revealed);
   useEffect(() => { if (revealed && !wasRevealed.current) load(); wasRevealed.current = revealed; }, [revealed, load]);
 
-  if (err && !d) return <div className="wrap santa"><OnlineRules /><p className="santa-err" role="alert">{err}</p><Link className="btn btn-white" href="/santa/">Back</Link></div>;
+  if (err && !d) return <div className="wrap santa"><OnlineRules /><p className="santa-err" role="alert">{err}</p><button type="button" className="btn btn-sun" onClick={load}>Retry</button> <Link className="btn btn-white" href="/santa/">Back</Link></div>;
   if (!d) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 320 }} /></div>;
   if (!game) return (
     <div className="wrap santa"><OnlineRules /><SantaHead title="Game not" accent="found." line="It was deleted, or you are not in it. Ask the host for the code." /><Link className="btn btn-sun" href="/santa/">Join with a code</Link></div>
@@ -229,7 +237,7 @@ function GameView({ id }: { id: string }) {
       <Link className="btn btn-white btn-sm back-btn" href="/santa/">‹ Your games</Link>
       <SantaHead title={game.title} accent={isHost ? "(you host)" : ""} line={[game.budget && `Budget ${game.budget}`, game.theme && `Theme: ${game.theme}`].filter(Boolean).join(" · ") || "Secret Santa"} />
 
-      {err && <p className="santa-err" role="alert">{err}</p>}
+      {err && <p className="santa-err" role="alert">{err} <button type="button" onClick={load}>Retry</button></p>}
       <Countdown revealAt={revealAt} now={now} drawn={!!game.drawn_at} revealed={revealed} />
 
       {game.drawn_at && !playing && !isHost && <section className="santa-card santa-late-state" role="status">
@@ -251,8 +259,8 @@ function GameView({ id }: { id: string }) {
             ))}
           </ul>
           {isHost ? (
-            <button className="btn btn-sun" type="button" disabled={d.players.length < 3} onClick={() => run(() => rpc(sb, "santa_draw", { p_game: game.id }), "Names drawn. Everyone can see their person now.")}>
-              {d.players.length < 3 ? `Need ${3 - d.players.length} more to draw` : `Draw names for ${d.players.length}`}
+            <button className="btn btn-sun" type="button" disabled={activePlayers.length < 3} onClick={() => run(() => rpc(sb, "santa_draw", { p_game: game.id }), "Names drawn. Everyone can see their person now.")}>
+              {activePlayers.length < 3 ? `Need ${3 - activePlayers.length} more to draw` : `Draw names for ${activePlayers.length}`}
             </button>
           ) : <p className="fine">The host draws names once everyone has joined.</p>}
         </section>
@@ -292,9 +300,11 @@ function GameView({ id }: { id: string }) {
               {p.status !== "active" && assigned && <><button className="linkish" type="button" onClick={() => handleDeparture(p, "keep")}>Keep assignment</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "skip")}>Skip</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "redraw")}>Re-shuffle</button></>}
             </span></li>;
         })}</ul></div>
-        {!revealed && playing && <button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: "Your draw result will stay as it is until the host chooses how to handle it.", ok: "Leave room", cancel: "Stay", danger: true })) { await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false); router.push("/santa/"); } }}>Leave room</button>}
+
         {revealed && <div className="santa-next-round"><h3>Start a new round</h3><label className="santa-field"><span>Next reveal date and time</span><input type="datetime-local" min={toLocalInput(new Date(Date.now() + 10 * 60e3))} value={nextReveal} onChange={(e) => setNextReveal(e.target.value)} /></label><button className="btn btn-ink btn-sm" type="button" onClick={startNextRound}>Draw round {currentRound + 1}</button></div>}
       </section>}
+
+      {!revealed && playing && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false)) router.push("/santa/"); } }}>Leave room</button></section>}
 
       {revealed && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
 
