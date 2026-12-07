@@ -1,11 +1,10 @@
 "use client";
 // Small shared event pieces: who's coming (photos only), the exact location for confirmed guests,
 // and the event type + cover/photo picker (with upload) used by the host and admin event forms.
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
-import { EVENT_TYPES, imgSrc, typeImagePath, typeImages } from "@/lib/events";
-import manifest from "@/lib/image-manifest.json";
+import { EVENT_TYPES, eventCoverChoices, imgSrc, isRunningCoverType } from "@/lib/events";
 import { MAX_PHOTO_MB, crowdLine, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
@@ -54,20 +53,16 @@ export function ExactLocation({ planRef, compact = false }: { planRef: string; c
 }
 
 /* ---------- event type + cover/photo picker ---------- */
-const FOLDERS = (manifest as unknown as { events: Record<string, string[]> }).events;
-const typeImageLabel = (type: string) => {
-  const n = (FOLDERS[type] ?? []).filter((f) => f !== "cover.webp").length;
-  return n ? ` (cover + ${n} real photo${n === 1 ? "" : "s"})` : " (illustrated cover)";
-};
-
-export function EventTypePicker({ type, image, onChange }: { type: string; image: string; onChange: (v: { event_type: string; image_url: string }) => void }) {
+export function EventTypePicker({ type, title, category, image, onChange }: { type: string; title: string; category: string; image: string; onChange: (v: { event_type: string; image_url: string }) => void }) {
   const auth = useAuth(); const { toast } = useApp();
   const uploads = useTypeUploads();
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const folder = type && FOLDERS[type] ? FOLDERS[type].map((f) => typeImagePath(type, f)) : [];
-  const illustratedCover = folder.find((f) => f.endsWith("/cover.webp"));
-  const options = illustratedCover ? [illustratedCover] : [...(uploads[type] ?? []), ...folder];
+  const coverGroup = useId();
+  const running = isRunningCoverType(`${type} ${title}`);
+  const choices = eventCoverChoices(running ? "Run Club" : type, category);
+  const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
+  if (image && !running && !options.some((option) => option.src === image)) options.push({ src: image, label: "Current saved image" });
   const known = !type || EVENT_TYPES.includes(type);
   // "Other": the admin/host writes their own event type (photos uploaded for it are saved under that name)
   const [otherOpen, setOtherOpen] = useState(false);
@@ -82,7 +77,7 @@ export function EventTypePicker({ type, image, onChange }: { type: string; image
     }
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
-    if (added) { onChange({ event_type: type, image_url: last }); toast(`${added} photo${added > 1 ? "s" : ""} added to ${type} ✓`); }
+    if (added) { if (!running) onChange({ event_type: type, image_url: last }); toast(`${added} photo${added > 1 ? "s" : ""} added to ${type} ✓`); }
   }
 
   return (
@@ -92,26 +87,30 @@ export function EventTypePicker({ type, image, onChange }: { type: string; image
         if (e.target.value === "__other") { setOtherOpen(true); onChange({ event_type: "", image_url: "" }); return; }
         setOtherOpen(false);
         const t = e.target.value === "__none" ? "" : e.target.value;
-        onChange({ event_type: t, image_url: typeImages(t)[0] ? typeImagePath(t, FOLDERS[t][0]) : "" });
+        onChange({ event_type: t, image_url: "" });
       }}>
         <option value="__none">Choose an event type…</option>
-        {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}{typeImageLabel(t)}</option>)}
+        {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         <option value="__other">✦ Other (write your own)</option>
       </select>
       {other && <input aria-label="Your event type" value={type} maxLength={60} placeholder="e.g. Chess Café, Poetry Picnic" autoFocus={otherOpen && !type}
         onChange={(e) => onChange({ event_type: e.target.value, image_url: image && !image.startsWith("/images/") ? image : "" })} />}
+      <fieldset className="event-cover-choices">
+        <legend>Cover picture</legend>
+        {running && <label><input type="radio" name={coverGroup} checked={!choices.some((choice) => choice.src === image)}
+          onChange={() => onChange({ event_type: type, image_url: "" })} /> Rotate by event date</label>}
+        <div className="img-grid">
+          {options.map(({src, label}) => (
+            <label key={src} className={image === src ? "on" : ""}>
+              <input type="radio" name={coverGroup} checked={image === src} onChange={() => onChange({ event_type: type, image_url: src })} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imgSrc(src)!} alt="" loading="lazy" />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {type && <>
-        <small className="muted">{illustratedCover ? "This illustrated cover is used on event cards. Real photos stay in the event gallery." : "Tap a photo to use it on the event card."}</small>
-        {options.length > 0 && (
-          <div className="img-grid" role="radiogroup" aria-label="Event photo">
-            {options.map((src) => (
-              <button key={src} type="button" role="radio" aria-checked={illustratedCover ? src === illustratedCover : image === src} className={illustratedCover ? src === illustratedCover ? "on" : "" : image === src ? "on" : ""} onClick={() => onChange({ event_type: type, image_url: src })}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={imgSrc(src)!} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
         <div className="img-add">
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
           <button type="button" className="btn btn-white btn-sm" disabled={busy || !auth.client} onClick={() => fileRef.current?.click()}>{busy ? "Uploading…" : "＋ Upload photos"}</button>
