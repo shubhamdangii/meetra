@@ -35,7 +35,7 @@
 @media(max-width:760px){
  .site-header .nav{min-height:58px;gap:6px}
  .site-header .menu-btn,.site-header .login-btn,.site-header .city-btn,.site-header .avatar-btn{min-height:44px}
- .site-header .menu-btn{min-width:44px}
+ .site-header .menu-btn,.site-header .avatar-btn{min-width:44px}
  .site-header .city-btn{background:#f7f9ef;border-color:#dce3cc}
  .site-header .nav-right{gap:6px}
  .swap-hero{padding-top:18px;padding-bottom:32px}
