@@ -142,7 +142,13 @@ const tabOf = (c: Card): Tab => {
   return c.active ? "active" : "inactive";
 };
 
-export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, newTick = 0 }: {
+export type DashboardEventScope = {
+  kind: "Live events" | "Upcoming" | "Completed" | "Live events without a host";
+  city: string; from: string; to: string;
+};
+
+export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, newTick = 0 }: {
+  dashboardScope?: DashboardEventScope; clearScope?: () => void;
   mode: "admin" | "host"; events: LibEvent[] | null; hosts?: AdminHost[]; city?: string; onChange?: () => void;
   goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onOpen?: (e: LibEvent) => void; newTick?: number;
 }) {
@@ -219,8 +225,19 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     return (!from || d >= from) && (!to || d <= to);
   };
   // always in date order: nearest upcoming first (newest first on the Past tab); example plans (no date) after the events
-  const cards = all.filter((c) => tabFor(c) === tab && focusOk(c) && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" || tab === "over" || tab === "cancelled" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
+  const inView = (c: Card) => {
+    if (!dashboardScope) return tabFor(c) === tab;
+    const e = c.ev;
+    if (!e || (dashboardScope.city && e.city_slug !== dashboardScope.city)) return false;
+    const day = istYmd(e.starts_at);
+    if (day < dashboardScope.from || day > dashboardScope.to) return false;
+    if (dashboardScope.kind === "Completed") return e.display_status === "completed";
+    if (e.display_status !== "active" || e.is_active === false) return false;
+    if (dashboardScope.kind === "Upcoming") return Date.parse(e.starts_at) > Date.now();
+    return dashboardScope.kind !== "Live events without a host" || e.host_id === null;
+  };
+  const cards = all.filter((c) => inView(c) && focusOk(c) && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" || tab === "over" || tab === "cancelled" || dashboardScope?.kind === "Completed" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
   // admin rows grouped by day (India time)
   const days = useMemo(() => { const m: [string, Card[]][] = []; for (const c of cards) { if (!c.ev) continue; const d = istYmd(c.ev.starts_at); const last = m[m.length - 1]; if (last && last[0] === d) last[1].push(c); else m.push([d, [c]]); } return m; }, [cards]);
   // bulk Active / Inactive: real events that have the switch
@@ -362,13 +379,14 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
     <section className="lib" id="event-library">
       <div className="lib-head">
         <div><b>{admin ? "📅 Events" : "📚 Event library"}</b><small>{admin ? "Every event by date. Tap an event to open it." : "Pick any event and add your own date. The team approves it."}</small></div>
-        <button className="btn btn-sun btn-sm" onClick={() => setChooser(true)}>＋ New event</button>
+        {!dashboardScope && <button className="btn btn-sun btn-sm" onClick={() => setChooser(true)}>＋ New event</button>}
       </div>
       <div className="lib-bar">
         <input className="adm-search" placeholder="Search events…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
-        {!lockCity && <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>}
+        {!lockCity && !dashboardScope && <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>}
       </div>
-      {admin && <button type="button" className={`btn btn-white btn-sm ev-filter-btn${nF ? " on" : ""}`} aria-expanded={showF} onClick={() => setShowF((v) => !v)}>⚙ Filters{nF ? ` (${nF})` : ""} {showF ? "▴" : "▾"}</button>}
+      {dashboardScope && <p className="ev-focus"><strong>{dashboardScope.kind}</strong> · {dashboardScope.city ? cityName(dashboardScope.city) : "All cities"} · {dayLabel(dashboardScope.from)}{dashboardScope.from !== dashboardScope.to && ` to ${dayLabel(dashboardScope.to)}`} · {events ? cards.length : "…"} shown · <button type="button" className="adm-link" onClick={clearScope}>Show all events</button></p>}
+      {admin && !dashboardScope && <button type="button" className={`btn btn-white btn-sm ev-filter-btn${nF ? " on" : ""}`} aria-expanded={showF} onClick={() => setShowF((v) => !v)}>⚙ Filters{nF ? ` (${nF})` : ""} {showF ? "▴" : "▾"}</button>}
       {(!admin || showF) && <>
       <SortBar v={sort} onChange={setSort} id={`lib-${mode}`} />
       <div className="lib-bar lib-dates">
@@ -381,7 +399,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
         {dateF !== "any" && <button type="button" className="btn btn-white btn-sm" onClick={() => { setDateF("any"); setDay(""); setFrom(""); setTo(""); }}>Clear date</button>}
       </div>
       </>}
-      {admin && (
+      {admin && !dashboardScope && (
         <div className="ev-attn" aria-label="Needs attention">
           {attn.nohost > 0 && <button type="button" className={`ev-chip warn${focus === "nohost" ? " on" : ""}`} onClick={() => goFocus("nohost")}>🎙️ <b>{attn.nohost}</b> live without a host</button>}
           {attn.requests > 0 && <button type="button" className={`ev-chip warn${focus === "requests" ? " on" : ""}`} onClick={() => goFocus("requests")}>🎟 <b>{attn.requests}</b> with seat requests waiting</button>}
@@ -391,11 +409,11 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
           {!attn.nohost && !attn.requests && !attn.drafts && <span className="ev-ok">✓ Nothing needs you right now</span>}
         </div>
       )}
-      <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
+      {!dashboardScope && <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setFocus(null); }}>
           {tab === k && <motion.span layoutId={`lib-tab-${mode}`} className="lib-tab-bg" transition={spring} />}
           <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
-        </button>))}</div>
+        </button>))}</div>}
       {focus && <p className="ev-focus">Showing live events {focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
       {admin && pickable.length > 0 && (
         <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
@@ -408,7 +426,7 @@ export function EventLibrary({ mode, events, hosts = [], city: lockCity, onChang
         </div>
       )}
       {admin && tab !== "templates" && events !== null ? (!cards.length ? (
-        <div className="lib-empty"><span aria-hidden="true">🗂️</span><b>{focus ? "Nothing here. " : q ? `Nothing for "${q}". ` : tab === "live" ? "No live events. " : "Nothing here. "}</b>{tab === "live" && !focus && <small>Hidden events are in the Hidden tab.</small>}</div>
+        <div className="lib-empty"><span aria-hidden="true">🗂️</span><b>{dashboardScope ? "No matching events." : focus ? "Nothing here. " : q ? `Nothing for "${q}". ` : tab === "live" ? "No live events. " : "Nothing here. "}</b>{!dashboardScope && tab === "live" && !focus && <small>Hidden events are in the Hidden tab.</small>}</div>
       ) : (
         <div className="ev-days">{days.map(([d, list]) => (
           <section key={d} className="ev-day"><h4>{dayLabel(d)} <small>{list.length}</small></h4>

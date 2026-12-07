@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { ALL_CITIES, LoadError, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
 
+import type { DashboardEventScope } from "../EventLibrary";
+
 type Dash = {
   from: string; to: string;
   events: { live: number; upcoming: number; completed: number; hidden: number; no_host: number; seats: number; booked: number };
@@ -27,7 +29,7 @@ function rangeDates(r: Range): [string, string] {
 }
 const dayLabel = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void }) {
+export function AdminDashboard({ go, openEvents }: { openEvents: (scope: DashboardEventScope) => void; go: (tab: string, req?: string) => void }) {
   const [range, setRange] = useState<Range>("week"); const [city, setCity] = useState("");
   const [from, to] = useMemo(() => rangeDates(range), [range]);
   const d = useRpc<Dash>("admin_dashboard_range", { p_from: from, p_to: to, p_city: city || null });
@@ -56,12 +58,12 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
       <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>
 
       <div className="dash-strip">{cards.map(([ic, n, l, tab]) => (
-        <button key={l} type="button" className="dash-kpi" onClick={() => tab && go(tab)}>
+        <button key={l} type="button" className="dash-kpi" disabled={!x} onClick={() => { if (l === "Live events" || l === "Upcoming" || l === "Completed") openEvents({ kind: l, from, to, city }); else if (tab) go(tab); }}>
           <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small></button>))}</div>
 
       {d.error ? <LoadError label="dashboard totals" retry={d.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
         {(x.events.no_host > 0 || x.requests.pending > 0) && <div className="dash-alerts">
-          {x.events.no_host > 0 && <button type="button" className="ev-chip warn" onClick={() => go("events")}>🎙️ <b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</button>}
+          {x.events.no_host > 0 && <button type="button" className="ev-chip warn" onClick={() => openEvents({ kind: "Live events without a host", from, to, city })}>🎙️ <b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</button>}
           {x.requests.pending > 0 && <button type="button" className="ev-chip warn" onClick={() => go("requests")}>🎟 <b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</button>}
         </div>}
         <div className="dash-two">
