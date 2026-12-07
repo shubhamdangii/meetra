@@ -116,6 +116,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
+ await check('Explore series count matches the event page and all alternative dates open',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   const first=s.plans[3];
+   for(let i=1;i<=6;i++){
+     const shift=value=>new Date(Date.parse(value)+i*864e5).toISOString();
+     s.plans.push({...first,id:810+i,plan_ref:`memory-${810+i}`,starts_on:shift(first.starts_at).slice(0,10),
+       starts_at:shift(first.starts_at),ends_at:shift(first.ends_at),booking_closes_at:shift(first.booking_closes_at)});
+   }
+   await p.goto(base+'/events/?q=chai%20boards');
+   await expect(p.getByText('Next date · 6 more dates')).toBeVisible();
+   await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
+   const alternatives=p.getByRole('region',{name:'More dates for Boards & Chai'});
+   await expect(alternatives.getByRole('link',{name:'Boards & Chai',exact:true})).toHaveCount(4);
+   await alternatives.getByText('Show all 6 alternative dates').click();
+   await expect(alternatives.locator('details a')).toHaveCount(2);
+   await alternatives.locator('details a').last().click();
+   await expect(p).toHaveURL(/id=memory-816/);
+   await close(f);
+ });
  await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
  await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);await close(f)});
  await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await close(f)}});

@@ -9,7 +9,7 @@ import { useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { PhotoStrip } from "../Photos";
@@ -147,7 +147,9 @@ function EventDetails() {
   const closedTitle = phase === "live" ? "This event is live" : phase === "ended" ? "This event has ended" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : phase === "ended" ? "This event is over, so it no longer takes requests." : "This event is no longer accepting requests.";
   const pct = Math.round((1 - left / e.seats) * 100);
-  const sameKey = upcoming.filter((x) => x.city === e.city && x.id !== e.id && (x.key === e.key || (x.title === e.title && x.area === e.area && x.audience === e.audience && x.price === e.price && x.priceType === e.priceType))).slice(0, 4);
+  const series = eventSeriesKey(e);
+  const moreDates = upcoming.filter((x) => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
+    .sort((a, b) => +startsAt(a) - +startsAt(b));
   const others = upcoming.filter((x) => x.city === e.city && x.key !== e.key && x.day <= e.day + 7).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i).slice(0, 4);
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
@@ -420,7 +422,14 @@ function EventDetails() {
         </aside>
       </div>
 
-      {sameKey.length > 0 && <section className="sec" style={{ paddingBottom: 0 }}><div className="group-head"><h3>More dates for {e.title.split(" · ")[0]}</h3></div><div className="grid">{sameKey.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
+      {moreDates.length > 0 && <section className="sec" style={{ paddingBottom: 0 }} aria-labelledby="more-dates-heading">
+        <div className="group-head"><h3 id="more-dates-heading">More dates for {e.title}</h3></div>
+        <div className="grid">{moreDates.slice(0, 4).map((x, i) => <EventCard key={x.id} e={x} index={i} readable extra={<b>{fmtDay(x.date)}</b>} />)}</div>
+        {moreDates.length > 4 && <details key={e.id}>
+          <summary className="btn btn-white">Show all {moreDates.length} alternative dates</summary>
+          <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={eventUrl(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
+        </details>}
+      </section>}
       <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>
 
       <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{bookingCta}</a></div>

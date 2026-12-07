@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { PlansMap } from "../Home";
 
@@ -64,18 +64,17 @@ export default function EventsPage() {
   const list = inRange.filter(e => cat === "all" || e.cat === cat);
 
   const series = new Map<string, MeetEvent[]>();
-  const seriesKey = (e: MeetEvent) => JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);
   const groupDates = !date && when === "all";
   if (groupDates) for (const e of list) {
     if (!canRequest(e)) continue;
-    const key = seriesKey(e);
+    const key = eventSeriesKey(e);
     const dates = series.get(key) ?? [];
     dates.push(e);
     series.set(key, dates);
   }
   const byDay = new Map<string, MeetEvent[]>();
   list.forEach((e) => {
-    const first = series.get(seriesKey(e))?.[0];
+    const first = series.get(eventSeriesKey(e))?.[0];
     if (first && canRequest(e) && first.id !== e.id) return;
     const k = fmtDay(e.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); });
   const days = [...byDay.entries()];
@@ -238,7 +237,7 @@ export default function EventsPage() {
                 <span>{evs.length} plan{evs.length === 1 ? "" : "s"}</span>
               </div>
               <div className="grid x-grid">{evs.map((e, i) => {
-                const dates = canRequest(e) ? series.get(seriesKey(e)) : undefined;
+                const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
                 return <EventCard key={e.id} e={e} index={i} readable extra={dates && dates.length > 1 ? <small>Next date · {dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
               })}</div>
             </motion.section>
