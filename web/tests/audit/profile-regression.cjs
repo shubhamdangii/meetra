@@ -48,11 +48,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
  await check('mobile header avatar stays circular without shrinking the tap target', async () => {
    const f = await fixture();
-   f.state.users[0].avatar_url = '/images/events/Boards/cover.webp';
+   f.state.users[0].avatar_url = '/icons/icon-192.png';
    await f.page.reload();
    const avatar = f.page.getByRole('button', { name: 'Your account', exact: true });
    const photo = avatar.locator('img');
    await expect(photo).toBeVisible();
+   await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
    for (const width of [320, 390, 760]) {
      await f.page.setViewportSize({ width, height: 844 });
      const button = await avatar.boundingBox();
