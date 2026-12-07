@@ -11,7 +11,7 @@ import { CONFIG } from "@/lib/config";
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Plus Jakarta Sans for everything, Caveat for sticker captions. Both free Google Fonts (SIL Open Font License).
 const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
-const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap" });
+const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const live = "India";
@@ -50,12 +50,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${hand.variable}`}>
       <head>
-        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261206-feedback-v2`} />
+        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261207-keyboard`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=1`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
+        <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <AppProvider>
           <NotificationsProvider>
@@ -63,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ScrollFX />
             <ScrollUpFX />
             <Header />
-            <main id="main">{children}</main>
+            <main id="main" tabIndex={-1}>{children}</main>
             <Footer />
             <PwaSetup />
             <InstallBanner />

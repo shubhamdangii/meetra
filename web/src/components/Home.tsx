@@ -507,7 +507,7 @@ export function SwapHero() {
               }}
               whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k < 2 ? "eager" : "lazy"} />
+              <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k === 0 ? "eager" : "lazy"} decoding="async" />
               <figcaption>{p.caption?.toLowerCase()}</figcaption>
             </motion.figure>
           ))}
