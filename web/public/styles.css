@@ -3807,3 +3807,18 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.meetup-carousel{flex:1 1 440px;min-width:0;width:100%;max-width:620px}
+.meetup-carousel-frame{position:relative;isolation:isolate;aspect-ratio:5/4;overflow:hidden;border-radius:28px;background:var(--ink);touch-action:pan-y;box-shadow:0 18px 45px #25302a26}
+.meetup-carousel-slide{position:absolute;inset:0;pointer-events:none}
+.meetup-carousel-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.meetup-carousel-caption{position:absolute;inset:auto 0 0;z-index:1;display:flex;justify-content:space-between;align-items:end;gap:12px;padding:42px clamp(16px,3vw,30px) 18px;background:linear-gradient(transparent,#121816eb);font-size:clamp(1.12rem,2.6vw,1.85rem);font-weight:800;color:#fff;line-height:1.15}
+.meetup-carousel-caption:focus-visible{outline-offset:-5px}
+.meetup-carousel-controls,.meetup-carousel-dots{display:flex;align-items:center;justify-content:center}
+.meetup-carousel-controls{gap:4px;margin-top:10px}
+.meetup-carousel-controls button{display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--ink);border-radius:999px}
+.meetup-carousel-controls>button{border:1px solid var(--bd);background:var(--paper)}
+.meetup-carousel-dots button{min-width:28px;border:0;background:none}
+.meetup-carousel-dots span{width:8px;height:8px;border-radius:999px;background:currentColor;opacity:.4}
+.meetup-carousel-dots button[aria-current=true] span{width:18px;opacity:1}
+@media(max-width:760px){.meetup-carousel{flex-basis:auto}.meetup-carousel-frame{border-radius:20px}}
