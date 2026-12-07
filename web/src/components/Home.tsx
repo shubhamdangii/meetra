@@ -693,11 +693,9 @@ export function Deck() {
               })}
             </div>
             {n > 1 && <div className="deck-navigation" aria-label="Carousel controls">
-              <button className="pill" type="button" aria-label="Previous plan" onClick={() => go(-1)}>←</button>
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
                 className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
-              <button className="pill" type="button" aria-label="Next plan" onClick={() => go(1)}>→</button>
               {!reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}
