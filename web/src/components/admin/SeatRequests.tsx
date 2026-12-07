@@ -22,9 +22,20 @@ const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["approved",
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function SeatRequests({ cities }: { cities: string[] | null }) {   // null = main admin: every city
+export type DashboardRequestScope = {
+  kind: "Seat requests" | "To review" | "Waiting list" | "Confirmed seats";
+  city: string;
+  from: string;
+  to: string;
+};
+
+export function SeatRequests({ cities, dashboardScope, clearScope }: {
+  cities: string[] | null;
+  dashboardScope?: DashboardRequestScope;
+  clearScope: () => void;
+}) {   // null = main admin: every city
   const auth = useAuth(); const { adminById: byId, today, toast, confirm } = useApp();
-  const requestQuery = useRpc<R[]>("admin_all_requests", { p_from: null, p_to: null });
+  const requestQuery = useRpc<R[]>("admin_all_requests", { p_from: dashboardScope?.from ?? null, p_to: dashboardScope?.to ?? null });
   const rows = requestQuery.data;
   const load = requestQuery.reload;
   const actionLock = useRef(false);
@@ -53,11 +64,12 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
   const t0 = ymd(today), t1 = ymd(new Date(today.getTime() + 864e5)), t7 = ymd(new Date(today.getTime() + 7 * 864e5));
   const inDate = useCallback((r: R) => {
     const d = r.plan_date;
+    if (dashboardScope) return d >= dashboardScope.from && d <= dashboardScope.to && (!dashboardScope.city || r.city_slug === dashboardScope.city);
     switch (date) {
       case "upcoming": return d >= t0; case "today": return d === t0; case "tomorrow": return d === t1;
       case "week": return d >= t0 && d <= t7; case "past": return d < t0; case "pick": return !day || d === day; default: return true;
     }
-  }, [date, day, t0, t1, t7]);
+  }, [date, day, t0, t1, t7, dashboardScope]);
 
   const scoped = useMemo(() => (rows ?? []).filter((r) => (!cities || cities.includes(r.city_slug)) && inDate(r) && (!host || hostOf(r) === host)), [rows, cities, inDate, host, hostOf]);
   const events = useMemo(() => {
@@ -69,9 +81,17 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
   const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => !cities || cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "-").sort(), [rows, cities, hostOf]);
   useEffect(() => { if (event && !events.some((e) => e.ref === event)) setEvent(""); }, [events, event]);
   // first come, first served: the oldest request on top, the same order the waiting list moves in
-  const statusOk = (r: R) => !status || (status === "expired" ? !!r.expired : status === "declined" ? r.status === "declined" && !r.expired : r.status === status);
+  const statusOk = (r: R) => {
+    switch (dashboardScope?.kind) {
+      case "Seat requests": return r.status !== "cancelled";
+      case "To review": return r.status === "pending";
+      case "Waiting list": return r.status === "waitlisted";
+      case "Confirmed seats": return r.status === "approved" || r.status === "attended";
+    }
+    return !status || (status === "expired" ? !!r.expired : status === "declined" ? r.status === "declined" && !r.expired : r.status === status);
+  };
   const all = useMemo(() => scoped.filter((r) => (!event || r.plan_ref === event) && statusOk(r) && (!minScore || r.profile_score >= Number(minScore)))
-    .sort((a, b) => a.requested_at.localeCompare(b.requested_at)), [scoped, event, status, minScore]); // eslint-disable-line react-hooks/exhaustive-deps
+    .sort((a, b) => a.requested_at.localeCompare(b.requested_at)), [scoped, event, status, minScore, dashboardScope]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (status === "expired" ? all : all.filter((r) => !r.expired)), [all, status]);
   const expired = useMemo(() => (status === "expired" ? [] : all.filter((r) => r.expired)), [all, status]);
   // place in the waiting list per event (1 = next to move up)
@@ -82,15 +102,19 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
   const sel = event ? byId(event) : undefined;
   const count = (s: string) => list.filter((r) => r.status === s).length;
 
+  const confirmedSeats = list.reduce((total, r) => total + (r.status === "approved" || r.status === "attended" ? r.party_size : 0), 0);
+  const shown = list.length + expired.length;
+  const requestedSeats = all.reduce((total, r) => total + r.party_size, 0);
+
   async function setTo(r: R, s: "approved" | "declined") {
     if (actionLock.current || !auth.client) return;
     actionLock.current = true; setUpdating(true);
     try {
     if (s === "declined" && !(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
-    const { data, error } = await auth.client!.from("plan_requests").update({ status: s }).eq("id", r.request_id).select("id");
+    const { data, error } = await auth.client!.from("plan_requests").update({ status: s }).eq("id", r.request_id).eq("status", r.status).eq("party_size", r.party_size).select("id");
     if (error) return toast("Couldn't update: " + error.message);
-    if (!data?.length) { load(); return toast("⚠️ Not saved: you don't have access to this request."); }
-    toast(s === "approved" ? "Approved ✓ They got a notification" : "Declined ✓ They got a notification"); load();
+    if (!data?.length) { load(); return toast("Request status, party size or access changed. Review the refreshed list before trying again."); }
+    toast(s === "approved" ? "Approved ✓" : "Declined ✓"); load();
     } catch { toast("Couldn’t confirm the change. Refresh the request status before retrying."); }
     finally { actionLock.current = false; setUpdating(false); }
 
@@ -98,7 +122,10 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="sr-filters">
+      {dashboardScope && <p className="ev-focus">
+        <strong>{dashboardScope.kind}</strong> · {dashboardScope.city ? cityName(dashboardScope.city) : "All cities"} · {dashboardScope.from}{dashboardScope.from !== dashboardScope.to && ` to ${dashboardScope.to}`} · <button type="button" className="adm-link" onClick={clearScope}>Clear dashboard filters</button>
+      </p>}
+      {!dashboardScope && <div className="sr-filters">
         <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
           <option value="">All events ({events.length})</option>
           {events.map((e) => <option key={e.ref} value={e.ref}>{e.label} ({e.n})</option>)}</select></label>
@@ -111,9 +138,11 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
           {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label><span>Priority score</span><select className="select" value={minScore} onChange={(e) => setMinScore(e.target.value)}>
           {SCORES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      </div>
+      </div>}
       <div className="sr-bar">
-        <span className="sr-sum"><b>{list.length}</b> requests · <b>{count("pending")}</b> waiting for you · {count("approved") + count("attended")} confirmed · {count("waitlisted")} on the waiting list{expired.length ? ` · ${expired.length} expired` : ""}</span>
+        {rows && <span className="sr-sum">{dashboardScope
+          ? <><b>{shown}</b> {shown === 1 ? "request" : "requests"} · <b>{requestedSeats}</b> {requestedSeats === 1 ? "seat" : "seats"}</>
+          : <><b>{list.length}</b> requests · <b>{count("pending")}</b> waiting for you · {confirmedSeats} confirmed seats · {count("waitlisted")} on the waiting list{expired.length ? ` · ${expired.length} expired` : ""}</>}</span>}
         {sel && <Link className="btn btn-white btn-sm" href={eventUrl(sel)}>Plan page</Link>}
         <button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh">↻</button>
       </div>
@@ -129,7 +158,7 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
               <div className="rq-top">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph">{(r.display_name || "?")[0]}</span>}
-                <div className="rq-id"><b>{r.full_name || r.display_name}{r.party_size > 1 ? <em> +1</em> : null}</b><small>{r.occupation || "No occupation added"}</small></div>
+                <div className="rq-id"><b>{r.full_name || r.display_name}{r.party_size > 1 ? <em> +{r.party_size - 1}</em> : null}</b><small>{r.occupation || "No occupation added"}</small></div>
                 <span className={`rq-st ${r.status}`}>{stLabel}</span>
               </div>
               {!event && <button type="button" className="rq-event" onClick={() => setEvent(r.plan_ref)}><b>{e ? e.title.split(" · ")[0] : r.plan_ref}</b><span>{e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · {cityName(r.city_slug)} · {hostOf(r)}</span></button>}
@@ -150,8 +179,8 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
                   {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
                 </div>
                 {!r.expired && ["pending", "waitlisted", "approved", "declined"].includes(r.status) && <div className="rq-acts">
-                  {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" disabled={updating} onClick={() => setTo(r, "approved")}>Approve</motion.button>}
-                  {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" disabled={updating} onClick={() => setTo(r, "declined")}>Decline</motion.button>}
+                  {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" disabled={updating || requestQuery.loading} onClick={() => setTo(r, "approved")}>Approve</motion.button>}
+                  {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" disabled={updating || requestQuery.loading} onClick={() => setTo(r, "declined")}>Decline</motion.button>}
                 </div>}
                 {r.expired && <span className="muted" style={{ fontSize: 13 }}>Expired when the event started. Nothing can be changed.</span>}
               </div>

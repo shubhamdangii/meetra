@@ -59,7 +59,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
-   else if(op==='plan_requests'&&req.method()==='PATCH'){state.updates.push(body);await new Promise(r=>setTimeout(r,300));status=state.updateFail?500:200;if(!state.updateFail)state.seats[0].status=body.status;data=state.updateFail?{message:'Unavailable'}:[{id:91}];}
+   else if(op==='plan_requests'&&req.method()==='PATCH'){state.updates.push(body);await new Promise(r=>setTimeout(r,300));status=state.updateFail?500:200;const matches=url.searchParams.get('status')==='eq.'+state.seats[0].status&&url.searchParams.get('party_size')==='eq.'+state.seats[0].party_size;if(!state.updateFail&&matches)state.seats[0].status=body.status;data=state.updateFail?{message:'Unavailable'}:matches?[{id:91}]:[];}
    else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:'memory-801',status:'attended',party_size:1,checked_in_at:new Date(now-2*86400000).toISOString(),created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:new Date(now-3*86400000).toISOString()}];
    else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
    else if(op==='submit_review'){
@@ -85,6 +85,31 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
  await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
+ await check('a guest cancellation or party size change wins over a stale approval',async()=>{
+   for(const change of [{status:'cancelled'},{party_size:3}]){
+     const f=await fixture(),{page:p,state:s}=f;
+     await expect(p.locator('.rq-id')).toContainText('Test Guest');
+     Object.assign(s.seats[0],change);
+     await p.getByRole('button',{name:'Approve',exact:true}).click();
+     await expect(p.getByText(/Request status, party size or access changed/)).toBeVisible();
+     expect(s.seats[0].status).toBe(change.status??'pending');
+     await close(f);
+   }
+ });
+ await check('confirmed dashboard shortcut shows matching bookings and counts all their seats',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   Object.assign(s.seats[0],{status:'attended',party_size:3});
+   s.seats.push({...s.seats[0],request_id:92,city_slug:'delhi'},{...s.seats[0],request_id:93,status:'pending'});
+   await p.route('**/rpc/admin_dashboard_range',r=>r.fulfill({json:{events:{live:0,upcoming:0,completed:0,no_host:0},requests:{total:2,confirmed:3,pending:1,waitlisted:0},per_day:[],next:[],hosts:[]}}));
+   await p.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/Dashboard/}).click();
+   await p.getByRole('combobox',{name:'City'}).selectOption('jaipur');
+   await p.getByRole('button',{name:/Confirmed seats/}).click();
+   await expect(p.locator('.sr-sum')).toHaveText('1 request · 3 seats');
+   await expect(p.locator('.rq-id')).toHaveText(/Test Guest \+2/);
+   await p.getByRole('button',{name:'Clear dashboard filters'}).click();
+   await expect(p.locator('.rq-id')).toHaveCount(3);
+   await close(f);
+ });
  await check('event fetch failure is actionable in default card view',async()=>{const f=await fixture(),{page:p,state:s}=f;s.eventsFail=true;await p.goto(base+'/admin/?tab=events');await expect(p.getByRole('alert').filter({hasText:'Couldn’t load events'})).toBeVisible();s.eventsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await p.getByRole('tab',{name:/Drafts/}).click();await expect(p.getByText('Future meetup',{exact:true}).first()).toBeVisible();await close(f)});
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
  await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
