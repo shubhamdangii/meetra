@@ -2,7 +2,7 @@
 // Brands & venues enquiries: a small pipeline (New → Talking → Deal done / Not now) with notes and an owner.
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { Empty, Modal, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { LoadError, Empty, Modal, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 type Lead = { id: number; name: string; company: string; kind: string; city_slug: string | null; phone: string | null; email: string | null; link: string | null;
   message: string; status: string; admin_note: string | null; owner_name: string | null; created_at: string; updated_at: string };
@@ -33,8 +33,7 @@ export function AdminBrands() {
         <select className="select" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Any type</option>{Object.entries(KIND).map(([k, lbl]) => <option key={k} value={k}>{lbl}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={l.reload}>↻</button>
       </div>
-      {l.error && <p className="form-msg err">{l.error}</p>}
-      {!l.data ? <div className="skeleton" style={{ minHeight: 140 }} /> : !list.length ? <Empty>No enquiries here. They arrive from the <b>For brands &amp; venues</b> page.</Empty> : (
+      {l.error ? <LoadError label="brand enquiries" retry={l.reload} /> : !l.data ? <div className="skeleton" style={{ minHeight: 140 }} /> : !list.length ? <Empty>No enquiries here. They arrive from the <b>For brands &amp; venues</b> page.</Empty> : (
         <div className="tbl-wrap"><table className="adm-tbl">
           <thead><tr><th>Company</th><th>Type</th><th>Contact</th><th>Status</th><th>Owner</th><th>Received</th><th /></tr></thead>
           <tbody>{list.map((x) => (

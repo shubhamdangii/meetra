@@ -11,7 +11,7 @@ import type { AdminEvent } from "./Events";
 import { ApproveHostDialog, type HostApp } from "./ApproveHost";
 import { compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
-import { ALL_CITIES, CITIES, Chip, cityOpt, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
+import { ALL_CITIES, CITIES, Chip, cityOpt, LoadError, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
 import { CONFIG } from "@/lib/config";
 
 export type HostRow = {
@@ -172,8 +172,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
           ))}
         </div>
       )}
-      {hs.error && <p className="form-msg err">{hs.error}</p>}
-      {!hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No hosts match. Tap <b>＋ Add host</b>.</Empty> : (
+      {hs.error ? <LoadError label="hosts" retry={hs.reload} /> : !hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No hosts match. Tap <b>＋ Add host</b>.</Empty> : (
         <div className="tbl-wrap"><table className="adm-tbl">
           <thead><tr><th>Host</th><th>City</th><th>Status</th><th>Rating</th><th>Events</th><th>Upcoming</th><th>Bookings</th><th /></tr></thead>
           <tbody>{list.map((h) => (
@@ -232,7 +231,7 @@ function HostProfile({ h }: { h: HostRow }) {
       <p style={{ fontSize: 14, marginBottom: 12 }}>{h.phone && <a href={`https://wa.me/${h.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">📱 {h.phone}</a>} {h.email && <span> · ✉️ {h.email}</span>} {h.instagram && <span> · 📸 @{h.instagram}</span>}</p>
       <div className="adm-seg"><button className={tab === "events" ? "on" : ""} onClick={() => setTab("events")}>Event-wise</button>
         <button className={tab === "reviews" ? "on" : ""} onClick={() => setTab("reviews")}>Reviews</button><button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>History</button></div>
-      {!d.data ? <div className="skeleton" style={{ minHeight: 100 }} /> : tab === "events" ? (
+      {d.error ? <LoadError label="host details" retry={d.reload} /> : !d.data ? <div className="skeleton" style={{ minHeight: 100 }} /> : tab === "events" ? (
         d.data.events.length ? <div className="tbl-wrap"><table><thead><tr><th>Event</th><th>When</th><th>Status</th><th>Booked</th><th>Came</th><th>Rating</th></tr></thead>
           <tbody>{d.data.events.map((e) => <tr key={e.id}><td><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td>{fmtDT(e.starts_at)}</td><td><Chip s={e.status} /></td>
             <td className="num">{e.booked}/{e.seats}</td><td className="num">{e.attended}</td><td><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>No events with this host yet.</Empty>
