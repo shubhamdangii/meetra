@@ -166,6 +166,8 @@ export const priceShort = (e: MeetEvent) =>
 export const priceLabel = (e: MeetEvent) =>
   ({ free: "no charge", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
+export const eventSeriesKey = (e: MeetEvent) =>
+  JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);
 export const eventUrl = (e: MeetEvent | string) => `/event/?id=${encodeURIComponent(typeof e === "string" ? e : e.id)}`;
 export const palette = (i: number): [string, string] => PALETTES[i % PALETTES.length];
 export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c) || "your city");
