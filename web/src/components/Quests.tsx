@@ -1,7 +1,7 @@
 "use client";
 // Profile quests (three words, a prompt) and "bring your people" invites with points.
 // Hosts read these when you ask for a seat, so they know who's coming to their table.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burstFrom } from "./fx";
@@ -21,12 +21,15 @@ export type QuestData = { three_words: string[]; prompt_q: string | null; prompt
 export function useQuestData() {
   const auth = useAuth();
   const [d, setD] = useState<QuestData | null>(null);
+  const generation = useRef(0);
+  const userId = auth.me?.id;
   const load = useCallback(() => {
-    if (!auth.client || !auth.me) return;
-    auth.client.from("users").select("three_words,prompt_q,prompt_a").eq("id", auth.me.id).maybeSingle()
-      .then(({ data }) => setD((data as QuestData) ?? { three_words: [], prompt_q: null, prompt_a: null }));
-  }, [auth.client, auth.me]);
-  useEffect(() => { load(); }, [load]);
+    const version = ++generation.current;
+    if (!auth.client || !userId) { setD(null); return; }
+    void Promise.resolve(auth.client.from("users").select("three_words,prompt_q,prompt_a").eq("id", userId).maybeSingle())
+      .then(({ data, error }) => { if (version === generation.current && !error) setD((data as QuestData) ?? { three_words: [], prompt_q: null, prompt_a: null }); }).catch(() => {});
+  }, [auth.client, userId]);
+  useEffect(() => { setD(null); load(); return () => { ++generation.current; }; }, [load]);
   return { data: d, reload: load, setData: setD };
 }
 
@@ -38,18 +41,25 @@ export function Quests({ q }: { q: ReturnType<typeof useQuestData> }) {
   const [pq, setPq] = useState(PROMPTS[0]); const [pa, setPa] = useState("");
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<"words" | "prompt" | null>(null);
+  const saveLock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (d) { setWords(d.three_words ?? []); setPq(d.prompt_q || PROMPTS[0]); setPa(d.prompt_a ?? ""); } }, [d]);
   if (!d || !auth.client || !auth.me) return null;
   const wordsDone = (d.three_words?.length ?? 0) === 3, promptDone = !!d.prompt_a?.trim();
   const done = Number(wordsDone) + Number(promptDone);
 
   async function save(patch: Partial<QuestData>, btn: HTMLElement | null, msg: string) {
-    setBusy(true);
-    const { error } = await auth.client!.from("users").update(patch).eq("id", auth.me!.id);
-    setBusy(false);
-    if (error) return toast("⚠️ " + error.message);
-    q.setData({ ...d!, ...patch }); setEdit(null);
-    burstFrom(btn, ["✨", "⭐", "💜"], 12); toast(msg);
+    if (saveLock.current) return;
+    saveLock.current = true; setBusy(true);
+    try {
+      const { error, data } = await auth.client!.from("users").update(patch).eq("id", auth.me!.id).select("id").single();
+      if (error || !data) throw error || new Error("No profile was updated");
+      if (!mounted.current) return;
+      q.setData({ ...d!, ...patch }); setEdit(null);
+      burstFrom(btn, ["✨", "⭐", "💜"], 12); toast(msg);
+    } catch { if (mounted.current) toast("Couldn’t save this answer. Check your connection and retry."); }
+    finally { saveLock.current = false; if (mounted.current) setBusy(false); }
   }
 
   return (

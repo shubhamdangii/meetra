@@ -1,0 +1,8 @@
+.pf-av{padding:0;flex-shrink:0;cursor:pointer}
+.pf-av:focus-visible{outline:3px solid var(--violet);outline-offset:4px}
+.pf .field input,.pf .field select,.pf .field textarea,.email-box input{font-size:16px;min-width:0}
+.pf .pgrid>*{min-width:0}
+.pf .save-bar{padding-bottom:max(12px,env(safe-area-inset-bottom));gap:12px}
+.pf .form-msg{overflow-wrap:anywhere}
+.crop-card{max-height:calc(100dvh - 32px);overflow:auto}
+@media(max-width:380px){.pf-top{flex-wrap:wrap}.pf-who{min-width:0}.pf-who h1{overflow-wrap:anywhere}.pf .save-bar .btn{min-height:44px}}

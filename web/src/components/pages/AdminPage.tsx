@@ -67,7 +67,7 @@ export default function AdminPage() {
     const bump = () => { last = Date.now(); };
     const evs = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
-    const t = setInterval(() => { if (Date.now() - last > 30 * 60e3) { toast("Logged out after 30 minutes of no activity (admin safety)"); auth.logout(); } }, 30e3);
+    const t = setInterval(() => { if (Date.now() - last > 30 * 60e3) { void auth.logout().then(() => toast("Logged out after 30 minutes of no activity (admin safety)")).catch(() => toast("Couldn’t log out. Check your connection and retry.")); } }, 30e3);
     return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, bump)); };
   }, [team, auth, toast]);
   // Phones: every table becomes a stack of cards. Each cell gets its column name as a label.

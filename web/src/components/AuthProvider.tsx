@@ -3,6 +3,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { safeReturnPath } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
 
 export type Me = {
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadMe = useCallback(async (c: SupabaseClient | null, s: Session | null, force = false): Promise<Me | null> => {
     if (!c || !s) { profileGeneration.current++; inflight.current = null; setMe(null); setTeam(null); return null; }
     if (!force && inflight.current?.uid === s.user.id) return inflight.current.p;
+    if (inflight.current?.uid !== s.user.id) { setMe(null); setTeam(null); }
     const generation = ++profileGeneration.current;
     const p = (async () => {
       const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
@@ -81,14 +83,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     c.auth.getSession().then(async ({ data }) => {
       if (!alive) return;
       setSession(data.session);
-      await loadMe(c, data.session);
-      setReady(true);
-    });
+      try { await loadMe(c, data.session); } finally { if (alive) setReady(true); }
+    }).catch(() => { if (alive) setReady(true); });
     const { data: sub } = c.auth.onAuthStateChange((evt, s) => {
       setSession(s);
       // Never await Supabase calls inside this callback (it holds Supabase's login lock).
       setTimeout(() => {
-        loadMe(c, s);
+        void loadMe(c, s).catch(() => {});
         // Google sometimes lands people on the home page instead of /login/. Still send them back to
         // the plan they were booking (the login page does this itself when that's where they landed).
         if (evt === "SIGNED_IN" && !/\/login\/?$/.test(window.location.pathname)) {
@@ -99,7 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (pending) { void routeAfter(c, s, "").then((to) => { if (to) router.replace(to); }); return; }
           let next: string | null = null;
           try { next = sessionStorage.getItem(NEXT_KEY); if (next) sessionStorage.removeItem(NEXT_KEY); } catch {}
-          if (next && next.startsWith("/") && !next.startsWith("//")) router.replace(next);
+          if (next) { const safe = safeReturnPath(next, ""); if (safe) router.replace(safe); }
         }
       }, 0);
     });
@@ -108,23 +109,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const onBack = async () => {
       if (document.hidden || Date.now() - lastCheck < 30000) return;
       lastCheck = Date.now();
-      const { data } = await c.auth.getSession();
-      if (data.session) loadMe(c, data.session, true);
+      try { const { data } = await c.auth.getSession();
+        if (data.session) void loadMe(c, data.session, true).catch(() => {});
+      } catch { /* retry when this tab becomes active again */ }
     };
     document.addEventListener("visibilitychange", onBack); window.addEventListener("focus", onBack);
     return () => { alive = false; sub.subscription.unsubscribe(); document.removeEventListener("visibilitychange", onBack); window.removeEventListener("focus", onBack); };
   }, [loadMe]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rememberNext = (url: string) => { try { sessionStorage.setItem(NEXT_KEY, url); } catch {} };
+  const rememberNext = (url: string) => { try { sessionStorage.setItem(NEXT_KEY, safeReturnPath(url, "/events/")); } catch {} };
   const takeNext = (fallback = "/events/") => {
     let u: string | null = null;
     try { u = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY); } catch {}
     // same-site paths only, and never the setup page itself (that would show the form again after saving)
-    return u && u.startsWith("/") && !u.startsWith("//") && !u.startsWith(SETUP_PATH) ? u : fallback;
+    return u && !u.startsWith(SETUP_PATH) ? safeReturnPath(u, fallback) : fallback;
   };
   // the saved page is kept while the member fills in the setup, and used when they finish or skip it
   async function routeAfter(c: SupabaseClient | null, s: Session | null, fallback: string) {
-    const m = await loadMe(c, s);
+    const m = await loadMe(c, s).catch(() => null);
     if (m && setupLeft(m) > 0 && !setupSkipped(m.id)) return SETUP_PATH;
     return takeNext(fallback);
   }
@@ -132,7 +134,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     enabled: loginEnabled, ready, client, session, me, team,
     refreshMe: () => loadMe(client, session, true),
-    logout: async () => { profileGeneration.current++; inflight.current = null; try { await client?.auth.signOut(); } catch {} setSession(null); setMe(null); setTeam(null); router.push("/"); },
+    logout: async () => {
+      if (client) { const { error } = await client.auth.signOut({ scope: "local" });
+        if (error) { const { data } = await client.auth.getSession(); if (data.session) throw error; } }
+      profileGeneration.current++; inflight.current = null; setSession(null); setMe(null); setTeam(null);
+      try { [NEXT_KEY, PENDING_KEY, "mt-wa-login", "mt-google-direct", "mt-login-retry"].forEach(k => sessionStorage.removeItem(k)); } catch {}
+      router.push("/");
+    },
     requireLogin: (next) => {
       if (!loginEnabled) return true;
       if (session) return true;

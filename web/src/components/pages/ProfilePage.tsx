@@ -1,5 +1,5 @@
 "use client";
-import { compressImage } from "@/lib/imageCompress";
+import { MAX_ORIGINAL_MB, compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -12,6 +12,8 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
+import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone } from "@/lib/profile-validation";
+import "../profile-account.css";
 import { usePushToggle } from "../Notifications";
 
 type Form = {
@@ -19,18 +21,6 @@ type Form = {
   phone: string; email: string; instagram: string; linkedin: string; heard: string; rules: boolean;
 };
 const EMPTY: Form = { displayName: "", city: "", occupation: "", bio: "", fullName: "", dob: "", gender: "", phone: "", email: "", instagram: "", linkedin: "", heard: "", rules: false };
-
-/* links → the exact formats the database accepts (undefined = invalid) */
-function instaUrl(v: string) {
-  v = v.trim(); if (!v) return null;
-  const m = v.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?/i) || v.match(/^@?([A-Za-z0-9._]{1,30})$/);
-  return m ? `https://instagram.com/${m[1]}` : undefined;
-}
-function linkedinUrl(v: string) {
-  v = v.trim(); if (!v) return null;
-  const m = v.match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([A-Za-z0-9_-]{3,100})\/?/i);
-  return m ? `https://www.linkedin.com/in/${m[1]}` : undefined;
-}
 
 // Priority score: 7 parts, exactly 100. Same weights as the database (private.refresh_profile_status, migration 20261128060000).
 function scoreParts(f: Form, avatar: string | null, emailVerified: boolean, words: boolean, prompt: boolean): [string, number, boolean][] {
@@ -53,6 +43,11 @@ const HOUSE_RULES = [
 
 export default function ProfilePage() {
   const auth = useAuth();
+  return <ProfileForm key={auth.session?.user.id ?? "guest"} />;
+}
+
+function ProfileForm() {
+  const auth = useAuth();
   const push = usePushToggle();
   const { toast, city, cities, weekCount, customLoaded } = useApp();
   const router = useRouter();
@@ -68,37 +63,60 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
   const linkPoll = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = auth.me;
+  const saveLock = useRef(false);
+  const uploadLock = useRef(false);
+  const [uploading, setUploading] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const photoInput = useRef<HTMLInputElement>(null);
+  const latestForm = useRef(f); latestForm.current = f;
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
     if (!auth.enabled || !auth.ready) return;
-    if (!auth.session) { router.replace("/login/"); return; }
+    if (!auth.session) { auth.rememberNext("/profile/"); router.replace("/login/"); return; }
     if (!me || !auth.client || loaded) return;
+    let cancelled = false;
     (async () => {
+      try {
       const [u, p] = await Promise.all([
         auth.client!.from("users").select("display_name,avatar_url,bio,city_slug,occupation").eq("id", me.id).single(),
         auth.client!.from("user_private").select("full_name,date_of_birth,gender,phone,email,instagram_url,linkedin_url,heard_from,accepted_rules_at").eq("user_id", me.id).single(),
       ]);
+      if (cancelled) return;
       if (u.error || p.error) { setMsg({ text: "Couldn't load your profile: " + (u.error || p.error)!.message, ok: false }); return; }
       const U: any = u.data, P: any = p.data;
       setAvatar(U.avatar_url); setAcceptedAt(P.accepted_rules_at);
       const loadedForm: Form = {
         displayName: U.display_name === "New member" ? "" : U.display_name, city: U.city_slug || (city !== "all" ? city : ""), occupation: U.occupation || "", bio: U.bio || "",
-        fullName: P.full_name || "", dob: P.date_of_birth || "", gender: P.gender || "", phone: (P.phone || "").replace(/^\+91/, ""), email: P.email || "",
+        fullName: P.full_name || "", dob: P.date_of_birth || "", gender: P.gender || "", phone: nationalPhone(P.phone || ""), email: P.email || "",
         instagram: P.instagram_url ? "@" + P.instagram_url.split("/").filter(Boolean).pop() : "", linkedin: P.linkedin_url || "", heard: P.heard_from || "", rules: !!P.accepted_rules_at,
       };
       setF(loadedForm); setSaved(JSON.stringify(loadedForm));
       setLoaded(true);
+      } catch { if (!cancelled) setMsg({ text: "Couldn’t load your profile. Check your connection and retry.", ok: false }); }
     })();
+    return () => { cancelled = true; };
   }, [auth.enabled, auth.ready, auth.session, me, auth.client, loaded, city, router]);
   useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !uploading) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h);
-  }, [dirty]);
+    window.addEventListener("beforeunload", h);
+    const leave = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element)?.closest<HTMLAnchorElement>("a[href]");
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const destination = new URL(anchor.href, location.href);
+      if (destination.origin === location.origin && destination.pathname === location.pathname && destination.search === location.search) return;
+      if (!window.confirm(uploading ? "Your photo is still uploading. Leave this page?" : "You have unsaved changes. Leave without saving?")) { event.preventDefault(); event.stopPropagation(); }
+    };
+    document.addEventListener("click", leave, true);
+    return () => { window.removeEventListener("beforeunload", h); document.removeEventListener("click", leave, true); };
+  }, [dirty, uploading]);
 
   // house rules: one tick per rule; all ticked = agreed (that's what's saved)
   const [ticks, setTicks] = useState<boolean[]>(() => HOUSE_RULES.map(() => false));
@@ -108,27 +126,38 @@ export default function ProfilePage() {
   const parts = scoreParts(f, avatar, !!me?.email_verified, (quest.data?.three_words?.length ?? 0) === 3, !!quest.data?.prompt_a?.trim());
   const score = parts.reduce((s, p) => s + (p[2] ? p[1] : 0), 0);
   const todo = parts.filter((p) => !p[2]).sort((a, b) => b[1] - a[1]);
-  const maxDob = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); })();
+  const maxDob = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })();
 
   const [cropFile, setCropFile] = useState<File | null>(null);
   const invites = useInvites();
   // the three words and the prompt are saved by the quest cards (their own save); the database recomputes the score, so fetch it again
   const questKey = quest.data ? `${quest.data.three_words?.length ?? 0}|${quest.data.prompt_a ?? ""}` : "";
   const firstQuest = useRef(true);
-  useEffect(() => { if (!questKey) return; if (firstQuest.current) { firstQuest.current = false; return; } auth.refreshMe(); }, [questKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!questKey) return; if (firstQuest.current) { firstQuest.current = false; return; } void auth.refreshMe().catch(() => {}); }, [questKey]); // eslint-disable-line react-hooks/exhaustive-deps
   async function upload(file: File) {
-    if (!auth.client || !auth.session || !me) { setAvatar(URL.createObjectURL(file)); return; }
-    setPhotoMsg("Uploading…");
+    if (!auth.client || !auth.session || !me || uploadLock.current) return;
+    uploadLock.current = true; setUploading(true); setPhotoMsg("Uploading…");
+    let uploadedPath: string | null = null;
     try {
       const small = await compressImage(file, "avatar");
-      const path = `${auth.session.user.id}/photo-${Date.now()}.${small.ext}`;
-      const up = await auth.client.storage.from("avatars").upload(path, small.blob, { contentType: small.type, upsert: true });
+      if (!alive.current) return;
+      const path = `${auth.session.user.id}/photo-${crypto.randomUUID()}.${small.ext}`;
+      const bucket = auth.client.storage.from("avatars");
+      const up = await bucket.upload(path, small.blob, { contentType: small.type, upsert: false });
       if (up.error) throw up.error;
-      const url = auth.client.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-      const r = await auth.client.from("users").update({ avatar_url: url }).eq("id", me.id);
-      if (r.error) throw r.error;
-      setAvatar(url); setPhotoMsg("Photo saved ✓"); toast("Photo saved ✓"); auth.refreshMe();
-    } catch (e) { setPhotoMsg("Upload failed: " + (e as Error).message); toast("Couldn't upload the photo. Try a smaller one."); }
+      uploadedPath = path;
+      if (!alive.current) { await bucket.remove([path]); return; }
+      const url = bucket.getPublicUrl(path).data.publicUrl;
+      const r = await auth.client.from("users").update({ avatar_url: url }).eq("id", me.id).select("id").single();
+      if (r.error || !r.data) throw r.error || new Error("Photo was not linked to your profile.");
+      uploadedPath = null;
+      if (!alive.current) return;
+      setAvatar(url); setPhotoMsg("Photo saved ✓"); toast("Photo saved ✓");
+      void auth.refreshMe().catch(() => {});
+    } catch (e) {
+      if (uploadedPath) { try { await auth.client.storage.from("avatars").remove([uploadedPath]); } catch { /* clean up can be retried later */ } }
+      if (alive.current) { setPhotoMsg("Couldn’t save your photo. Please retry."); toast("Couldn't upload the photo. Please retry."); }
+    } finally { uploadLock.current = false; if (alive.current) setUploading(false); }
   }
 
   async function verifyWhatsApp() {
@@ -148,14 +177,17 @@ export default function ProfilePage() {
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!auth.client || !me) return;
+    if (!auth.client || !me || saveLock.current) return;
+    const submitted = { ...f };
+    const invalid = (field: string, text: string) => { setMsg({ text, ok: false }); const node = document.getElementById(field); const details = node?.closest("details"); if (details) details.open = true; node?.focus(); };
     const insta = instaUrl(f.instagram), li = linkedinUrl(f.linkedin);
-    if (insta === undefined) return setMsg({ text: "That Instagram handle doesn't look right. Use @yourhandle.", ok: false });
-    if (li === undefined) return setMsg({ text: "Use your LinkedIn profile link, like linkedin.com/in/yourname.", ok: false });
-    if (f.dob && f.dob > maxDob) return setMsg({ text: "You must be 18 or older to join.", ok: false });
+    if (insta === undefined) return invalid("instagram", "That Instagram handle doesn’t look right. Use @yourhandle.");
+    if (li === undefined) return invalid("linkedin", "Use your LinkedIn profile link, like linkedin.com/in/yourname.");
+    if (f.dob && !adultDate(f.dob)) return invalid("dob", "Enter a valid date of birth. You must be 18 or older to join.");
+    if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.email.trim())) return invalid("email", "Enter a valid email address.");
     const phoneVal = /^[6-9]\d{9}$/.test(f.phone) ? "+91" + f.phone : null;
-    if (f.phone && !phoneVal) return setMsg({ text: "Phone number galat hai: 10 digits likhein, 6, 7, 8 ya 9 se shuru (jaise 9876543210).", ok: false });
-    setSaving(true); setMsg({ text: "Saving…", ok: true });
+    if (f.phone && !phoneVal) return invalid("phone", "Enter 10 digits starting with 6, 7, 8 or 9.");
+    saveLock.current = true; setSaving(true); setMsg({ text: "Saving…", ok: true });
     const pub = { display_name: f.displayName.trim() || "New member", city_slug: f.city || null, occupation: f.occupation.trim() || null, bio: f.bio.trim() || null };
     const pri: Record<string, unknown> = {
       full_name: f.fullName.trim() || null, date_of_birth: f.dob || null, gender: f.gender || null, instagram_url: insta, linkedin_url: li,
@@ -167,16 +199,17 @@ export default function ProfilePage() {
     // Both rows are committed in one database transaction.
     const { error } = await auth.client.rpc("save_my_profile", { p_public: pub, p_private: pri });
     if (error) throw error;
-    setAcceptedAt((pri.accepted_rules_at as string) ?? null); setSaved(JSON.stringify(f));
-    const m = await auth.refreshMe();
+    if (!alive.current) return;
+    setAcceptedAt((pri.accepted_rules_at as string) ?? null); setSaved(JSON.stringify(submitted));
+    const m = await auth.refreshMe().catch(() => null);
+    if (!alive.current) return;
     setMsg({ text: `Saved ✓ Your priority score is ${m?.profile_score ?? score}/100.`, ok: true });
     toast(`Saved · score ${m?.profile_score ?? score}/100`);
     if ((m?.profile_score ?? score) >= 70) burst(window.innerWidth / 2, window.innerHeight / 2, ["⭐", "🎉", "✨", "💪"]);
-    const next = auth.takeNext("");
-    if (next) setTimeout(() => router.push(next), 900);
+    if (JSON.stringify(latestForm.current) === JSON.stringify(submitted)) { const next = auth.takeNext(""); if (next) router.push(next); }
     } catch (error) {
       setMsg({ text: "Couldn’t save your profile. " + (error instanceof Error ? error.message : "Please retry."), ok: false });
-    } finally { setSaving(false); }
+    } finally { saveLock.current = false; if (alive.current) setSaving(false); }
   }
 
   const field = (id: keyof Form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, full = false) => (
@@ -185,21 +218,21 @@ export default function ProfilePage() {
   );
 
   if (!loaded && auth.enabled) return <section className="wrap page-hero" aria-busy={!msg}>
-    {msg && !msg.ok ? <div role="alert"><p>{msg.text}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
+    {(msg && !msg.ok) || (auth.ready && auth.session && !me) ? <div role="alert"><p>{msg?.text || "Couldn’t load your account. Check your connection and retry."}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
     : <div role="status" aria-label="Loading profile" className="skeleton" style={{minHeight:320}} />}
   </section>;
   const doneN = parts.filter((x) => x[2]).length;
-  const cityName = f.city ? CONFIG.cities[f.city]?.name : "";
+  const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";
   return (
     <div className="wrap profile-wrap pf">
       {/* top: photo, name, score. Tap the photo to change it */}
       <section className="pf-top">
-        <label className="pf-av" htmlFor="photo" title="Change photo">
+        <button className="pf-av" type="button" aria-label="Change profile photo" disabled={uploading} onClick={() => photoInput.current?.click()}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {avatar ? <img src={avatar} alt="Your photo" /> : <span aria-hidden="true">🙂</span>}
           <i aria-hidden="true">📷</i>
-        </label>
-        <input id="photo" type="file" accept="image/*" hidden onChange={(e) => { const fl = e.target.files?.[0]; if (fl) setCropFile(fl); e.target.value = ""; }} />
+        </button>
+        <input ref={photoInput} id="photo" type="file" accept="image/*" hidden onChange={(e) => { const fl = e.target.files?.[0]; if (fl && !uploading) { if (!/^image\//.test(fl.type)) setPhotoMsg("Choose a JPG, PNG or WebP photo."); else if (fl.size > MAX_ORIGINAL_MB*1024*1024) setPhotoMsg(`Choose a photo under ${MAX_ORIGINAL_MB} MB.`); else { setPhotoMsg(""); setCropFile(fl); } } e.target.value = ""; }} />
         <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); upload(fl); }} />
         <div className="pf-who">
           <span className="eyebrow">Your profile</span>
@@ -210,7 +243,7 @@ export default function ProfilePage() {
           <motion.b key={score} initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{score}</motion.b><small>/100</small>
         </div>
       </section>
-      {photoMsg && <p className="form-msg ok">{photoMsg}</p>}
+      {photoMsg && <p role="status" className={`form-msg ${photoMsg.includes("saved") ? "ok" : ""}`}>{photoMsg}</p>}
       {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
 
       <details className="pf-score">
@@ -230,7 +263,7 @@ export default function ProfilePage() {
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
-                <option value="">Choose…</option>{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
+                <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you <span className="hint">{f.bio.trim().length}/500 · 80+ gets full points</span></label>
@@ -242,7 +275,7 @@ export default function ProfilePage() {
           <h2>Contact</h2><p className="muted">🔒 Only your host and the {CONFIG.brand} team see this.</p>
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
-              <div className="phone-row"><span>+91</span><input id="phone" inputMode="numeric" maxLength={10} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} /></div>
+              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", nationalPhone(e.target.value))} /></div>
               {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
               <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
@@ -263,7 +296,7 @@ export default function ProfilePage() {
           <summary><h2>More details</h2><span className="muted">🔒 Private · optional</span></summary>
           <div className="pgrid">
             {field("fullName", "Full name (as on your ID)", { maxLength: 100, autoComplete: "name" }, true)}
-            <div className="field"><label htmlFor="dob">Date of birth <span className="hint">18+ only</span></label><input id="dob" type="date" max={maxDob} value={f.dob} onChange={(e) => set("dob", e.target.value)} /></div>
+            <div className="field"><label htmlFor="dob">Date of birth <span className="hint">18+ only</span></label><input id="dob" type="date" min="1900-01-01" max={maxDob} value={f.dob} onChange={(e) => set("dob", e.target.value)} /></div>
             <div className="field"><label htmlFor="gender">Gender</label>
               <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                 <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
@@ -314,7 +347,8 @@ export default function ProfilePage() {
           <div id="invite"><InviteCard inv={invites} /></div>
         </details>
       )}
-      {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" onClick={auth.logout}>Log out</button></div>}
+      {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
+      {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>
   );
 }

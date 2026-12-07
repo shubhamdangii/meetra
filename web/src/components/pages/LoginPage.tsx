@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
+import "../profile-account.css";
 import { absUrl } from "@/lib/store";
 
 type WaReq = { id: string; secret: string; code: string; waNumber: string; waLink: string; expiresAt: string };
@@ -74,7 +75,7 @@ export default function LoginPage() {
       if (tried || /access_denied|cancel/i.test(errText ?? "")) return;
       try { sessionStorage.setItem("mt-login-retry", "1"); } catch {}
       setRetrying(true);
-      await auth.client!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/") } });
+      try { const { error } = await auth.client!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/") } }); if (error) throw error; } catch { setRetrying(false); setMsg("Couldn’t restart Google login. Check your connection and try again."); }
     }, 1500);
     return () => clearTimeout(t);
   }, [auth.ready, auth.session, auth.client, cameBack, errText]);
@@ -95,7 +96,7 @@ export default function LoginPage() {
     const check = async () => {
       const { data, error } = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: wa.id, secret: wa.secret } });
       if (error && !data) return;
-      if (data.status === "pending") return;
+      if (!data || data.status === "pending") return;
       if (polling.current) clearInterval(polling.current);
       saveWa(null);
       if (data.status === "done" && data.session) {
@@ -125,11 +126,12 @@ export default function LoginPage() {
     setGoogleBack(true);
     auth.client.auth.signInWithIdToken({ provider: "google", token: token!, nonce: saved.nonce }).then(({ error }) => {
       if (error) { setGoogleBack(false); setMsg("Google login didn't finish: " + error.message); }   // on success AuthProvider sees the session and the effect above moves on
-    });
+    }).catch(() => { setGoogleBack(false); setMsg("Couldn’t finish Google login. Check your connection and try again."); });
   }, [auth.client]);
 
   async function google() {
-    if (!auth.client) return;
+    if (!auth.client || busy) return;
+    try {
     try { sessionStorage.removeItem("mt-login-retry"); } catch {}
     auth.markLoginStarted();   // if Google lands us on another page, that page still routes the member
     setBusy(true);
@@ -145,6 +147,7 @@ export default function LoginPage() {
     }
     const { error } = await auth.client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/"), queryParams: { prompt: "select_account" } } });
     if (error) { setBusy(false); setMsg("Google login didn't start: " + error.message); }
+    } catch { setBusy(false); setMsg("Couldn’t start Google login. Check your connection and try again."); }
   }
 
   async function startWa() {
@@ -223,7 +226,7 @@ function EmailBox() {
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!auth.client) return;
+    if (!auth.client || busy) return;
     const em = email.trim().toLowerCase();
     if (!EMAIL_RE.test(em)) return setNote({ t: "Enter a valid email address.", ok: false });
     if (mode !== "forgot" && pw.length < 8) return setNote({ t: "Password must be at least 8 characters.", ok: false });
@@ -251,7 +254,7 @@ function EmailBox() {
   return (
     <form className="email-box" onSubmit={submit} noValidate>
       {mode !== "forgot" && <div className="auth-seg" role="tablist">{tabs.map(([m, l]) => (
-        <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => { setMode(m); setNote(null); }}>{l}</button>
+        <button key={m} type="button" disabled={busy} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => { setMode(m); setNote(null); }}>{l}</button>
       ))}</div>}
       {mode === "forgot" && <p style={{ margin: "0 0 8px" }}><b>Reset your password.</b> We&apos;ll email you a link.</p>}
       <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
@@ -263,8 +266,8 @@ function EmailBox() {
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>
       <p style={{ marginTop: 10, fontSize: 14 }}>
-        {mode === "login" && <button type="button" className="linkish" onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button>}
-        {mode === "forgot" && <button type="button" className="linkish" onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button>}
+        {mode === "login" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button>}
+        {mode === "forgot" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button>}
       </p>
       {note && <p className={`form-msg ${note.ok ? "ok" : "err"}`} role="status">{note.t}</p>}
     </form>
@@ -279,11 +282,11 @@ function NewPassword({ onDone }: { onDone: () => void }) {
     ev.preventDefault();
     if (pw.length < 8) return setErr("Password must be at least 8 characters.");
     if (pw !== pw2) return setErr("The two passwords don't match.");
-    setBusy(true);
-    const { error } = await auth.client!.auth.updateUser({ password: pw });
-    setBusy(false);
-    if (error) return setErr(error.message);
-    toast("Password updated ✓"); onDone();
+    if (busy || !auth.client) return;
+    setBusy(true); setErr("");
+    try { const { error } = await auth.client.auth.updateUser({ password: pw });
+      if (error) throw error; toast("Password updated ✓"); onDone();
+    } catch { setErr("Couldn’t update your password. Check your connection and retry."); } finally { setBusy(false); }
   }
   return (
     <form className="email-box" onSubmit={save} noValidate>
