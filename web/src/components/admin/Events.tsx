@@ -216,7 +216,7 @@ function statusWord(e: AdminEvent): StatusWord {
   return e.is_active === false ? "hidden" : "live";
 }
 
-export function AdminEvents({ goApprovals, dashboardScope, clearScope }: { dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void }) {
+export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -232,8 +232,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope }: { dashb
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState<AdminEvent | null>(null);
-  const [openEv, setOpen] = useState<AdminEvent | null>(null);
-  const openNow = openEv ? (ev.data ?? []).find((x) => x.id === openEv.id) ?? null : null;
+  const setOpen = (event: AdminEvent | null) => selectEvent(event?.id ?? null);
+  const openNow = ev.data?.find((event) => event.id === eventId) ?? null;
   const hosts = hs.data ?? [];
   const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null, ev.data);
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });

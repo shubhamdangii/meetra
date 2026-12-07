@@ -21,3 +21,39 @@ test.describe("admin dashboard pipeline layout", () => {
     await page.screenshot({ path: `test-results/screens/dashboard-full-${info.project.name}.png`, fullPage: true });
   });
 });
+
+test.describe("admin dashboard navigation", () => {
+  test.use({ storageState: stateFile("admin") });
+
+  for (const view of ["Upcoming", "Seat requests"]) {
+    test(`${view} keeps the dashboard filters after refresh and Back restores the dashboard`, async ({ page }) => {
+      await page.goto("admin/?tab=dashboard");
+      const city = page.getByRole("combobox", { name: "City", exact: true });
+      await city.selectOption("jaipur");
+      await page.getByRole("tab", { name: "Tomorrow", exact: true }).click();
+      await page.locator(".dash-kpi").filter({ hasText: view }).click();
+      const summary = page.locator(".ev-focus");
+      await expect(summary).toContainText("Jaipur");
+      const filterLabel = await summary.locator("strong").innerText();
+      await page.reload();
+      await expect(summary.locator("strong")).toHaveText(filterLabel);
+      await expect(summary).toContainText("Jaipur");
+      await page.goBack();
+      await expect(city).toHaveValue("jaipur");
+      await expect(page.getByRole("tab", { name: "Tomorrow", exact: true })).toHaveAttribute("aria-selected", "true");
+      await page.goForward();
+      await expect(summary).toContainText("Jaipur");
+    });
+  }
+
+  test("an upcoming event opens its own admin details", async ({ page }) => {
+    await page.goto("admin/?tab=dashboard");
+    const list = page.locator(".dash-occ");
+    await expect(list.or(page.getByText("No live events in this time.", { exact: true }))).toBeVisible();
+    test.skip(!(await list.isVisible()), "No upcoming events in the selected dates");
+    const firstEvent = list.getByRole("listitem").first();
+    const title = await firstEvent.locator(".t").locator("b, button, a").first().innerText();
+    await firstEvent.locator("button, a").first().click();
+    await expect(page.getByRole("dialog")).toContainText(title);
+  });
+});
