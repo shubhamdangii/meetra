@@ -11,6 +11,7 @@ import { AdminHosts } from "./AdminHosts";
 import { AdminCheckIn } from "./AdminTeam";
 import { AdminApprovals } from "../admin/Approvals";
 import { AdminBell } from "../admin/Bell";
+import type { DashboardEventScope } from "../EventLibrary";
 import { AdminDashboard } from "../admin/Dashboard";
 import { AdminEvents } from "../admin/Events";
 import { AdminHostsDesk } from "../admin/Hosts";
@@ -42,6 +43,7 @@ export default function AdminPage() {
   const retryAccessButton = <button type="button" className="btn btn-white btn-sm" disabled={checkingAccess} onClick={retryAccess}>{checkingAccess ? "Checking…" : "Retry access"}</button>;
   type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
   const [tab, setTabState] = useState<Tab>("interest");
+  const [eventScope, setEventScope] = useState<DashboardEventScope>();
   const [focusReq, setFocusReq] = useState<string | undefined>();
   const [unread, setUnread] = useState(0);
   // the Approvals tab shows how many requests are really waiting for THIS admin (not the unread bell count)
@@ -51,7 +53,7 @@ export default function AdminPage() {
   // the open tab is always visible in the tab row (it scrolls sideways on small screens)
   useEffect(() => { document.querySelector(".adm-tabs .pill.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab]);
   const setTab = useCallback((t: Tab, req?: string) => {
-    setTabState(t); setFocusReq(req);
+    setEventScope(undefined); setTabState(t); setFocusReq(req);
     try { const u = new URL(window.location.href); u.searchParams.set("tab", t); if (req) u.searchParams.set("req", req); else u.searchParams.delete("req"); window.history.replaceState(null, "", u.toString()); } catch {}
   }, []);
   const team = auth.team;
@@ -126,10 +128,10 @@ export default function AdminPage() {
       </nav>
 
       {tab === "cities" && isMain ? <AdminCities />
-        : tab === "dashboard" && isMain ? <AdminDashboard go={(t, r) => setTab(t as Tab, r)} />
+        : tab === "dashboard" && isMain ? <AdminDashboard openEvents={(scope) => { setTab("events"); setEventScope(scope); }} go={(t, r) => setTab(t as Tab, r)} />
         : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
-        : tab === "events" && isMain ? <AdminEvents goApprovals={(r) => setTab("approvals", r)} />
+        : tab === "events" && isMain ? <AdminEvents dashboardScope={eventScope} clearScope={() => setEventScope(undefined)} goApprovals={(r) => setTab("approvals", r)} />
         : tab === "hosts" ? (isMain ? <AdminHostsDesk goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />

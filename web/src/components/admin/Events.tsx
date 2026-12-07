@@ -9,7 +9,7 @@ import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
 import { DiaryUploader } from "../Diary";
-import { EventLibrary } from "../EventLibrary";
+import { EventLibrary, type DashboardEventScope } from "../EventLibrary";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
 import { useEffect, useRef } from "react";
@@ -216,7 +216,7 @@ function statusWord(e: AdminEvent): StatusWord {
   return e.is_active === false ? "hidden" : "live";
 }
 
-export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => void }) {
+export function AdminEvents({ goApprovals, dashboardScope, clearScope }: { dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -345,10 +345,10 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
       {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
       {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
       {view === "cards" ? <>
-        <EventLibrary mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
+        <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
           onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
           onEdit={(e, m) => { void openEditor(e, m); }} />
-        <EventActivity />
+        {!dashboardScope && <EventActivity />}
       </> : <>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setView("cards"); setNewTick((n) => n + 1); }}>＋ New event</button>

@@ -91,6 +91,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('profile load failure recovers admin access instead of spinning forever',async()=>{const f=await fixture({meFail:true}),{page:p,state:s}=f;await expect(p.getByRole('alert').filter({hasText:'Couldn’t load your admin access'})).toBeVisible();s.meFail=false;await p.getByRole('button',{name:'Retry access',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.locator('.adm-tabs')).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.locator('.adm-tabs button')).toHaveCount(4);await expect(f.page.locator('.adm-tabs').getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
  await check('mobile and desktop admin seat requests remain inside viewport',async()=>{for(const width of[320,390,1366]){const f=await fixture({width}),p=f.page;await expect(p.locator('.rq-id')).toContainText('Test Guest');expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});
+ await check('dashboard event shortcuts preserve the city and week and let admins clear the view',async()=>{
+   const f=await fixture(),p=f.page, seed=f.state.adminEvents[0];
+   const event=(id,title,days,overrides={})=>({...seed,id,title,status:'approved',display_status:'active',
+     starts_at:new Date(Date.now()+days*864e5).toISOString(),ends_at:new Date(Date.now()+days*864e5+7200000).toISOString(),...overrides});
+   f.state.adminEvents=[event(911,'Needs a host',1),event(912,'Already hosted',2,{host_id:17}),event(913,'Other city',1,{city_slug:'delhi'}),event(914,'Later week',10),event(915,'Finished meetup',0,{display_status:'completed'})];
+   await p.route('**/rpc/admin_dashboard_range',r=>r.fulfill({json:{events:{live:2,upcoming:2,completed:1,no_host:1},requests:{total:0,confirmed:0,pending:0,waitlisted:0},per_day:[],next:[],hosts:[]}}));
+   for(const [label,titles] of [[/event has no host/,['Needs a host']],[/Live events/,['Needs a host','Already hosted']],[/Upcoming/,['Needs a host','Already hosted']],[/Completed/,['Finished meetup']]]){
+     await p.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:/Dashboard/}).click();
+     await p.getByRole('combobox',{name:'City'}).selectOption('jaipur');
+     await p.locator('.dash').getByRole('button',{name:label}).click();
+     await expect(p.locator('.ev-focus')).toContainText(titles.length+' shown');
+     for(const e of f.state.adminEvents)await expect(p.locator('.ev-day').getByText(e.title,{exact:true})).toHaveCount(titles.includes(e.title)?1:0);
+     await p.getByRole('button',{name:'Show all events'}).click();
+     await expect(p.locator('.ev-day').getByText('Later week',{exact:true})).toBeVisible();
+   }
+   await close(f);
+ });
  await check('all admin sections open, failed reads recover and landing guide is reachable',async()=>{
  const f=await fixture(),p=f.page;
  const summary={events:{live:2,upcoming:2,completed:0,hidden:0,no_host:0,seats:24,booked:4},requests:{total:4,confirmed:4,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
