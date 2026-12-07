@@ -4,7 +4,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { ALL_CITIES, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { ALL_CITIES, LoadError, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 type Dash = {
   from: string; to: string;
@@ -15,7 +15,7 @@ type Dash = {
   hosts: { id: number; name: string; city: string; avg_rating: number | null; reviews: number; events: number; guests: number }[];
 };
 type Range = "today" | "tomorrow" | "week" | "month";
-const RANGES: [Range, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "This week"], ["month", "This month"]];
+const RANGES: [Range, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["month", "This month"]];
 const ist = (ms: number) => new Date(ms + 5.5 * 36e5).toISOString().slice(0, 10);
 function rangeDates(r: Range): [string, string] {
   const now = Date.now(), today = ist(now);
@@ -54,13 +54,12 @@ export function AdminDashboard({ go }: { go: (tab: string, req?: string) => void
         <RefreshCache />
       </div>
       <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>
-      {d.error && <p className="form-msg err">{d.error}</p>}
 
       <div className="dash-strip">{cards.map(([ic, n, l, tab]) => (
         <button key={l} type="button" className="dash-kpi" onClick={() => tab && go(tab)}>
           <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small></button>))}</div>
 
-      {!x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
+      {d.error ? <LoadError label="dashboard totals" retry={d.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
         {(x.events.no_host > 0 || x.requests.pending > 0) && <div className="dash-alerts">
           {x.events.no_host > 0 && <button type="button" className="ev-chip warn" onClick={() => go("events")}>🎙️ <b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</button>}
           {x.requests.pending > 0 && <button type="button" className="ev-chip warn" onClick={() => go("requests")}>🎟 <b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</button>}

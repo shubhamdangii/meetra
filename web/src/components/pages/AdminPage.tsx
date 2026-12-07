@@ -45,7 +45,7 @@ export default function AdminPage() {
   const [focusReq, setFocusReq] = useState<string | undefined>();
   const [unread, setUnread] = useState(0);
   // the Approvals tab shows how many requests are really waiting for THIS admin (not the unread bell count)
-  const waitingQ = useRpc<{ approvals: { waiting_for_me: number } }>("admin_dashboard");
+  const waitingQ = useRpc<{ approvals: { waiting_for_me: number } }>("admin_dashboard", undefined, !!auth.team?.is_super);
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // the open tab is always visible in the tab row (it scrolls sideways on small screens)
@@ -119,9 +119,9 @@ export default function AdminPage() {
     <div className="wrap adm-root" ref={rootRef} style={{ paddingBottom: 60 }}>
       {head}
       <nav className="adm-tabs" aria-label="Admin sections">
-        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door"], ["interest", "♥ Interest"], ["brands", "🤝 Brands"], ["team", "👥 Team"], ["activity", "🧾 Activity"], ["cities", "📍 Cities"]] as [Tab, string][])
+        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["brands", "🤝 Brand enquiries"], ["team", "👥 Team"], ["activity", "🧾 Activity"], ["cities", "📍 Cities"]] as [Tab, string][])
           : ([["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["hosts", "🎙️ Host applications"]] as [Tab, string][])).map(([k, l]) => (
-          <button key={k} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "approvals" && waiting > 0 ? <span className="adm-badge in">{waiting}</span> : null}</button>
+          <button key={k} type="button" aria-current={tab === k ? "page" : undefined} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "approvals" && waiting > 0 ? <span className="adm-badge in">{waiting}</span> : null}</button>
         ))}
       </nav>
 

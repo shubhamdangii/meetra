@@ -91,5 +91,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('profile load failure recovers admin access instead of spinning forever',async()=>{const f=await fixture({meFail:true}),{page:p,state:s}=f;await expect(p.getByRole('alert').filter({hasText:'Couldn’t load your admin access'})).toBeVisible();s.meFail=false;await p.getByRole('button',{name:'Retry access',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.locator('.adm-tabs')).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.locator('.adm-tabs button')).toHaveCount(4);await expect(f.page.locator('.adm-tabs').getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
  await check('mobile and desktop admin seat requests remain inside viewport',async()=>{for(const width of[320,390,1366]){const f=await fixture({width}),p=f.page;await expect(p.locator('.rq-id')).toContainText('Test Guest');expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});
+ await check('all admin sections open, failed reads recover and landing guide is reachable',async()=>{
+ const f=await fixture(),p=f.page;
+ const summary={events:{live:2,upcoming:2,completed:0,hidden:0,no_host:0,seats:24,booked:4},requests:{total:4,confirmed:4,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
+ const sums={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
+ const values={admin_dashboard_range:summary,admin_payments_summary:sums};
+ const failures={dashboard:['admin_dashboard_range','dashboard totals'],payments:['admin_payments','transactions'],hosts:['admin_hosts','hosts'],interest:['admin_interest_summary','interest counts'],brands:['admin_partner_leads','brand enquiries'],team:['admin_team','sub-admins'],activity:['admin_activity','activity']};
+ const labels={dashboard:'Dashboard',approvals:'Approvals',payments:'Payments',events:'Events',hosts:'Hosts',requests:'Seat requests',door:'Door check-in',interest:'Interest',brands:'Brand enquiries',team:'Team',activity:'Activity',cities:'Cities'};
+ let fail='',reads=0;
+ await p.route('**/rpc/**',async route=>{
+   const op=new URL(route.request().url()).pathname.split('/').pop();
+   if(op===fail){reads++;return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Test service unavailable'})});}
+   if(op in values)return route.fulfill({contentType:'application/json',body:JSON.stringify(values[op])});
+   return route.fallback();
+ });
+ for(const [tab,label] of Object.entries(labels)){
+   const check=failures[tab];fail=check?.[0]||'';reads=0;
+   const control=p.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:new RegExp(label)});
+   await control.click();await expect(control).toHaveAttribute('aria-current','page');await expect(p).toHaveURL(new RegExp('tab='+tab));
+   if(check){const alert=p.getByRole('alert').filter({hasText:'Couldn’t load '+check[1]});await expect(alert).toBeVisible();expect(reads).toBeGreaterThan(0);fail='';await alert.getByRole('button',{name:'Retry'}).click();await expect(alert).toHaveCount(0);}
+   await expect(p.locator('.adm-root')).toBeVisible();expect(errors).toEqual([]);
+   console.log('PASS section',tab,check?'including failed load and retry':'navigation');
+ }
+ await p.goto(base+'/');const how=p.getByRole('link',{name:'How it works',exact:false}).first();await how.click();await expect(p).toHaveURL(/#how$/);await expect(p.locator('#how')).toBeInViewport();console.log('PASS home how-it-works journey');
+ await close(f);
+ });
  expect(errors).toEqual([]);console.log(`${passed} admin browser checks passed with isolated data; no live requests changed`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

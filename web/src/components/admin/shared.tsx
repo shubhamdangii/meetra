@@ -44,6 +44,12 @@ export const istMs = (v: string) => (v ? new Date(`${v.slice(0, 16)}:00+05:30`).
 export const fromLocalInput = (v: string) => (v ? new Date(istMs(v)).toISOString() : "");
 export const nowLocalInput = () => toLocalInput(new Date(Date.now()).toISOString());   // events may start minutes from now
 
+export function LoadError({ label, retry }: { label: string; retry: () => void }) {
+  return <div className="form-msg err" role="alert">
+    Couldn’t load {label}. <button type="button" className="pill" onClick={retry}>Retry</button>
+  </div>;
+}
+
 /** Calls a Supabase RPC and keeps data / loading / error together. */
 export function useRpc<T>(fn: string, args?: Record<string, unknown>, enabled = true) {
   const auth = useAuth();

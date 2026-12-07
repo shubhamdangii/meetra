@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { CITIES, Empty, Pager, cityName, fmtDT, useAsk, useCall, usePaged, useRpc } from "./shared";
+import { CITIES, LoadError, Empty, Pager, cityName, fmtDT, useAsk, useCall, usePaged, useRpc } from "./shared";
 
 type Member = { user_id: string | null; display_name: string | null; email: string | null; avatar_url: string | null; is_super: boolean; cities: string[] | null; invited?: boolean };
 
@@ -31,6 +31,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <h3 className="adm-h">Main admins</h3>
       <p className="adm-note">Both have full access to every city. Each one works alone: changes go live at once, and the other gets an FYI.</p>
+      {m.error && <LoadError label="main admins" retry={m.reload} />}
       <div className="adm-list">{(m.data ?? []).map((x) => (
         <div key={x.email} className="adm-card"><div className="adm-card-top"><span className="adm-av ph">{x.email[0].toUpperCase()}</span>
           <div className="grow"><b>{x.email}</b><small>{x.joined ? "Logged in at least once ✓" : "Hasn't logged in yet: ask them to log in with Google using this email"}</small></div>
@@ -42,8 +43,8 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
         <summary>📘 What can a sub-admin do?</summary>
         <div className="adm-doc-grid">
           <div><b>✅ Can (only in their city)</b><ul>
-            <li>See seat requests and approve, waitlist or decline them</li>
-            <li>Use Auto-fill seats by priority</li>
+            <li>Approve or decline seat requests</li>
+            <li>View each guest’s position on the waiting list</li>
             <li>Scan door passes and tick guests in at the Door</li>
             <li>See the Interest numbers (♥ / ✕) for their city&apos;s plans</li>
             <li>Review host applications for their city</li></ul></div>
@@ -71,7 +72,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
         <button className="btn btn-sun btn-sm" type="submit">Add</button>
       </form>
       {err && <p className="form-msg err">{err}</p>}
-      {!t.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !subs.length ? <Empty>No sub-admins right now.</Empty> : (
+      {t.error ? <LoadError label="sub-admins" retry={t.reload} /> : !t.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !subs.length ? <Empty>No sub-admins right now.</Empty> : (
         <div className="adm-list">{subs.map((x) => (
           <div key={x.user_id ?? x.email ?? ""} className="adm-card"><div className="adm-card-top">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -130,7 +131,7 @@ export function AdminActivity() {
       <div className="adm-seg">{ENT.map(([k, l]) => <button key={k} className={ent === k ? "on" : ""} onClick={() => setEnt(k)}>{k ? ICON[k] + " " : ""}{l}</button>)}</div>
       <div className="adm-bar"><input className="adm-search" placeholder="Search who or what…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn btn-white btn-sm" onClick={a.reload} aria-label="Refresh">↻</button></div>
-      {!a.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>Nothing recorded yet.</Empty> : (
+      {a.error ? <LoadError label="activity" retry={a.reload} /> : !a.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>Nothing recorded yet.</Empty> : (
         <div className="act-list">{pg.items.map((x) => {
           const head = dayKey(x.at) !== last ? (last = dayKey(x.at), <h4 key={"d" + x.id} className="act-day">{dayLabel(x.at)}</h4>) : null;
           return [head,

@@ -472,7 +472,7 @@ export function SwapHero() {
           <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
-            <Link className="swap-link" href="/swipe/">Swipe plans <span aria-hidden="true">→</span></Link>
+            <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
           {picks.length > 1 && (
             <div className="swap-more">

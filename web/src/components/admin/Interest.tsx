@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { type MeetEvent, eventUrl, ideaFromRef, relDay } from "@/lib/events";
-import { Empty, Pager, cityName, useCall, usePaged, useRpc } from "./shared";
+import { LoadError, Empty, Pager, cityName, useCall, usePaged, useRpc } from "./shared";
 
 type Idea = { id: number; city_slug: string; title: string; description: string | null; best_time: string | null; status: string; member_name: string | null; created_at: string };
 const IDEA_ST: [string, string][] = [["new", "New"], ["reviewed", "Reviewed"], ["planned", "Planned"], ["declined", "Declined"]];
@@ -90,7 +90,7 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
           <tbody>{ideas.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
         </table></div>
       </div>}
-      {!s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
+      {s.error ? <LoadError label="interest counts" retry={s.reload} /> : !s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
         <ul className="int-list">{pg.items.map((r) => {
           const pct = r.swipes ? Math.round(r.rate * 100) : null; const fill = Math.round(r.fill * 100);
           return (

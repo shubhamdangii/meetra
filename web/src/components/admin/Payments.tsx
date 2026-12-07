@@ -5,7 +5,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CountUp } from "../fx";
-import { Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
+import { LoadError, Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
 
 type Pay = {
   id: number; created_at: string; paid_at: string | null; amount: number; refunded_amount: number; refundable: number; status: string;
@@ -75,8 +75,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
       <p className="adm-note">A refund goes to Razorpay as soon as you send it, and the other admin gets an FYI. Refunds can never add up to more than what was paid.</p>
-      {sum.error && <p className="form-msg err">{sum.error}</p>}
-      {!x ? <div className="skeleton" style={{ minHeight: 120 }} /> : (
+      {sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 120 }} /> : (
         <div className="dash-cards">{cards.map(([ic, v, l, money], i) => (
           <motion.div key={l} className="dash-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
             <span aria-hidden="true">{ic}</span><b>{money ? rs(v) : <CountUp to={v} />}</b><small>{l}</small></motion.div>
@@ -97,8 +96,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
             {Object.entries(PAY_LABEL).map(([k, [, l]]) => <option key={k} value={k}>{l} ({n(k)})</option>)}
           </select>
         </div>
-        {pays.error && <p className="form-msg err">{pays.error}</p>}
-        {!pays.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !txList.length ? <Empty>No payments yet.</Empty> : (
+        {pays.error ? <LoadError label="transactions" retry={pays.reload} /> : !pays.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !txList.length ? <Empty>No payments yet.</Empty> : (
           <div className="tbl-wrap"><table className="adm-tbl">
             <thead><tr><th>Customer</th><th>Amount</th><th>Status</th><th>Method</th><th>Payment ID</th><th>Order ID</th><th>Booking</th><th>Date</th><th /></tr></thead>
             <tbody>{txPg.items.map((p) => (
@@ -126,8 +124,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
           {[["all", "All"], ...Object.entries(REFUND_LABEL).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
             <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{k === "all" ? refs.data?.length ?? 0 : rn(k)}</small></button>)}
         </div>
-        {refs.error && <p className="form-msg err">{refs.error}</p>}
-        {!refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>No refunds here.</Empty> : (
+        {refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>No refunds here.</Empty> : (
           <div className="tbl-wrap"><table className="adm-tbl">
             <thead><tr><th>Refund</th><th>Amount</th><th>Status</th><th>Reason</th><th>Started by</th><th>Approved / rejected by</th><th>Razorpay refund ID</th><th>Dates</th></tr></thead>
             <tbody>{refPg.items.map((r) => (
