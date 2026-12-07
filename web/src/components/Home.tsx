@@ -11,7 +11,7 @@ import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt } from "@/lib/events";
-import { useHostedMemories } from "./Diary";
+import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
@@ -936,16 +936,16 @@ export function TripBanner() {
 /* ---------- "Been there": plans that already happened, stamped ---------- */
 export function BeenThere() {
   const { ready, city } = useApp();
-  const { rows, loading } = useHostedMemories(city);
+  const { rows, loading, error, reload } = useHostedMemories(city);
   if (!ready) return null;
   return (
     <section className="wrap sec been">
       <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
-      {loading ? <div className="skeleton" style={{ minHeight: 220 }} /> : rows?.length ? <Gallery label="Past plans">
+      {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <div className="skeleton" style={{ minHeight: 220 }} /> : rows?.length ? <Gallery label="Past plans">
         {rows.slice(0, 10).map((e) => (
           <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={e.cover} alt={`Meetup photo · ${e.title}`} loading="lazy" />
+            <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} loading="lazy" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
             <b>{short(e.title)}</b><small>{new Date(e.starts_at).getDate()} {MON[new Date(e.starts_at).getMonth()]} · {e.area}</small>
           </Link>

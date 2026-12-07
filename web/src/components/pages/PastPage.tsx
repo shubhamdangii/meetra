@@ -14,7 +14,7 @@ export default function PastPage() {
 
 function PastList() {
   const { city } = useApp();
-  const { rows: memories, loading } = useHostedMemories(city);
+  const { rows: memories, loading, error, reload } = useHostedMemories(city);
   return (
     <div className="wrap">
       <section className="page-hero">
@@ -24,7 +24,7 @@ function PastList() {
       </section>
       <section className="past-memories">
         <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
-        {loading ? <MemoryGridSkeleton count={6} /> : memories?.length
+        {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : memories?.length
           ? <DiaryCards rows={memories} />
           : <Empty title="No hosted memories yet.">Once a hosted meetup has photos, its memory will appear here.</Empty>}
       </section>

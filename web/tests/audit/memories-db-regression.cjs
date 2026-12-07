@@ -1,0 +1,31 @@
+// Isolated PostgreSQL WASM. Never run fixtures or synthetic reviews against production.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+(async()=>{
+ const {PGlite}=require(process.env.PGLITE_MODULE);const db=new PGlite();
+ await db.exec(`create role anon;create role authenticated;create schema private;
+ grant usage on schema private,public to anon,authenticated;
+ create function private.current_user_id() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+ create table public.custom_plans(id bigint primary key,plan_ref text unique,host_id bigint,created_by uuid,status text,deleted_at timestamptz,starts_at timestamptz,ends_at timestamptz);
+ create table public.host_profiles(id bigint primary key,user_id uuid);
+ create table public.plan_requests(plan_ref text,user_id uuid,status text,checked_in_at timestamptz,unique(plan_ref,user_id));
+ create table public.host_reviews(id bigint generated always as identity,plan_ref text,event_id bigint,host_id bigint,user_id uuid,rating smallint check(rating between 1 and 5),comment text,tags text[],created_at timestamptz default now(),hidden_at timestamptz,unique(plan_ref,user_id));
+ insert into public.custom_plans values(1,'completed-plan',null,'10000000-0000-4000-8000-000000000099','approved',null,now()-interval '1 day',now()-interval '22 hours');
+ `);
+ await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261207052545_review_eligibility_integrity.sql'),'utf8'));
+ const A='10000000-0000-4000-8000-000000000001',H='10000000-0000-4000-8000-000000000002',C='10000000-0000-4000-8000-000000000099';
+ const actor=u=>db.query("select set_config('test.uid',$1,false)",[u||'']);
+ const send=(rating=5,comment='Good',tags=['fun'])=>db.query('select public.submit_review($1,$2,$3,$4)',['completed-plan',rating,comment,tags]);
+ let passed=0;const pass=t=>{passed++;console.log('PASS',t)};
+ await actor(null);await assert.rejects(()=>send(),/Log in/);await actor(A);await assert.rejects(()=>send(),/attended/);pass('logged-out and non-attendee reviews rejected');
+ await db.query("insert into public.plan_requests values('completed-plan',$1,'attended',now()-interval '1 day')",[A]);
+ await assert.rejects(()=>send(0),/1 to 5/);await assert.rejects(()=>send(6),/1 to 5/);await send(4,'Nice',['fun','fun','unknown']);let rows=(await db.query('select * from public.host_reviews')).rows;assert.equal(rows[0].host_id,null);assert.deepEqual(rows[0].tags,['fun']);pass('valid attendee can review a host-less event; ratings and tags validated');
+ await send(5,'Updated');rows=(await db.query('select * from public.host_reviews')).rows;assert.equal(rows.length,1);assert.equal(rows[0].rating,5);pass('repeated submit updates one review instead of creating duplicates');
+ await db.exec("update public.custom_plans set starts_at=now()-interval '10 minutes'");await assert.rejects(()=>send(),/30 minutes/);await db.exec("update public.custom_plans set starts_at=now()-interval '1 day'");pass('review opening time enforced by server');
+ await db.exec("update public.plan_requests set checked_in_at=null;update public.custom_plans set starts_at=now()-interval '40 days',ends_at=now()-interval '39 days'");await assert.rejects(()=>send(),/30 days/);await db.exec("update public.custom_plans set starts_at=now()-interval '1 day',ends_at=now()-interval '22 hours'");pass('missing check-in timestamp cannot bypass the 30-day deadline');
+ for(const uid of[H,C])await db.query("insert into public.plan_requests values('completed-plan',$1,'attended',now())",[uid]);await db.query('insert into public.host_profiles values(1,$1)',[H]);await db.exec('update public.custom_plans set host_id=1');await actor(H);await assert.rejects(()=>send(),/hosted or created/);await actor(C);await assert.rejects(()=>send(),/hosted or created/);pass('host and event creator cannot rate their own event');
+ await actor(A);await db.exec("update public.custom_plans set status='declined'");await assert.rejects(()=>send(),/unavailable/);await db.exec("update public.custom_plans set status='approved',deleted_at=now()");await assert.rejects(()=>send(),/unavailable/);await db.exec('update public.custom_plans set deleted_at=null');pass('declined and deleted events reject reviews');
+ for(let i=2;i<=55;i++)await db.query("insert into public.host_reviews(plan_ref,user_id,rating,comment,tags) values('completed-plan',$1,4,'Review','{}')",[`20000000-0000-4000-8000-${String(i).padStart(12,'0')}`]);
+ await db.exec('set role anon');const sum=(await db.query("select public.plan_review_summary('completed-plan') as value")).rows[0].value;assert.equal(sum.review_count,55);assert.equal(sum.rating_count,55);assert(Math.abs(sum.avg_rating-(221/55))<0.0001);await assert.rejects(()=>send(),/permission denied/);await db.exec('reset role');pass('public summary counts all 55 ratings while anonymous writes stay blocked');
+ await db.exec("update public.host_reviews set hidden_at=now() where user_id='10000000-0000-4000-8000-000000000001'");const hidden=(await db.query("select public.plan_review_summary('completed-plan') as value")).rows[0].value;assert.equal(hidden.review_count,54);await db.exec("update public.custom_plans set deleted_at=now()");assert.equal((await db.query("select public.plan_review_summary('completed-plan') as value")).rows[0].value.review_count,0);pass('hidden reviews and unpublished memories are excluded from public totals');
+ console.log(`${passed} isolated review scenarios passed; no production reviews changed`);await db.close();
+})().catch(e=>{console.error(e);process.exit(1)});

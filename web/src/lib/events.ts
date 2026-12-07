@@ -156,11 +156,11 @@ export const relDay = (d: Date, today: Date) => {
   const n = Math.round((d.getTime() - today.getTime()) / 864e5);
   return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : fmtDay(d);
 };
-export const hostNames = (e: MeetEvent) => e.hosts.map((h) => (h === "tba" ? "Host TBA" : h)).join(" & ");
+export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
-export const hostTba = (e: MeetEvent) => e.hosts.length === 1 && e.hosts[0] === "tba";
+export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
-export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host announced soon" : `Hosted by ${hostNames(e)}`);
+export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host will be assigned soon" : `Hosted by ${hostNames(e)}`);
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>

@@ -1,0 +1,12 @@
+.memory-photo-unavailable{display:grid;place-items:center;min-height:180px;width:100%;background:#edf0e7;color:#475131;font-size:14px;padding:24px}
+.diary-facts>span,.diary h1,.diary-reviews p{min-width:0;overflow-wrap:anywhere}
+.diary-next{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
+.diary-next h2,.diary-next p{width:100%}
+.rate-box textarea{font-size:16px;width:100%;min-width:0}
+.rate-stars button,.rv-tags button{min-width:44px;min-height:44px}
+@media(max-width:380px){.diary-facts{grid-template-columns:1fr 1fr}.diary-review-head{flex-wrap:wrap;gap:12px}}
+
+/* Keep photo navigation available on touch screens as well as swipe. */
+@media(max-width:720px){.lightbox .lb-nav{display:grid;place-items:center;top:auto;bottom:24px;transform:none}.lightbox .lb-nav.prev{left:calc(50% - 58px)}.lightbox .lb-nav.next{right:calc(50% - 58px)}}
+
+.attended-memory{min-width:0;max-width:100%}.attended-memory .gallery{min-width:0}.rate-done{min-width:0;max-width:100%}.rate-review-quote{flex-basis:100%;overflow-wrap:anywhere}

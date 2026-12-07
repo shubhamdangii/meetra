@@ -1,4 +1,5 @@
 "use client";
+import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
 import { AnimatePresence, motion } from "framer-motion";
@@ -10,6 +11,7 @@ import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyR
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, EventCard, EventGridSkeleton, Poster } from "../ui";
+import { reviewWindow } from "@/lib/review-window";
 import { PhotoStrip } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
@@ -94,7 +96,7 @@ export default function SavedPage() {
         <div className="group">
           <div className="group-head"><h3>Past plans</h3><span>{past.length}</span></div>
           <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
-            ? <AttendedMemoryCard key={e.id} e={e} i={i} />
+            ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
             : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div>
         </div>
       )}
@@ -104,7 +106,7 @@ export default function SavedPage() {
 
 const endTime = (e: MeetEvent) => endsAt(e).getTime();
 
-function AttendedMemoryCard({ e, i }: { e: MeetEvent; i: number }) {
+function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number }) {
   const auth = useAuth();
   const [photos, setPhotos] = useState<string[] | null>(null);
   useEffect(() => {
@@ -120,7 +122,7 @@ function AttendedMemoryCard({ e, i }: { e: MeetEvent; i: number }) {
       {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
         : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
           : <p className="attended-no-photos">No event photos have been shared yet.</p>}
-      <RateBox planRef={e.id} />
+      {reviewWindow(e, r.checked_in_at) !== "open" ? <p className="plan-note">{reviewWindow(e, r.checked_in_at) === "closed" ? "Review period closed." : "You can review this meetup 30 minutes after it starts."}</p> : <RateBox key={`${auth.session?.user.id}:${e.id}`} planRef={e.id} hostAssigned={!!e.hostId} />}
     </motion.article>
   );
 }
@@ -201,33 +203,51 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
       {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
-      {r?.status === "attended" && Date.now() >= startsAt(e).getTime() + 30 * 60e3 && (r.checked_in_at && Date.now() >= Date.parse(r.checked_in_at) + 30 * 86400000 ? <p className="plan-note">Review period closed.</p> : <RateBox planRef={e.id} />)}
-      {r?.status === "attended" && Date.now() < startsAt(e).getTime() + 30 * 60e3 && <p className="plan-note">⭐ You can rate your host 30 minutes after the plan starts.</p>}
+      {r?.status === "attended" && (reviewWindow(e,r.checked_in_at) === "open" ? <RateBox key={`${auth.session?.user.id}:${e.id}`} planRef={e.id} hostAssigned={!!e.hostId} /> : <p className="plan-note">{reviewWindow(e,r.checked_in_at) === "closed" ? "Review period closed." : "You can review this meetup 30 minutes after it starts."}</p>)}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
     </motion.article>
   );
 }
 
 /* Only people who were checked in can rate the host (the database checks this too). */
-function RateBox({ planRef }: { planRef: string }) {
+function RateBox({ planRef, hostAssigned }: { planRef: string; hostAssigned: boolean }) {
   const auth = useAuth(); const { toast } = useApp();
   const [stars, setStars] = useState(0); const [hover, setHover] = useState(0); const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [done, setDone] = useState<number | null>(null); const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [loaded, setLoaded] = useState(false), [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const sending = useRef(false), alive = useRef(true);
+  const savedReview = useRef({ stars: 0, text: "", tags: [] as string[] });
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (!auth.client || !auth.me) return;
-    auth.client.from("host_reviews").select("rating,comment,tags").eq("plan_ref", planRef).eq("user_id", auth.me.id).maybeSingle()
-      .then(({ data }) => { if (data) { const r = (data as { rating: number }).rating; setDone(r); setStars(r); setText((data as { comment: string }).comment ?? ""); setTags((data as { tags?: string[] }).tags ?? []); } });
-  }, [auth.client, auth.me, planRef]);
+    let active = true; setLoaded(false); setError("");
+    void Promise.resolve(auth.client.from("host_reviews").select("rating,comment,tags").eq("plan_ref", planRef).eq("user_id", auth.me.id).maybeSingle())
+      .then(({ data, error }) => {
+        if (!active) return; if (error) throw error;
+        if (data) { const rating = Number(data.rating); const comment = data.comment ?? "", tags = Array.isArray(data.tags) ? data.tags : [];
+          if (Number.isInteger(rating) && rating >= 1 && rating <= 5) { setDone(rating); setStars(rating); setText(comment); setTags(tags); savedReview.current = { stars: rating, text: comment, tags }; }
+        }
+        setLoaded(true);
+      }).catch(() => { if (active) setError("Couldn’t load your review. Please retry."); });
+    return () => { active = false; };
+  }, [auth.client, auth.me?.id, planRef, revision]);
   async function send(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!stars || !auth.client) return;
-    const btn = ev.currentTarget; setBusy(true);
-    const { error } = await auth.client.rpc("submit_review", { p_plan_ref: planRef, p_rating: stars, p_comment: text.trim(), p_tags: tags });
-    setBusy(false);
-    if (error) return toast(error.message);
-    burstFrom(btn, ["⭐", "💜", "✨"], 14); buzz(); toast(done ? "Rating updated ✓" : "Thanks for the review ✓"); setDone(stars); setEditing(false);
+    if (!stars || !auth.client || !loaded || sending.current) return;
+    const btn = ev.currentTarget, submitted = { stars, text: text.trim(), tags: [...tags] };
+    sending.current = true; setBusy(true); setError("");
+    try {
+      const { error } = await auth.client.rpc("submit_review", { p_plan_ref: planRef, p_rating: submitted.stars, p_comment: submitted.text, p_tags: submitted.tags });
+      if (error) throw error;
+      if (!alive.current) return;
+      savedReview.current = submitted; setDone(submitted.stars); setStars(submitted.stars); setText(submitted.text); setTags(submitted.tags); setEditing(false);
+      burstFrom(btn, ["⭐", "💜", "✨"], 14); buzz(); toast(done ? "Rating updated ✓" : "Thanks for the review ✓");
+    } catch (e) { if (alive.current) setError((e as { message?: string }).message || "Couldn’t save your review. Check your connection and retry."); }
+    finally { sending.current = false; if (alive.current) setBusy(false); }
   }
+  if (!loaded) return <div className="rate-box">{error ? <p role="alert">{error} <button type="button" className="linkish" onClick={() => setRevision(v => v+1)}>Retry</button></p> : <p role="status">Loading your review…</p>}</div>;
   // already rated: show it right here; tap a star (or Edit) to change it, no need to open the plan page
   if (done && !editing) return (
     <div className="rate-done">
@@ -241,19 +261,20 @@ function RateBox({ planRef }: { planRef: string }) {
   );
   return (
     <div className="rate-box">
-      <b>{done ? "Update your rating" : "How was your host?"}</b>
+      <b>{done ? "Update your rating" : hostAssigned ? "How was your host?" : "How was this meetup?"}</b>
       <div className="rate-stars" role="radiogroup" aria-label="Rating out of 5" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <motion.button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n > 1 ? "s" : ""}`}
+          <motion.button key={n} type="button" role="radio" disabled={busy} aria-checked={stars === n} aria-label={`${n} star${n > 1 ? "s" : ""}`}
             className={(hover || stars) >= n ? "on" : ""} whileTap={{ scale: 1.4, rotate: 15 }} onMouseEnter={() => setHover(n)} onClick={() => { setStars(n); buzz(8); }}>★</motion.button>
         ))}
       </div>
-      {stars > 0 && <div className="rv-tags" role="group" aria-label="What did your host do well?">{REVIEW_TAGS.map(([k, l]) => (
-        <button key={k} type="button" aria-pressed={tags.includes(k)} className={tags.includes(k) ? "on" : ""} onClick={() => setTags((t) => t.includes(k) ? t.filter((x) => x !== k) : [...t, k])}>{l}</button>
+      {stars > 0 && <div className="rv-tags" role="group" aria-label={hostAssigned ? "What did your host do well?" : "What went well?"}>{REVIEW_TAGS.map(([k, l]) => (
+        <button key={k} type="button" disabled={busy} aria-pressed={tags.includes(k)} className={tags.includes(k) ? "on" : ""} onClick={() => setTags((t) => t.includes(k) ? t.filter((x) => x !== k) : [...t, k])}>{l}</button>
       ))}</div>}
-      {stars > 0 && <textarea rows={2} maxLength={600} placeholder="Anything to share? (optional)" value={text} onChange={(e) => setText(e.target.value)} />}
+      {stars > 0 && <textarea rows={2} maxLength={600} disabled={busy} aria-label="Your review" placeholder="Anything to share? (optional)" value={text} onChange={(e) => setText(e.target.value)} />}
+      {error && <p className="form-msg err" role="alert">{error}</p>}
       {stars > 0 && <div className="rate-foot">
-        {done && <button type="button" className="btn btn-white btn-sm" onClick={() => { setStars(done); setEditing(false); }}>Cancel</button>}
+        {done && <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => { setStars(savedReview.current.stars); setText(savedReview.current.text); setTags(savedReview.current.tags); setError(""); setEditing(false); }}>Cancel</button>}
         <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Saving…" : done ? "Save rating" : "Send review"}</button>
       </div>}
     </div>

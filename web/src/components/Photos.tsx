@@ -1,4 +1,5 @@
 "use client";
+import "./memories.css";
 // Real meetup photos: polaroid strip + tap-to-open lightbox. Files come from public/images (see image-manifest).
 import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
@@ -107,10 +108,16 @@ export function PinnedPhotoStrip({ photos, label, head }: { photos: Photo[]; lab
 
 export function Lightbox({ photos, index, onIndex }: { photos: Photo[]; index: number | null; onIndex: (i: number | null) => void }) {
   const [mounted, setMounted] = useState(false);
+  const [failed, setFailed] = useState("");
+  const dialog = useRef<HTMLDivElement>(null);
+  const isOpen = index !== null && photos.length > 0;
+  useEffect(() => { if (!isOpen) return; const previous = document.activeElement; const timer = setTimeout(() => dialog.current?.querySelector<HTMLButtonElement>(".lb-close")?.focus(), 0); return () => { clearTimeout(timer); if (previous instanceof HTMLElement) previous.focus(); }; }, [isOpen]);
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (index === null) return;
+    if (!photos.length || index < 0 || index >= photos.length) { onIndex(null); return; }
     const k = (e: KeyboardEvent) => {
+      if (e.key === "Tab") { const nodes = dialog.current?.querySelectorAll<HTMLButtonElement>("button"); if (nodes?.length) { const first=nodes[0], last=nodes[nodes.length-1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } } }
       if (e.key === "Escape") onIndex(null);
       if (e.key === "ArrowRight") onIndex((index + 1) % photos.length);
       if (e.key === "ArrowLeft") onIndex((index - 1 + photos.length) % photos.length);
@@ -124,7 +131,7 @@ export function Lightbox({ photos, index, onIndex }: { photos: Photo[]; index: n
   return createPortal(
     <AnimatePresence>
       {p && index !== null && (
-        <motion.div className="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => onIndex(null)}
+        <motion.div className="lightbox" ref={dialog} role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => onIndex(null)}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.figure key={p.src} onClick={(e) => e.stopPropagation()}
             initial={{ scale: 0.85, rotate: -3, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
@@ -132,7 +139,7 @@ export function Lightbox({ photos, index, onIndex }: { photos: Photo[]; index: n
             drag="x" dragSnapToOrigin dragElastic={0.5}
             onDragEnd={(_, info) => { if (info.offset.x < -60) onIndex((index + 1) % photos.length); else if (info.offset.x > 60) onIndex((index - 1 + photos.length) % photos.length); }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.src} alt={p.caption || "minglos meetup photo"} draggable={false} />
+            {failed === p.src ? <div role="status"><p>Photo unavailable. Try another photo or retry.</p><button type="button" className="btn btn-white" onClick={() => setFailed("")}>Retry photo</button></div> : <img src={p.src} onError={() => setFailed(p.src)} alt={p.caption || "minglos meetup photo"} draggable={false} />}
             <figcaption>{p.caption || " "}<span>{index + 1} / {photos.length}</span></figcaption>
           </motion.figure>
           <button type="button" className="lb-close" aria-label="Close" onClick={() => onIndex(null)}>✕</button>

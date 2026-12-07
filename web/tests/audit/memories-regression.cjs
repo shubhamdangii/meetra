@@ -1,0 +1,85 @@
+// Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
+const {chromium,expect}=require('@playwright/test');
+const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
+const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
+const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
+function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
+const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
+const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
+let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
+(async()=>{
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
+ const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false}={}){
+  const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
+  const now=Date.now();
+  const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
+  state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
+  state.photos=[{id:1,plan_ref:'memory-801',url:'/qa-images/p1.svg',taken_at:new Date(now-2*86400000).toISOString(),caption:'First hello'},{id:2,plan_ref:'memory-801',url:'/qa-images/p2.svg',taken_at:new Date(now-2*86400000+600000).toISOString(),caption:'Games together'}];
+  state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
+  state.summary={avg_rating:4.2,rating_count:55,review_count:55};
+  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
+  await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
+  await ctx.route('**/*',async r=>{
+   const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
+   const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
+   let data=[],status=200;
+   if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
+   else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
+   else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
+   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
+   else if(op==='my_team_access')data={is_super:false,cities:[]};
+   else if(op==='save_my_profile'){
+    state.saves.push(body);if(state.delay)await new Promise(r=>setTimeout(r,state.delay));
+    if(state.saveFail){status=400;data={message:'Save unavailable',code:'P0001'}}else{Object.assign(state.users[i],body.p_public);Object.assign(state.private[i],body.p_private);data=null}
+   }
+   else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
+   else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
+   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
+   else if(op==='custom_plans'){
+     const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
+     if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
+   }
+   else if(op==='photo_diaries')data=state.plans.map(p=>({...p,photos:p.plan_ref==='memory-801'?2:0,cover:p.image_url,first_at:p.starts_at,last_at:p.ends_at}));
+   else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
+   else if(op==='plan_reviews')data=state.notes;
+   else if(op==='plan_review_summary')data=state.summary;
+   else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
+   else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
+   else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:'memory-801',status:'attended',party_size:1,checked_in_at:new Date(now-2*86400000).toISOString(),created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:new Date(now-3*86400000).toISOString()}];
+   else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
+   else if(op==='submit_review'){
+     state.reviewWrites.push(body);await new Promise(r=>setTimeout(r,200));status=state.reviewFail?400:200;
+     if(!state.reviewFail)state.ownReview={rating:body.p_rating,comment:body.p_comment,tags:body.p_tags};
+     data=state.reviewFail?{message:'Could not save review'}:null;
+   }
+   else if(op==='users'){
+    if(req.method()==='PATCH'){
+     if((body.avatar_url&&state.photoLinkedFail)||(!body.avatar_url&&state.questFail)){status=400;data={message:'Update failed'}}else{Object.assign(state.users[i],body);data=[{id:uid[i]}]}
+    }else if(state.loadFail&&url.searchParams.get('select')?.includes('occupation')){status=500;data={message:'Load unavailable'}}else data=[state.users[i]];
+   }
+   else if(op==='user_private')data=[state.private[i]];
+   else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
+   const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
+   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  });
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Been there, together.'})).toBeVisible();
+  return{ctx,page,state};
+ }
+ async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
+ await check('past list includes host-less completed memories and excludes future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await close(f)});
+ await check('host-less diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByText('Host details will be added soon',{exact:true})).toBeVisible();await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
+ await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
+ await check('memory errors show Retry instead of a fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.memoryFail=true;await p.reload();await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();s.memoryFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.diary-card')).toHaveCount(2);await close(f)});
+ await check('future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
+ await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
+ await check('host-less upcoming event remains bookable with an honest host placeholder',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/event/?id=memory-804');await expect(p.locator('.host-tba')).toContainText('Host will be assigned soon');await expect(p.locator('#book')).toBeVisible();await expect(p.locator('#book')).not.toContainText('Host required');await close(f)});
+ await check('review failure keeps draft, retry saves once, refresh retains it, Cancel restores saved text',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;await p.goto(base+'/saved/');await p.getByRole('radio',{name:'4 stars',exact:true}).click();await p.getByLabel('Your review',{exact:true}).fill('A good evening');s.reviewFail=true;await p.getByRole('button',{name:'Send review',exact:true}).click();await expect(p.getByRole('alert').filter({hasText:'Could not save review'})).toBeVisible();await expect(p.getByLabel('Your review')).toHaveValue('A good evening');s.reviewFail=false;await p.getByRole('button',{name:'Send review',exact:true}).dblclick();await expect(p.locator('.rate-done')).toContainText('A good evening');expect(s.reviewWrites).toHaveLength(2);await p.reload();await expect(p.locator('.rate-done')).toContainText('A good evening');await p.locator('.rate-done').getByRole('button',{name:'Edit',exact:true}).click();await p.getByLabel('Your review').fill('Unsaved edit');await p.getByRole('button',{name:'Cancel',exact:true}).click();await expect(p.locator('.rate-done')).toContainText('A good evening');await expect(p.locator('.rate-done')).not.toContainText('Unsaved edit');await close(f)});
+ await check('review loading failure blocks accidental overwrite and offers retry',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;s.ownReviewFail=true;await p.goto(base+'/saved/');await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'Send review',exact:true})).toHaveCount(0);s.ownReviewFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();await close(f)});
+ await check('320px and desktop memory layouts do not overflow',async()=>{for(const width of[320,1366]){const f=await fixture({width}),p=f.page;await p.goto(base+'/past/?diary=memory-801');await expect(p.locator('.diary-rating')).toBeVisible();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});
+ expect(errors).toEqual([]);console.log(`${passed} memory/review browser scenarios passed; no real reviews or photos changed`);await browser.close();server.close();
+})().catch(e=>{console.error(e);process.exit(1)});

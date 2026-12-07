@@ -1,4 +1,5 @@
 "use client";
+import "./memories.css";
 // Photo diaries: photos from a past plan, shown as a timeline ("6:50 pm · between points").
 // The plan's host or the team adds them (resized in the browser first); everyone can browse.
 import { motion } from "framer-motion";
@@ -8,39 +9,49 @@ import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { Lightbox, type Photo } from "./Photos";
 import { compressImage } from "@/lib/imageCompress";
-import { cityName, fmtTime, typePhotos, hash, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, eventUrl, fmtTime, typePhotos, hash, type MeetEvent } from "@/lib/events";
 import { useTypeUploads } from "@/lib/eventMedia";
 import { getSupabase } from "@/lib/supabase";
 
-export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null };
-type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number; image_url: string | null };
+export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null };
+type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 const realMemoryPhoto = (url?: string | null): url is string => !!url && !/\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
+
+export function MemoryImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return failed ? <span className="memory-photo-unavailable" role="img" aria-label={alt || "Meetup photo unavailable"}>Photo unavailable</span> : <img {...props} src={src} alt={alt || "Meetup photo"} onError={() => setFailed(true)} />;
+}
 
 /** Host / team: add photos to a plan's diary. */
 export function DiaryUploader({ planRef, label = "📸 Add to photo diary" }: { planRef: string; label?: string }) {
   const auth = useAuth(); const { toast } = useApp();
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const uploadLock = useRef(false);
   async function add(files: FileList | null) {
-    if (!files?.length || !auth.client) return;
+    if (!files?.length || !auth.client || uploadLock.current) return;
+    uploadLock.current = true;
     let ok = 0; const list = Array.from(files).slice(0, 20);
     for (const [i, f] of list.entries()) {
       setBusy(`${i + 1}/${list.length}`);
+      let uploadedPath: string | null = null;
       try {
         const taken = new Date(f.lastModified || Date.now()).toISOString();   // phones keep the capture time here
         const small = await compressImage(f, "event");
         const path = `diaries/${planRef}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${small.ext}`;
         const up = await auth.client.storage.from("event-media").upload(path, small.blob, { contentType: small.type, cacheControl: "31536000" });
         if (up.error) throw new Error(up.error.message);
+        uploadedPath = path;
         const url = auth.client.storage.from("event-media").getPublicUrl(path).data.publicUrl;
         const { error } = await auth.client.rpc("add_event_photo", { p_plan_ref: planRef, p_url: url, p_taken_at: taken, p_caption: null });
         if (error) throw new Error(error.message);
-        ok++;
-      } catch (e) { toast("⚠️ " + (e as Error).message); if (/start|60 photos|Only the host/.test((e as Error).message)) break; }
+        uploadedPath = null; ok++;
+      } catch (e) { if (uploadedPath) { try { await auth.client.storage.from("event-media").remove([uploadedPath]); } catch {} } toast("⚠️ " + (e as Error).message); if (/start|60 photos|Only the host/.test((e as Error).message)) break; }
     }
-    setBusy(null); if (ref.current) ref.current.value = "";
+    uploadLock.current = false; setBusy(null); if (ref.current) ref.current.value = "";
     if (ok) toast(`${ok} photo${ok > 1 ? "s" : ""} added to the diary ✓`);
   }
   return (
@@ -51,19 +62,25 @@ export function DiaryUploader({ planRef, label = "📸 Add to photo diary" }: { 
   );
 }
 
-export function useDiaries(city: string | null | undefined) {
-  const [rows, setRows] = useState<DiaryRow[] | null>(null);
+function useDiaryCatalog(city: string | null | undefined) {
+  const [rows, setRows] = useState<DiaryRow[] | null>(null), [error, setError] = useState("");
+  const [loadedCity, setLoadedCity] = useState(city);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
+    setRows(null); setError("");
     if (city === undefined) return;
-    const sb = getSupabase(); if (!sb) { setRows([]); return; }
+    const sb = getSupabase(); if (!sb) { setRows([]); setLoadedCity(city); return; }
     let active = true;
-    sb.rpc("photo_diaries", { p_city: city }).then(({ data }) => {
-      if (active) setRows((data as DiaryRow[]) ?? []);
-    });
+    void Promise.resolve(sb.rpc("photo_diaries", { p_city: city === "all" ? null : city })).then(({ data, error }) => {
+      if (!active) return;
+      if (error) throw error;
+      setLoadedCity(city); setRows(Array.isArray(data) ? data as DiaryRow[] : []);
+    }).catch(() => { if (active) { setLoadedCity(city); setRows([]); setError("Memories couldn’t load. Please retry."); } });
     return () => { active = false; };
-  }, [city]);
-  return rows;
+  }, [city, revision]);
+  return { rows: loadedCity === city ? rows : null, error: loadedCity === city ? error : "", reload: () => setRevision(v => v+1) };
 }
+export function useDiaries(city: string | null | undefined) { return useDiaryCatalog(city).rows; }
 
 export function usePastPhoto(city: string | null | undefined) {
   const diaries = useDiaries(city);
@@ -83,34 +100,39 @@ export function usePastPhoto(city: string | null | undefined) {
 
 /** Completed, host-run events with an actual uploaded event or diary photo. */
 export function useHostedMemories(city: string | null | undefined) {
-  const diaries = useDiaries(city);
+  const catalog = useDiaryCatalog(city);
+  const diaries = catalog.rows;
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
   const [plans, setPlans] = useState<HostedPlanRow[] | null>(null);
   useEffect(() => {
+    setPlans(null); setError("");
     if (city === undefined) return;
     let active = true;
     const sb = getSupabase();
     if (!sb) { setPlans([]); return; }
-    let query = sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url")
-      .not("host_id", "is", null).eq("status", "approved").is("deleted_at", null)
+    let query = sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type")
+      .eq("status", "approved").is("deleted_at", null)
       .lt("ends_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(100);
-    if (city) query = query.eq("city_slug", city);
-    query.then(({ data }) => { if (active) setPlans((data as HostedPlanRow[]) ?? []); }, () => { if (active) setPlans([]); });
+    if (city && city !== "all") query = query.eq("city_slug", city);
+    void Promise.resolve(query).then(({ data, error }) => { if (!active) return; if (error) throw error; setPlans((data as HostedPlanRow[]) ?? []); }).catch(() => { if (active) { setPlans([]); setError("Past events couldn’t load. Please retry."); } });
     return () => { active = false; };
-  }, [city]);
+  }, [city, revision]);
 
   const rows = useMemo(() => {
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
+      if (p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const cover = realMemoryPhoto(diary?.cover) ? diary.cover : realMemoryPhoto(p.image_url) ? p.image_url : null;
       if (!cover) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
         starts_at: p.starts_at, area: p.area, photos: diary?.photos ?? 0, cover,
-        first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at } satisfies DiaryRow];
+        first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
   }, [plans, diaries]);
-  return { rows, loading: rows === null };
+  return { rows, loading: rows === null, error: error || catalog.error, reload: () => { catalog.reload(); setRevision(v => v+1); } };
 }
 
 export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
@@ -120,7 +142,7 @@ export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
         <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
           <Link className="diary-card" href={`/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={d.cover} alt="" loading="lazy" />
+            <MemoryImage src={d.cover} alt="" loading="lazy" />
             <span className="dc-n">{d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : "Event photo"}</span>
             <div><small>{DAY(new Date(d.starts_at))} · {cityName(d.city_slug)}</small><b>{d.title}</b></div>
           </Link>
@@ -132,7 +154,7 @@ export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
 
 /** One plan's diary: photos grouped into moments by time. */
 export function DiaryView({ planRef }: { planRef: string }) {
-  const auth = useAuth(); const { toast, byId } = useApp();
+  const auth = useAuth(); const { toast, byId, upcoming } = useApp();
   const [ps, setPs] = useState<P[] | null>(null);
   const [meta, setMeta] = useState<DiaryRow | null>(null);
   const [validMemory, setValidMemory] = useState<boolean | null>(null);
@@ -142,44 +164,58 @@ export function DiaryView({ planRef }: { planRef: string }) {
   const [hostName, setHostName] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [canEdit, setCanEdit] = useState(false);
-  const load = useCallback(() => {
+  const [loadError, setLoadError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const load = useCallback(() => setRevision(v => v+1), []);
+  useEffect(() => {
+    let active = true; setLoadError("");
     const sb = getSupabase();
     if (!sb) { setPs([]); setValidMemory(false); return; }
     void Promise.all([
       sb.from("event_photos").select("id,url,taken_at,caption").eq("plan_ref", planRef).order("taken_at"),
       sb.rpc("photo_diaries", { p_city: null }),
-      sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,image_url").eq("plan_ref", planRef).maybeSingle(),
+      sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,image_url,event_type").eq("plan_ref", planRef).maybeSingle(),
       sb.rpc("plan_reviews", { p_plan_ref: planRef }),
-    ]).then(async ([photoResult, diaryResult, planResult, reviewResult]) => {
-      const photoRows = (photoResult.data as P[]) ?? [];
+      sb.rpc("plan_review_summary", { p_plan_ref: planRef }),
+    ]).then(async ([photoResult, diaryResult, planResult, reviewResult, summaryResult]) => {
+      if (!active) return;
+      for (const result of [photoResult, diaryResult, planResult, reviewResult, summaryResult]) if (result.error) throw result.error;
+      const photoRows = ((photoResult.data as P[]) ?? []).filter(p => realMemoryPhoto(p.url));
       const diary = ((diaryResult.data as DiaryRow[]) ?? []).find((d) => d.plan_ref === planRef) ?? null;
       const plan = planResult.data as (HostedPlanRow & { status: string; deleted_at: string | null }) | null;
       const hostResult = plan?.host_id ? await sb.from("host_profiles").select("name").eq("id", plan.host_id).maybeSingle() : null;
+      if (!active) return;
       setHostName((hostResult?.data as { name?: string } | null)?.name ?? null);
       setPs(photoRows);
       if (plan) {
-        const cover = realMemoryPhoto(diary?.cover) ? diary!.cover : realMemoryPhoto(plan.image_url) ? plan.image_url : diary?.cover ?? "";
+        const cover = realMemoryPhoto(diary?.cover) ? diary!.cover : realMemoryPhoto(plan.image_url) ? plan.image_url : "";
         setMeta({ ...(diary ?? { plan_ref: plan.plan_ref, title: plan.title, city_slug: plan.city_slug, category: plan.category,
-          starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), host_id: plan.host_id });
-        setValidMemory(!!plan.host_id && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) < new Date());
+          starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, host_id: plan.host_id, event_type: plan.event_type });
+        setValidMemory(plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) < new Date());
       } else { setMeta(null); setValidMemory(false); }
-      const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => r.rating || r.comment?.trim());
-      const ratedReviews = allReviews.filter((r) => r.rating > 0);
-      setAvgRating(ratedReviews.length ? ratedReviews.reduce((sum, r) => sum + r.rating, 0) / ratedReviews.length : null);
-      setReviewCount(allReviews.length);
+      const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => Number.isInteger(Number(r.rating)) && Number(r.rating) >= 1 && Number(r.rating) <= 5);
+      const summary = summaryResult.data as { avg_rating: number | string | null; rating_count: number; review_count: number } | null;
+      const avg = Number(summary?.avg_rating);
+      setAvgRating(Number(summary?.rating_count) > 0 && Number.isFinite(avg) && avg >= 1 && avg <= 5 ? avg : null);
+      setReviewCount(Number(summary?.review_count) || 0);
       setReviews(allReviews.slice(0, 2));
-    }).catch(() => { setPs([]); setMeta(null); setHostName(null); setValidMemory(false); setReviews([]); setAvgRating(null); setReviewCount(0); });
-  }, [planRef]);
-  useEffect(() => { load(); }, [load]);
+    }).catch(() => { if (active) setLoadError("This memory couldn’t load. Please retry."); });
+    return () => { active = false; };
+  }, [planRef, revision]);
   useEffect(() => {
+    setCanEdit(false);
     if (!auth.client || !auth.session) return;
+    let active = true;
     // the team or this plan's host may caption / remove photos
-    auth.client.rpc("plan_reconfirmed", { p_plan_ref: planRef }).then(({ error }) => setCanEdit(!error));
+    void Promise.resolve(auth.client.rpc("plan_reconfirmed", { p_plan_ref: planRef })).then(({ error }) => { if (active) setCanEdit(!error); }).catch(() => {});
+    return () => { active = false; };
   }, [auth.client, auth.session, planRef]);
 
+  if (loadError) return <section className="diary" role="alert"><p>{loadError}</p><button className="btn btn-white" onClick={load}>Retry</button></section>;
   if (!ps || validMemory === null) return <div className="skeleton" style={{ minHeight: 320 }} />;
-  if (!validMemory || !meta || (!ps.length && !meta.cover)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, host-run meetups with shared photos.</p></section>;
+  if (!validMemory || !meta || (!ps.length && !meta.cover)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with shared photos.</p></section>;
   const ev = byId(planRef);
+  const next = upcoming.find(e => e.city === meta.city_slug && bookingState(e) === "open" && ((meta.event_type && e.eventType === meta.event_type) || e.title === meta.title));
   // a new moment starts after a 20-minute gap
   const groups: P[][] = [];
   ps.forEach((p, i) => { if (!i || new Date(p.taken_at).getTime() - new Date(ps[i - 1].taken_at).getTime() > 20 * 60e3) groups.push([p]); else groups[groups.length - 1].push(p); });
@@ -203,13 +239,13 @@ export function DiaryView({ planRef }: { planRef: string }) {
       <Link className="linkish" href="/past/">‹ All photo diaries</Link>
       <h1>{meta?.title ?? ev?.title ?? "Photo diary"}</h1>
       <div className="diary-facts" aria-label="Meetup details">
-        <span><small>Hosted by</small>{meta.host_id && hostName ? <Link href={`/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : <b>{hostName ?? "Minglos host"}</b>}</span>
+        <span><small>Host</small>{meta.host_id && hostName ? <Link href={`/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : <b>{hostName ?? "Host details will be added soon"}</b>}</span>
         <span><small>Date</small><b>{DAY(new Date(meta.starts_at))}</b></span>
         <span><small>Time</small><b>{fmtTime(new Date(meta.starts_at))}</b></span>
         <span><small>Location</small><b>{meta.area}, {cityName(meta.city_slug)}</b></span>
       </div>
       {canEdit && <div className="acts" style={{ margin: "8px 0" }}><DiaryUploader planRef={planRef} label="📸 Add more photos" /></div>}
-      {!ps.length && <div className="diary-cover-memory"><figure><button type="button" onClick={() => setOpen(0)} aria-label="Open meetup photo"><img src={meta.cover} alt={`Memory from ${meta.title}`} loading="lazy" /></button><figcaption>From the meetup</figcaption></figure></div>}
+      {!ps.length && <div className="diary-cover-memory"><figure><button type="button" onClick={() => setOpen(0)} aria-label="Open meetup photo"><MemoryImage src={meta.cover} alt={`Memory from ${meta.title}`} loading="lazy" /></button><figcaption>From the meetup</figcaption></figure></div>}
       {!!ps.length && <ol className="d-moments">
         {groups.map((g) => (
           <li key={g[0].id}>
@@ -219,7 +255,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
                 <figure key={p.id}>
                   <button type="button" onClick={() => setOpen(idx(p))} aria-label="Open photo">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={p.caption ?? ""} loading="lazy" />
+                    <MemoryImage src={p.url} alt={p.caption ?? ""} loading="lazy" />
                   </button>
                   <figcaption><small>{t(p.taken_at)}</small>{p.caption && <span> · {p.caption}</span>}
                     {canEdit && <span className="m-edit"><button onClick={() => caption(p)}>✏️</button><button onClick={() => remove(p)}>🗑</button></span>}</figcaption>
@@ -235,8 +271,9 @@ export function DiaryView({ planRef }: { planRef: string }) {
           <div className="diary-review-title"><span aria-hidden="true">✦</span><div><h2>Guest feedback</h2><p>Notes and ratings from people who joined</p></div></div>
           {avgRating !== null ? <span className="diary-rating"><b>★ {avgRating.toFixed(1)}</b><small>/ 5 · {reviewCount} review{reviewCount === 1 ? "" : "s"}</small></span> : <span className="diary-no-rating"><span aria-hidden="true">☆</span> No ratings yet</span>}
         </div>
-        {reviews.length > 0 ? reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>) : <div className="diary-review-empty"><span className="diary-empty-mark" aria-hidden="true">✎</span><div><b>The first note is still to come</b><p>Attendee reviews will appear here as they’re shared.</p></div></div>}
+        {reviews.length > 0 ? reviews.map((r, i) => <p key={`${r.first_name}-${i}`}><span aria-label={`${r.rating} out of 5`}>{"★".repeat(Number(r.rating))}</span>{r.comment?.trim() ? <> “{r.comment}”</> : null} <small>— {r.first_name}</small></p>) : <div className="diary-review-empty"><span className="diary-empty-mark" aria-hidden="true">✎</span><div><b>The first note is still to come</b><p>Attendee reviews will appear here as they’re shared.</p></div></div>}
       </section>
+      <section className="diary-next"><h2>Make the next memory</h2><p>{next ? "Another meetup is coming up." : "The next date hasn’t been announced yet."}</p><Link className="btn btn-sun" href={next ? eventUrl(next) : "/events/"}>{next ? "View the next meetup" : "Browse upcoming plans"}</Link><Link className="btn btn-white" href="/host/">Host one too</Link></section>
     </section>
   );
 }

@@ -272,7 +272,7 @@ function EventDetails() {
               <span>{[e.area, city].filter(Boolean).join(", ")}</span></div>
           </div>
           <div className="meta" style={{ marginTop: 8 }}>
-            {hostTba(e) ? <span className="host-tba">🎙️ Host announced soon</span> : <>
+            {hostTba(e) ? <span className="host-tba">🎙️ Host will be assigned soon</span> : <>
             <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>
             hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}<span className="verified">✓</span></>}
             {e.tags.map(t => <span key={t} className="tag">{t}</span>)}
@@ -313,8 +313,8 @@ function EventDetails() {
 
           <section className="ev-sec" id="host">
             <h2>Your <span className="serif" style={{ color: "var(--violet)" }}>host</span></h2>
-            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Announced soon</h3><p className="muted">The team is picking the perfect host for this plan. You&apos;ll see who it is here before the day.</p></div></div>
-            : e.hostId ? <RealHost id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
+            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Host will be assigned soon</h3><p className="muted">The team is picking the perfect host for this plan. You&apos;ll see who it is here before the day.</p></div></div>
+            : e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
               <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
                 <HostAv h={h} />
                 <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3>{h.name} <span className="verified">✓</span></h3><p className="muted">{h.bio}</p></div>
@@ -493,18 +493,22 @@ function SectionNav({ items, price, cta }: { items: [string, string][]; price: s
 
 function RealHost({ id, planRef }: { id: number; planRef: string }) {
   const auth = useAuth();
+  const [loaded, setLoaded] = useState(false);
   const [h, setH] = useState<{ name: string; bio: string; photo_url: string | null } | null>(null);
   const [r, setR] = useState<{ avg_rating: number; reviews: number } | null>(null);
   const [rev, setRev] = useState<{ rating: number; comment: string; first_name: string }[]>([]);
   const [tags, setTags] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!auth.client) return;
-    auth.client.from("host_profiles").select("name,bio,photo_url").eq("id", id).maybeSingle().then(({ data }) => setH(data as typeof h));
-    auth.client.rpc("host_ratings", { p_ids: [id] }).then(({ data }) => setR((data as (typeof r)[])?.[0] ?? null));
-    auth.client.rpc("host_tag_counts", { p_host_id: id }).then(({ data }) => setTags((data as Record<string, number>) ?? {}));
-    auth.client.rpc("plan_reviews", { p_plan_ref: planRef }).then(({ data }) => setRev(((data as typeof rev) ?? []).filter((x) => x.comment).slice(0, 4)));
+    let active = true; setLoaded(false);
+    Promise.resolve(auth.client.from("host_profiles").select("name,bio,photo_url").eq("id", id).maybeSingle()).then(({ data }) => { if (active) { setH(data as typeof h); setLoaded(true); } }).catch(() => { if (active) { setH(null); setLoaded(true); } });
+    auth.client.rpc("host_ratings", { p_ids: [id] }).then(({ data }) => { if (active) setR((data as (typeof r)[])?.[0] ?? null); });
+    auth.client.rpc("host_tag_counts", { p_host_id: id }).then(({ data }) => { if (active) setTags((data as Record<string, number>) ?? {}); });
+    auth.client.rpc("plan_reviews", { p_plan_ref: planRef }).then(({ data }) => { if (active) setRev(((data as typeof rev) ?? []).filter((x) => x.comment && Number(x.rating)>=1 && Number(x.rating)<=5).slice(0, 4)); });
+    return () => { active = false; };
   }, [auth.client, id, planRef]);
-  if (!h) return <div className="skeleton" style={{ minHeight: 90 }} />;
+  if (!loaded) return <div className="skeleton" style={{ minHeight: 90 }} />;
+  if (!h) return <div className="host-row"><p>Host details will be added soon.</p></div>;
   return (
     <Reveal className="host-row host-row-link" style={{ marginBottom: 14 }}>
       <Link href={`/host-profile/?id=${id}`} className="host-row-hit" aria-label={`Open ${h.name}'s host profile`} />
