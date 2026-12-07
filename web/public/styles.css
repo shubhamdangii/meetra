@@ -3797,3 +3797,13 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
   padding-block: 48px;
   color: var(--muted);
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
