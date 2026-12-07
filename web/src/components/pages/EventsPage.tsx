@@ -97,6 +97,7 @@ export default function EventsPage() {
   const setWhen = (v: string) => { setDate(null); setShownDays(28); setParam("when", v); };
   const clearAll = () => { setQuery(""); setDate(null); setShownDays(7); setSort(SORT_ALL); setView("list"); router.replace("/events/", { scroll: false }); };
   const active: [string, () => void][] = [];
+  if (cat !== "all") active.push([CATEGORIES.find((item: { id: string }) => item.id === cat)?.label ?? cat, () => setParam("cat", "")]);
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);
   if (when !== "all") active.push([WHEN_L[when], () => setWhen("all")]);
@@ -117,7 +118,7 @@ export default function EventsPage() {
       <section className="x-hero">
         <span className="eyebrow">Explore</span>
         <h1>Something on, <span className="serif">every day.</span></h1>
-        <p>{ready ? `${base.length} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Hosted plans every day. Pick a day, pick a vibe."}</p>
+        <p>{ready && customLoaded ? `${base.length} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Loading upcoming meetups…"}</p>
       </section>
 
       <div className="x-bar">
@@ -187,7 +188,7 @@ export default function EventsPage() {
       </nav>
 
       <div className="x-results">
-        <span>{ready ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <span role="status">{ready && customLoaded ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>

@@ -471,7 +471,7 @@ export function SwapHero() {
           </div>
           <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
-            <Link className="btn btn-sun btn-arrow" href="/events/">Find my swap <span className="btn-ic"><Arrow /></span></Link>
+            <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <Link className="swap-link" href="/swipe/">Swipe plans <span aria-hidden="true">→</span></Link>
           </div>
           {picks.length > 1 && (
@@ -479,7 +479,7 @@ export function SwapHero() {
               <p className="eyebrow">Or try another swap</p>
               <div className="swap-chips">
                 {picks.slice(0, 3).map((e) => (
-                  <Link key={e.id} className="swap-chip" href={`/events/?cat=${e.cat}`}>
+                  <Link key={e.id} className="swap-chip" href={eventUrl(e)}>
                     <s>{SWAP_FROM[e.cat]}</s><Arrow /><span>{short(e.title)}</span>
                   </Link>
                 ))}
@@ -818,7 +818,7 @@ export function PlanSearch() {
             <label className="sr" htmlFor="ps-q">Search plans</label>
             <input id="ps-q" type="search" placeholder="Search plans" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
             {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("ps-q")?.focus(); }}>×</button>}
-            <Link href={q.trim() ? `/events/?q=${encodeURIComponent(q.trim())}` : "/events/"} className="ps-btn" aria-label="All filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></Link>
+            <button type="submit" className="btn btn-sun btn-sm">Search</button>
             <Link href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
           </form>
         </div>
