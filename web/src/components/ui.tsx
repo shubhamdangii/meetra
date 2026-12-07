@@ -121,7 +121,7 @@ export function FitLine({ as: Tag = "span", className = "", min = 10, group, flo
   return <T ref={ref} className={`fit1 ${className}`}>{children}</T>;
 }
 
-export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: number; extra?: React.ReactNode }) {
+export function EventCard({ e, index = 0, extra, readable = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; readable?: boolean }) {
   const { city } = useApp();
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
@@ -150,8 +150,9 @@ export function EventCard({ e, index = 0, extra }: { e: MeetEvent; index?: numbe
       {e.tags.length > 0 && <div className="tagrow">{e.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
       <div className="card-body">
         {extra}
-        <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</FitLine>
-        <span className="card-tt" title={e.title}><FitLine group="card-title" floor={13.5} min={9} as="h3">{e.title.split(" · ")[0]}</FitLine></span>
+        {readable ? <div className="when" style={{ flexWrap: "wrap" }}><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</div>
+          : <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</FitLine>}
+        <span className="card-tt" title={e.title}>{readable ? <h3>{e.title}</h3> : <FitLine group="card-title" floor={13.5} min={9} as="h3">{e.title.split(" · ")[0]}</FitLine>}</span>
         <FitLine group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</FitLine>
         <div className="card-foot">
           <FitLine group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></FitLine>
