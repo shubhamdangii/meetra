@@ -10,6 +10,7 @@ import { HostDesk, useMyHost } from "../host/HostDesk";
 import { WhatsAppDone } from "../ui";
 import { CONFIG } from "@/lib/config";
 import { whatsappLink } from "@/lib/events";
+import { useFeaturedReviews, useHostCount } from "@/lib/publicData";
 
 type App = { id: number; city_slug: string; status: string; team_note: string | null; created_at: string };
 const OPEN = ["applied", "shortlisted", "call_scheduled", "trial", "waitlisted"];
@@ -59,8 +60,14 @@ export function HostPage() {
 }
 
 function HostApply({ rev }: { rev: number }) {
-  const { city, toast, confirm, cities, weekCount, customLoaded } = useApp();
+  const { city, toast, confirm, cities, weekCount, customLoaded, all, today } = useApp();
+  const guestReviews = useFeaturedReviews(city);
+  const hostCount = useHostCount(city);
   const liveCities = cities.filter((c) => c.is_live);
+  const cityName = liveCities.find((c) => c.slug === city)?.name ?? "your city";
+  const realPlans = all.filter((e) => e.key.startsWith("x") && e.city === city && !!e.image).slice(0, 3);
+  const upcomingRealCount = all.filter((e) => e.key.startsWith("x") && e.city === city && e.date >= today).length;
+  const realReviews = guestReviews.data.filter((r) => r.comment?.trim()).slice(0, 3);
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
   const [app, setApp] = useState<App | null | undefined>(undefined);   // undefined = loading
@@ -179,21 +186,75 @@ function HostApply({ rev }: { rev: number }) {
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
             </motion.div>
           ) : (
-            <motion.div key="form" className="host-apply-layout" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-            <aside className="host-intro" aria-labelledby="host-apply-title">
-              <span className="eyebrow">Create with Minglos</span>
-              <h1 id="host-apply-title">Become an <span className="serif">IRL creator.</span></h1>
-              <p>{app?.status === "rejected" ? "You’re welcome to apply again. " : "Bring an idea that gets people together. We’ll help you take it from an idea to a real Minglos plan."}</p>
-              <ol className="host-apply-steps">
-                <li><span>01</span><div><b>Share your idea</b><small>Tell us what you’d love to host.</small></div></li>
-                <li><span>02</span><div><b>Meet our team</b><small>A quick conversation and verification.</small></div></li>
-                <li><span>03</span><div><b>Host your first plan</b><small>Once approved, create an experience in your city.</small></div></li>
-              </ol>
-              <details className="host-apply-faq"><summary>Do I need an event idea already?</summary><p>No. Share what you enjoy doing, and the team can talk through the next step with you.</p></details>
-              <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
-            </aside>
-            <motion.form className="host-form" aria-labelledby="host-apply-title" onSubmit={submit} noValidate>
-              <div className="host-form-heading"><span className="eyebrow">Your application</span><h2>A few details, then we’ll talk.</h2><p className="muted">About two minutes. Fields marked * are required.</p></div>
+            <div key="form" className="creator-page">
+              <section className="creator-hero" aria-labelledby="host-apply-title">
+                <div className="creator-hero-copy">
+                  <span className="eyebrow">Create with Minglos · {cityName}</span>
+                  <h1 id="host-apply-title">Your thing.<br /><span className="serif">A room of strangers.</span></h1>
+                  <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Become an IRL creator <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div>
+                  <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
+                </div>
+                <div className="creator-hero-visual" aria-label="Minglos plans in your city">
+                  {realPlans.length ? <>
+                    {realPlans.map((plan, i) => <figure className={`creator-photo creator-photo-${i + 1}`} key={plan.id}>
+                      <img src={plan.image!} alt={plan.title} loading={i === 0 ? "eager" : "lazy"} />
+                      <figcaption>{plan.title}</figcaption>
+                    </figure>)}
+                  </> : <div className="creator-visual-note"><span aria-hidden="true">✳</span><b>Good plans start with one idea.</b><small>Bring your people together in {cityName}.</small></div>}
+                </div>
+              </section>
+
+              {(upcomingRealCount > 0 || (hostCount.loaded && hostCount.data > 0)) && <section className="creator-live-stats" aria-label="Minglos in your city">
+                {upcomingRealCount > 0 && <div><b>{upcomingRealCount}</b><span>upcoming plans in {cityName}</span></div>}
+                {hostCount.loaded && hostCount.data > 0 && <div><b>{hostCount.data}</b><span>active Minglos hosts in {cityName}</span></div>}
+              </section>}
+
+              <section className="creator-intro-strip"><span className="creator-spark" aria-hidden="true">✳</span><p>Run your format. We’ll help with the plan details, seat requests and the little things that make a first hello feel easy.</p></section>
+
+              <section className="creator-section creator-benefits" aria-labelledby="creator-benefits-title">
+                <div className="creator-section-heading"><span className="eyebrow">You bring the idea</span><h2 id="creator-benefits-title">We help make it happen.</h2><p>Keep your own style. Minglos gives your plan a place to live and a clear way for guests to join.</p></div>
+                <div className="creator-benefit-grid">
+                  <article><span>01</span><h3>Your format, your energy</h3><p>Make it a dinner, a walk, a game night or something that feels like you.</p></article>
+                  <article><span>02</span><h3>A page people can join</h3><p>Share the plan, timings, location and seat details in one clear place.</p></article>
+                  <article><span>03</span><h3>Help from the team</h3><p>We’ll review your idea, help you get ready and stay in touch as you host.</p></article>
+                </div>
+              </section>
+
+              {realPlans.length > 0 && <section className="creator-section creator-plans" aria-labelledby="creator-plans-title">
+                <div className="creator-section-heading"><span className="eyebrow">Made for meeting in real life</span><h2 id="creator-plans-title">A few ways to bring people together.</h2><p>Recent plans listed in {cityName}. Your first one can be completely your own.</p></div>
+                <div className="creator-plan-grid">{realPlans.map((plan) => <Link href={`/event/?id=${encodeURIComponent(plan.id)}`} className="creator-plan-card" key={plan.id}>
+                  <img src={plan.image!} alt="" loading="lazy" /><span>{plan.cat}</span><b>{plan.title}</b><small>{plan.area}{plan.time ? ` · ${plan.time}` : ""}</small>
+                </Link>)}</div>
+              </section>}
+
+              <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
+                <div className="creator-section-heading"><span className="eyebrow">From idea to IRL</span><h2 id="creator-how-title">Five steps. About a week.</h2><p>We’ll keep you in the loop at each step.</p></div>
+                <ol className="creator-timeline">
+                  <li><span>1</span><div><b>Apply</b><small>Tell us a little about you and your idea.</small></div></li>
+                  <li><span>2</span><div><b>Meet the team</b><small>A quick conversation and verification.</small></div></li>
+                  <li><span>3</span><div><b>Shape your plan</b><small>Set the format, timing and guest details.</small></div></li>
+                  <li><span>4</span><div><b>Open the seats</b><small>Your plan is shared with people in your city.</small></div></li>
+                  <li><span>5</span><div><b>Host your first one</b><small>Meet your guests and make it a good night.</small></div></li>
+                </ol>
+              </section>
+
+              {realReviews.length > 0 && <section className="creator-section creator-reviews" aria-labelledby="creator-reviews-title">
+                <div className="creator-section-heading"><span className="eyebrow">Guest notes</span><h2 id="creator-reviews-title">The little moments stay with people.</h2><p>Real feedback from guests at Minglos plans.</p></div>
+                <div className="creator-review-grid">{realReviews.map((review, i) => <figure key={`${review.plan_ref}-${review.created_at}-${i}`}><span aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(Math.max(0, Math.min(5, review.rating)))}</span><blockquote>“{review.comment}”</blockquote><figcaption>{review.first_name}{review.event_title ? ` · ${review.event_title}` : " · Minglos guest"}</figcaption></figure>)}</div>
+              </section>}
+
+              <section className="creator-section creator-faq" aria-labelledby="creator-faq-title">
+                <div className="creator-section-heading"><span className="eyebrow">A few quick answers</span><h2 id="creator-faq-title">Before you apply.</h2></div>
+                <details className="host-apply-faq"><summary>Do I need an event idea already?</summary><p>No. Share what you enjoy doing and the kind of people you’d like to bring together. We can shape the first plan with you.</p></details>
+                <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
+                <details className="host-apply-faq"><summary>Can I host in my city?</summary><p>Choose any city currently available in the application form. If your city isn’t listed, contact the team and tell us where you’d like to host.</p></details>
+              </section>
+
+              <div className="creator-bottom-cta"><div><span className="eyebrow">Your city could use your idea</span><h2>Want to bring people together?</h2></div><a className="btn btn-sun" href="#host-application">Start your application <span aria-hidden="true">↗</span></a></div>
+
+            <motion.form id="host-application" className="host-form creator-application" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
+              <div className="host-form-heading"><span className="eyebrow">Your application</span><h2 id="host-application-title">A few details, then we’ll talk.</h2><p className="muted">About two minutes. Fields marked * are required.</p></div>
               <div className="field"><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-err" : undefined} /></div>
               <div className="field"><label htmlFor="h-city">City <span aria-hidden="true">*</span></label>
                 <select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-err" : undefined} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}</select></div>
@@ -209,7 +270,7 @@ function HostApply({ rev }: { rev: number }) {
               <button className="btn btn-sun btn-block" type="submit" disabled={busy}>{busy ? "Sending…" : "Apply to become an IRL creator →"}</button>
               {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link>.</> : "You'll log in with Google first. Already applied? Your status shows here once you log in."}</p>}
             </motion.form>
-            </motion.div>
+            </div>
           )}
       </AnimatePresence>
     </section>

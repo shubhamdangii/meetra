@@ -369,19 +369,6 @@ export function Footer() {
         <path d="M0 0H1440V60C1318 116 1176 132 1008 100C856 70 752 22 596 36C430 52 326 132 166 124C86 120 34 100 0 78Z" fill="var(--cream)" />
       </svg>
       <div className="wrap">
-        <NotHost>
-          <section className="foot-creator" aria-labelledby="foot-creator-title">
-            <div className="foot-creator-copy">
-              <span className="foot-creator-kicker">For people with a thing to bring people together</span>
-              <h2 id="foot-creator-title">Become an <span>IRL creator.</span></h2>
-              <p>Turn your dinner idea, game night or city adventure into a real Minglos plan. Apply in a minute; our team will take it from there.</p>
-              <div className="foot-creator-points" aria-label="What happens next">
-                <span>Share your idea</span><i aria-hidden="true">·</i><span>Meet our team</span><i aria-hidden="true">·</i><span>Host your first plan</span>
-              </div>
-            </div>
-            <Link className="foot-creator-cta" href="/host/">Become a creator <span aria-hidden="true">↗</span></Link>
-          </section>
-        </NotHost>
         <div className="foot-grid">
           <div><Logo /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></div>
