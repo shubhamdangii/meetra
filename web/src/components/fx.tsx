@@ -206,7 +206,8 @@ export function Wavy({ text }: { text: string }) {
   }, []);
   let i = 0;
   return (
-    <span ref={ref} className="wavy" aria-label={text}>
+    <span ref={ref} className="wavy">
+      <span className="visually-hidden">{text}</span>
       {text.split(" ").map((w, wi, arr) => (
         <span key={wi} aria-hidden="true">
           <span className="wword">{[...w].map((ch) => <span key={i} className="l" style={{ ["--i" as string]: i++ }}>{ch}</span>)}</span>
