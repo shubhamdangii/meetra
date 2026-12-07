@@ -16,7 +16,7 @@ import { AdminDashboard } from "../admin/Dashboard";
 import { AdminEvents } from "../admin/Events";
 import { AdminHostsDesk } from "../admin/Hosts";
 import { AdminActivity, AdminTeamDesk } from "../admin/TeamActivity";
-import { SeatRequests } from "../admin/SeatRequests";
+import { SeatRequests, type DashboardRequestScope } from "../admin/SeatRequests";
 import { AdminInterest } from "../admin/Interest";
 import { AdminBrands } from "../admin/Brands";
 import { AdminPayments } from "../admin/Payments";
@@ -43,6 +43,7 @@ export default function AdminPage() {
   const retryAccessButton = <button type="button" className="btn btn-white btn-sm" disabled={checkingAccess} onClick={retryAccess}>{checkingAccess ? "Checking…" : "Retry access"}</button>;
   type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
   const [tab, setTabState] = useState<Tab>("interest");
+  const [requestScope, setRequestScope] = useState<DashboardRequestScope>();
   const [eventScope, setEventScope] = useState<DashboardEventScope>();
   const [focusReq, setFocusReq] = useState<string | undefined>();
   const [unread, setUnread] = useState(0);
@@ -53,7 +54,7 @@ export default function AdminPage() {
   // the open tab is always visible in the tab row (it scrolls sideways on small screens)
   useEffect(() => { document.querySelector(".adm-tabs .pill.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab]);
   const setTab = useCallback((t: Tab, req?: string) => {
-    setEventScope(undefined); setTabState(t); setFocusReq(req);
+    setRequestScope(undefined); setEventScope(undefined); setTabState(t); setFocusReq(req);
     try { const u = new URL(window.location.href); u.searchParams.set("tab", t); if (req) u.searchParams.set("req", req); else u.searchParams.delete("req"); window.history.replaceState(null, "", u.toString()); } catch {}
   }, []);
   const team = auth.team;
@@ -128,7 +129,7 @@ export default function AdminPage() {
       </nav>
 
       {tab === "cities" && isMain ? <AdminCities />
-        : tab === "dashboard" && isMain ? <AdminDashboard openEvents={(scope) => { setTab("events"); setEventScope(scope); }} go={(t, r) => setTab(t as Tab, r)} />
+        : tab === "dashboard" && isMain ? <AdminDashboard openEvents={(scope) => { setTab("events"); setEventScope(scope); }} openRequests={(scope) => { setTab("requests"); setRequestScope(scope); }} />
         : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents dashboardScope={eventScope} clearScope={() => setEventScope(undefined)} goApprovals={(r) => setTab("approvals", r)} />
@@ -137,7 +138,7 @@ export default function AdminPage() {
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
         : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
-        : <SeatRequests cities={team!.is_super ? null : team!.cities} />}
+        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} clearScope={() => setRequestScope(undefined)} cities={team!.is_super ? null : team!.cities} />}
     </div>
   );
 }
