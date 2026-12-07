@@ -46,7 +46,7 @@ export default function EventPage() {
 
 function EventDetails() {
   const params = useSearchParams();
-  const { ready, customLoaded, byId, upcoming, today, addRequest, toast, confirm } = useApp();
+  const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm } = useApp();
   const auth = useAuth();
   const rawId = params.get("id") ?? "";
 
@@ -73,6 +73,7 @@ function EventDetails() {
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [pos, setPos] = useState<number | null>(null);
   const [name, setName] = useState(""); const [ice, setIce] = useState(""); const [friend, setFriend] = useState(false);
+  const [requestError, setRequestError] = useState("");
   const [busy, setBusy] = useState(false);
   const bookingLock = useRef(false);
   const cancelLock = useRef(false);
@@ -122,7 +123,8 @@ function EventDetails() {
   }, [myReq, auth.client, e]);
 
   // real events (x…) come from the database: wait for them before saying "not found"
-  if (!ready || (!e && /^x\d/.test(rawId) && !customLoaded)) return <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
+  if (!e && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
+  if (!ready || (!e && !!rawId && !customLoaded)) return <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
@@ -170,6 +172,7 @@ function EventDetails() {
     if (!e || bookingLock.current || cancelLock.current) return;
     bookingLock.current = true;
     try {
+    setRequestError("");
     if (left === 1 && friend) return toast("Only one seat remains. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
@@ -210,7 +213,7 @@ function EventDetails() {
         return toast("Your request already exists or changed in another tab. Status refreshed.");
       }
       setBusy(false);
-      if (res.error) return toast("Couldn't send your request: " + res.error.message);
+      if (res.error) return setRequestError("Couldn't send your request: " + res.error.message);
       generation.current++;
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
@@ -222,7 +225,7 @@ function EventDetails() {
     addRequest({ id: e.id, name, friend, at: Date.now() });
     setWaText(msg);
     toast("Saved to Your plans ✓");
-    } catch { toast("Couldn’t send your request. Check your connection and retry."); }
+    } catch { setRequestError("Couldn’t send your request. Check your connection and retry."); }
     finally { bookingLock.current = false; setBusy(false); }
   }
 
@@ -381,6 +384,7 @@ function EventDetails() {
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
                   <div className="field"><label htmlFor="ice">What could someone ask you about that makes you forget the small talk?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label>
+                  {requestError && <p role="alert">{requestError}</p>}
                   <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : full ? "Join the waiting list (free)" : paid ? `Pay ${priceShort(e)}${friend ? " × 2" : ""} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
                   {paid && !full && !closed && <p className="pay-hint">🔒 Secure payment by Razorpay: UPI / QR, cards, netbanking, wallets. <b>Full refund</b> if you don&apos;t get a seat.</p>}
                   {auth.enabled && (

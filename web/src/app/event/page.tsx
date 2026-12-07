@@ -5,5 +5,5 @@ import EventPage from "@/components/pages/EventPage";
 export const metadata: Metadata = { title: "Meetup" };
 
 export default function Page() {
-  return <Suspense><EventPage /></Suspense>;
+  return <Suspense fallback={<div className="wrap route-loading" role="status">Loading meetup details…</div>}><EventPage /></Suspense>;
 }
