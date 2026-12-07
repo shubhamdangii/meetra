@@ -50,8 +50,9 @@ export default function SavedPage() {
     const ok = await confirm({ title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e?.title ?? "This plan"}${r.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ". You can request again later if seats are left."}` });
     if (!ok) return;
-    const { error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id);
+    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
+    if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); toast("Cancelled ✓ We've let the host know"); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
@@ -153,20 +154,22 @@ export const REVIEW_TAGS: [string, string][] = [["welcome", "made me feel welcom
 function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: MeetEvent; r: MyRequest | null; i: number; past?: boolean; onCancel?: (r: MyRequest) => void; onPaid?: () => void; cancelling?: boolean }) {
   const auth = useAuth(); const { toast } = useApp();
   const [paying, setPaying] = useState(false);
+  const paymentLock = useRef(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
   const paymentOpen = bookingState(e) === "open";
   const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? (paymentOpen ? "Seat held · pay to confirm 💳" : "Payment deadline passed") : past ? st?.past : st?.label;
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!auth.client || !r) return;
+    if (!auth.client || !r || paymentLock.current) return;
     if (!paymentOpen) return toast("Payment closes one hour before the event.");
-    const btn = ev.currentTarget; setPaying(true);
+    const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
       setPaying(false);
       if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
       burstFrom(btn, ["🎉", "🎫", "✨"]); toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status."); onPaid?.();
-    } catch (err) { setPaying(false); toast("⚠️ " + (err as Error).message); }
+    } catch (err) { toast("⚠️ " + (err as Error).message); }
+    finally { paymentLock.current = false; setPaying(false); }
   }
   const tone = !r ? "#E7F9EF" : past ? (r.status === "approved" || r.status === "attended" ? "#C9F5E4" : "#F1EEF6") : st?.tone;
   const drop = addressDropAt(e);

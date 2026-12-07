@@ -1,0 +1,100 @@
+// Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
+const {chromium,expect}=require('@playwright/test');
+const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
+const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
+const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
+function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
+const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
+const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
+let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
+(async()=>{
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
+ const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false}={}){
+  const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
+  state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
+  const now=Date.now();
+  const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
+  state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
+  state.photos=[{id:1,plan_ref:'memory-801',url:'/qa-images/p1.svg',taken_at:new Date(now-2*86400000).toISOString(),caption:'First hello'},{id:2,plan_ref:'memory-801',url:'/qa-images/p2.svg',taken_at:new Date(now-2*86400000+600000).toISOString(),caption:'Games together'}];
+  state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
+  state.summary={avg_rating:4.2,rating_count:55,review_count:55};
+  state.plans[3].price=0;state.plans[3].price_type='free';
+  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  await ctx.addInitScript(()=>{window.Razorpay=class{constructor(o){this.o=o}on(){}open(){setTimeout(()=>{if(window.checkoutDismiss)this.o.modal.ondismiss();else this.o.handler({razorpay_order_id:'order_isolated',razorpay_payment_id:'pay_isolated',razorpay_signature:'isolated'})},350)}}});
+  if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
+  await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
+  await ctx.route('**/*',async r=>{
+   const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
+   const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
+   let data=[],status=200;
+   if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
+   else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
+   else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
+   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
+   else if(op==='user'&&req.method()==='GET')data=session().user;
+   else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
+   else if(op==='my_waitlist_position')data=2;
+   else if(op==='payments'){
+    if(body.action==='order'){state.orders++;data={order_id:'order_isolated',key_id:'test',amount:19900,currency:'INR'};}
+    else if(body.action==='verify'){state.verifies++;state.bookings=[{id:91,plan_ref:'memory-804',status:'approved',party_size:1,paid_at:new Date().toISOString(),created_at:new Date().toISOString()}];data={payment_status:'paid',request:state.bookings[0]};}
+    else data=state.bookings[0]?.paid_at?{payment_status:'paid',request:state.bookings[0]}:{payment_status:'created'};
+   }
+   else if(op==='my_team_access')data={is_super:false,cities:[]};
+   else if(op==='save_my_profile'){
+    state.saves.push(body);if(state.delay)await new Promise(r=>setTimeout(r,state.delay));
+    if(state.saveFail){status=400;data={message:'Save unavailable',code:'P0001'}}else{Object.assign(state.users[i],body.p_public);Object.assign(state.private[i],body.p_private);data=null}
+   }
+   else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
+   else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
+   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
+   else if(op==='custom_plans'){
+     const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
+     if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
+   }
+   else if(op==='photo_diaries')data=state.plans.map(p=>({...p,photos:p.plan_ref==='memory-801'?2:0,cover:p.image_url,first_at:p.starts_at,last_at:p.ends_at}));
+   else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
+   else if(op==='plan_reviews')data=state.notes;
+   else if(op==='plan_review_summary')data=state.summary;
+   else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
+   else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
+   else if(op==='plan_requests'){
+    if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null}];data=state.bookings;}}
+    else if(req.method()==='PATCH'){state.writes.push(body);if(state.zeroCancel)data=[];else{Object.assign(state.bookings[0],body);data=[{id:91}]}}
+    else{const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=state.bookings.filter(b=>!ref||b.plan_ref===ref);}
+   }
+   else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
+   else if(op==='submit_review'){
+     state.reviewWrites.push(body);await new Promise(r=>setTimeout(r,200));status=state.reviewFail?400:200;
+     if(!state.reviewFail)state.ownReview={rating:body.p_rating,comment:body.p_comment,tags:body.p_tags};
+     data=state.reviewFail?{message:'Could not save review'}:null;
+   }
+   else if(op==='users'){
+    if(req.method()==='PATCH'){
+     if((body.avatar_url&&state.photoLinkedFail)||(!body.avatar_url&&state.questFail)){status=400;data={message:'Update failed'}}else{Object.assign(state.users[i],body);data=[{id:uid[i]}]}
+    }else if(state.loadFail&&url.searchParams.get('select')?.includes('occupation')){status=500;data={message:'Load unavailable'}}else data=[state.users[i]];
+   }
+   else if(op==='user_private')data=[state.private[i]];
+   else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
+   const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
+   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  });
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
+  return{ctx,page,state};
+ }
+ async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+
+ const request=p=>p.locator('#book button[type=submit]');
+ const booking=()=>({id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()});
+ await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
+ await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);await close(f)});
+ await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await close(f)}});
+ await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
+ await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
+ await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
+ await check('checkout dismissal keeps unpaid status and permits a later attempt',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.evaluate(()=>window.checkoutDismiss=true);await p.goto(base+'/event/?id=memory-804');await p.evaluate(()=>window.checkoutDismiss=true);await p.getByRole('button',{name:'Pay & confirm my seat →',exact:true}).click();await expect(p.getByText('Checkout closed. Check Your plans for payment status before retrying.',{exact:true})).toBeVisible();expect(s.verifies).toBe(0);await expect(p.getByRole('button',{name:'Pay & confirm my seat →',exact:true})).toBeEnabled();await close(f)});
+ expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();
+})().catch(e=>{console.error(e);process.exit(1)});

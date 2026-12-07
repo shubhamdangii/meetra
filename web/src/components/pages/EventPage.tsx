@@ -106,7 +106,7 @@ function EventDetails() {
     if (!e || !auth.client || !auth.me) { setMyReq(null); return; }
     const seq = ++generation.current;
     auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", e.id).eq("user_id", auth.me.id).maybeSingle()
-      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) setMyReq(data as MyReq); });
+      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) setMyReq(data as MyReq); }, () => { if (seq === generation.current) setBookingError(true); });
   }, [e, auth.client, auth.me]);
   useEffect(() => {
     loadMine();
@@ -150,16 +150,17 @@ function EventDetails() {
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!auth.client || !myReq || !e) return;
+    if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
     if (closed) return toast("Payment closes one hour before the event.");
-    const btn = ev.currentTarget; setBusy(true);
+    const btn = ev.currentTarget; bookingLock.current = true; setBusy(true);
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
       setBusy(false);
       if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
       burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
       toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
-    } catch (err) { setBusy(false); toast("⚠️ " + (err as Error).message); }
+    } catch (err) { toast("⚠️ " + (err as Error).message); }
+    finally { bookingLock.current = false; setBusy(false); }
   }
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "Free. Just show up on time.";
   const score = auth.me?.profile_score;
@@ -233,8 +234,9 @@ function EventDetails() {
     const ok = await confirm({ title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e.title} · ${fmtDay(e.date)}${myReq.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ""}` });
     if (!ok) return;
-    const { error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id);
+    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id).eq("status", myReq.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
+    if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
     setMyReq({ ...myReq, status: "cancelled" }); toast("Cancelled ✓");
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
