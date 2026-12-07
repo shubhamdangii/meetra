@@ -14,20 +14,27 @@ type Plan = { id: string; title: string; image: string | null; description: stri
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
 const memoryIds = new Map<string, string>();
+const memoryOwners = new Map<string, string>();
 function sessionId(scope: string) {
   const key = `minglos-discover-device-${scope}`;
   let id = store.get<string>(key, "") || memoryIds.get(key);
   const guestKey = "minglos-discover-device-visitor";
-  const guest = store.get<string>(guestKey, "");
-  if (!id && scope !== "visitor" && guest && !store.get<string>(`minglos-device-owner-${guest}`, "")) id = guest;
-  if (scope === "visitor" && id && store.get<string>(`minglos-device-owner-${id}`, "")) id = undefined;
+  const guest = store.get<string>(guestKey, "") || memoryIds.get(guestKey) || "";
+  if (!id && scope !== "visitor" && guest && !(store.get<string>(`minglos-device-owner-${guest}`, "") || memoryOwners.get(guest))) id = guest;
+  if (scope === "visitor" && id && (store.get<string>(`minglos-device-owner-${id}`, "") || memoryOwners.get(id))) id = undefined;
   if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) id = crypto.randomUUID();
-  if (scope !== "visitor") store.set(`minglos-device-owner-${id}`, scope);
+  if (scope !== "visitor") { store.set(`minglos-device-owner-${id}`, scope); memoryOwners.set(id,scope); }
   memoryIds.set(key, id); store.set(key, id); return id;
+}
+
+function validChoices(value: unknown): Record<string, Choice> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, choice]) => id !== "__proto__" && id !== "constructor" && id !== "prototype" && choice && typeof choice === "object" && ["left","right"].includes(choice.direction) && ["button","gesture"].includes(choice.source)));
 }
 
 function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolean; votes: number; onSwipe: (d: Direction) => void; create: () => void }) {
   const [flipped, setFlipped] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-180, 180], [-9, 9]);
   const yes = useTransform(x, [25, 100], [0, 1]);
@@ -47,7 +54,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
-          {plan.image ? <img src={plan.image} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          {plan.image && !imageFailed ? <img src={plan.image} onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
           <div className={styles.photoChips}><span>{plan.href ? "Upcoming plan" : "Idea, make it happen"}</span><span>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
@@ -57,7 +64,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
           <h2>{plan.title}</h2>
           <p className={styles.summary}>{plan.description}</p>
           <p className={styles.where}><span>{plan.place}</span><span>{plan.price}</span></p>
-          <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↻</span></button><Link href="/host/?new=1" onClick={create}>Create This <span aria-hidden="true">＋</span></Link></div>
+          <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↻</span></button><Link href="/host/?new=1" aria-disabled={busy} onClick={e => { if (busy) { e.preventDefault(); return; } create(); }}>Create This <span aria-hidden="true">＋</span></Link></div>
         </div>
       </div>
       <div className={`${styles.face} ${styles.back}`} aria-hidden={!flipped} inert={!flipped}>
@@ -96,7 +103,7 @@ function AddIdea({ city, scope, back }: { city: string; scope: string; back: () 
     if (sending.current) return;
     const t = title.trim().replace(/\s+/g, " ");
     if (t.length < 3) { setErr("Give your plan a title (3 to 80 characters)."); titleRef.current?.focus(); return; }
-    if (!city) { setErr("Choose a city at the top first."); return; }
+    if (!city || city === "all") { setErr("Choose a city at the top first."); return; }
     if (!auth.client) { setErr("Ideas can't be sent right now. Please try again in a moment."); return; }
     sending.current = true; setBusy(true); setErr("");
     try {
@@ -133,6 +140,11 @@ function AddIdea({ city, scope, back }: { city: string; scope: string; back: () 
 }
 
 export default function SwipePage() {
+  const auth = useAuth(); const { city } = useApp();
+  return <SwipeSession key={`${auth.session?.user.id ?? "visitor"}:${city}`} />;
+}
+
+function SwipeSession() {
   const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded, catalogError } = useApp();
   const auth = useAuth();
   const scope = auth.session?.user.id ?? "visitor";
@@ -149,19 +161,25 @@ export default function SwipePage() {
   const [rankError, setRankError] = useState(false);
   const [rankReady, setRankReady] = useState(false);
   const lock = useRef(false);
+  const alive = useRef(true);
+  const requests = useRef(new Set<AbortController>());
+  useEffect(() => { alive.current = true; return () => { alive.current = false; requests.current.forEach(c => c.abort()); }; }, []);
   const reduced = useReducedMotion();
   const changed = useRef(new Set<string>());
   useEffect(() => {
     let active = true;
     changed.current.clear(); setHistory([]); setLoaded(false);
-    const local = store.get<Record<string, Choice>>(key, {}); setChoices(local);
-    if (!auth.client) return;
-    auth.client.rpc("my_discover_swipes", { p_device: sessionId(scope) }).then(({ data, error }) => {
+    const previousDevice = store.get<string>("minglos-discover-device-visitor", "");
+    const device = sessionId(scope);
+    if (scope === "visitor" && previousDevice && previousDevice !== device) store.set(key, {});
+    const local = validChoices(store.get<unknown>(key, {})); setChoices(local);
+    if (!auth.client) { setLoaded(true); setMessage("Live voting is unavailable. You can still browse plans."); return; }
+    auth.client.rpc("my_discover_swipes", { p_device: device }).then(({ data, error }) => {
       if (!active) return;
       if (error) { setMessage("Saved votes could not be loaded. Retrying a swipe will still count only once."); setLoaded(true); return; }
       setChoices(previous => {
         const next = { ...previous };
-        for (const row of data ?? []) if (!changed.current.has(row.plan_ref)) next[row.plan_ref] = { direction: row.direction, source: "gesture" };
+        for (const row of Array.isArray(data) ? data : []) if (typeof row.plan_ref === "string" && !["__proto__","constructor","prototype"].includes(row.plan_ref) && ["left","right"].includes(row.direction) && !changed.current.has(row.plan_ref)) next[row.plan_ref] = { direction: row.direction, source: "gesture" };
         store.set(key, next); return next;
       }); setLoaded(true);
     }, () => { if (active) { setLoaded(true); setMessage("Could not load previous votes. Please check your connection."); } });
@@ -173,8 +191,8 @@ export default function SwipePage() {
     if (!city) return [];
     const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
     const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
-    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(city)}`, city: cityName(city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
-      ...EVENT_TYPES.filter(t => !types.has(t)).sort().map(type => {
+    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
+      ...(city === "all" ? [] : EVENT_TYPES.filter(t => !types.has(t))).sort().map(type => {
         const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
         return { id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
           description: template?.blurb ?? `Bring people together for ${type.toLowerCase()}. Swipe right if you want this plan in your city.`,
@@ -185,18 +203,20 @@ export default function SwipePage() {
   const refs = useMemo(() => (refsKey ? refsKey.split("|") : []), [refsKey]);
   useEffect(() => {
     let active = true, fetching = false;
-    setCounts([]); setRankReady(false); setRankError(false);
+    setCounts(previous => previous.filter(row => refs.includes(row.plan_ref))); setRankError(false);
     async function refresh() {
-      if (!auth.client || fetching || document.visibilityState !== "visible") return;
+      if (!refs.length) { if (active) { setCounts([]); setRankReady(true); } return; }
+      if (!auth.client) { if (active) { setRankError(true); setRankReady(true); } return; }
+      if (fetching || document.visibilityState !== "visible") return;
       fetching = true;
       try {
         const rows: Count[] = [];
         for (let i=0;i<refs.length;i+=300) {
           const { data,error } = await auth.client.rpc("discover_swipe_counts",{p_refs:refs.slice(i,i+300)});
           if (error) throw error;
-          rows.push(...(data ?? []).map((r: Count) => ({...r, positive_votes:Number(r.positive_votes)})));
+          rows.push(...(Array.isArray(data) ? data : []).map((r: Count) => ({...r, positive_votes:Number(r.positive_votes)})).filter((r: Count) => refs.includes(r.plan_ref) && Number.isSafeInteger(r.positive_votes) && r.positive_votes >= 0));
         }
-        if (active) { setCounts(rows); setRankError(false); setRankReady(true); }
+        if (active) { setCounts([...new Map(rows.map(row => [row.plan_ref,row])).values()]); setRankError(false); setRankReady(true); }
       } catch { if (active) setRankError(true); }
       finally { fetching = false; }
     }
@@ -213,35 +233,36 @@ export default function SwipePage() {
   }
   async function decide(id: string, d: Direction, source: Choice["source"]) {
     if (lock.current || topId.current !== id || !loaded) return;
-    lock.current=true; setBusy(true); setMessage(source==="gesture" ? "Saving your swipe…" : "");
+    lock.current=true; const controller = new AbortController(); requests.current.add(controller); setBusy(true); setMessage(source==="gesture" ? "Saving your swipe…" : "");
     try {
       const addedSave = source === "button" && d === "right" && !!top?.href && !isSaved(id);
       if (source==="gesture") {
         if (!auth.client) throw new Error();
-        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:d});
+        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:d}).abortSignal(controller.signal);
         if(error) throw error;
+        if (!alive.current) return;
         setRevision(v=>v+1);
       } else if(addedSave) toggleSave(id);
       setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
       setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe gestures determine the ranking." : "Passed. No vote added.");
-    } catch { setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
-    finally { lock.current=false; setBusy(false); }
+    } catch { if (!alive.current) return; setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
+    finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
   }
   async function undo() {
     const id=history.at(-1); if(!id || lock.current) return;
-    lock.current=true; setBusy(true);
+    lock.current=true; const controller = new AbortController(); requests.current.add(controller); setBusy(true);
     try {
       if(choices[id]?.source==="gesture") {
         if(!auth.client) throw new Error();
-        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:null});
-        if(error) throw error; setRevision(v=>v+1);
+        const {error}=await auth.client.rpc("record_discover_swipe",{p_device:sessionId(scope),p_plan_ref:id,p_direction:null}).abortSignal(controller.signal);
+        if(error) throw error; if (!alive.current) return; setRevision(v=>v+1);
       }
       if (choices[id]?.addedSave && isSaved(id)) toggleSave(id);
       remember(id); setHistory(h=>h.slice(0,-1)); setMessage("Last choice undone.");
-    } catch { setMessage("Couldn’t undo. Please try again."); }
-    finally { lock.current=false;setBusy(false); }
+    } catch { if (!alive.current) return; setMessage("Couldn’t undo. Please try again."); }
+    finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
   }
-  const ranked=[...counts].filter(r=>r.positive_votes>0).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
+  const ranked=[...counts].filter(r=>r.positive_votes>0 && plans.some(p=>p.id===r.plan_ref)).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
