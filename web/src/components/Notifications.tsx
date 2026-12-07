@@ -2,7 +2,7 @@
 // Member notifications (seat approved, waitlisted, checked in…; admins also get approval requests).
 // Loads once, then listens live (Supabase Realtime). A new one pops a toast on any page.
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burst, buzz } from "./fx";
@@ -16,7 +16,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const b64ToBytes = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
 
 const toastedNotes = new Set<string>();
-export function useNotifications() {
+function useNotificationsState() {
   const auth = useAuth(); const { toast } = useApp();
   const uid = auth.me?.id;
   const [snapshot, setSnapshot] = useState<{ uid?: string; list: Note[]; unread: number }>({ list: [], unread: 0 });
@@ -84,6 +84,17 @@ export function useNotifications() {
     } catch { if (current.current === uid) setError("Couldn’t clear notifications. Please retry."); return false; }
   };
   return { list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
+}
+
+const NotificationsContext = createContext<ReturnType<typeof useNotificationsState> | null>(null);
+export function NotificationsProvider({ children }: { children: React.ReactNode }) {
+  const value = useNotificationsState();
+  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+}
+export function useNotifications() {
+  const value = useContext(NotificationsContext);
+  if (!value) throw new Error("useNotifications must be used inside NotificationsProvider");
+  return value;
 }
 
 export type PushState = "unknown" | "on" | "off" | "unsupported" | "denied";

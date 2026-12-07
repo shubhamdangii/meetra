@@ -5,6 +5,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
 import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
+import { NotificationsProvider } from "@/components/Notifications";
 import { CONFIG } from "@/lib/config";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <AppProvider>
+          <NotificationsProvider>
             <ScrollProgress />
             <ScrollFX />
             <ScrollUpFX />
@@ -65,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Footer />
             <PwaSetup />
             <InstallBanner />
+          </NotificationsProvider>
           </AppProvider>
         </AuthProvider>
       </body>
