@@ -155,6 +155,7 @@ function GameView({ id }: { id: string }) {
   const loadVersion = useRef(0);
   const actionPending = useRef(false);
   const load = useCallback(async () => { const version = ++loadVersion.current; try { const data = await loadGame(sb, id); if (version === loadVersion.current) { setD(data); setErr(""); } } catch (x) { if (version === loadVersion.current) setErr(errText(x)); } }, [sb, id]);
+  const participating = !!d?.players.some(p => p.user_id === meId && p.status === "active");
   const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active" && (p.joined_round ?? 1) <= (d.game?.current_round ?? 1));
   useEffect(() => { const refresh = () => { if (!document.hidden && navigator.onLine) void load(); }; refresh(); const t = setInterval(refresh, 30000); window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh); return () => { clearInterval(t); ++loadVersion.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
   useEffect(() => {
@@ -172,12 +173,12 @@ function GameView({ id }: { id: string }) {
     return () => { if (timer) clearTimeout(timer); sb.removeChannel(channel); };
   }, [sb, id, load]);
   useEffect(() => {
-    if (!playing) return;
+    if (!participating) return;
     const beat = () => { if (!document.hidden && navigator.onLine) void Promise.resolve(sb.rpc("santa_heartbeat", { p_game: id })).catch(() => {}); };
     beat(); const t = setInterval(beat, 25000);
     document.addEventListener("visibilitychange", beat); window.addEventListener("online", beat);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", beat); window.removeEventListener("online", beat); };
-  }, [playing, sb, id]);
+  }, [participating, sb, id]);
   const game = d?.game;
   const revealAt = game ? +new Date(game.reveal_at) : 0;
   // The phone clock only drives the countdown digits. "Revealed" also needs proof from the database:
@@ -304,7 +305,7 @@ function GameView({ id }: { id: string }) {
         {revealed && <div className="santa-next-round"><h3>Start a new round</h3><label className="santa-field"><span>Next reveal date and time</span><input type="datetime-local" min={toLocalInput(new Date(Date.now() + 10 * 60e3))} value={nextReveal} onChange={(e) => setNextReveal(e.target.value)} /></label><button className="btn btn-ink btn-sm" type="button" onClick={startNextRound}>Draw round {currentRound + 1}</button></div>}
       </section>}
 
-      {!revealed && playing && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false)) router.push("/santa/"); } }}>Leave room</button></section>}
+      {!revealed && participating && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false)) router.push("/santa/"); } }}>Leave room</button></section>}
 
       {revealed && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
 
