@@ -1,6 +1,7 @@
 // Generates retro-style cover art for every game: public/images/games/<id>.svg
 // Run: node scripts/game-covers.mjs   (re-run after adding a game in src/lib/games.ts)
 import fs from "node:fs"; import path from "node:path";
+import sharp from "sharp";
 
 const src = fs.readFileSync(path.resolve("src/lib/games.ts"), "utf8");
 // pick id / name / colour / emoji-or-icon out of the DECKS and PARTY lists
@@ -61,4 +62,15 @@ function svg(g, i) {
 
 const out = path.resolve("public/images/games"); fs.mkdirSync(out, { recursive: true });
 list.forEach((g, i) => fs.writeFileSync(path.join(out, `${g.id}.svg`), svg(g, i)));
-console.log(`${list.length} covers → public/images/games`);
+const thumbnails = path.join(out, "thumbnails");
+fs.mkdirSync(thumbnails, { recursive: true });
+
+for (const game of list) {
+  const original = path.join(out, `${game.id}.webp`);
+  const source = fs.existsSync(original) ? original : path.join(out, `${game.id}.svg`);
+  for (const width of [144, 360, 540]) {
+    await sharp(source).resize({ width }).webp({ quality: 78 })
+      .toFile(path.join(thumbnails, `${game.id}-${width}.webp`));
+  }
+}
+console.log(`${list.length} covers and responsive thumbnails → public/images/games`);

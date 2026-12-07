@@ -16,3 +16,6 @@ web/playwright-report/
 
 # local backups of live rows before a cleanup (personal data, never commit)
 .backups/
+
+# Generated game cover thumbnails
+web/public/images/games/thumbnails/
