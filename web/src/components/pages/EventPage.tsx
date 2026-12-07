@@ -12,6 +12,7 @@ import { CONFIG } from "@/lib/config";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
+import { eventAlbumPhotos } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
 import { areaPoint } from "@/lib/geo";
@@ -137,7 +138,8 @@ function EventDetails() {
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
-  const gallery = e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : [];
+  const recap = eventAlbumPhotos(e.id);
+  const gallery = recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   // real events close for requests at their booking deadline; sample plans once their day has passed
@@ -306,7 +308,7 @@ function EventDetails() {
 
           {gallery.length > 1 && (
             <section className="ev-sec" id="photos">
-              <h2>From past <span className="serif" style={{ color: "var(--pink)" }}>meetups</span></h2>
+              <h2>{recap.length ? "Event photos" : <>From past <span className="serif" style={{ color: "var(--pink)" }}>meetups</span></>}</h2>
               <p className="muted" style={{ marginBottom: 6 }}>Real photos from this plan. Tap to open.</p>
               <PhotoStrip photos={gallery.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
             </section>
