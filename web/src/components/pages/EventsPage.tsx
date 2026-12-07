@@ -7,14 +7,14 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { PlansMap } from "../Home";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
 export default function EventsPage() {
-  const { ready, catalogError, customLoaded, upcoming, inCity, today, city } = useApp();
+  const { ready, catalogError, customLoaded, upcoming, inCity, today, city, cities, setCity } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
@@ -54,14 +54,30 @@ export default function EventsPage() {
     // Keep today's completed plans visible with an Ended badge until the local day rolls over.
     return eventPhase(e, now) === "ended" && startsAt(e).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   }), [upcoming, inCity, now]);
-  const needle = q.trim().toLowerCase().replace(/\s+/g, " ");
+  const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const openOnly = params.get("booking") === "open";
+  const canRequest = (e: MeetEvent) => bookingState(e, now) === "open";
   const matching = base.filter(e => sortOk(e, { ...sort, cat: "all" }) && priceFits(e) &&
-    (!needle || `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().replace(/\s+/g, " ").includes(needle)));
+    (!openOnly || canRequest(e)) &&
+    terms.every((term) => `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().includes(term)));
   const inRange = matching.filter(e => whenOk(e) && (!date || fmtDay(e.date) === date));
   const list = inRange.filter(e => cat === "all" || e.cat === cat);
 
+  const series = new Map<string, MeetEvent[]>();
+  const seriesKey = (e: MeetEvent) => JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);
+  const groupDates = !date && when === "all";
+  if (groupDates) for (const e of list) {
+    if (!canRequest(e)) continue;
+    const key = seriesKey(e);
+    const dates = series.get(key) ?? [];
+    dates.push(e);
+    series.set(key, dates);
+  }
   const byDay = new Map<string, MeetEvent[]>();
-  list.forEach((e) => { const k = fmtDay(e.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); });
+  list.forEach((e) => {
+    const first = series.get(seriesKey(e))?.[0];
+    if (first && canRequest(e) && first.id !== e.id) return;
+    const k = fmtDay(e.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); });
   const days = [...byDay.entries()];
   const visible = date ? days : days.slice(0, shownDays);
 
@@ -91,13 +107,20 @@ export default function EventsPage() {
   }, [open]);
   if (catalogError) return <section className="wrap page-hero" role="alert"><h1>Plans couldn’t load</h1><p>Check your connection and try again.</p><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   const WHEN_L: Record<string, string> = { all: "All dates", today: "Today", tomorrow: "Tomorrow", weekend: "This weekend", week: "This week", next: "Next week", later: "Later" };
-  const AUD_L: Record<string, string> = { all: "Everyone", mixed: "Mixed", women: "Girls only", men: "Boys only" };
+  const AUD_L: Record<string, string> = { all: "Any audience", mixed: "Open to everyone", women: "Women only", men: "Men only" };
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
   const priceL = (v: string) => PRICE_BANDS.find(([b]) => b === v)?.[1] ?? v;
   const setWhen = (v: string) => { setDate(null); setShownDays(28); setParam("when", v); };
-  const clearAll = () => { setQuery(""); setDate(null); setShownDays(7); setSort(SORT_ALL); setView("list"); router.replace("/events/", { scroll: false }); };
+  const clearAll = () => {
+    const url = new URLSearchParams();
+    if (q) url.set("q", q);
+    if (view === "map") url.set("view", view);
+    setShownDays(7);
+    router.replace(url.size ? `/events/?${url}` : "/events/", { scroll: false });
+  };
   const active: [string, () => void][] = [];
   if (cat !== "all") active.push([CATEGORIES.find((item: { id: string }) => item.id === cat)?.label ?? cat, () => setParam("cat", "")]);
+  if (openOnly) active.push(["Taking requests", () => setParam("booking", "")]);
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);
   if (when !== "all") active.push([WHEN_L[when], () => setWhen("all")]);
@@ -117,10 +140,15 @@ export default function EventsPage() {
     <div className="wrap explore">
       <section className="x-hero">
         <span className="eyebrow">Explore</span>
-        <h1>Something on, <span className="serif">every day.</span></h1>
-        <p>{ready && customLoaded ? `${base.length} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Loading upcoming meetups…"}</p>
+        <h1>Find a <span className="serif">meetup.</span></h1>
+        <p>{ready && customLoaded ? `${base.filter(canRequest).length} plans taking requests in ${cityName(city)} over the next 4 weeks.` : "Loading upcoming meetups…"}</p>
       </section>
 
+      {cities.filter((c) => c.is_live).length > 1 && <label className="x-city">
+        City <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>
+          {cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        </select>
+      </label>}
       <div className="x-bar">
         <div className="srch-bar x-search">
           <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -141,6 +169,7 @@ export default function EventsPage() {
             <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-label="Filters" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
               <div className="x-panel-head"><b>Filters</b><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
               {group("When", WHENS.map((w) => [w, WHEN_L[w]]), when, setWhen)}
+              {group("Booking", [["all", "All plans"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
               {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
               {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
               {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
@@ -190,17 +219,15 @@ export default function EventsPage() {
       <div className="x-results">
         <span role="status">{ready && customLoaded ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
-          <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
+          <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>
-          <button type="button" role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => { setView("map"); setParam("view", "map"); }} aria-label="Map view">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+          <button type="button" role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => { setView("map"); setParam("view", "map"); }} aria-label="Map view">Map
           </button>
         </div>
       </div>
-      {view === "map" && ready && <PlansMap list={list} />}
+      {view === "map" && ready && list.length > 0 && <PlansMap list={list} />}
 
-      {view === "map" ? null : !ready || !customLoaded ? (
+      {view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <EventGridSkeleton count={6} className="x-grid" />
       ) : visible.length ? (
         <AnimatePresence mode="popLayout">
@@ -210,19 +237,24 @@ export default function EventsPage() {
                 <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
                 <span>{evs.length} plan{evs.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="grid x-grid">{evs.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+              <div className="grid x-grid">{evs.map((e, i) => {
+                const dates = canRequest(e) ? series.get(seriesKey(e)) : undefined;
+                return <EventCard key={e.id} e={e} index={i} readable extra={dates && dates.length > 1 ? <small>Next date · {dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+              })}</div>
             </motion.section>
           ))}
         </AnimatePresence>
       ) : (
         <div className="x-empty">
           <b>{active.length || cat !== "all" ? "No plans match those filters." : "No upcoming plans here yet."}</b>
-          <p>Try a different day or kind of plan<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
-          {active.length > 0 || cat !== "all" ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
+          <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
+          {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
+          {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
+          {nFilters > 0 ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
         </div>
       )}
       {ready && view === "list" && !date && days.length > shownDays && (
-        <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show {Math.min(7, days.length - shownDays)} more days</motion.button></div>
+        <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
     </div>
   );

@@ -147,25 +147,31 @@ function EventDetails() {
   const closedTitle = phase === "live" ? "This event is live" : phase === "ended" ? "This event has ended" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : phase === "ended" ? "This event is over, so it no longer takes requests." : "This event is no longer accepting requests.";
   const pct = Math.round((1 - left / e.seats) * 100);
-  const sameKey = upcoming.filter((x) => x.key === e.key && x.city === e.city && x.id !== e.id).slice(0, 4);
+  const sameKey = upcoming.filter((x) => x.city === e.city && x.id !== e.id && (x.key === e.key || (x.title === e.title && x.area === e.area && x.audience === e.audience && x.price === e.price && x.priceType === e.priceType))).slice(0, 4);
   const others = upcoming.filter((x) => x.city === e.city && x.key !== e.key && x.day <= e.day + 7).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i).slice(0, 4);
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
     if (closed) return toast("Payment closes one hour before the event.");
-    const btn = ev.currentTarget; bookingLock.current = true; setBusy(true);
+    const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
       setBusy(false);
-      if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
+      if (!seat) return setRequestError("Checkout closed. Check Your plans for payment status before retrying.");
       burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
       toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
-    } catch (err) { toast("⚠️ " + (err as Error).message); }
+    } catch (err) { setRequestError((err as Error).message); }
     finally { bookingLock.current = false; setBusy(false); }
   }
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "Free. Just show up on time.";
   const score = auth.me?.profile_score;
+  const due = (size: number) => rupees(e.price * size * 100);
+  const audience = e.audience === "women" ? "Women only · 18+" : e.audience === "men" ? "Men only · 18+" : "Everyone · 18+";
+  const endDay = endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
+  const overnight = startsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) !== endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+  const endLabel = e.end ? ` – ${overnight ? endDay + " " : ""}${e.end}` : "";
+  const spotTiming = Date.now() < addressDropAt(e).getTime() ? ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.` : "";
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
@@ -183,9 +189,9 @@ function EventDetails() {
         setBusy(true);
         const { data, error } = await auth.client.rpc("plan_counts", { p_refs: [e.id] });
         setBusy(false);
-        if (error || !data?.[0]) return toast("Couldn’t verify availability. Please retry.");
+        if (error || !data?.[0]) return setRequestError("Couldn’t verify availability. Please retry.");
         setCounts(data[0]);
-        if (e.seats - data[0].approved_seats < 2) return toast("Two seats are no longer available. Please check the updated count.");
+        if (e.seats - data[0].approved_seats < 2) return setRequestError("Two seats are no longer available. Change to one seat if available, or choose another date.");
       }
       // paid plans: pay first (Razorpay); the verified payment creates the seat request. Waiting list stays free.
       if (paid && !full) {
@@ -193,12 +199,12 @@ function EventDetails() {
         try {
           const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, price_hint: e.price });
           setBusy(false);
-          if (!seat) return toast("Checkout closed. Check Your plans before retrying if money was deducted.");
+          if (!seat) return setRequestError("Checkout closed. If you were charged, check Your plans before trying again.");
           generation.current++;
           burstFrom(submitBtn, ["🎉", "🥳", "✨", "💖", "💸"]);
           setMyReq({ id: seat.id, status: seat.status as NonNullable<MyReq>["status"], party_size: seat.party_size, paid_at: seat.paid_at ?? new Date().toISOString() });
           toast("Paid ✓ Request sent. Refunded automatically if you don't get a seat");
-        } catch (err) { setBusy(false); toast("⚠️ " + (err as Error).message); }
+        } catch (err) { setBusy(false); setRequestError((err as Error).message); }
         return;
       }
       setBusy(true);
@@ -235,7 +241,7 @@ function EventDetails() {
     setCancelling(true);
     try {
     const ok = await confirm({ title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e.title} · ${fmtDay(e.date)}${myReq.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ""}` });
+      body: `${e.title} · ${fmtDay(e.date)}${myReq.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ""}${myReq.paid_at ? (myReq.status === "approved" && e.priceType === "reservation" ? " Your confirmed reservation is non-refundable." : myReq.status === "pending" || myReq.status === "waitlisted" ? " Cancelling before confirmation starts an automatic refund. Check Your plans for updates." : " Cancelling a confirmed booking does not start an automatic refund.") : ""}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id).eq("status", myReq.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
@@ -255,6 +261,10 @@ function EventDetails() {
   const showStatus = myReq && myReq.status !== "cancelled";
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
+  const bookingCta = showStatus
+    ? lapsed ? "Request closed" : needsPay ? "Pay to confirm" : MOBILE_STATUS[myReq.status] ?? "View request"
+    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : "Request a seat";
+
   return (
     <div className="wrap">
       <div className={styles.toolbar}>
@@ -272,7 +282,7 @@ function EventDetails() {
           {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · booking closed</> : "Ended"}</span>}
           <div className={styles.facts}>
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
-              <span>{fmtDay(e.date)} · {e.time}{e.end && ` – ${e.end}`}</span></div>
+              <span>{fmtDay(e.date)} · {e.time}{endLabel}</span></div>
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
               <span>{[e.area, city].filter(Boolean).join(", ")}</span></div>
           </div>
@@ -289,7 +299,7 @@ function EventDetails() {
         <div>
           {(e.day >= 0 || pastPhoto) && <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} title /></motion.div>}
           <EventIntro key={e.id} text={e.blurb} />
-          <SectionNav price={priceShort(e)} cta={showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (phase === "live" ? "Live · booking closed" : phase === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}
+          <SectionNav price={priceShort(e)} cta={bookingCta}
             items={[...(gallery.length > 1 ? [["photos", "Photos"]] : []), ["unfolds", "How it unfolds"], ["going", "Who's coming"], ["host", "Host"], ["where", "Location"], ["before", "Before you go"]] as [string, string][]} />
 
           {gallery.length > 1 && (
@@ -329,7 +339,7 @@ function EventDetails() {
 
           <section className="ev-sec" id="where">
             <h2>Where we&apos;ll <span className="serif" style={{ color: "var(--violet)" }}>meet</span></h2>
-            <p className="muted" style={{ marginBottom: 12 }}>{e.area}, {city}. The circle shows the area, not the venue. The exact spot unlocks in Your plans once your seat is confirmed and paid.</p>
+            <p className="muted" style={{ marginBottom: 12 }}>{e.area}, {city}. The circle shows the area, not the venue. The exact meeting spot appears in Your plans {paid ? "once payment is complete and your seat is confirmed" : "once your seat is confirmed"}.{spotTiming}</p>
             {(myReq?.status === "approved" || myReq?.status === "attended") && <ExactLocation planRef={e.id} />}
             <AreaMap center={[pt.lat, pt.lon]} zoom={pt.exact ? 14 : 12} radius={pt.exact ? 650 : 2500} height={240} />
             <a className="linkish" style={{ display: "inline-block", marginTop: 10 }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.area}, ${city}`)}`} target="_blank" rel="noopener noreferrer">Explore the area ↗</a>
@@ -343,10 +353,10 @@ function EventDetails() {
           <div className="book-body">
             <ul className="facts">
               <li><span className="ic">📅</span><div><small>Date</small><b>{fmtDay(e.date)}</b></div></li>
-              <li><span className="ic">⏰</span><div><small>Time</small><b>{e.time} – {e.end}</b></div></li>
+              <li><span className="ic">⏰</span><div><small>Time</small><b>{e.time}{endLabel}</b></div></li>
               <li><span className="ic">📍</span><div><small>Area</small><b>{e.area}, {city}</b></div></li>
               {e.bookingClosesAt && <li><span className="ic">⏳</span><div><small>Requests close</small><b>{e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</b></div></li>}
-              <li><span className="ic">👥</span><div style={{ flex: 1 }}><small>Group</small><b>Up to {e.seats} · {e.tags.includes("Women only") ? "women only" : "open to all"}</b>
+              <li><span className="ic">👥</span><div style={{ flex: 1 }}><small>Group</small><b>Up to {e.seats} · {audience}</b>
                 <div className="meter"><motion.i initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.9, ease: "easeOut" }} /></div>
                 <small style={{ color: left <= 4 ? "#B3134B" : "var(--muted)" }}>{full ? `Full${counts ? ` · ${counts.waitlisted} on the waiting list` : " · join the waiting list"}` : `${left} of ${e.seats} seats left`}</small>
                 {counts && counts.interested > 0 && <small className="muted" style={{ display: "block" }}>♥ {counts.interested} {counts.interested === 1 ? "person" : "people"} interested</small>}
@@ -370,7 +380,7 @@ function EventDetails() {
                   <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : needsPay ? "Pay to unlock your door pass." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
                   {needsPay && closed && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
-                  {needsPay && !closed && <div className="pay-box"><b>One step left: pay {priceShort(e)}{myReq!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+                  {needsPay && !closed && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
                   {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
@@ -381,11 +391,13 @@ function EventDetails() {
                 </motion.div>
               ) : (
                 <motion.form key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  {auth.enabled && !auth.session && <p>Sign in to send a request. You can review the plan and price here first.</p>}
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-                  <div className="field"><label htmlFor="ice">What could someone ask you about that makes you forget the small talk?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
-                  <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label>
-                  {requestError && <p role="alert">{requestError}</p>}
-                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : full ? "Join the waiting list (free)" : paid ? `Pay ${priceShort(e)}${friend ? " × 2" : ""} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">What could someone ask you about that makes you forget the small talk?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                  <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
+                  {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} The team reviews your request after payment.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
+                  {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
+                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : paid ? `Pay ${due(friend ? 2 : 1)} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
                   {paid && !full && !closed && <p className="pay-hint">🔒 Secure payment by Razorpay: UPI / QR, cards, netbanking, wallets. <b>Full refund</b> if you don&apos;t get a seat.</p>}
                   {auth.enabled && (
                     <div className="priority">
@@ -399,8 +411,8 @@ function EventDetails() {
                   <p className="fine">{!auth.enabled ? "Opens WhatsApp with your request. Your host confirms there, then you pay. Only your host sees your number."
                     : auth.session ? (paid && !full ? "You pay now to hold your place. The team confirms your seat, and if you don't get one, the full amount is refunded automatically. Only your host sees your number."
                       : paid ? "The waiting list is free. If a seat opens, you pay then to confirm it. Only your host sees your number."
-                      : "Your request is saved. Check Your plans for updates.")
-                    : (CONFIG.loginWithWhatsApp ? "You'll log in with Google or WhatsApp first (takes 10 seconds)." : "You'll log in with Google first (takes 10 seconds).")}</p>
+                      : "After you send your request, check Your plans for updates. Your seat is confirmed once the team approves it.")
+                    : (CONFIG.loginWithWhatsApp ? "You'll log in with Google or WhatsApp first." : "You'll log in with Google first.")}</p>
                 </motion.form>
               )}
             </AnimatePresence>
@@ -411,7 +423,7 @@ function EventDetails() {
       {sameKey.length > 0 && <section className="sec" style={{ paddingBottom: 0 }}><div className="group-head"><h3>More dates for {e.title.split(" · ")[0]}</h3></div><div className="grid">{sameKey.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
       <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>
 
-      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{showStatus ? (lapsed ? "Request closed" : MOBILE_STATUS[myReq!.status] ?? "Your request") : closed ? (phase === "live" ? "Live · booking closed" : phase === "ended" ? "Event ended" : "Registration closed") : full ? "Join waiting list" : "Request a seat"}</a></div>
+      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{bookingCta}</a></div>
     </div>
   );
 }
@@ -437,7 +449,7 @@ function BeforeYouGo({ e, city, payNote, confirmed }: { e: MeetEvent; city: stri
   const facts: [string, string, React.ReactNode][] = [
     ["⏰", "When", <>{fmtDay(e.date)}, {e.time}{e.end ? ` to ${e.end}` : ""}. Arrive 10 minutes early.</>],
     ["💸", "Price", <><b>{priceShort(e)} {priceLabel(e)}.</b> {payNote}{e.priceType === "reservation" ? ` The reservation is non-refundable once confirmed.` : ""}</>],
-    ["👥", "Who can come", <>{e.audience === "women" ? "Girls only, 18+." : e.audience === "men" ? "Boys only, 18+." : "Everyone 18+, mixed group."} Most people come alone, that&apos;s the point.</>],
+    ["👥", "Who can come", <>{e.audience === "women" ? "Women only, 18+." : e.audience === "men" ? "Men only, 18+." : "Everyone 18+, mixed group."} Most people come alone, that&apos;s the point.</>],
     ["↩️", "Cancelling", "Can't make it? Cancel early so someone on the waiting list gets your seat. If we cancel, you get a full refund."],
     ["🆘", "Help on the day", <>Your host is there start to finish. <Link href="/safety/">Help &amp; safety</Link></>],
   ];
