@@ -7,7 +7,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
-import { Lightbox, type Photo } from "./Photos";
+import { eventAlbumPhotos } from "@/lib/eventAlbums";
+import { Lightbox, PhotoStrip, type Photo } from "./Photos";
 import { compressImage } from "@/lib/imageCompress";
 import { bookingState, cityName, eventUrl, fmtTime, typePhotos, hash, type MeetEvent } from "@/lib/events";
 import { useTypeUploads } from "@/lib/eventMedia";
@@ -17,7 +18,8 @@ export type DiaryRow = { plan_ref: string; title: string; city_slug: string; cat
 type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-const realMemoryPhoto = (url?: string | null): url is string => !!url && !/\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
+const realMemoryPhoto = (url?: string | null): url is string =>
+  !!url && !/\/images\/(?:template-covers|run-club)\/|\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
 
 export function MemoryImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
   const [failed, setFailed] = useState(false);
@@ -87,12 +89,12 @@ export function usePastPhoto(city: string | null | undefined) {
   const uploads = useTypeUploads();
   const photoFor = (event: MeetEvent) => {
     const diary = diaries?.find(row => row.plan_ref === event.id)?.cover;
-    const isPhoto = (url?: string | null): url is string =>
-      !!url && !/\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
-    if (isPhoto(diary)) return diary;
-    if (isPhoto(event.photoUrl)) return event.photoUrl;
+    if (realMemoryPhoto(diary)) return diary;
+    const recap = eventAlbumPhotos(event.id)[0];
+    if (recap) return recap;
+    if (realMemoryPhoto(event.photoUrl)) return event.photoUrl;
     const type = event.eventType || event.title.split(" · ")[0];
-    const photos = [...(uploads[type] ?? []), ...typePhotos(type)].filter(isPhoto);
+    const photos = [...(uploads[type] ?? []), ...typePhotos(type)].filter(realMemoryPhoto);
     return photos.length ? photos[hash(event.id) % photos.length] : null;
   };
   return { diaries, photoFor };
@@ -125,10 +127,11 @@ export function useHostedMemories(city: string | null | undefined) {
     return plans.flatMap((p) => {
       if (p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
-      const cover = realMemoryPhoto(diary?.cover) ? diary.cover : realMemoryPhoto(p.image_url) ? p.image_url : null;
+      const album = eventAlbumPhotos(p.plan_ref);
+      const cover = realMemoryPhoto(diary?.cover) ? diary.cover : album[0] ?? (realMemoryPhoto(p.image_url) ? p.image_url : null);
       if (!cover) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
-        starts_at: p.starts_at, area: p.area, photos: diary?.photos ?? 0, cover,
+        starts_at: p.starts_at, area: p.area, photos: (diary?.photos ?? 0) + album.length, cover,
         first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
   }, [plans, diaries]);
@@ -214,6 +217,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
   if (loadError) return <section className="diary" role="alert"><p>{loadError}</p><button className="btn btn-white" onClick={load}>Retry</button></section>;
   if (!ps || validMemory === null) return <div className="skeleton" style={{ minHeight: 320 }} />;
   if (!validMemory || !meta || (!ps.length && !meta.cover)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with shared photos.</p></section>;
+  const album = eventAlbumPhotos(planRef);
   const ev = byId(planRef);
   const next = upcoming.find(e => e.city === meta.city_slug && bookingState(e) === "open" && ((meta.event_type && e.eventType === meta.event_type) || e.title === meta.title));
   // a new moment starts after a 20-minute gap
@@ -245,7 +249,8 @@ export function DiaryView({ planRef }: { planRef: string }) {
         <span><small>Location</small><b>{meta.area}, {cityName(meta.city_slug)}</b></span>
       </div>
       {canEdit && <div className="acts" style={{ margin: "8px 0" }}><DiaryUploader planRef={planRef} label="📸 Add more photos" /></div>}
-      {!ps.length && <div className="diary-cover-memory"><figure><button type="button" onClick={() => setOpen(0)} aria-label="Open meetup photo"><MemoryImage src={meta.cover} alt={`Memory from ${meta.title}`} loading="lazy" /></button><figcaption>From the meetup</figcaption></figure></div>}
+      {album.length > 0 && <PhotoStrip photos={album.map((src) => ({ src }))} label={`Photos from ${meta.title}`} />}
+      {!ps.length && !album.length && <div className="diary-cover-memory"><figure><button type="button" onClick={() => setOpen(0)} aria-label="Open meetup photo"><MemoryImage src={meta.cover} alt={`Memory from ${meta.title}`} loading="lazy" /></button><figcaption>From the meetup</figcaption></figure></div>}
       {!!ps.length && <ol className="d-moments">
         {groups.map((g) => (
           <li key={g[0].id}>
