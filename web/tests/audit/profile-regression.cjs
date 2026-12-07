@@ -46,6 +46,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
+ await check('mobile header avatar stays circular without shrinking the tap target', async () => {
+   const f = await fixture();
+   f.state.users[0].avatar_url = '/images/events/Boards/cover.webp';
+   await f.page.reload();
+   const avatar = f.page.getByRole('button', { name: 'Your account', exact: true });
+   const photo = avatar.locator('img');
+   await expect(photo).toBeVisible();
+   for (const width of [320, 390, 760]) {
+     await f.page.setViewportSize({ width, height: 844 });
+     const button = await avatar.boundingBox();
+     const image = await photo.boundingBox();
+     expect(button.width).toBe(button.height);
+     expect(button.width).toBeGreaterThanOrEqual(44);
+     expect(image.width).toBe(image.height);
+   }
+   await avatar.click();
+   await expect(f.page.getByRole('menuitem', { name: /My profile/ })).toBeVisible();
+   await close(f);
+ });
  await check('canonical social links, age boundaries, phone paste and safe return destinations',async()=>{
   const m={exports:{}};new Function('exports','module',ts.transpileModule(fs.readFileSync(path.join(root,'src/lib/profile-validation.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m.exports,m);const v=m.exports;
   expect(v.instagramUrl('https://instagram.com/asha/?igsh=test')).toBe('https://instagram.com/asha');for(const x of['instagram.com/asha/other','instagram.com/p/123','@a..b','https://instagram.com.evil/asha'])expect(v.instagramUrl(x)).toBeUndefined();expect(v.linkedinUrl('linkedin.com/in/asha-test/?trk=x')).toBe('https://www.linkedin.com/in/asha-test');expect(v.linkedinUrl('linkedin.com/in/asha-test/extra')).toBeUndefined();
