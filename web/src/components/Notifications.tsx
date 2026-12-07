@@ -40,8 +40,8 @@ function useNotificationsState() {
       if (version !== generation.current || current.current !== uid) return;
       if (error) throw error;
       const list = [...new Map([...((data ?? []) as Note[]), ...arriving.current.values()].map(n => [n.id,n])).values()].sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,30); arriving.current.clear(); list.forEach(n => seen.current.add(n.id));
-      setSnapshot({ uid, list, unread: 0 }); setError(""); await loadCount();
-    } catch { if (current.current === uid) setError("Couldn’t load notifications. Please retry."); }
+      setSnapshot(previous => ({ uid, list, unread: previous.uid === uid ? previous.unread : 0 })); setError(""); await loadCount();
+    } catch { if (version === generation.current && current.current === uid) setError("Couldn’t load notifications. Please retry."); }
   }, [auth.client, uid, loadCount]);
   useEffect(() => {
     ++generation.current; seen.current.clear(); setError(""); setSnapshot({ uid, list: [], unread: 0 }); void load();
@@ -161,12 +161,14 @@ const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric",
 
 export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
   const push = usePushToggle();
-  useEffect(() => { if (open) n.reload(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [pushError, setPushError] = useState("");
+  useEffect(() => { if (open) { setPushError(""); n.reload(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal open={open} onClose={onClose} title="Notifications">
       <div className="nt">
+        {pushError && <p role="alert">{pushError}</p>}
         {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
-        {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={push.enable}>📲 Turn on phone alerts</button>}
+        {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={async () => { setPushError(""); if (!await push.enable()) setPushError("Couldn’t enable phone alerts. Check browser permissions and your connection, then retry."); }}>📲 Turn on phone alerts</button>}
         {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
         {push.state === "on" && <button className="linkish" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) window.alert("Couldn’t turn off alerts. Please retry."); }}>Turn off on this device</button>}
         {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}

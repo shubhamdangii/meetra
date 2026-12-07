@@ -1,0 +1,31 @@
+// Disposable PostgreSQL only: no production notifications or network calls.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+(async()=>{const{PGlite}=require(process.env.PGLITE_MODULE);const db=new PGlite();let passed=0;const root=path.resolve(__dirname,'../../..'),user='10000000-0000-4000-8000-000000000001';try{
+await db.exec(`create role anon;create role authenticated;create schema private;
+create table public.custom_plans(plan_ref text primary key,title text,status text,deleted_at timestamptz,starts_at timestamptz,ends_at timestamptz,created_by uuid,host_id bigint);
+create table public.plan_requests(plan_ref text,user_id uuid,status text,checked_in_at timestamptz);
+create table public.host_profiles(id bigint primary key,user_id uuid);
+create table public.host_reviews(id bigint,plan_ref text,user_id uuid);
+create table public.admin_notifications(user_id uuid,kind text,title text,body text,link text);
+create table private.review_reminder_sent(plan_ref text,user_id uuid,primary key(plan_ref,user_id));`);
+await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261207100553_review_reminder_eligibility.sql'),'utf8'));
+const reset=async()=>{await db.exec(`truncate public.custom_plans,public.plan_requests,public.host_profiles,public.host_reviews,public.admin_notifications,private.review_reminder_sent;
+insert into public.custom_plans values('plan-test','Games','approved',null,now()-interval '6 hours',now()-interval '3 hours',null,null);
+insert into public.plan_requests values('plan-test','${user}','attended',now()-interval '5 hours');`)};
+const send=async()=>Number((await db.query('select private.send_due_review_reminders() as n')).rows[0].n);
+const test=async(name,change,expected=0)=>{await reset();if(change)await db.exec(change);assert.equal(await send(),expected);passed++;console.log('PASS',name)};
+await test('attendee of a host-less event receives one correctly linked reminder',null,1);let rows=(await db.query('select * from public.admin_notifications')).rows;assert.equal(rows[0].user_id,user);assert.equal(rows[0].kind,'review_reminder');assert.equal(rows[0].link,'/saved/');assert.equal(await send(),0);passed++;console.log('PASS repeated scheduler execution sends no duplicate');
+await test('pending requests are excluded',"update public.plan_requests set status='pending'");
+await test('two-hour delay is respected',"update public.custom_plans set ends_at=now()-interval '1 hour'");
+await test('expired checked-in review window is excluded',"update public.plan_requests set checked_in_at=now()-interval '31 days'");
+await test('missing check-in falls back to event end',"update public.plan_requests set checked_in_at=null;update public.custom_plans set ends_at=now()-interval '31 days'");
+await test('creator is not asked to self-review',`update public.custom_plans set created_by='${user}'`);
+await test('current host is not asked to self-review',`insert into public.host_profiles values(17,'${user}');update public.custom_plans set host_id=17`);
+await test('already reviewed event is excluded',`insert into public.host_reviews values(1,'plan-test','${user}')`);
+await test('cancelled event is excluded',"update public.custom_plans set status='cancelled'");
+await test('deleted event is excluded',"update public.custom_plans set deleted_at=now()");
+await test('eligible missing check-in still receives a reminder',"update public.plan_requests set checked_in_at=null",1);
+await test('separate attendees receive exactly one reminder each',"insert into public.plan_requests values('plan-test','10000000-0000-4000-8000-000000000002','attended',now()-interval '5 hours')",2);
+for(const role of['anon','authenticated'])assert.equal((await db.query(`select has_function_privilege('${role}','private.send_due_review_reminders()','execute') as allowed`)).rows[0].allowed,false);passed++;console.log('PASS anonymous and member roles cannot run the scheduler');
+console.log(`${passed} reminder database checks passed; no real notifications sent`);
+}finally{await db.close()}})().catch(e=>{console.error(e);process.exitCode=1});
