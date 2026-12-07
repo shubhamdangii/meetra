@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
+import { EventTypePicker } from "./EventBits";
 import { burstFrom } from "./fx";
 import { type AdminEvent, type AdminHost, type EventFormValue, type Repeat, AudiencePick, DayPartPick, EventHistory, RepeatPick, blankEvent, eventToForm, formToPayload, repeatDates, validateEvent } from "./admin/Events";
 import { SORT_ALL, SortBar, type SortF } from "./ui";
@@ -113,7 +114,7 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
 }
 function eventCard(e: LibEvent): Card {
   return { id: `e:${e.id}`, kind: "event", title: e.title, city: e.city_slug, area: e.area, emoji: e.emoji, ev: e,
-    image: typeImages(e.event_type)[0] ?? imgSrc(e.image_url) ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
+    image: imgSrc(e.image_url) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
     active: e.is_active !== false, form: eventToForm(e as LibEvent & Record<string, unknown>),
     cat: e.category, aud: e.audience ?? "mixed", part: (e.day_part as "day" | "night" | null) || (new Date(e.starts_at).getHours() < 17 ? "day" : "night") };
 }
@@ -262,7 +263,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   function pickCity(c: string) {
     if (!add || add.f.city_slug === c) return;
     const v = add.card.variants?.find((x) => x.city === c);
-    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
+    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, event_type: add.f.event_type, image_url: add.f.image_url, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
   }
   function openAdd(card: Card) {
     const want = lockCity ?? (city || null);
@@ -603,6 +604,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   <span className="tx"><b>{cityName(c)}</b>{v?.area ? <small>{v.area}</small> : null}</span></button>;
               })}</div></div>}
             <div className="field"><label htmlFor="lib-cat">Category</label><select id="lib-cat" value={add.f.category} onChange={(e) => setF({ category: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Other</option></select></div>
+            <EventTypePicker title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
             <AudiencePick value={add.f.audience} onChange={(v) => setF({ audience: v })} />
             <DayPartPick value={add.f.day_part} starts={add.f.starts} onChange={(v) => setF({ day_part: v })} />
             <div className="field"><label htmlFor="lib-date">{add.rep.days.length ? "First date *" : "Date *"}</label><input id="lib-date" type="date" min={new Date().toISOString().slice(0, 10)} value={add.date} onChange={(e) => setWhen(e.target.value, startT, endT)} /></div>

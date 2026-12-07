@@ -161,12 +161,47 @@ export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba")
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host will be assigned soon" : `Hosted by ${hostNames(e)}`);
-/** Keep recurring running covers stable and distinct across consecutive dates. */
+const RUN_COVERS = Array.from({ length: 8 }, (_, i) => `/images/run-club/editorial-${i + 1}.webp`);
+export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
+const COVER_GROUPS: Record<string, string[]> = {
+  food: ["Supper Club", "Street Food Walk", "Sunday Breakfast Club", "Cooking Club", "Potluck Picnic", "Mystery Dinner"],
+  sports: ["Pickleball & Dinner", "Smash & Chai", "Hoop & Chill", "Turf Showdown", "Rock Climbing", "Bowling Bash"],
+  games: ["Boards & Chai", "Quiz Night", "Mafia Night", "Jenga Questions", "Wavelength", "Human Bingo"],
+  night: ["Coffee Rave", "Karaoke Chaos", "Open Mic", "Salsa Social", "Listening Party", "Bonfire Jam"],
+  outing: ["City Scavenger Hunt", "Heritage Walk", "Photo Walk", "Cycling Club", "Go-Karting Night", "Potluck Picnic"],
+  art: ["Tote Painting", "Pottery & Chai", "Sketch Walk", "Cake Painting", "Craft & Chill", "Sip & Paint"],
+  film: ["Home Cinema", "Movie Pitch", "Bollywood Charades", "Quiz Night", "PowerPoint Night", "Two Truths, Lie"],
+  trips: ["Sunrise Trek", "Stargazing Trip", "Bonfire Jam", "Cycling Club", "Heritage Walk", "Photo Walk"],
+  chai: ["Chai & Poetry", "Pottery & Chai", "Boards & Chai", "Books & Bites", "Origami & Coffee", "Sunday Breakfast Club"],
+  tech: ["Techies Unwind", "PowerPoint Night", "Hot Takes Night", "Coffee Rave", "2AM Deep Talks", "Life & Lunch"],
+  bhakti: ["Acoustic Jam", "Chai & Poetry", "Listening Party", "Bonfire Jam", "Silent Reading", "Sunrise Trek"],
+  fitness: ["Cycling Club", "Sunrise Trek", "Rock Climbing", "Smash & Chai", "Hoop & Chill", "Turf Showdown"],
+  music: ["Acoustic Jam", "Listening Party", "Open Mic", "Karaoke Chaos", "Bonfire Jam", "Coffee Rave"],
+  dance: ["Salsa Social", "Coffee Rave", "Karaoke Chaos", "Acoustic Jam", "Open Mic", "Listening Party"],
+  comedy: ["Improv Comedy", "Open Mic", "Two Truths, Lie", "Hot Takes Night", "PowerPoint Night", "Bollywood Charades"],
+  books: ["Books & Bites", "Book Swap", "Silent Reading", "Chai & Poetry", "Whose Story", "2AM Deep Talks"],
+  workshop: ["Craft & Chill", "Candle Making", "Origami & Coffee", "Pottery & Chai", "Tote Painting", "Cooking Club"],
+  networking: ["Techies Unwind", "Life & Lunch", "Find Your Pair", "Introverts' Dinner", "Human Bingo", "Supper Club"],
+  volunteer: ["Volunteer Drive", "Potluck Picnic", "Heritage Walk", "City Scavenger Hunt", "Life & Lunch", "Cooking Club"],
+  other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
+};
+
+export function eventCoverChoices(type: string, category: string): { src: string; label: string }[] {
+  if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
+  const titles = [...new Set([type, ...(COVER_GROUPS[category] ?? COVER_GROUPS.other)])];
+  return titles.flatMap((label) => {
+    const file = M.events[label]?.find((name) => name === "cover.webp");
+    return file ? [{ src: typeImagePath(label, file), label }] : [];
+  }).slice(0, 6);
+}
+
+/** Keep default Run Club covers stable and distinct across consecutive dates. */
 export function runningCover(e: MeetEvent): string | null {
-  if (!/\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(`${e.title} ${e.eventType ?? ""}`)) return null;
+  if (!isRunningCoverType(`${e.title} ${e.eventType ?? ""}`)) return null;
+  if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
-  const order = [1, 6, 3, 8, 2, 5, 7, 4];
-  return `/images/run-club/editorial-${order[((day % order.length) + order.length) % order.length]}.webp`;
+  const order = [0, 5, 2, 7, 1, 4, 6, 3];
+  return imgSrc(RUN_COVERS[order[((day % order.length) + order.length) % order.length]]);
 }
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;

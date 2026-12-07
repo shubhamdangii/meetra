@@ -3815,3 +3815,13 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .deck-navigation .flow-dots button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .deck-fan{touch-action:pan-y;user-select:none}
 .deck-navigation .deck-sound{padding-inline:10px;font-size:.78rem;white-space:nowrap}
+
+.event-cover-choices{margin:6px 0 0;padding:0;border:0;min-width:0}
+.event-cover-choices legend{margin-bottom:6px;font-weight:700}
+.event-cover-choices .img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.event-cover-choices .img-grid label{display:flex;position:relative;flex-direction:column;min-width:0;gap:4px;padding:4px;border:2px solid transparent;border-radius:12px;cursor:pointer}
+.event-cover-choices .img-grid label.on{border-color:var(--olive);background:var(--paper)}
+.event-cover-choices input[type=radio]{position:absolute;top:8px;left:8px;width:17px;height:17px;margin:0;accent-color:var(--olive)}
+.event-cover-choices label:focus-within{outline:2px solid var(--olive);outline-offset:2px}
+.event-cover-choices .img-grid img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:6px}
+.event-cover-choices .img-grid span{font-size:.75rem;line-height:1.25;overflow-wrap:anywhere}
