@@ -4,11 +4,11 @@
 // and requests still open when the event starts expire: they get their own section and can't be changed.
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { type MeetEvent, eventUrl, hostNames, relDay } from "@/lib/events";
-import { Empty, Pager, cityName, fmtDT, usePaged } from "./shared";
+import { Empty, Pager, cityName, fmtDT, usePaged, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
 
@@ -24,27 +24,29 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 export function SeatRequests({ cities }: { cities: string[] | null }) {   // null = main admin: every city
   const auth = useAuth(); const { adminById: byId, today, toast, confirm } = useApp();
-  const [rows, setRows] = useState<R[] | null>(null);
+  const requestQuery = useRpc<R[]>("admin_all_requests", { p_from: null, p_to: null });
+  const rows = requestQuery.data;
+  const load = requestQuery.reload;
+  const actionLock = useRef(false);
+  const [updating, setUpdating] = useState(false);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
   const [day, setDay] = useState(""); const [status, setStatus] = useState(""); const [minScore, setMinScore] = useState("");
 
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
-  const load = useCallback(async () => {
-    if (!auth.client) return;
-    const { data, error } = await auth.client.rpc("admin_all_requests", { p_from: null, p_to: null });
-    if (error) { toast("Couldn't load: " + error.message); setRows([]); return; }
-    setRows(data as R[]);
-    // what members said about themselves (profile quests), for the team deciding seats
-    const ids = (data as R[]).map((r) => r.request_id);
-    if (ids.length) {
-      const pr = await auth.client.from("plan_requests").select("id,user_id").in("id", ids.slice(0, 500));
-      const uids = [...new Set(((pr.data ?? []) as { id: number; user_id: string }[]).map((x) => x.user_id))];
-      const us = uids.length ? await auth.client.from("users").select("id,three_words,prompt_a").in("id", uids) : { data: [] };
-      const byU = new Map(((us.data ?? []) as { id: string; three_words: string[]; prompt_a: string | null }[]).map((u) => [u.id, u]));
-      setAbout(new Map(((pr.data ?? []) as { id: number; user_id: string }[]).map((x) => [x.id, byU.get(x.user_id)]).filter((x) => x[1]) as [number, { three_words: string[]; prompt_a: string | null }][]));
-    }
-  }, [auth.client, toast]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setAbout(new Map());
+    if (!auth.client || !rows?.length) return;
+    let active = true;
+    const client = auth.client;
+    void (async () => {
+      const pr = await client.from("plan_requests").select("id,user_id").in("id", rows.map(r => r.request_id).slice(0, 500));
+      const uids = [...new Set(((pr.data ?? []) as { id: number; user_id: string }[]).map(x => x.user_id))];
+      const us = uids.length ? await client.from("users").select("id,three_words,prompt_a").in("id", uids) : { data: [] };
+      const byU = new Map(((us.data ?? []) as { id: string; three_words: string[]; prompt_a: string | null }[]).map(u => [u.id, u]));
+      if (active) setAbout(new Map(((pr.data ?? []) as { id: number; user_id: string }[]).flatMap(x => { const u = byU.get(x.user_id); return u ? [[x.id, u] as const] : []; })));
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [auth.client, rows]);
 
   const evOf = useCallback((r: R): MeetEvent | undefined => byId(r.plan_ref), [byId]);
   const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "-"; }, [evOf]);
@@ -81,11 +83,17 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
   const count = (s: string) => list.filter((r) => r.status === s).length;
 
   async function setTo(r: R, s: "approved" | "declined") {
+    if (actionLock.current || !auth.client) return;
+    actionLock.current = true; setUpdating(true);
+    try {
     if (s === "declined" && !(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
     const { data, error } = await auth.client!.from("plan_requests").update({ status: s }).eq("id", r.request_id).select("id");
     if (error) return toast("Couldn't update: " + error.message);
     if (!data?.length) { load(); return toast("⚠️ Not saved: you don't have access to this request."); }
     toast(s === "approved" ? "Approved ✓ They got a notification" : "Declined ✓ They got a notification"); load();
+    } catch { toast("Couldn’t confirm the change. Refresh the request status before retrying."); }
+    finally { actionLock.current = false; setUpdating(false); }
+
   }
 
   return (
@@ -109,7 +117,7 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
         {sel && <Link className="btn btn-white btn-sm" href={eventUrl(sel)}>Plan page</Link>}
         <button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh">↻</button>
       </div>
-      {!rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
+      {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
         <div className="rq-list">{pg.items.map((r) => {
           const e = evOf(r);
           const ab = about.get(r.request_id);
@@ -142,8 +150,8 @@ export function SeatRequests({ cities }: { cities: string[] | null }) {   // nul
                   {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
                 </div>
                 {!r.expired && ["pending", "waitlisted", "approved", "declined"].includes(r.status) && <div className="rq-acts">
-                  {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" onClick={() => setTo(r, "approved")}>Approve</motion.button>}
-                  {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" onClick={() => setTo(r, "declined")}>Decline</motion.button>}
+                  {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" disabled={updating} onClick={() => setTo(r, "approved")}>Approve</motion.button>}
+                  {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" disabled={updating} onClick={() => setTo(r, "declined")}>Decline</motion.button>}
                 </div>}
                 {r.expired && <span className="muted" style={{ fontSize: 13 }}>Expired when the event started. Nothing can be changed.</span>}
               </div>

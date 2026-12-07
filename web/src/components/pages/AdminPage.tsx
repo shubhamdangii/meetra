@@ -30,6 +30,16 @@ export default function AdminPage() {
   const auth = useAuth();
   const { adminAll, byId, today, toast, ready } = useApp();
   const router = useRouter();
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  const accessLock = useRef(false);
+  async function retryAccess() {
+    if (accessLock.current) return;
+    accessLock.current = true; setCheckingAccess(true);
+    try { await auth.refreshMe(); }
+    catch { toast("Couldn’t load access. Check your connection and retry."); }
+    finally { accessLock.current = false; setCheckingAccess(false); }
+  }
+  const retryAccessButton = <button type="button" className="btn btn-white btn-sm" disabled={checkingAccess} onClick={retryAccess}>{checkingAccess ? "Checking…" : "Retry access"}</button>;
   type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
   const [tab, setTabState] = useState<Tab>("interest");
   const [focusReq, setFocusReq] = useState<string | undefined>();
@@ -100,8 +110,9 @@ export default function AdminPage() {
     </section>
   );
   if (!auth.enabled) return <div className="wrap">{head}<div className="setup-note">Login isn&apos;t switched on, so there&apos;s nothing to show.</div></div>;
-  if (!auth.ready || (auth.session && !auth.me) || !ready) return <div className="wrap">{head}<div className="skeleton" style={{ marginTop: 20 }} /></div>;
-  if (!isAdmin) return <div className="wrap">{head}<div className="setup-note" style={{ marginTop: 20 }}>This page is for the {CONFIG.brand} team only.</div></div>;
+  if (!auth.ready || !ready) return <div className="wrap">{head}<div className="skeleton" style={{ marginTop: 20 }} /></div>;
+  if (auth.session && !auth.me) return <div className="wrap">{head}<div className="setup-note" role="alert"><p>Couldn’t load your admin access.</p>{retryAccessButton}</div></div>;
+  if (!isAdmin) return <div className="wrap">{head}<div className="setup-note" style={{ marginTop: 20 }}>This page is for the {CONFIG.brand} team only. {auth.session && retryAccessButton}</div></div>;
 
 
   return (

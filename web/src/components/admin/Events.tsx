@@ -18,14 +18,11 @@ import { CONFIG } from "@/lib/config";
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
 export function useEventExtras(ids: number[] | null, version?: unknown) {
-  const auth = useAuth();
-  const [map, setMap] = useState<Map<number, EventExtras>>(new Map());
-  const key = ids ? ids.join(",") : "";
-  useEffect(() => {
-    if (!auth.client || !ids || !ids.length) return;
-    auth.client.rpc("event_extras", { p_ids: ids }).then(({ data }) => setMap(new Map(((data ?? []) as EventExtras[]).map((x) => [x.id, x]))));
-  }, [auth.client, key, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  return map;
+  const query = useRpc<EventExtras[]>("event_extras", { p_ids: ids ?? [] }, !!ids?.length);
+  const key = ids?.join(",") ?? "";
+  const previousVersion = useRef(version);
+  useEffect(() => { if (previousVersion.current !== version) { previousVersion.current = version; if (ids?.length) void query.reload(); } }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => new Map((query.data ?? []).map(x => [x.id, x])), [query.data, key]);
 }
 
 export type AdminEvent = {
@@ -183,7 +180,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { valu
       <DayPartPick value={value.day_part} starts={value.starts} onChange={(v) => set("day_part", v)} />
       {value.category === "other" && <div className="field"><label>Your category *</label><input value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus /></div>}
       {!hideHost && <div className="field"><label>Host</label><select value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
-        <option value="">Not decided yet (shows "Host announced soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
+        <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
       <EventTypePicker type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       <div className="field"><label>Area *</label><input value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
@@ -240,6 +237,22 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
   const hosts = hs.data ?? [];
   const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null, ev.data);
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });
+  const auth = useAuth();
+  const editLock = useRef(false);
+  async function openEditor(e: AdminEvent, mode: "draft" | "change") {
+    if (!auth.client || editLock.current) return;
+    editLock.current = true;
+    try {
+      const { data, error } = await auth.client.rpc("event_extras", { p_ids: [e.id] });
+      if (error) throw error;
+      const detail = (data as EventExtras[] | null)?.find(x => x.id === e.id);
+      if (!detail) throw new Error("Missing event details");
+      const full = { ...e, ...detail };
+      setErr(null); setOpen(null); setEdit({ mode, ev: full, f: eventToForm(full) });
+    } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
+    finally { editLock.current = false; }
+  }
+
 
   const list = useMemo(() => (ev.data ?? []).filter((e) => (!city || e.city_slug === city) && (!host || String(e.host_id ?? "team") === host)
     && (st === "all" || e.display_status === st) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase())))
@@ -255,7 +268,15 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
   }, []);
 
+  const saveLock = useRef(false);
   async function save(submitAfter: boolean) {
+    if (saveLock.current) return;
+    saveLock.current = true;
+    try { await saveEvent(submitAfter); }
+    catch { setErr("Couldn’t confirm the save. Refresh the event status before retrying."); }
+    finally { saveLock.current = false; setBusy(false); }
+  }
+  async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
     const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined }); if (problem) return setErr(problem);
     setErr(null); setBusy(true);
@@ -321,10 +342,12 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
+      {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
       {view === "cards" ? <>
         <EventLibrary mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
           onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
-          onEdit={(e, m) => { setErr(null); setEdit({ mode: m, ev: e, f: eventToForm(e as AdminEvent & Record<string, unknown>) }); }} />
+          onEdit={(e, m) => { void openEditor(e, m); }} />
         <EventActivity />
       </> : <>
       <div className="adm-bar">
@@ -370,9 +393,9 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
                 {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
                 {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
                 <div className="acts">
-                  {e.status === "draft" && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) }); }}>Edit</button>
+                  {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
                     <button onClick={() => { setOpen(null); act(e, "submit"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={() => { setErr(null); setOpen(null); setEdit({ mode: "change", ev: withX(e), f: eventToForm(withX(e)) }); }}>✏️ Edit event</button>
+                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
                     <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
                     <button onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
@@ -381,15 +404,15 @@ export function AdminEvents({ goApprovals }: { goApprovals: (req?: string) => vo
                 </div>
           </div>); })()}
       </Modal>
-      <Modal open={!!edit} onClose={() => setEdit(null)} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
+      <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
         {edit && <>
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
           {edit.mode !== "change" && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
-          <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />
+          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} /></fieldset>
           {edit.mode === "new" && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
-            <button className="btn btn-white btn-sm" onClick={() => setEdit(null)}>Close</button>
+            <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setEdit(null)}>Close</button>
             {edit.mode !== "change" && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
             <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>
           </div>
