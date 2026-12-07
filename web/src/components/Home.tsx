@@ -412,66 +412,7 @@ function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; a
 }
 
 /* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
-const heroSlide = {
-  enter: (direction: number) => ({ x: `${direction * 100}%` }),
-  active: { x: 0 },
-  exit: (direction: number) => ({ x: `${direction * -100}%` }),
-};
-
-function MeetupCarousel({ slides }: { slides: { src: string; title: string; href: string }[] }) {
-  const reduceMotion = useReducedMotion();
-  const [position, setPosition] = useState({ index: 0, direction: 1 });
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const next = (direction: number) => setPosition(({ index }) => ({
-    index: (index + direction + slides.length) % slides.length, direction,
-  }));
-  useEffect(() => {
-    if (reduceMotion || paused || hovered || focused || slides.length < 2) return;
-    const timer = window.setTimeout(() => {
-      if (document.hidden) return;
-      setPosition(({ index }) => ({ index: (index + 1) % slides.length, direction: 1 }));
-    }, 6200);
-    const resume = () => { if (!document.hidden) setPosition((current) => ({ ...current })); };
-    document.addEventListener("visibilitychange", resume);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", resume); };
-  }, [position, slides.length, reduceMotion, paused, hovered, focused]);
-  const index = position.index % slides.length;
-  const slide = slides[index];
-  if (!slide) return null;
-  return (
-    <div className="meetup-carousel" role="region" aria-roledescription="carousel" aria-label="Featured Minglos meetups"
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}>
-      <motion.div className="meetup-carousel-frame" onPanEnd={(_, info) => {
-        if (slides.length > 1 && Math.abs(info.offset.x) > 42 && Math.abs(info.offset.x) > Math.abs(info.offset.y)) next(info.offset.x < 0 ? 1 : -1);
-      }}>
-        <AnimatePresence initial={false} custom={position.direction}>
-          <motion.div key={slide.src} className="meetup-carousel-slide" custom={position.direction} variants={heroSlide}
-            initial={reduceMotion ? false : "enter"} animate="active" exit={reduceMotion ? "active" : "exit"}
-            transition={{ duration: reduceMotion ? 0 : 0.62, ease: [0.22, 1, 0.36, 1] }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={slide.src} alt="" draggable={false} decoding="async" fetchPriority={index === 0 ? "high" : "auto"} />
-          </motion.div>
-        </AnimatePresence>
-        <Link href={slide.href} className="meetup-carousel-caption" draggable={false}>
-          <span>{slide.title}</span><span aria-hidden="true">↗</span>
-        </Link>
-      </motion.div>
-      {slides.length > 1 && <div className="meetup-carousel-controls">
-        <button type="button" aria-label="Previous meetup" onClick={() => next(-1)}>←</button>
-        <div className="meetup-carousel-dots" aria-label="Choose a slide">{slides.map((item, at) =>
-          <button key={item.src} type="button" aria-label={`Slide ${at + 1}: ${item.title}`} aria-current={at === index ? "true" : undefined}
-            onClick={() => setPosition({ index: at, direction: at >= index ? 1 : -1 })}><span /></button>)}</div>
-        <button type="button" aria-label="Next meetup" onClick={() => next(1)}>→</button>
-        {!reduceMotion && <button type="button" aria-label={paused ? "Play slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}>{paused ? "▶" : "Ⅱ"}</button>}
-      </div>}
-    </div>
-  );
-}
-
+const POL_ROT = [5, -8, 7, -3];
 export function SwapHero() {
   const { list } = useCityPlans();
   const reduceMotion = useReducedMotion();
@@ -493,14 +434,11 @@ export function SwapHero() {
   const cur = picks.length ? picks[at] : null;
   const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
   const to = cur ? short(cur.title) : "a table of new friends";
-  const slides = useMemo(() => {
-    const featured = list.flatMap((event) => {
-      const src = coverOf(event);
-      return src ? [{ src, title: event.title, href: eventUrl(event) }] : [];
-    });
-    const fallback = momentPhotos(8).map((photo) => ({ src: photo.src, title: photo.caption || "Minglos meetups", href: "/events/" }));
-    return [...new Map((featured.length >= 3 ? featured : [...featured, ...fallback]).map((slide) => [slide.src, slide])).values()].slice(0, 5);
-  }, [list]);
+  // Admin-managed event covers keep the landing art tied to the live event catalogue.
+  const photos = useMemo(() => {
+    const withImage = list.filter((e) => !!e.image);
+    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ src: e.image!, caption: short(e.title) }));
+  }, [list, seed]);
   return (
     <section className="swap-hero" onMouseEnter={hold} onMouseLeave={() => setPaused(false)} onTouchStart={hold} onTouchEnd={resumeAfterTouch} onFocusCapture={hold} onBlurCapture={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setPaused(false); }}>
       {picks.length > 2 && (
@@ -550,7 +488,46 @@ export function SwapHero() {
           )}
         </div>
 
-        <MeetupCarousel slides={slides} />
+        <div className="swap-art" aria-label="Photos from past minglos meetups">
+          <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
+            <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={reduceMotion ? { duration: 0 } : { duration: 1.6, delay: 0.4, ease }} />
+          </svg>
+          <motion.svg className="swap-spark" viewBox="0 0 64 64" aria-hidden="true"
+            animate={reduceMotion ? undefined : { rotate: [0, 12, 0], scale: [1, 0.88, 1] }}
+            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}>
+            <path d="M32 2 38 25 62 32 38 39 32 62 26 39 2 32 26 25Z" fill="var(--hot)" />
+          </motion.svg>
+          {photos.map((p, k) => (
+            <motion.figure key={p.src} className={`pol pol-${k}`}
+              initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
+              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: 0, rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
+              transition={reduceMotion ? { duration: 0 } : {
+                opacity: { delay: 0.2 + k * 0.1, duration: 0.8 },
+                rotate: { delay: 0.2 + k * 0.32, duration: 3.2, repeat: Infinity, ease: "easeInOut" },
+              }}
+              whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k === 0 ? "eager" : "lazy"} decoding="async" />
+              <figcaption>{p.caption?.toLowerCase()}</figcaption>
+            </motion.figure>
+          ))}
+          <motion.span className="swap-sticker" initial={reduceMotion ? false : { opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={reduceMotion ? { duration: 0 } : { delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
+          {/* stickers + doodles */}
+          <motion.span className="hero-badge" aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, scale: 0.5, rotate: -20 }}
+            animate={reduceMotion ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 1, scale: 1, rotate: 0, y: [0, -10, 0] }}
+            transition={reduceMotion ? { duration: 0 } : {
+              opacity: { delay: 1.1, duration: 0.3 },
+              scale: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
+              rotate: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
+              y: { delay: 1.1, duration: 2.7, repeat: Infinity, ease: "easeInOut" },
+            }}>
+            <svg viewBox="0 0 120 120"><defs><path id="hb-c" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0" /></defs><text><textPath href="#hb-c">COME SOLO · MAKE FRIENDS · </textPath></text></svg>
+            <b>★</b>
+          </motion.span>
+          <svg className="doodle-d d-squiggle" viewBox="0 0 120 40" aria-hidden="true"><path d="M4 26C18 6 30 34 44 18S70 4 84 20 108 30 116 12" /></svg>
+          <svg className="doodle-d d-star" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 11.4L36 16l-9 7.6L29.8 36 20 29.4 10.2 36 13 23.6 4 16l11.4-1.6z" /></svg>
+          <svg className="doodle-d d-spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2v36M2 20h36M7 7l26 26M33 7 7 33" /></svg>
+        </div>
       </div>
     </section>
   );
@@ -588,6 +565,10 @@ export function Deck() {
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
   const [front, setFront] = useState(0);
+  const [deckPaused, setDeckPaused] = useState(false);
+  const [deckHover, setDeckHover] = useState(false);
+  const [deckFocus, setDeckFocus] = useState(false);
+  const [deckVisible, setDeckVisible] = useState(false);
   const [cardWidth, setCardWidth] = useState(210);
   const fanRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);   // a drag on the front card must not also open the plan
@@ -603,9 +584,23 @@ export function Deck() {
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || !n) return;
+    const observer = new IntersectionObserver(([entry]) => setDeckVisible(entry.isIntersecting), { threshold: 0.5 });
+    observer.observe(fan);
+    return () => { observer.disconnect(); setDeckVisible(false); };
+  }, [n, ready, customLoaded]);
+  useEffect(() => {
+    if (reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !pointerStart.current) setFront((current) => (current + 1) % n);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [front, n, reduceMotion, deckPaused, deckHover, deckFocus, deckVisible]);
+  useEffect(() => {
+    const fan = fanRef.current;
+    if (!fan || !n) return;
     const measure = () => {
       const card = fan.querySelector<HTMLElement>(".deck-card");
-      if (card) setCardWidth((width) => Math.abs(width - card.getBoundingClientRect().width) > 1 ? card.getBoundingClientRect().width : width);
+      if (card) setCardWidth((width) => Math.abs(width - card.offsetWidth) > 1 ? card.offsetWidth : width);
     };
     measure();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
@@ -620,7 +615,10 @@ export function Deck() {
   useEffect(() => { prevFront.current = n ? front % n : null; }, [front, n]);
   const offOf = (k: number, f: number) => { let o = k - f; if (o > n / 2) o -= n; if (o <= -n / 2) o += n; return o; };
   return (
-    <section className="deck-sec" id="deck">
+    <section className="deck-sec" id="deck" onMouseEnter={() => setDeckHover(true)} onMouseLeave={() => setDeckHover(false)}
+      onFocusCapture={() => setDeckFocus(true)} onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDeckFocus(false);
+      }}>
       <div className="wrap">
         <div className="deck-head">
           <span className="eyebrow">This week&apos;s hand</span>
@@ -668,7 +666,7 @@ export function Deck() {
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump || reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 265, damping: 30, mass: 0.78 }}
+                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
                     drag={rel === 0 && n > 1 ? "x" : false} dragDirectionLock dragSnapToOrigin dragMomentum={false} dragElastic={0.16}
                     dragTransition={{ bounceStiffness: 600, bounceDamping: 42 }}
                     onDragStart={() => { dragged.current = true; }}
@@ -694,7 +692,15 @@ export function Deck() {
                 );
               })}
             </div>
-            {n > 1 && <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button" tabIndex={-1} aria-hidden="true" aria-current={k === front % n || undefined} className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>}
+            {n > 1 && <div className="deck-navigation" aria-label="Carousel controls">
+              <button className="pill" type="button" aria-label="Previous plan" onClick={() => go(-1)}>←</button>
+              <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
+                aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
+                className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
+              <button className="pill" type="button" aria-label="Next plan" onClick={() => go(1)}>→</button>
+              {!reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
+                onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
+            </div>}
             {cur && (
               <AnimatePresence mode="wait">
                 <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
