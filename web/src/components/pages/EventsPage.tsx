@@ -9,7 +9,6 @@ import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../u
 import { CATEGORIES } from "@/lib/data";
 import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
-import { atLeast, isReal } from "@/lib/publicData";
 import { PlansMap } from "../Home";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
@@ -38,8 +37,9 @@ export default function EventsPage() {
     window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
   };
 
-  const td = today.getDay(), satOff = (6 - td + 7) % 7, sunOff = td === 0 ? 0 : 7 - td;
-  const whenOk = (e: MeetEvent) => ({ all: true, today: e.day === 0, tomorrow: e.day === 1, weekend: (e.day === satOff || e.day === sunOff) && e.day <= 6,
+  const td = today.getDay(), satOff = (6 - td + 7) % 7;
+  const weekendDays = td === 0 ? [0] : [satOff, satOff + 1];
+  const whenOk = (e: MeetEvent) => ({ all: true, today: e.day === 0, tomorrow: e.day === 1, weekend: weekendDays.includes(e.day) && e.day <= 6,
     week: e.day <= 6, next: e.day > 6 && e.day <= 13, later: e.day > 13 } as Record<string, boolean>)[when];
   const priceFits = (e: MeetEvent) => priceOk(e, price);
   const [now, setNow] = useState(0);
@@ -117,7 +117,7 @@ export default function EventsPage() {
       <section className="x-hero">
         <span className="eyebrow">Explore</span>
         <h1>Something on, <span className="serif">every day.</span></h1>
-        <p>{ready ? `${atLeast(base.filter((e) => isReal(e) && e.day < 28).length, 30)} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Hosted plans every day. Pick a day, pick a vibe."}</p>
+        <p>{ready ? `${base.length} hosted plans in the next 4 weeks in ${cityName(city)}. Pick a day, pick a vibe.` : "Hosted plans every day. Pick a day, pick a vibe."}</p>
       </section>
 
       <div className="x-bar">
@@ -158,6 +158,12 @@ export default function EventsPage() {
           <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
         </div>
       )}
+
+      <div className="x-quick-dates" role="group" aria-label="Quick date filters">
+        {([["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "This weekend"]] as const).map(([value, label]) => (
+          <button key={value} type="button" className={`x-quick-date${when === value ? " on" : ""}`} aria-pressed={when === value} onClick={() => setWhen(when === value ? "all" : value)}>{label}</button>
+        ))}
+      </div>
 
       <div className="x-days" aria-label="Pick a day">
         {ready && Array.from({ length: 28 }, (_, i) => {
