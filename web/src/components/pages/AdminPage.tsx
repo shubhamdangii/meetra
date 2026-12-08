@@ -1,4 +1,5 @@
 "use client";
+import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
 // so hiding the page is only a convenience, not the protection.
 import { motion } from "framer-motion";
@@ -27,8 +28,8 @@ import { type MeetEvent, cityName, eventUrl, relDay } from "@/lib/events";
 
 
 
-type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities";
-const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities"];
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat";
+const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat"];
 const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
 const eventKinds: DashboardEventScope["kind"][] = ["Live events", "Upcoming", "Completed", "Live events without a host"];
 const requestKinds: DashboardRequestScope["kind"][] = ["Seat requests", "To review", "Waiting list", "Confirmed seats"];
@@ -151,13 +152,13 @@ export default function AdminPage() {
     <div className="wrap adm-root" ref={rootRef} style={{ paddingBottom: 60 }}>
       {head}
       <nav className="adm-tabs" aria-label="Admin sections">
-        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["brands", "🤝 Brand enquiries"], ["team", "👥 Team"], ["activity", "🧾 Activity"], ["cities", "📍 Cities"]] as [Tab, string][])
+        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["brands", "🤝 Brand enquiries"], ["team", "👥 Team"], ["activity", "🧾 Activity"], ["cities", "📍 Cities"], ["chat", "💬 Chat reports"]] as [Tab, string][])
           : ([["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["hosts", "🎙️ Host applications"]] as [Tab, string][])).map(([k, l]) => (
           <button key={k} type="button" aria-current={tab === k ? "page" : undefined} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "approvals" && waiting > 0 ? <span className="adm-badge in">{waiting}</span> : null}</button>
         ))}
       </nav>
 
-      {tab === "cities" && isMain ? <AdminCities />
+      {tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             rangeParam={params.get("range")}
             city={params.get("dashCity") ?? ""}
@@ -184,3 +185,4 @@ export default function AdminPage() {
     </div>
   );
 }
+

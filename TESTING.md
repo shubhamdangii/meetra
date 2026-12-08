@@ -238,3 +238,12 @@ Browser: Microsoft Edge driven by Playwright at desktop 1440px and phone 390px (
 - [x] Public city filters, four-card previews, expansion beyond 100 records, historical series photo viewer, cross-city photo labels and eight-photo event album. Checked in Chromium at 320, 393 and 1366 px with isolated data in `web/tests/audit/memories-regression.cjs`.
 - [x] Archive request failure offers Retry and recovers. Inactive plans stay hidden.
 - [ ] Native iPhone Safari was not verified. Playwright WebKit's download returned HTTP 403 in this environment.
+
+
+## Community chat (8 Dec 2026, feature/community-chat)
+
+- [x] Static migration checks (4/4): `node --test web/tests/db/community-chat.test.mjs` (not a database execution).
+- [ ] Local migrated database: anonymous, pending, waitlisted, declined, cancelled, free approved, paid approved, unpaid approved, refunded, attended, banned, active/inactive host and cross-event isolation.
+- [ ] Local migrated database: expiry boundary at event end + 7 days, old history, report/dismiss/hide, rate limit, direct table write denial.
+- [ ] Desktop, iPhone WebKit, Pixel Chromium: event link, Your plans, host desk, chat inbox, member list, history pagination, text/emoji, live messages, unread, reconnect, logout, moderation.
+- [ ] Live migration, deployed URL and live role chains: not run; migration approval required, no live data created or modified.

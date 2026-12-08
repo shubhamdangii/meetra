@@ -1,4 +1,5 @@
 "use client";
+import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import styles from "./EventPage.module.css";
@@ -389,7 +390,7 @@ function EventDetails() {
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
                   {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
                     <p className="drop-note">{Date.now() >= addressDropAt(e).getTime() ? "📍 Check the location section for venue details." : `📍 Exact spot drops ${fmtWhen(addressDropAt(e))}`}</p>
-                    <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /></div>
+                    <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /><CommunityChatLink planRef={e.id} /></div>
                   </>}
                   {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" disabled={cancelling} onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
                 </motion.div>
@@ -569,3 +570,4 @@ function EventIntro({ text }: { text: string }) {
     </div>
   );
 }
+
