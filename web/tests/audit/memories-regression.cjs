@@ -12,7 +12,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
  async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false}={}){
-  const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
+  const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,bookingStatus:'attended',bookingPaid:true,bookingRefund:null,bookingPlan:'memory-801',permissionReads:0,canEdit:false};
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -40,7 +40,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
    else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'udaipur',name:'Udaipur',is_live:false}];
    else if(op==='custom_plans'){
-     const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
+     const ref=url.searchParams.get('plan_ref');data=ref?.startsWith('eq.')?state.plans.filter(p=>p.plan_ref===ref.slice(3)):ref?.startsWith('in.(')?state.plans.filter(p=>ref.slice(4,-1).split(',').map(v=>v.replace(/^"|"$/g,'')).includes(p.plan_ref)):state.plans;
      if(url.searchParams.has('city_slug')) data=data.filter(p=>'eq.'+p.city_slug===url.searchParams.get('city_slug'));
      if(url.searchParams.get('is_active')==='eq.true') data=data.filter(p=>p.is_active);
      if(url.searchParams.has('offset')) {
@@ -58,7 +58,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
-   else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:'memory-801',status:'attended',party_size:1,checked_in_at:new Date(now-2*86400000).toISOString(),created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:new Date(now-3*86400000).toISOString()}];
+   else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:state.bookingPlan,status:state.bookingStatus,party_size:1,checked_in_at:state.bookingStatus==='attended'?new Date(now-2*86400000).toISOString():null,created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:state.bookingPaid?new Date(now-3*86400000).toISOString():null,refund_status:state.bookingRefund}];
    else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
    else if(op==='submit_review'){
      state.reviewWrites.push(body);await new Promise(r=>setTimeout(r,200));status=state.reviewFail?400:200;
@@ -154,6 +154,35 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('host-less upcoming event remains bookable with an honest host placeholder',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/event/?id=memory-804');await expect(p.locator('.host-tba')).toContainText('Host will be assigned soon');await expect(p.locator('#book')).toBeVisible();await expect(p.locator('#book')).not.toContainText('Host required');await close(f)});
  await check('review failure keeps draft, retry saves once, refresh retains it, Cancel restores saved text',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;await p.goto(base+'/saved/');await p.getByRole('radio',{name:'4 stars',exact:true}).click();await p.getByLabel('Your review',{exact:true}).fill('A good evening');s.reviewFail=true;await p.getByRole('button',{name:'Send review',exact:true}).click();await expect(p.getByRole('alert').filter({hasText:'Could not save review'})).toBeVisible();await expect(p.getByLabel('Your review')).toHaveValue('A good evening');s.reviewFail=false;await p.getByRole('button',{name:'Send review',exact:true}).dblclick();await expect(p.locator('.rate-done')).toContainText('A good evening');expect(s.reviewWrites).toHaveLength(2);await p.reload();await expect(p.locator('.rate-done')).toContainText('A good evening');await p.locator('.rate-done').getByRole('button',{name:'Edit',exact:true}).click();await p.getByLabel('Your review').fill('Unsaved edit');await p.getByRole('button',{name:'Cancel',exact:true}).click();await expect(p.locator('.rate-done')).toContainText('A good evening');await expect(p.locator('.rate-done')).not.toContainText('Unsaved edit');await close(f)});
+ for (const width of [390,1366]) await check('confirmed paid booking without check-in can review in past plans and pass at '+width+'px',async()=>{
+   const f=await fixture({logged:true,width}),{page:p,state:s}=f;s.bookingStatus='approved';
+   await p.goto(base+'/saved/');await p.getByRole('radio',{name:'5 stars',exact:true}).click();
+   await p.getByLabel('Your review').fill('Booked and reviewed');await p.getByRole('button',{name:'Send review',exact:true}).click();
+   await expect(p.locator('.rate-done')).toContainText('Booked and reviewed');
+   await p.getByRole('link',{name:'View pass',exact:true}).click();
+   await expect(p.locator('.rate-done')).toContainText('Booked and reviewed');
+   await p.locator('.rate-done').getByRole('button',{name:'Edit'}).click();
+   await p.getByRole('radio',{name:'4 stars',exact:true}).click();
+   await p.getByRole('button',{name:'Save rating'}).click();
+   await expect(p.locator('.rate-done').getByRole('radio',{name:'Change to 4 stars'})).toHaveAttribute('aria-checked','true');
+   expect(s.reviewWrites).toHaveLength(2);
+   if(process.env.REVIEW_SCREENSHOTS){fs.mkdirSync(process.env.REVIEW_SCREENSHOTS,{recursive:true});await p.locator('.rate-done').screenshot({path:path.join(process.env.REVIEW_SCREENSHOTS,'pass-review-'+width+'.png')});}
+   await close(f);
+ });
+ await check('unpaid or cancelled past booking does not expose review; future event does not expose review',async()=>{
+   const f=await fixture({logged:true}),{page:p,state:s}=f;s.bookingStatus='approved';s.bookingPaid=false;
+   await p.goto(base+'/saved/');await expect(p.getByText('Past plans',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   s.bookingPaid=true;s.bookingPlan='memory-804';await p.reload();await expect(p.getByText('Coming up',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   s.bookingPlan='memory-801';s.bookingStatus='cancelled';await p.reload();await expect(p.getByText('No plans yet.',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   expect(s.reviewWrites).toHaveLength(0);await close(f);
+ });
+ await check('free confirmed inactive past event remains reviewable without restoring discovery listing',async()=>{
+   const f=await fixture({logged:true}),{page:p,state:s}=f;s.bookingStatus='approved';s.bookingPaid=false;
+   Object.assign(s.plans[0],{is_active:false,price:0,price_type:'free'});
+   await p.goto(base+'/saved/');await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
+   await p.getByRole('link',{name:'View pass',exact:true}).click();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
+   await close(f);
+ });
  await check('review loading failure blocks accidental overwrite and offers retry',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;s.ownReviewFail=true;await p.goto(base+'/saved/');await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'Send review',exact:true})).toHaveCount(0);s.ownReviewFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();await close(f)});
  await check('320px and desktop memory layouts do not overflow',async()=>{for(const width of[320,1366]){const f=await fixture({width}),p=f.page;await p.goto(base+'/past/?diary=memory-801');await expect(p.locator('.diary-rating')).toBeVisible();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});
  expect(errors).toEqual([]);console.log(`${passed} memory/review browser scenarios passed; no real reviews or photos changed`);await browser.close();server.close();
