@@ -88,3 +88,33 @@
   .events-v2 .lib-tabs small { white-space:nowrap; }
   .events-v2 .ev-row .ev-more { align-self:start; }
 }
+
+/* Bounded admin lists: full search/filter results, a compact page at a time. */
+.events-page-anchor { scroll-margin-top:16px; }
+.events-page-anchor:focus { outline:none; }
+.events-page-toolbar,.events-page-bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:9px 12px; border:1px solid var(--ev-line); border-radius:12px; background:#fff; }
+.events-page-size { display:flex; align-items:center; gap:8px; color:var(--ev-muted); font-size:12px; font-weight:650; }
+.events-page-size select,.events-page-jump select { font:inherit; color:var(--ink); border:1px solid var(--ev-line); background:white; border-radius:8px; min-height:40px; padding:6px 9px; }
+.events-page-nav { display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; }
+.events-page-nav button { display:grid; place-items:center; min-height:40px; min-width:40px; padding:5px; color:var(--ev-green); font:inherit; font-weight:750; font-size:13px; background:white; border:1px solid var(--ev-line); border-radius:8px; cursor:pointer; }
+.events-page-nav button[aria-current=page] { background:var(--ev-green); color:#fff; border-color:var(--ev-green); }
+.events-page-nav button:disabled { opacity:.4; cursor:default; }
+.events-page-nav>button { font-size:22px; line-height:1; }
+.events-page-numbers,.events-page-numbers>span { display:flex; align-items:center; gap:4px; }
+.events-page-gap { color:var(--ev-muted); font-size:12px; }
+.events-page-jump { display:none; }
+.events-page-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.events-page-bottom { margin-top:4px; }
+.events-page-bottom>span { color:var(--ev-muted); font-size:12px; }
+@media(max-width:900px) {
+  .events-page-toolbar,.events-page-bottom { padding:8px; gap:8px; }
+  .events-page-numbers { display:none; }
+  .events-page-jump { display:block; }
+  .events-page-nav button,.events-page-jump select,.events-page-size select { min-height:44px; }
+  .events-page-nav button { min-width:44px; }
+  .events-page-toolbar .events-page-nav { margin-left:auto; }
+}
+@media(max-width:370px) {
+  .events-page-toolbar .events-page-nav { width:100%; margin-left:0; justify-content:space-between; }
+  .events-page-bottom .events-page-nav { width:100%; justify-content:space-between; }
+}
