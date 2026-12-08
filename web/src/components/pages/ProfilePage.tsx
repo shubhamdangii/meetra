@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { Reveal } from "../ui";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
@@ -22,11 +21,13 @@ type Form = {
 };
 const EMPTY: Form = { displayName: "", city: "", occupation: "", bio: "", fullName: "", dob: "", gender: "", phone: "", email: "", instagram: "", linkedin: "", heard: "", rules: false };
 
-// Priority score: 7 parts, exactly 100. Same weights as the database (private.refresh_profile_status, migration 20261128060000).
+// Priority score: 6 parts, exactly 100. Keep in sync with private.refresh_profile_status.
+const BIO_MIN = 15;
+const bioLength = (value: string) => Array.from(value.trim()).length;
 function scoreParts(f: Form, avatar: string | null, emailVerified: boolean, words: boolean, prompt: boolean): [string, number, boolean][] {
-  const bio = f.bio.trim().length;
+  const bio = bioLength(f.bio);
   return [
-    ["photo", 20, !!avatar], ["bio (20+ characters)", 15, bio >= 20], ["longer bio (80+ characters)", 10, bio >= 80],
+    ["photo", 20, !!avatar], ["bio (15+ characters)", 25, bio >= BIO_MIN],
     ["house rules", 15, f.rules], ["email verified", 15, emailVerified],
     ["three words", 10, words], ["prompt answer", 15, prompt],
   ];
@@ -224,10 +225,11 @@ function ProfileForm() {
   const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";
   return (
-    <div className="wrap profile-wrap pf">
-      {/* top: photo, name, score. Tap the photo to change it */}
+    <div className="wrap profile-wrap pf pf-premium">
+      <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
+      {/* top: photo, name, edit. Tap the photo to change it */}
       <section className="pf-top">
-        <button className="pf-av" type="button" aria-label="Change profile photo" disabled={uploading} onClick={() => photoInput.current?.click()}>
+        <button className="pf-av" id="profile-photo" type="button" aria-label="Change profile photo" disabled={uploading} onClick={() => photoInput.current?.click()}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {avatar ? <img src={avatar} alt="Your photo" /> : <span aria-hidden="true">🙂</span>}
           <i aria-hidden="true">📷</i>
@@ -235,30 +237,30 @@ function ProfileForm() {
         <input ref={photoInput} id="photo" type="file" accept="image/*" hidden onChange={(e) => { const fl = e.target.files?.[0]; if (fl && !uploading) { if (!/^image\//.test(fl.type)) setPhotoMsg("Choose a JPG, PNG or WebP photo."); else if (fl.size > MAX_ORIGINAL_MB*1024*1024) setPhotoMsg(`Choose a photo under ${MAX_ORIGINAL_MB} MB.`); else { setPhotoMsg(""); setCropFile(fl); } } e.target.value = ""; }} />
         <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); upload(fl); }} />
         <div className="pf-who">
-          <span className="eyebrow">Your profile</span>
-          <h1>{f.displayName.trim() || "Hi there"}</h1>
+          <h2>{f.displayName.trim() || "Hi there"}</h2>
           <small>{[cityName, f.occupation.trim()].filter(Boolean).join(" · ") || "Add your city and what you do"}</small>
         </div>
-        <div className="pf-ring ps-num" style={{ ["--p" as string]: score } as React.CSSProperties} aria-label={`Priority score ${score} of 100`}>
-          <motion.b key={score} initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{score}</motion.b><small>/100</small>
-        </div>
+        <a className="btn btn-white pf-edit" href="#profile-details" onClick={(e) => { e.preventDefault(); document.getElementById("profile-details")?.scrollIntoView({ block: "start" }); document.getElementById("displayName")?.focus({ preventScroll: true }); }}>Edit profile</a>
       </section>
       {photoMsg && <p role="status" className={`form-msg ${photoMsg.includes("saved") ? "ok" : ""}`}>{photoMsg}</p>}
       {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
 
-      <details className="pf-score">
-        <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${parts.filter((x) => !x[2]).reduce((n, x) => n + x[1], 0)} points left · see what`}</span></summary>
-        <p className="muted">Fuller profiles get seats first when a plan is popular.</p>
+      <section className="pf-completion" aria-labelledby="pf-completion-title">
+        <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
+        <progress value={score} max={100} aria-label="Priority score progress" />
+        <details className="pf-score">
+        <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${100 - score} points left`}</span></summary>
         <ul className="ps-checks" aria-label="Ways to raise your score">
           {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
-            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span>{l[0].toUpperCase() + l.slice(1)}</span><b>+{w}</b></li>
+            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
           ))}
         </ul>
-      </details>
+        </details>
+      </section>
 
-      <form onSubmit={save} noValidate>
+      <form onSubmit={save} noValidate id="profile-details">
         <div className="pcard">
-          <h2>About you</h2><p className="muted">👀 Other guests see this.</p>
+          <h2>About you</h2><p className="muted">Visible to other guests.</p>
           <div className="pgrid">
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
@@ -266,13 +268,13 @@ function ProfileForm() {
                 <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
-            <div className="field full"><label htmlFor="bio">About you <span className="hint">{f.bio.trim().length}/500 · 80+ gets full points</span></label>
-              <textarea id="bio" rows={3} maxLength={500} placeholder="What you are into, what you would love to talk about…" value={f.bio} onChange={(e) => set("bio", e.target.value)} /></div>
+            <div className="field full"><label htmlFor="bio">About you </label>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="What you are into, what you would love to talk about…" value={f.bio} onChange={(e) => set("bio", e.target.value)} /><div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ Full points (25) · 15+ characters" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
           </div>
         </div>
 
         <div className="pcard" id="phone-card">
-          <h2>Contact</h2><p className="muted">🔒 Only your host and the {CONFIG.brand} team see this.</p>
+          <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", nationalPhone(e.target.value))} /></div>
@@ -310,18 +312,32 @@ function ProfileForm() {
           </div>
         </details>
 
-        <label className={`pf-rules ${f.rules ? "on" : ""}`}>
+        <label id="profile-rules" className={`pf-rules ${f.rules ? "on" : ""}`}>
           <input type="checkbox" checked={f.rules} onChange={(e) => { set("rules", e.target.checked); setTicks(HOUSE_RULES.map(() => e.target.checked)); }} />
           <span>I agree to the <Link href="/safety/">house rules</Link>: be kind, be on time, no pushy dating or selling, respect privacy.</span>
         </label>
 
         {(dirty || saving) && <div className="save-bar">
-          <div><b>Score {score}/100</b><br /><small>{dirty ? <span style={{ color: "#B3134B", fontWeight: 700 }}>● Unsaved changes</span> : "All saved ✓"}</small></div>
+          <div><b>{dirty ? "Unsaved changes" : "All saved ✓"}</b><br /><small>Priority score {score}/100</small></div>
           <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
         </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
 
+      {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
+        <details className="pf-extra" id="profile-personality">
+          <summary><b>Personality</b><span>{w && pr ? "Done ✓" : `+${(w ? 0 : 10) + (pr ? 0 : 15)} points`}</span></summary>
+          <Quests q={quest} />
+        </details>); })()}
+      {auth.session && loaded && (
+        <details className="pf-extra">
+          <summary><b>Badges and invites</b><span className="muted">XP, levels, bring your friends</span></summary>
+          <XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={bioLength(f.bio)} phoneVerified={!!me?.phone_verified}
+            words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} />
+          <div id="invite"><InviteCard inv={invites} /></div>
+        </details>
+      )}
+      <h2 className="pf-settings-heading">Account settings</h2>
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
           <p className="muted">Choose whether Minglos can send plan and seat updates to this device.</p>
@@ -334,19 +350,6 @@ function ProfileForm() {
           : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unsupported" || push.state === "unknown"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
       </section>}
 
-      {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
-        <details className="pf-extra" open={false}>
-          <summary><b>Quick wins: 3 words + a prompt</b><span>{w && pr ? "Done ✓" : `+${(w ? 0 : 10) + (pr ? 0 : 15)} points`}</span></summary>
-          <Quests q={quest} />
-        </details>); })()}
-      {auth.session && loaded && (
-        <details className="pf-extra">
-          <summary><b>Badges and invites</b><span className="muted">XP, levels, bring your friends</span></summary>
-          <XpCard score={me?.profile_score ?? score} hasPhoto={!!avatar} bio={f.bio.trim().length} phoneVerified={!!me?.phone_verified}
-            words={(quest.data?.three_words?.length ?? 0) === 3} prompt={!!quest.data?.prompt_a?.trim()} friends={invites?.joined ?? 0} friendsCame={invites?.came ?? 0} />
-          <div id="invite"><InviteCard inv={invites} /></div>
-        </details>
-      )}
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>

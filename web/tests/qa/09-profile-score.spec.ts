@@ -2,14 +2,14 @@ import { test, expect, settle, stateFile, tenv, type Page } from "./fixtures";
 
 /**
  * Point 26: no mobile / WhatsApp verification anywhere on the profile (kept behind one flag in config.ts).
- * Point 27: one simple priority score, 7 parts, always out of 100, recalculated the moment the profile is saved:
- *   photo 20 · bio 20+ chars 15 · longer bio 80+ chars 10 · house rules 15 · email verified 15 · three words 10 · prompt answer 15
+ * Point 27: one simple priority score, 6 parts, always out of 100, recalculated the moment the profile is saved:
+ *   photo 20 · bio 15+ chars 25 · house rules 15 · email verified 15 · three words 10 · prompt answer 15
  */
 test.use({ storageState: stateFile("user") });
 // tests run in order in one worker; a failing step does not hide the ones after it
 
 const PARTS: [RegExp, number][] = [
-  [/^Photo$/i, 20], [/^Bio \(20\+ characters\)$/i, 15], [/^Longer bio \(80\+ characters\)$/i, 10],
+  [/^Photo$/i, 20], [/^Bio \(15\+ characters\)$/i, 25],
   [/^House rules$/i, 15], [/^Email verified$/i, 15], [/^Three words$/i, 10], [/^Prompt answer$/i, 15],
 ];
 
@@ -36,7 +36,7 @@ test.describe("point 26: no mobile number or WhatsApp verification", () => {
 });
 
 test.describe("point 27: simple, correct priority score", () => {
-  test("the breakdown has exactly the 7 agreed parts and they add up to 100", async ({ page }) => {
+  test("the breakdown has exactly the 6 agreed parts and they add up to 100", async ({ page }) => {
     await openProfile(page);
     const rows = page.locator(".ps-checks li");
     await expect(rows).toHaveCount(PARTS.length);
@@ -61,16 +61,15 @@ test.describe("point 27: simple, correct priority score", () => {
     expect(await shownScore(page), "the big number equals what the database stores").toBe(await dbScore(page));
   });
 
-  test("saving the profile recalculates immediately: shown, stored and equal to the ticked parts (bio of 80+ characters)", async ({ page }, info) => {
+  test("saving the profile recalculates immediately: shown, stored and equal to the ticked parts (bio of 15+ characters)", async ({ page }, info) => {
     await openProfile(page);
     const before = await shownScore(page);
     expect(await dbScore(page)).toBe(before);
     // the three devices share one QA_user: work out what the bio parts add right now instead of assuming an empty bio
     const bioRow = (n: RegExp) => page.locator(".ps-checks li").filter({ has: page.locator("span", { hasText: n }) });
-    const had20 = await bioRow(/^Bio \(20\+ characters\)$/i).evaluate((el) => el.classList.contains("ok"));
-    const had80 = await bioRow(/^Longer bio \(80\+ characters\)$/i).evaluate((el) => el.classList.contains("ok"));
-    const expected = before + (had20 ? 0 : 15) + (had80 ? 0 : 10);
-    await page.locator("#bio").fill(`QA bio ${info.project.name} ${Date.now()}: I love board games, long walks and chai, and I am joining Meetra to meet new people in my city.`);
+    const hadBio = await bioRow(/^Bio \(15\+ characters\)$/i).evaluate((el) => el.classList.contains("ok"));
+    const expected = before + (hadBio ? 0 : 25);
+    await page.locator("#bio").fill("I love chai IRL");
     await page.getByRole("button", { name: /^Save$/ }).click();
     await expect(page.locator(".form-msg").filter({ hasText: /Saved ✓/ })).toBeVisible({ timeout: 15_000 });
     // no reload: the page itself must already show the new score
@@ -88,6 +87,7 @@ test.describe("point 27: simple, correct priority score", () => {
     const hadWords = await row(/^Three words$/i).evaluate((el) => el.classList.contains("ok"));
     const hadPrompt = await row(/^Prompt answer$/i).evaluate((el) => el.classList.contains("ok"));
     let want = await shownScore(page);
+    if (!hadWords || !hadPrompt) await page.locator("#profile-personality summary").click();
     if (!hadWords) {
       for (const w of ["Curious", "Warm", "Witty"]) await page.locator(".q-chips button", { hasText: new RegExp(`^${w}$`) }).click();
       await page.getByRole("button", { name: /Lock them in/ }).click();

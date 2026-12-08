@@ -164,7 +164,7 @@ test("1 logged-out visitor", async ({ browser }, info) => {
 test("2 QA_user", async ({ browser }, info) => {
   const [ctx, page, errs] = await newCtx(browser, info); const R = "QA_user";
   await step(page, errs, R, "login", async () => { await login(page, "user"); return `bar: ${await barState(page)}`; });
-  await step(page, errs, R, "profile no WhatsApp and 7-part score (26, 27)", async () => {
+  await step(page, errs, R, "profile no WhatsApp and 6-part score (26, 27)", async () => {
     await page.goto("profile/"); await settle(page, 4000);
     const main = await page.locator("main").innerText();
     const wa = main.match(/.{0,50}(WhatsApp|mobile number|Verify\b).{0,50}/i)?.[0];
@@ -173,7 +173,7 @@ test("2 QA_user", async ({ browser }, info) => {
     const shown = await page.locator(".ps-num b").first().innerText();
     const sumLine = await page.locator(".ps-sum").innerText().catch(() => "(none)");
     if (wa) throw new Error("WhatsApp/mobile text on the profile: " + wa.replace(/\s+/g, " "));
-    if (parts.length !== 7 || sum !== 100) throw new Error(`parts ${parts.length}, sum ${sum}`);
+    if (parts.length !== 6 || sum !== 100) throw new Error(`parts ${parts.length}, sum ${sum}`);
     return `score ${shown}, ${sumLine}, parts: ${parts.map((x) => x.replace(/\s+/g, " ")).join("; ")}`;
   });
   await step(page, errs, R, "save bio, score updates at once (27)", async () => {
