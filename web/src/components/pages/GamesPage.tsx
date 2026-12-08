@@ -39,8 +39,9 @@ export default function GamesPage() {
     <div className="wrap">
       <section className="page-hero games-hero">
         <span className="eyebrow">Games from our tables</span>
-        <h1>One phone. <span className="serif sweep">Whole table plays.</span></h1>
-        <p>Pick a deck, read a card, pass it round. These are the games our hosts bring to dinner, free for your next hangout too.</p>
+        <h1>Game night <span className="serif sweep">with friends.</span></h1>
+        <p>Join a room from your own phone, or pass one phone around the table.</p>
+        <Link href="/play/" className="btn btn-sun">Create or join an online room →</Link>
       </section>
 
       <nav className="game-filter-tabs" aria-label="Filter games" role="tablist">

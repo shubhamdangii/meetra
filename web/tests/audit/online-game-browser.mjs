@@ -1,0 +1,76 @@
+// Invoked by online-game-rooms.mjs with GAME_BROWSER=1. Real isolated PostgreSQL
+// sessions handle all game requests. Login and unrelated application APIs use fixtures.
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {chromium,expect} from '@playwright/test';
+
+export async function checkPhones({accounts,rpc,catalog}) {
+  const root=fileURLToPath(new URL('../../out/',import.meta.url));
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url,'http://localhost');
+    const file=path.resolve(root,'.'+url.pathname+(url.pathname.endsWith('/')?'index.html':''));
+    if(!file.startsWith(root)) return res.writeHead(403).end();
+    try {
+      const body=await readFile(file);
+      res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'}).end(body);
+    } catch {res.writeHead(404).end();}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  const cfg=process.env.CHROMIUM_MODULE&&(await import(process.env.CHROMIUM_MODULE)).default;
+  let browser;
+  try {
+    browser=await chromium.launch(cfg?{executablePath:await cfg.executablePath(),args:cfg.args}:{});
+    const phones=[],errors=[];
+    const signatures={game_room_enter:['p_code','p_game','p_request'],game_room_view:['p_code'],game_room_act:['p_code','p_action','p_revision','p_value'],game_quick_match:['p_game','p_request']};
+    for(let i=0;i<2;i++){
+      const ctx=await browser.newContext({viewport:{width:i?320:390,height:800},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      await ctx.routeWebSocket('**/*',s=>s.close());
+      await ctx.addInitScript(id=>{
+        const exp=Math.floor(Date.now()/1000)+3600;
+        const enc=v=>btoa(JSON.stringify(v)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+        localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify({access_token:enc({alg:'HS256'})+'.'+enc({sub:id,exp,role:'authenticated'})+'.test',refresh_token:'fixture',expires_at:exp,expires_in:3600,token_type:'bearer',user:{id,email:'player@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{provider:'email'},user_metadata:{}}}));
+      },accounts[i].id);
+      await ctx.route('**/*',async route=>{
+        const req=route.request(),u=new URL(req.url());if(u.origin===base)return route.continue();
+        const op=u.pathname.split('/').pop();let data=[];
+        try{
+          if(Object.hasOwn(signatures,op)){
+            const body=req.postDataJSON()||{};data=await rpc(i,op,signatures[op].map(k=>body[k]??null));
+          } else if(op==='game_room_list') data=(await accounts[i].c.query('select * from public.game_room_list()')).rows;
+          else if(op==='me')data={id:accounts[i].id,display_name:'Player '+(i+1),role:'member',city_slug:'jaipur'};
+          else if(op==='my_team_access')data={is_super:false,cities:[]};
+          else if(op==='user_private')data={full_name:'Test Player',phone:'0000000000'};
+          await route.fulfill({json:data??null});
+        } catch(e){await route.fulfill({status:400,json:{message:e.message}});}
+      });
+      const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));phones.push(p);
+    }
+    const [host,guest]=phones;
+    await host.goto(base+'/game/?id=trivia');
+    await host.getByRole('link',{name:/play online with friends/i}).click();
+    await host.getByRole('button',{name:'Create friends’ room'}).click();
+    await expect(host.getByText(/Room [A-F0-9]{8}/)).toBeVisible();const code=new URL(host.url()).searchParams.get('room');
+    await guest.goto(base+'/play/?invite='+code);
+    await guest.getByRole('button',{name:'Join room',exact:true}).click();
+    await expect(host.getByRole('heading',{name:'2 players joined'})).toBeVisible({timeout:12000});
+    await host.getByRole('button',{name:'Start game',exact:true}).click();
+    await expect(guest.getByLabel('Your guess')).toBeVisible({timeout:12000});
+    await guest.reload();await expect(guest.getByLabel('Your guess')).toBeVisible();
+    await guest.getByLabel('Message',{exact:true}).fill('Ready to play');
+    await guest.getByRole('button',{name:'Send message'}).click();
+    await expect(host.getByText('Ready to play',{exact:false})).toBeVisible({timeout:12000});
+    await host.getByRole('button',{name:'Reveal answer'}).click();
+    await expect(guest.getByRole('heading',{name:'Round 1 result'})).toBeVisible({timeout:12000});
+    await host.getByRole('button',{name:'Next round'}).click();
+    await expect(guest.getByLabel('Your guess')).toBeVisible({timeout:12000});
+    expect(await guest.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    await guest.goto(base+'/play/');
+    await expect(guest.getByRole('link',{name:new RegExp(code)})).toBeVisible();
+    await expect(guest.getByRole('combobox',{name:'Game',exact:true}).locator('option')).toHaveCount(catalog.length+1);
+    expect(errors).toEqual([]);
+    console.log('PASS 2 independent mobile browsers backed by PostgreSQL: direct game entry, invite, roster, host start, chat, refresh, shared result, next round, room recovery, 320px layout and every catalogue choice');
+  } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
+}

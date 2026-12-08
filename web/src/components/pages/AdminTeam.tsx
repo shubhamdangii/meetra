@@ -6,6 +6,7 @@ import jsQR from "jsqr";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
+import { useLiveRefresh } from "../plans";
 import { useAuth } from "../AuthProvider";
 import { burst, buzz } from "../fx";
 import { cityName } from "@/lib/events";
@@ -30,21 +31,35 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const [code, setCode] = useState("");
   useEffect(() => { if (!plan && sorted[0]) setPlan(sorted[0].id); }, [sorted, plan]);
 
+  const requests = useRef(new Map<string, number>());
   const loadOne = useCallback(async (ref: string) => {
     if (!auth.client) return;
+    const sequence = (requests.current.get(ref) ?? 0) + 1;
+    requests.current.set(ref, sequence);
     const { data, error } = await auth.client.rpc(guestsFn, { p_plan_ref: ref });
-    if (error) return;
+    if (error || requests.current.get(ref) !== sequence) return;
     setLists((l) => ({ ...l, [ref]: (data as G[]).filter((g) => g.status === "approved" || g.status === "attended") }));
     const rc = await auth.client.rpc("plan_reconfirmed", { p_plan_ref: ref });
-    if (!rc.error) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
+    if (!rc.error && requests.current.get(ref) === sequence) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
   }, [auth.client, guestsFn]);
   const loadAll = useCallback(() => { sorted.forEach((p) => loadOne(p.id)); }, [sorted, loadOne]);
   useEffect(() => { loadAll(); }, [loadAll]);
 
+  const refreshSelected = useCallback(() => { if (plan) void loadOne(plan); }, [plan, loadOne]);
+  useLiveRefresh(refreshSelected, 15000);
+  useEffect(() => {
+    const sb = auth.client;
+    if (!sb || !plan) return;
+    const channel = sb.channel("door-list-" + plan)
+      .on("postgres_changes", { event: "*", schema: "public", table: "plan_requests", filter: "plan_ref=eq." + plan }, refreshSelected)
+      .subscribe();
+    return () => { void sb.removeChannel(channel); };
+  }, [auth.client, plan, refreshSelected]);
+
   const checkIn = useCallback(async (id: number, undo = false, ref: string | null = null) => {
     if (!auth.client) return;
     const { data, error } = await auth.client.rpc("admin_check_in", { p_request_id: id, p_plan_ref: ref, p_undo: undo });
-    if (error) { setHit({ kind: "bad", title: "Can't let in", sub: error.message }); buzz(300); return; }
+    if (error) { if (ref) void loadOne(ref); setHit({ kind: "bad", title: "Can't let in", sub: error.message }); buzz(300); return; }
     const r = (data as { display_name: string; party_size: number; already: boolean; avatar_url: string | null; plan_ref: string }[])[0];
     const p = plans.find((x) => x.id === r.plan_ref);
     if (undo) { toast(`${r.display_name} un-checked`); loadOne(r.plan_ref); return; }
