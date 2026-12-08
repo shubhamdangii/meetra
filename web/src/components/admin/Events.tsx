@@ -440,14 +440,22 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
 /** Last few admin actions on events (who switched, rescheduled, assigned a host…). The full log is in the Activity tab. */
 function EventActivity() {
   const a = useRpc<{ id: number; at: string; who: string | null; action: string; summary: string; details: Record<string, unknown> | null }[]>("admin_activity", { p_entity: "event", p_limit: 8 });
+  const [expanded, setExpanded] = useState(false);
+  const items = a.data ?? [];
+  const visible = expanded ? items : items.slice(0, 3);
+  const label = (action: string) => ({ created: "Created", draft: "Draft", updated: "Updated", approved: "Approved", published: "Published", activated: "Activated", deactivated: "Inactive", cancelled: "Cancelled", deleted: "Deleted", restored: "Restored", pending: "Pending" } as Record<string, string>)[action] ?? action.replace(/_/g, " ");
+  const tone = (action: string) => ["deleted", "cancelled", "deactivated"].includes(action) ? "negative" : ["approved", "created", "published", "activated", "restored"].includes(action) ? "positive" : "neutral";
   return (
-    <section className="ev-act">
-      <div className="ev-act-head"><b>🕘 Recent event activity</b><button className="btn btn-white btn-sm" onClick={a.reload} aria-label="Refresh activity">↻</button></div>
-      {!a.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !a.data.length ? <p className="muted">Nothing yet.</p> : (
-        <ol className="adm-timeline">{a.data.map((r) => {
-          const why = r.details && typeof r.details.reason === "string" ? r.details.reason : null;
-          return <li key={r.id}><span className={`dot a-${r.action}`} /><div><b>{r.summary}</b><small>{fmtDT(r.at)} · {r.who ?? "system"}{why ? ` · "${why}"` : ""}</small></div></li>;
-        })}</ol>
+    <section className="ev-act ops-activity" aria-label="Recent event activity">
+      <div className="ops-head"><div><h2>Recent event activity</h2><p>Latest changes to your events</p></div><button className="btn btn-white btn-sm" onClick={a.reload} disabled={a.loading} aria-label="Refresh activity">↻ Refresh</button></div>
+      {a.error ? <p role="alert" className="form-msg err">Couldn’t load event activity. <button className="pill" onClick={a.reload}>Retry</button></p> : !a.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !items.length ? <Empty>No event activity yet.</Empty> : (
+        <>
+          <ol className="ops-timeline">{visible.map((r) => {
+            const why = r.details && typeof r.details.reason === "string" ? r.details.reason : null;
+            return <li key={r.id}><span className={"ops-activity-icon " + tone(r.action)} aria-hidden="true">{tone(r.action) === "positive" ? "✓" : tone(r.action) === "negative" ? "×" : "↻"}</span><div className="ops-activity-copy"><b>{r.summary}</b><small>{r.who ?? "System"} · {fmtDT(r.at)}</small>{why && <p><strong>Reason:</strong> {why}</p>}</div><span className={"ops-action-chip " + tone(r.action)}>{label(r.action)}</span></li>;
+          })}</ol>
+          {items.length > 3 && <button type="button" className="ops-more" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "Show less activity" : "Show more activity (" + (items.length - 3) + ")"} {expanded ? "↑" : "↓"}</button>}
+        </>
       )}
     </section>
   );

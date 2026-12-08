@@ -26,6 +26,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const r = useRpc<Req[]>("admin_requests_list", { p_status: null, p_limit: 300 });
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
+  const [q, setQ] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("all"); const [kind, setKind] = useState<string>("");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const actionLock = useRef(false);
@@ -39,16 +40,19 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
     const f = r.data.find((x) => x.req_no === focus); if (!f) return;
     focused.current = focus;
     setTab((f.status as typeof tab) in Object.fromEntries(TABS) ? (f.status as typeof tab) : "all"); setKind(f.entity);
-    setOpenId(f.id);   // a notification link opens that request's details straight away
+    setQ(""); setErr(null); setOpenId(f.id);   // a notification link opens that request's details straight away
   }, [focus, r.data]);
 
   const ofKind = (r.data ?? []).filter((x) => !kind || x.entity === kind);
-  const list = ofKind.filter((x) => tab === "all" || x.status === tab);   // newest first (as the server sends them)
+  const list = ofKind.filter((x) => (tab === "all" || x.status === tab) && (!q.trim() || [x.req_no, x.target_label, x.maker_name, x.entity, x.action, ACTION[x.action], ENTITY[x.entity], x.entity === "refund" ? "payment payments" : "", x.status].join(" ").toLowerCase().includes(q.trim().toLowerCase())));   // newest first (as the server sends them)
   const count = (t: string) => ofKind.filter((x) => t === "all" || x.status === t).length;
   // brand & venue enquiries are not admin changes, but they wait for an answer too: they get their own tab here
   const leads = useRpc<Lead[]>("admin_partner_leads", undefined, kind === "brand");
   const kindCount = (k: string) => k === "brand" ? (leads.data ?? []).filter((x) => ["new", "talking"].includes(x.status)).length : (r.data ?? []).filter((x) => !k || x.entity === k).length;
-  const pg = usePaged(list, 5);
+  const pg = usePaged(list, 10);
+  const brandList = (leads.data ?? []).filter(x => !q.trim() || [x.name, x.company, x.kind, x.city_slug].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+  const brandPg = usePaged(brandList, 10);
+  useEffect(() => { pg.setPage(1); brandPg.setPage(1); }, [q, tab, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const openReq = (r.data ?? []).find((q) => q.id === openId);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
   const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
@@ -89,31 +93,33 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   }
 
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <p className="adm-note">Every admin change is listed here. Main admins don&apos;t need each other: a change is live as soon as one admin makes it, and the other admin gets an FYI. Old requests that still wait can be approved by either admin.</p>
-      <div className="adm-seg appr-kinds" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
-      <div className="adm-seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}
-        <button onClick={done} aria-label="Refresh">↻</button></div>
-      {kind === "brand" ? (leads.error ? <div role="alert">{leads.error} <button className="pill" onClick={leads.reload}>Retry</button></div> : !leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !leads.data.length ? <Empty>No brand or venue enquiries yet.</Empty> : (
-        <ul className="appr-list">{leads.data.slice(0, 20).map((x) => (
+    <motion.section className="ops-approvals" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <div className="ops-kpis approval-kpis">{([["pending", "Waiting", "Needs a decision"], ["approved", "Approved", "Already live"], ["rejected", "Rejected", "Needs attention"]] as const).map(([k,l,desc]) => <button key={k} type="button" className={"ops-kpi " + (k === "pending" ? "pending" : "")} aria-pressed={kind !== "brand" && tab === k} onClick={() => { if (kind === "brand") setKind(""); setTab(tab === k && kind !== "brand" ? "all" : k); }}><span>{l}</span><b>{r.data ? (kind === "brand" ? r.data.filter(x => x.status === k).length : count(k)) : "…"}</b><small>{desc}</small></button>)}</div>
+      <details className="ops-info"><summary>How approvals work</summary><p>Every admin change is listed here. Main admins don&apos;t need each other: changes are live as soon as one admin makes them, and the other gets an FYI. Old requests that still wait can be approved by either admin.</p></details>
+      <div className="ops-search"><input className="adm-search" aria-label="Search approvals" placeholder="Search approvals" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" onClick={() => { done(); if (kind === "brand") leads.reload(); }} aria-label="Refresh" disabled={kind === "brand" ? leads.loading : r.loading}>↻ Refresh</button></div>
+      <div className="ops-tabs" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
+      {kind !== "brand" && <div className="ops-tabs ops-status-tabs" role="tablist" aria-label="Approval status">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}</div>}
+      <div className="ops-listhead"><b>{kind === "brand" ? "Brand enquiries" : "Approval requests"}</b><small>{kind === "brand" ? brandList.length : list.length} matching results</small></div>
+      {kind === "brand" ? (leads.error ? <div role="alert">{leads.error} <button className="pill" onClick={leads.reload}>Retry</button></div> : !leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !brandList.length ? <Empty>No brand or venue enquiries match.</Empty> : (
+        <><ul className="appr-list">{brandPg.items.map((x) => (
           <li key={x.id}>
             <button type="button" className="appr-main" onClick={() => goBrands?.()}><b>{x.company || x.name}</b>
               <small>🤝 {x.kind} · {x.name}{x.city_slug ? ` · ${x.city_slug}` : ""} · {fmtDT(x.created_at)}</small></button>
             <span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{LEAD_ST[x.status] ?? x.status}</span>
             <button className="adm-cta" onClick={() => goBrands?.()}>Open →</button>
-          </li>))}</ul>)) : <>
+          </li>))}</ul><Pager pg={brandPg} /></>)) : <>
       {r.error && <div className="form-msg err" role="alert">{r.error} <button type="button" className="pill" onClick={r.reload}>Retry</button></div>}
       {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
         <ul className="appr-list">{pg.items.map((x) => (
           <li key={x.id} className={focus === x.req_no ? "focus" : ""}>
-            <button type="button" className="appr-main" onClick={() => setOpenId(x.id)}>
-              <b>{x.target_label}</b>
-              <small>{ENTITY[x.entity]} · {ACTION[x.action] ?? x.action} · by {x.mine ? "you" : x.maker_name ?? "admin"} · {fmtDT(x.created_at)}</small>
+            <button type="button" className="appr-main" onClick={() => { setErr(null); setOpenId(x.id); }}>
+              <span className="ops-request-id">{x.req_no} · {ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}</span><b>{x.target_label}</b>
+              <small>By {x.mine ? "you" : x.maker_name ?? "admin"} · {fmtDT(x.created_at)}</small>
             </button>
             <Chip s={x.status} />
-            {x.status === "pending" ? <button className="adm-cta" onClick={() => setOpenId(x.id)}>Review →</button>
+            {x.status === "pending" ? <button className="adm-cta" onClick={() => { setErr(null); setOpenId(x.id); }}>Review →</button>
               : x.status === "rejected" && x.mine && x.entity !== "refund" ? <button className="adm-cta" disabled={pending} onClick={() => openResubmit(x)}>Fix →</button>
-              : <button className="adm-link small" onClick={() => setOpenId(x.id)}>Details</button>}
+              : <button className="adm-link small" onClick={() => { setErr(null); setOpenId(x.id); }}>Details</button>}
           </li>
         ))}</ul>
       )}
@@ -121,12 +127,11 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       </>}
       {(() => { const x = (r.data ?? []).find((q) => q.id === openId); return (
         <Modal open={!!x} onClose={() => { if (!actionLock.current) setOpenId(null); }} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
-          {x && <div className="adm-card req" style={{ boxShadow: "none" }}>
-            <div className="adm-card-top"><span className="adm-reqno">{x.req_no}</span>
-              <div className="grow"><b>{ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}: {x.target_label}</b>
-                <small>By <b>{x.mine ? "you" : x.maker_name ?? "admin"}</b> · {fmtDT(x.created_at)}{x.resubmits ? ` · resubmitted ${x.resubmits}×` : ""}</small></div>
-              <Chip s={x.status} /></div>
-            {x.maker_note && <p className="adm-quote">“{x.maker_note}”</p>}
+          {x && <div className="ops-approval-detail">
+            <div className="ops-detail-head"><div><span className="ops-request-id">{x.req_no} · {ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}</span><h2>{x.target_label}</h2></div><Chip s={x.status} /></div>
+            <dl className="ops-detail-meta"><div><dt>Submitted by</dt><dd>{x.mine ? "You" : x.maker_name ?? "Admin"}</dd></div><div><dt>Submitted at</dt><dd>{fmtDT(x.created_at)}</dd></div>{x.resubmits > 0 && <div><dt>Resubmitted</dt><dd>{x.resubmits} times</dd></div>}</dl>
+            {x.maker_note && <section className="ops-detail-note"><h3>Admin remarks</h3><p>{x.maker_note}</p></section>}
+            <section className="ops-detail-changes"><h3>{x.entity === "refund" ? "Refund details" : "Requested changes"}</h3>
             {x.entity === "refund" ? (
               <div className="adm-diff"><table><tbody>
                 <tr><td>Paid</td><td className="new">{rs(Number(x.old_value?.paid ?? 0))}</td></tr>
@@ -137,6 +142,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
                 <tr><td>Reason</td><td className="new">{String(x.new_value.reason ?? "–")}</td></tr>
               </tbody></table></div>
             ) : <Diff oldV={x.old_value} newV={x.new_value} hostNames={hostNames} />}
+            </section>
             {x.entity === "event" && loc && (loc.maps_url || loc.address || loc.landmark || loc.meeting_point) && (
               <div className="adm-loc"><b>📍 Exact location</b>
                 {loc.maps_url && <a href={loc.maps_url} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>}
@@ -146,8 +152,8 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
               </div>)}
             {x.decided_at && <p className="adm-decided"><b>{x.status === "approved" ? "Approved" : x.status === "rejected" ? "Rejected" : "Closed"}</b>{x.checker_name ? ` by ${x.checker_name}` : ""} · {fmtDT(x.decided_at)}
               {x.checker_remark && <><br />Remark: “{x.checker_remark}”</>}</p>}
-            <div className="acts">
-              {pending && <p role="status">Processing request…</p>}
+            <div className="ops-detail-actions">
+              {pending && <p role="status">Processing request…</p>}{err && <p role="alert" className="form-msg err">{err}</p>}
               {x.status === "pending" && <><button className="ok" disabled={pending} onClick={() => decide(x, true)}>✓ Approve</button><button className="no" disabled={pending} onClick={() => decide(x, false)}>✕ Reject</button></>}
               {x.status === "pending" && x.mine && <><span className="muted" style={{ fontSize: 13 }}>Still waiting (old request)</span><button disabled={pending} onClick={() => withdraw(x)}>Withdraw</button></>}
               {x.status === "rejected" && x.mine && <>{x.entity !== "refund" && <button className="ok" disabled={pending} onClick={() => openResubmit(x)}>✎ Edit & resubmit</button>}<button disabled={pending} onClick={() => withdraw(x)}>Drop it</button></>}
