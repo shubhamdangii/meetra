@@ -59,6 +59,10 @@ function EventDetails() {
     const key = rawId.replace(/-\d{8}$/, "");
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
+  useEffect(() => {
+    if (!e || !customLoaded || window.location.hash !== "#more-dates-heading") return;
+    document.getElementById("more-dates-heading")?.scrollIntoView({ block: "start" });
+  }, [e, customLoaded]);
   // the next date of the same plan: same sample key, or same title in the same city for real events (each date is its own event: its own requests and statuses)
   const nextDate = useMemo(() => (e ? upcoming.filter((x) => x.city === e.city && x.id !== e.id && x.date > e.date && (x.key === e.key || (isReal(x) && isReal(e) && sameTitle(x.title, e.title))) && bookingState(x) === "open").sort((a, b) => a.date.getTime() - b.date.getTime())[0] : undefined), [e, upcoming]);
   // Tab title ("Introverts' Dinner · Jaipur · minglos"). Set after Next applies its own page title.
