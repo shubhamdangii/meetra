@@ -35,31 +35,41 @@
   .site-footer .foot-bottom{margin-top:14px}
 }
 
-/* The first text swap starts with the server-rendered heading. */
+/* Start the first flip on the server-rendered headline. */
+.swap-flip{perspective:900px}
+.swap-face{display:block;backface-visibility:hidden}
 .swap-intro{display:grid}
-.swap-intro>span{grid-area:1/1;animation-duration:inherit;animation-play-state:inherit;animation-timing-function:steps(1,end);animation-fill-mode:forwards}
-.swap-intro>span:first-child{animation-name:swap-intro-out}
-.swap-intro>span:last-child{visibility:hidden;animation-name:swap-intro-in}
-@keyframes swap-intro-out{to{visibility:hidden}}
-@keyframes swap-intro-in{to{visibility:visible}}
+.swap-intro>.swap-face{grid-area:1/1;animation-delay:inherit;animation-duration:inherit;animation-play-state:inherit;animation-timing-function:ease-in-out;animation-fill-mode:both}
+.swap-intro>.swap-face:first-child{animation-name:swap-intro-out}
+.swap-intro>.swap-face:last-child{visibility:hidden;animation-name:swap-intro-in}
+@keyframes swap-intro-out{
+  from{transform:rotateX(0);opacity:1}
+  49%{visibility:visible;transform:rotateX(-72deg);opacity:0}
+  50%,to{visibility:hidden;transform:rotateX(-75deg);opacity:0}
+}
+@keyframes swap-intro-in{
+  from,49%{visibility:hidden;transform:rotateX(75deg);opacity:0}
+  50%{visibility:visible;transform:rotateX(72deg);opacity:.2}
+  to{visibility:visible;transform:rotateX(0);opacity:1}
+}
 @media (prefers-reduced-motion:reduce){.swap-intro>span{animation:none!important}}
 
 /* Independent pendulum motions for the four hanging cards. */
 .swap-hero .swap-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:clamp(20px,4vw,58px)}
 .swap-motion-toggle{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:13px;min-height:40px;padding:0;cursor:pointer}
 .swap-hero .pol{transform-origin:50% 4%;rotate:var(--hang);animation:hero-hang var(--sway-time) ease-in-out var(--sway-delay) infinite;will-change:auto}
-.swap-hero .pol-0{--hang:5deg;--sway:8deg;--sway-time:4.5s;--sway-delay:-.3s}
-.swap-hero .pol-1{--hang:-8deg;--sway:-12deg;--sway-time:5.2s;--sway-delay:-1.3s}
-.swap-hero .pol-2{--hang:7deg;--sway:11deg;--sway-time:4.1s;--sway-delay:-2s}
-.swap-hero .pol-3{--hang:-3deg;--sway:-7deg;--sway-time:5.6s;--sway-delay:-2.4s}
+.swap-hero .pol-0{width:43%;--hang:5deg;--sway:8deg;--sway-time:4.5s;--sway-delay:-.3s}
+.swap-hero .pol-1{width:41%;--hang:-8deg;--sway:-12deg;--sway-time:5.2s;--sway-delay:-1.3s}
+.swap-hero .pol-2{width:45%;--hang:7deg;--sway:11deg;--sway-time:4.1s;--sway-delay:-2s}
+.swap-hero .pol-3{width:39%;--hang:-3deg;--sway:-7deg;--sway-time:5.6s;--sway-delay:-2.4s}
 @keyframes hero-hang{50%{rotate:var(--sway);translate:0 -3px}}
 @media (max-width:800px){
   section.swap-hero{padding-top:20px;padding-bottom:30px}
   .swap-hero .swap-this{margin-top:12px}
   .swap-hero .swap-text .hero-sub{margin:12px 0 16px}
   .swap-hero .swap-grid{grid-template-columns:minmax(0,1fr);gap:10px}
-  .swap-hero .swap-art{width:min(100%,350px);height:clamp(172px,48vw,188px);justify-self:center}
-  .swap-hero .pol{width:29%;padding:5px 5px 0}
+  .swap-hero .swap-art{width:min(100%,370px);height:clamp(180px,50vw,198px);justify-self:center}
+  .swap-hero .swap-art .pol{width:32%;padding:5px 5px 0}
   .swap-hero .pol figcaption{font-size:clamp(12px,4vw,17px);padding:4px 0 6px}
   .swap-hero .pol-0{left:34%;top:1%}
   .swap-hero .pol-1{left:3%;top:30%}

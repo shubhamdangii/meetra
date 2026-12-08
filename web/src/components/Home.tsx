@@ -424,7 +424,8 @@ const SWAP_INTRO = [
   { from: "netflix again", to: "a table of new friends", href: "/events/" },
   { from: "doomscrolling", to: "board games and chai", href: "/events/?cat=games" },
 ];
-const FIRST_SWAP_MS = 1200;
+const FIRST_SWAP_MS = 1000;
+const FLIP_DURATION_MS = 280;
 const SWAP_INTERVAL_MS = 3800;
 
 function HangingHeroCards() {
@@ -486,20 +487,25 @@ export function SwapHero() {
               <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{copy.from}</s></span>{" "}for{" "}<span className="swap-to"><span>{copy.to}.</span></span></p>
             ))}
             {event || step > 0 ? (
-              <h1 className="swap-h1">
-                swap{" "}
-                <span className="swap-from">
-                  <motion.s key={from} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{from}</motion.s>
-                </span>{" "}
-                for{" "}
-                <Link href={href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
-                  <motion.span key={to} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{to}.</motion.span>
-                </Link>
+              <h1 className="swap-h1 swap-flip">
+                <motion.span className="swap-face" key={href}
+                  initial={reduceMotion ? false : { rotateX: 75, opacity: 0 }}
+                  animate={{ rotateX: 0, opacity: 1 }}
+                  transition={{ duration: FLIP_DURATION_MS / 1000, ease }}>
+                  swap <span className="swap-from"><s>{from}</s></span> for{" "}
+                  <Link href={href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
+                    <span>{to}.</span>
+                  </Link>
+                </motion.span>
               </h1>
             ) : (
-              <h1 className="swap-h1 swap-intro" style={{ animationDuration: `${FIRST_SWAP_MS}ms`, animationPlayState: paused || linkFocused ? "paused" : "running" }}>
+              <h1 className="swap-h1 swap-flip swap-intro" style={{
+                animationDelay: `${FIRST_SWAP_MS - FLIP_DURATION_MS / 2}ms`,
+                animationDuration: `${FLIP_DURATION_MS}ms`,
+                animationPlayState: paused || linkFocused ? "paused" : "running",
+              }}>
                 {SWAP_INTRO.map(copy => (
-                  <span key={copy.from}>
+                  <span className="swap-face" key={copy.from}>
                     swap <span className="swap-from"><s>{copy.from}</s></span> for{" "}
                     <Link href={copy.href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}><span>{copy.to}.</span></Link>
                   </span>

@@ -53,6 +53,8 @@ async function main() {
           if (links.some(link => link.textContent.includes('a table of new friends') && visible(link))) {
             window.firstHeadlineTime ??= timestamp;
           }
+          const face = document.querySelector('.swap-intro .swap-face');
+          if (face && getComputedStyle(face).transform.startsWith('matrix3d')) window.sawHeadlineFlip = true;
           const target = links.find(link => link.textContent.includes('board games and chai') && visible(link));
           if (target) window.firstSwapTime = timestamp;
           else requestAnimationFrame(note);
@@ -64,14 +66,19 @@ async function main() {
       const headline = hero.getByRole('heading', {level:1});
       await expect(hero.getByRole('link',{name:'board games and chai.',exact:true})).toBeVisible({timeout:2500});
       await expect.poll(()=>page.evaluate(()=>window.firstSwapTime || 0)).toBeGreaterThan(0);
-      const timing = await page.evaluate(()=>({headline:window.firstHeadlineTime, swap:window.firstSwapTime}));
+      const timing = await page.evaluate(()=>({headline:window.firstHeadlineTime, swap:window.firstSwapTime, flipped:window.sawHeadlineFlip}));
       expect(timing.headline).toBeGreaterThan(0);
-      expect(timing.swap-timing.headline).toBeLessThan(2000);
-      console.log('PASS', width, 'first headline swap', Math.round(timing.swap-timing.headline),
+      expect(timing.flipped).toBe(true);
+      expect(timing.swap-timing.headline).toBeLessThan(1250);
+      console.log('PASS', width, 'first headline flip', Math.round(timing.swap-timing.headline),
         'ms after the first headline,', Math.round(timing.swap), 'ms after navigation with delayed scripts and catalogue');
       const art = hero.locator('.swap-art');
       await expect(art.locator('.pol')).toHaveCount(4);
       await expect(art.locator('img')).toHaveCount(4);
+      const cardWidths = await art.locator('.pol').evaluateAll(cards => cards.map(card =>
+        parseFloat(getComputedStyle(card).width) / card.parentElement.clientWidth
+      ));
+      expect(Math.min(...cardWidths)).toBeGreaterThan(width<800 ? 0.31 : 0.38);
       for(const photo of await art.locator('img').all()) {
         await expect(photo).toBeVisible();
         await expect.poll(()=>photo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
@@ -89,6 +96,7 @@ async function main() {
       await page.reload({waitUntil:'domcontentloaded'});
       await expect(hero.getByRole('button',{name:/headline animation/})).toBeHidden();
       expect(await art.locator('.pol').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+      expect(await headline.locator('.swap-face').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
       await context.close();
     }
     const noScripts = await browser.newContext({
