@@ -432,21 +432,14 @@ function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; a
 
 /* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
 const POL_ROT = [5, -8, 7, -3];
-export function MobileHomeHero() {
-  return <section className="mobile-home-hero wrap">
-    <div>
-      <h1>Meet new people <span className="serif">in your city.</span></h1>
-      <Link className="btn btn-sun" href="/events/">Explore meetups</Link>
-    </div>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/recaps/gouransh-live-bhilwara/1.webp`} alt="Guests at the Gouransh Live meetup in Bhilwara" width={150} height={160} />
-  </section>;
-}
-
 export function SwapHero() {
   const { list } = useCityPlans();
   const reduceMotion = useReducedMotion();
-  const picks = useMemo(() => onePerKind(list, 5), [list]);
+  const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
+  const now = useEventPhaseClock(candidates);
+  const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
+  const counts = usePlanCounts(refs);
+  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
   const [i, setI] = useState(0);
   const [seed, setSeed] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -467,7 +460,7 @@ export function SwapHero() {
   // Admin-managed event covers keep the landing art tied to the live event catalogue.
   const photos = useMemo(() => {
     const withImage = list.filter((e) => !!(runningCover(e) || e.image));
-    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ src: runningCover(e) || e.image!, caption: short(e.title) }));
+    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ id: e.id, src: runningCover(e) || e.image!, caption: short(e.title) }));
   }, [list, seed]);
   return (
     <section className="swap-hero" onMouseEnter={hold} onMouseLeave={() => setPaused(false)} onTouchStart={hold} onTouchEnd={resumeAfterTouch} onFocusCapture={hold} onBlurCapture={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setPaused(false); }}>
@@ -528,7 +521,7 @@ export function SwapHero() {
             <path d="M32 2 38 25 62 32 38 39 32 62 26 39 2 32 26 25Z" fill="var(--hot)" />
           </motion.svg>
           {photos.map((p, k) => (
-            <motion.figure key={p.src} className={`pol pol-${k}`}
+            <motion.figure key={p.id} className={`pol pol-${k}`}
               initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
               animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: 0, rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
               transition={reduceMotion ? { duration: 0 } : {
