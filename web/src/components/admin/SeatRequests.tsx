@@ -110,11 +110,26 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
     if (actionLock.current || !auth.client) return;
     actionLock.current = true; setUpdating(true);
     try {
-    if (s === "declined" && !(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
-    const { data, error } = await auth.client!.from("plan_requests").update({ status: s }).eq("id", r.request_id).eq("status", r.status).eq("party_size", r.party_size).select("id");
-    if (error) return toast("Couldn't update: " + error.message);
-    if (!data?.length) { load(); return toast("Request status, party size or access changed. Review the refreshed list before trying again."); }
-    toast(s === "approved" ? "Approved ✓" : "Declined ✓"); load();
+      const client = auth.client;
+      const stale = "Request status, party size or access changed. Review the refreshed list before trying again.";
+      if (s === "approved") {
+        const { data, error } = await client.rpc("admin_approve_seat_request", {
+          p_id: r.request_id, p_ref: r.plan_ref, p_expected_status: r.status, p_party_size: r.party_size,
+        }).single<{ outcome: string; available_seats: number | null }>();
+        load();
+        if (error) return toast("Couldn't update: " + error.message);
+        if (data?.outcome === "waitlisted") {
+          const seats = data.available_seats;
+          return toast(`${seats} seat${seats === 1 ? "" : "s"} available · ${r.party_size} requested. On the waiting list.`);
+        }
+        return toast(data?.outcome === "approved" ? "Approved ✓" : stale);
+      }
+      if (!(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
+      const { data, error } = await client.from("plan_requests").update({ status: s }).eq("id", r.request_id)
+        .eq("status", r.status).eq("party_size", r.party_size).select("id");
+      if (error) return toast("Couldn't update: " + error.message);
+      load();
+      toast(data?.length ? "Declined ✓" : stale);
     } catch { toast("Couldn’t confirm the change. Refresh the request status before retrying."); }
     finally { actionLock.current = false; setUpdating(false); }
 
