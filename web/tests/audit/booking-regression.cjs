@@ -113,7 +113,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.locator('.swap-stack')).not.toContainText('Closed tonight');
      await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
      for (const photo of await hero.locator('.swap-art figure img').all()) {
-       await photo.scrollIntoViewIfNeeded();
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
      }
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
