@@ -10,11 +10,12 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, eventSeriesKey, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
+import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
@@ -388,6 +389,24 @@ function useCityPlans() {
   return { ready, list, today };
 }
 
+function nextBookableDates(events: MeetEvent[], counts: ReadonlyMap<string, PlanCount>, now: number) {
+  const soon = events.filter((event) => bookingState(event, now) === "open")
+    .sort((a, b) => startsAt(a).getTime() - startsAt(b).getTime());
+  const hasRoom = (event: MeetEvent) => !isSoldOut(event, counts);
+  const seen = new Set<string>();
+  return [...soon.filter(hasRoom), ...soon.filter((event) => !hasRoom(event))].filter((event) => {
+    const key = eventSeriesKey(event);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function isSoldOut(event: MeetEvent, counts: ReadonlyMap<string, PlanCount>) {
+  const count = counts.get(event.id);
+  return count ? count.approved_seats >= event.seats : event.left === 0;
+}
+
 /** One plan per kind, soonest first. */
 function onePerKind(list: MeetEvent[], max: number) {
   const seen = new Set<string>(); const out: MeetEvent[] = [];
@@ -413,6 +432,17 @@ function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; a
 
 /* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
 const POL_ROT = [5, -8, 7, -3];
+export function MobileHomeHero() {
+  return <section className="mobile-home-hero wrap">
+    <div>
+      <h1>Meet new people <span className="serif">in your city.</span></h1>
+      <Link className="btn btn-sun" href="/events/">Explore meetups</Link>
+    </div>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/recaps/gouransh-live-bhilwara/1.webp`} alt="Guests at the Gouransh Live meetup in Bhilwara" width={150} height={160} />
+  </section>;
+}
+
 export function SwapHero() {
   const { list } = useCityPlans();
   const reduceMotion = useReducedMotion();
@@ -548,6 +578,7 @@ function useEventPhaseClock(events: MeetEvent[]) {
   useEffect(() => {
     let timer: number | undefined;
     const schedule = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
       const current = Date.now();
       setNow(current);
       const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime(), bookingClosesAt(event).getTime()])
@@ -585,10 +616,20 @@ export function Deck() {
   useEffect(() => () => settling.current?.stop(), []);
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
-  const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
-  const phaseNow = useEventPhaseClock(hand);
-  const total = list.filter((e) => isReal(e) && e.day < 30).length;
-  useEffect(() => { setFront(0); }, [when]);
+  const candidates = useMemo(() => list.filter((e) => e.day < 30), [list]);
+  const phaseNow = useEventPhaseClock(candidates);
+  const refs = useMemo(() => candidates.filter((e) => bookingState(e, phaseNow) === "open").map((e) => e.id), [candidates, phaseNow]);
+  const counts = usePlanCounts(refs);
+  const eligible = candidates.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6));
+  const dates = nextBookableDates(eligible, counts, phaseNow);
+  const diverse = (items: MeetEvent[]) => {
+    const first = onePerKind(items, 7);
+    return [...first, ...items.filter((e) => !first.includes(e))];
+  };
+  const hand = [...diverse(dates.filter((e) => !isSoldOut(e, counts))), ...diverse(dates.filter((e) => isSoldOut(e, counts)))].slice(0, 7);
+  const total = candidates.filter(isReal).length;
+  const handKey = hand.map((e) => e.id).join("|");
+  useEffect(() => { setFront(0); }, [when, handKey]);
   const n = hand.length;
   useEffect(() => {
     const fan = fanRef.current;
@@ -681,7 +722,7 @@ export function Deck() {
       <div className="wrap">
         <div className="deck-head">
           <span className="eyebrow">This week&apos;s hand</span>
-          <h2 className="h2">Deal me <span className="serif">in.</span></h2>
+          <h2 className="h2">Upcoming <span className="serif">plans</span></h2>
         </div>
         <div className="deck-tabs" role="tablist" aria-label="When">
           {WHENS.map(([v, l]) => (
@@ -788,11 +829,13 @@ export function Deck() {
             <div className="deck-position" aria-live="polite" aria-atomic="true"><span className="sr">{cur?.title} </span>{front % n + 1} / {n}</div>
             <div className="deck-nav">
               <button type="button" className="deck-arrow" aria-label="Previous plan" disabled={n < 2} onClick={() => go(-1)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg></button>
-              {cur && <Link className={`btn ${bookingState(cur, phaseNow) === "open" ? "btn-pink" : "btn-white"}`} href={eventUrl(cur)}>
-                {bookingState(cur, phaseNow) === "open" ? "Request a seat" : eventPhase(cur, phaseNow) === "live" ? "Live · booking closed" : eventPhase(cur, phaseNow) === "ended" ? "Ended · view details" : "Booking closed"}
+              {cur && <Link className={`btn ${isSoldOut(cur, counts) ? "btn-white" : "btn-pink"}`} href={eventUrl(cur)}>
+                {isSoldOut(cur, counts) ? "Join the waitlist" : "Request a seat"}
               </Link>}
               <button type="button" className="deck-arrow" aria-label="Next plan" disabled={n < 2} onClick={() => go(1)}><Arrow /></button>
             </div>
+            {cur && candidates.some((e) => e.id !== cur.id && eventSeriesKey(e) === eventSeriesKey(cur) && bookingState(e, phaseNow) === "open") &&
+              <Link className="deck-more-dates" href={eventUrl(cur) + "#more-dates-heading"}>More dates for {short(cur.title)}</Link>}
             <div className="more-row"><Link className="btn btn-white" href="/events/">See all {atLeast(total, 30)} plans this month</Link></div>
           </>
         )}
@@ -945,14 +988,11 @@ const CAT_LABEL: Record<string, string> = { food: "Food & cafés", games: "Games
 export function Overheard() {
   const { city, byId } = useApp();
   const { data: reviews, loaded } = useFeaturedReviews(city);
-  if (!loaded) return <section className="wrap sec"><div className="skeleton" style={{ minHeight: 220, opacity: 0.4 }} /></section>;
+  if (!loaded || !reviews.length) return null;
   return (
     <section className="wrap sec overheard">
       <div className="sec-head"><div><span className="eyebrow">Overheard at the table</span><h2 className="h2">Come alone. <span className="serif">Leave with a group chat.</span></h2></div></div>
-      {!reviews.length ? (
-        <div className="oh-empty"><b>Real reviews land here every week.</b><p>Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</p></div>
-      ) : (
-        <Gallery label="Reviews" auto={7200}>
+      <Gallery label="Reviews" auto={7200}>
           {reviews.map((r, k) => {
             const e = byId(r.plan_ref);
             const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
@@ -968,14 +1008,13 @@ export function Overheard() {
               </motion.figure>
             );
           })}
-        </Gallery>
-      )}
+      </Gallery>
     </section>
   );
 }
 
 /* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
-function PlanRow({ e, now }: { e: MeetEvent; now: number }) {
+function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: boolean }) {
   const { today } = useApp();
   const img = coverOf(e);
   const phase = eventPhase(e, now);
@@ -984,31 +1023,30 @@ function PlanRow({ e, now }: { e: MeetEvent; now: number }) {
     <Link href={eventUrl(e)} className="pr-row">
       <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
-      <span className="pr-price">{priceShort(e)}</span>
+      <span className="pr-price">{soldOut ? "Waitlist" : priceShort(e)}</span>
     </Link>
   );
 }
 export function PriceRows() {
-  const { ready, all, inCity, today } = useApp();
-  const now = useEventPhaseClock(all);
+  const { ready, list, today } = useCityPlans();
+  const now = useEventPhaseClock(list);
+  const refs = useMemo(() => list.filter((e) => e.day < 7 && bookingState(e, now) === "open").map((e) => e.id), [list, now]);
+  const counts = usePlanCounts(refs);
   if (!ready) return null;
-  const weekStart = new Date(today); weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
-  const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 7);
-  const list = all.filter((e) => inCity(e) && e.date >= weekStart && e.date < weekEnd);
-  // one row per plan name (a weekly plan shows once, at its next date)
-  const once = (xs: MeetEvent[]) => xs.filter((e, k) => xs.findIndex((x) => short(x.title) === short(e.title)) === k).slice(0, 4);
-  const free = once(list.filter((e) => priceOk(e, "free")));
-  const cheap = once(list.filter((e) => priceOk(e, "99")));
+  const daysLeft = 7 - ((today.getDay() + 6) % 7);
+  const dates = nextBookableDates(list.filter((e) => e.day < daysLeft), counts, now);
+  const free = dates.filter((e) => priceOk(e, "free")).slice(0, 4);
+  const cheap = dates.filter((e) => priceOk(e, "99")).slice(0, 4);
   if (!free.length && !cheap.length) return null;
   const col = (t: string, sub: string, items: MeetEvent[], href: string) => !items.length ? null : (
     <Reveal className="pr-col">
       <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link href={href}>See all</Link></div>
-      {items.map((e) => <PlanRow key={e.id} e={e} now={now} />)}
+      {items.map((e) => <PlanRow key={e.id} e={e} now={now} soldOut={isSoldOut(e, counts)} />)}
     </Reveal>
   );
   return (
     <section className="wrap sec price-rows">
-      {col("Free this week", "Just turn up.", free, "/events/?price=free")}
+      {col("Free this week", "Free to book.", free, "/events/?price=free")}
       {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99")}
     </section>
   );
@@ -1073,7 +1111,7 @@ export function TrendingSanta() {
         </span>
         <div className="trend-txt">
           <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <h2 id="trend-h">Secret Santa is <span className="serif">Trending</span> 🎅</h2>
+          <h2 id="trend-h">Secret Santa 🎅</h2>
           <p>Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends.</p>
           <div className="trend-ctas">
             <Link className="btn btn-sun btn-arrow" href="/game/?id=secret-santa">Play Now <span className="btn-ic"><Arrow /></span></Link>

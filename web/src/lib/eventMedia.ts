@@ -127,6 +127,11 @@ function flushCounts() {
   const force = countForce; countForce = false;
   const refs = [...countWant].filter((r) => (force || !countCache.has(r)) && !countFetching.has(r)); countWant.clear();
   const sb = getSupabase(); if (!sb || !refs.length) return;
+  for (let offset = 0; offset < refs.length; offset += 300) fetchCounts(refs.slice(offset, offset + 300));
+}
+function fetchCounts(refs: string[]) {
+  const sb = getSupabase();
+  if (!sb) return;
   refs.forEach((r) => countFetching.add(r));
   Promise.resolve(sb.rpc("plan_counts", { p_refs: refs })).then(({ data, error }) => {
     if (error) return;
@@ -161,6 +166,26 @@ export function usePlanCount(ref: string, enabled: boolean, refreshMs = 0): Plan
     return () => { countSubs.delete(fn); };
   }, [ref, enabled, refreshMs]);
   return enabled ? countCache.get(ref) ?? null : null;
+}
+export function usePlanCounts(refs: readonly string[], refreshMs = 60_000) {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!refs.length) return;
+    const changed = () => bump((n) => n + 1);
+    const refresh = () => {
+      if (!document.hidden) refs.forEach((ref) => queueCounts(ref, true));
+    };
+    countSubs.add(changed);
+    refresh();
+    const interval = setInterval(refresh, refreshMs);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      countSubs.delete(changed);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refs, refreshMs]);
+  return countCache as ReadonlyMap<string, PlanCount>;
 }
 export function useAttendees(planRef: string | null) {
   const [a, setA] = useState<Attendees | null>(null);

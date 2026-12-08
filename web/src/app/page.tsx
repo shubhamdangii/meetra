@@ -1,6 +1,6 @@
 import Link from "next/link";
 import PastExperiences from "@/components/PastExperiences";
-import { Deck, HostBandPhoto, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
+import { Deck, Hosts, HowItWorks, MobileHomeHero, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -19,10 +19,11 @@ const STEPS = [
 export default function HomePage() {
   return (
     <>
+      <MobileHomeHero />
       <SwapHero />
       <PlanSearch />
-      <TrendingSanta />
       <Deck />
+      <TrendingSanta />
       <PriceRows />
       <TripBanner />
       <Overheard />
@@ -52,18 +53,6 @@ export default function HomePage() {
           <div>{FAQ.map(([q, a], i) => <details key={q} className="acc" open={i === 0}><summary>{q}</summary><div className="acc-body">{a}</div></details>)}</div>
         </div>
       </section>
-
-      <NotHost><section className="wrap sec home-host-section" style={{ paddingTop: 0 }}>
-        <Reveal className="host-band">
-          <div className="host-band-text">
-            <span className="eyebrow">Host with minglos</span>
-            <h2 className="h2">Got a table <span className="serif">in you?</span></h2>
-            <p>Run a book club, a trek, a board-game night or anything you&apos;re great at. We bring the people, you bring the vibe.</p>
-            <Link className="btn btn-ink" href="/host/">Join the host waiting list</Link>
-          </div>
-          <div className="host-band-pic"><HostBandPhoto /></div>
-        </Reveal>
-      </section></NotHost>
 
       <PastExperiences />
     </>

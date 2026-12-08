@@ -1,0 +1,40 @@
+.mobile-home-hero,.foot-mobile,.city-btn .city-label-compact{display:none}
+.deck-more-dates{display:block;width:fit-content;margin:12px auto 0;text-decoration:underline;text-underline-offset:3px}
+#more-dates-heading{scroll-margin-top:90px}
+@media (max-width: 600px){
+  .mobile-home-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,31%);align-items:center;gap:12px;padding-block:22px}
+  .mobile-home-hero h1{font-size:clamp(30px,8vw,44px);line-height:1.04;letter-spacing:-.04em;margin:0 0 16px}
+  .mobile-home-hero h1 span{color:var(--olive)}
+  .mobile-home-hero .btn{min-height:44px;padding:8px 14px;font-size:14px}
+  .mobile-home-hero img{width:100%;height:155px;object-fit:cover;border-radius:17px}
+  .swap-hero,.sheet-top,.ps-cats-wrap{display:none}
+  .plan-search{position:relative;top:auto;padding:2px 0 6px;z-index:2}
+  .deck-sec{padding:16px 0 24px}
+  .deck-head .eyebrow{display:none}
+  .deck-head .h2{font-size:30px;margin-top:0}
+  .deck-tabs{margin:12px 0 5px}
+  .site-header .city-btn .city-label-full{display:none}
+  .site-header .city-btn .city-label-compact{display:inline;max-width:none;white-space:nowrap;font-size:clamp(10px,3.1vw,13px)}
+  .site-header .city-btn{gap:3px;padding-inline:6px}
+  .site-header .city-btn svg{width:13px}
+  .trend-sec{padding-block:8px 20px;margin-block:0}
+  .trend-sec .trend{display:block;min-height:0;padding:14px 16px}
+  .trend-sec .trend-txt{padding:0}
+  .trend-sec .trend h2{font-size:23px;margin:0 0 7px}
+  .trend-sec .trend-tag,.trend-sec .trend-art,.trend-sec .trend-snow,.trend-sec .trend p,.trend-sec .trend-ctas .btn{display:none}
+  .trend-sec .trend-ctas{margin:0}
+  .trend-sec .trend-link{display:inline-flex;align-items:center;min-height:44px}
+  .site-footer{padding-top:24px}
+  .site-footer .foot-grid,.site-footer .foot-wave,.site-footer .wordmark{display:none}
+  .foot-mobile{display:block}
+  .foot-essential{display:flex;flex-wrap:wrap;column-gap:16px;margin:9px 0 6px}
+  .foot-essential a,.foot-mobile summary{display:flex;align-items:center;min-height:44px;font-weight:700;font-size:14px}
+  .foot-mobile details{border-top:1px solid rgba(255,255,255,.26)}
+  .foot-mobile summary{justify-content:space-between;cursor:pointer;list-style:none}
+  .foot-mobile summary::-webkit-details-marker{display:none}
+  .foot-mobile summary::after{content:"+";font-size:18px}
+  .foot-mobile details[open] summary::after{content:"−"}
+  .foot-mobile details div{display:grid;padding:0 0 8px}
+  .foot-mobile details a,.foot-mobile .foot-soon{padding:8px 0}
+  .site-footer .foot-bottom{margin-top:14px}
+}
