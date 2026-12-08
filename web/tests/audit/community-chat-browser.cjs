@@ -34,12 +34,44 @@ const a=await fixture(0,{width:1366,height:900}),b=await fixture(1,{width:393,he
 await a.page.goto(base+'/meetra/chat/');await check('inbox shows active/read-only and unread',async()=>{await expect(a.page.getByText('Fixture Meetup')).toBeVisible();await expect(a.page.getByText('2 unread')).toBeVisible();await expect(a.page.getByText('Read-only',{exact:true})).toBeVisible();});
 await a.page.getByText('Fixture Meetup').click();await b.page.goto(base+'/meetra/chat/?id='+ref);
 await check('desktop and mobile see same group',async()=>{for(const p of[a.page,b.page])await expect(p.getByRole('heading',{name:'Fixture Meetup'})).toBeVisible();});
+await check('mobile composer fits on a single row and is touch accessible',async()=>{
+  const input=b.page.getByRole('textbox',{name:'Message'}),send=b.page.getByRole('button',{name:'Send',exact:true});
+  const a=await input.boundingBox(),c=await send.boundingBox();
+  if(!a||!c||c.x<a.x+a.width-1||c.y>=a.y+a.height||c.height<44)throw Error('Composer and Send are not aligned in a usable mobile row');
+  const nav=await b.page.getByRole("navigation",{name:"Main (mobile)"}).boundingBox();
+  if(nav && c.y+c.height>nav.y)throw Error("Send overlaps mobile navigation");
+  await input.focus();await expect(input).toBeInViewport();
+  await input.blur();
+});
 await check('full history pagination',async()=>{await a.page.getByRole('button',{name:'Load earlier messages'}).click();await expect(a.page.getByText('History 1',{exact:true})).toBeVisible();});
 await check('member list',async()=>{await a.page.getByText('2 members').click();await expect(a.page.getByText('Bilal',{exact:true})).toBeVisible();});
 await check('send and receive across sessions',async()=>{const start=Date.now();await a.page.getByRole('textbox',{name:'Message'}).fill('Hello from desktop 👋');await a.page.getByRole('button',{name:'Send',exact:true}).click();await expect(a.page.getByText('Hello from desktop 👋')).toBeVisible();await expect(b.page.getByText('Hello from desktop 👋')).toBeVisible({timeout:5000});if(Date.now()-start>=5000)throw Error('Realtime delivery exceeded 5s');if(writes!==1)throw Error('Duplicate write');});
+if(process.env.CHAT_SCREENSHOTS){
+  fs.mkdirSync(process.env.CHAT_SCREENSHOTS,{recursive:true});
+  await a.page.screenshot({path:path.join(process.env.CHAT_SCREENSHOTS,'chat-desktop.png')});
+  await b.page.screenshot({path:path.join(process.env.CHAT_SCREENSHOTS,'chat-mobile.png')});
+}
+await check('long message stays inside chat and does not widen site',async()=>{
+  const text='x'.repeat(700);
+  await a.page.getByRole('textbox',{name:'Message'}).fill(text);
+  await a.page.getByRole('button',{name:'Send',exact:true}).click();
+  await expect(b.page.getByText(text,{exact:true})).toBeVisible({timeout:5000});
+  const overflow=await b.page.getByRole('log').evaluate(el=>el.scrollWidth>el.clientWidth+1);
+  if(overflow || await b.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Long message widened chat');
+});
 await check('report message',async()=>{await b.page.getByRole('article').filter({hasText:'Hello from desktop'}).getByRole('button',{name:'Report'}).click();await b.page.getByLabel('Why are you reporting this message?').fill('Fixture reason');await b.page.getByRole('button',{name:'Submit report'}).click();await expect(b.page.getByText('Report sent to the moderation team.')).toBeVisible();if(reports!==1)throw Error('Report not submitted');});
 await check('read-only chat and history',async()=>{await b.page.goto(base+'/meetra/chat/?id='+old);await expect(b.page.getByText('Old event history')).toBeVisible();await expect(b.page.getByRole('textbox',{name:'Message'})).toHaveCount(0);});
 await check('direct link to inaccessible group denied',async()=>{await b.page.goto(base+'/meetra/chat/?id=private-other');await expect(b.page.getByText('This group is only available',{exact:false})).toBeVisible();});
+await check('My plans and chat navigation remain usable',async()=>{
+  await b.page.goto(base+'/meetra/saved/');
+  await expect(b.page.getByRole('heading',{name:'Your little calendar.'})).toBeVisible();
+  const link=b.page.getByRole('link',{name:'All community chats'});
+  await expect(link).toBeVisible();
+  if(await b.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('My plans horizontal overflow');
+  await link.click();await expect(b.page.getByRole('heading',{name:'Community chats'})).toBeVisible();
+  await b.page.getByRole('link',{name:'Your plans'}).first().click();
+  await expect(b.page.getByRole('heading',{name:'Your little calendar.'})).toBeVisible();
+});
 const anon=await fixture(null,{width:320,height:740});await check('logged out access blocked',async()=>{await anon.page.goto(base+'/meetra/chat/?id='+ref);await expect(anon.page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();});
 await check('mobile no horizontal overflow',async()=>{await b.page.goto(base+'/meetra/chat/?id='+ref);await expect(b.page.getByRole('heading',{name:'Fixture Meetup'})).toBeVisible();if(await b.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Horizontal overflow');});
 await check('no page errors',async()=>{if(errors.length)throw Error(errors.join('\n'));});
