@@ -90,6 +90,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
+ await check('open door list drops a cancelled guest and shows the newly approved guest on focus',async()=>{
+   const f=await fixture(),p=f.page;
+   const now=new Date();Object.assign(f.state.plans[3],{starts_at:now.toISOString(),starts_on:now.toISOString().slice(0,10),ends_at:new Date(+now+3600000).toISOString()});
+   let guest='Guest A';
+   await p.route('**/rpc/admin_plan_queue',route=>route.fulfill({json:[{request_id:91,display_name:guest,status:'approved',party_size:1}]}));
+   await p.goto(base+'/admin/?tab=door');
+   await expect(p.locator('.ci-row')).toContainText('Guest A');
+   guest='Guest B';
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await expect(p.locator('.ci-row')).toContainText('Guest B');
+   await expect(p.getByText('Guest A',{exact:true})).toHaveCount(0);
+   await close(f);
+ });
  await check('host tracker shows Applied, Call and Approved for current and legacy applications', async () => {
    const f = await fixture({role:'member'}), p = f.page;
    let status = 'applied';

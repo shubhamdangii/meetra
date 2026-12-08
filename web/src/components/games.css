@@ -10,3 +10,15 @@
 .gm-card-in textarea{min-height:100px}
 @media(max-width:380px){.gm-card{padding:8px}.gm-card-in{padding:14px}.spin-name{max-width:76px;padding:4px 7px}.gm-mini-head{flex-wrap:wrap}.gm-row>.btn{min-width:110px}}
 @media(prefers-reduced-motion:reduce){.gm-card,.gm-ring circle{transition:none!important}.gm-ring.hurry b{animation:none}}
+
+.og-wrap { max-width: 880px; padding-block: 24px 64px; }
+.og-wrap h1 { margin: 24px 0 16px; }
+.og-columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,265px),1fr)); gap: 14px; }
+.og-panel { display: grid; align-content: start; gap: 14px; margin-block: 12px; padding: clamp(16px,3vw,30px); min-width: 0; overflow-wrap: anywhere; }
+.og-panel form,.og-panel label { display: grid; gap: 8px; }
+.og-panel input,.og-panel select { width: 100%; min-width: 0; padding: 12px; border: 1px solid currentColor; border-radius: 12px; background: white; color: inherit; font: inherit; }
+.og-row,.og-roster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.og-roster { list-style: none; padding: 0; }
+.og-roster li { background: var(--cream,#f4f5e9); padding: 5px 10px; border-radius: 12px; }
+.og-lines { max-height: 13rem; overflow-y: auto; padding-inline-start: 20px; }
+.og-result { white-space: pre-line; }

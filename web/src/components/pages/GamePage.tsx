@@ -53,12 +53,10 @@ export default function GamePage() {
   return (
     <div className="wrap game-wrap" onClickCapture={noDoubleTap}>
       <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
-      {id === "secret-santa" && (
-        <Link className="ss-online" href="/santa/">
+      <Link className="ss-online" href={id === "secret-santa" ? "/santa/" : `/play/?game=${id}`}>
           <b>Play online with friends</b>
-          <span>Everyone on their own phone, a reveal countdown, gift-opening photos and votes.</span>
-        </Link>
-      )}
+          <span>Share a room code. Each friend plays from their own phone.</span>
+      </Link>
       <GameSession key={id} id={id}>{deck ? <DeckGame key={id} d={deck} /> : <PartyGame key={id} p={party!} />}</GameSession>
     </div>
   );
