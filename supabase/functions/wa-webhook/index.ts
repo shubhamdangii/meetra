@@ -6,12 +6,14 @@
 // verified with the sender's WhatsApp number.
 import { admin, safeEqual } from "../_shared/common.ts";
 import { intentFor, renderReply } from "../_shared/wa-assistant-core.mjs";
+import { parseAction, actionReply } from "../_shared/wa-actions.mjs";
 
 const VERIFY_TOKEN = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
 const APP_SECRET = Deno.env.get("WA_APP_SECRET") ?? "";
 const ACCESS_TOKEN = Deno.env.get("WA_ACCESS_TOKEN") ?? "";      // optional: only for the "You're logged in" reply
 const PHONE_NUMBER_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
 // Disabled by default; explicit test-number allowlist prevents unexpected traffic/spend.
+const ACTIONS_ENABLED = Deno.env.get("WA_ASSISTANT_ACTIONS_PILOT") === "true";
 const ASSISTANT_ENABLED = Deno.env.get("WA_ASSISTANT_PILOT") === "true";
 const PILOT_NUMBERS = new Set((Deno.env.get("WA_ASSISTANT_TEST_NUMBERS") ?? "").split(",").map(s => s.trim()).filter(s => /^[1-9][0-9]{7,14}$/.test(s)));
 
@@ -60,7 +62,8 @@ Deno.serve(async (req) => {
         const text = String(msg?.text?.body ?? msg?.button?.text ?? "");
         const code = text.match(/\b(\d{6})\b/)?.[1];
         if (!from) continue;
-        if (!code) {
+        const action = ACTIONS_ENABLED && ASSISTANT_ENABLED && PILOT_NUMBERS.has(from) ? parseAction(text) : null;
+        if (!code || action) {
           if (ASSISTANT_ENABLED && ACCESS_TOKEN && PHONE_NUMBER_ID && PILOT_NUMBERS.has(from)
               && String(change?.value?.metadata?.phone_number_id ?? "") === PHONE_NUMBER_ID) {
             try {
@@ -68,13 +71,25 @@ Deno.serve(async (req) => {
               const id = String(msg?.id ?? "");
               const timestamp = Number(msg?.timestamp);
               // Do not reply to old/replayed deliveries or unsupported commands.
-              if (!intent || !id || id.length > 256 || !Number.isFinite(timestamp)
+              if ((!intent && !action) || !id || id.length > 256 || !Number.isFinite(timestamp)
                   || Math.abs(Date.now() / 1000 - timestamp) > 300) continue;
               const { error: claimError } = await admin.from("wa_assistant_inbound").insert({ message_id: id });
               if (claimError) { if (claimError.code !== "23505") console.error("Assistant claim failed"); continue; }
+              if (action) {
+                const { data, error } = await admin.rpc("wa_assistant_action", { p_phone: from, p_command: action });
+                if (error) { console.error("Assistant action failed"); await reply(from, "Could not complete the action. Reply BOOKINGS or PROFILE to verify its status."); continue; }
+                await reply(from, actionReply(data));
+                continue;
+              }
               const snapshot = intent === "help" ? {} : await admin.rpc("wa_assistant_snapshot", { p_phone: from, p_intent: intent });
               if ("error" in snapshot && snapshot.error) { console.error("Assistant lookup failed"); continue; }
-              const response = renderReply(intent, "data" in snapshot ? snapshot.data : snapshot);
+              const data = "data" in snapshot ? snapshot.data : snapshot;
+              let response = renderReply(intent, data);
+              if (response && ACTIONS_ENABLED) {
+                if (intent === "help") response += "\nBOOK <event-ref> 1, CANCEL <event-ref>, SET name <value>, SET profession <value>, SET bio <value>, SET city <slug>. All changes require CONFIRM.";
+                if (intent === "events" && Array.isArray(data?.events)) response += "\nTo request one seat (free events only):\n" + data.events.map((e: {plan_ref:string}) => "BOOK " + e.plan_ref + " 1").join("\n");
+                if (intent === "bookings" && data?.linked === true && Array.isArray(data.bookings)) response += "\nTo cancel a free eligible booking:\n" + data.bookings.filter((b: {status:string}) => ["pending","waitlisted","approved"].includes(b.status)).map((b: {plan_ref:string}) => "CANCEL " + b.plan_ref).join("\n");
+              }
               if (response) await reply(from, response);
             } catch { console.error("Assistant pilot failed"); }
           }
