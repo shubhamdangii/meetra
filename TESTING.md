@@ -303,3 +303,12 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 - [x] Five isolated Chromium Explore scenarios passed in `web/tests/audit/booking-regression.cjs`: search retained after no results, 320/390/1366 px filters and card navigation, and all recurring event dates. Mobile cases use touch emulation; category, specific date, list/map, save/unsave, layout CSS and no page overflow were checked. No live records were written.
 - [ ] iPhone WebKit: browser launch blocked by missing host libgtk-4 and libgraphene dependencies; not verified.
 - [ ] Production verification: not deployed; intentionally deferred pending approval.
+
+## Your Plans minimal premium V2 (8 Dec 2026)
+
+- [x] TypeScript and production static export (`NEXT_PUBLIC_BASE_PATH="" npm run build`).
+- [x] Seven isolated Chromium booking scenarios passed in `web/tests/audit/booking-regression.cjs`, including three responsive widths (320/390/1366 px), actions ordered by payment requirement, two-seat amount, confirmed vs pending access, live/read-only chat, past review eligibility, no past pass, saved removal, signed-out state, booking-load retry, duplicate request/payment and cancellation error paths. No page overflow or uncaught page errors in these scenarios.
+- [x] Six isolated review scenarios passed in `web/tests/audit/memories-regression.cjs`: review draft retry and saved edit, confirmed paid without check-in at 390/1366, unpaid/cancelled/future ineligibility, free confirmed inactive past event, review loading retry. Existing review editor remains inline for fewer taps.
+- [x] Independent code review: corrected load-error skeleton, payment deadline snapshot and refunded labels.
+- [ ] iPhone WebKit launch blocked by missing libgtk-4-1 and libgraphene-1.0-0; mobile Chromium verified instead.
+- [ ] Live host/admin notification chains and real Razorpay payment not tested; all network calls mocked, no real user data changed. No live deployment or migration authorized.
