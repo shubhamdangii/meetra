@@ -53,7 +53,7 @@
 .hero-photo-dots [aria-current] span{width:18px;opacity:1}
 @media (max-width:800px){
   .swap-hero .swap-grid{grid-template-columns:minmax(0,1fr);gap:12px}
-  .hero-photo{aspect-ratio:2.15}
+  .hero-photo{aspect-ratio:2.15;max-height:142px}
   .hero-photo-track{border-radius:17px}
   .hero-photo span{padding:22px 14px 10px;font-size:14px}
 }
