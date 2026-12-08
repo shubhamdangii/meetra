@@ -14,7 +14,7 @@ import { bookingState, cityName, eventUrl, fmtTime, typePhotos, hash, type MeetE
 import { useTypeUploads } from "@/lib/eventMedia";
 import { getSupabase } from "@/lib/supabase";
 
-export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null };
+export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "series" | "listing" };
 type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
@@ -64,7 +64,7 @@ export function DiaryUploader({ planRef, label = "📸 Add to photo diary" }: { 
   );
 }
 
-function useDiaryCatalog(city: string | null | undefined) {
+function useDiaryCatalog(city: string | null | undefined, fullArchive = false) {
   const [rows, setRows] = useState<DiaryRow[] | null>(null), [error, setError] = useState("");
   const [loadedCity, setLoadedCity] = useState(city);
   const [revision, setRevision] = useState(0);
@@ -73,13 +73,25 @@ function useDiaryCatalog(city: string | null | undefined) {
     if (city === undefined) return;
     const sb = getSupabase(); if (!sb) { setRows([]); setLoadedCity(city); return; }
     let active = true;
-    void Promise.resolve(sb.rpc("photo_diaries", { p_city: city === "all" ? null : city })).then(({ data, error }) => {
-      if (!active) return;
-      if (error) throw error;
-      setLoadedCity(city); setRows(Array.isArray(data) ? data as DiaryRow[] : []);
-    }).catch(() => { if (active) { setLoadedCity(city); setRows([]); setError("Memories couldn’t load. Please retry."); } });
+    async function loadDiaries() {
+      const collected: DiaryRow[] = [];
+      const pageSize = 100;
+      do {
+        let query = sb!.rpc("photo_diaries", { p_city: city === "all" ? null : city });
+        if (fullArchive) query = query.order("starts_at", { ascending: false }).order("plan_ref")
+          .range(collected.length, collected.length + pageSize - 1);
+        const { data, error } = await query;
+        if (!active) return;
+        if (error) throw error;
+        const page = Array.isArray(data) ? data as DiaryRow[] : [];
+        collected.push(...page);
+        if (!fullArchive || page.length < pageSize) break;
+      } while (active);
+      setLoadedCity(city); setRows(collected);
+    }
+    void loadDiaries().catch(() => { if (active) { setLoadedCity(city); setRows([]); setError("Memories couldn’t load. Please retry."); } });
     return () => { active = false; };
-  }, [city, revision]);
+  }, [city, revision, fullArchive]);
   return { rows: loadedCity === city ? rows : null, error: loadedCity === city ? error : "", reload: () => setRevision(v => v+1) };
 }
 export function useDiaries(city: string | null | undefined) { return useDiaryCatalog(city).rows; }
@@ -101,8 +113,8 @@ export function usePastPhoto(city: string | null | undefined) {
 }
 
 /** Completed, host-run events with an actual uploaded event or diary photo. */
-export function useHostedMemories(city: string | null | undefined) {
-  const catalog = useDiaryCatalog(city);
+export function useHostedMemories(city: string | null | undefined, fullArchive = false) {
+  const catalog = useDiaryCatalog(city, fullArchive);
   const diaries = catalog.rows;
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -113,13 +125,28 @@ export function useHostedMemories(city: string | null | undefined) {
     let active = true;
     const sb = getSupabase();
     if (!sb) { setPlans([]); return; }
-    let query = sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type")
-      .eq("status", "approved").is("deleted_at", null)
-      .lt("ends_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(100);
-    if (city && city !== "all") query = query.eq("city_slug", city);
-    void Promise.resolve(query).then(({ data, error }) => { if (!active) return; if (error) throw error; setPlans((data as HostedPlanRow[]) ?? []); }).catch(() => { if (active) { setPlans([]); setError("Past events couldn’t load. Please retry."); } });
+    const cutoff = new Date().toISOString();
+    async function loadPlans() {
+      const collected: HostedPlanRow[] = [];
+      const pageSize = 100;
+      do {
+        let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type")
+          .eq("status", "approved").is("deleted_at", null).lt("ends_at", cutoff)
+          .order("starts_at", { ascending: false }).order("plan_ref")
+          .range(collected.length, collected.length + pageSize - 1);
+        if (fullArchive) query = query.eq("is_active", true);
+        if (city && city !== "all") query = query.eq("city_slug", city);
+        const { data, error } = await query;
+        if (!active) return;
+        if (error) throw error;
+        collected.push(...(data ?? []));
+        if (!fullArchive || (data?.length ?? 0) < pageSize) break;
+      } while (active);
+      setPlans(collected);
+    }
+    void loadPlans().catch(() => { if (active) { setPlans([]); setError("Past events couldn’t load. Please retry."); } });
     return () => { active = false; };
-  }, [city, revision]);
+  }, [city, revision, fullArchive]);
 
   const rows = useMemo(() => {
     if (!plans || !diaries) return null;
@@ -128,13 +155,19 @@ export function useHostedMemories(city: string | null | undefined) {
       if (p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);
-      const cover = realMemoryPhoto(diary?.cover) ? diary.cover : album[0] ?? (realMemoryPhoto(p.image_url) ? p.image_url : null);
-      if (!cover) return [];
+      const diaryCover = diary && diary.photos > 0 && realMemoryPhoto(diary.cover) ? diary.cover : null;
+      const albumCover = diaryCover ?? album[0];
+      const series = fullArchive && !albumCover ? typePhotos(p.event_type || p.title).filter(realMemoryPhoto) : [];
+      const seriesCover = series.length ? series[hash(p.plan_ref) % series.length] : null;
+      const listingCover = realMemoryPhoto(p.image_url) ? p.image_url : null;
+      const cover = albumCover ?? (fullArchive ? seriesCover : listingCover);
+      if (!cover && !fullArchive) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
-        starts_at: p.starts_at, area: p.area, photos: (diary?.photos ?? 0) + album.length, cover,
+        starts_at: p.starts_at, area: p.area, photos: (diary?.photos ?? 0) + album.length, cover: cover ?? "",
+        photoSource: albumCover ? "album" : seriesCover ? "series" : "listing",
         first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
-  }, [plans, diaries]);
+  }, [plans, diaries, fullArchive]);
   return { rows, loading: rows === null, error: error || catalog.error, reload: () => { catalog.reload(); setRevision(v => v+1); } };
 }
 
@@ -216,8 +249,8 @@ export function DiaryView({ planRef }: { planRef: string }) {
 
   if (loadError) return <section className="diary" role="alert"><p>{loadError}</p><button className="btn btn-white" onClick={load}>Retry</button></section>;
   if (!ps || validMemory === null) return <div className="skeleton" style={{ minHeight: 320 }} />;
-  if (!validMemory || !meta || (!ps.length && !meta.cover)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with shared photos.</p></section>;
   const album = eventAlbumPhotos(planRef);
+  if (!validMemory || !meta || (!ps.length && !meta.cover && !album.length)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with shared photos.</p></section>;
   const ev = byId(planRef);
   const next = upcoming.find(e => e.city === meta.city_slug && bookingState(e) === "open" && ((meta.event_type && e.eventType === meta.event_type) || e.title === meta.title));
   // a new moment starts after a 20-minute gap

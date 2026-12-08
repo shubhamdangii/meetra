@@ -1,0 +1,20 @@
+.archive { scroll-margin-top: 6rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0; }
+.filters button { min-height: 44px; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 2rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.filters button[aria-pressed="true"] { background: var(--ink, #20241d); color: white; }
+.group { margin-top: 2rem; }
+.group h3 { margin: 0 0 .8rem; font-size: 1.35rem; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.card { min-width: 0; text-align: left; font: inherit; padding: 0; border: 1px solid #c9cbbf; border-radius: 1rem; overflow: hidden; color: inherit; background: #fffdf7; display: flex; flex-direction: column; justify-content: flex-end; text-decoration: none; }
+button.card { cursor: pointer; }
+.card:hover strong, .card:focus-visible strong { text-decoration: underline; }
+.picture { aspect-ratio: 4 / 3; overflow: hidden; background: #eeeee6; }
+.picture img, .picture span { display: block; width: 100%; height: 100%; object-fit: cover; }
+.caption { display: grid; gap: .4rem; padding: .9rem; }
+.caption strong { overflow-wrap: anywhere; line-height: 1.2; font-size: 1.12rem; }
+.caption time, .caption span { font-size: .84rem; color: #515549; }
+@media (max-width: 850px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .grid { gap: .6rem; } .caption { padding: .65rem; } }
+
+.community { margin-top: 1.5rem; }
+.community h4 { margin: 0 0 .75rem; }

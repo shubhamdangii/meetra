@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PastExperiences from "@/components/PastExperiences";
 import { Deck, HostBandPhoto, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
@@ -63,6 +64,8 @@ export default function HomePage() {
           <div className="host-band-pic"><HostBandPhoto /></div>
         </Reveal>
       </section></NotHost>
+
+      <PastExperiences />
     </>
   );
 }

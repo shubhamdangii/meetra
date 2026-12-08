@@ -232,3 +232,9 @@ Browser: Microsoft Edge driven by Playwright at desktop 1440px and phone 390px (
 - [ ] Seat request, booking, Razorpay, host and admin chains on the new design - NOT TESTED: no logic changed, chains not re-run
 - [ ] Deployed URL - NOT TESTED: branch not pushed
 - Note: /events/ and /past/ show a dev-only hydration warning from the existing scroll-animation code (fx.tsx adds the class "fx-in" before hydration). That code was not changed by the redesign; not re-checked on main.
+
+## Homepage past experiences (8 Dec 2026)
+
+- [x] Public city filters, four-card previews, expansion beyond 100 records, historical series photo viewer, cross-city photo labels and eight-photo event album. Checked in Chromium at 320, 393 and 1366 px with isolated data in `web/tests/audit/memories-regression.cjs`.
+- [x] Archive request failure offers Retry and recovers. Inactive plans stay hidden.
+- [ ] Native iPhone Safari was not verified. Playwright WebKit's download returned HTTP 403 in this environment.

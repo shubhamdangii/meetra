@@ -38,12 +38,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
-   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
+   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'udaipur',name:'Udaipur',is_live:false}];
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
+     if(url.searchParams.get('is_active')==='eq.true') data=data.filter(p=>p.is_active);
+     if(url.searchParams.has('offset')) {
+       const start = Number(url.searchParams.get('offset'));
+       data = data.slice(start, start + Number(url.searchParams.get('limit')));
+     }
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
    }
-   else if(op==='photo_diaries')data=state.plans.map(p=>({...p,photos:p.plan_ref==='memory-801'?2:0,cover:p.image_url,first_at:p.starts_at,last_at:p.ends_at}));
+   else if(op==='photo_diaries'){data=state.plans.map(p=>({...p,photos:p.plan_ref==='memory-801'?2:0,cover:p.image_url,first_at:p.starts_at,last_at:p.ends_at}));
+     const offset = Number(url.searchParams.get('offset'));
+     if(url.searchParams.has('limit')) data=data.slice(offset,offset+Number(url.searchParams.get('limit')));
+   }
    else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
    else if(op==='plan_reviews')data=state.notes;
    else if(op==='plan_review_summary')data=state.summary;
@@ -71,6 +79,60 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
+ for (const width of [320, 393, 1366]) {
+   await check(`homepage city archive previews, expands, opens series and eight-photo album at ${width}px`, async () => {
+     const f = await fixture({width});
+     const { page, state } = f;
+     const original = state.plans[0];
+     for (let i = 0; i < 105; i++) {
+       state.plans.push({...original, id:1000+i, plan_ref:`historic-${i}`, title:`Board games ${i}`});
+     }
+     state.plans.push({...original, city_slug:'bhilwara', plan_ref:'x1022-bhilwara-20261206',
+       title:'Gouransh Is Live', image_url:null});
+     state.plans.push({...original, id:999, is_active:false, plan_ref:'hidden-meetup', title:'Hidden meetup'});
+     await page.goto(base + '/#past-experiences');
+     const archive = page.getByRole('region', {name:'Past experiences.'});
+     const jaipur = archive.getByRole('region', {name:'Jaipur'});
+     await expect(jaipur.locator('time')).toHaveCount(4);
+     await expect(archive.getByText('Gouransh Is Live')).toBeVisible();
+     await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
+     await expect(jaipur.locator('time')).toHaveCount(108);
+     await jaipur.getByRole('button', {name:'Show fewer'}).click();
+     expect(await archive.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+     if (process.env.GALLERY_SCREENSHOT_DIR) {
+       await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR, `gallery-${width}.png`)});
+     }
+     await jaipur.getByRole('button',{name:/View meetup series photos/}).first().click();
+     await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('Meetup series photo');
+     await page.keyboard.press('Escape');
+     await archive.getByRole('button',{name:'Udaipur',exact:true}).click();
+     await expect(archive.getByText('No past experiences in this archive yet.')).toBeVisible();
+     await expect(archive.getByRole('heading',{name:'Meetup photos from across Minglos'})).toBeVisible();
+     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(4);
+     await archive.getByRole('button',{name:'Bhilwara',exact:true}).click();
+     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(3);
+     const album = archive.getByRole('link',{name:/Gouransh Is Live/});
+     await expect(album).toContainText('8 photos');
+     await album.click();
+     await expect(page.getByRole('heading',{name:'Gouransh Is Live',exact:true})).toBeVisible();
+     const strip = page.getByRole('button',{name:'Open photo',exact:true});
+     await expect(strip).toHaveCount(8);
+     await strip.first().click();
+     await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('1 / 8');
+     await close(f);
+   });
+ }
+ await check('homepage archive retries failed requests', async () => {
+   const f = await fixture();
+   f.state.memoryFail = true;
+   await f.page.goto(base + '/#past-experiences');
+   const archive = f.page.getByRole('region', {name:'Past experiences.'});
+   await expect(archive.getByRole('alert')).toBeVisible();
+   f.state.memoryFail = false;
+   await archive.getByRole('button',{name:'Retry'}).click();
+   await expect(archive.locator('time')).toHaveCount(3);
+   await close(f);
+ });
  await check('past list includes host-less completed memories and excludes future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await close(f)});
  await check('host-less diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByText('Host details will be added soon',{exact:true})).toBeVisible();await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
