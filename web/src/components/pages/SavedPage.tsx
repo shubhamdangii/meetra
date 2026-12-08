@@ -9,20 +9,34 @@ import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useIsHost } from "../host/useIsHost";
 import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
-import { payForSeat, rupees } from "@/lib/razorpay";
+import { payForSeat, rupees, verifyReturnedLink } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, EventCard, EventGridSkeleton, Poster } from "../ui";
 import { reviewWindow } from "@/lib/review-window";
 import { PhotoStrip } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
-import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt, bookingState } from "@/lib/events";
+import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, startsAt, endsAt, bookingState } from "@/lib/events";
 
 export default function SavedPage() {
   const { ready, upcoming, byId, requests, savedIds, toast, confirm } = useApp();
   const auth = useAuth();
   const isHost = useIsHost();
   const { rows, setRows, reload, loadError } = useMyRequests();
+  const callbackHandled=useRef("");
+  useEffect(()=>{
+    if (!auth.client || !auth.session || !auth.me) return;
+    const url=new URL(window.location.href),link=url.searchParams.get("razorpay_payment_link_id");
+    if(!link || !/^plink_[A-Za-z0-9]+$/.test(link) || callbackHandled.current===link)return;
+    callbackHandled.current=link;
+    void verifyReturnedLink(auth.client,link).then(result=>{
+      if(result.request?.paid_at && ["approved","attended"].includes(result.request.status)) toast("Paid ✓ Your door pass is ready");
+      else if(result.payment_status?.includes("refund")) toast("Payment recorded. Check refund status.");
+      else toast("Payment confirmation pending. Your plans will update after verification.");
+      for(const key of Array.from(url.searchParams.keys()))if(key.startsWith("razorpay_"))url.searchParams.delete(key);
+      window.history.replaceState(null,"",url.pathname+url.search+url.hash);
+    }).catch(()=>toast("Payment confirmation pending. Check Your plans before retrying.")).finally(reload);
+  },[auth.client,auth.session,auth.me,reload,toast]);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -161,7 +175,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
   const paymentOpen = bookingState(e) === "open";
-  const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? (paymentOpen ? "Seat held · pay to confirm 💳" : "Payment deadline passed") : past ? st?.past : st?.label;
+  const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? (paymentOpen ? "Approved · payment pending 💳" : "Payment deadline passed") : past ? st?.past : st?.label;
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r || paymentLock.current) return;
     if (!paymentOpen) return toast("Payment closes one hour before the event.");
@@ -169,7 +183,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
       setPaying(false);
-      if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
+      if (!seat) return toast("Opening Razorpay. Check Your plans after paying.");
       burstFrom(btn, ["🎉", "🎫", "✨"]); toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status."); onPaid?.();
     } catch (err) { toast("⚠️ " + (err as Error).message); }
     finally { paymentLock.current = false; setPaying(false); }
@@ -191,8 +205,8 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
       </Link>
       {!past && unpaid && !paymentOpen && <p className="plan-note">Payment deadline passed. Contact support about your seat.</p>}
       {!past && unpaid && paymentOpen && (
-        <div className="pay-box"><b>A seat is yours! Pay {priceShort(e)}{r!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
-          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : "Pay & confirm →"}</button></div>
+        <div className="pay-box"><b>Request approved! Pay {rupees(e.price * r!.party_size * 100)} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${rupees(e.price * r!.party_size * 100)} & confirm →`}</button></div>
       )}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && hasDoorPass(e, r) && r?.status === "approved" && (

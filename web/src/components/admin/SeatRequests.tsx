@@ -166,7 +166,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
           const e = evOf(r);
           const ab = about.get(r.request_id);
           const free = e && (e.priceType === "free" || e.price === 0);
-          const pay = r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
+          const pay = r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", r.status === "approved" ? "Payment pending" : "Not paid"];
           const stLabel = r.expired ? "Expired" : r.status === "waitlisted" ? `Waiting list · #${lineNo.get(r.request_id) ?? "?"} in line` : r.status === "pending" ? "Waiting for you" : r.status === "attended" ? "Checked in" : r.status[0].toUpperCase() + r.status.slice(1);
           return (
             <motion.article key={r.request_id} className={`rq s-${r.expired ? "expired" : r.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
