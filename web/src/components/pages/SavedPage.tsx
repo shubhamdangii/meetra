@@ -1,5 +1,6 @@
 "use client";
-import { CommunityChatLink } from "../chat/CommunityChatLink";
+import { CommunityChatLink, CommunityChatsLink } from "../chat/CommunityChatLink";
+import chatStyles from "../chat/chat.module.css";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
@@ -63,9 +64,9 @@ export default function SavedPage() {
     <div className="wrap">
       <section className="page-hero">
         <span className="eyebrow">Your plans</span>
-        {auth.session && <Link className="btn btn-white btn-sm" href="/chat/">💬 All community chats</Link>}
         <h1>Your little <span className="serif">calendar.</span></h1>
         <p>{rows ? "Requests, waitlists and door passes live here." : "Seats you've asked for and plans you've saved. Log in to see your door passes."}</p>
+        {auth.session && <div className={chatStyles.entryRow}><CommunityChatsLink /></div>}
         {nextPass && (
           <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", delay: 0.3 }}>
             <Link className="pass-chip" href={`/ticket/?id=${nextPass.e.id}`}><b>🎫 Open door pass</b><span>{nextPass.e.title}</span></Link>
@@ -203,10 +204,11 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
             <Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link>
             <CalendarButton e={e} />
             {r && <ImIn r={r} e={e} />}
+            <CommunityChatLink planRef={e.id} />
           </div>
         </div>
       )}
-      {hasDoorPass(e, r) && <CommunityChatLink planRef={e.id} />}
+      {hasDoorPass(e, r) && (past || r?.status !== "approved") && <div className={chatStyles.cardEntry}><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
       {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}

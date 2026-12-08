@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useAuth } from "../AuthProvider";
 import { chatHref, type RoomSummary } from "./CommunityChatLink";
@@ -20,7 +20,7 @@ export default function ChatPage() {
   if (!ready) return <div className="wrap" role="status">Loading chat…</div>;
   if (!session) return <div className="wrap"><h1>Community chat</h1><p>Sign in to see your event groups.</p><button className="btn btn-ink" onClick={() => requireLogin(ref ? chatHref(ref) : "/chat/")}>Sign in</button></div>;
   if (!client || !me) return <div className="wrap">Chat is unavailable. Please refresh.</div>;
-  return <div className="wrap"><Link href={ref ? "/chat/" : "/saved/"}>← {ref ? "All chats" : "Your plans"}</Link>
+  return <div className={`wrap ${styles.page}`}><Link className={styles.back} href={ref ? "/chat/" : "/saved/"}>← {ref ? "All chats" : "Your plans"}</Link>
     {ref ? <RoomView key={session.user.id + ":" + ref} client={client} planRef={ref} uid={me.id} /> : <Inbox key={session.user.id} client={client} />}</div>;
 }
 
@@ -60,7 +60,9 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
   const running = useRef(false);
   const generation = useRef(0);
   const log = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLFormElement>(null);
   const scrollNext = useRef(true);
+  const prependAnchor = useRef<{ height: number; top: number } | null>(null);
   const readId = useRef(0);
   const markRead = useCallback((id: number) => {
     if (id <= readId.current || document.hidden) return;
@@ -110,7 +112,29 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
     document.addEventListener("visibilitychange", focus);
     return () => { active.current = false; generation.current++; running.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", focus); void client.removeChannel(channel); };
   }, [client, planRef, refresh]);
-  useEffect(() => { if (scrollNext.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages]);
+  // On mobile the keyboard shrinks the visual viewport, not necessarily the layout viewport.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const keepComposerVisible = () => {
+      const form = composer.current;
+      if (!form || !form.contains(document.activeElement)) return;
+      const bottom = form.getBoundingClientRect().bottom;
+      const visibleBottom = viewport.offsetTop + viewport.height - 12;
+      if (bottom > visibleBottom) window.scrollBy({ top: bottom - visibleBottom, behavior: "instant" });
+    };
+    viewport.addEventListener("resize", keepComposerVisible);
+    return () => viewport.removeEventListener("resize", keepComposerVisible);
+  }, []);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    if (prependAnchor.current) {
+      const { height, top } = prependAnchor.current;
+      el.scrollTop = top + el.scrollHeight - height;
+      prependAnchor.current = null;
+    } else if (scrollNext.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
   const loadOlder = async () => {
     if (olderBusy || oldest.current === null || running.current) return;
     setOlderBusy(true); running.current = true;
@@ -121,6 +145,7 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
       const rows = (data ?? []) as Message[];
       if (rows.length) oldest.current = rows[rows.length - 1]!.id;
       scrollNext.current = false;
+      if (log.current) prependAnchor.current = { height: log.current.scrollHeight, top: log.current.scrollTop };
       setMessages(prev => [...rows.reverse(), ...prev]); setMore(rows.length === PAGE);
     } catch { setNotice("Could not load earlier messages."); }
     finally { running.current = false; setOlderBusy(false); }
@@ -134,7 +159,9 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
     try {
       const { error } = await client.rpc("community_send", { p_ref: planRef, p_body: draft });
       if (error) { setNotice(error.message); await refresh(); return; }
-      setDraft(""); scrollNext.current = true; await refresh();
+      setDraft("");
+      if (log.current) log.current.scrollTop = log.current.scrollHeight;
+      scrollNext.current = true; await refresh();
     } catch { setNotice("Could not confirm delivery. Check chat before retrying."); }
     finally { setBusy(false); }
   };
@@ -148,11 +175,14 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
     finally { setReportBusy(false); }
   };
   return <section className={styles.shell}>
-    <h1>{room.title}</h1><p><Link href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
-    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}</li>)}</ul></details>
+    <header className={styles.roomHeader}><h1>{room.title}</h1><p className={styles.meta}><Link href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
+    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}</li>)}</ul></details></header>
     <div className={styles.log} ref={log} role="log" aria-label="Event chat messages" onScroll={() => {
       const el = log.current;
-      if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 100 && messages.length && !document.hidden) markRead(messages[messages.length - 1].id);
+      if (el) {
+        scrollNext.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+        if (scrollNext.current && messages.length && !document.hidden) markRead(messages[messages.length - 1].id);
+      }
     }}>
       {more && <button className="btn btn-white btn-sm" disabled={olderBusy} onClick={loadOlder}>{olderBusy ? "Loading…" : "Load earlier messages"}</button>}
       {!messages.length && <p>No messages yet. Say hello!</p>}
@@ -161,7 +191,7 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
         <p>{m.body}</p>{m.sender_id !== uid && <button className="linkish" onClick={() => { setReport(m.id); setReason(""); }}>Report</button>}
       </article>)}
     </div>
-    {writable ? <form className={styles.composer} onSubmit={e => { e.preventDefault(); void send(); }}><textarea aria-label="Message" placeholder="Write a message…" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} rows={2} /><button className="btn btn-ink" disabled={busy || !draft.trim()}>{busy ? "Sending…" : "Send"}</button></form> : <p role="status">This chat is read-only. You can still read the full history.</p>}
+    {writable ? <form ref={composer} className={styles.composer} onSubmit={e => { e.preventDefault(); void send(); }}><textarea aria-label="Message" placeholder="Write a message…" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} rows={2} /><button className="btn btn-ink" disabled={busy || !draft.trim()}>{busy ? "Sending…" : "Send"}</button></form> : <p role="status">This chat is read-only. You can still read the full history.</p>}
     {report !== null && <form className={styles.report} onSubmit={e => { e.preventDefault(); void submitReport(); }}><label>Why are you reporting this message?<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} required /></label><button className="btn btn-ink" disabled={reportBusy || !reason.trim()}>Submit report</button><button type="button" className="btn btn-white" onClick={() => setReport(null)}>Cancel</button></form>}
     {notice && <p role="status">{notice}</p>}
   </section>;
