@@ -124,7 +124,6 @@ function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number
     <motion.article className="attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
       <h3>{e.title.split(" · ")[0]}</h3>
       <CommunityChatLink planRef={e.id} />
-      {hasDoorPass(e, r) && <Link className="btn btn-white btn-sm" href={`/ticket/?id=${e.id}`}>View pass</Link>}
       {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
         : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
           : <p className="attended-no-photos">No event photos have been shared yet.</p>}
@@ -211,7 +210,6 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
       {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
-      {past && hasDoorPass(e, r) && <div className="plan-acts"><Link className="btn btn-white btn-sm" href={`/ticket/?id=${e.id}`}>View pass</Link></div>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
     </motion.article>

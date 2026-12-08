@@ -153,13 +153,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
  await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('host-less upcoming event remains bookable with an honest host placeholder',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/event/?id=memory-804');await expect(p.locator('.host-tba')).toContainText('Host will be assigned soon');await expect(p.locator('#book')).toBeVisible();await expect(p.locator('#book')).not.toContainText('Host required');await close(f)});
- await check('review failure keeps draft, retry saves once, refresh retains it, Cancel restores saved text',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;await p.goto(base+'/saved/');await p.getByRole('radio',{name:'4 stars',exact:true}).click();await p.getByLabel('Your review',{exact:true}).fill('A good evening');s.reviewFail=true;await p.getByRole('button',{name:'Send review',exact:true}).click();await expect(p.getByRole('alert').filter({hasText:'Could not save review'})).toBeVisible();await expect(p.getByLabel('Your review')).toHaveValue('A good evening');s.reviewFail=false;await p.getByRole('button',{name:'Send review',exact:true}).dblclick();await expect(p.locator('.rate-done')).toContainText('A good evening');expect(s.reviewWrites).toHaveLength(2);await p.reload();await expect(p.locator('.rate-done')).toContainText('A good evening');await p.locator('.rate-done').getByRole('button',{name:'Edit',exact:true}).click();await p.getByLabel('Your review').fill('Unsaved edit');await p.getByRole('button',{name:'Cancel',exact:true}).click();await expect(p.locator('.rate-done')).toContainText('A good evening');await expect(p.locator('.rate-done')).not.toContainText('Unsaved edit');await close(f)});
+ for (const width of [390,1366]) await check('Explore uses navbar city only at '+width+'px',async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   s.plans.push({...s.plans[3],id:806,plan_ref:'memory-806',city_slug:'bhilwara',title:'Bhilwara meetup'});
+   await p.evaluate(()=>localStorage.setItem('mt-city',JSON.stringify('jaipur')));
+   await p.goto(base+'/events/');await expect(p.locator('.x-hero')).toContainText('Jaipur');
+   await expect(p.locator('.x-city')).toHaveCount(0);
+   await expect(p.getByText('Bhilwara meetup',{exact:true})).toHaveCount(0);
+   await p.locator('.city-btn').click();await p.getByRole('dialog',{name:'Choose your city'}).getByRole('button',{name:/Bhilwara/}).click();
+   await expect(p.locator('.x-hero')).toContainText('Bhilwara');await expect(p.getByText('Bhilwara meetup',{exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Filters',exact:true}).click();await expect(p.getByRole('dialog',{name:'Filters'})).toBeVisible();
+   await close(f);
+ });
+ await check('review failure keeps draft, retry saves once, refresh retains it, Cancel restores saved text',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;await p.goto(base+'/saved/');await p.getByRole('radio',{name:'4 stars',exact:true}).click();await expect(p.locator('.past a[href*="/ticket/"]')).toHaveCount(0);await p.getByLabel('Your review',{exact:true}).fill('A good evening');s.reviewFail=true;await p.getByRole('button',{name:'Send review',exact:true}).click();await expect(p.getByRole('alert').filter({hasText:'Could not save review'})).toBeVisible();await expect(p.getByLabel('Your review')).toHaveValue('A good evening');s.reviewFail=false;await p.getByRole('button',{name:'Send review',exact:true}).dblclick();await expect(p.locator('.rate-done')).toContainText('A good evening');expect(s.reviewWrites).toHaveLength(2);await p.reload();await expect(p.locator('.rate-done')).toContainText('A good evening');await p.locator('.rate-done').getByRole('button',{name:'Edit',exact:true}).click();await p.getByLabel('Your review').fill('Unsaved edit');await p.getByRole('button',{name:'Cancel',exact:true}).click();await expect(p.locator('.rate-done')).toContainText('A good evening');await expect(p.locator('.rate-done')).not.toContainText('Unsaved edit');await close(f)});
  for (const width of [390,1366]) await check('confirmed paid booking without check-in can review in past plans and pass at '+width+'px',async()=>{
    const f=await fixture({logged:true,width}),{page:p,state:s}=f;s.bookingStatus='approved';
    await p.goto(base+'/saved/');await p.getByRole('radio',{name:'5 stars',exact:true}).click();
    await p.getByLabel('Your review').fill('Booked and reviewed');await p.getByRole('button',{name:'Send review',exact:true}).click();
    await expect(p.locator('.rate-done')).toContainText('Booked and reviewed');
-   await p.getByRole('link',{name:'View pass',exact:true}).click();
+   await expect(p.locator('.past a[href*="/ticket/"]')).toHaveCount(0);await p.goto(base+'/ticket/?id='+s.bookingPlan);
    await expect(p.locator('.rate-done')).toContainText('Booked and reviewed');
    await p.locator('.rate-done').getByRole('button',{name:'Edit'}).click();
    await p.getByRole('radio',{name:'4 stars',exact:true}).click();
@@ -172,7 +184,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('unpaid or cancelled past booking does not expose review; future event does not expose review',async()=>{
    const f=await fixture({logged:true}),{page:p,state:s}=f;s.bookingStatus='approved';s.bookingPaid=false;
    await p.goto(base+'/saved/');await expect(p.getByText('Past plans',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
-   s.bookingPaid=true;s.bookingPlan='memory-804';await p.reload();await expect(p.getByText('Coming up',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   s.bookingPaid=true;s.bookingPlan='memory-804';await p.reload();await expect(p.getByText('Coming up',{exact:true})).toBeVisible();await expect(p.getByRole('link',{name:/My door pass/})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
    s.bookingPlan='memory-801';s.bookingStatus='cancelled';await p.reload();await expect(p.getByText('No plans yet.',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
    expect(s.reviewWrites).toHaveLength(0);await close(f);
  });
@@ -180,7 +192,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f=await fixture({logged:true}),{page:p,state:s}=f;s.bookingStatus='approved';s.bookingPaid=false;
    Object.assign(s.plans[0],{is_active:false,price:0,price_type:'free'});
    await p.goto(base+'/saved/');await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
-   await p.getByRole('link',{name:'View pass',exact:true}).click();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
+   await expect(p.locator('.past a[href*="/ticket/"]')).toHaveCount(0);await p.goto(base+'/ticket/?id='+s.bookingPlan);await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
    await close(f);
  });
  await check('review loading failure blocks accidental overwrite and offers retry',async()=>{const f=await fixture({logged:true}),{page:p,state:s}=f;s.ownReviewFail=true;await p.goto(base+'/saved/');await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();await expect(p.getByRole('button',{name:'Send review',exact:true})).toHaveCount(0);s.ownReviewFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();await close(f)});
