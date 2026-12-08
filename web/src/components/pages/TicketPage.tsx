@@ -2,7 +2,8 @@
 // /ticket/?id=<plan> - the door pass for a plan you're confirmed on.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { CalendarButton, DoorPass, hasDoorPass, InviteBox, STATUS_UI, needsPayment, useMyRequests } from "../plans";
@@ -12,17 +13,20 @@ import { addressDropAt, eventUrl, fmtWhen } from "@/lib/events";
 
 export default function TicketPage() {
   const id = useSearchParams().get("id") ?? "";
-  const { ready, byId } = useApp();
+  const { ready, byId, customLoaded } = useApp();
   const auth = useAuth();
   const { rows, loadError, reload } = useMyRequests();
-  const e = byId(id);
+  const pastEvents = usePastBookedEvents(rows?.filter(x => x.plan_ref === id), byId, customLoaded);
+  const e = byId(id) ?? pastEvents?.get(id);
   const r = rows?.find((x) => x.plan_ref === id);
   const unpaid = needsPayment(e, r);
   const ok = hasDoorPass(e, r);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const tick = () => setNow(Date.now()); const timer = setInterval(tick, 30000); document.addEventListener("visibilitychange", tick); return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); }; }, []);
   useEffect(() => { if (ok) { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.35, ["🎫", "🎉", "✨", "💜"], 16), 500); return () => clearTimeout(t); } }, [ok]);
 
   if (loadError) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
-  if (!ready || (auth.enabled && auth.session && !rows)) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
+  if (!ready || (auth.enabled && auth.session && !rows) || (!e && auth.me && r && ["approved", "attended"].includes(r.status) && (!customLoaded || !pastEvents))) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
   if (auth.enabled && !auth.session) return (
     <section className="wrap page-hero"><h1>Log in to see <span className="serif">your pass.</span></h1>
       <div style={{ marginTop: 24 }}><button className="btn btn-sun" onClick={() => auth.requireLogin(`/ticket/?id=${id}`)}>Log in →</button></div></section>
@@ -47,6 +51,7 @@ export default function TicketPage() {
         <p>👋 Look for {CONFIG.brand}&apos;s host sign. Your host starts with a game, so nobody has to break the ice alone.</p>
         <div className="plan-btns"><CalendarButton e={e} /><Link className="btn btn-white btn-sm" href={eventUrl(e)}>Plan details</Link><Link className="btn btn-white btn-sm" href="/games/">🎲 Warm-up games</Link></div>
       </div>
+      <ReviewBox event={e} booking={r} now={now} />
       <InviteBox e={e} />
     </div>
   );
