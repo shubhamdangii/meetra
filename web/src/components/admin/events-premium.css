@@ -118,3 +118,8 @@
   .events-page-toolbar .events-page-nav { width:100%; margin-left:0; justify-content:space-between; }
   .events-page-bottom .events-page-nav { width:100%; justify-content:space-between; }
 }
+
+/* The status tabs already show live, draft and completed totals. Keep the overview compact. */
+.events-v2 .events-v2-overview button {padding:8px 12px;gap:2px;}
+.events-v2 .events-v2-overview b {font-size:21px;}
+.events-v2 .events-v2-overview small {display:none;}

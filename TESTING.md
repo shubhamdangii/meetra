@@ -324,3 +324,27 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 
 - [x] The previous mobile layout failed the visible swap-heading check at 320 px. The production build now passes the city count, single heading, linked meetup, loaded collage images and horizontal overflow checks at 320, 390, 600 and 1366 px in Chromium. Mobile search placement is checked at all three phone widths in `web/tests/audit/booking-regression.cjs`.
 - [ ] Safari on an iPhone was not tested locally.
+
+## Admin UI/UX audit branch (2026-12-09 IST, not deployed)
+
+The admin audit changes are isolated from main. No migration, live notification, refund, check-in, or real account change was performed. Browser regression uses an isolated local static build, synthetic fixture data and intercepted HTTP/WebSocket traffic.
+
+| Role / feature | Result | Evidence |
+| --- | --- | --- |
+| Main admin - IST formatting | Pass | `node --test web/tests/regression/admin-timezone.test.mjs`: reproduced 8 Dec 11:15 pm, corrected to 9 Dec 4:45 am. |
+| Main admin - Dashboard / Create Event / Approvals | Pass (Chromium 1280px and 390px) | `admin UX audit: IST, dashboard shortcuts, pending-first approvals and create steps`; screenshot paths `web/test-results/admin-ux-dashboard-chromium-1280.png`, `admin-ux-dashboard-chromium-390.png`, `admin-ux-create-chromium-1280.png`, `admin-ux-create-chromium-390.png`. |
+| Main admin - Events load recovery / draft edit | Pass (mocked browser) | `event fetch failure is actionable in default card view`; `event editor refuses incomplete details then preserves private location and optional host`. |
+| Main admin - all-section navigation and retry | Pass (mocked browser, all 13 sections) | `all admin sections open, failed reads recover and landing guide is reachable`. |
+| Main admin - seat capacity and payment filters | Pass (mocked browser) | `admin UX audit: seat capacity and payment filters use isolated server facts`. |
+| Main admin - local typecheck / static build | Pass | `npm run typecheck`; `NEXT_PUBLIC_BASE_PATH='' npm run build`. |
+| Existing unit tests | Pass (5/5) | `npm run test:unit`. |
+| iPhone Safari (WebKit) | Not tested | Browser launch blocked by missing libgtk-4-1 and libgraphene-1.0-0. |
+| Host submits proposal; admin receives and approves | Not tested on live | No host account supplied, no live mutations authorized; would notify other admin. |
+| Main admin assigns host; host sees event | Not tested on live | No live mutation or notification authorization. |
+| Member requests seat; host/admin approve; member notified | Not tested on live | No member account or notification authorization. |
+| Event date edits, activation, cancellation and deletion lifecycle | Not tested on live | No live change/deployment authorized. |
+| Payments/refunds, chat moderation, door scanner | Not tested on live | Production financial/moderation/check-in actions excluded. |
+| Sub-admin role navigation and permission checks | Not tested in this change | No role-switching live. |
+| Production deployment | Not performed | User requested no deployment; deploy workflow only triggers on main push or explicit dispatch. |
+
+Reproduce selected browser checks with the production-path build and the repository's isolated audit runner: `NEXT_PUBLIC_BASE_PATH='' npm run build`, then `CHROMIUM_MODULE=<local chromium module> PROFILE_FILTER='admin UX audit|all admin sections open|event fetch failure|event editor refuses' node tests/audit/admin-desk-regression.cjs` from `web/`. The audit fixture mocks the admin MFA status only within the isolated browser harness. Actual admin security and database protections remain unchanged.

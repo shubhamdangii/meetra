@@ -29,10 +29,9 @@ export const CATS = ["food", "chai", "sports", "fitness", "games", "tech", "bhak
 export const fmtDT = (s: string | null | undefined) => {
   if (!s) return "–";
   const d = new Date(s);
-  return d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  return d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 };
-export const fmtDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "–");
-/** ISO → value for <input type="datetime-local"> in the viewer's time zone */
+export const fmtDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "–");
 /** Date/time boxes always mean India time (IST, +05:30), whatever time zone the device is set to. */
 export const toLocalInput = (s: string | null | undefined) => {
   if (!s) return "";
@@ -97,24 +96,26 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
   useEffect(() => setMounted(true), []);
   const drawerRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    if(!open || !drawer || !mounted) return;
+    if(!open || !mounted || (!drawer && !document.querySelector(".admin-v2"))) return;
     const prior=document.activeElement as HTMLElement|null;
-    const frame=requestAnimationFrame(()=>drawerRef.current?.querySelector<HTMLElement>(".adm-x")?.focus());
+    const modalNode = drawerRef.current; if(modalNode) modalNode.dataset.open = "true";
+    const isTop = () => { const dialogs = document.querySelectorAll('.adm-modal[data-open="true"]'); return dialogs[dialogs.length - 1] === drawerRef.current; };
+    const frame=requestAnimationFrame(()=>{ if(isTop() && !drawerRef.current?.contains(document.activeElement)) drawerRef.current?.querySelector<HTMLElement>(".adm-x")?.focus(); });
     const trap=(e:KeyboardEvent)=>{
       if(document.querySelector(".admin-security-backdrop"))return;
-      if(e.key!=="Tab" || !drawerRef.current || document.querySelector(".confirm-bg")) return;
-      const nodes=Array.from(drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
+      if(e.key!=="Tab" || !isTop() || !drawerRef.current || document.querySelector(".confirm-bg")) return;
+      const nodes=Array.from(drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0 && el.tabIndex>=0 && !el.matches(":disabled"));
       if(!nodes.length)return;
       const first=nodes[0],last=nodes[nodes.length-1];
       if(e.shiftKey && (document.activeElement===first || !drawerRef.current.contains(document.activeElement))){e.preventDefault();last.focus()}
       else if(!e.shiftKey && (document.activeElement===last || !drawerRef.current.contains(document.activeElement))){e.preventDefault();first.focus()}
     };
     document.addEventListener("keydown",trap);
-    return ()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected)prior.focus()};
+    return ()=>{if(modalNode) modalNode.dataset.open = "false";cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected && (!document.querySelector('.adm-modal[data-open="true"]') || prior.closest('.adm-modal[data-open="true"]')))prior.focus()};
   },[open,drawer,mounted]);
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop")) onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop, .confirm-bg")) { const dialogs = document.querySelectorAll('.adm-modal[data-open="true"]'); if (dialogs[dialogs.length - 1] === drawerRef.current) onClose(); } };
     const unlock = lockScroll();
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); unlock(); };
@@ -124,7 +125,7 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
     <AnimatePresence>
       {open && (
         <motion.div className="adm-modal-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <motion.div ref={drawerRef} className={`adm-modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+          <motion.div ref={drawerRef} data-open={open} className={`adm-modal ${wide ? "wide" : ""} ${drawer ? "adm-drawer" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
             initial={{ y: 40, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}>
             <div className="adm-modal-head"><h3>{title}</h3><button type="button" className="adm-x" aria-label="Close" onClick={onClose}>✕</button></div>
             <div className="adm-modal-body">{children}</div>

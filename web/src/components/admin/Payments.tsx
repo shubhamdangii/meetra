@@ -3,9 +3,10 @@
 // One main admin starts a refund here and it goes to Razorpay at once (owner's decision, 30 Nov); the other admin gets an FYI.
 // The Razorpay key secret never comes near the website: refunds are sent by the pay-refund edge function.
 import { useAuth } from "../AuthProvider";
+import { useApp } from "../AppProvider";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LoadError, Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
+import { ALL_CITIES, cityOpt, LoadError, Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
 
 type Pay = {
   id: number; created_at: string; paid_at: string | null; amount: number; refunded_amount: number; refundable: number; status: string;
@@ -38,6 +39,11 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   const pays = useRpc<Pay[]>("admin_payments", { p_limit: 1000 });
   const refs = useRpc<Ref[]>("admin_refunds", { p_limit: 1000 });
   const [view, setView] = useState<"tx" | "refunds">("tx");
+  const { adminById } = useApp();
+  const [city, setCity] = useState("");
+  const cityForRef = (ref: string) => adminById(ref)?.city ?? ALL_CITIES.find(c => ref.endsWith("-"+c+"-"+ref.slice(-8)) && /\d{8}$/.test(ref)) ?? "";
+  const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const dateMatch = (iso: string) => { const day = new Date(new Date(iso).getTime() + 330 * 60e3).toISOString().slice(0,10); return (!from || day >= from) && (!to || day <= to); };
   const [q, setQ] = useState(""); const [st, setSt] = useState("all"); const [rst, setRst] = useState("all");
   const [detailId, setDetail] = useState<number | null>(null);
   const detail=pays.data?.find(p=>p.id===detailId);
@@ -63,11 +69,11 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
   const txList = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (pays.data ?? []).filter((p) => (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
+    return (pays.data ?? []).filter((p) => dateMatch(p.paid_at ?? p.created_at) && (!city || cityForRef(p.plan_ref) === city) && (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
       .some((v) => (v ?? "").toLowerCase().includes(s))));
-  }, [pays.data, q, st]);
-  const refList = useMemo(() => (refs.data ?? []).filter((r) => rst === "all" || r.status === rst).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ]);
-  const txPg = usePaged(txList,10,JSON.stringify([q,st])); const refPg = usePaged(refList,10,JSON.stringify([refundQ,rst]));
+  }, [pays.data, q, st, from, to, city, adminById]);
+  const refList = useMemo(() => (refs.data ?? []).filter(r => dateMatch(r.created_at) && (!city || pays.data?.some(p => p.id === r.payment_id && cityForRef(p.plan_ref) === city))).filter((r) => rst === "all" || (rst === "open" ? ["pending_approval", "processing"].includes(r.status) : r.status === rst)).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ, from, to, city, pays.data, adminById]);
+  const txPg = usePaged(txList,10,JSON.stringify([q,st,from,to,city])); const refPg = usePaged(refList,10,JSON.stringify([refundQ,rst,from,to,city]));
   const n = (s: string) => (pays.data ?? []).filter((p) => p.status === s).length;
   const rn = (s: string) => (refs.data ?? []).filter((r) => r.status === s).length;
 
@@ -80,24 +86,25 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash admin-v3-workspace">
       {sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 100 }} /> : <div className="v3-payment-summary">
-        <div className="v3-metrics dash-cards">{[cards[0],cards[5],cards[4]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div>
+        <div className="v3-metrics dash-cards">{[cards[0],cards[5],cards[4]].map(([,v,l,money])=><button type="button" className="dash-card payment-summary-card" key={l} onClick={() => { if (l.startsWith("Pending refunds")) { setView("refunds"); setRst("open"); } else { setView("tx"); setSt("all"); } }}><b>{money ? rs(v) : v}</b><small>{l}</small></button>)}</div>
         <details className="v3-more-metrics"><summary>More payment statistics</summary><div className="dash-cards v3-metrics">{[cards[1],cards[2],cards[3]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div></details>
       </div>}
       <div className="adm-seg v3-tabs">
-        <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data?.length ?? 0}</small></button>
-        <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data?.length ?? 0}</small></button>
+        <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data?.length ?? "…"}</small></button>
+        <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data?.length ?? "…"}</small></button>
         <button onClick={reload} aria-label="Refresh">↻</button>
       </div>
 
+      <div className="admin-date-filters"><label>From (IST)<input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}/></label><label>To (IST)<input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}/></label><label>City<select aria-label="City" className="select" value={city} onChange={e => setCity(e.target.value)}><option value="">All cities</option>{ALL_CITIES.map(c => <option key={c} value={c}>{cityOpt(c)}</option>)}</select></label><button type="button" className="btn btn-white btn-sm" onClick={() => {setFrom("");setTo("");setCity("");}}>Clear filters</button><small>List filters only. Summary totals cover all dates and cities. Records without a mapped city appear under All cities.</small></div>
       {view === "tx" ? <>
         <div className="lib-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input className="adm-search" type="search" placeholder="Search payments or customer" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search payments" />
           <select className="select" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Payment status">
             <option value="all">All statuses</option>
-            {Object.entries(PAY_LABEL).map(([k, [, l]]) => <option key={k} value={k}>{l} ({n(k)})</option>)}
+            {Object.entries(PAY_LABEL).map(([k, [, l]]) => <option key={k} value={k}>{l} ({pays.data ? n(k) : "…"})</option>)}
           </select>
         </div>
-        {pays.error ? <LoadError label="transactions" retry={pays.reload} /> : !pays.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !txList.length ? <Empty>No payments yet.</Empty> : (
+        {pays.error ? <LoadError label="transactions" retry={pays.reload} /> : !pays.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !txList.length ? <Empty>{q.trim() || st !== "all" || from || to || city ? "No matching transactions." : "No payments yet."}</Empty> : (
           <div className="v3-list"><div className="v3-list-header"><span>Customer / event</span><span>Amount</span><span>Status</span><span>Details</span></div>
             {txPg.items.map(p => <button key={p.id} className="v3-list-row" onClick={() => setDetail(p.id)}><span className="v3-primary"><b>{p.customer_name ?? "Member"}</b><small>{p.plan_title ?? p.plan_ref} · {fmtDT(p.paid_at ?? p.created_at)}</small></span><strong>{rs(p.amount)}</strong><span><Pill m={PAY_LABEL} s={p.status} />{p.open_refund && <Pill m={REFUND_LABEL} s={p.open_refund} />}</span><span className="v3-review">Review ›</span></button>)}</div>
         )}
@@ -105,11 +112,11 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
       </> : <>
         <p className="adm-note">Refunds go to Razorpay immediately. The other admin gets an FYI. Total refunds cannot exceed the amount paid.</p>
         <div className="adm-seg v3-tabs">
-          {[["all", "All"], ...Object.entries(REFUND_LABEL).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
-            <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{k === "all" ? refs.data?.length ?? 0 : rn(k)}</small></button>)}
+          {[["all", "All"], ["open", "Pending refunds"], ...Object.entries(REFUND_LABEL).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
+            <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{refs.data ? (k === "all" ? refs.data.length : k === "open" ? rn("pending_approval") + rn("processing") : rn(k)) : "…"}</small></button>)}
         </div>
         <input className="adm-search v3-search" value={refundQ} onChange={e=>setRefundQ(e.target.value)} placeholder="Search refunds" aria-label="Search refunds" />
-        {refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>No refunds here.</Empty> : (
+        {refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>{refundQ.trim() || rst !== "all" || from || to || city ? "No matching refunds." : "No refunds yet."}</Empty> : (
           <div className="v3-list"><div className="v3-list-header"><span>Customer / event</span><span>Amount</span><span>Status</span><span>Details</span></div>
             {refPg.items.map(r => <button key={r.id} className="v3-list-row" onClick={() => setRefundDetail(r.id)}><span className="v3-primary"><b>{r.customer_name ?? "Member"}</b><small>{r.plan_title ?? "Refund"} · {fmtDT(r.created_at)}</small></span><strong>{rs(r.amount)}</strong><span><Pill m={REFUND_LABEL} s={r.status} /></span><span className="v3-review">Review ›</span></button>)}</div>
         )}

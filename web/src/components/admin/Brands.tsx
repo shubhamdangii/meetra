@@ -28,15 +28,15 @@ export function AdminBrands() {
   return (
     <motion.section className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="dash-cards v3-metrics" style={{ marginBottom: 12 }}>
-        {ST.map(([k, lbl]) => <button key={k} type="button" className="dash-card link" onClick={() => setSt(k)}><b>{n(k)}</b><small>{lbl}</small></button>)}
+        {ST.map(([k, lbl]) => <button key={k} type="button" className="dash-card link" onClick={() => setSt(k)}><b>{l.data ? n(k) : "…"}</b><small>{lbl}</small></button>)}
       </div>
       <div className="adm-bar">
-        <input className="adm-search" placeholder="Search company, name, message…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={st} onChange={(e) => setSt(e.target.value)}><option value="open">Open (new + talking)</option><option value="all">All</option>{ST.map(([k, lbl]) => <option key={k} value={k}>{lbl}</option>)}</select>
-        <select className="select" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Any type</option>{Object.entries(KIND).map(([k, lbl]) => <option key={k} value={k}>{lbl}</option>)}</select>
+        <input className="adm-search" aria-label="Search brand enquiries" placeholder="Search company, name, message…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Enquiry status" className="select" value={st} onChange={(e) => setSt(e.target.value)}><option value="open">Open (new + talking)</option><option value="all">All</option>{ST.map(([k, lbl]) => <option key={k} value={k}>{lbl}</option>)}</select>
+        <select aria-label="Enquiry type" className="select" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Any type</option>{Object.entries(KIND).map(([k, lbl]) => <option key={k} value={k}>{lbl}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={l.reload}>↻</button>
       </div>
-      {l.error ? <LoadError label="brand enquiries" retry={l.reload} /> : !l.data ? <div className="skeleton" style={{ minHeight: 140 }} /> : !list.length ? <Empty>No enquiries here. They arrive from the <b>For brands &amp; venues</b> page.</Empty> : (
+      {l.error ? <LoadError label="brand enquiries" retry={l.reload} /> : !l.data ? <div className="skeleton" style={{ minHeight: 140 }} /> : !list.length ? <Empty>{l.data.length ? "No matching enquiries. Try clearing filters." : <>No enquiries yet. They arrive from the <b>For brands &amp; venues</b> page.</>}</Empty> : (
         <div className="v3-list"><div className="v3-list-header"><span>Company / contact</span><span>Type</span><span>Status</span><span>Details</span></div>{pg.items.map(x=><button className="v3-list-row" key={x.id} onClick={()=>{setOpen(x);setNote(x.admin_note ?? "")}}><span className="v3-primary"><b>{x.company}</b><small>{x.name} · {x.city_slug ? cityName(x.city_slug) : "No city"} · {fmtDT(x.created_at)}</small></span><span>{KIND[x.kind] ?? x.kind}</span><span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{ST.find(([k])=>k===x.status)?.[1]}</span><span className="v3-review">Open ›</span></button>)}</div>
       )}
       <Pager pg={pg}/>

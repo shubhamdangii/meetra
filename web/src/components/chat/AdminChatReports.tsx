@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { Empty, Modal, Pager, fmtDT, usePaged } from "../admin/shared";
 type Report = { id: number; reason: string; body: string; sender_name: string; plan_ref: string; created_at: string; hidden_at: string | null };
 export default function AdminChatReports() {
-  const { client } = useAuth();
+  const { client } = useAuth(); const { confirm } = useApp();
   const [reports, setReports] = useState<Report[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,9 +23,9 @@ export default function AdminChatReports() {
   useEffect(() => { void load(); }, [load]);
   const resolve = async (id: number, hide: boolean) => {
     if (!client || lock.current) return;
-    if (hide && !window.confirm("Hide this message from the group?")) return;
     lock.current = true; setBusy(true);
     try {
+      if (!(await confirm({ title: hide ? "Hide this message?" : "Dismiss this report?", body: hide ? "The message will no longer be visible to the group." : "The report will be resolved without hiding the message.", ok: hide ? "Hide message" : "Dismiss report", danger: hide }))) return;
       const { error } = await client.rpc("community_resolve_report", { p_report_id: id, p_hide: hide });
       if (error) setError(error.message); else { setSelected(null); await load(); }
     } catch { setError("Could not resolve report."); }
@@ -34,7 +35,7 @@ export default function AdminChatReports() {
   const pg = usePaged(list,10,JSON.stringify([query,filter]));
   const report = reports?.find(r=>r.id===selected);
   return <section className="admin-v3-workspace">
-    <div className="v3-toolbar"><p className="muted">{reports?.length ?? 0} pending reports</p><button className="btn btn-white btn-sm" disabled={busy} onClick={load}>Refresh</button></div>
+    <div className="v3-toolbar"><p className="muted">{reports?.length ?? "…"} pending reports</p><button className="btn btn-white btn-sm" disabled={busy} onClick={load}>Refresh</button></div>
     <div className="adm-bar"><input className="adm-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search sender, event or message" aria-label="Search reports"/><select className="select" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Message visibility"><option value="all">All pending</option><option value="visible">Visible messages</option><option value="hidden">Hidden messages</option></select></div>
     {error && <p role="alert">{error}</p>}
     {reports === null ? error ? <button className="btn btn-white" onClick={load}>Retry</button> : <div className="skeleton" style={{minHeight:100}}/> : !list.length ? <Empty>{reports.length ? "No matching reports." : "No pending reports."}</Empty> :

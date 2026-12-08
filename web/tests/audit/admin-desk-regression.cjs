@@ -36,6 +36,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
+   else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
+   else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
+   else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
    else if(op==='admin_hosts')data=[];
@@ -85,7 +88,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.getByRole('heading',{name:/desk\./})).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -337,13 +340,67 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    await close(f);
  });
+ await check('admin UX audit: IST, dashboard shortcuts, pending-first approvals and create steps',async()=>{
+   for(const width of [1280,390]){
+     const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
+     const summary={events:{live:1,upcoming:1,completed:0,hidden:0,no_host:1,seats:12,booked:3},requests:{total:2,confirmed:3,pending:1,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[{id:804,title:'Future meetup',city:'jaipur',starts_at:'2026-12-08T23:15:00Z',seats:12,booked:3,host:null}],hosts:[]};
+     await p.route('**/rpc/admin_dashboard_range',r=>r.fulfill({json:summary}));
+     await p.route('**/rpc/admin_payments_summary',r=>r.fulfill({json:{collected:1000,successful:1,failed:0,refunded:0,refunds_done:0,pending_refunds:1,pending_amount:500,net:1000}}));
+     await p.reload();
+     await expect(p.locator('.dash-occ')).toContainText(/9 Dec, 4:45 am/i);
+     await expect(p.locator('.dash-keys')).toContainText('Other requests (including confirmed)');
+     await expect(p.getByText('Quick actions',{exact:true})).toBeVisible();
+     await expect(p.locator('.dash-alerts')).toContainText('pending refunds');
+     await p.screenshot({path:'test-results/admin-ux-dashboard-'+(process.env.HOST_WEBKIT?'webkit-':'chromium-')+width+'.png',fullPage:true});
+     await p.getByRole('button',{name:'Manage events'}).click();
+     await p.getByRole('button',{name:/New event/}).click();
+     await p.getByRole('button',{name:/Create from scratch/}).click();
+     const d=p.getByRole('dialog',{name:'New event (draft)'});
+     await expect(d).toBeVisible();
+     await expect(d.getByRole('textbox',{name:'Title *'})).toBeVisible();
+     await d.getByRole('textbox',{name:'Title *'}).fill('Example review');
+     await d.getByRole('button',{name:'Continue',exact:true}).click();
+     await expect(d.getByRole('textbox',{name:'Area *'})).toBeVisible();
+     await d.getByRole('button',{name:'Continue',exact:true}).click();
+     await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
+     await d.getByRole('button',{name:'Continue',exact:true}).click();
+     await expect(d.locator('.event-create-review')).toContainText('Example review');
+     await p.screenshot({path:'test-results/admin-ux-create-'+(process.env.HOST_WEBKIT?'webkit-':'chromium-')+width+'.png',fullPage:true});
+     await d.getByRole('button',{name:'Back',exact:true}).click();
+     await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
+     await d.getByRole('button',{name:'Close',exact:true}).last().click();
+     await p.goto(base+'/admin/?tab=approvals');
+     await expect(p.getByRole('tab',{name:/Waiting/})).toHaveAttribute('aria-selected','true');
+     await close(f);
+   }
+ });
+ await check('admin UX audit: seat capacity and payment filters use isolated server facts',async()=>{
+   const f=await fixture({width:1280}),p=f.page;
+   await p.route('**/rpc/plan_counts',r=>r.fulfill({json:[{plan_ref:'memory-804',approved_seats:5,waitlisted:0,interested:0,skipped:0}]}));
+   await p.getByRole('button',{name:/Review request for Test Guest/}).click();
+   await expect(p.locator('.seat-capacity')).toContainText('12 seats');
+   await expect(p.locator('.seat-capacity')).toContainText('7 available');
+   await p.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
+   const payment={id:1,created_at:'2026-12-08T23:15:00Z',paid_at:'2026-12-08T23:15:00Z',amount:1000,refunded_amount:0,refundable:1000,status:'paid',plan_ref:'x804-jaipur-20261209',plan_title:'Jaipur meetup',customer_name:'Fixture guest',rzp_payment_id:'mock-pay',rzp_order_id:'mock-order'};
+   await p.route('**/rpc/admin_payments',r=>r.fulfill({json:[payment]}));
+   await p.route('**/rpc/admin_refunds',r=>r.fulfill({json:[]}));
+   await p.goto(base+'/admin/?tab=payments');
+   await expect(p.getByText('Fixture guest',{exact:true})).toBeVisible();
+   await p.getByLabel('From (IST)').fill('2026-12-09');
+   await expect(p.getByText('Fixture guest',{exact:true})).toBeVisible();
+   await p.getByLabel('City',{exact:true}).selectOption('bhilwara');
+   await expect(p.getByText('No matching transactions.',{exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Clear filters'}).click();
+   await expect(p.getByText('Fixture guest',{exact:true})).toBeVisible();
+   await close(f);
+ });
  await check('all admin sections open, failed reads recover and landing guide is reachable',async()=>{
- const f=await fixture(),p=f.page;
+ const f=await fixture({width:1280}),p=f.page;
  const summary={events:{live:2,upcoming:2,completed:0,hidden:0,no_host:0,seats:24,booked:4},requests:{total:4,confirmed:4,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
  const sums={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
  const values={admin_dashboard_range:summary,admin_payments_summary:sums};
  const failures={dashboard:['admin_dashboard_range','dashboard totals'],payments:['admin_payments','transactions'],hosts:['admin_hosts','hosts'],interest:['admin_interest_summary','interest counts'],brands:['admin_partner_leads','brand enquiries'],team:['admin_team','sub-admins'],activity:['admin_activity','activity']};
- const labels={dashboard:'Dashboard',approvals:'Approvals',payments:'Payments',events:'Events',hosts:'Hosts',requests:'Seat requests',door:'Door check-in',interest:'Interest',brands:'Brand enquiries',team:'Team',activity:'Activity',cities:'Cities'};
+ const labels={dashboard:'Dashboard',approvals:'Approvals',payments:'Payments',events:'Events',hosts:'Hosts',requests:'Seat requests',door:'Door check-in',interest:'Interest',brands:'Brand enquiries',team:'Team',activity:'Activity',cities:'Cities',chat:'Chat reports'};
  let fail='',reads=0;
  await p.route('**/rpc/**',async route=>{
    const op=new URL(route.request().url()).pathname.split('/').pop();

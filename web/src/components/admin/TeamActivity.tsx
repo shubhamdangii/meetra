@@ -69,8 +69,8 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
         </div>
       </details>
       <form className="adm-bar" onSubmit={add}>
-        <input className="adm-search" type="email" placeholder="Their login email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
+        <input className="adm-search" type="email" aria-label="Sub-admin login email" placeholder="Their login email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <select aria-label="Sub-admin city" className="select" value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
         <button className="btn btn-sun btn-sm" type="submit">Add</button>
       </form>
       {err && <p className="form-msg err">{err}</p>}
@@ -101,9 +101,9 @@ const WORD: Record<string, string> = { created: "Created", updated: "Changed", d
 const TONE: Record<string, string> = { approved: "ok", attended: "ok", active: "ok", created: "new", submitted: "wait", resubmitted: "wait", pending: "wait", waitlisted: "wait",
   rejected: "bad", declined: "bad", cancelled: "bad", deleted: "bad", inactive: "bad", withdrawn: "muted", hidden: "muted", updated: "new" };
 const SKIP = new Set(["updated_at", "created_at", "time_label", "end_label", "starts_on", "host_name", "approved_at", "plan_ref", "id", "created_by"]);
-const dayKey = (s: string) => new Date(s).toDateString();
+const dayKey = (s: string) => new Date(s).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const dayLabel = (s: string) => { const d = new Date(s), t = new Date(); const y = new Date(Date.now() - 864e5);
-  return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+  return dayKey(s) === dayKey(t.toISOString()) ? "Today" : dayKey(s) === dayKey(y.toISOString()) ? "Yesterday" : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }); };
 const val = (k: string, v: unknown) => v == null || v === "" ? "–" : /_at$/.test(k) && typeof v === "string" ? fmtDT(v) : Array.isArray(v) ? (v.length ? v.join(", ") : "–") : typeof v === "object" ? "…" : String(v);
 
 /** What changed, in words: "Seats: 10 → 20". */
@@ -142,7 +142,7 @@ export function AdminActivity() {
             <button key={x.id} type="button" className={`act-item ${open === x.id ? "open" : ""}`} onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id}>
               <span className="act-ic" aria-hidden="true">{ICON[x.entity] ?? "•"}</span>
               <span className="act-main">
-                <span className="act-top"><span className={`act-pill t-${TONE[x.action] ?? "new"}`}>{WORD[x.action] ?? x.action}</span><small>{new Date(x.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })} · {x.who ?? "system"}</small></span>
+                <span className="act-top"><span className={`act-pill t-${TONE[x.action] ?? "new"}`}>{WORD[x.action] ?? x.action}</span><small>{new Date(x.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })} · {x.who ?? "system"}</small></span>
                 <b>{x.summary}</b>
                 {open === x.id && <Changes d={x.details} />}
               </span>

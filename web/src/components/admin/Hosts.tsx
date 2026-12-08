@@ -153,7 +153,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
     <motion.div className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
-        <input className="adm-search" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
+        <input className="adm-search" aria-label="Search hosts" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
         <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <select className="select" value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event"><option value="">All events</option>
           {(ev.data ?? []).filter((e) => e.host_id && (!city || e.city_slug === city)).map((e) => <option key={e.id} value={e.id}>{e.title} · {fmtDT(e.starts_at)}</option>)}</select>
@@ -174,7 +174,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
           ))}<Pager pg={waitingPg}/>
         </div>
       )}
-      {hs.error ? <LoadError label="hosts" retry={hs.reload} /> : !hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No hosts match. Tap <b>＋ Add host</b>.</Empty> : (
+      {hs.error ? <LoadError label="hosts" retry={hs.reload} /> : !hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>{hs.data.length ? "No hosts match your filters." : <>No hosts yet. Tap <b>＋ Add host</b>.</>}</Empty> : (
         <div className="v3-list"><div className="v3-list-header"><span>Host / city</span><span>Rating / events</span><span>Status</span><span>Details</span></div>{pg.items.map(h=><button key={h.id} className="v3-list-row" onClick={()=>setView(h)}><span className="v3-primary"><b>{h.name}</b><small>{h.cities.map(cityName).join(", ")} · {h.upcoming_events} upcoming{h.pending_req ? " · "+h.pending_req : ""}</small></span><span><span className="v3-rating">{h.avg_rating == null ? "No rating" : "★ "+Number(h.avg_rating).toFixed(1)} ({h.reviews})</span><small className="v3-secondary">{h.total_events} events · {h.bookings} bookings</small></span><span><Chip s={h.status}/></span><span className="v3-review">Open ›</span></button>)}</div>
       )}
       <Pager pg={pg}/>

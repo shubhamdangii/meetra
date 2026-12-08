@@ -27,7 +27,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("all"); const [kind, setKind] = useState<string>("");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("pending"); const [kind, setKind] = useState<string>("");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const actionLock = useRef(false);
   const [pending, setPending] = useState(false);
@@ -97,9 +97,9 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       <div className="ops-kpis approval-kpis">{([["pending", "Waiting", "Needs a decision"], ["approved", "Approved", "Already live"], ["rejected", "Rejected", "Needs attention"]] as const).map(([k,l,desc]) => <button key={k} type="button" className={"ops-kpi " + (k === "pending" ? "pending" : "")} aria-pressed={kind !== "brand" && tab === k} onClick={() => { if (kind === "brand") setKind(""); setTab(tab === k && kind !== "brand" ? "all" : k); }}><span>{l}</span><b>{r.data ? (kind === "brand" ? r.data.filter(x => x.status === k).length : count(k)) : "…"}</b><small>{desc}</small></button>)}</div>
       <details className="ops-info"><summary>How approvals work</summary><p>Every admin change is listed here. Main admins don&apos;t need each other: changes are live as soon as one admin makes them, and the other gets an FYI. Old requests that still wait can be approved by either admin.</p></details>
       <div className="ops-search"><input className="adm-search" aria-label="Search approvals" placeholder="Search approvals" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" onClick={() => { done(); if (kind === "brand") leads.reload(); }} aria-label="Refresh" disabled={kind === "brand" ? leads.loading : r.loading}>↻ Refresh</button></div>
-      <div className="ops-tabs" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{kindCount(k)}</small></button>)}</div>
-      {kind !== "brand" && <div className="ops-tabs ops-status-tabs" role="tablist" aria-label="Approval status">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{count(k)}</small></button>)}</div>}
-      <div className="ops-listhead"><b>{kind === "brand" ? "Brand enquiries" : "Approval requests"}</b><small>{kind === "brand" ? brandList.length : list.length} matching results</small></div>
+      <div className="ops-tabs" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{(k === "brand" ? leads.data : r.data) ? kindCount(k) : "…"}</small></button>)}</div>
+      {kind !== "brand" && <div className="ops-tabs ops-status-tabs" role="tablist" aria-label="Approval status">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{r.data ? count(k) : "…"}</small></button>)}</div>}
+      <div className="ops-listhead"><b>{kind === "brand" ? "Brand enquiries" : "Approval requests"}</b><small>{(kind === "brand" ? leads.data : r.data) ? (kind === "brand" ? brandList.length : list.length) + " matching results" : "Loading results…"}</small></div>
       {kind === "brand" ? (leads.error ? <div role="alert">{leads.error} <button className="pill" onClick={leads.reload}>Retry</button></div> : !leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !brandList.length ? <Empty>No brand or venue enquiries match.</Empty> : (
         <><ul className="appr-list">{brandPg.items.map((x) => (
           <li key={x.id}>
@@ -109,7 +109,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
             <button className="adm-cta" onClick={() => goBrands?.()}>Open →</button>
           </li>))}</ul><Pager pg={brandPg} /></>)) : <>
       {r.error && <div className="form-msg err" role="alert">{r.error} <button type="button" className="pill" onClick={r.reload}>Retry</button></div>}
-      {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No changes here.</Empty> : (
+      {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>{q.trim() ? "No matching approvals." : tab === "pending" ? "No approvals waiting for a decision." : "No changes here."}</Empty> : (
         <ul className="appr-list">{pg.items.map((x) => (
           <li key={x.id} className={focus === x.req_no ? "focus" : ""}>
             <button type="button" className="appr-main" onClick={() => { setErr(null); setOpenId(x.id); }}>

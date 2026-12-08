@@ -109,6 +109,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const sel = event ? byId(event) : undefined;
   const count = (s: string) => matching.filter((r) => !r.expired && (!s || r.status === s)).length;
   const review = reviewId == null ? undefined : scoped.find(r => r.request_id === reviewId);
+  const capacity = useRpc<{ plan_ref: string; approved_seats: number }[]>("plan_counts", { p_refs: review ? [review.plan_ref] : [] }, !!review);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setFeedback(null); setReviewId(r.request_id); };
   const closeReview = () => { if (actionLock.current) return; setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
   useEffect(() => {
@@ -230,7 +231,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
         {review && <div className="seat-v3-detail">
           <div className="seat-v3-detail-scroll">
             <div className="seat-v3-detail-person">{avatar(review)}<div><h2 tabIndex={-1} ref={reviewHeading}>{review.full_name || review.display_name}</h2><small>Request #{review.request_id} · {review.party_size} {review.party_size === 1 ? "seat" : "seats"}</small></div>{chip(review)}</div>
-            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {hostOf(review)}</p>{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
+            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {hostOf(review)}</p>{evOf(review) && <p className="seat-capacity">Capacity: <b>{evOf(review)!.seats}</b> seats · <b>{capacity.data?.[0] ? Math.max(0, evOf(review)!.seats - capacity.data[0].approved_seats) : "…"}</b> available (last loaded){capacity.error && <button type="button" className="adm-link" onClick={capacity.reload}>Retry availability</button>}</p>}{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
             <section className="seat-v3-detail-section"><h3>Booking details</h3><dl className="seat-v3-detail-facts">
               <div><dt>Requested</dt><dd>{fmtDT(review.requested_at)}</dd></div>
               <div><dt>Profile score</dt><dd><span className="score-pill">{review.profile_score}</span> / 100</dd></div>

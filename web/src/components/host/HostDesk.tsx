@@ -242,7 +242,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       <Modal open={!!form} onClose={() => setForm(null)} wide title={form?.id ? "Edit your event" : "Propose an event"}>
         {form && <>
           <p className="adm-note">Saved as a draft first. Nothing is public until the team approves it.</p>
-          <EventForm value={form.f} onChange={(f) => setForm({ ...form, f })} hosts={[]} lockCity hideHost />
+          <EventForm value={form.f} onChange={(f) => setForm({ ...form, f })} hosts={[]} lockCity hideHost adminUX={false} />
           {!form.id && <div className="adm-form"><RepeatPick value={rep} firstYmd={form.f.starts.slice(0, 10)} onChange={setRep} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">

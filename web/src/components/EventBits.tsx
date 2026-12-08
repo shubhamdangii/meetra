@@ -53,12 +53,12 @@ export function ExactLocation({ planRef, compact = false }: { planRef: string; c
 }
 
 /* ---------- event type + cover/photo picker ---------- */
-export function EventTypePicker({ type, title, category, image, onChange }: { type: string; title: string; category: string; image: string; onChange: (v: { event_type: string; image_url: string }) => void }) {
+export function EventTypePicker({ type, title, category, image, onChange, searchable = false }: { type: string; title: string; category: string; image: string; searchable?: boolean; onChange: (v: { event_type: string; image_url: string }) => void }) {
   const auth = useAuth(); const { toast } = useApp();
   const uploads = useTypeUploads();
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const coverGroup = useId();
+  const coverGroup = useId(); const typeId = useId(); const [typeSearch, setTypeSearch] = useState("");
   const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category);
   const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
@@ -82,15 +82,16 @@ export function EventTypePicker({ type, title, category, image, onChange }: { ty
 
   return (
     <div className="field span2 type-pick">
-      <label htmlFor="ev-type">Event type</label>
-      <select id="ev-type" value={other ? "__other" : type || "__none"} onChange={(e) => {
+      {searchable && <input type="search" aria-label="Search event types" placeholder="Search event types" value={typeSearch} onChange={e => setTypeSearch(e.target.value)} />}
+      <label htmlFor={typeId}>Event type</label>
+      <select id={typeId} value={other ? "__other" : type || "__none"} onChange={(e) => {
         if (e.target.value === "__other") { setOtherOpen(true); onChange({ event_type: "", image_url: "" }); return; }
         setOtherOpen(false);
         const t = e.target.value === "__none" ? "" : e.target.value;
         onChange({ event_type: t, image_url: "" });
       }}>
         <option value="__none">Choose an event type…</option>
-        {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        {EVENT_TYPES.filter(t => !searchable || t === type || t.toLowerCase().includes(typeSearch.trim().toLowerCase())).map((t) => <option key={t} value={t}>{t}</option>)}
         <option value="__other">✦ Other (write your own)</option>
       </select>
       {other && <input aria-label="Your event type" value={type} maxLength={60} placeholder="e.g. Chess Café, Poetry Picnic" autoFocus={otherOpen && !type}

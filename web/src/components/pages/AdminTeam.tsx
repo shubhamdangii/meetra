@@ -124,7 +124,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   useEffect(() => { if (!hit || hit.kind === "bad") return; const t = setTimeout(() => setHit(null), 3500); return () => clearTimeout(t); }, [hit]);
 
   const [guestStatus,setGuestStatus]=useState("all");
-  const matches=(guests ?? []).filter(g=>(guestStatus==="all" || (guestStatus==="in" ? g.status==="attended" : g.status!=="attended")) && (!gq || `${g.full_name ?? ""} ${g.display_name ?? ""} ${String(g.request_id).padStart(5,"0")} ${g.phone ?? ""}`.toLowerCase().includes(gq.toLowerCase().replace(/^#/,"")))).sort((a,b)=>Number(a.status==="attended")-Number(b.status==="attended"));
+  const matches=(guests ?? []).filter(g=>(guestStatus==="all" || (guestStatus==="in" ? g.status==="attended" : g.status!=="attended")) && (!gq || (gq.startsWith("#") ? g.request_id === Number(gq.slice(1)) : `${g.full_name ?? ""} ${g.display_name ?? ""} ${String(g.request_id).padStart(5,"0")} ${g.phone ?? ""}`.toLowerCase().includes(gq.toLowerCase())))).sort((a,b)=>Number(a.status==="attended")-Number(b.status==="attended"));
   const guestPg=usePaged(matches);
   useEffect(()=>guestPg.setPage(1),[plan,gq,guestStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -143,7 +143,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             </motion.button>
           )}
         </AnimatePresence>
-        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (/^#?[0-9]+$/.test(code.trim())) { setGuestStatus("all"); setGq(code.trim().replace(/^#0*|^0+/, "")); toast("Verify the guest before tapping Check in"); } else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
+        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (/^#?[0-9]+$/.test(code.trim())) { const id=Number(code.trim().replace(/^#/, "")); const found=sorted.find(p => lists[p.id]?.some(g => g.request_id === id)); if(found){setCityF(found.city);setDayF(found.day);setPlan(found.id);setHit(null);setGuestStatus("all");setGq("#"+String(id));toast("Verify the guest before tapping Check in");}else{setHit({kind:"bad",title:"Guest not found in loaded plans",sub:"Refresh the lists or verify the pass with the guest."});loadAll();} } else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
           <span className="ci-hash" aria-hidden="true">#</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" placeholder="Pass number" aria-label="Pass number, for example 00123" />
           <motion.button whileTap={{ scale: 0.95 }} className="ci-go" type="submit">Find guest</motion.button>

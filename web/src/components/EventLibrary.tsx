@@ -467,12 +467,12 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
         <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => openTab(k)}>
             {tab === k && <motion.span layoutId={"lib-tab-" + mode} className="lib-tab-bg" transition={spring} />}
-            <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
+            <span className="lib-tab-l">{l} <small>{events === null ? "…" : counts[k] ?? 0}</small></span>
           </button>))}
-          {admin && <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{counts.templates ?? 0}</small></span></button>}
+          {admin && <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{events === null ? "…" : counts.templates ?? 0}</small></span></button>}
         </div>
         {admin && <select className="select events-v2-more-status" aria-label="More event statuses" value={selectedOther ? tab : ""} onChange={e => { if (e.target.value) openTab(e.target.value as Tab); else openTab("live"); }}>
-          <option value="">More statuses</option><option value="hidden">Hidden ({counts.hidden ?? 0})</option><option value="cancelled">Cancelled ({counts.cancelled ?? 0})</option>
+          <option value="">More statuses</option><option value="hidden">Hidden ({events === null ? "…" : counts.hidden ?? 0})</option><option value="cancelled">Cancelled ({events === null ? "…" : counts.cancelled ?? 0})</option>
         </select>}
       </div>}
       {focus && <p className="ev-focus">Showing live events {focus === "attention" ? "needing attention" : focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
@@ -506,7 +506,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   {selecting && switchable(c) ? <input type="checkbox" className="ev-pick" checked={chosen.includes(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : selecting ? <span className="ev-pick" aria-hidden="true" /> : null}
                   <button type="button" className="ev-time" onClick={() => onOpen?.(e)}><b>{fmtTime(e.starts_at)}</b><small>to {fmtTime(e.ends_at)}{ends ? ` ${fmtDay(e.ends_at)}` : ""}</small><small>{fmtDur(e.starts_at, e.ends_at)}</small></button>
                   <button type="button" className="ev-main" onClick={() => onOpen?.(e)}>
-                    <b>{e.emoji} {c.title}</b>
+                    <b>{e.emoji} {c.title}</b>{/^QA TEST ONLY\b/i.test(c.title) && <small className="admin-test-label">Test-labelled event · review visibility</small>}
                     <small>📍 {e.area ? `${e.area}, ` : ""}{cityName(e.city_slug)}</small>
                     <small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small>
                   </button>
@@ -677,7 +677,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
               })}</div></div>}
             <div className="field"><label htmlFor="lib-cat">Category</label><select id="lib-cat" value={add.f.category} onChange={(e) => setF({ category: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Other</option></select></div>
             {add.f.category === "other" && <div className="field"><label htmlFor="lib-category-other">Your category *</label><input id="lib-category-other" value={add.f.other} maxLength={40} onChange={(e) => setF({ other: e.target.value })} /></div>}
-            <EventTypePicker title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
+            <EventTypePicker searchable={admin} title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
             <AudiencePick value={add.f.audience} onChange={(v) => setF({ audience: v })} />
             <DayPartPick value={add.f.day_part} starts={add.f.starts} onChange={(v) => setF({ day_part: v })} />
             <div className="field"><label htmlFor="lib-date">{add.rep.days.length ? "First date *" : "Date *"}</label><input id="lib-date" type="date" min={new Date().toISOString().slice(0, 10)} value={add.date} onChange={(e) => setWhen(e.target.value, startT, endT)} /></div>

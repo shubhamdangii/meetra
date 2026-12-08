@@ -33,9 +33,9 @@ type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "intere
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat"];
 const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
 const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports" };
-const primaryTabs: Tab[] = ["dashboard", "requests", "events", "approvals"];
-const operations: Tab[] = ["payments", "hosts", "door"];
-const management: Tab[] = ["interest", "brands", "team", "activity", "cities", "chat"];
+const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
+const operations: Tab[] = ["approvals", "hosts"];
+const management: Tab[] = ["cities", "team", "chat", "activity"];
 const paths: Record<Tab | "more", string> = {
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   requests: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M14 6v12",
@@ -190,7 +190,7 @@ function AdminWorkspace() {
   const navButton = (k: Tab) => {
     const label = k === "hosts" && !isMain ? "Host applications" : labels[k];
     return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-      <NavIcon tab={k} /><span>{label}</span>{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
     </button>;
   };
 
@@ -207,13 +207,15 @@ function AdminWorkspace() {
       </header>
       <nav className="admin-v2-nav" aria-label="Admin sections" ref={navRef}>
         <div className="admin-v2-primary">
-          <p className="admin-v2-nav-label">Operations</p>
+          <p className="admin-v2-nav-label">Workspace</p>
           {(isMain ? primaryTabs : cityTabs).map(navButton)}
           {isMain && <button ref={moreRef} type="button" className={`admin-v2-more ${!primaryTabs.includes(tab) ? "on" : ""}`} aria-expanded={moreOpen} aria-controls="admin-extra-sections" onClick={() => setMoreOpen(v => !v)}><NavIcon tab="more" /><span>More</span></button>}
         </div>
         {isMain && <div id="admin-extra-sections" className={`admin-v2-extra ${moreOpen ? "expanded" : ""}`}>
           <p className="admin-v2-nav-label admin-v2-extra-title">More operations</p>
           {operations.map(navButton)}
+          <p className="admin-v2-nav-label">Finance</p>{navButton("payments")}
+          <p className="admin-v2-nav-label">Growth</p>{navButton("interest")}{navButton("brands")}
           <p className="admin-v2-nav-label">Management</p>
           {management.map(navButton)}
         </div>}
@@ -227,6 +229,7 @@ function AdminWorkspace() {
         </div>
       {tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
+            quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}
             city={params.get("dashCity") ?? ""}
             onFilter={(key, value) => changeView({ [key]: value }, true)}

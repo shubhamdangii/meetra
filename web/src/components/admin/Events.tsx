@@ -165,42 +165,51 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-export function EventForm({ value, onChange, hosts, lockCity, hideHost }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean }) {
+export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, adminUX = true }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
   const closesAt = value.starts ? toLocalInput(new Date(istMs(value.starts) - 60 * 60 * 1000).toISOString()) : "";
   const cats = CATEGORIES as { id: string; label: string; icon: string }[];
   return (
-    <div className="adm-form">
-      <div className="field span2"><label>Title *</label><input value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" /></div>
-      <div className="field"><label>City *</label><select value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
-      <div className="field"><label>Category *</label><select value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
+    <div className="adm-form admin-event-form">
+      <div style={{ display: step === undefined || step === 0 ? "contents" : "none" }}>
+      {adminUX && <h4 className="span2 event-form-section">Basic information</h4>}
+      <div className="field span2"><label>Title *</label><input aria-label="Title *" value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" /></div>
+      <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
+      <div className="field"><label>Category *</label><select aria-label="Category *" value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
       <AudiencePick value={value.audience} onChange={(v) => set("audience", v)} />
       <DayPartPick value={value.day_part} starts={value.starts} onChange={(v) => set("day_part", v)} />
-      {value.category === "other" && <div className="field"><label>Your category *</label><input value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus /></div>}
-      {!hideHost && <div className="field"><label>Host</label><select value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
+      {value.category === "other" && <div className="field"><label>Your category *</label><input aria-label="Your category *" value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus /></div>}
+      {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
-      <EventTypePicker title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
-      <div className="field"><label>Area *</label><input value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
-      <div className="field"><label>Exact location (Google Maps link)</label><input type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} />
+      <EventTypePicker searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
+      </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
+      {adminUX && <h4 className="span2 event-form-section">Location</h4>}
+      <div className="field"><label>Area *</label><input aria-label="Area *" value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
+      <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} />
         <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Only confirmed guests who have paid see it, in Your plans."}</small></div>
-      <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
-      <div className="field"><label>Meeting point <span className="hint">everyone sees it</span></label><input value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
-      <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
-      <div className="field"><label>Starts *</label><input type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
-      <div className="field"><label>Ends *</label><input type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
-      <div className="field"><label>Booking closes (1 hour before)</label><input type="datetime-local" value={closesAt} readOnly aria-readonly="true" />
+      <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
+      <div className="field"><label>Meeting point <span className="hint">everyone sees it</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
+      <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
+      {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
+      <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
+      <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
+      <div className="field"><label>Booking closes (1 hour before)</label><input aria-label="Booking closes (1 hour before)" type="datetime-local" value={closesAt} readOnly aria-readonly="true" />
         <small className="muted">Bookings close automatically one hour before the event starts (IST).</small></div>
-      <div className="field"><label>Seats *</label><input type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
-      <div className="field"><label>Price type</label><select value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
+      </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
+      {adminUX && <h4 className="span2 event-form-section">Seats and price</h4>}
+      <div className="field"><label>Seats *</label><input aria-label="Seats *" type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
+      <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => set("price", e.target.value)} /></div>}
-      <div className="field"><label>Emoji</label><input value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
-      <div className="field span2"><label>Description</label><textarea rows={3} maxLength={600} value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
-      <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} /></div>
-      <div className="field span2"><label>Tags (comma separated, max 4)</label><input value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Women only" /></div>
+      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => set("price", e.target.value)} /></div>}
+      {adminUX && <h4 className="span2 event-form-section">Event description</h4>}
+      <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
+      <div className="field span2"><label>Description</label><textarea aria-label="Description" rows={3} maxLength={600} value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
+      <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} /></div>
+      <div className="field span2"><label>Tags (comma separated, max 4)</label><input aria-label="Tags (comma separated, max 4)" value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Women only" /></div>
+      </div>
     </div>
   );
 }
@@ -228,6 +237,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
   const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
+  const [createStep, setCreateStep] = useState(0);
+  useEffect(() => { setCreateStep(0); }, [edit?.mode, edit?.ev?.id]);
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -282,7 +293,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
-    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined }); if (problem) return setErr(problem);
+    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event)/.test(problem) ? 1 : 2); return setErr(problem); }
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
     if (edit.mode === "change" && edit.ev) {
@@ -361,7 +372,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
           {hosts.filter((h) => !city || h.city_slug === city).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={refresh}>↻</button>
       </div>
-      <div className="adm-seg">{FILTERS.map((f) => <button key={f} className={st === f ? "on" : ""} onClick={() => setSt(f)}>{f === "all" ? "All" : f === "pending" ? "Pending" : f[0].toUpperCase() + f.slice(1)} <small>{counts[f]}</small></button>)}</div>
+      <div className="adm-seg">{FILTERS.map((f) => <button key={f} className={st === f ? "on" : ""} onClick={() => setSt(f)}>{f === "all" ? "All" : f === "pending" ? "Pending" : f[0].toUpperCase() + f.slice(1)} <small>{ev.data ? counts[f] : "…"}</small></button>)}</div>
       {ev.error && <p className="form-msg err">{ev.error}</p>}
       {!ev.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No events here yet. Tap <b>＋ New event</b> to start a draft.</Empty> : (
         <div className="tbl-wrap"><table className="adm-tbl">
@@ -413,21 +424,24 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       </Modal>
       <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
         {edit && <>
+          {edit.mode === "new" && <nav className="event-create-steps" aria-label="Create event steps">{["Basic info","Location & time","Seats & details","Review"].map((label,i) => <button type="button" key={label} disabled={busy} aria-current={i === createStep ? "step" : undefined} onClick={() => {setCreateStep(i);setErr(null);}}>{i+1}. {label}</button>)}</nav>}
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
           {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
             <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
-            <EventTypePicker title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
+            <EventTypePicker searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
-          </> : <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />}</fieldset>
-          {edit.mode === "new" && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
+          </> : <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} step={edit.mode === "new" ? createStep : undefined} />}</fieldset>
+          {edit.mode === "new" && createStep === 1 && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
+          {edit.mode === "new" && createStep === 3 && <dl className="event-create-review"><div><dt>Event</dt><dd>{edit.f.title || "Not entered"} · {cityName(edit.f.city_slug)}</dd></div><div><dt>Location</dt><dd>{edit.f.area || "Not entered"}</dd></div><div><dt>Starts (IST)</dt><dd>{edit.f.starts.replace("T"," ") || "Not entered"}</dd></div><div><dt>Ends (IST)</dt><dd>{edit.f.ends.replace("T"," ") || "Not entered"}</dd></div><div><dt>Seats and price</dt><dd>{edit.f.seats} seats · {edit.f.price_type === "free" ? "Free" : "₹" + edit.f.price}</dd></div><div><dt>Host</dt><dd>{hosts.find(h => String(h.id) === String(edit.f.host_id))?.name || "Assign later"}</dd></div></dl>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
-          <div className="adm-row-end">
+          <div className="adm-row-end admin-sticky-actions">
             <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setEdit(null)}>Close</button>
-            {(edit.mode === "new" || edit.mode === "draft") && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>
+            {edit.mode === "new" && createStep > 0 && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => {setCreateStep(s => s-1);setErr(null);}}>Back</button>}
+            {(edit.mode === "draft" || (edit.mode === "new" && createStep === 3)) && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
+            {edit.mode === "new" && createStep < 3 ? <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => {setCreateStep(s => s+1);setErr(null);}}>Continue</button> : <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>}
           </div>
         </>}
       </Modal>
@@ -464,6 +478,7 @@ function EventActivity() {
 /** Who created, changed, switched, cancelled or deleted this event, what changed (old → new) and when. */
 export function EventHistory({ id }: { id: number }) {
   const h = useRpc<{ at: string; who: string; action: string; summary: string; details: Record<string, unknown> }[]>("admin_event_history", { p_id: id });
+  if (h.error) return <p className="form-msg err" role="alert">Couldn’t load event history. <button className="pill" onClick={h.reload}>Retry</button></p>;
   if (!h.data) return <div className="skeleton" style={{ minHeight: 120 }} />;
   if (!h.data.length) return <Empty>No history yet.</Empty>;
   return (

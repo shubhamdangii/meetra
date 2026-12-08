@@ -31,7 +31,8 @@ function rangeDates(r: Range): [string, string] {
 }
 const dayLabel = (d: string) => new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam, city, onFilter }: {
+export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam, city, onFilter, quickAction }: {
+  quickAction: (tab: "events" | "requests" | "door" | "payments") => void;
   openEvents: (scope: DashboardEventScope) => void;
   openRequests: (scope: DashboardRequestScope) => void;
   openEvent: (id: number) => void;
@@ -49,6 +50,7 @@ export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam
     return () => { window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
   }, [d.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const refund = useRpc<{ pending_refunds: number; pending_amount: number }>("admin_payments_summary");
   const x = d.data;
   const cards: [string, number | undefined, DashboardEventScope["kind"] | DashboardRequestScope["kind"]][] = [
     ["📅", x?.events.upcoming, "Upcoming"], ["✅", x?.requests.confirmed, "Confirmed seats"],
@@ -57,7 +59,7 @@ export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam
   ];
   const metric = ([ic, n, l]: typeof cards[number]) => (
     <button key={l} type="button" className="dash-kpi" onClick={() => { if (l === "Live events" || l === "Upcoming" || l === "Completed") openEvents({ kind: l, from, to, city }); else if (l !== "Live events without a host") openRequests({ kind: l, from, to, city }); }}>
-      <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small>
+      <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l === "Seat requests" ? "Requests (excluding cancelled)" : l}</small>
     </button>);
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
@@ -72,18 +74,20 @@ export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam
       <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>
 
       {d.error ? <LoadError label="dashboard totals" retry={d.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
-        {(x.events.no_host > 0 || x.requests.pending > 0) && <section className="dash-attention">
+        {(x.events.no_host > 0 || x.requests.pending > 0 || !!refund.data?.pending_refunds) && <section className="dash-attention">
           <h2>Needs attention</h2>
           <div className="dash-alerts">
+            {!!refund.data?.pending_refunds && <button type="button" onClick={() => quickAction("payments")}><span aria-hidden="true">↩️</span><span><b>{refund.data.pending_refunds}</b> pending refunds · ₹{(refund.data.pending_amount / 100).toLocaleString("en-IN")} (all cities)</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
             {x.requests.pending > 0 && <button type="button" onClick={() => openRequests({ kind: "To review", from, to, city })}><span aria-hidden="true">🎟</span><span><b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
             {x.events.no_host > 0 && <button type="button" onClick={() => openEvents({ kind: "Live events without a host", from, to, city })}><span aria-hidden="true">🎙️</span><span><b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
           </div>
         </section>}
         <h2 className="dash-summary-title">Overview</h2>
         <div className="dash-strip">{cards.slice(0, 4).map(metric)}</div>
+        <section className="dash-quick"><h2 className="dash-summary-title">Quick actions</h2><div className="dash-quick-grid">{([["events","Manage events"],["requests","Review seat requests"],["door","Door check-in"],["payments","Payments & refunds"]] as const).map(([tab,label]) => <button type="button" key={tab} onClick={() => quickAction(tab)}>{label} <span aria-hidden="true">→</span></button>)}</div></section>
         <div className="dash-two">
           <Panel title="Next events · seats filled"><Next rows={x.next} openEvent={openEvent} /></Panel>
-          <Panel title="Where the seat requests stand"><Split r={x.requests} /></Panel>
+          <Panel title="Seat requests by status"><Split r={x.requests} /></Panel>
         </div>
         <h2 className="dash-summary-title dash-secondary-title">More statistics</h2>
         <div className="dash-strip dash-secondary">{cards.slice(4).map(metric)}</div>
@@ -121,7 +125,7 @@ function PerDay({ data }: { data: Dash["per_day"] }) {
 
 /** Request status as one line split in parts, with a plain list under it. */
 function Split({ r }: { r: Dash["requests"] }) {
-  const parts: [string, number, string][] = [["Confirmed seats", r.confirmed, "#1BB78A"], ["To review", r.pending, "#5E6B3B"], ["Waiting list", r.waitlisted, "#A88B4A"],
+  const parts: [string, number, string][] = [["Other requests (including confirmed)", Math.max(0, r.total - r.pending - r.waitlisted - (r.declined ?? 0) - (r.expired ?? 0)), "#1BB78A"], ["To review", r.pending, "#5E6B3B"], ["Waiting list", r.waitlisted, "#A88B4A"],
     ["Declined", r.declined, "#D6336C"], ["Expired", r.expired, "#8A8597"], ["Cancelled", r.cancelled, "#C9C4D6"]];
   const sum = parts.reduce((s, p) => s + p[1], 0);
   if (!sum) return <Empty>No seat requests in this time.</Empty>;
@@ -139,7 +143,7 @@ function Next({ rows, openEvent }: { rows: Dash["next"]; openEvent: (id: number)
     <ul className="dash-occ">{rows.map((e) => {
       const pct = Math.min(100, Math.round((e.booked / Math.max(1, e.seats)) * 100));
       return (
-        <li key={e.id}><div className="t"><button type="button" className="adm-link" onClick={() => openEvent(e.id)}>{e.title}</button><small>{fmtDT(e.starts_at)} · {cityName(e.city)} · {e.host ?? <span className="ev-warn">no host</span>}</small></div>
+        <li key={e.id}><div className="t"><button type="button" className="adm-link" onClick={() => openEvent(e.id)}>{e.title}</button>{/^QA TEST ONLY\b/i.test(e.title) && <small className="admin-test-label">Test-labelled event · review visibility</small>}<small>{fmtDT(e.starts_at)} · {cityName(e.city)} · {e.host ?? <span className="ev-warn">no host</span>}</small></div>
           <div className="bar"><i className={pct >= 90 ? "full" : ""} style={{ width: `${pct}%` }} /></div>
           <span className="v"><b>{e.booked}</b>/{e.seats}</span></li>
       );

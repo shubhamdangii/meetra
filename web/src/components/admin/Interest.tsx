@@ -27,10 +27,10 @@ function SuggestedIdeas({ cities, q }: { cities: string[] | null; q: string }) {
       <h3 style={{ fontSize: 16 }}>💡 Ideas from Discover{fresh ? <span className="st pending" style={{ marginLeft: 8 }}>{fresh} new</span> : null}</h3>
       <select className="select" aria-label="Show ideas" value={show} onChange={(e) => setShow(e.target.value)}><option value="open">New and reviewed</option>{IDEA_ST.map(([k, l]) => <option key={k} value={k}>{l} only</option>)}<option value="all">All ideas</option></select>
     </div>
-    {r.error ? <Empty>Couldn&apos;t load ideas: {r.error}</Empty> : !r.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !list.length ? <Empty>No ideas here yet.</Empty> : (
+    {r.error ? <LoadError label="ideas" retry={r.reload} /> : !r.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !list.length ? <Empty>No ideas here yet.</Empty> : (
       <ul className="int-list">{pg.items.map((i) => <li key={i.id}>
         <div className="int-main"><b>{i.title}</b>
-          <small>{cityName(i.city_slug)}{i.best_time ? ` · ${WHEN_LABEL[i.best_time] ?? i.best_time}` : ""} · {new Date(i.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · {i.member_name ?? "Visitor"}</small>
+          <small>{cityName(i.city_slug)}{i.best_time ? ` · ${WHEN_LABEL[i.best_time] ?? i.best_time}` : ""} · {new Date(i.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · {i.member_name ?? "Visitor"}</small>
           {i.description && <p style={{ fontSize: 13, margin: "6px 0 0", overflowWrap: "anywhere" }}>{i.description}</p>}</div>
         <div className="row-actions" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <span className={`st ${i.status === "planned" ? "approved" : i.status === "declined" ? "declined" : "pending"}`}>{IDEA_ST.find(([k]) => k === i.status)?.[1] ?? i.status}</span>
@@ -75,7 +75,7 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="dash-cards v3-metrics" style={{ marginBottom: 12 }}>
         {([["interested", "♥ Interested"], ["skipped", "✕ Skipped"], ["requests", "🎟 Seat requests"], ["waitlisted", "🕒 Waiting list"]] as [keyof Sum, string][]).map(([k, l]) => (
-          <div key={k} className="dash-card"><b>{tot(k)}</b><small>{l}</small></div>
+          <div key={k} className="dash-card"><b>{s.data ? tot(k) : "…"}</b><small>{l}</small></div>
         ))}
       </div>
       <div className="adm-seg v3-tabs"><button className={view==="plans" ? "on" : ""} onClick={()=>setView("plans")}>Event demand</button><button className={view==="ideas" ? "on" : ""} onClick={()=>setView("ideas")}>Ideas from Discover</button></div>
