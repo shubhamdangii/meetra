@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { type MeetEvent, eventUrl, hostNames, relDay } from "@/lib/events";
-import { Empty, Pager, cityName, fmtDT, usePaged, useRpc } from "./shared";
+import { Empty, Modal, Pager, cityName, fmtDT, usePaged, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
 
@@ -34,7 +34,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   dashboardScope?: DashboardRequestScope;
   clearScope: () => void;
 }) {   // null = main admin: every city
-  const auth = useAuth(); const { adminById: byId, today, toast, confirm } = useApp();
+  const auth = useAuth(); const { adminById: byId, today, confirm } = useApp();
   const requestQuery = useRpc<R[]>("admin_all_requests", { p_from: dashboardScope?.from ?? null, p_to: dashboardScope?.to ?? null });
   const rows = requestQuery.data;
   const load = requestQuery.reload;
@@ -42,7 +42,12 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const [updating, setUpdating] = useState(false);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
   const [q, setQ] = useState(""); const [showFilters, setShowFilters] = useState(false);
-  const [day, setDay] = useState(""); const [status, setStatus] = useState(""); const [minScore, setMinScore] = useState("");
+  const [day, setDay] = useState(""); const [status, setStatus] = useState("pending");
+  const [reviewId, setReviewId] = useState<number | null>(null);
+  const reviewTrigger = useRef<HTMLButtonElement | null>(null);
+  const reviewHeading = useRef<HTMLHeadingElement | null>(null);
+  const listHead = useRef<HTMLDivElement | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null); const [minScore, setMinScore] = useState("");
 
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
   useEffect(() => {
@@ -102,9 +107,38 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
       .forEach((r) => { const k = (n.get(r.plan_ref) ?? 0) + 1; n.set(r.plan_ref, k); m.set(r.request_id, k); }); return m; }, [rows]);
   const pg = usePaged(list, 10); const expiredPg = usePaged(expired, 10);
   const sel = event ? byId(event) : undefined;
-  const count = (s: string) => matching.filter((r) => !r.expired && (s === "confirmed" ? ["approved", "attended"].includes(r.status) : r.status === s)).reduce((n,r) => n + (s === "confirmed" ? r.party_size : 1), 0);
+  const count = (s: string) => matching.filter((r) => !r.expired && (!s || r.status === s)).length;
+  const review = reviewId == null ? undefined : scoped.find(r => r.request_id === reviewId);
+  const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setFeedback(null); setReviewId(r.request_id); };
+  const closeReview = () => { if (actionLock.current) return; setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
+  useEffect(() => {
+    if (reviewId == null) return;
+    const timer = window.setTimeout(() => reviewHeading.current?.focus(), 80);
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || document.querySelector(".cfm[role=alertdialog]")) return;
+      const modal = reviewHeading.current?.closest<HTMLElement>(".adm-modal");
+      if (!modal) return;
+      const focusable = Array.from(modal.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')).filter(el => el.getClientRects().length);
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement;
+      if (!modal.contains(active) || (e.shiftKey && (active === first || active === reviewHeading.current)) || (!e.shiftKey && active === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    };
+    document.addEventListener("keydown", trap);
+    return () => { window.clearTimeout(timer); document.removeEventListener("keydown", trap); };
+  }, [reviewId]);
+  useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
+  const payment = (r: R) => {
+    const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
+    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
+  };
+  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${lineNo.get(r.request_id) ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
+  const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
+  const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
+  const chip = (r: R) => <span className={`rq-st ${r.expired ? "expired" : r.status}`}>{statusLabel(r)}</span>;
+  const payChip = (r: R) => { const [tone, label] = payment(r); return <span className={`pay-chip ${tone}`}>{label}</span>; };
   useEffect(() => { pg.setPage(1); expiredPg.setPage(1); }, [event, host, date, day, status, minScore, q, dashboardScope]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clear = () => { setEvent(""); setHost(""); setDate("upcoming"); setDay(""); setStatus(""); setMinScore(""); setQ(""); };
+  const clear = () => { setEvent(""); setHost(""); setDate("upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
 
   const confirmedSeats = list.reduce((total, r) => total + (r.status === "approved" || r.status === "attended" ? r.party_size : 0), 0);
   const shown = list.length + expired.length;
@@ -112,7 +146,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
 
   async function setTo(r: R, s: "approved" | "declined") {
     if (actionLock.current || !auth.client) return;
-    actionLock.current = true; setUpdating(true);
+    actionLock.current = true; setUpdating(true); setFeedback(null);
+    const notify = (text: string, error = false) => { setFeedback({ text, error }); };
     try {
       const client = auth.client;
       const stale = "Request status, party size or access changed. Review the refreshed list before trying again.";
@@ -121,37 +156,35 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
           p_id: r.request_id, p_ref: r.plan_ref, p_expected_status: r.status, p_party_size: r.party_size,
         }).single<{ outcome: string; available_seats: number | null }>();
         load();
-        if (error) return toast("Couldn't update: " + error.message);
+        if (error) return notify("Couldn't update: " + error.message, true);
         if (data?.outcome === "waitlisted") {
           const seats = data.available_seats;
-          return toast(`${seats} seat${seats === 1 ? "" : "s"} available · ${r.party_size} requested. On the waiting list.`);
+          return notify(`${seats} seat${seats === 1 ? "" : "s"} available · ${r.party_size} requested. On the waiting list.`);
         }
-        return toast(data?.outcome === "approved" ? "Approved ✓" : stale);
+        return notify(data?.outcome === "approved" ? "Approved ✓" : stale, data?.outcome !== "approved");
       }
       if (!(await confirm({ title: `Decline ${r.full_name || r.display_name}?`, body: "They get a 'Not this time' notification for this plan.", danger: true, ok: "Decline" }))) return;
       const { data, error } = await client.from("plan_requests").update({ status: s }).eq("id", r.request_id)
         .eq("status", r.status).eq("party_size", r.party_size).select("id");
-      if (error) return toast("Couldn't update: " + error.message);
+      if (error) return notify("Couldn't update: " + error.message, true);
       load();
-      toast(data?.length ? "Declined ✓" : stale);
-    } catch { toast("Couldn’t confirm the change. Refresh the request status before retrying."); }
+      notify(data?.length ? "Declined ✓" : stale, !data?.length);
+    } catch { notify("Couldn’t confirm the change. Refresh the request status before retrying.", true); }
     finally { actionLock.current = false; setUpdating(false); }
 
   }
 
   return (
-    <motion.section className="ops-seat" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.section className="ops-seat seat-v3" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {dashboardScope && <p className="ev-focus">
         <strong>{dashboardScope.kind}</strong> · {dashboardScope.city ? cityName(dashboardScope.city) : "All cities"} · {dashboardScope.from}{dashboardScope.from !== dashboardScope.to && ` to ${dashboardScope.to}`} · <button type="button" className="adm-link" onClick={clearScope}>Clear dashboard filters</button>
       </p>}
       {!dashboardScope && <>
-        <div className="ops-kpis">
-          <button type="button" className="ops-kpi pending" aria-pressed={status === "pending"} onClick={() => setStatus(status === "pending" ? "" : "pending")}><span>To review</span><b>{rows ? count("pending") : "…"}</b><small>Waiting for a decision</small></button>
-          <button type="button" className="ops-kpi" aria-pressed={status === "approved"} onClick={() => setStatus(status === "approved" ? "" : "approved")}><span>Approved</span><b>{rows ? count("approved") : "…"}</b><small>{rows ? count("confirmed") : "…"} confirmed seats</small></button>
-          <button type="button" className="ops-kpi" aria-pressed={status === "waitlisted"} onClick={() => setStatus(status === "waitlisted" ? "" : "waitlisted")}><span>Waitlisted</span><b>{rows ? count("waitlisted") : "…"}</b><small>Waiting for a seat</small></button>
+        <div className="seat-v3-toolbar">
+          <div className="ops-search"><input className="adm-search" aria-label="Search seat requests" placeholder="Search guest or event" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters {showFilters ? "↑" : "↓"}</button></div>
+          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
+          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
         </div>
-        <div className="ops-search"><input className="adm-search" aria-label="Search seat requests" placeholder="Search guest or event" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters {showFilters ? "↑" : "↓"}</button></div>
-        <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]} · {STATUS.find(([k]) => k === status)?.[1]}{event ? " · Event selected" : ""}{host ? " · Host selected" : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
       </>}
       {!dashboardScope && <div className="sr-filters" hidden={!showFilters}>
         <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
@@ -167,63 +200,61 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
         <label><span>Priority score</span><select className="select" value={minScore} onChange={(e) => setMinScore(e.target.value)}>
           {SCORES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       </div>}
-      <div className="sr-bar ops-listhead">
+      <div className="sr-bar ops-listhead seat-v3-listhead" ref={listHead} tabIndex={-1}>
         {rows && <span className="sr-sum">{dashboardScope
           ? <><b>{shown}</b> {shown === 1 ? "request" : "requests"} · <b>{requestedSeats}</b> {requestedSeats === 1 ? "seat" : "seats"}</>
-          : <><b>{list.length}</b> matching requests · {confirmedSeats} confirmed seats{expired.length ? ` · ${expired.length} expired` : ""}</>}</span>}
+          : <><b>{list.length}</b> {status === "pending" ? "pending" : "matching"} requests{status === "pending" ? " · Oldest first" : ` · ${confirmedSeats} confirmed seats`}{expired.length ? ` · ${expired.length} expired` : ""}</>}</span>}
         {sel && <Link className="btn btn-white btn-sm" href={eventUrl(sel)}>Plan page</Link>}
         <button className="btn btn-white btn-sm" onClick={load} disabled={requestQuery.loading} aria-label="Refresh">↻ Refresh</button>
       </div>
+      {!review && feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
-        <div className="rq-list">{pg.items.map((r) => {
-          const e = evOf(r);
-          const ab = about.get(r.request_id);
-          const free = e && (e.priceType === "free" || e.price === 0);
-          const pay = r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
-          const stLabel = r.expired ? "Expired" : r.status === "waitlisted" ? `Waiting list · #${lineNo.get(r.request_id) ?? "?"} in line` : r.status === "pending" ? "Waiting for you" : r.status === "attended" ? "Checked in" : r.status[0].toUpperCase() + r.status.slice(1);
-          return (
-            <motion.article key={r.request_id} className={`rq s-${r.expired ? "expired" : r.status}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="rq-top">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph">{(r.display_name || "?")[0]}</span>}
-                <div className="rq-id"><b>{r.full_name || r.display_name}{r.party_size > 1 ? <em> +{r.party_size - 1}</em> : null}</b><small>{"Request #" + r.request_id + " · " + r.party_size + (r.party_size === 1 ? " seat" : " seats")}</small></div>
-                <span className={`rq-st ${r.status}`}>{stLabel}</span>
-              </div>
-              {dashboardScope || event ? <div className="rq-event"><b>{e ? e.title.split(" · ")[0] : r.plan_ref}</b><span>{e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · {cityName(r.city_slug)} · {hostOf(r)}</span></div> : <button type="button" className="rq-event" onClick={() => setEvent(r.plan_ref)}><b>{e ? e.title.split(" · ")[0] : r.plan_ref}</b><span>{e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · {cityName(r.city_slug)} · {hostOf(r)}</span></button>}
-              <dl className="rq-facts">
-                <div><dt>Requested</dt><dd>{fmtDT(r.requested_at)}</dd></div>
-                <div><dt>Profile</dt><dd><span className="score-pill">{r.profile_score}</span></dd></div>
-                <div><dt>Verified</dt><dd>{CONFIG.mobileVerification ? (r.phone_verified ? "WhatsApp ✓" : "WhatsApp ✕") : ""}{r.email_verified ? `${CONFIG.mobileVerification ? " · " : ""}Email ✓` : "Email ✕"}</dd></div>
-                <div><dt>Payment</dt><dd><span className={`pay-chip ${pay[0]}`}>{pay[1]}</span></dd></div>
-              </dl>
-              <details className="ops-guest-details"><summary>Guest details &amp; contact</summary>
-              <p className="ops-occupation">{r.occupation || "No occupation added"}</p>
-              {(ab?.three_words?.length || r.icebreaker || ab?.prompt_a) ? <div className="rq-about">
-                {ab?.three_words?.length ? <div className="rq-words">{ab.three_words.map((w) => <span key={w}>{w}</span>)}</div> : null}
-                {r.icebreaker ? <p>&ldquo;{r.icebreaker}&rdquo;</p> : ab?.prompt_a ? <p>&ldquo;{ab.prompt_a}&rdquo;</p> : null}
-              </div> : null}
-                <div className="rq-contact">
-                  {r.phone ? <a href={`https://wa.me/${r.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a> : <span className="muted">No phone</span>}
-                  {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram</a>}
-                  {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
-                </div>
-              </details>
-              <div className="rq-foot">
-                {!r.expired && ["pending", "waitlisted", "approved", "declined"].includes(r.status) && <div className="rq-acts">
-                  {r.status !== "approved" && <motion.button whileTap={{ scale: 0.95 }} className="ok" disabled={updating || requestQuery.loading} onClick={() => setTo(r, "approved")}>Approve</motion.button>}
-                  {r.status !== "declined" && <motion.button whileTap={{ scale: 0.95 }} className="no" disabled={updating || requestQuery.loading} onClick={() => setTo(r, "declined")}>Decline</motion.button>}
-                </div>}
-                {r.expired && <span className="muted" style={{ fontSize: 13 }}>Expired when the event started. Nothing can be changed.</span>}
-              </div>
-            </motion.article>
-          );
-        })}</div>
+        <div className="seat-v3-list" role="list" aria-label="Seat requests">
+          <div className="seat-v3-columns" aria-hidden="true"><span>Guest</span><span>Event</span><span>Score</span><span>Payment</span><span>Status</span><span>Action</span></div>
+          {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${r.status === "pending" || r.status === "waitlisted" ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}`} onClick={e => openReview(r, e.currentTarget)}>
+            <span className="seat-v3-person">{avatar(r)}<span className="rq-id"><b>{r.full_name || r.display_name}</b><small>#{r.request_id} · {r.party_size} {r.party_size === 1 ? "seat" : "seats"}</small></span></span>
+            <span className="seat-v3-event"><b>{eventTitle(r)}</b><small>{eventInfo(r)}</small></span>
+            <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
+            <span className="seat-v3-pay">{payChip(r)}</span>
+            <span className="seat-v3-state">{chip(r)}</span>
+            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : "Details"}</span> <span aria-hidden="true">›</span></span>
+          </button></div>)}
+        </div>
       )}
       <Pager pg={pg} />
       {expired.length > 0 && <details className="sr-expired">
         <summary>⌛ Expired requests ({expired.length}) <small>not answered before the event started; the member was told</small></summary>
         <ul>{expiredPg.items.map((r) => { const e = evOf(r); return <li key={r.request_id}><b>{r.full_name || r.display_name}</b> · {e ? e.title.split(" · ")[0] : r.plan_ref} · {r.plan_date} · requested {fmtDT(r.requested_at)}</li>; })}</ul><Pager pg={expiredPg} />
       </details>}
+      <Modal open={!!review} onClose={closeReview} title="Request details">
+        {review && <div className="seat-v3-detail">
+          <div className="seat-v3-detail-scroll">
+            <div className="seat-v3-detail-person">{avatar(review)}<div><h2 tabIndex={-1} ref={reviewHeading}>{review.full_name || review.display_name}</h2><small>Request #{review.request_id} · {review.party_size} {review.party_size === 1 ? "seat" : "seats"}</small></div>{chip(review)}</div>
+            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {hostOf(review)}</p>{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
+            <section className="seat-v3-detail-section"><h3>Booking details</h3><dl className="seat-v3-detail-facts">
+              <div><dt>Requested</dt><dd>{fmtDT(review.requested_at)}</dd></div>
+              <div><dt>Profile score</dt><dd><span className="score-pill">{review.profile_score}</span> / 100</dd></div>
+              <div><dt>Verification</dt><dd>{CONFIG.mobileVerification ? (review.phone_verified ? "WhatsApp ✓ · " : "WhatsApp ✕ · ") : ""}{review.email_verified ? "Email ✓" : "Email ✕"}</dd></div>
+              <div><dt>Payment</dt><dd>{payChip(review)}</dd></div>
+              {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
+              {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
+            </dl></section>
+            <section className="seat-v3-detail-section"><h3>Guest profile</h3><p>{review.occupation || "No occupation added"}</p>
+              {!!about.get(review.request_id)?.three_words?.length && <div className="rq-words">{about.get(review.request_id)!.three_words.map((w,i) => <span key={i}>{w}</span>)}</div>}
+              {(review.icebreaker || about.get(review.request_id)?.prompt_a) && <p className="seat-v3-quote">“{review.icebreaker || about.get(review.request_id)?.prompt_a}”</p>}
+              <div className="rq-contact">{review.phone ? <a href={`https://wa.me/${review.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a> : <span className="muted">No phone</span>}{review.instagram_url && <a href={review.instagram_url} target="_blank" rel="noopener noreferrer">Instagram ↗</a>}{review.linkedin_url && <a href={review.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>}</div>
+            </section>
+          </div>
+          <div className="seat-v3-detail-footer">
+            {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+            {review.expired ? <p className="muted">Expired when the event started. No changes allowed.</p> : ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <div className="rq-acts">
+              {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={() => setTo(review, "declined")}>Decline</button>}
+              {review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading} onClick={() => setTo(review, "approved")}>Approve</button>}
+            </div> : <p className="muted">No actions available for this request.</p>}
+            {updating && <p role="status" className="muted">Updating request…</p>}
+          </div>
+        </div>}
+      </Modal>
     </motion.section>
   );
 }
