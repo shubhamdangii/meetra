@@ -1,6 +1,6 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
-const {chromium,expect}=require('@playwright/test');
+const {chromium,webkit,expect}=require('@playwright/test');
 const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
@@ -10,7 +10,7 @@ const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_bir
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
- const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
  async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
@@ -196,7 +196,52 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('button',{name:'Browse all dates'}).click();
    await expect(p.getByRole('searchbox',{name:'Search plans'})).toHaveValue('chai boards');
    await expect(p.getByRole('link',{name:'Boards & Chai',exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Save',exact:true}).click();
+   await expect(p.getByRole('button',{name:'Remove from saved',exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Remove from saved',exact:true}).click();
+   await expect(p.getByRole('button',{name:'Save',exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ for (const width of [320,390,1366]) await check('Explore premium responsive filters and card navigation at '+width,async()=>{
+   const f=await fixture({width,logged:false,touch:width<600}),{page:p,state:s}=f;
+   s.plans[3].category='food';
+   await p.goto(base+'/events/');
+   await expect(p.getByRole('heading',{name:'Explore meetups.'})).toBeVisible();
+   await expect(p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(p.locator('.x-days')).toHaveCount(0);
+   await expect(p.getByRole('link',{name:'Boards & Chai',exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Filters',exact:true}).click();
+   const panel=p.getByRole('dialog',{name:'Filters'});
+   await expect(panel.getByText('Category',{exact:true})).toBeVisible();
+   await panel.getByRole('button',{name:'Food & cafés',exact:true}).click();
+   await expect(panel.getByRole('button',{name:'Food & cafés',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(panel.getByText('Pick a specific date',{exact:true})).toBeVisible();
+   await expect(panel.locator('.x-day')).toHaveCount(28);
+   await panel.getByRole('button',{name:/, 1 plan$/}).click();
+   await expect(panel.getByRole('button',{name:/Show 1 plan/})).toBeVisible();
+   await panel.getByRole('button',{name:/Show 1 plan/}).click();
+   await expect(panel).toHaveCount(0);
+   await expect(p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true})).toHaveAttribute('aria-pressed','false');
+   await p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true}).click();
+   await expect(p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true})).toHaveAttribute('aria-pressed','true');
+   await p.getByRole('tab',{name:'Map view'}).click();
+   await expect(p.getByRole('tab',{name:'Map view'})).toHaveAttribute('aria-selected','true');
+   await p.getByRole('tab',{name:'List view'}).click();
+   await expect(p.getByRole('link',{name:'Boards & Chai',exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Save',exact:true}).click();
+   await expect(p.getByRole('button',{name:'Remove from saved',exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Remove from saved',exact:true}).click();
+   await expect(p.getByRole('button',{name:'Save',exact:true})).toBeVisible();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await expect(p.locator('.x-filter-btn')).toHaveCSS('font-size','14px');
+   await expect(p.locator('.x-quick-dates')).toHaveCSS('display','grid');
+   await expect(p.locator('.x-grid .card').first()).toHaveCSS('display','grid');
+   await p.waitForTimeout(850);
+   if(process.env.EXPLORE_SHOTS) await p.screenshot({path:path.join(process.env.EXPLORE_SHOTS,`explore-v2-${process.env.EXPLORE_WEBKIT?'webkit':'chromium'}-${width}.png`)});
+   await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
+   await expect(p).toHaveURL(/id=memory-804/);
+   await expect(p.locator('#book')).toBeVisible();
    await close(f);
  });
  await check('Explore series count matches the event page and all alternative dates open',async()=>{

@@ -122,7 +122,13 @@ export function FitLine({ as: Tag = "span", className = "", min = 10, group, flo
   return <T ref={ref} className={`fit1 ${className}`}>{children}</T>;
 }
 
-export function EventCard({ e, index = 0, extra, readable = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; readable?: boolean }) {
+function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> & { compact: boolean }) {
+  if (!compact) return <FitLine {...props} />;
+  const Tag = props.as || "span";
+  return <Tag className={props.className}>{props.children}</Tag>;
+}
+
+export function EventCard({ e, index = 0, extra, readable = false, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; readable?: boolean; compact?: boolean }) {
   const { city } = useApp();
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
@@ -154,14 +160,15 @@ export function EventCard({ e, index = 0, extra, readable = false }: { e: MeetEv
         {readable ? <div className="when" style={{ flexWrap: "wrap" }}><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</div>
           : <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</FitLine>}
         <span className="card-tt" title={e.title}>{readable ? <h3>{e.title}</h3> : <FitLine group="card-title" floor={13.5} min={9} as="h3">{e.title.split(" · ")[0]}</FitLine>}</span>
-        <FitLine group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</FitLine>
+        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         <div className="card-foot">
-          <FitLine group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></FitLine>
-          {st !== "open" ? <FitLine group="card-stats" floor={10.5} as="p" className={`card-stats closed${live ? " live" : ""}`}><b>{live ? "🔵 Event is live · no bookings" : phase === "ended" ? "🏁 Event ended" : "🔒 Registration closed"}</b></FitLine> :
-          <FitLine group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
-            {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</FitLine>}
+          <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></CardDetail>
+          {st !== "open" ? <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats closed${live ? " live" : ""}`}><b>{live ? "🔵 Event is live · no bookings" : phase === "ended" ? "🏁 Event ended" : "🔒 Registration closed"}</b></CardDetail> :
+          <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
+            {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
         </div>
       </div>
+      {compact && <span className="x-card-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}
       <Link className="card-link" href={eventUrl(e)} aria-label={e.title} />
     </motion.article>
   );

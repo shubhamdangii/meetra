@@ -296,3 +296,10 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 - [x] Desktop horizontal trackpad navigation advances one card per gesture. Vertical scroll and small incomplete gestures preserve the selected event. A stationary pointer press lets the deck settle in the centre.
 - [x] Mobile Chromium touch input at 390 px verifies bounded drag, swipe release, vertical scrolling and a subsequent tap opening the selected event.
 - [x] The loaded carousel has no sound control. Checked with the landing carousel cases in `web/tests/audit/booking-regression.cjs`.
+
+## Explore minimal premium V2 (8 Dec 2026)
+
+- [x] Production static export (custom-domain base path) and TypeScript checks passed.
+- [x] Five isolated Chromium Explore scenarios passed in `web/tests/audit/booking-regression.cjs`: search retained after no results, 320/390/1366 px filters and card navigation, and all recurring event dates. Mobile cases use touch emulation; category, specific date, list/map, save/unsave, layout CSS and no page overflow were checked. No live records were written.
+- [ ] iPhone WebKit: browser launch blocked by missing host libgtk-4 and libgraphene dependencies; not verified.
+- [ ] Production verification: not deployed; intentionally deferred pending approval.

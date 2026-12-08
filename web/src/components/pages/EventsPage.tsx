@@ -7,14 +7,14 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, cityName, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState, eventSeriesKey } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { PlansMap } from "../Home";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
 export default function EventsPage() {
-  const { ready, catalogError, customLoaded, upcoming, inCity, today, city } = useApp();
+  const { ready, catalogError, customLoaded, upcoming, inCity, today } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
@@ -109,7 +109,7 @@ export default function EventsPage() {
   const AUD_L: Record<string, string> = { all: "Any audience", mixed: "Open to everyone", women: "Women only", men: "Men only" };
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
   const priceL = (v: string) => PRICE_BANDS.find(([b]) => b === v)?.[1] ?? v;
-  const setWhen = (v: string) => { setDate(null); setShownDays(28); setParam("when", v); };
+  const setWhen = (v: string) => { setDate(null); setShownDays(v === "all" ? 7 : 28); setParam("when", v); };
   const clearAll = () => {
     const url = new URLSearchParams();
     if (q) url.set("q", q);
@@ -122,7 +122,7 @@ export default function EventsPage() {
   if (openOnly) active.push(["Taking requests", () => setParam("booking", "")]);
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);
-  if (when !== "all") active.push([WHEN_L[when], () => setWhen("all")]);
+  if (when !== "all" && !["today", "tomorrow", "weekend"].includes(when)) active.push([WHEN_L[when], () => setWhen("all")]);
   if (price !== "all") active.push([priceL(price), () => setPrice("all")]);
   if (sort.aud !== "all") active.push([AUD_L[sort.aud], () => setSort({ ...sort, aud: "all" })]);
   if (sort.part !== "all") active.push([PART_L[sort.part], () => setSort({ ...sort, part: "all" })]);
@@ -138,9 +138,8 @@ export default function EventsPage() {
   return (
     <div className="wrap explore">
       <section className="x-hero">
-        <span className="eyebrow">Explore</span>
-        <h1>Find a <span className="serif">meetup.</span></h1>
-        <p>{ready && customLoaded ? `${base.filter(canRequest).length} plans taking requests in ${cityName(city)} over the next 4 weeks.` : "Loading upcoming meetups…"}</p>
+        <h1>Explore <span className="serif">meetups.</span></h1>
+        <p>Good plans. Great company.</p>
       </section>
 
       <div className="x-bar">
@@ -162,7 +161,20 @@ export default function EventsPage() {
             <motion.div className="x-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} aria-hidden="true" />
             <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-label="Filters" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
               <div className="x-panel-head"><b>Filters</b><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
-              {group("When", WHENS.map((w) => [w, WHEN_L[w]]), when, setWhen)}
+              {group("When", WHENS.map((w) => [w, WHEN_L[w]]), date ? "" : when, setWhen)}
+              <fieldset className="xf-group"><legend>Pick a specific date</legend><div className="x-days" aria-label="Pick a day">
+        {ready && Array.from({ length: 28 }, (_, i) => {
+          const d = addDays(today, i), k = fmtDay(d), n = perDay[k] || 0;
+          return (
+            <button key={k} type="button" className={`x-day ${date === k ? "on" : ""} ${n ? "" : "none"}`} aria-pressed={date === k}
+              aria-label={`${i === 0 ? "Today" : k}, ${n} plan${n === 1 ? "" : "s"}`}
+              onClick={() => { setDate(date === k ? null : k); if (when !== "all") setParam("when", "all"); }}>
+              <small>{i === 0 ? "Today" : DOW[d.getDay()]}</small><b>{d.getDate()}</b><i aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div></fieldset>
+              {group("Category", cats.map(c => [c.id, c.id === "all" ? "All categories" : c.label]), cat, (v) => setParam("cat", v))}
               {group("Booking", [["all", "All plans"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
               {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
               {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
@@ -184,34 +196,13 @@ export default function EventsPage() {
       )}
 
       <div className="x-quick-dates" role="group" aria-label="Quick date filters">
-        {([["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "This weekend"]] as const).map(([value, label]) => (
-          <button key={value} type="button" className={`x-quick-date${when === value ? " on" : ""}`} aria-pressed={when === value} onClick={() => setWhen(when === value ? "all" : value)}>{label}</button>
+        {([["all", "All dates"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "This weekend"]] as const).map(([value, label]) => (
+          <button key={value} type="button" className={`x-quick-date${!date && when === value ? " on" : ""}`} aria-pressed={!date && when === value} onClick={() => setWhen(value)}>{label}</button>
         ))}
       </div>
-
-      <div className="x-days" aria-label="Pick a day">
-        {ready && Array.from({ length: 28 }, (_, i) => {
-          const d = addDays(today, i), k = fmtDay(d), n = perDay[k] || 0;
-          return (
-            <button key={k} type="button" className={`x-day ${date === k ? "on" : ""} ${n ? "" : "none"}`} aria-pressed={date === k}
-              aria-label={`${i === 0 ? "Today" : k}, ${n} plan${n === 1 ? "" : "s"}`}
-              onClick={() => { setDate(date === k ? null : k); if (when !== "all") setParam("when", "all"); }}>
-              <small>{i === 0 ? "Today" : DOW[d.getDay()]}</small><b>{d.getDate()}</b><i aria-hidden="true" />
-            </button>
-          );
-        })}
-      </div>
-
-      <nav className="x-cats" aria-label="Kinds of plans">
-        {cats.map((c) => (
-          <button key={c.id} type="button" className={`x-cat ${cat === c.id ? "on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>
-            {c.id === "all" ? "All" : c.label}{ready && <small>{counts[c.id] ?? 0}</small>}
-          </button>
-        ))}
-      </nav>
 
       <div className="x-results">
-        <span role="status">{ready && customLoaded ? `${list.length} plan${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <span role="status">{ready && customLoaded ? `${list.length} event${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>
@@ -233,14 +224,14 @@ export default function EventsPage() {
               </div>
               <div className="grid x-grid">{evs.map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} readable extra={dates && dates.length > 1 ? <small>Next date · {dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} readable compact extra={dates && dates.length > 1 ? <small>Next date · {dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
               })}</div>
             </motion.section>
           ))}
         </AnimatePresence>
       ) : (
         <div className="x-empty">
-          <b>{active.length || cat !== "all" ? "No plans match those filters." : "No upcoming plans here yet."}</b>
+          <b>{active.length || cat !== "all" || when !== "all" ? "No plans match those filters." : "No upcoming plans here yet."}</b>
           <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
           {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
           {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}

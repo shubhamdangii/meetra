@@ -10,3 +10,49 @@
 .x-days{padding-top:8px}
 @media(max-width:760px){.swap-hero{padding-bottom:22px}.x-quick-date{min-height:44px}}
 @media(max-width:560px){.deck-sec{padding-top:20px}.x-quick-dates{gap:6px}.x-quick-date{padding-inline:14px;font-size:13px}}
+
+/* Explore premium V2: local to discovery, leaving shared cards elsewhere untouched. */
+.explore{max-width:1160px;margin-inline:auto}
+.explore .x-hero{padding:20px 0 12px}
+.explore .x-hero h1{font-size:clamp(32px,4vw,48px);letter-spacing:-.06em;line-height:1.08;margin:0 0 6px}
+.explore .x-hero p{font-size:14px;color:var(--muted);margin:0}
+.explore .x-bar{position:static;padding:4px 0 9px;gap:8px;background:none;backdrop-filter:none}
+.explore .x-search{border-color:var(--bd);background:var(--sage-2);border-radius:15px;min-height:46px}
+.explore .x-filter-btn{border:1px solid var(--bd);border-radius:15px;min-height:46px;font-size:14px;width:auto;gap:6px;padding:0 12px}
+.explore .x-filter-btn b{position:static;margin:0}
+.explore .x-quick-dates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:3px 0 10px;max-width:475px}
+.explore .x-quick-date{min-width:0;padding:0 3px;min-height:44px;font-size:12px;font-weight:700;border:0;background:transparent;border-radius:10px;color:var(--ink);white-space:normal}
+.explore .x-quick-date.on{background:var(--sage);color:var(--ink)}
+.explore .x-results{border-top:1px solid var(--bd);padding:12px 0 3px;font-size:13px}
+.explore .x-view{border:0;background:var(--sage-2);border-radius:12px;padding:3px}
+.explore .x-view button{height:44px;border-radius:9px;width:44px;font-size:12px}
+.explore .x-view button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #c8cdbb}
+.explore .x-day-group{padding-top:6px}
+.explore .x-day-head{position:static;padding:9px 0 11px;background:transparent;backdrop-filter:none;margin:0}
+.explore .x-day-head h2{font-size:19px;letter-spacing:-.03em}
+.explore .x-day-head>span{font-size:12px}
+.explore .x-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.explore .x-grid .card{display:grid;grid-template-columns: minmax(88px, 32%) minmax(0,1fr);gap:0;padding:8px;border-radius:17px;border:1px solid var(--bd);box-shadow:none!important;background:var(--paper);min-height:126px}
+.explore .x-grid .poster{width:100%;height:auto;aspect-ratio:1;margin:0;border-radius:12px;grid-area:1/1/span 2/2;align-self:start}
+.explore .x-grid .card-body{grid-area:1/2/2/3;padding:5px 46px 5px 10px;gap:5px;min-width:0}
+.explore .x-grid .card h3{font-size:18px;line-height:1.15;letter-spacing:-.04em;overflow-wrap:anywhere}
+.explore .x-grid .card-foot{border:0;padding:4px 0 0;margin-top:0;gap:4px}
+.explore .x-grid .when{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.explore .x-grid .card-body .by{font-size:11px}
+.explore .x-grid .card-stats{background:none;padding:0;font-size:11px;white-space:normal}
+.explore .x-grid .cf-price b{font-size:17px}
+.explore .x-grid .cf-price span{font-size:11px}
+.explore .x-grid .tagrow{position:static;inset:auto;grid-column:2;grid-row:2;margin:0;padding:0 46px 4px 10px;flex-wrap:wrap}
+.explore .x-grid .save-btn{right:8px;left:auto;top:8px;width:44px;height:44px;z-index:5}
+.explore .x-card-arrow{position:absolute;right:10px;bottom:12px;width:30px;height:30px;border-radius:50%;background:var(--sage-2);color:var(--ink);display:grid;place-items:center;pointer-events:none}
+.explore .x-grid .closed-badge,.explore .x-grid .live-badge{left:10px;right:auto;top:auto;bottom:10px;max-width:calc(32% - 10px);white-space:normal;font-size:10px}
+.explore .x-grid .event-card-skeleton{display:flex;gap:10px;padding:8px;border-radius:17px}
+.explore .x-grid .ecs-image{width:32%;aspect-ratio:1;flex:none}
+.explore .x-grid .ecs-copy{flex:1;min-width:0}
+.explore .x-panel .x-days{clear:both}
+@media(min-width:1000px){.explore .x-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.explore .x-grid{grid-template-columns:1fr;gap:10px}.explore .x-grid .card{grid-template-columns: minmax(84px,110px) minmax(0,1fr)}.explore .x-grid .when{font-size:11px}}
+@media(max-width:350px){.explore .x-grid .card{grid-template-columns:84px minmax(0,1fr)}.explore .x-filter-btn{padding:0 9px}}
+
+.explore .x-grid .card-body .by,.explore .x-grid .cf-price,.explore .x-grid .card-stats{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.explore .x-grid .cf-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px}
