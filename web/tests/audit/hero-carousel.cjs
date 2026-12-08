@@ -50,14 +50,21 @@ async function main() {
         const note = timestamp => {
           const links = [...document.querySelectorAll('.swap-hero h1 a')];
           const visible = link => getComputedStyle(link).visibility === 'visible';
+          const fixedWords = () => [...document.querySelectorAll('.swap-hero h1 .swap-fixed')].map(word => {
+            const rect = word.getBoundingClientRect();
+            return [word.textContent, rect.left, rect.top, getComputedStyle(word).transform];
+          });
           if (links.some(link => link.textContent.includes('a table of new friends') && visible(link))) {
             window.firstHeadlineTime ??= timestamp;
+            window.fixedBefore ??= fixedWords();
           }
-          const face = document.querySelector('.swap-intro .swap-face');
+          const face = document.querySelector('.swap-intro-word');
           if (face && getComputedStyle(face).transform.startsWith('matrix3d')) window.sawHeadlineFlip = true;
           const target = links.find(link => link.textContent.includes('board games and chai') && visible(link));
-          if (target) window.firstSwapTime = timestamp;
-          else requestAnimationFrame(note);
+          if (target) {
+            window.firstSwapTime = timestamp;
+            window.fixedAfter = fixedWords();
+          } else requestAnimationFrame(note);
         };
         requestAnimationFrame(note);
       });
@@ -66,9 +73,12 @@ async function main() {
       const headline = hero.getByRole('heading', {level:1});
       await expect(hero.getByRole('link',{name:'board games and chai.',exact:true})).toBeVisible({timeout:2500});
       await expect.poll(()=>page.evaluate(()=>window.firstSwapTime || 0)).toBeGreaterThan(0);
-      const timing = await page.evaluate(()=>({headline:window.firstHeadlineTime, swap:window.firstSwapTime, flipped:window.sawHeadlineFlip}));
+      const timing = await page.evaluate(()=>({headline:window.firstHeadlineTime, swap:window.firstSwapTime, flipped:window.sawHeadlineFlip, before:window.fixedBefore, after:window.fixedAfter}));
       expect(timing.headline).toBeGreaterThan(0);
       expect(timing.flipped).toBe(true);
+      expect(timing.before.map(([word])=>word)).toEqual(['swap','for']);
+      expect(timing.before).toEqual(timing.after);
+      expect(await headline.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
       expect(timing.swap-timing.headline).toBeLessThan(1250);
       console.log('PASS', width, 'first headline flip', Math.round(timing.swap-timing.headline),
         'ms after the first headline,', Math.round(timing.swap), 'ms after navigation with delayed scripts and catalogue');
@@ -96,7 +106,7 @@ async function main() {
       await page.reload({waitUntil:'domcontentloaded'});
       await expect(hero.getByRole('button',{name:/headline animation/})).toBeHidden();
       expect(await art.locator('.pol').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
-      expect(await headline.locator('.swap-face').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+      expect(await headline.locator('.swap-intro-word, .swap-word-enter').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
       await context.close();
     }
     const noScripts = await browser.newContext({

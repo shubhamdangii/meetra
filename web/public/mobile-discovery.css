@@ -35,24 +35,27 @@
   .site-footer .foot-bottom{margin-top:14px}
 }
 
-/* Start the first flip on the server-rendered headline. */
-.swap-flip{perspective:900px}
-.swap-face{display:block;backface-visibility:hidden}
-.swap-intro{display:grid}
-.swap-intro>.swap-face{grid-area:1/1;animation-delay:inherit;animation-duration:inherit;animation-play-state:inherit;animation-timing-function:ease-in-out;animation-fill-mode:both}
-.swap-intro>.swap-face:first-child{animation-name:swap-intro-out}
-.swap-intro>.swap-face:last-child{visibility:hidden;animation-name:swap-intro-in}
-@keyframes swap-intro-out{
-  from{transform:rotateX(0);opacity:1}
-  49%{visibility:visible;transform:rotateX(-72deg);opacity:0}
-  50%,to{visibility:hidden;transform:rotateX(-75deg);opacity:0}
+/* Reserve both intro phrases in their own slots so the surrounding words stay still. */
+.swap-word-slot{display:inline-grid;grid-template-columns:minmax(0,1fr);max-width:100%;vertical-align:baseline}
+.swap-intro-word{grid-area:1/1;align-self:baseline;backface-visibility:hidden;animation-delay:inherit;animation-duration:inherit;animation-play-state:inherit;animation-timing-function:ease-in-out;animation-fill-mode:both}
+.swap-word-slot>.swap-intro-word:first-child{animation-name:swap-word-out}
+.swap-word-slot>.swap-intro-word:last-child{visibility:hidden;animation-name:swap-word-in}
+.swap-word-enter{animation:swap-word-enter 280ms ease-out both}
+@keyframes swap-word-out{
+  from{transform:perspective(900px) rotateX(0);opacity:1}
+  49%{visibility:visible;transform:perspective(900px) rotateX(-72deg);opacity:0}
+  50%,to{visibility:hidden;transform:perspective(900px) rotateX(-75deg);opacity:0}
 }
-@keyframes swap-intro-in{
-  from,49%{visibility:hidden;transform:rotateX(75deg);opacity:0}
-  50%{visibility:visible;transform:rotateX(72deg);opacity:.2}
-  to{visibility:visible;transform:rotateX(0);opacity:1}
+@keyframes swap-word-in{
+  from,49%{visibility:hidden;transform:perspective(900px) rotateX(75deg);opacity:0}
+  50%{visibility:visible;transform:perspective(900px) rotateX(72deg);opacity:.2}
+  to{visibility:visible;transform:perspective(900px) rotateX(0);opacity:1}
 }
-@media (prefers-reduced-motion:reduce){.swap-intro>span{animation:none!important}}
+@keyframes swap-word-enter{
+  from{transform:perspective(900px) rotateX(72deg);opacity:.2}
+  to{transform:perspective(900px) rotateX(0);opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.swap-intro-word,.swap-word-enter{animation:none!important}}
 
 /* Independent pendulum motions for the four hanging cards. */
 .swap-hero .swap-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:clamp(20px,4vw,58px)}
