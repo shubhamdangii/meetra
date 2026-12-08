@@ -3814,7 +3814,6 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .deck-navigation .flow-dots button{position:relative;flex-shrink:0}
 .deck-navigation .flow-dots button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .deck-fan{touch-action:pan-y;user-select:none}
-.deck-navigation .deck-sound{padding-inline:10px;font-size:.78rem;white-space:nowrap}
 
 .event-cover-choices{margin:6px 0 0;padding:0;border:0;min-width:0}
 .event-cover-choices legend{margin-bottom:6px;font-weight:700}

@@ -11,7 +11,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false}={}){
+ async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
   const now=Date.now();
@@ -21,7 +21,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   state.plans[3].price=0;state.plans[3].price_type='free';
-  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  const ctx=await browser.newContext({viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(()=>{window.Razorpay=class{constructor(o){this.o=o}on(){}open(){setTimeout(()=>{if(window.checkoutDismiss)this.o.modal.ondismiss();else this.o.handler({razorpay_order_id:'order_isolated',razorpay_payment_id:'pay_isolated',razorpay_signature:'isolated'})},350)}}});
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
@@ -98,6 +98,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await carousel.hover();
    const current = carousel.locator('.front .deck-hit');
    await expect(current).toHaveAttribute('href', /memory-804$/);
+   await expect(page.locator('#deck').getByRole('button', {name:/sound on|sound off/i})).toHaveCount(0);
    await page.mouse.wheel(100, 3);
    await expect(current).toHaveAttribute('href', /memory-901$/);
    await page.mouse.wheel(14, 0);
@@ -110,6 +111,63 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
    await expect(current).toHaveAttribute('href', /memory-804$/);
    await expect(page).toHaveURL(base + '/');
+   await close(f);
+ });
+ await check('landing carousel settles a small trackpad gesture during a stationary press', async () => {
+   const f = await fixture({width:1366});
+   const {page,state} = f;
+   state.plans.push({...state.plans[3],id:901,plan_ref:'memory-901',title:'Second plan'});
+   await page.emulateMedia({ reducedMotion:'no-preference' });
+   await page.goto(base+'/');
+   await page.getByRole('button',{name:'Pause plan carousel'}).click();
+   const fan = page.getByRole('region',{name:'Upcoming plans'});
+   await fan.hover({position:{x:10,y:10}});
+   const shift = () => fan.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+   await page.mouse.wheel(20,0);
+   await expect.poll(shift,{intervals:[10]}).toBeLessThan(-2);
+   await page.mouse.down();
+   await expect.poll(shift).toBe(0);
+   await page.mouse.up();
+   await expect(fan.locator('.front .deck-hit')).toHaveAttribute('href',/memory-804$/);
+   await close(f);
+ });
+ await check('landing carousel touch drag settles within one card and retains tap navigation', async () => {
+   const f = await fixture({width:390,touch:true});
+   const {page,state} = f;
+   for (const id of [901,902]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`});
+   await page.goto(base + '/');
+   await page.getByRole('button',{name:'Pause plan carousel'}).click();
+   const fan = page.getByRole('region',{name:'Upcoming plans'});
+   const front = fan.locator('.front .deck-hit');
+   await expect(front).toHaveAttribute('href',/memory-804$/);
+   await front.scrollIntoViewIfNeeded();
+   const box = await front.boundingBox();
+   const x = box.x + box.width / 2, y = box.y + box.height / 2;
+   const cdp = await page.context().newCDPSession(page);
+   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   await touch('touchStart',[{x,y}]);
+   for (const dx of [12,35,75,125,155]) await touch('touchMove',[{x:x-dx,y}]);
+   const shift = () => fan.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
+   const spacing = await fan.locator('.deck-card').first().evaluate(el=>el.offsetWidth*0.58);
+   await expect.poll(shift).toBeLessThan(-20);
+   expect(Math.abs(await shift())).toBeLessThanOrEqual(spacing + 1);
+   await touch('touchEnd',[]);
+   await expect(front).toHaveAttribute('href',/memory-901$/);
+   await expect.poll(shift).toBe(0);
+   await expect(page).toHaveURL(base+'/');
+   await touch('touchStart',[{x,y}]);
+   await touch('touchMove',[{x:x+16,y}]);
+   await touch('touchEnd',[]);
+   await expect.poll(shift).toBe(0);
+   await expect(front).toHaveAttribute('href',/memory-901$/);
+   const beforeScroll = await page.evaluate(()=>scrollY);
+   await touch('touchStart',[{x,y}]);
+   for (const dy of [15,40,65,90]) await touch('touchMove',[{x,y:y-dy}]);
+   await touch('touchEnd',[]);
+   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(beforeScroll);
+   await expect(front).toHaveAttribute('href',/memory-901$/);
+   await front.tap();
+   await expect(page).toHaveURL(/event.*memory-901/);
    await close(f);
  });
  const booking=()=>({id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()});
