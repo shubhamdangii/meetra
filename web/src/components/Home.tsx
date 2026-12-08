@@ -512,9 +512,9 @@ export function SwapHero() {
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
-          {!reduceMotion && <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
+          <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
             {paused ? "Resume headline animation" : "Pause headline animation"}
-          </button>}
+          </button>
         </div>
         <HangingHeroCards />
       </div>
