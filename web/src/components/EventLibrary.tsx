@@ -16,6 +16,7 @@ import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
 import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
+import "./admin/events-premium.css";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export type LibEvent = AdminEvent & { is_active?: boolean };
@@ -27,7 +28,7 @@ type Card = {
   variants?: { city: string; area: string; form: EventFormValue }[];
 };
 type Tab = "active" | "inactive" | "waiting" | "past" | "live" | "hidden" | "drafts" | "over" | "cancelled" | "templates";
-type Focus = null | "nohost" | "requests" | "today" | "tomorrow";
+type Focus = null | "attention" | "nohost" | "requests" | "today" | "tomorrow";
 const to24 = (label: string) => {
   const m = /(\d+)(?::(\d+))?\s*(am|pm)/i.exec(label || ""); if (!m) return "19:00";
   let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return `${String(h).padStart(2, "0")}:${m[2] ?? "00"}`;
@@ -128,7 +129,7 @@ const adminTab = (c: Card): Tab => {
   if (e.status === "draft" || e.status === "pending") return "drafts";
   return c.active ? "live" : "hidden";
 };
-const PILL: Partial<Record<Tab, string>> = { live: "🟢 Live", hidden: "⏸ Hidden", drafts: "📝 Draft", over: "🏁 Over", cancelled: "✕ Cancelled" };
+const PILL: Partial<Record<Tab, string>> = { live: "🟢 Live", hidden: "⏸ Hidden", drafts: "📝 Draft", over: "🏁 Completed", cancelled: "✕ Cancelled" };
 const fmtTime = (s: string) => fmtFull(s).slice(12);
 const dayLabel = (ymd: string) => {
   const now = Date.now(), today = istYmd(now), tom = istYmd(now + 864e5);
@@ -158,6 +159,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const admin = mode === "admin";
   const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>(mode === "admin" ? "live" : "active");
   const [focus, setFocus] = useState<Focus>(null); const [showF, setShowF] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [city, setCity] = useState(lockCity ?? "");
   const [add, setAdd] = useState<{ card: Card; f: EventFormValue; date: string; rep: Repeat } | null>(null);
   const [sort, setSort] = useState<SortF>(SORT_ALL);
@@ -172,7 +174,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     if (!newTick) return;
     let requested = "";
     try { requested = sessionStorage.getItem("minglos-discover-create") ?? ""; sessionStorage.removeItem("minglos-discover-create"); } catch {}
-    if (requested) { setQ(requested.slice(0,120)); setTab(mode === "admin" ? "templates" : "active"); setChooser(false); }
+    if (requested) { setQ(requested.slice(0,120)); setTab(mode === "admin" ? "templates" : "active"); setChooser(false); if (mode === "admin") { setFocus(null); setDateF("any"); setDay(""); setFrom(""); setTo(""); setSort(SORT_ALL); setSelecting(false); setSel(new Set()); } }
     else setChooser(true);
   }, [newTick, mode]);
   // quick changes on a live event: just the time, or just the place (full form stays one tap away)
@@ -201,13 +203,14 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const attn = useMemo(() => {
     const live = all.filter((c) => adminTab(c) === "live").map((c) => c.ev!);
     const now = Date.now(), today = istYmd(now), tom = istYmd(now + 864e5);
-    return { nohost: live.filter((e) => !e.host_id).length, requests: live.filter((e) => e.pending > 0).length,
+    return { total: live.filter((e) => !e.host_id || e.pending > 0).length, nohost: live.filter((e) => !e.host_id).length, requests: live.filter((e) => e.pending > 0).length,
       today: live.filter((e) => istYmd(e.starts_at) === today).length, tomorrow: live.filter((e) => istYmd(e.starts_at) === tom).length,
       drafts: all.filter((c) => adminTab(c) === "drafts").length };
   }, [all]);
   const focusOk = (c: Card) => {
     if (!focus || !c.ev) return !focus;
     const e = c.ev, now = Date.now();
+    if (focus === "attention") return !e.host_id || e.pending > 0;
     if (focus === "nohost") return !e.host_id;
     if (focus === "requests") return e.pending > 0;
     return istYmd(e.starts_at) === istYmd(focus === "today" ? now : now + 864e5);
@@ -244,11 +247,18 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   // bulk Active / Inactive: real events that have the switch
   const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && (c.ev.display_status === "active" || !c.active);
   const pickable = cards.filter(switchable).map((c) => c.ev!.id);
-  const allPicked = pickable.length > 0 && pickable.every((id) => sel.has(id));
+  const chosen = pickable.filter(id => sel.has(id));
+  const allPicked = pickable.length > 0 && chosen.length === pickable.length;
   useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const TABS: [Tab, string][] = admin ? [["live", "🟢 Live"], ["hidden", "⏸ Hidden"], ["drafts", "📝 Drafts"], ["over", "🏁 Over"], ["cancelled", "✕ Cancelled"], ["templates", "✦ Templates"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
-  const goFocus = (f: Focus) => { setTab("live"); setFocus((x) => (x === f ? null : f)); };
+  const TABS: [Tab, string][] = admin ? [["live", "Live"], ["drafts", "Drafts"], ["over", "Past"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
+  const clearDate = () => { setDateF("any"); setDay(""); setFrom(""); setTo(""); };
+  const clearFilters = () => { setSelecting(false); setSel(new Set()); setQ(""); setCity(lockCity ?? ""); setSort(SORT_ALL); clearDate(); setFocus(null); };
+  const openTab = (t: Tab) => { setTab(t); setFocus(null); setSelecting(false); setSel(new Set()); if (t === "templates") clearDate(); };
+  const goFocus = (f: Focus) => { setTab("live"); setSelecting(false); setSel(new Set()); setFocus((x) => (x === f ? null : f)); };
+  const isTemplates = admin && tab === "templates" && !dashboardScope;
+  const selectedOther = tab === "hidden" || tab === "cancelled";
+
   const closeMenu = (ev: React.MouseEvent) => { const d = (ev.currentTarget as HTMLElement).closest("details"); if (d) d.open = false; };
   useEffect(() => {
     if (!admin) return;
@@ -319,9 +329,10 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   /** Switch one or many events. Events with any booking (confirmed or waiting) are never switched off: they are listed instead. */
   async function setActive(ids: number[], on: boolean, what: string) {
     if (!auth.client || !ids.length || sending.current) return;
+    sending.current = true;
     const reason = on ? "" : await ask(`Set ${what} inactive?`, "Why? (shown in the activity log). Events with bookings are skipped.", { ok: "Set inactive" });
-    if (reason === null) return;
-    sending.current = true; setBusy(true);
+    if (reason === null) { sending.current = false; return; }
+    setBusy(true);
     const { data, error } = await auth.client.rpc("admin_bulk_set_active", { p_ids: ids, p_active: on, p_reason: reason || null }).then((r) => r, (e: Error) => ({ data: null, error: e }));
     sending.current = false; setBusy(false);
     onChange?.(); reloadCustom();   // always show fresh data after the action, even if part of it failed
@@ -377,65 +388,83 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const startT = add?.f.starts.slice(-5) ?? "", endT = add?.f.ends.slice(-5) ?? "";
   const addHosts = hosts.filter((h) => h.status === "active" && h.city_slug === add?.f.city_slug);
   return (
-    <section className="lib" id="event-library">
+    <section className={"lib" + (admin ? " events-v2" : "")} id="event-library">
       <div className="lib-head">
-        <div><b>{admin ? "📅 Events" : "📚 Event library"}</b><small>{admin ? "Every event by date. Tap an event to open it." : "Pick any event and add your own date. The team approves it."}</small></div>
-        {!dashboardScope && <button className="btn btn-sun btn-sm" onClick={() => setChooser(true)}>＋ New event</button>}
+        <div><b>{admin ? "Manage your events" : "📚 Event library"}</b><small>{admin ? "Find a plan, check its seats and manage the next steps." : "Pick any event and add your own date. The team approves it."}</small></div>
+        {!dashboardScope && <button className="btn btn-sun btn-sm events-v2-create" onClick={() => setChooser(true)}>＋ New event</button>}
       </div>
-      <div className="lib-bar">
-        <input className="adm-search" placeholder="Search events…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
+      {admin && !dashboardScope && events !== null && <div className="events-v2-overview" aria-label="Event overview">
+        <button type="button" aria-pressed={tab === "live" && !focus} onClick={() => openTab("live")}><span>Live events</span><b>{counts.live ?? 0}</b><small>On the website</small></button>
+        <button type="button" aria-pressed={tab === "drafts"} onClick={() => openTab("drafts")}><span>Drafts</span><b>{counts.drafts ?? 0}</b><small>Not published</small></button>
+        <button type="button" className={attn.total ? "attention" : ""} aria-pressed={focus === "attention"} onClick={() => goFocus("attention")}><span>Needs attention</span><b>{attn.total}</b><small>Host or seat requests</small></button>
+        <button type="button" aria-pressed={tab === "over"} onClick={() => openTab("over")}><span>Completed</span><b>{counts.over ?? 0}</b><small>Past events</small></button>
+      </div>}
+      <div className="lib-bar events-v2-search">
+        <input className="adm-search" placeholder={isTemplates ? "Search templates…" : "Search events…"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
         {!lockCity && !dashboardScope && <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>}
+        {admin && !dashboardScope && <button type="button" className={"btn btn-white btn-sm ev-filter-btn" + (nF ? " on" : "")} aria-expanded={showF} aria-controls="event-advanced-filters" onClick={() => setShowF((v) => !v)}>Filters{nF ? " (" + nF + ")" : ""} {showF ? "▴" : "▾"}</button>}
       </div>
       {dashboardScope && <p className="ev-focus"><strong>{dashboardScope.kind}</strong> · {dashboardScope.city ? cityName(dashboardScope.city) : "All cities"} · {dayLabel(dashboardScope.from)}{dashboardScope.from !== dashboardScope.to && ` to ${dayLabel(dashboardScope.to)}`} · {events ? cards.length : "…"} shown · <button type="button" className="adm-link" onClick={clearScope}>Show all events</button></p>}
-      {admin && !dashboardScope && <button type="button" className={`btn btn-white btn-sm ev-filter-btn${nF ? " on" : ""}`} aria-expanded={showF} onClick={() => setShowF((v) => !v)}>⚙ Filters{nF ? ` (${nF})` : ""} {showF ? "▴" : "▾"}</button>}
-      {(!admin || showF) && <>
-      <SortBar v={sort} onChange={setSort} id={`lib-${mode}`} />
-      <div className="lib-bar lib-dates">
+      {(!admin || showF) && <div id={admin ? "event-advanced-filters" : undefined} className={admin ? "events-v2-filters" : "lib-host-neutral"}>
+      <SortBar v={sort} onChange={setSort} id={"lib-" + mode} />
+      {!isTemplates && <div className="lib-bar lib-dates">
         <select className="select" value={dateF} onChange={(e) => setDateF(e.target.value as DateF)} aria-label="Date">
           <option value="any">Any date</option><option value="today">Today</option><option value="upcoming">Upcoming</option><option value="past">Past</option>
           <option value="day">Pick a date…</option><option value="range">Date range…</option></select>
         {dateF === "day" && <input type="date" className="select" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Date" />}
         {dateF === "range" && <><input type="date" className="select" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
           <input type="date" className="select" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To date" /></>}
-        {dateF !== "any" && <button type="button" className="btn btn-white btn-sm" onClick={() => { setDateF("any"); setDay(""); setFrom(""); setTo(""); }}>Clear date</button>}
-      </div>
-      </>}
-      {admin && !dashboardScope && (
+        {dateF !== "any" && <button type="button" className="btn btn-white btn-sm" onClick={clearDate}>Clear date</button>}
+      </div>}
+      {admin && <button type="button" className="btn btn-white btn-sm" onClick={clearFilters}>Reset filters</button>}
+      </div>}
+      {admin && !dashboardScope && !isTemplates && (showF || !!focus) && (
         <div className="ev-attn" aria-label="Needs attention">
           {attn.nohost > 0 && <button type="button" className={`ev-chip warn${focus === "nohost" ? " on" : ""}`} onClick={() => goFocus("nohost")}>🎙️ <b>{attn.nohost}</b> live without a host</button>}
           {attn.requests > 0 && <button type="button" className={`ev-chip warn${focus === "requests" ? " on" : ""}`} onClick={() => goFocus("requests")}>🎟 <b>{attn.requests}</b> with seat requests waiting</button>}
-          {attn.drafts > 0 && <button type="button" className="ev-chip" onClick={() => { setFocus(null); setTab("drafts"); }}>📝 <b>{attn.drafts}</b> {attn.drafts === 1 ? "draft" : "drafts"} to publish</button>}
+          {attn.drafts > 0 && <button type="button" className="ev-chip" onClick={() => openTab("drafts")}>📝 <b>{attn.drafts}</b> {attn.drafts === 1 ? "draft" : "drafts"} to publish</button>}
           {attn.today > 0 && <button type="button" className={`ev-chip${focus === "today" ? " on" : ""}`} onClick={() => goFocus("today")}>📅 <b>{attn.today}</b> today</button>}
           {attn.tomorrow > 0 && <button type="button" className={`ev-chip${focus === "tomorrow" ? " on" : ""}`} onClick={() => goFocus("tomorrow")}>📅 <b>{attn.tomorrow}</b> tomorrow</button>}
           {!attn.nohost && !attn.requests && !attn.drafts && <span className="ev-ok">✓ Nothing needs you right now</span>}
         </div>
       )}
-      {!dashboardScope && <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setFocus(null); }}>
-          {tab === k && <motion.span layoutId={`lib-tab-${mode}`} className="lib-tab-bg" transition={spring} />}
-          <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
-        </button>))}</div>}
-      {focus && <p className="ev-focus">Showing live events {focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
-      {admin && pickable.length > 0 && (
+      {!dashboardScope && <div className={admin ? "events-v2-status" : "lib-host-neutral"}>
+        <div className="lib-tabs" role="tablist" aria-label="Event status">{TABS.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => openTab(k)}>
+            {tab === k && <motion.span layoutId={"lib-tab-" + mode} className="lib-tab-bg" transition={spring} />}
+            <span className="lib-tab-l">{l} <small>{counts[k] ?? 0}</small></span>
+          </button>))}
+          {admin && <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{counts.templates ?? 0}</small></span></button>}
+        </div>
+        {admin && <select className="select events-v2-more-status" aria-label="More event statuses" value={selectedOther ? tab : ""} onChange={e => { if (e.target.value) openTab(e.target.value as Tab); else openTab("live"); }}>
+          <option value="">More statuses</option><option value="hidden">Hidden ({counts.hidden ?? 0})</option><option value="cancelled">Cancelled ({counts.cancelled ?? 0})</option>
+        </select>}
+      </div>}
+      {focus && <p className="ev-focus">Showing live events {focus === "attention" ? "needing attention" : focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
+      {admin && events !== null && <div className="events-v2-listhead">
+        <div><b>{isTemplates ? "Event templates" : dashboardScope ? dashboardScope.kind : tab === "live" ? "Live events" : tab === "drafts" ? "Draft events" : tab === "over" ? "Completed events" : tab === "hidden" ? "Hidden events" : "Cancelled events"}</b><small>{cards.length} {isTemplates ? "templates" : "events"} shown{isTemplates ? " · Choose a template and add a date" : ""}</small></div>
+        {pickable.length > 0 && <button type="button" className="btn btn-white btn-sm" aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setSel(new Set()); }}>{selecting ? "Done" : "Select events"}</button>}
+      </div>}
+      {admin && selecting && pickable.length > 0 && (
         <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
           <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select all ({pickable.length})</label>
-          {sel.size > 0 && <>
-            <span className="muted">{sel.size} selected</span>
-            <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setActive([...sel], true, `${sel.size} ${sel.size === 1 ? "event" : "events"}`)}>Make active</button>
-            <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => setActive([...sel], false, `${sel.size} ${sel.size === 1 ? "event" : "events"}`)}>Make inactive</button>
+          {chosen.length > 0 && <>
+            <span className="muted">{chosen.length} selected</span>
+            <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setActive(chosen, true, `${chosen.length} ${chosen.length === 1 ? "event" : "events"}`)}>Make active</button>
+            <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => setActive(chosen, false, `${chosen.length} ${chosen.length === 1 ? "event" : "events"}`)}>Make inactive</button>
             <button type="button" className="btn btn-white btn-sm" onClick={() => setSel(new Set())}>Clear</button></>}
         </div>
       )}
       {admin && tab !== "templates" && events !== null ? (!cards.length ? (
-        <div className="lib-empty"><span aria-hidden="true">🗂️</span><b>{dashboardScope ? "No matching events." : focus ? "Nothing here. " : q ? `Nothing for "${q}". ` : tab === "live" ? "No live events. " : "Nothing here. "}</b>{!dashboardScope && tab === "live" && !focus && <small>Hidden events are in the Hidden tab.</small>}</div>
+        <div className="lib-empty"><span aria-hidden="true">🗂️</span><b>{dashboardScope ? "No matching events." : focus ? "Nothing here. " : q ? `Nothing for "${q}". ` : tab === "live" ? "No live events. " : "Nothing here. "}</b>{!dashboardScope && tab === "live" && !focus && <small>Hidden events are under More statuses → Hidden.</small>}</div>
       ) : (
         <div className="ev-days">{days.map(([d, list]) => (
           <section key={d} className="ev-day"><h4>{dayLabel(d)} <small>{list.length}</small></h4>
             <ul className="ev-rows">{list.map((c) => { const e = c.ev!; const t = adminTab(c); const live = t === "live";
               const ends = istYmd(e.ends_at) !== istYmd(e.starts_at);
               return (
-                <li key={c.id} className={`ev-row t-${t}`}>
-                  {switchable(c) ? <input type="checkbox" className="ev-pick" checked={sel.has(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : <span className="ev-pick" aria-hidden="true" />}
+                <li key={c.id} className={"ev-row t-" + t + (selecting ? " selecting" : "")}>
+                  {selecting && switchable(c) ? <input type="checkbox" className="ev-pick" checked={sel.has(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : selecting ? <span className="ev-pick" aria-hidden="true" /> : null}
                   <button type="button" className="ev-time" onClick={() => onOpen?.(e)}><b>{fmtTime(e.starts_at)}</b><small>to {fmtTime(e.ends_at)}{ends ? ` ${fmtDay(e.ends_at)}` : ""}</small><small>{fmtDur(e.starts_at, e.ends_at)}</small></button>
                   <button type="button" className="ev-main" onClick={() => onOpen?.(e)}>
                     <b>{e.emoji} {c.title}</b>
@@ -444,9 +473,11 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   </button>
                   <div className="ev-side">
                     <span className={`ev-pill p-${t}`}>{PILL[t]}</span>
-                    <span className="ev-seats"><b>{e.confirmed}/{e.seats}</b> booked{e.pending ? <em> · {e.pending} waiting</em> : null}</span>
+                    <span className="ev-seats"><b>{e.confirmed}/{e.seats}</b> booked{e.pending ? <em> · {e.pending} pending</em> : null}</span>
+                    <span className="events-v2-progress" aria-hidden="true"><i style={{ width: Math.min(100, Math.max(0, e.confirmed / Math.max(1, e.seats) * 100)) + "%" }} /></span>
                     <span className="ev-price">{e.price > 0 ? `₹${e.price}` : "Free"}</span>
                   </div>
+                  <button type="button" className="events-v2-manage" onClick={() => onOpen?.(e)}>Manage event</button>
                   <details className="ev-more"><summary aria-label={`More for ${c.title}`}>⋯</summary>
                     <div className="ev-menu" role="menu">
                       <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); onOpen?.(e); }}>📋 Open details</button>
@@ -583,7 +614,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       {/* "＋ New event": pick from the library (only date/time/place to fill) or create from scratch (all fields) */}
       <Modal open={chooser} onClose={() => setChooser(false)} title="New event">
         <div className="lib-choose">
-          <button type="button" onClick={() => { setChooser(false); setTab(admin ? "templates" : "active"); toast("Pick a card below and tap ＋ Add date");
+          <button type="button" onClick={() => { setChooser(false); openTab(admin ? "templates" : "active"); if (admin) { setQ(""); setSort(SORT_ALL); } toast("Pick a card below and tap ＋ Add date");
             // the window unlocks scrolling only after the chooser has closed, so scroll a moment later (a scroll while locked does nothing on phones)
             setTimeout(() => document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }}>
             <span aria-hidden="true">📚</span><b>Pick an event</b><small>Copy an existing event. You only set the date, time and place.</small></button>

@@ -1,0 +1,90 @@
+/* Admin-only event manager. Neutral wrappers preserve the shared host library. */
+.lib-host-neutral { display:contents; }
+.events-v2 { --ev-line:#e2e6dc; --ev-green:#405327; --ev-muted:#606a56; min-width:0; }
+.events-v2 .lib-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px; }
+.events-v2 .lib-head b { font-size:17px; }
+.events-v2 .lib-head small { font-size:12px; }
+.events-v2 .events-v2-create { background:var(--ev-green); color:white; border-color:var(--ev-green); min-height:44px; white-space:nowrap; }
+.events-v2 .events-v2-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.events-v2-overview button { display:grid; gap:4px; text-align:left; background:white; color:var(--ink); border:1px solid var(--ev-line); border-radius:13px; padding:13px; cursor:pointer; min-width:0; font:inherit; }
+.events-v2-overview button[aria-pressed=true] { border-color:#73824c; background:#f0f3e9; }
+.events-v2-overview button.attention { border-color:#e8d8b8; color:#74450d; background:#fffaf0; }
+.events-v2-overview button.attention[aria-pressed=true] { outline:2px solid #9a681b; outline-offset:1px; }
+.events-v2-overview span { font-size:12px; font-weight:750; }
+.events-v2-overview b { font-size:27px; line-height:1.1; }
+.events-v2-overview small { font-size:11px; color:var(--ev-muted); }
+.events-v2 .events-v2-search { display:grid; grid-template-columns:minmax(0,1fr) minmax(120px,180px) auto; gap:8px; align-items:center; }
+.events-v2 .events-v2-search>* { min-width:0; width:100%; margin:0; min-height:44px; }
+.events-v2 .events-v2-search .adm-search { grid-column:1; }
+.events-v2 .events-v2-filters { display:grid; gap:8px; background:white; border:1px solid var(--ev-line); padding:12px; border-radius:12px; min-width:0; }
+.events-v2 .events-v2-filters>.btn { justify-self:start; }
+.events-v2 .lib-dates { flex-wrap:wrap; min-width:0; }
+.events-v2 .lib-dates input,.events-v2 .lib-dates select { max-width:100%; min-width:0; }
+.events-v2 .events-v2-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.events-v2 .lib-tabs { width:auto; flex:1 1 auto; border-radius:12px; padding:4px; box-shadow:none; overflow:visible; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); max-width:100%; }
+.events-v2 .lib-tabs button { padding:8px 9px; border-radius:8px; min-width:0; min-height:44px; font-size:12px; white-space:normal; }
+.events-v2 .lib-tabs button.on { background:#e8eddf; }
+.events-v2 .lib-tabs .lib-tab-bg { display:none; }
+.events-v2 .lib-tabs small { margin-left:1px; }
+.events-v2 .events-v2-more-status { flex:0 1 164px; width:auto; min-height:44px; }
+.events-v2 .events-v2-listhead { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
+.events-v2 .events-v2-listhead b { display:block; font-size:16px; }
+.events-v2 .events-v2-listhead small { display:block; font-size:12px; color:var(--ev-muted); }
+.events-v2 .events-v2-listhead .btn { min-height:44px; white-space:nowrap; }
+.events-v2 .ev-days { margin-top:0; }
+.events-v2 .ev-day h4 { color:var(--ev-muted); font-size:13px; }
+.events-v2 .ev-row { grid-template-columns:80px minmax(0,1fr) minmax(110px,138px) auto 44px; grid-template-areas:"time main side manage more"; padding:12px; gap:12px; background:#fff; border-color:var(--ev-line); }
+.events-v2 .ev-row.selecting { grid-template-columns:22px 80px minmax(0,1fr) minmax(110px,138px) auto 44px; grid-template-areas:"pick time main side manage more"; }
+.events-v2 .ev-pick { grid-area:pick; }
+.events-v2 .ev-time { grid-area:time; }
+.events-v2 .ev-main { grid-area:main; }
+.events-v2 .ev-side { grid-area:side; justify-items:start; text-align:left; min-width:0; }
+.events-v2 .ev-main small { white-space:normal; overflow-wrap:anywhere; }
+.events-v2 .ev-seats { white-space:normal; }
+.events-v2-progress { display:block; width:100%; max-width:150px; height:5px; border-radius:99px; background:#e9ede4; overflow:hidden; }
+.events-v2-progress i { display:block; height:100%; background:#6b7b4c; border-radius:99px; }
+.events-v2 .events-v2-manage { grid-area:manage; min-height:44px; padding:8px 12px; border:0; border-radius:9px; background:var(--ev-green); color:white; font:inherit; font-size:12px; font-weight:750; cursor:pointer; }
+.events-v2 .ev-more { grid-area:more; align-self:center; }
+.events-v2 .ev-more summary { width:44px; height:44px; }
+.events-v2 .ev-menu { top:48px; max-width:calc(100vw - 32px); }
+.events-v2 button:focus-visible { outline:2px solid #52683a; outline-offset:2px; }
+.events-v2 .lib-bulk { flex-wrap:wrap; }
+.events-v2 .lib-grid { min-width:0; }
+.events-v2-detail .acts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.events-v2-detail .acts button,.events-v2-detail .acts a { min-height:44px; white-space:normal; text-align:center; }
+.events-v2-detail .acts .ev-detail-primary { background:#405327; color:white; border-color:#405327; }
+.events-v2-detail .acts .ev-detail-danger { color:#b42318; border-color:#e5c0bc; }
+.events-v2-detail .ev-detail-label { font-size:12px; font-weight:800; color:#606a56; margin:16px 0 6px; }
+@media(max-width:900px) {
+  .events-v2 .ev-row { grid-template-columns:minmax(0,1fr) 44px; grid-template-areas:"main more" "time time" "side side" "manage manage"; padding:12px; gap:9px; }
+  .events-v2 .ev-row.selecting { grid-template-columns:22px minmax(0,1fr) 44px; grid-template-areas:"pick main more" "pick time time" "pick side side" "pick manage manage"; }
+  .events-v2 .ev-time { display:flex; flex-wrap:wrap; gap:5px; align-items:baseline; }
+  .events-v2 .ev-side { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:flex-start; }
+  .events-v2-progress { flex:1 1 84px; }
+  .events-v2 .events-v2-manage { font-size:13px; padding:9px 12px; }
+  .events-v2 .events-v2-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .events-v2 .events-v2-search { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .events-v2 .events-v2-search .adm-search { grid-column:1/-1; }
+  .events-v2 .lib-tabs { flex:1 1 100%; }
+  .events-v2 .events-v2-more-status { flex:1 1 auto; width:100%; }
+}
+@media(max-width:360px) {
+  .events-v2 .lib-head { align-items:flex-start; }
+  .events-v2 .lib-head small { display:none; }
+  .events-v2 .lib-tabs button { font-size:11px; padding:8px 3px; }
+  .events-v2-overview button { padding:10px; }
+  .events-v2 .ev-row { padding:10px; }
+}
+/* Give the event list more of the first phone screen; the page title is already provided by the admin shell. */
+@media(max-width:900px) {
+  .admin-v2-content:has(.events-v2) .admin-v2-pagehead { margin-bottom:10px; }
+  .admin-v2-content:has(.events-v2) .admin-v2-kicker,.admin-v2-content:has(.events-v2) .admin-v2-description { display:none; }
+  .events-v2 .lib-head { margin:0; }
+  .events-v2 .lib-head small { display:none; }
+  .events-v2 .events-v2-overview button { padding:10px 12px; gap:3px; }
+  .events-v2 .events-v2-overview small { display:none; }
+  .events-v2 .events-v2-overview b { font-size:25px; }
+  .events-v2 .events-v2-listhead { margin-top:0; }
+  .events-v2 .lib-tabs small { white-space:nowrap; }
+  .events-v2 .ev-row .ev-more { align-self:start; }
+}
