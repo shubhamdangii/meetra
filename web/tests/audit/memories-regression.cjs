@@ -184,8 +184,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('unpaid or cancelled past booking does not expose review; future event does not expose review',async()=>{
    const f=await fixture({logged:true}),{page:p,state:s}=f;s.bookingStatus='approved';s.bookingPaid=false;
    await p.goto(base+'/saved/');await expect(p.getByText('Past plans',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
-   s.bookingPaid=true;s.bookingPlan='memory-804';await p.reload();await expect(p.getByText('Coming up',{exact:true})).toBeVisible();await expect(p.getByRole('link',{name:/My door pass/})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
-   s.bookingPlan='memory-801';s.bookingStatus='cancelled';await p.reload();await expect(p.getByText('No plans yet.',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   s.bookingPaid=true;s.bookingPlan='memory-804';await p.reload();await expect(p.getByText('Coming up',{exact:true})).toBeVisible();await expect(p.getByRole('link',{name:/View pass/})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
+   s.bookingPlan='memory-801';s.bookingStatus='cancelled';await p.reload();await expect(p.getByText('No upcoming plans',{exact:true})).toBeVisible();await expect(p.getByRole('radio',{name:'5 stars',exact:true})).toHaveCount(0);
    expect(s.reviewWrites).toHaveLength(0);await close(f);
  });
  await check('free confirmed inactive past event remains reviewable without restoring discovery listing',async()=>{

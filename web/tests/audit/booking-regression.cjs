@@ -13,7 +13,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
  async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
+  state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -42,6 +42,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     else if(body.action==='verify'){state.verifies++;state.bookings=[{id:91,plan_ref:'memory-804',status:'approved',party_size:1,paid_at:new Date().toISOString(),created_at:new Date().toISOString()}];data={payment_status:'paid',request:state.bookings[0]};}
     else data=state.bookings[0]?.paid_at?{payment_status:'paid',request:state.bookings[0]}:{payment_status:'created'};
    }
+   else if(op==='community_rooms')data=state.rooms;
    else if(op==='my_team_access')data={is_super:false,cities:[]};
    else if(op==='save_my_profile'){
     state.saves.push(body);if(state.delay)await new Promise(r=>setTimeout(r,state.delay));
@@ -63,7 +64,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_requests'){
     if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null}];data=state.bookings;}}
     else if(req.method()==='PATCH'){state.writes.push(body);if(state.zeroCancel)data=[];else{Object.assign(state.bookings[0],body);data=[{id:91}]}}
-    else{const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=state.bookings.filter(b=>!ref||b.plan_ref===ref);}
+    else{const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');status=state.bookingsFail?500:200;data=state.bookingsFail?{message:'Bookings unavailable'}:state.bookings.filter(b=>!ref||b.plan_ref===ref);}
    }
    else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
    else if(op==='submit_review'){
@@ -262,6 +263,56 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await alternatives.locator('details a').last().click();
    await expect(p).toHaveURL(/id=memory-816/);
    await close(f);
+ });
+ for(const width of [320,390,1366]) await check('Your Plans premium tabs, booking actions, chat access, review and saved removal at '+width,async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   const next=s.plans[3], shift=(v,n)=>new Date(Date.parse(v)+n*86400000).toISOString();
+   s.plans.push({...next,id:901,plan_ref:'memory-901',title:'Pottery & Chai',image_url:'/images/events/Pottery & Chai/cover.webp',price:499,price_type:'reservation',starts_at:shift(next.starts_at,1),ends_at:shift(next.ends_at,1),starts_on:shift(next.starts_at,1).slice(0,10),booking_closes_at:shift(next.booking_closes_at,1)});
+   s.plans.push({...next,id:902,plan_ref:'memory-902',title:'Coffee Rave',image_url:'/images/events/Coffee Rave/cover.webp',starts_at:shift(next.starts_at,2),ends_at:shift(next.ends_at,2),starts_on:shift(next.starts_at,2).slice(0,10),booking_closes_at:shift(next.booking_closes_at,2)});
+   next.image_url='/images/events/Boards & Chai/cover.webp';
+   s.plans[0].title='Mafia Night';s.plans[0].image_url='/images/events/Mafia Night/cover.webp';
+   s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved',party_size:2},{...booking(),id:93,plan_ref:'memory-902'},{...booking(),id:94,plan_ref:'memory-801',status:'approved',paid_at:new Date().toISOString()}];
+   s.rooms=[{plan_ref:'memory-804',title:'Boards & Chai',can_send:true,unread:2},{plan_ref:'memory-801',title:'Mafia Night',can_send:false,unread:0}];
+   await p.goto(base+'/events/');
+   await p.locator('.card').filter({has:p.getByRole('link',{name:'Coffee Rave',exact:true})}).getByRole('button',{name:'Save',exact:true}).click();
+   await p.goto(base+'/saved/');
+   const nav=p.getByRole('navigation',{name:'Your plans sections'}), upcoming=p.getByRole('region',{name:'Upcoming plans'});
+   await expect(nav.getByRole('button',{name:'Upcoming 3'})).toHaveAttribute('aria-pressed','true');
+   await expect(upcoming.getByRole('heading',{name:'Action needed'})).toBeVisible();
+   await expect(upcoming.getByRole('button',{name:'Pay ₹998 to confirm →'})).toBeVisible();
+   const priority=upcoming.locator('.plan-row').first();await expect(priority).toContainText('Pottery & Chai');
+   await expect(priority.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
+   const confirmed=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'});
+   await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
+   await expect(confirmed.getByRole('link',{name:/Community chat.*2 unread/})).toBeVisible();
+   const pending=upcoming.locator('.plan-row').filter({hasText:'Coffee Rave'});await expect(pending).toContainText('Awaiting approval');await expect(pending.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
+   await expect(confirmed.getByText('Booking details',{exact:true})).toBeVisible();
+   await confirmed.getByText('Booking details',{exact:true}).click();await expect(confirmed.locator('.drop')).toBeVisible();await confirmed.getByText('Booking details',{exact:true}).click();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'upcoming-'+width+'.png'),fullPage:false});}
+   await nav.getByRole('button',{name:'Past 1'}).click();
+   const past=p.getByRole('region',{name:'Past bookings'});
+   await expect(past.getByText('Event ended',{exact:true})).toBeVisible();await expect(past.locator('a[href*="/ticket/"]')).toHaveCount(0);
+   await expect(past.getByRole('link',{name:/Community chat.*Read-only/})).toBeVisible();
+   await expect(past.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
+   if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'past-'+width+'.png'),fullPage:false});}
+   await nav.getByRole('button',{name:'Saved 1'}).click();
+   const saved=p.getByRole('region',{name:'Saved events'});await expect(saved.getByRole('link',{name:'View event →'})).toBeVisible();
+   if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'saved-'+width+'.png'),fullPage:false});}
+   await saved.getByRole('button',{name:'Remove Coffee Rave from saved'}).click();await expect(saved.getByText('Nothing saved yet')).toBeVisible();
+   await nav.getByRole('button',{name:'Upcoming 3'}).click();await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
+   await close(f);
+ });
+ await check('Your Plans premium guest and booking error recovery',async()=>{
+   const guest=await fixture({logged:false,width:320});await guest.page.goto(base+'/saved/');
+   await expect(guest.page.getByRole('region',{name:'Upcoming plans'}).getByRole('button',{name:'Log in',exact:true})).toBeVisible();
+   await guest.page.getByRole('navigation',{name:'Your plans sections'}).getByRole('button',{name:'Saved 0'}).click();
+   await expect(guest.page.getByText('Nothing saved yet')).toBeVisible();await close(guest);
+   const f=await fixture();f.state.bookingsFail=true;await f.page.goto(base+'/saved/');
+   await expect(f.page.getByRole('alert').filter({hasText:'Couldn’t load your bookings'})).toBeVisible();
+   await expect(f.page.getByRole('region',{name:'Upcoming plans'}).locator('.skeleton')).toHaveCount(0);
+   f.state.bookingsFail=false;await f.page.getByRole('button',{name:'Retry',exact:true}).click();
+   await expect(f.page.getByText('No upcoming plans')).toBeVisible();await close(f);
  });
  await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
  await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);await close(f)});

@@ -1,0 +1,55 @@
+/* Premium Your Plans V2: only /saved, no shared component style changes. */
+.your-plans{max-width:1160px;margin-inline:auto;padding-top:24px;padding-bottom:32px}
+.your-plans [hidden]{display:none!important}
+.your-plans .yp-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.your-plans h1{font-size:clamp(32px,4vw,48px);line-height:1.08;letter-spacing:-.06em;margin:0 0 6px}
+.your-plans .yp-heading p{font-size:14px;color:var(--muted);margin:0}
+.your-plans .yp-chats{border-radius:12px;flex:none;padding:8px 12px;font-size:13px}
+.your-plans .yp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--sage-2);border-radius:14px;max-width:500px;margin:18px 0 22px}
+.your-plans .yp-tabs button{min-height:44px;border-radius:10px;font-weight:700;font-size:13px;white-space:nowrap}
+.your-plans .yp-tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.your-plans .yp-tabs span{font-size:11px;opacity:.85;margin-left:3px}
+.your-plans .yp-section{margin-bottom:22px}
+.your-plans .yp-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 10px}
+.your-plans .yp-section-head h2{font-size:19px;letter-spacing:-.035em;line-height:1.2}
+.your-plans .yp-section-head>span{font-size:12px;color:var(--muted)}
+.your-plans .plan-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.your-plans .plan-row{min-width:0;border:1px solid var(--bd);border-radius:17px;padding:11px;box-shadow:none;background:var(--paper)}
+.your-plans .plan-main{align-items:center;gap:12px;padding:0;min-width:0}
+.your-plans .plan-thumb.poster{flex:0 0 92px;width:92px;height:92px;border-radius:12px;filter:none;opacity:1}
+.your-plans .plan-txt{flex:1;gap:4px;overflow-wrap:anywhere}
+.your-plans .plan-txt b{font-size:19px;line-height:1.15;letter-spacing:-.035em}
+.your-plans .plan-txt small{font-size:12px;line-height:1.4}
+.your-plans .yp-date{font-size:11px!important;font-weight:700;text-transform:uppercase}
+.your-plans .yp-arrow{font-size:24px;color:var(--muted);flex:none}
+.your-plans .plan-status{font-size:11px;line-height:1.3;border:0;border-radius:6px;padding:5px 8px;margin-top:2px;white-space:normal;max-width:100%}
+.your-plans .yp-green{background:var(--mint);color:var(--ink)}
+.your-plans .yp-amber{background:#fff3d2;color:#815400}
+.your-plans .yp-neutral{background:var(--sage-2);color:var(--ink-2)}
+.your-plans .yp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid var(--bd)}
+.your-plans .yp-actions:empty{display:none}
+.your-plans .yp-actions .btn{flex:1 1 125px;min-width:0;white-space:normal;text-align:center;line-height:1.25}
+.your-plans .plan-acts{border:0;padding:0;gap:7px}
+.your-plans .btn{border-radius:11px}
+.your-plans .pay-box{margin:12px 0 0;padding:11px 0 0;border:0;border-top:1px solid var(--bd);border-radius:0;background:none;gap:8px}
+.your-plans .yp-payline{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.your-plans .yp-payline b{font-size:20px;color:var(--ink)}
+.your-plans .pay-box small{font-size:11px;color:var(--muted)}
+.your-plans .paid-tag{margin:10px 0 0;font-size:12px}
+.your-plans .plan-note{padding:10px 0 0;margin-top:10px;border-top:1px solid var(--bd);font-size:13px;color:var(--muted)}
+.your-plans .plan-btns{gap:6px}
+.your-plans .plan-btns .btn,.your-plans .yp-details summary,.your-plans .plan-cancel{font-size:12px;min-height:44px}
+.your-plans .plan-btns .btn{padding:7px 9px;white-space:normal;text-align:center}
+.your-plans .yp-details summary{display:list-item;cursor:pointer;font-weight:700;padding:12px 0;color:var(--ink-2)}
+.your-plans .yp-details .drop{border:0;background:none;padding:0;font-size:12px;white-space:normal}
+.your-plans .plan-cancel{margin:2px 0 0;text-align:left;color:var(--muted)}
+.your-plans .attended-memory{display:block}
+.your-plans .attended-no-photos{font-size:13px;color:var(--muted)}
+.your-plans .rate-box,.your-plans .rate-done{margin:12px 0 0;max-width:100%;min-width:0}
+@media(max-width:720px){.your-plans{padding-top:20px;padding-inline:16px}.your-plans .plan-list{grid-template-columns:minmax(0,1fr);gap:10px}.your-plans .plan-thumb.poster{flex-basis:83px;width:83px;height:83px}.your-plans .yp-heading p{font-size:13px}.your-plans .yp-chats{padding:8px;font-size:12px}}
+@media(max-width:350px){.your-plans .yp-heading{align-items:flex-start;gap:6px}.your-plans .yp-heading h1{font-size:28px}.your-plans .plan-main{gap:8px}.your-plans .plan-thumb.poster{flex-basis:70px;width:70px;height:70px}.your-plans .plan-txt b{font-size:17px}}
+.your-plans .pay-box .btn-sun{background:var(--ink);color:var(--paper);border-color:var(--ink);box-shadow:none}
+.your-plans .plan-btns .btn-sun{background:var(--sage);color:var(--ink);box-shadow:none}
+.your-plans .yp-host{font-size:12px;margin:0 0 6px;color:var(--muted)}
+.your-plans .yp-invite{border:1px solid var(--bd);border-radius:12px;padding:0 12px}
+.your-plans .rate-box{background:var(--sage-2);border:1px solid var(--bd)}

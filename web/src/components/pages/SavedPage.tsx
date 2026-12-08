@@ -3,7 +3,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
@@ -11,19 +11,20 @@ import { useIsHost } from "../host/useIsHost";
 import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
-import { Empty, EventCard, EventGridSkeleton, Poster } from "../ui";
+import { Empty, Poster } from "../ui";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
 import { PhotoStrip } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
-import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, priceShort, startsAt, endsAt, bookingState } from "@/lib/events";
+import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, cityName, startsAt, endsAt, bookingState } from "@/lib/events";
 
 export default function SavedPage() {
-  const { ready, upcoming, byId, customLoaded, requests, savedIds, toast, confirm } = useApp();
+  const { ready, upcoming, byId, customLoaded, requests, savedIds, toggleSave, toast, confirm } = useApp();
   const auth = useAuth();
   const isHost = useIsHost();
   const { rows, setRows, reload, loadError } = useMyRequests();
   const pastEvents = usePastBookedEvents(rows, byId, customLoaded);
+  const [chosenTab, setChosenTab] = useState<"upcoming" | "past" | "saved" | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -40,8 +41,12 @@ export default function SavedPage() {
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
+  const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && bookingState(e, now) === "open");
+  const coming = live.filter(({ e }) => !actionNeeded.some(x => x.e.id === e.id));
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
+  const tab = chosenTab ?? (live.length ? "upcoming" : past.length ? "past" : "upcoming");
+  const loading = !loadError && (!ready || (auth.session && !rows && auth.enabled));
   const find = <Link className="btn btn-sun btn-sm" href="/events/" style={{ marginTop: 16 }}>Find a plan →</Link>;
 
   async function cancel(r: MyRequest) {
@@ -61,54 +66,56 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="wrap">
-      <section className="page-hero">
-        <span className="eyebrow">Your plans</span>
-        {auth.session && <Link className="btn btn-white btn-sm" href="/chat/">💬 All community chats</Link>}
-        <h1>Your little <span className="serif">calendar.</span></h1>
-        <p>{rows ? "Requests, waitlists and door passes live here." : "Seats you've asked for and plans you've saved. Log in to see your door passes."}</p>
-        {nextPass && (
-          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", delay: 0.3 }}>
-            <Link className="pass-chip" href={`/ticket/?id=${nextPass.e.id}`}><b>🎫 Open door pass</b><span>{nextPass.e.title}</span></Link>
-          </motion.div>
-        )}
+    <div className="wrap your-plans">
+      <section className="yp-heading">
+        <div><h1>Your plans</h1><p>Bookings, passes and saved events.</p></div>
+        {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">💬 All chats</Link>}
       </section>
-
-      {isHost && (
-        <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>
-      )}
-      <div className="group">
-        <div className="group-head"><h3>Coming up</h3><span>{live.length ? `${live.length} plan${live.length > 1 ? "s" : ""}` : ""}</span></div>
-        {loadError ? <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p> : !ready || (auth.session && !rows && auth.enabled) ? <div className="skeleton" style={{ minHeight: 140 }} /> : live.length ? (
-          <div className="plan-list">
-            <AnimatePresence>
-              {live.map(({ e, r }, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} />)}
-            </AnimatePresence>
-          </div>
-        ) : <Empty title="No plans yet.">Request a seat on any plan and it shows up here with its status.<div>{find}</div></Empty>}
-      </div>
-
-      {nextPass && <div className="group"><InviteBox e={nextPass?.e} /></div>}
-
-      <div className="group">
-        <div className="group-head"><h3>Saved for later ♥</h3><span>{saved.length ? `${saved.length} saved` : ""}</span></div>
-        {!ready ? <EventGridSkeleton count={3} /> : saved.length ? <div className="grid">{saved.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
-          : <Empty title="Nothing saved yet.">Tap the ♡ on any plan, or swipe right on <Link href="/swipe/" style={{ textDecoration: "underline" }}>Discover</Link>.<div>{find}</div></Empty>}
-      </div>
-
-      {past.length > 0 && (
-        <div className="group">
-          <div className="group-head"><h3>Past plans</h3><span>{past.length}</span></div>
-          <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
-            ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
-            : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div>
-        </div>
-      )}
+      {isHost && <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>}
+      <nav className="yp-tabs" aria-label="Your plans sections">
+        {([["upcoming", "Upcoming", live.length], ["past", "Past", past.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{count}</span></button>)}
+      </nav>
+      {loadError && <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
+      <section hidden={tab !== "upcoming"} aria-label="Upcoming plans">
+        {loading ? <div className="skeleton" style={{ minHeight: 140 }} /> : !loadError && <>
+          {actionNeeded.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Action needed</h2><span>{actionNeeded.length} booking{actionNeeded.length !== 1 ? "s" : ""}</span></div>
+            <div className="plan-list">{actionNeeded.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
+          {coming.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Coming up</h2><span>{coming.length} plan{coming.length !== 1 ? "s" : ""}</span></div>
+            <div className="plan-list">{coming.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
+          {!live.length && <Empty title="No upcoming plans">{auth.enabled && !auth.session ? <>Log in to see your bookings.<div><button className="btn btn-sun btn-sm" onClick={() => auth.requireLogin("/saved/")}>Log in</button></div></> : <>Request a seat on any plan and track its status here.<div>{find}</div></>}</Empty>}
+          {nextPass && <details className="yp-details yp-invite"><summary>Invite friends to your next plan</summary><InviteBox e={nextPass.e} /></details>}
+        </>}
+      </section>
+      <section hidden={tab !== "past"} aria-label="Past bookings">
+        <div className="yp-section-head"><h2>Past plans</h2><span>{past.length} event{past.length !== 1 ? "s" : ""}</span></div>
+        {loading ? <div className="skeleton" style={{minHeight:140}} /> : !loadError && (past.length ? <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
+          ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
+          : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : <Empty title="No past plans yet">Your completed plans and reviews will appear here.<div>{find}</div></Empty>)}
+      </section>
+      <section hidden={tab !== "saved"} aria-label="Saved events">
+        <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
+        {!ready ? <div className="skeleton" style={{minHeight:140}} /> : saved.length ? <div className="plan-list">{saved.map(e => <article className="plan-row" key={e.id}>
+          <PlanHeader e={e} label="Saved" tone="neutral" />
+          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link><button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
+        </article>)}</div> : <Empty title="Nothing saved yet">Tap the ♡ on any plan to save it for later.<div>{find}</div></Empty>}
+      </section>
     </div>
   );
 }
 
 const endTime = (e: MeetEvent) => endsAt(e).getTime();
+
+function PlanHeader({ e, label, tone }: {e: MeetEvent; label?: string; tone: string}) {
+  return <Link href={eventUrl(e)} className="plan-main">
+    <Poster e={e} badge={false} className="plan-thumb" />
+    <span className="plan-txt">
+      <small className="yp-date">{fmtWhen(startsAt(e))}</small>
+      <b>{e.title}</b><small>{cityName(e.city)} · {e.area}</small>
+      {label && <span className={`plan-status yp-${tone}`}>{label}</span>}
+    </span><span className="yp-arrow" aria-hidden="true">›</span>
+  </Link>;
+}
 
 function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number }) {
   const auth = useAuth();
@@ -121,9 +128,9 @@ function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number
     return () => { active = false; };
   }, [auth.client, e.id]);
   return (
-    <motion.article className="attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
-      <h3>{e.title.split(" · ")[0]}</h3>
-      <CommunityChatLink planRef={e.id} />
+    <motion.article className="plan-row is-past attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
+      <PlanHeader e={e} label="Event ended · Attended" tone="neutral" />
+      <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>
       {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
         : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
           : <p className="attended-no-photos">No event photos have been shared yet.</p>}
@@ -154,17 +161,22 @@ function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
   );
 }
 
-function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: MeetEvent; r: MyRequest | null; i: number; past?: boolean; onCancel?: (r: MyRequest) => void; onPaid?: () => void; cancelling?: boolean }) {
+function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Date.now() }: { e: MeetEvent; r: MyRequest | null; i: number; past?: boolean; onCancel?: (r: MyRequest) => void; onPaid?: () => void; cancelling?: boolean; now?: number }) {
   const auth = useAuth(); const { toast } = useApp();
   const [paying, setPaying] = useState(false);
   const paymentLock = useRef(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
-  const paymentOpen = bookingState(e) === "open";
-  const label = !r ? "Sent on WhatsApp 💬" : unpaid && !past ? (paymentOpen ? "Seat held · pay to confirm 💳" : "Payment deadline passed") : past ? st?.past : st?.label;
+  const paymentOpen = bookingState(e, now) === "open";
+  const confirmed = hasDoorPass(e, r);
+  const label = !r ? "Sent on WhatsApp" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
+    : unpaid ? (paymentOpen ? "Payment required" : "Payment deadline passed")
+    : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Requested · Awaiting approval" : st?.label;
+  const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" ? "amber" : confirmed ? "green" : "neutral";
+  const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r || paymentLock.current) return;
-    if (!paymentOpen) return toast("Payment closes one hour before the event.");
+    if (bookingState(e) !== "open") return toast("Payment closes one hour before the event.");
     const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
     try {
       const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
@@ -174,41 +186,28 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
     } catch (err) { toast("⚠️ " + (err as Error).message); }
     finally { paymentLock.current = false; setPaying(false); }
   }
-  const tone = !r ? "#E7F9EF" : past ? (r.status === "approved" || r.status === "attended" ? "#C9F5E4" : "#F1EEF6") : st?.tone;
   const drop = addressDropAt(e);
   const dropped = Date.now() >= drop.getTime();
   return (
-    <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 24, rotate: i % 2 ? 1.5 : -1.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
+    <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
-      <Link href={eventUrl(e)} className="plan-main">
-        <Poster e={e} badge={false} className="plan-thumb" />
-        <span className="plan-txt">
-          <small>{fmtWhen(startsAt(e))}</small>
-          <b>{e.title}</b>
-          <small>{e.area} · {hostLine(e)}</small>
-          <motion.span className="plan-status" style={{ background: tone }} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 12, delay: 0.2 }}>{label}</motion.span>
-        </span>
-      </Link>
+      <PlanHeader e={e} label={label} tone={tone} />
       {!past && unpaid && !paymentOpen && <p className="plan-note">Payment deadline passed. Contact support about your seat.</p>}
       {!past && unpaid && paymentOpen && (
-        <div className="pay-box"><b>A seat is yours! Pay {priceShort(e)}{r!.party_size > 1 ? " × 2" : ""} to confirm</b><small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
-          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : "Pay & confirm →"}</button></div>
+        <div className="pay-box"><div className="yp-payline"><span>Approved by host or team</span><b>{amount}</b></div>
+          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>
       )}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
-      {!past && hasDoorPass(e, r) && r?.status === "approved" && (
-        <div className="plan-acts">
-          <ExactLocation planRef={e.id} />
+      {!past && confirmed && <div className="plan-acts">
+        <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>View pass →</Link><CommunityChatLink planRef={e.id} /></div>
+        {r?.status === "approved" && <><div className="plan-btns"><CalendarButton e={e} /><ImIn r={r} e={e} /></div><details className="yp-details"><summary>Booking details</summary>
+          <p className="yp-host">{hostLine(e)}</p><ExactLocation planRef={e.id} compact />
           <span className="drop">{dropped ? "📍 Check event details for the exact spot" : `📍 Host shares the final details by ${fmtWhen(drop)}`}</span>
-          <div className="plan-btns">
-            <Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link>
-            <CalendarButton e={e} />
-            {r && <ImIn r={r} e={e} />}
-          </div>
-        </div>
-      )}
-      {hasDoorPass(e, r) && <CommunityChatLink planRef={e.id} />}
+        </details></>}
+      </div>}
+      {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
-      {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">Your status will update when the host or team responds.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
