@@ -14,7 +14,7 @@ import { PlansMap } from "../Home";
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
 export default function EventsPage() {
-  const { ready, catalogError, customLoaded, upcoming, inCity, today, city, cities, setCity } = useApp();
+  const { ready, catalogError, customLoaded, upcoming, inCity, today, city } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
@@ -143,11 +143,6 @@ export default function EventsPage() {
         <p>{ready && customLoaded ? `${base.filter(canRequest).length} plans taking requests in ${cityName(city)} over the next 4 weeks.` : "Loading upcoming meetups…"}</p>
       </section>
 
-      {cities.filter((c) => c.is_live).length > 1 && <label className="x-city">
-        City <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>
-          {cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-        </select>
-      </label>}
       <div className="x-bar">
         <div className="srch-bar x-search">
           <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
