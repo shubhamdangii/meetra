@@ -158,6 +158,8 @@ export const relDay = (d: Date, today: Date) => {
 };
 export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
+/** Explicit QA-only titles are excluded from customer discovery, not booking history or admin. */
+export const isDiscoveryEvent = (e: Pick<MeetEvent, "title">) => !/^QA\s+TEST\s+ONLY\b/i.test(e.title.trim());
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host will be assigned soon" : `Hosted by ${hostNames(e)}`);
@@ -214,7 +216,7 @@ export function runningCover(e: MeetEvent): string | null {
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>
-  ({ free: "no charge", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
+  ({ free: "no booking fee", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
 export const eventSeriesKey = (e: MeetEvent) =>
   JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);

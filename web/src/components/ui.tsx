@@ -146,10 +146,10 @@ export function EventCard({ e, index = 0, extra, readable = false, compact = fal
   const live = phase === "live";
   const tilt = useTilt(6);
   return (
-    <motion.article className={`card${phase === "ended" ? " card-closed" : ""}${live ? " card-live" : ""}`} style={{ ...tilt.style, ["--gx" as string]: tilt.glareX }} {...tilt.handlers}
-      initial={{ opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 }} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+    <motion.article className={`card${phase === "ended" ? " card-closed" : ""}${live ? " card-live" : ""}`} style={compact ? undefined : { ...tilt.style, ["--gx" as string]: tilt.glareX }} {...(compact ? {} : tilt.handlers)}
+      initial={compact ? false : { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 }} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
-      whileHover={{ y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" }} whileTap={{ scale: 0.97 }}>
+      whileHover={compact ? undefined : { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" }} whileTap={compact ? undefined : { scale: 0.97 }}>
       <span className="glare" aria-hidden="true" />
       <Poster e={e} />
       {live ? <span className="live-badge"><i aria-hidden="true" />Live · booking closed</span> : st !== "open" && <span className="closed-badge">{phase === "ended" ? "Ended" : "Booking closed"}</span>}
@@ -168,8 +168,7 @@ export function EventCard({ e, index = 0, extra, readable = false, compact = fal
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
         </div>
       </div>
-      {compact && <span className="x-card-arrow" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}
-      <Link className="card-link" href={eventUrl(e)} aria-label={e.title} />
+      <Link className="card-link" href={eventUrl(e)} aria-label={e.title}>{compact && <span className="x-card-action" aria-hidden="true">View details →</span>}</Link>
     </motion.article>
   );
 }

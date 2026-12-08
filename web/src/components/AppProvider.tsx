@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
-import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts } from "@/lib/events";
+import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 import { setCityCatalog, type City } from "@/lib/cities";
@@ -167,8 +167,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
+  const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
-  const perWeek = useMemo(() => weekCounts(data.all, today), [data, today]);
+  const perWeek = useMemo(() => weekCounts(data.all.filter(isDiscoveryEvent), today), [data, today]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
   useEffect(() => {
     if (!ready) return;
@@ -192,7 +193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value: Ctx = {
-    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, hiddenKeys, reloadHidden,
+    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
     weekCount: (slug) => perWeek[slug] ?? 0,
     adminAll: adminData, adminById: (id) => adminIndex.get(id),

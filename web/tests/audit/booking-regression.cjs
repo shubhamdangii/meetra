@@ -312,13 +312,45 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.getByRole('button',{name:'Save',exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await expect(p.locator('.x-filter-btn')).toHaveCSS('font-size','14px');
-   await expect(p.locator('.x-quick-dates')).toHaveCSS('display','grid');
+   await expect(p.getByRole('group',{name:'Quick date filters'})).toHaveCSS('display','grid');
    await expect(p.locator('.x-grid .card').first()).toHaveCSS('display','grid');
    await p.waitForTimeout(850);
    if(process.env.EXPLORE_SHOTS) await p.screenshot({path:path.join(process.env.EXPLORE_SHOTS,`explore-v2-${process.env.EXPLORE_WEBKIT?'webkit':'chromium'}-${width}.png`)});
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
    await expect(p).toHaveURL(/id=memory-804/);
    await expect(p.locator('#book')).toBeVisible();
+   await close(f);
+ });
+ for(const width of [320,390,1366]) await check(`customer discovery UX at ${width}px`,async()=>{
+   const f=await fixture({width,touch:width<600}),{page:p,state:s}=f;
+   s.plans.push({...s.plans[3],id:999,plan_ref:'qa-hidden',title:'QA TEST ONLY · push notification'});
+   await p.goto(base+'/events/');
+   await expect(p.getByRole('link',{name:'Boards & Chai',exact:true})).toBeVisible();
+   await expect(p.getByText('QA TEST ONLY · push notification')).toHaveCount(0);
+   await expect(p.getByRole('group',{name:'Quick category filters'})).toBeVisible();
+   await p.getByRole('searchbox',{name:'Search plans'}).fill('no-match-xyz');
+   await expect(p.getByText('No plans match those filters.')).toBeVisible();
+   await p.getByRole('button',{name:'Clear all',exact:true}).click();
+   await expect(p.getByRole('searchbox',{name:'Search plans'})).toHaveValue('');
+   await expect(p.locator('.x-card-action').first()).toBeVisible();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
+   await expect(p).toHaveURL(/id=memory-804/);
+   await expect(p.locator('.booking-start')).toContainText('No booking fee');
+   await p.locator('.booking-start a').click();
+   await expect(p.locator('#booking-form')).toBeVisible();
+   expect(s.writes).toHaveLength(0);
+   await close(f);
+ });
+ await check('customer mobile login and profile checklist',async()=>{
+   const guest=await fixture({logged:false,width:390,touch:true});
+   await guest.page.goto(base+'/events/');
+   await expect(guest.page.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Log in'})).toBeVisible();
+   await close(guest);
+   const f=await fixture({width:390,touch:true});
+   await f.page.goto(base+'/profile/');
+   await expect(f.page.locator('.pf-score')).toHaveAttribute('open','');
+   await expect(f.page.locator('.ps-checks')).toBeVisible();
    await close(f);
  });
  await check('Explore series count matches the event page and all alternative dates open',async()=>{
@@ -330,7 +362,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        starts_at:shift(first.starts_at),ends_at:shift(first.ends_at),booking_closes_at:shift(first.booking_closes_at)});
    }
    await p.goto(base+'/events/?q=chai%20boards');
-   await expect(p.getByText('Next date · 6 more dates')).toBeVisible();
+   await expect(p.getByText(/· 6 more dates/)).toBeVisible();
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
    const alternatives=p.getByRole('region',{name:'More dates for Boards & Chai'});
    await expect(alternatives.getByRole('link',{name:'Boards & Chai',exact:true})).toHaveCount(4);

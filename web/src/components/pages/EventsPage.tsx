@@ -78,6 +78,7 @@ export default function EventsPage() {
     if (first && canRequest(e) && first.id !== e.id) return;
     const k = fmtDay(e.date); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); });
   const days = [...byDay.entries()];
+  const displayPlans = days.flatMap(([, events]) => events);
   const visible = date ? days : days.slice(0, shownDays);
 
   const counts: Record<string, number> = { all: inRange.length };
@@ -112,7 +113,7 @@ export default function EventsPage() {
   const setWhen = (v: string) => { setDate(null); setShownDays(v === "all" ? 7 : 28); setParam("when", v); };
   const clearAll = () => {
     const url = new URLSearchParams();
-    if (q) url.set("q", q);
+    setQuery("");
     if (view === "map") url.set("view", view);
     setShownDays(7);
     router.replace(url.size ? `/events/?${url}` : "/events/", { scroll: false });
@@ -139,7 +140,7 @@ export default function EventsPage() {
     <div className="wrap explore">
       <section className="x-hero">
         <h1>Explore <span className="serif">meetups.</span></h1>
-        <p>Good plans. Great company.</p>
+        <p>Find a meetup that fits your day. Choose a plan, request a seat, then wait for confirmation.</p>
       </section>
 
       <div className="x-bar">
@@ -201,8 +202,12 @@ export default function EventsPage() {
         ))}
       </div>
 
+      <div className="x-quick-dates x-category-quick" role="group" aria-label="Quick category filters">
+        {(CATEGORIES as {id: string; label: string}[]).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
+        <button type="button" className={`x-quick-date${openOnly ? " on" : ""}`} aria-pressed={openOnly} onClick={() => setParam("booking", openOnly ? "" : "open")}>Taking requests</button>
+      </div>
       <div className="x-results">
-        <span role="status">{ready && customLoaded ? `${list.length} event${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <span role="status">{ready && customLoaded ? `${list.length} event date${list.length === 1 ? "" : "s"}${groupDates && view === "list" && displayPlans.length !== list.length ? ` · ${displayPlans.length} distinct listings` : ""}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>
@@ -215,7 +220,10 @@ export default function EventsPage() {
       {view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <EventGridSkeleton count={6} className="x-grid" />
       ) : visible.length ? (
-        <AnimatePresence mode="popLayout">
+        groupDates ? <div className="grid x-grid x-discovery-grid">{visible.flatMap(([, evs]) => evs).map((e, i) => {
+          const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
+          return <EventCard key={e.id} e={e} index={i} readable compact extra={<small>{relDay(e.date, today)}{dates && dates.length > 1 ? ` · ${dates.length - 1} more dates` : ""}</small>} />;
+        })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <div className="x-day-head">

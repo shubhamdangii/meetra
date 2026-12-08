@@ -13,7 +13,7 @@ import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, eventSeriesKey, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
-import { atLeast, isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
+import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
@@ -84,9 +84,9 @@ export function HeroStack() {
 
 export function HeroCount() {
   const { ready, upcoming, inCity, city } = useApp();
-  const n = upcoming.filter(inCity).filter((e) => isReal(e) && e.day < 30).length;
+  const n = upcoming.filter(inCity).length;
   const where = ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity]?.name ?? "your city";
-  return <span className="tag" style={{ marginBottom: 18, background: "var(--mint)" }}>● {atLeast(n, 30)} plans in {where}</span>;
+  return <span className="tag" style={{ marginBottom: 18, background: "var(--mint)" }}>● {ready ? `${n} upcoming event dates` : "Find meetups"} in {where}</span>;
 }
 
 const FACE_COLORS = ["#9A5B40", "#5E6B3B", "#B9774F", "#7D887B", "#8E6150"];
@@ -213,7 +213,7 @@ export function ExplorePreview() {
         <div>
           <span className="eyebrow">What&apos;s on</span>
           <h2 className="h2"><Wavy text="Find your" /> <span className="serif" style={{ color: "var(--violet)" }}><Wavy text="next" /></span> <Wavy text="meetup" /></h2>
-          <p>{ready ? `${atLeast(hostCount, 15)} verified hosts in and around ${cityName(city)}.` : "Hosted plans every day."}</p>
+          <p>{ready ? `${hostCount} verified hosts in and around ${cityName(city)}.` : "Hosted plans every day."}</p>
         </div>
         <div className="toolbar">
           <label className="search"><span>🔍</span><input type="search" placeholder="Search dinners, treks, quiz…" aria-label="Search meetups" onChange={(e) => setQ(e.target.value.trim().toLowerCase())} /></label>
@@ -328,10 +328,10 @@ export function Stats() {
   const evs = upcoming.filter(inCity);
   const real = evs.filter((e) => isReal(e) && e.day < 28).length;
   const cats = new Set(evs.map((e) => e.cat)).size;
-  // [number to count up to, suffix, label]: below the floor we show the floor with a "+"
+  // Display only actual counts.
   const rows: [number, string, string][] = [
-    [Math.max(real, 30), real >= 30 ? "" : "+", "plans in the next 4 weeks"],
-    [Math.max(hostCount, 15), hostCount >= 15 ? "" : "+", "verified hosts"],
+    [real, "", "plans in the next 4 weeks"],
+    [hostCount, "", "verified hosts"],
     [cats, "", "kinds of plans"],
   ];
   return (
@@ -438,7 +438,7 @@ function HangingHeroCards() {
       <img src={photo.src} alt="" loading="eager" decoding="async" />
       <figcaption>{photo.title}</figcaption>
     </figure>)}
-    <span className="swap-sticker">Every table<br />has a host</span>
+    <span className="swap-sticker">Hosted<br />meetups</span>
   </div>;
 }
 
@@ -600,7 +600,6 @@ export function Deck() {
     return [...first, ...items.filter((e) => !first.includes(e))];
   };
   const hand = [...diverse(dates.filter((e) => !isSoldOut(e, counts))), ...diverse(dates.filter((e) => isSoldOut(e, counts)))].slice(0, 7);
-  const total = candidates.filter(isReal).length;
   const handKey = hand.map((e) => e.id).join("|");
   useEffect(() => { setFront(0); }, [when, handKey]);
   const n = hand.length;
@@ -809,7 +808,7 @@ export function Deck() {
             </div>
             {cur && candidates.some((e) => e.id !== cur.id && eventSeriesKey(e) === eventSeriesKey(cur) && bookingState(e, phaseNow) === "open") &&
               <Link className="deck-more-dates" href={eventUrl(cur) + "#more-dates-heading"}>More dates for {short(cur.title)}</Link>}
-            <div className="more-row"><Link className="btn btn-white" href="/events/">See all {atLeast(total, 30)} plans this month</Link></div>
+            <div className="more-row"><Link className="btn btn-white" href="/events/">See all upcoming plans</Link></div>
           </>
         )}
       </div>

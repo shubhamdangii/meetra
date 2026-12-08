@@ -216,8 +216,8 @@ function ProfileNudge() {
   return (
     <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>
       <div className="wrap">
-        {left ? <><span>👋 Finish your profile: {4 - left} of 4 done</span><Link className="btn btn-sun btn-sm" href="/profile/?welcome=1">Finish it →</Link></>
-          : <><span>⭐ Profile {me.profile_score}/100 · fuller profiles get seats first</span><Link className="btn btn-sun btn-sm" href="/profile/">Boost it →</Link></>}
+        {left ? <><span>👋 Finish your profile: {4 - left} of 4 done</span><Link className="btn btn-sun btn-sm" href="/profile/?welcome=1">Complete profile →</Link></>
+          : <><span>Profile score {me.profile_score}/100</span><Link className="btn btn-sun btn-sm" href="/profile/">Complete profile →</Link></>}
         <button type="button" className="nudge-x" onClick={close} aria-label="Hide this reminder">×</button>
       </div>
     </motion.div>
@@ -253,16 +253,14 @@ function TabBar({ active }: { active: string }) {
   const signedInTabs = [
     { key: "home", href: "/", label: "Home", d: I.home },
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
-    { key: "saved", href: "/saved/", label: "My plans", d: I.plans, big: true },
+    { key: "saved", href: "/saved/", label: "Your plans", d: I.plans, big: true },
     { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
     { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
   ];
-  // Keep the signed-in five unchanged. For guests, Party games takes the final slot
-  // so My plans stays in the centre of the five-tab bar.
+  // Keep login accessible in the same position as the signed-in account. Games remain in More.
   const guestTabs = [
     signedInTabs[0], signedInTabs[1], signedInTabs[2],
-    { key: "games", href: "/games/", label: "Games", d: I.games },
-    signedInTabs[3],
+    signedInTabs[3], signedInTabs[4],
   ];
   const tabs = session ? signedInTabs : guestTabs;
   const [reading, setReading] = useState(false);

@@ -50,7 +50,7 @@ export default function ProfilePage() {
 function ProfileForm() {
   const auth = useAuth();
   const push = usePushToggle();
-  const { toast, city, cities, weekCount, customLoaded } = useApp();
+  const { toast, city, cities } = useApp();
   const router = useRouter();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -248,7 +248,7 @@ function ProfileForm() {
       <section className="pf-completion" aria-labelledby="pf-completion-title">
         <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
         <progress value={score} max={100} aria-label="Priority score progress" />
-        <details className="pf-score">
+        <details className="pf-score" open={score < 100}>
         <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${100 - score} points left`}</span></summary>
         <ul className="ps-checks" aria-label="Ways to raise your score">
           {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
@@ -265,7 +265,7 @@ function ProfileForm() {
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
-                <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
+                <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>

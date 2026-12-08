@@ -1,0 +1,25 @@
+
+/* Customer discovery and booking: calmer, readable and predictable touch targets. */
+.nudge{background:var(--paper);color:var(--ink);border-bottom:1px solid var(--bd)}
+.nudge>.wrap{display:flex;flex-wrap:nowrap;gap:8px;padding-block:6px;justify-content:flex-start}
+.nudge .wrap span{white-space:normal;overflow:visible;font-size:13px;flex:1;min-width:0}
+.nudge .wrap .btn{width:auto;min-height:36px;white-space:nowrap;flex:none}
+.nudge-x{min-width:40px;min-height:40px}
+.explore .x-category-quick{display:flex;max-width:100%;margin-top:8px;overflow-x:auto;justify-content:flex-start}
+.explore .x-category-quick .x-quick-date{padding-inline:12px;border:1px solid var(--bd);flex:none;white-space:nowrap}
+.x-discovery-grid{margin-top:12px;align-items:stretch}
+.explore .x-grid .card{position:relative;padding-bottom:36px}
+.x-grid .card-link{z-index:4;display:block;cursor:pointer}
+.explore .x-grid .save-btn{z-index:6}
+.x-card-action{position:absolute;bottom:8px;right:12px;font-weight:700;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.x-grid .card-link:hover .x-card-action{color:var(--olive)}
+.booking-start{display:grid;gap:8px;margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--bd)}
+.booking-start p,.booking-start small{font-size:13px;color:var(--ink-2);margin:0}
+#booking-form{scroll-margin-top:90px}
+@media(max-width:600px){
+ .x-discovery-grid,.x-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .nudge>.wrap{padding-right:44px}
+ .nudge .wrap .btn{font-size:12px;padding:6px 9px;min-height:44px}
+ .nudge .nudge-x{right:4px}
+ .tabbar a{min-width:0;min-height:44px}
+}

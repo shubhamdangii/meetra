@@ -173,7 +173,7 @@ function EventDetails() {
     } catch (err) { setRequestError((err as Error).message); }
     finally { bookingLock.current = false; setBusy(false); }
   }
-  const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "Free. Just show up on time.";
+  const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "No booking fee. Food, drinks or venue/activity charges may be separate unless listed as included.";
   const score = auth.me?.profile_score;
   const due = (size: number) => rupees(e.price * size * 100);
   const audience = e.audience === "women" ? "Women only · 18+" : e.audience === "men" ? "Men only · 18+" : "Everyone · 18+";
@@ -287,7 +287,7 @@ function EventDetails() {
       </div>
       <div className={`ev-head ${styles.heading}`}>
         <div>
-          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>{e.title}</motion.h1>
+          <motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{e.title}</motion.h1>
           {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · booking closed</> : "Ended"}</span>}
           <div className={styles.facts}>
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
@@ -296,9 +296,9 @@ function EventDetails() {
               <span>{[e.area, city].filter(Boolean).join(", ")}</span></div>
           </div>
           <div className="meta" style={{ marginTop: 8 }}>
-            {hostTba(e) ? <span className="host-tba">🎙️ Host will be assigned soon</span> : <>
+            {hostTba(e) ? <span className="host-tba">🎙️ Host not confirmed yet</span> : <>
             <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>
-            hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}<span className="verified">✓</span></>}
+            hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
             {e.tags.map(t => <span key={t} className="tag">{t}</span>)}
           </div>
         </div>
@@ -337,11 +337,11 @@ function EventDetails() {
 
           <section className="ev-sec" id="host">
             <h2>Your <span className="serif" style={{ color: "var(--violet)" }}>host</span></h2>
-            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Host will be assigned soon</h3><p className="muted">The team is picking the perfect host for this plan. You&apos;ll see who it is here before the day.</p></div></div>
+            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Host will be assigned soon</h3><p className="muted">The team has not confirmed a host yet. Check this page before attending for the latest host and venue details.</p></div></div>
             : e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
               <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
                 <HostAv h={h} />
-                <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3>{h.name} <span className="verified">✓</span></h3><p className="muted">{h.bio}</p></div>
+                <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3>{h.name} {e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</h3><p className="muted">{h.bio}</p></div>
               </Reveal>
             ))}
           </section>
@@ -360,6 +360,7 @@ function EventDetails() {
         <aside className="book" id="book">
           <div className="book-top"><div className="amt">{priceShort(e)}</div><small>{priceLabel(e)}{e.priceType !== "free" && e.price > 0 ? " · refunded if you don't get a seat" : ""}</small></div>
           <div className="book-body">
+            {!closed && !showStatus && !bookingError && !waText && <div className="booking-start"><p>{payNote}</p><a className="btn btn-sun btn-block" href="#booking-form">{bookingCta} →</a><small>Request first · confirmation appears in Your plans.</small></div>}
             <ul className="facts">
               <li><span className="ic">📅</span><div><small>Date</small><b>{fmtDay(e.date)}</b></div></li>
               <li><span className="ic">⏰</span><div><small>Time</small><b>{e.time}{endLabel}</b></div></li>
@@ -399,10 +400,10 @@ function EventDetails() {
                   {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" disabled={cancelling} onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
                 </motion.div>
               ) : (
-                <motion.form key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <motion.form id="booking-form" key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   {auth.enabled && !auth.session && <p>Sign in to send a request. You can review the plan and price here first.</p>}
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">What could someone ask you about that makes you forget the small talk?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">Icebreaker (optional) — what do you enjoy talking about?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} The team reviews your request after payment.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
@@ -413,7 +414,7 @@ function EventDetails() {
                       <b>Seats go to the most complete profiles first.</b>
                       {score == null ? (auth.session ? null : <span>Log in and fill in your profile to move up the list.</span>) : <>
                         <span>Your profile score: <span className="score-pill">{score}/100</span></span>
-                        {score < 100 ? <Link href="/profile/">Add details to move up →</Link> : <span>Top priority ✓</span>}
+                        {score < 100 ? <Link href="/profile/">Complete your profile →</Link> : <span>Top priority ✓</span>}
                       </>}
                     </div>
                   )}
@@ -550,7 +551,7 @@ function RealHost({ id, planRef }: { id: number; planRef: string }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {h.photo_url ? <img src={h.photo_url} alt={h.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : h.name[0]}
       </div>
-      <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3><span className="host-name-u">{h.name}</span> <span className="verified">✓</span> <span className="host-go" aria-hidden="true">→</span></h3>
+      <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3><span className="host-name-u">{h.name}</span> <span className="verified" aria-label="Verified host">✓</span> <span className="host-go" aria-hidden="true">→</span></h3>
         {r && r.reviews > 0 ? <p className="host-rating"><b>★ {Number(r.avg_rating).toFixed(1)}</b> / 5 · {r.reviews} review{r.reviews === 1 ? "" : "s"}</p> : <p className="host-rating muted">New host · no reviews yet</p>}
         {Object.keys(tags).length > 0 && <div className="host-tags">{Object.entries(tags).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => <span key={k}>{TAG_LABEL[k] ?? k} · {n}</span>)}</div>}
         {h.bio && <p className="muted">{h.bio}</p>}
