@@ -68,8 +68,8 @@
   .swap-hero .swap-sticker{left:0;top:0;padding:5px 10px;font-size:12px}
 }
 @media (max-width:360px){
-  .swap-hero .hero-ctas{gap:8px}
+  .swap-hero .hero-ctas{gap:4px}
   .swap-hero .hero-ctas .btn{padding-inline:12px 6px}
-  .swap-hero .swap-link{padding-inline:4px}
+  .swap-hero .swap-link{padding-inline:4px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){.swap-hero .pol{animation:none!important;translate:none}.swap-motion-toggle{display:none}}
