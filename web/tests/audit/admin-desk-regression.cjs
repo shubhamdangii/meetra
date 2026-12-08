@@ -144,6 +144,41 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('event fetch failure is actionable in default card view',async()=>{const f=await fixture(),{page:p,state:s}=f;s.eventsFail=true;await p.goto(base+'/admin/?tab=events');await expect(p.getByRole('alert').filter({hasText:'Couldn’t load events'})).toBeVisible();s.eventsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await p.getByRole('tab',{name:/Drafts/}).click();await expect(p.getByText('Future meetup',{exact:true}).first()).toBeVisible();await close(f)});
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
+ await check('every admin template offers its own six covers when adding a date', async () => {
+   const f = await fixture();
+   const { page, state } = f;
+   await page.goto(base + '/admin/?tab=events');
+   await page.getByRole('tab', { name: /Templates/ }).click();
+   const cards = page.locator('.lib-card');
+   const manifest = require('../../src/lib/image-manifest.json');
+   await expect(cards).toHaveCount(Object.keys(manifest.events).length);
+   const allCovers = new Set();
+   for (const card of await cards.all()) {
+     await card.getByRole('button', { name: /Add date/ }).click();
+     const dialog = page.getByRole('dialog', { name: /Add a date/ });
+     const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
+     const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
+     const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+     expect(new Set(sources).size).toBe(type === 'Run & Coffee' ? 8 : 6);
+     for (const src of sources) {
+       expect(allCovers.has(src)).toBe(false);
+       allCovers.add(src);
+       expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(src)))).toBe(true);
+     }
+     if (type === 'Candle Making') {
+       const cover = dialog.getByRole('radio', { name: 'Candle Making · Illustration 4' });
+       await cover.check();
+       await dialog.getByLabel('Area *', { exact: true }).fill('Test workshop');
+       await dialog.getByRole('button', { name: 'Add, live now' }).click();
+       await expect.poll(() => state.saves.at(-1)?.p_payload.image_url).toBe('/images/template-covers/candle-making/4.webp');
+       await expect.poll(() => state.submits.at(-1)?.p_action).toBe('create');
+     } else {
+       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+     }
+     await expect(dialog).toHaveCount(0);
+   }
+   await close(f);
+ });
  await check('event cover picker offers six illustrated choices and saves a chosen cover', async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    await p.goto(base+'/admin/?tab=events');
@@ -152,13 +187,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('menuitem',{name:/Edit draft/}).click();
    const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
    const covers=dialog.getByRole('group',{name:'Cover picture'});
-   await expect(covers.locator('img[src$="/cover.webp"]')).toHaveCount(6);
-   await covers.getByRole('radio',{name:'Supper Club',exact:true}).check();
+   await expect(covers.locator('img[src^="/images/template-covers/boards-and-chai/"]')).toHaveCount(5);
+   await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
-   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/events/Supper%20Club/cover.webp');
+   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
    await close(f);
  });
- await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
  await check('profile load failure recovers admin access instead of spinning forever',async()=>{const f=await fixture({meFail:true}),{page:p,state:s}=f;await expect(p.getByRole('alert').filter({hasText:'Couldn’t load your admin access'})).toBeVisible();s.meFail=false;await p.getByRole('button',{name:'Retry access',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.locator('.adm-tabs')).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.locator('.adm-tabs button')).toHaveCount(4);await expect(f.page.locator('.adm-tabs').getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
  await check('mobile and desktop admin seat requests remain inside viewport',async()=>{for(const width of[320,390,1366]){const f=await fixture({width}),p=f.page;await expect(p.locator('.rq-id')).toContainText('Test Guest');expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});

@@ -227,7 +227,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     const u = new URL(window.location.href); const c = u.searchParams.get("city");
     if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
-  const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change"; ev?: AdminEvent; f: EventFormValue } | null>(null);
+  const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -239,7 +239,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });
   const auth = useAuth();
   const editLock = useRef(false);
-  async function openEditor(e: AdminEvent, mode: "draft" | "change") {
+  const [publishNote, setPublishNote] = useState("");
+  async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish") {
     if (!auth.client || editLock.current) return;
     editLock.current = true;
     try {
@@ -248,7 +249,10 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       const detail = (data as EventExtras[] | null)?.find(x => x.id === e.id);
       if (!detail) throw new Error("Missing event details");
       const full = { ...e, ...detail };
-      setErr(null); setOpen(null); setEdit({ mode, ev: full, f: eventToForm(full) });
+      const f = eventToForm(full);
+      const problem = mode === "publish" ? validateEvent(f) : null;
+      setErr(problem); setPublishNote(""); setOpen(null);
+      setEdit({ mode: problem ? "draft" : mode, ev: full, f });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
     finally { editLock.current = false; }
   }
@@ -307,10 +311,15 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       setBusy(false); toast(`${sent} of ${more.length + 1} dates ${submitAfter ? "live now" : "saved as drafts"} ✓`);
       setEdit(null); refresh(); return;
     }
-    const id = await call<number>("admin_save_event_draft", { p_id: edit.mode === "draft" ? edit.ev!.id : null, p_payload: payload }, submitAfter ? undefined : "Draft saved ✓ (not live)");
+    const stored = edit.ev;
+    const sameCover = edit.mode === "publish" && stored &&
+      (stored.image_url ?? "") === edit.f.image_url && (stored.event_type ?? "") === edit.f.event_type;
+    const id = sameCover ? stored.id : await call<number>("admin_save_event_draft", {
+      p_id: stored?.id ?? null, p_payload: payload,
+    }, submitAfter ? undefined : "Draft saved ✓ (not live)");
     if (!id) return setBusy(false);
     if (submitAfter) {
-      const note = await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" });
+      const note = edit.mode === "publish" ? publishNote : await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" });
       if (note !== null) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id, p_payload: null, p_note: note }, "Published ✓ Live now"); if (no) { setBusy(false); setEdit(null); refresh(); return; } }
     }
     setBusy(false); setEdit(null); refresh();
@@ -325,14 +334,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     if (r.blocked.length) toast(`⚠️ Not hidden: ${r.blocked[0].booked} booked, ${r.blocked[0].waiting} waiting. Cancel it with a reason instead.`);
     else if (r.changed.length) toast(on ? "Shown on the site ✓" : "Hidden from the site ✓");
   }
-  async function act(e: AdminEvent, what: "submit" | "cancel" | "discard") {
+  async function act(e: AdminEvent, what: "cancel" | "discard") {
     if (what === "discard") { if (await call("admin_discard_draft", { p_id: e.id }, "Draft discarded")) refresh(); return; }
-    if (what === "submit") {
-      const problem = validateEvent(eventToForm(e)); if (problem) return setErr(problem), setEdit({ mode: "draft", ev: withX(e), f: eventToForm(withX(e)) });
-      const note = await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" }); if (note === null) return;
-      const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: e.id, p_payload: null, p_note: note }, "Published ✓ Live now");
-      if (no) refresh(); return;
-    }
     if (what === "cancel") {
       const reason = await ask(`Cancel "${e.title}"?`, "Reason (guests may see it)", { required: true, ok: "Cancel event" }); if (!reason) return;
       const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "cancel", p_target: e.id, p_payload: { reason }, p_note: reason }, "Event cancelled ✓");
@@ -394,7 +397,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
-                    <button onClick={() => { setOpen(null); act(e, "submit"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
+                    <button onClick={() => { void openEditor(e, "publish"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
                   {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
                     <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
                     <button onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
@@ -404,17 +407,23 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 </div>
           </div>); })()}
       </Modal>
-      <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
+      <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
         {edit && <>
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
-          {edit.mode !== "change" && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
-          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} /></fieldset>
+          {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
+          <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
+            <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
+            <EventTypePicker title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
+              onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
+            <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
+              <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
+          </> : <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />}</fieldset>
           {edit.mode === "new" && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setEdit(null)}>Close</button>
-            {edit.mode !== "change" && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>
+            {(edit.mode === "new" || edit.mode === "draft") && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
+            <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>
           </div>
         </>}
       </Modal>

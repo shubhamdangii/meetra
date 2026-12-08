@@ -87,6 +87,31 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ await check('landing carousel follows horizontal wheel gestures without a click', async () => {
+   const f = await fixture({ width: 1366 });
+   const { page, state } = f;
+   for (const [id, title] of [[901, 'Second plan'], [902, 'Third plan']]) {
+     state.plans.push({ ...state.plans[3], id, plan_ref: `memory-${id}`, title });
+   }
+   await page.goto(base + '/');
+   const carousel = page.getByRole('region', { name: 'Upcoming plans' });
+   await carousel.hover();
+   const current = carousel.locator('.front .deck-hit');
+   await expect(current).toHaveAttribute('href', /memory-804$/);
+   await page.mouse.wheel(100, 3);
+   await expect(current).toHaveAttribute('href', /memory-901$/);
+   await page.mouse.wheel(14, 0);
+   await page.mouse.wheel(6, 0);
+   await page.mouse.wheel(-110, 0);
+   await expect(current).toHaveAttribute('href', /memory-804$/);
+   await carousel.hover();
+   const scroll = await page.evaluate(() => scrollY);
+   await page.mouse.wheel(0, 150);
+   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
+   await expect(current).toHaveAttribute('href', /memory-804$/);
+   await expect(page).toHaveURL(base + '/');
+   await close(f);
+ });
  const booking=()=>({id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()});
  await check('free event explains the actual request and venue states',async()=>{
    const f=await fixture(),p=f.page;

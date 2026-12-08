@@ -270,5 +270,511 @@
   ]
  },
  "hero": [],
- "gallery": []
+ "gallery": [],
+ "templateCovers": {
+  "2am-deep-talks": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "acoustic-jam": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "back-to-back-draw": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "bluff-and-deal": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "boards-and-chai": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "bollywood-charades": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "bonfire-jam": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "book-swap": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "books-and-bites": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "bowling-bash": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "cake-painting": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "candle-making": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "chai-and-poetry": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "chugli-club": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "city-scavenger-hunt": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "coffee-rave": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "cooking-club": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "craft-and-chill": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "cycling-club": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "escape-room": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "fake-shaadi": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "find-your-pair": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "go-karting-night": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "gta-goat": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "heritage-walk": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "home-cinema": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "hoop-and-chill": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "hot-seat": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "hot-takes-night": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "human-bingo": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "improv-comedy": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "introverts-dinner": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "jenga-questions": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "karaoke-chaos": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "laser-tag": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "life-and-lunch": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "listening-party": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "mafia-night": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "most-likely-to": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "movie-pitch": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "murder-mystery": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "mystery-dinner": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "open-mic": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "origami-and-coffee": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "photo-walk": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "pickleball-and-dinner": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "potluck-picnic": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "pottery-and-chai": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "powerpoint-night": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "quiz-night": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "rage-room": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "rock-climbing": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "salsa-social": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "silent-reading": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "sip-and-paint": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "sketch-walk": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "smash-and-chai": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "spyfall": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "stargazing-trip": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "street-food-walk": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "sunday-breakfast-club": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "sunrise-trek": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "supper-club": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "techies-unwind": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "tote-painting": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "turf-showdown": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "two-truths-lie": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "undercover": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "uno-chaos": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "volunteer-drive": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "wavelength": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ],
+  "whose-story": [
+   "1.webp",
+   "2.webp",
+   "3.webp",
+   "4.webp",
+   "5.webp"
+  ]
+ }
 }

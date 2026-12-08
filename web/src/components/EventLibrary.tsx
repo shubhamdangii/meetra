@@ -263,7 +263,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   function pickCity(c: string) {
     if (!add || add.f.city_slug === c) return;
     const v = add.card.variants?.find((x) => x.city === c);
-    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, event_type: add.f.event_type, image_url: add.f.image_url, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
+    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
   }
   function openAdd(card: Card) {
     const want = lockCity ?? (city || null);
@@ -604,6 +604,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   <span className="tx"><b>{cityName(c)}</b>{v?.area ? <small>{v.area}</small> : null}</span></button>;
               })}</div></div>}
             <div className="field"><label htmlFor="lib-cat">Category</label><select id="lib-cat" value={add.f.category} onChange={(e) => setF({ category: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Other</option></select></div>
+            {add.f.category === "other" && <div className="field"><label htmlFor="lib-category-other">Your category *</label><input id="lib-category-other" value={add.f.other} maxLength={40} onChange={(e) => setF({ other: e.target.value })} /></div>}
             <EventTypePicker title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
             <AudiencePick value={add.f.audience} onChange={(v) => setF({ audience: v })} />
             <DayPartPick value={add.f.day_part} starts={add.f.starts} onChange={(v) => setF({ day_part: v })} />

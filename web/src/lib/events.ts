@@ -6,7 +6,7 @@ import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-type Manifest = { events: Record<string, string[]> };
+type Manifest = { events: Record<string, string[]>; templateCovers: Record<string, string[]> };
 const M = manifest as unknown as Manifest;
 /** Every folder in public/images/events is an event type, named exactly like the folder. */
 export const EVENT_TYPES: string[] = Object.keys(M.events);
@@ -188,6 +188,14 @@ const COVER_GROUPS: Record<string, string[]> = {
 
 export function eventCoverChoices(type: string, category: string): { src: string; label: string }[] {
   if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
+  const slug = typeSlug(type);
+  const illustrations = M.templateCovers[slug];
+  if (illustrations?.length && M.events[type]) {
+    return [
+      ...(M.events[type].includes("cover.webp") ? [{ src: typeImagePath(type, "cover.webp"), label: `${type} · Original` }] : []),
+      ...illustrations.map((file, i) => ({ src: `/images/template-covers/${slug}/${encodeURIComponent(file)}`, label: `${type} · Illustration ${i + 1}` })),
+    ];
+  }
   const titles = [...new Set([type, ...(COVER_GROUPS[category] ?? COVER_GROUPS.other)])];
   return titles.flatMap((label) => {
     const file = M.events[label]?.find((name) => name === "cover.webp");
@@ -197,7 +205,7 @@ export function eventCoverChoices(type: string, category: string): { src: string
 
 /** Keep default Run Club covers stable and distinct across consecutive dates. */
 export function runningCover(e: MeetEvent): string | null {
-  if (!isRunningCoverType(`${e.title} ${e.eventType ?? ""}`)) return null;
+  if (!isRunningCoverType(e.eventType || e.title)) return null;
   if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
   const order = [0, 5, 2, 7, 1, 4, 6, 3];

@@ -617,6 +617,49 @@ export function Deck() {
   const n = hand.length;
   useEffect(() => {
     const fan = fanRef.current;
+    if (!fan || n < 2) return;
+    let distance = 0;
+    let direction = 0;
+    let advanced = false;
+    let idle: ReturnType<typeof setTimeout>;
+    function reset() {
+      distance = 0;
+      direction = 0;
+      advanced = false;
+      if (!pointerStart.current) offset.set(0);
+    }
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || pointerStart.current) return;
+      const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+      if (!dx || (!event.shiftKey && Math.abs(dx) <= Math.abs(event.deltaY))) return;
+      if (event.cancelable) event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? cardWidth : 1;
+      const sign = Math.sign(dx);
+      if (sign !== direction) reset();
+      direction = sign;
+      clearTimeout(idle);
+      idle = setTimeout(reset, 180);
+      if (advanced) return;
+      distance += dx * unit;
+      if (Math.abs(distance) >= 38) {
+        advanced = true; // absorb the momentum tail of the same trackpad swipe
+        offset.set(0);
+        setFront((index) => (index + sign + n) % n);
+        buzz();
+      } else if (!reduceMotion) {
+        settling.current?.stop();
+        offset.set(-distance * 0.8);
+      }
+    }
+    fan.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      fan.removeEventListener("wheel", wheel);
+      clearTimeout(idle);
+      reset();
+    };
+  }, [n, when, ready, customLoaded, catalogError, cardWidth, offset, reduceMotion]);
+  useEffect(() => {
+    const fan = fanRef.current;
     if (!fan || !n) return;
     const observer = new IntersectionObserver(([entry]) => setDeckVisible(entry.isIntersecting), { threshold: 0.5 });
     observer.observe(fan);
