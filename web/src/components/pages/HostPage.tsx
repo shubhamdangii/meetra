@@ -50,13 +50,21 @@ export function HostPage() {
   }, [auth.client, uid]);
   const host = useMyHost(rev);
   if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
+  if (host === "error") return <HostLoadError label="host access" retry={() => setRev(r => r + 1)} />;
   if (host && host.status === "active") return <HostDesk host={host} />;
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
       Message the team on WhatsApp or at {CONFIG.email} if you think this is a mistake.</div></div>
   );
-  return <HostApply rev={rev} />;
+  return <HostApply key={auth.session?.user.id ?? "guest"} rev={rev} />;
+}
+
+function HostLoadError({ label, retry }: { label: string; retry: () => void }) {
+  return <div className="wrap"><div className="setup-note" role="alert">
+    <p>Couldn’t load your {label}.</p>
+    <button type="button" className="btn btn-white btn-sm" onClick={retry}>Retry</button>
+  </div></div>;
 }
 
 function HostApply({ rev }: { rev: number }) {
@@ -71,6 +79,7 @@ function HostApply({ rev }: { rev: number }) {
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
   const [app, setApp] = useState<App | null | undefined>(undefined);   // undefined = loading
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [bad, setBad] = useState<keyof Form | "">("");   // the field the error is about (aria-invalid)
@@ -90,24 +99,30 @@ function HostApply({ rev }: { rev: number }) {
   const load = useCallback(async () => {
     if (!auth.client || !auth.me) { setApp(auth.ready ? null : undefined); return; }
     const n = ++seq.current;
-    const [{ data }, { data: p }] = await Promise.all([
-      auth.client.from("host_applications").select("id,city_slug,status,team_note,created_at").eq("user_id", auth.me.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      auth.client.from("user_private").select("full_name,phone,email,instagram_url").eq("user_id", auth.me.id).maybeSingle(),
-    ]);
-    if (n !== seq.current) return;   // a newer load is on its way
-    setApp((data as App) ?? null);
-    if (filled.current) return;   // never refill fields the person cleared or is typing in
-    filled.current = true;
-    const pr = (p ?? {}) as { full_name?: string | null; phone?: string | null; email?: string | null; instagram_url?: string | null };
-    const me = auth.me.display_name && auth.me.display_name !== "New member" ? auth.me.display_name : "";
-    loaded.current = { name: pr.full_name || "", email: pr.email || "", instagram: pr.instagram_url ? cleanInsta(pr.instagram_url) : "" };
-    setF((x) => ({
-      ...x,
-      name: x.name || pr.full_name || me,
-      phone: x.phone || (pr.phone ? cleanPhone(pr.phone) : ""),
-      email: x.email || pr.email || auth.session?.user.email || "",
-      instagram: x.instagram || (pr.instagram_url ? cleanInsta(pr.instagram_url) : ""),
-    }));
+    try {
+      const [application, profile] = await Promise.all([
+        auth.client.from("host_applications").select("id,city_slug,status,team_note,created_at").eq("user_id", auth.me.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        auth.client.from("user_private").select("full_name,phone,email,instagram_url").eq("user_id", auth.me.id).maybeSingle(),
+      ]);
+      if (n !== seq.current) return;   // a newer load is on its way
+      if (application.error || profile.error) { setLoadFailed(true); return; }
+      setLoadFailed(false);
+      setApp((application.data as App) ?? null);
+      if (filled.current) return;   // never refill fields the person cleared or is typing in
+      filled.current = true;
+      const pr = (profile.data ?? {}) as { full_name?: string | null; phone?: string | null; email?: string | null; instagram_url?: string | null };
+      const me = auth.me.display_name && auth.me.display_name !== "New member" ? auth.me.display_name : "";
+      loaded.current = { name: pr.full_name || "", email: pr.email || "", instagram: pr.instagram_url ? cleanInsta(pr.instagram_url) : "" };
+      setF((x) => ({
+        ...x,
+        name: x.name || pr.full_name || me,
+        phone: x.phone || (pr.phone ? cleanPhone(pr.phone) : ""),
+        email: x.email || pr.email || auth.session?.user.email || "",
+        instagram: x.instagram || (pr.instagram_url ? cleanInsta(pr.instagram_url) : ""),
+      }));
+    } catch {
+      if (n === seq.current) setLoadFailed(true);
+    }
   }, [auth.client, auth.me, auth.ready, auth.session]);
   useEffect(() => { load(); }, [load, rev]);
 
@@ -157,6 +172,7 @@ function HostApply({ rev }: { rev: number }) {
   }
 
   const open = !!app && OPEN.includes(app.status);
+  if (loadFailed) return <HostLoadError label="host application" retry={() => void load()} />;
   const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
   return (
     <section className="host-apply">

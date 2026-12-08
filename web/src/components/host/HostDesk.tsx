@@ -39,16 +39,23 @@ type HE = {
 /** rev: bump it to load again (the /host/ page does when the application changes live). */
 export function useMyHost(rev = 0) {
   const auth = useAuth();
-  const [host, setHost] = useState<MyHost | null | undefined>(undefined);
-  const seq = useRef(0);
+  const account = auth.session?.user.id;
+  const [result, setResult] = useState<{ account: string; host: MyHost | null | "error" }>();
   useEffect(() => {
-    if (!auth.ready) return;
-    if (!auth.client || !auth.session) { setHost(null); return; }
-    // the /host/ page bumps rev when the tab is opened again, so a host removed by the team loses the desk then
-    const n = ++seq.current;
-    auth.client.rpc("my_host").then(({ data, error }) => { if (n === seq.current) setHost(error ? null : ((data as MyHost) ?? null)); });
-  }, [auth.ready, auth.client, auth.session, rev]);
-  return host;
+    const client = auth.client;
+    if (!auth.ready || !client || !account) return;
+    let current = true;
+    const save = (host: MyHost | null | "error") => {
+      if (current) setResult({ account, host });
+    };
+    void client.rpc("my_host").then(
+      ({ data, error }) => save(error ? "error" : (data as MyHost | null)),
+      () => save("error"),
+    );
+    return () => { current = false; };
+  }, [auth.ready, auth.client, account, rev]);
+  if (!account) return null;
+  return result?.account === account ? result.host : undefined;
 }
 
 export function HostDesk({ host: loaded }: { host: MyHost }) {
