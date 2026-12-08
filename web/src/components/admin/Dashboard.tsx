@@ -2,7 +2,7 @@
 // Admin dashboard (2 Dec 2026): one time filter + one city filter for everything, numbers in one line,
 // two simple charts with every value written out, the next events, and hosts by rating. No chart library.
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "../AppProvider";
 import { ALL_CITIES, LoadError, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
 
@@ -51,39 +51,48 @@ export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam
 
   const x = d.data;
   const cards: [string, number | undefined, DashboardEventScope["kind"] | DashboardRequestScope["kind"]][] = [
-    ["🟢", x?.events.live, "Live events"], ["📅", x?.events.upcoming, "Upcoming"], ["🏁", x?.events.completed, "Completed"],
-    ["🎟", x?.requests.total, "Seat requests"], ["✅", x?.requests.confirmed, "Confirmed seats"],
-    ["⏳", x?.requests.pending, "To review"], ["🕒", x?.requests.waitlisted, "Waiting list"],
+    ["📅", x?.events.upcoming, "Upcoming"], ["✅", x?.requests.confirmed, "Confirmed seats"],
+    ["⏳", x?.requests.pending, "To review"], ["🟢", x?.events.live, "Live events"],
+    ["🎟", x?.requests.total, "Seat requests"], ["🕒", x?.requests.waitlisted, "Waiting list"], ["🏁", x?.events.completed, "Completed"],
   ];
+  const metric = ([ic, n, l]: typeof cards[number]) => (
+    <button key={l} type="button" className="dash-kpi" onClick={() => { if (l === "Live events" || l === "Upcoming" || l === "Completed") openEvents({ kind: l, from, to, city }); else if (l !== "Live events without a host") openRequests({ kind: l, from, to, city }); }}>
+      <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small>
+    </button>);
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
       <div className="dash-top">
-        <div className="dash-range" role="tablist" aria-label="Time">{RANGES.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={range === k} className={range === k ? "on" : ""} onClick={() => onFilter("range", k)}>{l}</button>))}</div>
-        <select className="select dash-city" value={city} onChange={(e) => onFilter("dashCity", e.target.value)} aria-label="City">
-          <option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
-        <RefreshCache />
+        <label>Date range<select value={range} onChange={e => onFilter("range", e.target.value)} aria-label="Date range">
+          {RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select></label>
+        <label>City<select className="dash-city" value={city} onChange={(e) => onFilter("dashCity", e.target.value)} aria-label="City">
+          <option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}
+        </select></label>
       </div>
       <p className="dash-when">{from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`}{city ? ` · ${cityName(city)}` : " · all cities"}</p>
 
-      <div className="dash-strip">{cards.map(([ic, n, l]) => (
-        <button key={l} type="button" className="dash-kpi" disabled={!x} onClick={() => { if (l === "Live events" || l === "Upcoming" || l === "Completed") openEvents({ kind: l, from, to, city }); else if (l !== "Live events without a host") openRequests({ kind: l, from, to, city }); }}>
-          <span aria-hidden="true">{ic}</span><b>{n ?? "·"}</b><small>{l}</small></button>))}</div>
-
       {d.error ? <LoadError label="dashboard totals" retry={d.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 260 }} /> : <>
-        {(x.events.no_host > 0 || x.requests.pending > 0) && <div className="dash-alerts">
-          {x.events.no_host > 0 && <button type="button" className="ev-chip warn" onClick={() => openEvents({ kind: "Live events without a host", from, to, city })}>🎙️ <b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</button>}
-          {x.requests.pending > 0 && <button type="button" className="ev-chip warn" onClick={() => openRequests({ kind: "To review", from, to, city })}>🎟 <b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</button>}
-        </div>}
-        <div className="dash-two">
-          <Panel title="Seat requests per day"><PerDay data={x.per_day} /></Panel>
-          <Panel title="Where the seat requests stand"><Split r={x.requests} /></Panel>
-        </div>
+        {(x.events.no_host > 0 || x.requests.pending > 0) && <section className="dash-attention">
+          <h2>Needs attention</h2>
+          <div className="dash-alerts">
+            {x.requests.pending > 0 && <button type="button" onClick={() => openRequests({ kind: "To review", from, to, city })}><span aria-hidden="true">🎟</span><span><b>{x.requests.pending}</b> seat {x.requests.pending === 1 ? "request waits" : "requests wait"} for you</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
+            {x.events.no_host > 0 && <button type="button" onClick={() => openEvents({ kind: "Live events without a host", from, to, city })}><span aria-hidden="true">🎙️</span><span><b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
+          </div>
+        </section>}
+        <h2 className="dash-summary-title">Overview</h2>
+        <div className="dash-strip">{cards.slice(0, 4).map(metric)}</div>
         <div className="dash-two">
           <Panel title="Next events · seats filled"><Next rows={x.next} openEvent={openEvent} /></Panel>
+          <Panel title="Where the seat requests stand"><Split r={x.requests} /></Panel>
+        </div>
+        <h2 className="dash-summary-title dash-secondary-title">More statistics</h2>
+        <div className="dash-strip dash-secondary">{cards.slice(4).map(metric)}</div>
+        <div className="dash-two">
+          <Panel title="Seat requests per day"><PerDay data={x.per_day} /></Panel>
           <Panel title="Hosts by rating"><Hosts rows={x.hosts} /></Panel>
         </div>
       </>}
+      <div className="dash-maintenance"><RefreshCache /></div>
     </motion.section>
   );
 }
@@ -98,10 +107,10 @@ function PerDay({ data }: { data: Dash["per_day"] }) {
   if (!total) return <Empty>No seat requests in this time.</Empty>;
   const max = Math.max(1, ...data.map((p) => p.requests)); const step = data.length > 14 ? 5 : data.length > 7 ? 2 : 1;
   return (
-    <div className="dash-days">
+    <div className="dash-days" role="region" aria-label="Daily seat requests chart" tabIndex={0}>
       <p className="dash-sub"><b>{total}</b> requests</p>
-      <div className="dash-cols" style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}>{data.map((p, i) => (
-        <div key={p.day} className="dash-col" title={`${dayLabel(p.day)}: ${p.requests} requests, ${p.events} events`}>
+      <div className="dash-cols" style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`, "--chart-min": `${data.length * 36}px` } as CSSProperties}>{data.map((p, i) => (
+        <div key={p.day} className="dash-col" aria-label={`${dayLabel(p.day)}: ${p.requests} requests, ${p.events} events`} title={`${dayLabel(p.day)}: ${p.requests} requests, ${p.events} events`}>
           <span className="v">{p.requests || ""}</span>
           <i style={{ height: `${(p.requests / max) * 100}%` }} />
           <small>{i % step === 0 ? dayLabel(p.day) : ""}</small>
