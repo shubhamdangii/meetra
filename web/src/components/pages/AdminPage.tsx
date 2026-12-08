@@ -2,7 +2,7 @@
 import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
 // so hiding the page is only a convenience, not the protection.
-import { motion } from "framer-motion";
+import "./admin-premium.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,13 +24,36 @@ import { AdminPayments } from "../admin/Payments";
 import { AdminCities } from "../admin/Cities";
 import { useRpc } from "../admin/shared";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, cityName, eventUrl, relDay } from "@/lib/events";
+import { type MeetEvent, cityName } from "@/lib/events";
 
 
 
 type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat";
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat"];
 const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
+const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports" };
+const primaryTabs: Tab[] = ["dashboard", "requests", "events", "approvals"];
+const operations: Tab[] = ["payments", "hosts", "door"];
+const management: Tab[] = ["interest", "brands", "team", "activity", "cities", "chat"];
+const paths: Record<Tab | "more", string> = {
+  dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  requests: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M14 6v12",
+  events: "M3 5h18v16H3z M7 2v6 M17 2v6 M3 10h18",
+  approvals: "M5 3h14v18H5z M8 12l3 3 5-6",
+  payments: "M3 5h18v14H3z M3 10h18 M7 15h3",
+  hosts: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 7h5 M19.5 4.5v5",
+  door: "M4 3h16v18H4z M8 12l3 3 5-6",
+  interest: "M12 20 4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6z",
+  brands: "M3 7h18v14H3z M8 7V3h8v4 M3 13h18",
+  team: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M16 3a4 4 0 0 1 0 8 M17 14a5 5 0 0 1 5 5v2",
+  activity: "M3 4h18v16H3z M6 12h3l2-5 3 10 2-5h2",
+  cities: "M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13z M12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+  chat: "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
+  more: "M4 6h16 M4 12h16 M4 18h16",
+};
+function NavIcon({ tab }: { tab: Tab | "more" }) {
+  return <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[tab]} /></svg>;
+}
 const eventKinds: DashboardEventScope["kind"][] = ["Live events", "Upcoming", "Completed", "Live events without a host"];
 const requestKinds: DashboardRequestScope["kind"][] = ["Seat requests", "To review", "Waiting list", "Confirmed seats"];
 
@@ -45,7 +68,7 @@ function readScope<K extends string>(params: URLSearchParams, kinds: readonly K[
 
 export default function AdminPage() {
   const auth = useAuth();
-  const { adminAll, byId, today, toast, ready } = useApp();
+  const { adminAll, toast, ready } = useApp();
   const router = useRouter();
   const [checkingAccess, setCheckingAccess] = useState(false);
   const accessLock = useRef(false);
@@ -81,15 +104,27 @@ export default function AdminPage() {
     if (replace) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
     setSearch(url.search);
+    if (changes.tab) { window.scrollTo({ top: 0, behavior: "instant" }); requestAnimationFrame(() => document.querySelector<HTMLElement>(".admin-v2-pagehead h1")?.focus({ preventScroll: true })); }
   }, []);
   const [unread, setUnread] = useState(0);
   // the Approvals tab shows how many requests are really waiting for THIS admin (not the unread bell count)
   const waitingQ = useRpc<{ approvals: { waiting_for_me: number } }>("admin_dashboard", undefined, !!auth.team?.is_super);
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the open tab is always visible in the tab row (it scrolls sideways on small screens)
-  useEffect(() => { document.querySelector(".adm-tabs .pill.on")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab]);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => { setMoreOpen(false); }, [tab]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setMoreOpen(false); moreRef.current?.focus(); } };
+    const outside = (e: PointerEvent) => { if (!navRef.current?.contains(e.target as Node)) setMoreOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", outside);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", outside); };
+  }, [moreOpen]);
   const setTab = useCallback((t: Tab, req?: string) => {
+    setMoreOpen(false);
     changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
   }, [changeView]);
   function openEvent(id: number) {
@@ -148,16 +183,44 @@ export default function AdminPage() {
   if (!isAdmin) return <div className="wrap">{head}<div className="setup-note" style={{ marginTop: 20 }}>This page is for the {CONFIG.brand} team only. {auth.session && retryAccessButton}</div></div>;
 
 
-  return (
-    <div className="wrap adm-root" ref={rootRef} style={{ paddingBottom: 60 }}>
-      {head}
-      <nav className="adm-tabs" aria-label="Admin sections">
-        {(isMain ? ([["dashboard", "📊 Dashboard"], ["approvals", "🛂 Approvals"], ["payments", "💳 Payments"], ["events", "🚀 Events"], ["hosts", "🎙️ Hosts"], ["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["brands", "🤝 Brand enquiries"], ["team", "👥 Team"], ["activity", "🧾 Activity"], ["cities", "📍 Cities"], ["chat", "💬 Chat reports"]] as [Tab, string][])
-          : ([["requests", "🎟 Seat requests"], ["door", "📷 Door check-in"], ["interest", "♥ Interest"], ["hosts", "🎙️ Host applications"]] as [Tab, string][])).map(([k, l]) => (
-          <button key={k} type="button" aria-current={tab === k ? "page" : undefined} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "approvals" && waiting > 0 ? <span className="adm-badge in">{waiting}</span> : null}</button>
-        ))}
-      </nav>
+  const title = tab === "hosts" && !isMain ? "Host applications" : labels[tab];
+  const navButton = (k: Tab) => {
+    const label = k === "hosts" && !isMain ? "Host applications" : labels[k];
+    return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+      <NavIcon tab={k} /><span>{label}</span>{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+    </button>;
+  };
 
+  return (
+    <div className="adm-root admin-v2" ref={rootRef}>
+      <header className="admin-v2-header">
+        <Link href="/" className="admin-v2-brand" aria-label="Minglos home">{CONFIG.brand}<small>Admin workspace</small></Link>
+        <div className="admin-v2-account">
+          <span className="admin-v2-role">{isMain ? "Main admin" : "City admin"}</span>
+          {isMain && <AdminBell onOpenLink={openLink} onCount={setUnread} />}
+          <Link href="/profile/" className="admin-v2-profile" aria-label="My profile">{(auth.me?.display_name || "A").slice(0, 1).toUpperCase()}</Link>
+        </div>
+      </header>
+      <nav className="admin-v2-nav" aria-label="Admin sections" ref={navRef}>
+        <div className="admin-v2-primary">
+          <p className="admin-v2-nav-label">Operations</p>
+          {(isMain ? primaryTabs : cityTabs).map(navButton)}
+          {isMain && <button ref={moreRef} type="button" className={`admin-v2-more ${!primaryTabs.includes(tab) ? "on" : ""}`} aria-expanded={moreOpen} aria-controls="admin-extra-sections" onClick={() => setMoreOpen(v => !v)}><NavIcon tab="more" /><span>More</span></button>}
+        </div>
+        {isMain && <div id="admin-extra-sections" className={`admin-v2-extra ${moreOpen ? "expanded" : ""}`}>
+          <p className="admin-v2-nav-label admin-v2-extra-title">More operations</p>
+          {operations.map(navButton)}
+          <p className="admin-v2-nav-label">Management</p>
+          {management.map(navButton)}
+        </div>}
+        <Link className="admin-v2-exit" href="/events/">← Back to Minglos</Link>
+      </nav>
+      <section className="admin-v2-content">
+        <div className="admin-v2-pagehead">
+          <p className="admin-v2-kicker">{isMain ? "Admin desk." : "City desk."}</p>
+          <h1 tabIndex={-1}>{title}</h1>
+          <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
+        </div>
       {tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             rangeParam={params.get("range")}
@@ -182,6 +245,7 @@ export default function AdminPage() {
         : tab === "brands" && isMain ? <AdminBrands />
         : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
         : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
+      </section>
     </div>
   );
 }
