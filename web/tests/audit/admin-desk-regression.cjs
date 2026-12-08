@@ -1,6 +1,6 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
-const {chromium,expect}=require('@playwright/test');
+const {chromium,webkit,expect}=require('@playwright/test');
 const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
@@ -10,8 +10,8 @@ const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_bir
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
- const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false}={}){
+ const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
@@ -85,7 +85,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/admin/?tab=requests');await expect(page.getByRole('heading',{name:/desk\./})).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.getByRole('heading',{name:/desk\./})).toBeVisible();
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -102,6 +102,60 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.locator('.ci-row')).toContainText('Guest B');
    await expect(p.getByText('Guest A',{exact:true})).toHaveCount(0);
    await close(f);
+ });
+ async function hostMocks(f){
+   const p=f.page, calls={insert:[],profile:[],application:null,fail:false};
+   await p.route('**/rpc/my_host',r=>r.fulfill({json:null}));
+   await p.route('**/host_applications*',async r=>{
+     if(r.request().method()==='POST'){const body=r.request().postDataJSON();calls.insert.push(body);await new Promise(resolve=>setTimeout(resolve,250));
+       if(calls.fail)return r.fulfill({status:500,json:{message:'Application unavailable'}});
+       calls.application={id:1,city_slug:body.city_slug,status:'applied',team_note:null,created_at:new Date().toISOString()};return r.fulfill({status:201,body:''});}
+     return r.fulfill({json:calls.application});
+   });
+   await p.route('**/user_private*',r=>{
+     if(r.request().method()==='PATCH'){calls.profile.push(r.request().postDataJSON());return r.fulfill({json:[{user_id:uid[0]}]});}
+     return r.fulfill({json:f.state.private[0]});
+   });
+   return calls;
+ }
+ for(const width of [320,390,1366]) await check('Host wizard one question at a time, validation, back and submission at '+width,async()=>{
+   const f=await fixture({role:'member',width,initial:'/'}),p=f.page,calls=await hostMocks(f);
+   await p.goto(base+'/host/');
+   const form=p.locator('#host-application'),next=form.getByRole('button',{name:'Continue →'}),back=form.getByRole('button',{name:'← Back'}),skip=form.getByRole('button',{name:'Skip for now'});
+   const at=async(n,id)=>{await expect(form.getByText('Step '+n+' of 6',{exact:true})).toBeVisible();await expect(form.locator('input,select,textarea')).toHaveCount(1);await expect(form.locator(id)).toBeVisible();expect(await form.locator('progress').evaluate(e=>e.value)).toBe(n-1);expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);};
+   await at(1,'#h-name');await expect(form.locator('#h-name')).toHaveValue('Asha Test');await expect(back).toBeDisabled();
+   await form.locator('#h-name').fill('');await next.click();await expect(form.getByRole('alert')).toContainText('Enter your full name');await at(1,'#h-name');
+   await form.locator('#h-name').fill('Asha Creator');await next.click();await at(2,'#h-city');
+   await form.locator('#h-city').selectOption('bhilwara');await back.click();await at(1,'#h-name');await expect(form.locator('#h-name')).toHaveValue('Asha Creator');await next.click();await at(2,'#h-city');await expect(form.locator('#h-city')).toHaveValue('bhilwara');
+   if(process.env.HOST_WIZARD_SHOTS)await p.screenshot({path:path.join(process.env.HOST_WIZARD_SHOTS,'city-'+width+'.png')});
+   await next.click();await at(3,'#h-phone');await form.locator('#h-phone').fill('123');await next.click();await expect(form.getByRole('alert')).toContainText('valid 10-digit mobile');await at(3,'#h-phone');await form.locator('#h-phone').fill('9876543210');await next.click();await at(4,'#h-email');
+   await form.locator('#h-email').fill('not-an-email');await next.click();await expect(form.getByRole('alert')).toContainText('Check your email');await skip.click();await at(5,'#h-insta');
+   await form.locator('#h-insta').fill('invalid name');await next.click();await expect(form.getByRole('alert')).toContainText('Instagram usernames');await skip.click();await at(6,'#h-why');
+   expect(calls.insert).toHaveLength(0);expect(calls.profile).toHaveLength(0);
+   await form.locator('#h-why').fill('I want to host board games.');
+   if(process.env.HOST_WIZARD_SHOTS)await p.screenshot({path:path.join(process.env.HOST_WIZARD_SHOTS,'final-'+width+'.png')});
+   const submit=form.getByRole('button',{name:'Submit application →'});
+   calls.fail=true;await submit.click();await expect(form.getByRole('alert')).toContainText('Application unavailable');await expect(form.locator('#h-why')).toHaveValue('I want to host board games.');
+   calls.fail=false;await submit.dblclick();await expect(p.getByRole('list',{name:'Application progress'})).toBeVisible();
+   expect(calls.insert).toHaveLength(2);expect(calls.insert[1]).toEqual({city_slug:'bhilwara',pitch:'I want to host board games.'});
+   expect(calls.profile[0]).toMatchObject({full_name:'Asha Creator',phone:'+919876543210'});
+   expect(calls.profile[0]).not.toHaveProperty('email');expect(calls.profile[0]).not.toHaveProperty('instagram_url');await close(f);
+ });
+ await check('Host wizard verified phone and optional blank submission',async()=>{
+   const f=await fixture({role:'member',verified:true,initial:'/'}),p=f.page,calls=await hostMocks(f);await p.goto(base+'/host/');
+   const form=p.locator('#host-application'),next=form.getByRole('button',{name:'Continue →'});await next.click();await form.locator('#h-city').selectOption('jaipur');await next.click();
+   await expect(form.locator('#h-phone')).toHaveAttribute('readonly','');await expect(form.locator('#h-phone')).toHaveValue('9876543210');await next.click();await form.getByRole('button',{name:'Skip for now'}).click();await form.getByRole('button',{name:'Skip for now'}).click();
+   await form.getByRole('button',{name:'Submit application →'}).click();await expect(p.getByRole('list',{name:'Application progress'})).toBeVisible();expect(calls.insert).toEqual([{city_slug:'jaipur',pitch:null}]);expect(calls.profile).toHaveLength(0);await close(f);
+ });
+ await check('Host wizard guest login draft restores the final step without submitting',async()=>{
+   const f=await fixture({logged:false,role:'member',initial:'/'}),p=f.page,calls=await hostMocks(f);await p.goto(base+'/host/');
+   const form=p.locator('#host-application'),next=form.getByRole('button',{name:'Continue →'});
+   await form.locator('#h-name').fill('Guest Creator');await next.click();await form.locator('#h-city').selectOption('jaipur');await next.click();await form.locator('#h-phone').fill('9876543210');await next.click();await form.getByRole('button',{name:'Skip for now'}).click();await form.getByRole('button',{name:'Skip for now'}).click();await form.locator('#h-why').fill('Guest idea');
+   await form.getByRole('button',{name:'Submit application →'}).click();await expect(p).toHaveURL(/login/);expect(calls.insert).toHaveLength(0);
+   // Simulate the existing authentication return with an isolated session, no real Google login.
+   await p.evaluate(s=>localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s)),session());
+   await p.goto(base+'/host/');await expect(form.getByText('Step 6 of 6')).toBeVisible();await expect(form.locator('#h-why')).toHaveValue('Guest idea');expect(calls.insert).toHaveLength(0);await expect(form.locator('h2')).toBeFocused();await form.getByRole('button',{name:'← Back'}).click();await expect(form.locator('#h-insta')).toHaveValue('');await form.getByRole('button',{name:'← Back'}).click();await expect(form.locator('#h-email')).toHaveValue('');await next.click();
+   await next.click();await form.getByRole('button',{name:'Submit application →'}).click();await expect(p.getByRole('list',{name:'Application progress'})).toBeVisible();expect(calls.insert).toEqual([{city_slug:'jaipur',pitch:'Guest idea'}]);await close(f);
  });
  await check('host tracker shows Applied, Call and Approved for current and legacy applications', async () => {
    const f = await fixture({role:'member'}), p = f.page;
@@ -156,7 +210,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      body: JSON.stringify(failApplication ? {message: 'Offline'} : null),
    }));
    await p.goto(base + '/host/');
-   const apply = p.getByRole('button', {name: /Apply to become an IRL creator/});
+   const apply = p.getByRole('button', {name: 'Continue →', exact:true});
    const retry = p.getByRole('button', {name:'Retry', exact:true});
    await expect(p.getByRole('alert').filter({hasText:'host access'})).toBeVisible();
    await expect(apply).toHaveCount(0);
