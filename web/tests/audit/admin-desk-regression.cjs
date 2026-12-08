@@ -82,6 +82,38 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
+ await check('host access and application failures offer Retry and recover', async () => {
+   const f = await fixture({role: 'member'}), p = f.page;
+   let failAccess = true, failApplication = true, host = null;
+   await p.route('**/rpc/my_host', r => r.fulfill({
+     status: failAccess ? 503 : 200, contentType: 'application/json',
+     body: JSON.stringify(failAccess ? {message: 'Offline'} : host),
+   }));
+   await p.route('**/host_applications*', r => r.fulfill({
+     status: failApplication ? 403 : 200, contentType: 'application/json',
+     body: JSON.stringify(failApplication ? {message: 'Offline'} : null),
+   }));
+   await p.goto(base + '/host/');
+   const apply = p.getByRole('button', {name: /Apply to become an IRL creator/});
+   const retry = p.getByRole('button', {name:'Retry', exact:true});
+   await expect(p.getByRole('alert').filter({hasText:'host access'})).toBeVisible();
+   await expect(apply).toHaveCount(0);
+   failAccess = false;
+   await retry.click();
+   await expect(p.getByRole('alert').filter({hasText:'host application'})).toBeVisible();
+   await expect(apply).toHaveCount(0);
+   failApplication = false;
+   await retry.click();
+   await expect(apply).toBeVisible();
+   failAccess = true;
+   await p.reload();
+   await expect(retry).toBeVisible();
+   host = {id:74, name:'Test Host', city_slug:'jaipur', status:'active', reviews:0};
+   failAccess = false;
+   await retry.click();
+   await expect(p.getByText('Your host desk', {exact:true})).toBeVisible();
+   await close(f);
+ });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
  await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
