@@ -1,4 +1,5 @@
 "use client";
+import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
@@ -62,6 +63,7 @@ export default function SavedPage() {
     <div className="wrap">
       <section className="page-hero">
         <span className="eyebrow">Your plans</span>
+        {auth.session && <Link className="btn btn-white btn-sm" href="/chat/">💬 All community chats</Link>}
         <h1>Your little <span className="serif">calendar.</span></h1>
         <p>{rows ? "Requests, waitlists and door passes live here." : "Seats you've asked for and plans you've saved. Log in to see your door passes."}</p>
         {nextPass && (
@@ -120,6 +122,7 @@ function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number
   return (
     <motion.article className="attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
       <h3>{e.title.split(" · ")[0]}</h3>
+      <CommunityChatLink planRef={e.id} />
       {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
         : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
           : <p className="attended-no-photos">No event photos have been shared yet.</p>}
@@ -203,6 +206,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling }: { e: M
           </div>
         </div>
       )}
+      {hasDoorPass(e, r) && <CommunityChatLink planRef={e.id} />}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
       {!past && r?.status === "pending" && <p className="plan-note">The team is building the table. Your status will update here.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
@@ -283,3 +287,4 @@ function RateBox({ planRef, hostAssigned }: { planRef: string; hostAssigned: boo
     </div>
   );
 }
+
