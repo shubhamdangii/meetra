@@ -49,7 +49,14 @@
 .explore .x-grid .event-card-skeleton{display:flex;gap:10px;padding:8px;border-radius:17px}
 .explore .x-grid .ecs-image{width:32%;aspect-ratio:1;flex:none}
 .explore .x-grid .ecs-copy{flex:1;min-width:0}
-.explore .x-panel .x-days{clear:both}
+/* A fieldset defaults to min-content width, so 28 flex dates can expand the
+   entire dialog. Constrain the fieldset and make only the date strip scroll. */
+.explore .x-panel{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.explore .x-panel .xf-group{min-inline-size:0;max-inline-size:100%}
+.explore .x-panel .x-days{clear:both;inline-size:100%;min-inline-size:0;max-inline-size:100%;margin-inline:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--bd) transparent}
+.explore .x-panel .x-days::-webkit-scrollbar{display:block;height:4px}
+.explore .x-panel .x-days::-webkit-scrollbar-thumb{background:var(--bd);border-radius:999px}
+.explore .x-panel .x-panel-foot{bottom:0;z-index:1}
 @media(min-width:1000px){.explore .x-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.explore .x-grid{grid-template-columns:1fr;gap:10px}.explore .x-grid .card{grid-template-columns: minmax(84px,110px) minmax(0,1fr)}.explore .x-grid .when{font-size:11px}}
 @media(max-width:350px){.explore .x-grid .card{grid-template-columns:84px minmax(0,1fr)}.explore .x-filter-btn{padding:0 9px}}
