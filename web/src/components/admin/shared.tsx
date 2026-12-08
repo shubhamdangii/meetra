@@ -82,7 +82,7 @@ export function useCall() {
     if (!auth.client) return;
     try {
       const { data, error } = await auth.client.rpc(fn, args);
-      if (error) { toast("⚠️ " + error.message); return undefined; }
+      if (error) { if (error.message.includes("Recent authenticator verification required")) window.dispatchEvent(new Event("admin-security-verify")); toast("⚠️ " + error.message); return undefined; }
       if (okMsg) toast(okMsg);
       return (data ?? true) as T;
     } catch {
@@ -101,6 +101,7 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
     const prior=document.activeElement as HTMLElement|null;
     const frame=requestAnimationFrame(()=>drawerRef.current?.querySelector<HTMLElement>(".adm-x")?.focus());
     const trap=(e:KeyboardEvent)=>{
+      if(document.querySelector(".admin-security-backdrop"))return;
       if(e.key!=="Tab" || !drawerRef.current || document.querySelector(".confirm-bg")) return;
       const nodes=Array.from(drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
       if(!nodes.length)return;
@@ -113,7 +114,7 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
   },[open,drawer,mounted]);
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop")) onClose(); };
     const unlock = lockScroll();
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); unlock(); };

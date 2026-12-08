@@ -2,6 +2,7 @@
 // Payments & refunds desk (main admins only): totals, every Razorpay transaction, refund history, and "Refund" with
 // One main admin starts a refund here and it goes to Razorpay at once (owner's decision, 30 Nov); the other admin gets an FYI.
 // The Razorpay key secret never comes near the website: refunds are sent by the pay-refund edge function.
+import { useAuth } from "../AuthProvider";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadError, Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
@@ -133,6 +134,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
 function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () => void; onDone: (req?: string) => void }) {
   const call = useCall();
+  const {client}=useAuth();
   const [mode, setMode] = useState<"full" | "partial">("full");
   const [amt, setAmt] = useState(""); const [reason, setReason] = useState(""); const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const sending = useRef(false);
@@ -150,6 +152,11 @@ function RefundSheet({ pay, onClose, onDone }: { pay: Pay | null; onClose: () =>
     if (problem) return setErr(problem);
     sending.current = true; setBusy(true); setErr(null);
     try {
+      if(!client) {setErr("Sign in again.");return}
+      const gate=await client.rpc("admin_security_status");
+      const access=Array.isArray(gate.data)?gate.data[0]:gate.data;
+      if(gate.error || !access?.unlocked || !access?.recent){setErr("Verify your authenticator again before sending a refund. Nothing was sent.");window.dispatchEvent(new Event("admin-security-verify"));return}
+
       const req = await call<string>("admin_start_refund", { p_payment: pay!.id, p_amount: paise, p_reason: reason.trim() }, `Refund ${rs(paise)} submitted ✓`);
       if (req) onDone(typeof req === "string" ? req : undefined);
       else setErr("Refund status is unconfirmed. Refresh Payments before retrying to avoid a duplicate refund.");

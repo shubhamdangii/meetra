@@ -1,4 +1,5 @@
 "use client";
+import { AdminSecurityGate } from "../admin/AdminSecurityGate";
 import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
 // so hiding the page is only a convenience, not the protection.
@@ -66,7 +67,9 @@ function readScope<K extends string>(params: URLSearchParams, kinds: readonly K[
   return { kind, from, to, city: params.get("dashCity") ?? "" };
 }
 
-export default function AdminPage() {
+export default function AdminPage() { return <AdminSecurityGate><AdminWorkspace/></AdminSecurityGate>; }
+
+function AdminWorkspace() {
   const auth = useAuth();
   const { adminAll, toast, ready } = useApp();
   const router = useRouter();
@@ -197,6 +200,7 @@ export default function AdminPage() {
         <Link href="/" className="admin-v2-brand" aria-label="Minglos home">{CONFIG.brand}<small>Admin workspace</small></Link>
         <div className="admin-v2-account">
           <span className="admin-v2-role">{isMain ? "Main admin" : "City admin"}</span>
+          <button className="admin-security-header" onClick={()=>window.dispatchEvent(new Event("admin-security-verify"))} aria-label="Admin security">Security</button>
           {isMain && <AdminBell onOpenLink={openLink} onCount={setUnread} />}
           <Link href="/profile/" className="admin-v2-profile" aria-label="My profile">{(auth.me?.display_name || "A").slice(0, 1).toUpperCase()}</Link>
         </div>

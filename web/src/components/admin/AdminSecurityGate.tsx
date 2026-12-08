@@ -1,0 +1,160 @@
+"use client";
+// The gate is a convenience; database policies enforce MFA independently.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "../AuthProvider";
+import { fmtDT } from "./shared";
+
+type Status = { eligible:boolean; unlocked:boolean; enforced:boolean; expires_at:string|null; recent:boolean };
+type Factor = { id:string; friendly_name?:string; status:string };
+type Enrollment = { id:string; qr:string; secret:string };
+type Active = { session_id:string; verified_at:string; current_session:boolean };
+type History = { action:string; created_at:string };
+const asOne = <T,>(data: unknown): T | null => (Array.isArray(data) ? data[0] : data) as T | null;
+
+export function AdminSecurityGate({children}:{children:ReactNode}) {
+  const { client,session,team,ready,logout }=useAuth();
+  const uid=session?.user.id;
+  const hasTeam=!!team;
+  let sid="";
+  try { const raw=session?.access_token.split(".")[1]??""; sid=JSON.parse(atob(raw.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(raw.length/4)*4,"="))).session_id??""; } catch { /* Server validates all security claims. */ }
+  const scope=uid?uid+":"+sid:null;
+  const [status,setStatus]=useState<Status|null>(null);
+  const [checkedFor,setCheckedFor]=useState<string|null>(null);
+  const [error,setError]=useState("");
+  const [open,setOpen]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [factors,setFactors]=useState<Factor[]>([]);
+  const [factor,setFactor]=useState("");
+  const [enrollment,setEnrollment]=useState<Enrollment|null>(null);
+  const [code,setCode]=useState("");
+  const [sessions,setSessions]=useState<Active[]>([]);
+  const [history,setHistory]=useState<History[]>([]);
+  const dialogRef=useRef<HTMLElement>(null);
+  const lock=useRef(false);
+  const seq=useRef(0);
+  const load=useCallback(async()=>{
+    if(!client || !scope || !hasTeam)return;
+    const n=++seq.current;
+    const r=await client.rpc("admin_security_status");
+    if(n!==seq.current)return;
+    if(r.error){setStatus(null);setError("Could not verify admin security. Retry or contact the project owner.");}
+    else {setStatus(asOne<Status>(r.data));setError("");}
+    setCheckedFor(scope);
+  },[client,scope,hasTeam]);
+  useEffect(()=>{
+    setStatus(null);setCheckedFor(null);setCode("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setOpen(false);
+    if(!client || !scope || !hasTeam)return;
+    void load().catch(()=>setError("Could not verify admin security."));
+    const tick=setInterval(()=>void load().catch(()=>setStatus(null)),15000);
+    const focus=()=>void load().catch(()=>setStatus(null));
+    window.addEventListener("focus",focus);
+    const request=()=>setOpen(true);
+    window.addEventListener("admin-security-verify",request);
+    return()=>{++seq.current;clearInterval(tick);window.removeEventListener("focus",focus);window.removeEventListener("admin-security-verify",request)};
+  },[client,scope,hasTeam,load]);
+  const valid=checkedFor===scope && !!status?.unlocked && !!status.expires_at && Date.parse(status.expires_at)>Date.now();
+  useEffect(()=>{
+    if(!valid || !status?.expires_at)return;
+    const timer=setTimeout(()=>{setStatus(s=>s?{...s,unlocked:false}:null);setOpen(false)},Math.max(0,Date.parse(status.expires_at)-Date.now()+100));
+    return()=>clearTimeout(timer);
+  },[valid,status?.expires_at]);
+  useEffect(()=>{
+    if(!open || !valid)return;
+    const prev=document.activeElement as HTMLElement|null;
+    const panel=dialogRef.current;
+    const frame=requestAnimationFrame(()=>panel?.querySelector<HTMLElement>("button")?.focus());
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==="Escape" && !lock.current){setOpen(false);setCode("");setEnrollment(null);return}
+      if(e.key!=="Tab" || !panel)return;
+      const items=[...panel.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],summary")].filter(x=>x.getClientRects().length);
+      if(!items.length)return;
+      const first=items[0],last=items[items.length-1];
+      if(e.shiftKey && (document.activeElement===first || !panel.contains(document.activeElement))){e.preventDefault();last.focus()}
+      else if(!e.shiftKey && (document.activeElement===last || !panel.contains(document.activeElement))){e.preventDefault();first.focus()}
+    };
+    document.addEventListener("keydown",key);
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);if(prev?.isConnected)prev.focus()};
+  },[open,valid]);
+  const factorsLoad=useCallback(async()=>{
+    if(!client)return;
+    const r=await client.auth.mfa.listFactors();
+    if(r.error)throw r.error;
+    const verified=r.data.totp.filter(f=>f.status==="verified");
+    setFactors(verified);setFactor(old=>verified.some(f=>f.id===old)?old:verified[0]?.id??"");
+  },[client]);
+  useEffect(()=>{
+    if(!hasTeam || !status?.eligible || (valid && !open))return;
+    void factorsLoad().catch(()=>setError("Could not load authenticator factors. Retry."));
+  },[hasTeam,status?.eligible,valid,open,factorsLoad]);
+  const securityData=useCallback(async()=>{
+    if(!client)return;
+    const [s,h]=await Promise.all([client.rpc("admin_security_sessions"),client.rpc("admin_security_history")]);
+    if(s.error || h.error){setError("Could not load active admin sessions.");return}
+    setSessions(s.data??[]);setHistory(h.data??[]);
+  },[client]);
+  useEffect(()=>{if(valid && open)void securityData().catch(()=>setError("Could not load active admin sessions."))},[valid,open,securityData]);
+  async function action(fn:()=>Promise<void>){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setError("");
+    try{await fn()}catch{setError("Verification could not be completed. Check the authenticator code or connection and try again.");}
+    finally{lock.current=false;setBusy(false)}
+  }
+  async function enroll(){
+    if(!client || enrollment || factors.length)return;
+    await action(async()=>{
+      // Remove only abandoned unverified TOTP enrollments for this signed-in account.
+      const r=await client.auth.mfa.listFactors();if(r.error)throw r.error;
+      if(r.data.totp.some(f=>f.status==="verified")){await factorsLoad();return}
+      for(const f of r.data.all.filter(f=>f.factor_type==="totp" && f.status==="unverified")){
+        const removed=await client.auth.mfa.unenroll({factorId:f.id});if(removed.error)throw removed.error;
+      }
+      const e=await client.auth.mfa.enroll({factorType:"totp",friendlyName:"Minglos admin"});
+      if(e.error)throw e.error;
+      setEnrollment({id:e.data.id,qr:e.data.totp.qr_code,secret:e.data.totp.secret});
+      setFactor(e.data.id);
+    });
+  }
+  async function verify(){
+    if(!client || !factor || !/^\d{6}$/.test(code))return;
+    await action(async()=>{
+      const r=await client.auth.mfa.challengeAndVerify({factorId:factor,code});
+      setCode("");
+      if(r.error)throw r.error;
+      // Once the factor is verified, never leave its enrollment secret in the UI.
+      setEnrollment(null);
+      const u=await client.rpc("admin_security_unlock");
+      if(u.error || !u.data)throw u.error??new Error("Denied");
+      await load();await factorsLoad();
+    });
+  }
+  async function revoke(s:Active){
+    if(!client || !window.confirm(s.current_session?"End this admin session and sign out?":"Revoke this admin session?"))return;
+    await action(async()=>{
+      const r=await client.rpc("admin_security_revoke",{p_session_id:s.session_id});
+      if(r.error)throw r.error;
+      if(s.current_session){setStatus(null);await logout();return}
+      await securityData();
+    });
+  }
+  if(!ready)return <section className="wrap admin-security-page"><p>Checking your admin access…</p></section>;
+  if(!session || !team)return <>{children}</>;
+  if(checkedFor!==scope || !status || !status.eligible)return <section className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  const verifyPanel=<section className="admin-security-panel">
+    <h2>{valid?"Verify again":"Unlock admin access"}</h2>
+    <p>{valid?"Recent verification is required for financial and team changes.":"Use the six-digit code from your authenticator app. Admin access expires after 30 minutes."}</p>
+    {!factors.length && !enrollment && <button className="btn btn-ink" disabled={busy} onClick={enroll}>Set up authenticator</button>}
+    {enrollment && <div className="admin-security-enrollment"><p>Scan this QR code in your authenticator app, or enter the setup key manually. Do not share the setup key.</p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}<img alt="Authenticator enrollment QR code" src={enrollment.qr} width={180} height={180}/>
+      <details><summary>Manual setup key</summary><code>{enrollment.secret}</code></details></div>}
+    {factors.length>1 && <label>Authenticator<select className="select" value={factor} onChange={e=>setFactor(e.target.value)}>{factors.map(f=><option key={f.id} value={f.id}>{f.friendly_name || "Authenticator"}</option>)}</select></label>}
+    {!!factor && <form onSubmit={e=>{e.preventDefault();void verify()}}><label htmlFor="admin-auth-code">Authenticator code</label><input id="admin-auth-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000" required pattern="[0-9]{6}" disabled={busy}/><button className="btn btn-ink" disabled={busy || code.length!==6}>{busy?"Verifying…":"Verify authenticator"}</button></form>}
+    <button className="btn btn-white" disabled={busy} onClick={()=>void factorsLoad().catch(()=>setError("Could not load factors."))}>Reload authenticators</button>
+    <p className="muted">Lost your authenticator? Contact the project owner for identity-verified recovery. There is no bypass code.</p>
+  </section>;
+  if(!valid)return <section className="wrap admin-security-page"><h1>Admin security</h1>{!status.enforced && <p className="adm-note">Enrollment stage: database enforcement has not been activated yet.</p>}{error && <p role="alert">{error}</p>}{verifyPanel}<button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  return <>{children}
+    {open && <div className="admin-security-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Admin security" className="admin-security-dialog"><div className="admin-security-heading"><h2>Admin security</h2><button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setOpen(false);setEnrollment(null);setCode("")}}>Close</button></div>
+      <p>{status.enforced?"Database enforcement active.":"Enrollment stage: database enforcement is not yet active."}</p><p>Verified until {fmtDT(status.expires_at!)}.</p>{error && <p role="alert">{error}</p>}{verifyPanel}
+      <section className="admin-security-panel"><h3>Active admin sessions</h3>{sessions.map(s=><div className="admin-security-session" key={s.session_id}><span>{s.current_session?"This session":"Other session"}<small>{fmtDT(s.verified_at)}</small></span><button className="btn btn-white btn-sm" disabled={busy || (!s.current_session && !status.recent)} onClick={()=>void revoke(s)}>{s.current_session?"Sign out":"Revoke"}</button></div>)}{!sessions.length && <p>No active sessions loaded.</p>}</section>
+      <section className="admin-security-panel"><h3>Security activity</h3>{history.map((h,i)=><p key={i}>{h.action.replace(/_/g," ")} · {fmtDT(h.created_at)}</p>)}</section></section></div>}</>;
+}
