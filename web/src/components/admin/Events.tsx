@@ -385,7 +385,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       </>}
       <Modal open={!!openNow} onClose={() => setOpen(null)} wide title={openNow ? openNow.title : ""}>
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
-          <div className="adm-card" style={{ boxShadow: "none" }}>
+          <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
                 <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
                   <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
                   <span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span></div>
@@ -395,12 +395,16 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                   <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {e.waitlisted} waiting</small></div>
                 {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
                 {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
+                <p className="ev-detail-label">Event actions</p>
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
-                    <button onClick={() => { void openEditor(e, "publish"); }}>Publish</button><button onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
+                    <button className="ev-detail-primary" onClick={() => { void openEditor(e, "publish"); }}>Publish</button><button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
+                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button className="ev-detail-primary" onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
                     <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
-                    <button onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
+                    <button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
+                </div>
+                <p className="ev-detail-label">Site and activity</p>
+                <div className="acts">
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
                   <button onClick={() => { setOpen(null); setHist(e); }}>History</button>
