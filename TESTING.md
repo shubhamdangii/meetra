@@ -290,3 +290,9 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 - [x] Applicant sees Applied, Call and Approved. Old shortlisted, waitlisted and trial applications retain their notes and map to the corresponding current stage. Isolated browser test in `web/tests/audit/admin-desk-regression.cjs`.
 - [x] Admin schedules the call and one main admin approval activates the host. Checked with an isolated approval. The live pending application was left for the real verification call.
 - [x] Homepage opens the visitor’s navbar city, switches to one city at a time and shows an empty state where there are no past events. Checked in `web/tests/audit/memories-regression.cjs`.
+
+## Landing page event carousel (8 Dec 2026)
+
+- [x] Desktop horizontal trackpad navigation advances one card per gesture. Vertical scroll and small incomplete gestures preserve the selected event. A stationary pointer press lets the deck settle in the centre.
+- [x] Mobile Chromium touch input at 390 px verifies bounded drag, swipe release, vertical scrolling and a subsequent tap opening the selected event.
+- [x] The loaded carousel has no sound control. Checked with the landing carousel cases in `web/tests/audit/booking-regression.cjs`.
