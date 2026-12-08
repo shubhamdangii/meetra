@@ -92,7 +92,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
  const request=p=>p.locator('#book button[type=submit]');
  for (const width of [320, 390, 600, 1366]) {
-   await check(`swap hero shows the city, event link and photo carousel at ${width}px`, async () => {
+   await check(`swap hero shows the city, event link and hanging cards at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });
      const { page, state } = f;
      const plan = state.plans[3];
@@ -109,10 +109,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
      await expect(hero.locator('.swap-this')).toHaveText('This week,');
-     await expect(hero.locator('h1 a.swap-to')).toHaveAttribute('href', /id=hero-/);
+     await expect(hero.locator('h1 a.swap-to:visible')).toHaveAttribute('href', /id=hero-/, {timeout:7000});
      await expect(hero.locator('.swap-stack')).not.toContainText('Closed tonight');
-     await expect(hero.locator('.hero-photo img')).toHaveCount(4);
-     for (const photo of await hero.locator('.hero-photo img').all()) {
+     await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
+     for (const photo of await hero.locator('.swap-art figure img').all()) {
        await photo.scrollIntoViewIfNeeded();
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
      }

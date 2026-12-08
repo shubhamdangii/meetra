@@ -417,49 +417,28 @@ function onePerKind(list: MeetEvent[], max: number) {
 /* ---------- home hero ---------- */
 const HERO_COVERS = ["Boards & Chai", "Cake Painting", "Book Swap", "Pottery & Chai"];
 const heroFallbacks = HERO_COVERS.map((title) => ({
-  title, src: typeImages(title)[0], href: `/events/?q=${encodeURIComponent(title)}`,
+  title, src: typeImages(title)[0],
 }));
 
-function HeroPhotos({ photos }: { photos: typeof heroFallbacks }) {
-  const track = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const reduced = useReducedMotion();
-  const go = (index: number) => {
-    const rail = track.current;
-    const card = rail?.children[index] as HTMLElement | undefined;
-    if (rail && card) rail.scrollTo({ left: card.offsetLeft, behavior: reduced ? "instant" : "smooth" });
-  };
-  const sync = () => {
-    const rail = track.current;
-    if (!rail) return;
-    let closest = 0;
-    let distance = Infinity;
-    Array.from(rail.children).forEach((child, index) => {
-      const offset = Math.abs((child as HTMLElement).offsetLeft - rail.scrollLeft);
-      if (offset < distance) { closest = index; distance = offset; }
-    });
-    setActive(closest);
-  };
-  return <section className="hero-photo-carousel" aria-label="Featured meetup photos">
-    <div className="hero-photo-track" ref={track} onScroll={sync} onKeyDown={(event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      go(Math.max(0, Math.min(photos.length - 1, active + (event.key === "ArrowRight" ? 1 : -1))));
-    }}>
-      {photos.map((photo, index) => <Link key={index} className="hero-photo" href={photo.href}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.src} alt="" loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} decoding="async" />
-        <span>{photo.title}</span>
-      </Link>)}
-    </div>
-    <div className="hero-photo-controls">
-      <button type="button" aria-label="Previous photo" disabled={active === 0} onClick={() => go(active - 1)}><span aria-hidden="true">‹</span></button>
-      <div className="hero-photo-dots">{photos.map((photo, index) => <button key={index} type="button"
-        aria-label={`Show photo ${index + 1}: ${photo.title}`} aria-current={active === index ? "true" : undefined}
-        onClick={() => go(index)}><span aria-hidden="true" /></button>)}</div>
-      <button type="button" aria-label="Next photo" disabled={active === photos.length - 1} onClick={() => go(active + 1)}><span aria-hidden="true">›</span></button>
-    </div>
-  </section>;
+const SWAP_INTRO = [
+  { from: "netflix again", to: "a table of new friends", href: "/events/" },
+  { from: "doomscrolling", to: "board games and chai", href: "/events/?cat=games" },
+];
+const FIRST_SWAP_MS = 1200;
+const SWAP_INTERVAL_MS = 3800;
+
+function HangingHeroCards() {
+  return <div className="swap-art" aria-label="Featured meetup cards">
+    <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
+    </svg>
+    {heroFallbacks.map((photo, index) => <figure key={photo.title} className={`pol pol-${index}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={photo.src} alt="" loading="eager" decoding="async" />
+      <figcaption>{photo.title}</figcaption>
+    </figure>)}
+    <span className="swap-sticker">Every table<br />has a host</span>
+  </div>;
 }
 
 export function SwapHero() {
@@ -474,26 +453,26 @@ export function SwapHero() {
   const [paused, setPaused] = useState(false);
   const [linkFocused, setLinkFocused] = useState(false);
   useEffect(() => {
-    if (reduceMotion || picks.length < 2 || paused || linkFocused) return;
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) setStep((value) => value + 1);
-    }, step === 0 ? 1700 : 3600);
-    const resume = () => {
-      if (!document.hidden) setStep((value) => value + 1);
+    if (reduceMotion || paused || linkFocused) return;
+    let timer: number | undefined;
+    const advance = () => setStep((value) => value + 1);
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const delay = step === 0 ? FIRST_SWAP_MS + SWAP_INTERVAL_MS : SWAP_INTERVAL_MS;
+      timer = window.setTimeout(advance, delay);
     };
-    document.addEventListener("visibilitychange", resume);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", resume); };
-  }, [step, picks.length, reduceMotion, paused, linkFocused]);
-  const at = picks.length ? step % picks.length : 0;
-  const cur = picks[at];
-  const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
-  const to = cur ? short(cur.title) : "a table of new friends";
-  const photos = [...picks.flatMap((event) => {
-    const src = coverOf(event);
-    return src ? [{ src, title: short(event.title), href: eventUrl(event) }] : [];
-  }), ...heroFallbacks].filter((photo, index, collection) =>
-    photo.src && collection.findIndex(item => item.title === photo.title || item.src === photo.src) === index
-  ).slice(0, 4);
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); };
+  }, [step, reduceMotion, paused, linkFocused]);
+
+  const event = picks.length && (reduceMotion || step > 0)
+    ? picks[Math.max(0, step - 1) % picks.length] : undefined;
+  const intro = SWAP_INTRO[step % SWAP_INTRO.length];
+  const from = event ? SWAP_FROM[event.cat] : intro.from;
+  const to = event ? short(event.title) : intro.to;
+  const href = event ? eventUrl(event) : intro.href;
   return (
     <section className="swap-hero">
       <div className="wrap swap-grid">
@@ -503,30 +482,41 @@ export function SwapHero() {
           {/* Every variant is stacked in one grid cell (only the live one is visible), so the heading is always
               as tall as its longest variant and the buttons below never move when the words change. */}
           <div className="swap-stack">
-            {(picks.length ? picks : [null]).map((e, k) => (
-              <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{e ? SWAP_FROM[e.cat] : "netflix again"}</s></span>{" "}for{" "}<span className="swap-to"><span>{e ? short(e.title) : "a table of new friends"}.</span></span></p>
+            {[...SWAP_INTRO, ...picks.map((e) => ({ from: SWAP_FROM[e.cat], to: short(e.title) }))].map((copy, k) => (
+              <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{copy.from}</s></span>{" "}for{" "}<span className="swap-to"><span>{copy.to}.</span></span></p>
             ))}
-          <h1 className="swap-h1">
-            swap{" "}
-            <span className="swap-from">
-              <motion.s key={from} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{from}</motion.s>
-            </span>{" "}
-            for{" "}
-            <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
-              <motion.span key={to} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{to}.</motion.span>
-            </Link>
-          </h1>
+            {event || step > 0 ? (
+              <h1 className="swap-h1">
+                swap{" "}
+                <span className="swap-from">
+                  <motion.s key={from} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{from}</motion.s>
+                </span>{" "}
+                for{" "}
+                <Link href={href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
+                  <motion.span key={to} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{to}.</motion.span>
+                </Link>
+              </h1>
+            ) : (
+              <h1 className="swap-h1 swap-intro" style={{ animationDuration: `${FIRST_SWAP_MS}ms`, animationPlayState: paused || linkFocused ? "paused" : "running" }}>
+                {SWAP_INTRO.map(copy => (
+                  <span key={copy.from}>
+                    swap <span className="swap-from"><s>{copy.from}</s></span> for{" "}
+                    <Link href={copy.href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}><span>{copy.to}.</span></Link>
+                  </span>
+                ))}
+              </h1>
+            )}
           </div>
           <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
-          {!reduceMotion && picks.length > 1 && <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
+          {!reduceMotion && <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
             {paused ? "Resume headline animation" : "Pause headline animation"}
           </button>}
         </div>
-        <HeroPhotos photos={photos} />
+        <HangingHeroCards />
       </div>
     </section>
   );

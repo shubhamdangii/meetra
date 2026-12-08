@@ -35,25 +35,33 @@
   .site-footer .foot-bottom{margin-top:14px}
 }
 
-/* The headline moves independently of the manually controlled photo carousel. */
+/* The first text swap starts with the server-rendered heading. */
+.swap-intro{display:grid}
+.swap-intro>span{grid-area:1/1;animation-duration:inherit;animation-play-state:inherit;animation-timing-function:steps(1,end);animation-fill-mode:forwards}
+.swap-intro>span:first-child{animation-name:swap-intro-out}
+.swap-intro>span:last-child{visibility:hidden;animation-name:swap-intro-in}
+@keyframes swap-intro-out{to{visibility:hidden}}
+@keyframes swap-intro-in{to{visibility:visible}}
+@media (prefers-reduced-motion:reduce){.swap-intro>span{animation:none!important}}
+
+/* Independent pendulum motions for the four hanging cards. */
 .swap-hero .swap-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);gap:clamp(20px,4vw,58px)}
 .swap-motion-toggle{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:13px;min-height:40px;padding:0;cursor:pointer}
-.hero-photo-carousel{min-width:0}
-.hero-photo-track{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:22px;background:var(--sage)}
-.hero-photo-track::-webkit-scrollbar{display:none}
-.hero-photo{position:relative;flex:0 0 100%;aspect-ratio:1.32;scroll-snap-align:start;overflow:hidden}
-.hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.hero-photo span{position:absolute;inset:auto 0 0;padding:34px 18px 14px;background:linear-gradient(transparent,rgba(18,25,9,.78));color:#fff;font-weight:700;line-height:1.25}
-.hero-photo:focus-visible{outline:3px solid var(--neon);outline-offset:-5px}
-.hero-photo-controls,.hero-photo-dots{display:flex;justify-content:center;align-items:center;gap:4px}
-.hero-photo-controls button{display:grid;place-items:center;min-width:44px;min-height:42px;border:0;background:transparent;color:var(--olive);font-size:27px;cursor:pointer}
-.hero-photo-controls button:disabled{opacity:.32;cursor:default}
-.hero-photo-dots button{min-width:32px}
-.hero-photo-dots span{display:block;width:8px;height:8px;border-radius:20px;background:var(--olive);opacity:.35}
-.hero-photo-dots [aria-current] span{width:18px;opacity:1}
+.swap-hero .pol{transform-origin:50% 4%;rotate:var(--hang);animation:hero-hang var(--sway-time) ease-in-out var(--sway-delay) infinite;will-change:auto}
+.swap-hero .pol-0{--hang:5deg;--sway:8deg;--sway-time:4.5s;--sway-delay:-.3s}
+.swap-hero .pol-1{--hang:-8deg;--sway:-12deg;--sway-time:5.2s;--sway-delay:-1.3s}
+.swap-hero .pol-2{--hang:7deg;--sway:11deg;--sway-time:4.1s;--sway-delay:-2s}
+.swap-hero .pol-3{--hang:-3deg;--sway:-7deg;--sway-time:5.6s;--sway-delay:-2.4s}
+@keyframes hero-hang{50%{rotate:var(--sway);translate:0 -3px}}
 @media (max-width:800px){
-  .swap-hero .swap-grid{grid-template-columns:minmax(0,1fr);gap:12px}
-  .hero-photo{aspect-ratio:2.15;max-height:142px}
-  .hero-photo-track{border-radius:17px}
-  .hero-photo span{padding:22px 14px 10px;font-size:14px}
+  .swap-hero .swap-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .swap-hero .swap-art{width:min(100%,350px);height:clamp(172px,53vw,209px);justify-self:center}
+  .swap-hero .pol{width:29%;padding:5px 5px 0}
+  .swap-hero .pol figcaption{font-size:clamp(12px,4vw,17px);padding:4px 0 6px}
+  .swap-hero .pol-0{left:34%;top:1%}
+  .swap-hero .pol-1{left:3%;top:30%}
+  .swap-hero .pol-2{right:3%;top:25%}
+  .swap-hero .pol-3{left:37%;bottom:0}
+  .swap-hero .swap-sticker{left:0;top:0;padding:5px 10px;font-size:12px}
 }
+@media (prefers-reduced-motion:reduce){.swap-hero .pol{animation:none!important;translate:none}.swap-motion-toggle{display:none}}
