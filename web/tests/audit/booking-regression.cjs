@@ -2,11 +2,14 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
 const {chromium,webkit,expect}=require('@playwright/test');
 const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
+const configModule={exports:{}};
+new Function('exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/lib/config.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(configModule.exports);
+const authKey='sb-'+new URL(configModule.exports.CONFIG.supabaseUrl).hostname.split('.')[0]+'-auth-token';
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
 const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
-const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
+const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+12025550102':'+12025550101',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
@@ -23,7 +26,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.plans[3].price=0;state.plans[3].price_type='free';
   const ctx=await browser.newContext({viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(()=>{window.Razorpay=class{constructor(o){this.o=o}on(){}open(){setTimeout(()=>{if(window.checkoutDismiss)this.o.modal.ondismiss();else this.o.handler({razorpay_order_id:'order_isolated',razorpay_payment_id:'pay_isolated',razorpay_signature:'isolated'})},350)}}});
-  if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
+  if(logged)await ctx.addInitScript(({key,s})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{key:authKey,s:session()});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
@@ -89,7 +92,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
  const request=p=>p.locator('#book button[type=submit]');
  for (const width of [320, 390, 600, 1366]) {
-   await check(`swap hero shows the city, event link and photo collage at ${width}px`, async () => {
+   await check(`swap hero shows the city, event link and photo carousel at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });
      const { page, state } = f;
      const plan = state.plans[3];
@@ -108,9 +111,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.locator('.swap-this')).toHaveText('This week,');
      await expect(hero.locator('h1 a.swap-to')).toHaveAttribute('href', /id=hero-/);
      await expect(hero.locator('.swap-stack')).not.toContainText('Closed tonight');
-     await expect(hero.locator('figure img')).toHaveCount(3);
-     for (const photo of await hero.locator('figure img').all()) {
-       await expect(photo).toBeVisible();
+     await expect(hero.locator('.hero-photo img')).toHaveCount(4);
+     for (const photo of await hero.locator('.hero-photo img').all()) {
+       await photo.scrollIntoViewIfNeeded();
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
      }
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
