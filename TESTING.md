@@ -262,3 +262,24 @@ npm install --prefix /tmp/meetra-chat-isolated --no-audit --no-fund @electric-sq
 node web/tests/db/community-chat-isolated.mjs /tmp/meetra-chat-isolated/node_modules/@electric-sql/pglite/dist/index.js
 node --test web/tests/db/community-chat.test.mjs
 ```
+
+### Full checkout verification, 8 Dec 2026
+
+- [x] Exact feature branch checkout; npm ci and npm run typecheck passed.
+- [x] Production static build passed (24 static pages including /chat/), using only loopback test Supabase URL and synthetic key.
+- [x] 86/86 SQL migrations executed in chronological order on disposable PGlite PostgreSQL with minimal Supabase platform schemas and inert cron/net stubs. No external network requests or live credentials.
+- [x] 11/11 browser scenarios passed on Chromium desktop and Pixel 7 emulation: inbox/unread, same group, history pagination, member list, two-session delivery with mocked WebSocket, report, read-only history, access denial, anonymous access, mobile overflow, zero uncaught page errors. Repeat run passed with five-second delivery assertion.
+- [ ] Native iPhone WebKit: browser binary downloaded, host libraries libgtk-4-1 and libgraphene-1.0-0 missing; launch blocked.
+- [ ] Full Supabase service stack: Docker and Docker socket unavailable. Real PostgREST/Realtime service transport, native Safari and production remain unverified. No live migration or deployment.
+
+Reproduce from repository root (using the isolated PGlite installation above):
+
+```sh
+node web/tests/db/community-chat-migration-chain.mjs /tmp/meetra-chat-isolated/node_modules/@electric-sql/pglite/dist/index.js
+cd web
+npm ci
+npm run typecheck
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=isolated-test-key npm run build
+CHROMIUM_PATH=/path/to/chromium node tests/audit/community-chat-browser.cjs
+CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
+```
