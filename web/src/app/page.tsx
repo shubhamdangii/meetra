@@ -1,6 +1,6 @@
 import Link from "next/link";
 import PastExperiences from "@/components/PastExperiences";
-import { Deck, Hosts, HowItWorks, MobileHomeHero, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
+import { Deck, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import { NotHost } from "@/components/host/useIsHost";
 
@@ -19,7 +19,6 @@ const STEPS = [
 export default function HomePage() {
   return (
     <>
-      <MobileHomeHero />
       <SwapHero />
       <PlanSearch />
       <Deck />

@@ -319,3 +319,8 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 - [x] Eight isolated Chromium Explore scenarios passed in `web/tests/audit/booking-regression.cjs`, including 320 and 390 px emulated touch swipes, 1366 px wheel scrolling, last/first date selection, Clear all, Show plans, panel horizontal offset remaining zero, date filter results, category/map/search/save navigation and recurring dates.
 - [x] TypeScript and production static export passed. Independent review confirmed the CSS is scoped to Explore and date selection logic is unchanged. Screenshots checked at 320/390/1366 px.
 - [ ] iPhone WebKit launch unavailable: missing host libgtk-4-1 and libgraphene-1.0-0. No real bookings or database changes.
+
+## Mobile swap hero restoration
+
+- [x] The previous mobile layout failed the visible swap-heading check at 320 px. The production build now passes the city count, single heading, linked meetup, loaded collage images and horizontal overflow checks at 320, 390, 600 and 1366 px in Chromium. Mobile search placement is checked at all three phone widths in `web/tests/audit/booking-regression.cjs`.
+- [ ] Safari on an iPhone was not tested locally.

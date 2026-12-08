@@ -88,6 +88,39 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ for (const width of [320, 390, 600, 1366]) {
+   await check(`swap hero shows the city, event link and photo collage at ${width}px`, async () => {
+     const f = await fixture({ width, touch: width <= 600 });
+     const { page, state } = f;
+     const plan = state.plans[3];
+     state.plans = ['Run Club', 'Cake Painting', 'Introverts’ Dinner'].map((title, i) => ({
+       ...plan, id: 920 + i, plan_ref: `hero-${i}`, title, category: ['sports', 'art', 'food'][i],
+       image_url: `/images/recaps/gouransh-live-bhilwara/${i + 1}.webp`
+     }));
+     const closed = new Date(Date.now() + 1200000);
+     state.plans.unshift({ ...plan, id: 919, plan_ref: 'closed-hero', title: 'Closed tonight', category: 'night',
+       starts_at: closed.toISOString(), starts_on: closed.toISOString().slice(0, 10), image_url: null, event_type: null });
+     await page.goto(base + '/');
+     const hero = page.locator('.swap-hero');
+     await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
+     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+     await expect(hero.locator('.tag')).toContainText('Jaipur');
+     await expect(hero.locator('.swap-this')).toHaveText('This week,');
+     await expect(hero.locator('h1 a.swap-to')).toHaveAttribute('href', /id=hero-/);
+     await expect(hero.locator('.swap-stack')).not.toContainText('Closed tonight');
+     await expect(hero.locator('figure img')).toHaveCount(3);
+     for (const photo of await hero.locator('figure img').all()) {
+       await expect(photo).toBeVisible();
+       await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+     }
+     await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
+     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+     if (width <= 600) {
+       expect(await page.locator('#ps-q').evaluate(el => el.getBoundingClientRect().top + scrollY)).toBeLessThan(835);
+     }
+     await close(f);
+   });
+ }
  await check('landing carousel follows horizontal wheel gestures without a click', async () => {
    const f = await fixture({ width: 1366 });
    const { page, state } = f;
