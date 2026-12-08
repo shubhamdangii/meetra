@@ -5,11 +5,15 @@
 // When a message contains a waiting 6-digit code, that login request is marked
 // verified with the sender's WhatsApp number.
 import { admin, safeEqual } from "../_shared/common.ts";
+import { intentFor, renderReply } from "../_shared/wa-assistant-core.mjs";
 
 const VERIFY_TOKEN = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
 const APP_SECRET = Deno.env.get("WA_APP_SECRET") ?? "";
 const ACCESS_TOKEN = Deno.env.get("WA_ACCESS_TOKEN") ?? "";      // optional: only for the "You're logged in" reply
 const PHONE_NUMBER_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
+// Disabled by default; explicit test-number allowlist prevents unexpected traffic/spend.
+const ASSISTANT_ENABLED = Deno.env.get("WA_ASSISTANT_PILOT") === "true";
+const PILOT_NUMBERS = new Set((Deno.env.get("WA_ASSISTANT_TEST_NUMBERS") ?? "").split(",").map(s => s.trim()).filter(s => /^[1-9][0-9]{7,14}$/.test(s)));
 
 async function hmacHex(secret: string, body: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -55,7 +59,27 @@ Deno.serve(async (req) => {
         const from = String(msg?.from ?? "").replace(/\D/g, "");
         const text = String(msg?.text?.body ?? msg?.button?.text ?? "");
         const code = text.match(/\b(\d{6})\b/)?.[1];
-        if (!from || !code) continue;
+        if (!from) continue;
+        if (!code) {
+          if (ASSISTANT_ENABLED && ACCESS_TOKEN && PHONE_NUMBER_ID && PILOT_NUMBERS.has(from)
+              && String(change?.value?.metadata?.phone_number_id ?? "") === PHONE_NUMBER_ID) {
+            try {
+              const intent = intentFor(text);
+              const id = String(msg?.id ?? "");
+              const timestamp = Number(msg?.timestamp);
+              // Do not reply to old/replayed deliveries or unsupported commands.
+              if (!intent || !id || id.length > 256 || !Number.isFinite(timestamp)
+                  || Math.abs(Date.now() / 1000 - timestamp) > 300) continue;
+              const { error: claimError } = await admin.from("wa_assistant_inbound").insert({ message_id: id });
+              if (claimError) { if (claimError.code !== "23505") console.error("Assistant claim failed"); continue; }
+              const snapshot = intent === "help" ? {} : await admin.rpc("wa_assistant_snapshot", { p_phone: from, p_intent: intent });
+              if ("error" in snapshot && snapshot.error) { console.error("Assistant lookup failed"); continue; }
+              const response = renderReply(intent, "data" in snapshot ? snapshot.data : snapshot);
+              if (response) await reply(from, response);
+            } catch { console.error("Assistant pilot failed"); }
+          }
+          continue;
+        }
 
         const { data } = await admin.from("wa_login_requests")
           .update({ status: "verified", phone: from, verified_at: new Date().toISOString() })
