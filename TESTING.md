@@ -312,3 +312,10 @@ CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
 - [x] Independent code review: corrected load-error skeleton, payment deadline snapshot and refunded labels.
 - [ ] iPhone WebKit launch blocked by missing libgtk-4-1 and libgraphene-1.0-0; mobile Chromium verified instead.
 - [ ] Live host/admin notification chains and real Razorpay payment not tested; all network calls mocked, no real user data changed. No live deployment or migration authorized.
+
+## Explore date-filter scroll fix (8 Dec 2026)
+
+- [x] Before fix, browser regression reproduced the bug at 320 px: the filter panel had 1568 px horizontal overflow (1888 px internal width). At 390 px and 1366 px, the date fieldset also expanded to 1840 px.
+- [x] Eight isolated Chromium Explore scenarios passed in `web/tests/audit/booking-regression.cjs`, including 320 and 390 px emulated touch swipes, 1366 px wheel scrolling, last/first date selection, Clear all, Show plans, panel horizontal offset remaining zero, date filter results, category/map/search/save navigation and recurring dates.
+- [x] TypeScript and production static export passed. Independent review confirmed the CSS is scoped to Explore and date selection logic is unchanged. Screenshots checked at 320/390/1366 px.
+- [ ] iPhone WebKit launch unavailable: missing host libgtk-4-1 and libgraphene-1.0-0. No real bookings or database changes.
