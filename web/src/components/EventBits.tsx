@@ -59,7 +59,7 @@ export function EventTypePicker({ type, title, category, image, onChange }: { ty
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const coverGroup = useId();
-  const running = isRunningCoverType(`${type} ${title}`);
+  const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category);
   const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
   if (image && !running && !options.some((option) => option.src === image)) options.push({ src: image, label: "Current saved image" });
