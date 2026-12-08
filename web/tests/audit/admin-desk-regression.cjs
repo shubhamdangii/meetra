@@ -82,6 +82,47 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
+ await check('host tracker shows Applied, Call and Approved for current and legacy applications', async () => {
+   const f = await fixture({role:'member'}), p = f.page;
+   let status = 'applied';
+   await p.route('**/rpc/my_host', r => r.fulfill({body:'null',contentType:'application/json'}));
+   await p.route('**/host_applications*', r => r.fulfill({json:{
+     id:1,city_slug:'jaipur',status,team_note:'Keep this note',created_at:'2026-12-01',
+   }}));
+   for (const [stored, label] of [['applied','Applied'],['shortlisted','Applied'],['waitlisted','Applied'],['call_scheduled','Call'],['trial','Call']]) {
+     status = stored;
+     await p.goto(base + '/host/');
+     const track = p.getByRole('list',{name:'Application progress'});
+     await expect(track.locator('.lbl')).toHaveText(['Applied','Call','Approved']);
+     await expect(track.locator('[aria-current="step"] .lbl')).toHaveText(label);
+     await expect(p.getByText('Keep this note')).toBeVisible();
+   }
+   await close(f);
+ });
+ await check('host admin records a call before a single main admin approval', async () => {
+   const f = await fixture(), p = f.page;
+   let status = 'applied', approvals = 0;
+   await p.route('**/rpc/admin_host_applications', r => r.fulfill({json:[{
+     id:18,display_name:'Applicant',city_slug:'jaipur',status,profile_score:40,created_at:'2026-12-01',
+     host_id:status === 'approved' ? 40 : null,
+   }]}));
+   await p.route('**/host_applications?*', r => {status=r.request().postDataJSON().status;return r.fulfill({json:[{id:18}]});});
+   await p.route('**/rpc/admin_approve_host_application', r => {
+     approvals++;status='approved';return r.fulfill({json:'Applicant'});
+   });
+   await p.goto(base+'/admin/?tab=hosts');
+   await p.getByRole('button',{name:/Applications/}).click();
+   const row=p.getByRole('row').filter({hasText:'Applicant'}).filter({hasText:'No event yet'});
+   await expect(row.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
+   await expect(row.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
+   await row.getByRole('button',{name:'Schedule call'}).click();
+   await row.getByRole('button',{name:/Approve as host/}).click();
+   await p.getByRole('radio',{name:/No event for now/}).click();
+   await p.getByRole('button',{name:/Make them a host/}).click();
+   await expect(row.getByRole('link',{name:/Host/})).toBeVisible();
+   expect(approvals).toBe(1);
+   await close(f);
+ });
  await check('host access and application failures offer Retry and recover', async () => {
    const f = await fixture({role: 'member'}), p = f.page;
    let failAccess = true, failApplication = true, host = null;

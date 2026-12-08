@@ -235,6 +235,13 @@ Browser: Microsoft Edge driven by Playwright at desktop 1440px and phone 390px (
 
 ## Homepage past experiences (8 Dec 2026)
 
-- [x] Public city filters, four-card previews, expansion beyond 100 records, historical series photo viewer, cross-city photo labels and eight-photo event album. Checked in Chromium at 320, 393 and 1366 px with isolated data in `web/tests/audit/memories-regression.cjs`.
+- [x] Public city filters, four-card previews, expansion beyond 100 records, historical series photo viewer, one selected city at a time, empty city state and eight-photo event album. Checked in Chromium at 320, 393 and 1366 px with isolated data in `web/tests/audit/memories-regression.cjs`.
 - [x] Archive request failure offers Retry and recovers. Inactive plans stay hidden.
 - [ ] Native iPhone Safari was not verified. Playwright WebKit's download returned HTTP 403 in this environment.
+
+
+## Host application and selected city (8 Dec 2026)
+
+- [x] Applicant sees Applied, Call and Approved. Old shortlisted, waitlisted and trial applications retain their notes and map to the corresponding current stage. Isolated browser test in `web/tests/audit/admin-desk-regression.cjs`.
+- [x] Admin schedules the call and one main admin approval activates the host. Checked with an isolated approval. The live pending application was left for the real verification call.
+- [x] Homepage opens the visitor’s navbar city, switches to one city at a time and shows an empty state where there are no past events. Checked in `web/tests/audit/memories-regression.cjs`.

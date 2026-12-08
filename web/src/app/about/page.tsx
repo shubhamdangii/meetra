@@ -39,7 +39,7 @@ export default function Page() {
       <section className="faq-grid sec" id="safety">
         <div className="faq-big"><span className="eyebrow">Help &amp; safety</span><h2 style={{ marginTop: 10 }}>Safe by <span className="serif">design.</span></h2></div>
         <div>
-          <Acc q="Verified hosts" open>Every host has a call with our team and a trial plan before they go public. Hosts with poor feedback are removed.</Acc>
+          <Acc q="Verified hosts" open>Hosts apply, speak with our team, and get approval from a Minglos admin. Hosts with poor feedback are removed.</Acc>
           <Acc q="Public, checked venues">Plans happen at places we&apos;ve visited ourselves. Trips are run by our own team with vetted stays.</Acc>
           <Acc q="Balanced groups & women-only plans">Hosts balance each table, and there are women-only plans every week in every city.</Acc>
           <Acc q="Your number stays private">Only the hosts of plans you request (and our team) see it. No guest lists are shared.</Acc>

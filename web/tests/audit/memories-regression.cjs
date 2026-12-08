@@ -41,6 +41,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'udaipur',name:'Udaipur',is_live:false}];
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
+     if(url.searchParams.has('city_slug')) data=data.filter(p=>'eq.'+p.city_slug===url.searchParams.get('city_slug'));
      if(url.searchParams.get('is_active')==='eq.true') data=data.filter(p=>p.is_active);
      if(url.searchParams.has('offset')) {
        const start = Number(url.searchParams.get('offset'));
@@ -94,7 +95,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const archive = page.getByRole('region', {name:'Past experiences.'});
      const jaipur = archive.getByRole('region', {name:'Jaipur'});
      await expect(jaipur.locator('time')).toHaveCount(4);
-     await expect(archive.getByText('Gouransh Is Live')).toBeVisible();
+     await expect(archive.getByRole('button',{name:'All cities',exact:true})).toHaveCount(0);
+     await expect(archive.getByText('Gouransh Is Live')).toHaveCount(0);
      await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
      await expect(jaipur.locator('time')).toHaveCount(108);
      await jaipur.getByRole('button', {name:'Show fewer'}).click();
@@ -107,10 +109,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await page.keyboard.press('Escape');
      await archive.getByRole('button',{name:'Udaipur',exact:true}).click();
      await expect(archive.getByText('No past experiences in this archive yet.')).toBeVisible();
-     await expect(archive.getByRole('heading',{name:'Meetup photos from across Minglos'})).toBeVisible();
-     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(4);
+     await expect(archive.getByRole('heading',{name:'Meetup photos from across Minglos'})).toHaveCount(0);
+     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(0);
      await archive.getByRole('button',{name:'Bhilwara',exact:true}).click();
-     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(3);
+     await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(0);
+     await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
      const album = archive.getByRole('link',{name:/Gouransh Is Live/});
      await expect(album).toContainText('8 photos');
      await album.click();
@@ -122,6 +125,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    });
  }
+ await check('homepage archive starts in the visitor’s saved navbar city', async () => {
+   const f = await fixture();
+   await f.page.evaluate(() => localStorage.setItem('mt-city', JSON.stringify('bhilwara')));
+   await f.page.goto(base + '/#past-experiences');
+   const archive = f.page.getByRole('region', {name:'Past experiences.'});
+   await expect(archive.getByRole('button',{name:'Bhilwara',exact:true})).toHaveAttribute('aria-pressed','true');
+   await expect(archive.getByRole('region',{name:'Bhilwara'})).toBeVisible();
+   await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
+   await close(f);
+ });
  await check('homepage archive retries failed requests', async () => {
    const f = await fixture();
    f.state.memoryFail = true;
