@@ -149,6 +149,17 @@ export type DashboardEventScope = {
   city: string; from: string; to: string;
 };
 
+const PAGE_SIZES = [5, 10, 20] as const;
+function EventPages({ page, total, change, position, busy }: { page: number; total: number; change: (page: number) => void; busy: boolean; position: "top" | "bottom" }) {
+  const numbers = [...new Set([1, page - 1, page, page + 1, total].filter(n => n >= 1 && n <= total))].sort((a, b) => a - b);
+  return <nav className="events-page-nav" aria-label={"Event pages (" + position + ")"}>
+    <button type="button" aria-label="Previous page" disabled={busy || page === 1} onClick={() => change(page - 1)}>‹</button>
+    <div className="events-page-numbers">{numbers.map((n, i) => <span key={n}>{i > 0 && n - numbers[i - 1] > 1 && <span className="events-page-gap" aria-hidden="true">…</span>}<button type="button" aria-label={"Page " + n} disabled={busy} aria-current={page === n ? "page" : undefined} onClick={() => change(n)}>{n}</button></span>)}</div>
+    <label className="events-page-jump"><span className="events-page-sr">Jump to page</span><select aria-label="Jump to page" disabled={busy} value={page} onChange={e => change(Number(e.target.value))}>{Array.from({ length: total }, (_, i) => <option key={i + 1} value={i + 1}>Page {i + 1} of {total}</option>)}</select></label>
+    <button type="button" aria-label="Next page" disabled={busy || page === total} onClick={() => change(page + 1)}>›</button>
+  </nav>;
+}
+
 export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, newTick = 0 }: {
   dashboardScope?: DashboardEventScope; clearScope?: () => void;
   mode: "admin" | "host"; events: LibEvent[] | null; hosts?: AdminHost[]; city?: string; onChange?: () => void;
@@ -160,6 +171,9 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>(mode === "admin" ? "live" : "active");
   const [focus, setFocus] = useState<Focus>(null); const [showF, setShowF] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
+  const listHead = useRef<HTMLDivElement>(null);
   const [city, setCity] = useState(lockCity ?? "");
   const [add, setAdd] = useState<{ card: Card; f: EventFormValue; date: string; rep: Repeat } | null>(null);
   const [sort, setSort] = useState<SortF>(SORT_ALL);
@@ -242,12 +256,33 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   };
   const cards = all.filter((c) => inView(c) && focusOk(c) && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" || tab === "over" || tab === "cancelled" || dashboardScope?.kind === "Completed" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
+  // Filter/sort the complete result first. Only admins page the rendered list.
+  const pageKey = JSON.stringify([tab, focus, q, city, lockCity, sort, dateF, day, from, to, dashboardScope, pageSize, newTick]);
+  const pageCount = Math.max(1, Math.ceil(cards.length / pageSize));
+  const page = admin && pageState.key === pageKey ? Math.min(pageState.page, pageCount) : 1;
+  const pageStart = (page - 1) * pageSize;
+  const shown = admin ? cards.slice(pageStart, pageStart + pageSize) : cards;
+  // Synchronize resets and a shrinking result set; don't resurrect previously selected pages.
+  useEffect(() => {
+    if (!admin) return;
+    if (pageState.key !== pageKey || pageState.page !== page) {
+      setPageState({ key: pageKey, page });
+      setSel(new Set());
+    }
+  }, [admin, pageKey, page, pageState.key, pageState.page]);
+  const changePage = (next: number) => {
+    const target = Math.min(pageCount, Math.max(1, next));
+    if (target === page || busy || sending.current) return;
+    setPageState({ key: pageKey, page: target });
+    setSel(new Set());
+    requestAnimationFrame(() => { listHead.current?.scrollIntoView({ block: "start", behavior: "instant" }); listHead.current?.focus({ preventScroll: true }); });
+  };
   // admin rows grouped by day (India time)
-  const days = useMemo(() => { const m: [string, Card[]][] = []; for (const c of cards) { if (!c.ev) continue; const d = istYmd(c.ev.starts_at); const last = m[m.length - 1]; if (last && last[0] === d) last[1].push(c); else m.push([d, [c]]); } return m; }, [cards]);
+  const days = useMemo(() => { const m: [string, Card[]][] = []; for (const c of shown) { if (!c.ev) continue; const d = istYmd(c.ev.starts_at); const last = m[m.length - 1]; if (last && last[0] === d) last[1].push(c); else m.push([d, [c]]); } return m; }, [shown]);
   // bulk Active / Inactive: real events that have the switch
   const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && (c.ev.display_status === "active" || !c.active);
-  const pickable = cards.filter(switchable).map((c) => c.ev!.id);
-  const chosen = pickable.filter(id => sel.has(id));
+  const pickable = shown.filter(switchable).map((c) => c.ev!.id);
+  const chosen = pageState.key === pageKey && pageState.page === page ? pickable.filter(id => sel.has(id)) : [];
   const allPicked = pickable.length > 0 && chosen.length === pickable.length;
   useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -441,13 +476,17 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
         </select>}
       </div>}
       {focus && <p className="ev-focus">Showing live events {focus === "attention" ? "needing attention" : focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
-      {admin && events !== null && <div className="events-v2-listhead">
-        <div><b>{isTemplates ? "Event templates" : dashboardScope ? dashboardScope.kind : tab === "live" ? "Live events" : tab === "drafts" ? "Draft events" : tab === "over" ? "Completed events" : tab === "hidden" ? "Hidden events" : "Cancelled events"}</b><small>{cards.length} {isTemplates ? "templates" : "events"} shown{isTemplates ? " · Choose a template and add a date" : ""}</small></div>
+      {admin && events !== null && <div className="events-v2-listhead events-page-anchor" ref={listHead} tabIndex={-1}>
+        <div><b>{isTemplates ? "Event templates" : dashboardScope ? dashboardScope.kind : tab === "live" ? "Live events" : tab === "drafts" ? "Draft events" : tab === "over" ? "Completed events" : tab === "hidden" ? "Hidden events" : "Cancelled events"}</b><small aria-live="polite">{cards.length ? "Showing " + (pageStart + 1) + "–" + (pageStart + shown.length) + " of " + cards.length : "Showing 0 of 0"} {isTemplates ? "templates" : "events"}{isTemplates ? " · Choose a template and add a date" : ""}</small></div>
         {pickable.length > 0 && <button type="button" className="btn btn-white btn-sm" aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setSel(new Set()); }}>{selecting ? "Done" : "Select events"}</button>}
+      </div>}
+      {admin && events !== null && cards.length > 0 && <div className="events-page-toolbar">
+        <label className="events-page-size"><span>Per page</span><select aria-label="Events per page" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setSel(new Set()); }} disabled={busy}>{PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        {pageCount > 1 && <EventPages page={page} total={pageCount} change={changePage} busy={busy} position="top" />}
       </div>}
       {admin && selecting && pickable.length > 0 && (
         <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
-          <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select all ({pickable.length})</label>
+          <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select this page ({pickable.length})</label>
           {chosen.length > 0 && <>
             <span className="muted">{chosen.length} selected</span>
             <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setActive(chosen, true, `${chosen.length} ${chosen.length === 1 ? "event" : "events"}`)}>Make active</button>
@@ -464,7 +503,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
               const ends = istYmd(e.ends_at) !== istYmd(e.starts_at);
               return (
                 <li key={c.id} className={"ev-row t-" + t + (selecting ? " selecting" : "")}>
-                  {selecting && switchable(c) ? <input type="checkbox" className="ev-pick" checked={sel.has(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : selecting ? <span className="ev-pick" aria-hidden="true" /> : null}
+                  {selecting && switchable(c) ? <input type="checkbox" className="ev-pick" checked={chosen.includes(e.id)} onChange={() => pick(e.id)} aria-label={`Select ${c.title}`} /> : selecting ? <span className="ev-pick" aria-hidden="true" /> : null}
                   <button type="button" className="ev-time" onClick={() => onOpen?.(e)}><b>{fmtTime(e.starts_at)}</b><small>to {fmtTime(e.ends_at)}{ends ? ` ${fmtDay(e.ends_at)}` : ""}</small><small>{fmtDur(e.starts_at, e.ends_at)}</small></button>
                   <button type="button" className="ev-main" onClick={() => onOpen?.(e)}>
                     <b>{e.emoji} {c.title}</b>
@@ -498,9 +537,9 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       )) : events === null ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
         <motion.div className="lib-empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}><span aria-hidden="true">{tab === "inactive" ? "🌙" : "🗂️"}</span><b>Nothing here{q ? ` for "${q}"` : ""}.</b></motion.div>
       ) : (
-        <motion.div className="lib-grid" layout>
+        <motion.div className="lib-grid" key={admin ? pageKey + ":" + page : "host-grid"} layout>
           <AnimatePresence mode="popLayout">
-          {cards.map((c, i) => {
+          {shown.map((c, i) => {
             const e = c.ev; const live = !!e && e.status === "approved" && e.display_status === "active";
             const canTools = admin && live && !e!.pending_req;
             const weekly = c.sub.includes("weekly");
@@ -523,7 +562,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   <span className="lib-datetag">{e ? <>🗓 {fmtDT(e.starts_at)}</> : weekly ? "↻ Repeats weekly" : "◷ One-off plan"}</span>
                 </div>
                 <div className="lib-body">
-                  {switchable(c) && <label className="lib-pick"><input type="checkbox" checked={sel.has(e!.id)} onChange={() => pick(e!.id)} aria-label={`Select ${c.title}`} /> Select</label>}
+                  {switchable(c) && <label className="lib-pick"><input type="checkbox" checked={chosen.includes(e!.id)} onChange={() => pick(e!.id)} aria-label={`Select ${c.title}`} /> Select</label>}
                   <b className="lib-title">{c.title}</b>
                   {e && <span className="lib-when">🕒 {fmtFull(e.starts_at)} - {fmtFull(e.ends_at)} <small>· {fmtDur(e.starts_at, e.ends_at)}</small></span>}
                   {c.variants && c.variants.length > 1
@@ -559,6 +598,8 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
           </AnimatePresence>
         </motion.div>
       )}
+
+      {admin && events !== null && pageCount > 1 && <div className="events-page-bottom"><span>Page {page} of {pageCount}</span><EventPages page={page} total={pageCount} change={changePage} busy={busy} position="bottom" /></div>}
 
       {/* reschedule / location: only the fields that change */}
       <Modal open={!!quick} onClose={() => setQuick(null)} title={quick ? `${quick.kind === "time" ? "Reschedule" : "Change location"}: ${quick.e.title}` : ""}>
