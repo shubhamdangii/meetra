@@ -414,24 +414,54 @@ function onePerKind(list: MeetEvent[], max: number) {
   return out;
 }
 
-/** A slow reel of words beside the hero; the current one is sharp, the rest fade and blur away. */
-function SwapReel({ side, items, at }: { side: "from" | "to"; items: string[]; at: number }) {
-  const ROW = 34;
-  const reduceMotion = useReducedMotion();
-  return (
-    <div className={`swap-reel ${side}`} aria-hidden="true">
-      <motion.ul animate={{ y: -at * ROW }} transition={reduceMotion ? { duration: 0 } : { duration: 0.6, ease }}>
-        {items.map((t, k) => {
-          const d = Math.abs(k - at);
-          return <li key={t + k} style={{ height: ROW, opacity: d === 0 ? 1 : Math.max(0.12, 0.5 - d * 0.15), filter: d === 0 ? "none" : `blur(${Math.min(d, 3)}px)` }}>{side === "from" ? <s>{t}</s> : t}{d === 0 && <i className="reel-dot" />}</li>;
-        })}
-      </motion.ul>
+/* ---------- home hero ---------- */
+const HERO_COVERS = ["Boards & Chai", "Cake Painting", "Book Swap", "Pottery & Chai"];
+const heroFallbacks = HERO_COVERS.map((title) => ({
+  title, src: typeImages(title)[0], href: `/events/?q=${encodeURIComponent(title)}`,
+}));
+
+function HeroPhotos({ photos }: { photos: typeof heroFallbacks }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const reduced = useReducedMotion();
+  const go = (index: number) => {
+    const rail = track.current;
+    const card = rail?.children[index] as HTMLElement | undefined;
+    if (rail && card) rail.scrollTo({ left: card.offsetLeft, behavior: reduced ? "instant" : "smooth" });
+  };
+  const sync = () => {
+    const rail = track.current;
+    if (!rail) return;
+    let closest = 0;
+    let distance = Infinity;
+    Array.from(rail.children).forEach((child, index) => {
+      const offset = Math.abs((child as HTMLElement).offsetLeft - rail.scrollLeft);
+      if (offset < distance) { closest = index; distance = offset; }
+    });
+    setActive(closest);
+  };
+  return <section className="hero-photo-carousel" aria-label="Featured meetup photos">
+    <div className="hero-photo-track" ref={track} onScroll={sync} onKeyDown={(event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      go(Math.max(0, Math.min(photos.length - 1, active + (event.key === "ArrowRight" ? 1 : -1))));
+    }}>
+      {photos.map((photo, index) => <Link key={index} className="hero-photo" href={photo.href}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photo.src} alt="" loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} decoding="async" />
+        <span>{photo.title}</span>
+      </Link>)}
     </div>
-  );
+    <div className="hero-photo-controls">
+      <button type="button" aria-label="Previous photo" disabled={active === 0} onClick={() => go(active - 1)}><span aria-hidden="true">‹</span></button>
+      <div className="hero-photo-dots">{photos.map((photo, index) => <button key={index} type="button"
+        aria-label={`Show photo ${index + 1}: ${photo.title}`} aria-current={active === index ? "true" : undefined}
+        onClick={() => go(index)}><span aria-hidden="true" /></button>)}</div>
+      <button type="button" aria-label="Next photo" disabled={active === photos.length - 1} onClick={() => go(active + 1)}><span aria-hidden="true">›</span></button>
+    </div>
+  </section>;
 }
 
-/* ---------- hero: "This week, swap ___ for ___" with real plans, and polaroids from past meetups ---------- */
-const POL_ROT = [5, -8, 7, -3];
 export function SwapHero() {
   const { list } = useCityPlans();
   const reduceMotion = useReducedMotion();
@@ -440,37 +470,32 @@ export function SwapHero() {
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
   const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
-  const [i, setI] = useState(0);
-  const [seed, setSeed] = useState(0);
+  const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
-  const pauseTimer = useRef<number | null>(null);
-  useEffect(() => { setSeed(picks.length ? Math.floor(Math.random() * picks.length) : 0); setI(0); }, [picks.length]);
+  const [linkFocused, setLinkFocused] = useState(false);
   useEffect(() => {
-    if (reduceMotion || picks.length < 2 || paused) return;
-    const t = setInterval(() => { if (!document.hidden) setI((x) => x + 1); }, 7800);
-    return () => clearInterval(t);
-  }, [picks.length, reduceMotion, paused]);
-  useEffect(() => () => { if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); }, []);
-  const hold = () => { setPaused(true); if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); };
-  const resumeAfterTouch = () => { if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current); pauseTimer.current = window.setTimeout(() => setPaused(false), 6500); };
-  const at = picks.length ? (i + seed) % picks.length : 0;
-  const cur = picks.length ? picks[at] : null;
+    if (reduceMotion || picks.length < 2 || paused || linkFocused) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) setStep((value) => value + 1);
+    }, step === 0 ? 1700 : 3600);
+    const resume = () => {
+      if (!document.hidden) setStep((value) => value + 1);
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", resume); };
+  }, [step, picks.length, reduceMotion, paused, linkFocused]);
+  const at = picks.length ? step % picks.length : 0;
+  const cur = picks[at];
   const from = cur ? SWAP_FROM[cur.cat] : "netflix again";
   const to = cur ? short(cur.title) : "a table of new friends";
-  // Admin-managed event covers keep the landing art tied to the live event catalogue.
-  const photos = useMemo(() => {
-    const withImage = list.filter((e) => !!(runningCover(e) || e.image));
-    return withImage.slice(seed).concat(withImage.slice(0, seed)).slice(0, 4).map((e) => ({ id: e.id, src: runningCover(e) || e.image!, caption: short(e.title) }));
-  }, [list, seed]);
+  const photos = [...picks.flatMap((event) => {
+    const src = coverOf(event);
+    return src ? [{ src, title: short(event.title), href: eventUrl(event) }] : [];
+  }), ...heroFallbacks].filter((photo, index, collection) =>
+    photo.src && collection.findIndex(item => item.title === photo.title || item.src === photo.src) === index
+  ).slice(0, 4);
   return (
-    <section className="swap-hero" onMouseEnter={hold} onMouseLeave={() => setPaused(false)} onTouchStart={hold} onTouchEnd={resumeAfterTouch} onFocusCapture={hold} onBlurCapture={(ev) => { if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setPaused(false); }}>
-      {picks.length > 2 && (
-        <>
-          {/* big screens: the habits slide by on the left, the plans that replace them on the right */}
-          <SwapReel side="from" items={picks.map((e) => SWAP_FROM[e.cat])} at={at} />
-          <SwapReel side="to" items={picks.map((e) => short(e.title))} at={at} />
-        </>
-      )}
+    <section className="swap-hero">
       <div className="wrap swap-grid">
         <div className="swap-text">
           <HeroCount />
@@ -487,7 +512,7 @@ export function SwapHero() {
               <motion.s key={from} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{from}</motion.s>
             </span>{" "}
             for{" "}
-            <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to">
+            <Link href={cur ? eventUrl(cur) : "/events/"} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
               <motion.span key={to} initial={reduceMotion ? false : {opacity:0.8,y:4}} animate={{opacity:1,y:0}} transition={{duration:0.22,ease}}>{to}.</motion.span>
             </Link>
           </h1>
@@ -497,60 +522,11 @@ export function SwapHero() {
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
-          {picks.length > 1 && (
-            <div className="swap-more">
-              <p className="eyebrow">Or try another swap</p>
-              <div className="swap-chips">
-                {picks.slice(0, 3).map((e) => (
-                  <Link key={e.id} className="swap-chip" href={eventUrl(e)}>
-                    <s>{SWAP_FROM[e.cat]}</s><Arrow /><span>{short(e.title)}</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
+          {!reduceMotion && picks.length > 1 && <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
+            {paused ? "Resume headline animation" : "Pause headline animation"}
+          </button>}
         </div>
-
-        <div className="swap-art" aria-label="Photos from past minglos meetups">
-          <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
-            <motion.path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={reduceMotion ? { duration: 0 } : { duration: 1.6, delay: 0.4, ease }} />
-          </svg>
-          <motion.svg className="swap-spark" viewBox="0 0 64 64" aria-hidden="true"
-            animate={reduceMotion ? undefined : { rotate: [0, 12, 0], scale: [1, 0.88, 1] }}
-            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}>
-            <path d="M32 2 38 25 62 32 38 39 32 62 26 39 2 32 26 25Z" fill="var(--hot)" />
-          </motion.svg>
-          {photos.map((p, k) => (
-            <motion.figure key={p.id} className={`pol pol-${k}`}
-              initial={reduceMotion ? false : { opacity: 0, y: 60, rotate: 0 }}
-              animate={reduceMotion ? { opacity: 1, y: 0, rotate: POL_ROT[k] } : { opacity: 1, y: 0, rotate: [POL_ROT[k], POL_ROT[k] + 2, POL_ROT[k]] }}
-              transition={reduceMotion ? { duration: 0 } : {
-                opacity: { delay: 0.2 + k * 0.1, duration: 0.8 },
-                rotate: { delay: 0.2 + k * 0.32, duration: 3.2, repeat: Infinity, ease: "easeInOut" },
-              }}
-              whileHover={reduceMotion ? undefined : { rotate: 0, scale: 1.04, zIndex: 9 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.src} alt={`From a ${p.caption} meetup`} loading={k === 0 ? "eager" : "lazy"} decoding="async" />
-              <figcaption>{p.caption?.toLowerCase()}</figcaption>
-            </motion.figure>
-          ))}
-          <motion.span className="swap-sticker" initial={reduceMotion ? false : { opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -6 }} transition={reduceMotion ? { duration: 0 } : { delay: 0.9, type: "spring", stiffness: 260, damping: 14 }}>Every table<br />has a host</motion.span>
-          {/* stickers + doodles */}
-          <motion.span className="hero-badge" aria-hidden="true" initial={reduceMotion ? false : { opacity: 0, scale: 0.5, rotate: -20 }}
-            animate={reduceMotion ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 1, scale: 1, rotate: 0, y: [0, -10, 0] }}
-            transition={reduceMotion ? { duration: 0 } : {
-              opacity: { delay: 1.1, duration: 0.3 },
-              scale: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
-              rotate: { delay: 1.1, type: "spring", stiffness: 220, damping: 12 },
-              y: { delay: 1.1, duration: 2.7, repeat: Infinity, ease: "easeInOut" },
-            }}>
-            <svg viewBox="0 0 120 120"><defs><path id="hb-c" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0" /></defs><text><textPath href="#hb-c">COME SOLO · MAKE FRIENDS · </textPath></text></svg>
-            <b>★</b>
-          </motion.span>
-          <svg className="doodle-d d-squiggle" viewBox="0 0 120 40" aria-hidden="true"><path d="M4 26C18 6 30 34 44 18S70 4 84 20 108 30 116 12" /></svg>
-          <svg className="doodle-d d-star" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4.6 11.4L36 16l-9 7.6L29.8 36 20 29.4 10.2 36 13 23.6 4 16l11.4-1.6z" /></svg>
-          <svg className="doodle-d d-spark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2v36M2 20h36M7 7l26 26M33 7 7 33" /></svg>
-        </div>
+        <HeroPhotos photos={photos} />
       </div>
     </section>
   );
