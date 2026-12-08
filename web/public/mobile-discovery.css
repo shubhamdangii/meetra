@@ -68,8 +68,9 @@
   .swap-hero .swap-sticker{left:0;top:0;padding:5px 10px;font-size:12px}
 }
 @media (max-width:360px){
-  .swap-hero .hero-ctas{gap:4px}
-  .swap-hero .hero-ctas .btn{padding-inline:12px 6px}
-  .swap-hero .swap-link{padding-inline:4px;font-size:15px}
+  .swap-hero .swap-text .hero-ctas{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .swap-hero .hero-ctas .btn{justify-content:space-between;padding-inline:10px 6px;font-size:14px;white-space:nowrap}
+  .swap-hero .hero-ctas .btn-ic{width:28px;height:28px}
+  .swap-hero .hero-ctas .swap-link{padding-inline:2px;font-size:14px;white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){.swap-hero .pol{animation:none!important;translate:none}.swap-motion-toggle{display:none}}
