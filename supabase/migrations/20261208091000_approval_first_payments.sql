@@ -175,28 +175,13 @@ begin
  order by r.created_at,r.id;
 end $$;
 
--- Serialize seat approvals (admin or host) against the event capacity.
-create or replace function private.approval_capacity()
-returns trigger language plpgsql security definer set search_path='' as $$
-declare cap integer; occupied integer;
-begin
- if new.status not in ('approved','attended') or (old.status in ('approved','attended') and new.party_size<=old.party_size) then return new; end if;
- select seats into cap from public.custom_plans where plan_ref=new.plan_ref for update;
- if not found then return new; end if;
- select coalesce(sum(party_size),0) into occupied from public.plan_requests
- where plan_ref=new.plan_ref and status in ('approved','attended') and id<>new.id;
- if occupied+new.party_size>cap then raise exception 'Not enough seats remaining'; end if;
- return new;
-end $$;
-drop trigger if exists plan_requests_approval_capacity on public.plan_requests;
-create trigger plan_requests_approval_capacity before update of status,party_size on public.plan_requests
- for each row execute function private.approval_capacity();
-
+-- Use the shared event-capacity lock from the preceding seat-capacity migration.
 create or replace function public.host_approve_request(p_ref text,p_request bigint)
 returns void language plpgsql security definer set search_path='' as $$
 declare c public.custom_plans%rowtype; r public.plan_requests%rowtype;
 begin
  if not private.is_plan_host(p_ref) then raise exception 'Only the assigned host can approve requests' using errcode='42501'; end if;
+ perform private.lock_event_seats(p_ref, true);
  select * into r from public.plan_requests where id=p_request and plan_ref=p_ref for update;
  if not found or r.status<>'pending' or r.user_id=private.current_user_id() or not exists(select 1 from public.users where id=r.user_id and not is_banned) then raise exception 'Request is not eligible for approval'; end if;
  select * into c from public.custom_plans where plan_ref=p_ref;

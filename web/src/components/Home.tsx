@@ -3,7 +3,7 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -535,11 +535,13 @@ export function SwapHero() {
 
 /* ---------- "Deal me in.": this week's plans as a swipeable 3D coverflow ---------- */
 // place by signed distance from the centre card: side cards slide out, turn away and shrink
+const deckSpacing = 0.58;
+const deckTransition = { duration: 0.38, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] };
 const flow = (off: number, cardWidth: number) => {
   const a = Math.abs(off);
   // Keep the stack position in pixels. Percentage x values fight Framer Motion's
   // pixel-based drag offset and make cards jump when the gesture is released.
-  return { x: off * cardWidth * 0.58, rotateY: Math.max(-48, Math.min(48, -off * 34)), scale: 1 - Math.min(a, 3) * 0.11, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
+  return { x: off * cardWidth * deckSpacing, rotateY: Math.max(-48, Math.min(48, -off * 34)), scale: 1 - Math.min(a, 3) * 0.11, opacity: a > 3 ? 0 : 1 - a * 0.12, z: 10 - a };
 };
 function useEventPhaseClock(events: MeetEvent[]) {
   const [now, setNow] = useState(Date.now);
@@ -573,41 +575,14 @@ export function Deck() {
   const fanRef = useRef<HTMLDivElement>(null);
   const offset = useMotionValue(0);
   const settling = useRef<ReturnType<typeof animate> | null>(null);
-  const pointerStart = useRef<{ id: number; x: number; y: number; at: number; horizontal: boolean } | null>(null);
+  const pointerStart = useRef<{ id: number; x: number; y: number; at: number; origin: number; horizontal: boolean } | null>(null);
   const suppressClickUntil = useRef(0);
-  const [sound, setSound] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
-  const previousSlide = useRef(front);
-  useEffect(() => () => { settling.current?.stop(); void audio.current?.close().catch(() => {}); audio.current = null; }, []);
-  useEffect(() => {
-    const changed = previousSlide.current !== front;
-    previousSlide.current = front;
-    const context = audio.current;
-    if (!changed || !sound || context?.state !== "running") return;
-    const start = context.currentTime;
-    const tone = context.createOscillator();
-    const volume = context.createGain();
-    tone.type = "sine";
-    tone.frequency.setValueAtTime(490, start);
-    tone.frequency.exponentialRampToValueAtTime(245, start + 0.13);
-    volume.gain.setValueAtTime(0.001, start);
-    volume.gain.linearRampToValueAtTime(0.06, start + 0.018);
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
-    tone.connect(volume).connect(context.destination);
-    tone.start(start);
-    tone.stop(start + 0.17);
-    tone.onended = () => { tone.disconnect(); volume.disconnect(); };
-  }, [front, sound]);
-
-  async function toggleSound() {
-    if (sound) { setSound(false); return; }
-    if (typeof AudioContext === "undefined") return;
-    try {
-      audio.current ??= new AudioContext();
-      await audio.current.resume();
-      setSound(audio.current.state === "running");
-    } catch { setSound(false); }
-  }
+  const settle = useCallback(() => {
+    settling.current?.stop();
+    if (reduceMotion) offset.set(0);
+    else if (offset.get() !== 0) settling.current = animate(offset, 0, deckTransition);
+  }, [offset, reduceMotion]);
+  useEffect(() => () => settling.current?.stop(), []);
   const prevFront = useRef<number | null>(null);   // a card that wraps from one end to the other jumps instead of flying across
   const td = today.getDay(), sat = (6 - td + 7) % 7, sun = td === 0 ? 0 : 7 - td;
   const hand = useMemo(() => list.filter((e) => when === "all" || (when === "today" ? e.day === 0 : when === "tomorrow" ? e.day === 1 : (e.day === sat || e.day === sun) && e.day <= 6)).slice(0, 7), [list, when, sat, sun]);
@@ -621,12 +596,13 @@ export function Deck() {
     let distance = 0;
     let direction = 0;
     let advanced = false;
+    let origin = 0;
     let idle: ReturnType<typeof setTimeout>;
-    function reset() {
+    function finishWheel() {
+      if (!advanced && !pointerStart.current?.horizontal) settle();
       distance = 0;
       direction = 0;
       advanced = false;
-      if (!pointerStart.current) offset.set(0);
     }
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || pointerStart.current) return;
@@ -635,29 +611,35 @@ export function Deck() {
       if (event.cancelable) event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? cardWidth : 1;
       const sign = Math.sign(dx);
-      if (sign !== direction) reset();
-      direction = sign;
+      if (sign !== direction) {
+        origin = offset.get();
+        distance = 0;
+        advanced = false;
+        direction = sign;
+      }
       clearTimeout(idle);
-      idle = setTimeout(reset, 180);
+      idle = setTimeout(finishWheel, 180);
       if (advanced) return;
       distance += dx * unit;
       if (Math.abs(distance) >= 38) {
         advanced = true; // absorb the momentum tail of the same trackpad swipe
-        offset.set(0);
+        settle();
         setFront((index) => (index + sign + n) % n);
         buzz();
       } else if (!reduceMotion) {
         settling.current?.stop();
-        offset.set(-distance * 0.8);
+        offset.set(origin - distance * 0.8);
       }
     }
     fan.addEventListener("wheel", wheel, { passive: false });
     return () => {
       fan.removeEventListener("wheel", wheel);
       clearTimeout(idle);
-      reset();
+      settling.current?.stop();
+      pointerStart.current = null;
+      offset.set(0);
     };
-  }, [n, when, ready, customLoaded, catalogError, cardWidth, offset, reduceMotion]);
+  }, [n, when, ready, customLoaded, catalogError, cardWidth, offset, reduceMotion, settle]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || !n) return;
@@ -719,31 +701,38 @@ export function Deck() {
             }} onPointerDown={(event) => {
               if (!event.isPrimary || event.button !== 0 || n < 2) return;
               suppressClickUntil.current = 0;
-              settling.current?.stop();
-              offset.set(0);
-              pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), horizontal: false };
+              pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), origin: 0, horizontal: false };
             }} onPointerMove={(event) => {
               const start = pointerStart.current;
               if (!start || start.id !== event.pointerId) return;
               const x = event.clientX - start.x;
               const y = event.clientY - start.y;
               if (!start.horizontal && Math.abs(x) > 8 && Math.abs(x) > Math.abs(y) * 1.15) {
+                settling.current?.stop();
+                start.origin = offset.get();
                 start.horizontal = true;
                 event.currentTarget.setPointerCapture(event.pointerId);
               }
-              if (start.horizontal) offset.set(Math.max(-cardWidth, Math.min(cardWidth, x * 0.85)));
+              if (start.horizontal) {
+                const step = cardWidth * deckSpacing;
+                // Ease resistance in as the next card approaches the centre.
+                const travel = step * Math.tanh(x / step);
+                offset.set(Math.max(-step, Math.min(step, start.origin + travel)));
+              }
             }} onPointerUp={(event) => {
               const start = pointerStart.current;
+              if (!start || start.id !== event.pointerId) return;
               pointerStart.current = null;
-              if (!start?.horizontal) return;
+              if (!start.horizontal) return;
               suppressClickUntil.current = performance.now() + 320;
               const travel = event.clientX - start.x;
               const speed = Math.abs(travel) / Math.max(1, performance.now() - start.at) * 1000;
               if (Math.abs(travel) >= Math.max(38, cardWidth * 0.22) || (Math.abs(travel) > 24 && speed > 360)) go(travel < 0 ? 1 : -1);
-              settling.current = animate(offset, 0, { duration: reduceMotion ? 0 : 0.58, ease: [0.22, 1, 0.36, 1] });
-            }} onPointerCancel={() => {
+              settle();
+            }} onPointerCancel={(event) => {
+              if (pointerStart.current?.id !== event.pointerId) return;
               pointerStart.current = null;
-              offset.set(0);
+              settle();
             }} onPointerLeave={() => {
               if (!pointerStart.current?.horizontal) pointerStart.current = null;
             }} onClickCapture={(event) => {
@@ -764,7 +753,7 @@ export function Deck() {
                 return (
                   <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
                     initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", duration: 0.58, ease: [0.22, 1, 0.36, 1] }}>
+                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
@@ -785,7 +774,6 @@ export function Deck() {
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
                 className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
-              <button className="pill deck-sound" type="button" aria-pressed={sound} onClick={() => void toggleSound()}>Sound {sound ? "on" : "off"}</button>
               {!reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}

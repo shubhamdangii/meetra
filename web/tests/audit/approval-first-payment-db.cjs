@@ -5,15 +5,16 @@ const root=path.resolve(__dirname,'../../..'),read=p=>fs.readFileSync(path.join(
 (async()=>{
  const db=new PGlite();try{
  await db.exec(read('supabase/tests/payment_fixture.sql'));
- await db.exec(`alter table users add column display_name text; alter table plan_requests add column decided_at timestamptz; alter table plan_requests add column created_at timestamptz default now();
+ await db.exec(`alter table users add column display_name text; alter table plan_requests add column decided_at timestamptz; alter table plan_requests add column created_at timestamptz default now(); alter table plan_requests add column auto_closed_at timestamptz;
  create schema auth; create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
  create function private.current_user_id() returns uuid language sql as $$ select auth.uid() $$;
  create function private.is_plan_host(p_ref text) returns boolean language sql as $$ select coalesce(auth.uid()='33333333-3333-4333-8333-333333333333'::uuid and p_ref='x-paid',false) $$;
  create function private.can_manage_plan(p_ref text) returns boolean language sql as $$ select false $$;
+ create function private.plan_started(p_ref text) returns boolean language sql as $$ select exists(select 1 from public.custom_plans where plan_ref=p_ref and starts_at<=now()) $$;
  grant usage on schema auth,private to authenticated;
  insert into users(id,display_name) values('33333333-3333-4333-8333-333333333333','Host'),('44444444-4444-4444-8444-444444444444','Other');
  `);
- for(const name of ['20261206172218_payment_checkout_integrity','20261206173938_payment_refund_dispatch','20261208091000_approval_first_payments'])await db.exec('begin;'+read('supabase/migrations/'+name+'.sql')+'commit;');
+ for(const name of ['20261206172218_payment_checkout_integrity','20261206173938_payment_refund_dispatch','20261208090000_event_seat_capacity','20261208091000_approval_first_payments'])await db.exec('begin;'+read('supabase/migrations/'+name+'.sql')+'commit;');
  await db.exec(`create trigger rules before update on plan_requests for each row execute function private.plan_request_rules();
  insert into custom_plans(plan_ref,price,price_type,seats,status,starts_at,booking_closes_at) values
  ('x-paid',499,'reservation',2,'approved',now()+interval '2 days',now()+interval '47 hours'),
@@ -39,7 +40,7 @@ const root=path.resolve(__dirname,'../../..'),read=p=>fs.readFileSync(path.join(
  await assert.rejects(db.query('select host_approve_request($1,$2)',['x-free',2]),/assigned host/);
  await db.query('select host_approve_request($1,$2)',['x-paid',1]);
  assert.equal((await db.query("select * from host_payment_requests('x-paid')")).rows[0].status,'approved');
- await assert.rejects(db.query('select host_approve_request($1,$2)',['x-paid',4]),/Not enough seats/);
+ await assert.rejects(db.query('select host_approve_request($1,$2)',['x-paid',4]),/Event capacity reached/);
  await db.exec("reset role; select set_config('test.uid','',false); set role service_role");
  await assert.rejects(reserve('x-paid',1,'44444444-4444-4444-8444-444444444444'),/not eligible/);
  const pay=await reserve('x-paid',1);assert.equal(pay.amount,99800);assert.equal((await reserve('x-paid',1)).id,pay.id);
