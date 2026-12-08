@@ -3,7 +3,7 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -474,6 +474,13 @@ export function SwapHero() {
   const from = event ? SWAP_FROM[event.cat] : intro.from;
   const to = event ? short(event.title) : intro.to;
   const href = event ? eventUrl(event) : intro.href;
+  const introMotion: CSSProperties = {
+    animationDelay: `${FIRST_SWAP_MS - FLIP_DURATION_MS / 2}ms`,
+    animationDuration: `${FLIP_DURATION_MS}ms`,
+    animationPlayState: paused || linkFocused ? "paused" : "running",
+  };
+  const holdHeadline = () => setLinkFocused(true);
+  const releaseHeadline = () => setLinkFocused(false);
   return (
     <section className="swap-hero">
       <div className="wrap swap-grid">
@@ -486,32 +493,33 @@ export function SwapHero() {
             {[...SWAP_INTRO, ...picks.map((e) => ({ from: SWAP_FROM[e.cat], to: short(e.title) }))].map((copy, k) => (
               <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{copy.from}</s></span>{" "}for{" "}<span className="swap-to"><span>{copy.to}.</span></span></p>
             ))}
-            {event || step > 0 ? (
-              <h1 className="swap-h1 swap-flip">
-                <motion.span className="swap-face" key={href}
-                  initial={reduceMotion ? false : { rotateX: 75, opacity: 0 }}
-                  animate={{ rotateX: 0, opacity: 1 }}
-                  transition={{ duration: FLIP_DURATION_MS / 1000, ease }}>
-                  swap <span className="swap-from"><s>{from}</s></span> for{" "}
-                  <Link href={href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}>
-                    <span>{to}.</span>
-                  </Link>
-                </motion.span>
-              </h1>
-            ) : (
-              <h1 className="swap-h1 swap-flip swap-intro" style={{
-                animationDelay: `${FIRST_SWAP_MS - FLIP_DURATION_MS / 2}ms`,
-                animationDuration: `${FLIP_DURATION_MS}ms`,
-                animationPlayState: paused || linkFocused ? "paused" : "running",
-              }}>
-                {SWAP_INTRO.map(copy => (
-                  <span className="swap-face" key={copy.from}>
-                    swap <span className="swap-from"><s>{copy.from}</s></span> for{" "}
-                    <Link href={copy.href} className="swap-to" onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}><span>{copy.to}.</span></Link>
-                  </span>
-                ))}
-              </h1>
-            )}
+            <h1 className="swap-h1">
+              <span className="swap-fixed">swap</span>{" "}
+              {event || step > 0 ? (
+                <span className="swap-from"><s key={from} className="swap-word-enter">{from}</s></span>
+              ) : (
+                <span className="swap-word-slot" style={introMotion}>
+                  {SWAP_INTRO.map(copy => (
+                    <span className="swap-from swap-intro-word" key={copy.from}><s>{copy.from}</s></span>
+                  ))}
+                </span>
+              )}{" "}
+              <span className="swap-fixed">for</span>{" "}
+              {event || step > 0 ? (
+                <Link href={href} className="swap-to" onFocus={holdHeadline} onBlur={releaseHeadline}>
+                  <span key={to} className="swap-word-enter">{to}.</span>
+                </Link>
+              ) : (
+                <span className="swap-word-slot" style={introMotion}>
+                  {SWAP_INTRO.map(copy => (
+                    <Link key={copy.href} href={copy.href} className="swap-to swap-intro-word"
+                      onFocus={holdHeadline} onBlur={releaseHeadline}>
+                      <span>{copy.to}.</span>
+                    </Link>
+                  ))}
+                </span>
+              )}
+            </h1>
           </div>
           <p className="hero-sub">Come solo. Your host breaks the ice, so you can skip the awkward small talk.</p>
           <div className="hero-ctas">
