@@ -247,3 +247,18 @@ Browser: Microsoft Edge driven by Playwright at desktop 1440px and phone 390px (
 - [ ] Local migrated database: expiry boundary at event end + 7 days, old history, report/dismiss/hide, rate limit, direct table write denial.
 - [ ] Desktop, iPhone WebKit, Pixel Chromium: event link, Your plans, host desk, chat inbox, member list, history pagination, text/emoji, live messages, unread, reconnect, logout, moderation.
 - [ ] Live migration, deployed URL and live role chains: not run; migration approval required, no live data created or modified.
+
+### Isolated PostgreSQL verification, 8 Dec 2026
+
+- [x] Exact approved migration executed successfully in PGlite 0.6.2, an in-memory PostgreSQL engine, against a minimal fixture schema using the repository's existing door eligibility function.
+- [x] 24/24 integration scenarios and 4/4 static checks passed: membership/payment, anonymous and cross-event isolation, RLS, read-only boundary, history, unread, host eligibility, moderation, validation and rate limiting.
+- [ ] Full Supabase migration chain, PostgREST/Realtime transport, actual application build and browser tests remain unverified.
+- No production connection, migration, notification or deployment was used.
+
+Reproduce from repository root:
+
+```sh
+npm install --prefix /tmp/meetra-chat-isolated --no-audit --no-fund @electric-sql/pglite@0.6.2
+node web/tests/db/community-chat-isolated.mjs /tmp/meetra-chat-isolated/node_modules/@electric-sql/pglite/dist/index.js
+node --test web/tests/db/community-chat.test.mjs
+```
