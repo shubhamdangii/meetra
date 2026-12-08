@@ -11,8 +11,10 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
   const m = useRpc<{ email: string; joined: boolean }[]>("admin_main_emails");
   const call = useCall(); const { ask, ui } = useAsk();
   const [email, setEmail] = useState(""); const [city, setCity] = useState(CITIES[0]); const [err, setErr] = useState<string | null>(null);
+  const [memberQ,setMemberQ]=useState("");
   const subs = (t.data ?? []).filter((x) => !x.is_super);
 
+  const teamPg=usePaged(subs.filter(x=>[x.display_name,x.email,...(x.cities ?? [])].some(v=>v?.toLowerCase().includes(memberQ.trim().toLowerCase()))),10,memberQ);
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) return setErr("Enter their login email.");
@@ -28,7 +30,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
   }
 
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.section className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <h3 className="adm-h">Main admins</h3>
       <p className="adm-note">Both have full access to every city. Each one works alone: changes go live at once, and the other gets an FYI.</p>
       {m.error && <LoadError label="main admins" retry={m.reload} />}
@@ -39,7 +41,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
       ))}</div>
 
       <h3 className="adm-h" style={{ marginTop: 26 }}>Sub-admins</h3>
-      <details className="adm-doc" open={!subs.length}>
+      <details className="adm-doc">
         <summary>📘 What can a sub-admin do?</summary>
         <div className="adm-doc-grid">
           <div><b>✅ Can (only in their city)</b><ul>
@@ -72,8 +74,9 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
         <button className="btn btn-sun btn-sm" type="submit">Add</button>
       </form>
       {err && <p className="form-msg err">{err}</p>}
-      {t.error ? <LoadError label="sub-admins" retry={t.reload} /> : !t.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !subs.length ? <Empty>No sub-admins right now.</Empty> : (
-        <div className="adm-list">{subs.map((x) => (
+      <input className="adm-search v3-search" value={memberQ} onChange={e=>setMemberQ(e.target.value)} placeholder="Search sub-admins" aria-label="Search sub-admins"/>
+      {t.error ? <LoadError label="sub-admins" retry={t.reload} /> : !t.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : !teamPg.total ? <Empty>{subs.length ? "No matching sub-admins." : "No sub-admins right now."}</Empty> : (
+        <div className="adm-list">{teamPg.items.map((x) => (
           <div key={x.user_id ?? x.email ?? ""} className="adm-card"><div className="adm-card-top">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {x.avatar_url ? <img className="adm-av" src={x.avatar_url} alt="" /> : <span className="adm-av ph">{(x.display_name ?? "?")[0]}</span>}
@@ -82,6 +85,7 @@ export function AdminTeamDesk({ goApprovals }: { goApprovals: (req?: string) => 
             <div className="acts">{(x.cities ?? []).map((c) => <button key={c} onClick={() => remove(x, c)}>{cityName(c)} ✕</button>)}</div></div>
         ))}</div>
       )}
+      <Pager pg={teamPg}/>
       {ui}
     </motion.section>
   );
@@ -123,12 +127,12 @@ export function AdminActivity() {
   const [ent, setEnt] = useState(""); const [q, setQ] = useState(""); const [open, setOpen] = useState<number | null>(null);
   const a = useRpc<Log[]>("admin_activity", { p_entity: ent || null, p_limit: 500 });
   const list = useMemo(() => (a.data ?? []).filter((x) => !q || (x.summary + " " + (x.who ?? "")).toLowerCase().includes(q.toLowerCase())), [a.data, q]);
-  const pg = usePaged(list, 10);
+  const pg = usePaged(list,10,JSON.stringify([ent,q]));
   let last = "";
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <p className="adm-note">Every admin action is recorded here and can&apos;t be edited or deleted. Tap an entry to see what changed.</p>
-      <div className="adm-seg">{ENT.map(([k, l]) => <button key={k} className={ent === k ? "on" : ""} onClick={() => setEnt(k)}>{k ? ICON[k] + " " : ""}{l}</button>)}</div>
+      <div className="adm-bar"><select className="select" aria-label="Activity category" value={ent} onChange={e=>setEnt(e.target.value as typeof ent)}>{ENT.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div>
       <div className="adm-bar"><input className="adm-search" placeholder="Search who or what…" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn btn-white btn-sm" onClick={a.reload} aria-label="Refresh">↻</button></div>
       {a.error ? <LoadError label="activity" retry={a.reload} /> : !a.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>Nothing recorded yet.</Empty> : (

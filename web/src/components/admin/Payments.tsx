@@ -4,7 +4,6 @@
 // The Razorpay key secret never comes near the website: refunds are sent by the pay-refund edge function.
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CountUp } from "../fx";
 import { LoadError, Empty, Modal, Pager, fmtDT, useCall, usePaged, useRpc } from "./shared";
 
 type Pay = {
@@ -39,6 +38,11 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   const refs = useRpc<Ref[]>("admin_refunds", { p_limit: 1000 });
   const [view, setView] = useState<"tx" | "refunds">("tx");
   const [q, setQ] = useState(""); const [st, setSt] = useState("all"); const [rst, setRst] = useState("all");
+  const [detailId, setDetail] = useState<number | null>(null);
+  const detail=pays.data?.find(p=>p.id===detailId);
+  const [refundDetailId, setRefundDetail] = useState<number | null>(null);
+  const refundDetail=refs.data?.find(r=>r.id===refundDetailId);
+  const [refundQ, setRefundQ] = useState("");
   const [sel, setSel] = useState<Pay | null>(null);
   const call = useCall(); const checking = useRef(false);
   const reload = () => { sum.reload(); pays.reload(); refs.reload(); };
@@ -61,8 +65,8 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
     return (pays.data ?? []).filter((p) => (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
       .some((v) => (v ?? "").toLowerCase().includes(s))));
   }, [pays.data, q, st]);
-  const refList = useMemo(() => (refs.data ?? []).filter((r) => rst === "all" || r.status === rst), [refs.data, rst]);
-  const txPg = usePaged(txList); const refPg = usePaged(refList);
+  const refList = useMemo(() => (refs.data ?? []).filter((r) => rst === "all" || r.status === rst).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ]);
+  const txPg = usePaged(txList,10,JSON.stringify([q,st])); const refPg = usePaged(refList,10,JSON.stringify([refundQ,rst]));
   const n = (s: string) => (pays.data ?? []).filter((p) => p.status === s).length;
   const rn = (s: string) => (refs.data ?? []).filter((r) => r.status === s).length;
 
@@ -73,16 +77,12 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   ] : [];
 
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash">
-      <p className="adm-note">A refund goes to Razorpay as soon as you send it, and the other admin gets an FYI. Refunds can never add up to more than what was paid.</p>
-      {sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 120 }} /> : (
-        <div className="dash-cards">{cards.map(([ic, v, l, money], i) => (
-          <motion.div key={l} className="dash-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-            <span aria-hidden="true">{ic}</span><b>{money ? rs(v) : <CountUp to={v} />}</b><small>{l}</small></motion.div>
-        ))}</div>
-      )}
-
-      <div className="adm-seg">
+    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash admin-v3-workspace">
+      {sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 100 }} /> : <div className="v3-payment-summary">
+        <div className="v3-metrics dash-cards">{[cards[0],cards[5],cards[4]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div>
+        <details className="v3-more-metrics"><summary>More payment statistics</summary><div className="dash-cards v3-metrics">{[cards[1],cards[2],cards[3]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div></details>
+      </div>}
+      <div className="adm-seg v3-tabs">
         <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data?.length ?? 0}</small></button>
         <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data?.length ?? 0}</small></button>
         <button onClick={reload} aria-label="Refresh">↻</button>
@@ -90,67 +90,42 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
       {view === "tx" ? <>
         <div className="lib-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          <input className="adm-search" type="search" placeholder="Search payment ID, order ID, booking, name, email, phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search payments" />
+          <input className="adm-search" type="search" placeholder="Search payments or customer" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search payments" />
           <select className="select" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Payment status">
             <option value="all">All statuses</option>
             {Object.entries(PAY_LABEL).map(([k, [, l]]) => <option key={k} value={k}>{l} ({n(k)})</option>)}
           </select>
         </div>
         {pays.error ? <LoadError label="transactions" retry={pays.reload} /> : !pays.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !txList.length ? <Empty>No payments yet.</Empty> : (
-          <div className="tbl-wrap"><table className="adm-tbl">
-            <thead><tr><th>Customer</th><th>Amount</th><th>Status</th><th>Method</th><th>Payment ID</th><th>Order ID</th><th>Booking</th><th>Date</th><th /></tr></thead>
-            <tbody>{txPg.items.map((p) => (
-              <tr key={p.id}>
-                <td data-label="Customer"><div style={{ display: "grid", gap: 1, textAlign: "left" }}><b>{p.customer_name ?? "Member"}</b>
-                  <small className="muted">{[p.customer_email, p.customer_phone].filter(Boolean).join(" · ") || "No contact"}</small>
-                  <small className="muted">{p.plan_title ?? p.plan_ref}</small></div></td>
-                <td data-label="Amount" className="num">{rs(p.amount)}{p.refunded_amount > 0 && <><br /><small className="muted">↩ {rs(p.refunded_amount)} refunded</small></>}</td>
-                <td data-label="Status"><Pill m={PAY_LABEL} s={p.status} />{p.open_refund && <><br /><Pill m={REFUND_LABEL} s={p.open_refund} /></>}
-                  {p.error_reason && <><br /><small className="muted">{p.error_reason}</small></>}</td>
-                <td data-label="Method">{methodName(p.method)}</td>
-                <td data-label="Payment ID" className="mono" style={{ fontSize: 12 }}>{p.rzp_payment_id ?? "–"}</td>
-                <td data-label="Order ID" className="mono" style={{ fontSize: 12 }}>{p.rzp_order_id}</td>
-                <td data-label="Booking">{p.request_id ? `#${p.request_id}` : "–"}</td>
-                <td data-label="Date" style={{ whiteSpace: "nowrap" }}>{fmtDT(p.paid_at ?? p.created_at)}</td>
-                <td data-label="">{p.refundable > 0 && !p.open_refund && ["paid", "partially_refunded", "refund_failed"].includes(p.status) && p.rzp_payment_id
-                  ? <button className="adm-cta" onClick={() => setSel(p)}>Refund →</button> : null}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="v3-list"><div className="v3-list-header"><span>Customer / event</span><span>Amount</span><span>Status</span><span>Details</span></div>
+            {txPg.items.map(p => <button key={p.id} className="v3-list-row" onClick={() => setDetail(p.id)}><span className="v3-primary"><b>{p.customer_name ?? "Member"}</b><small>{p.plan_title ?? p.plan_ref} · {fmtDT(p.paid_at ?? p.created_at)}</small></span><strong>{rs(p.amount)}</strong><span><Pill m={PAY_LABEL} s={p.status} />{p.open_refund && <Pill m={REFUND_LABEL} s={p.open_refund} />}</span><span className="v3-review">Review ›</span></button>)}</div>
         )}
         <Pager pg={txPg} />
       </> : <>
-        <div className="adm-seg">
+        <p className="adm-note">Refunds go to Razorpay immediately. The other admin gets an FYI. Total refunds cannot exceed the amount paid.</p>
+        <div className="adm-seg v3-tabs">
           {[["all", "All"], ...Object.entries(REFUND_LABEL).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
             <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{k === "all" ? refs.data?.length ?? 0 : rn(k)}</small></button>)}
         </div>
+        <input className="adm-search v3-search" value={refundQ} onChange={e=>setRefundQ(e.target.value)} placeholder="Search refunds" aria-label="Search refunds" />
         {refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>No refunds here.</Empty> : (
-          <div className="tbl-wrap"><table className="adm-tbl">
-            <thead><tr><th>Refund</th><th>Amount</th><th>Status</th><th>Reason</th><th>Started by</th><th>Approved / rejected by</th><th>Razorpay refund ID</th><th>Dates</th></tr></thead>
-            <tbody>{refPg.items.map((r) => (
-              <tr key={r.id}>
-                <td data-label="Refund"><div style={{ display: "grid", gap: 1, textAlign: "left" }}>
-                  <b>{r.customer_name ?? "Member"}</b><small className="muted">{r.plan_title ?? ""}</small>
-                  <small className="mono muted">{r.rzp_payment_id ?? ""}</small>
-                  {r.req_no && <button className="adm-link mono" style={{ justifySelf: "start" }} onClick={() => goApprovals(r.req_no!)}>{r.req_no}</button>}</div></td>
-                <td data-label="Amount" className="num">{rs(r.amount)}</td>
-                <td data-label="Status"><Pill m={REFUND_LABEL} s={r.status} />{r.error && <><br /><small className="muted">{r.error}</small></>}
-                  {r.status === "processing" && !r.rzp_refund_id && Date.now() - new Date(r.decided_at ?? r.created_at).getTime() > 120e3 &&
-                    <><br /><button className="adm-cta" onClick={() => recheck(r)}>Check again ↻</button></>}</td>
-                <td data-label="Reason">{r.reason}{r.decided_note && <><br /><small className="muted">Note: {r.decided_note}</small></>}</td>
-                <td data-label="Started by">{r.source === "dashboard" ? (r.mine ? "You" : r.requested_by ?? "admin") : SOURCE[r.source]}</td>
-                <td data-label="Approved / rejected by">{r.source === "dashboard" ? (r.decided_by ?? "–") : "–"}</td>
-                <td data-label="Razorpay refund ID" className="mono" style={{ fontSize: 12 }}>{r.rzp_refund_id ?? "–"}</td>
-                <td data-label="Dates" style={{ whiteSpace: "nowrap" }}><small>Started {fmtDT(r.created_at)}</small>
-                  {r.decided_at && <><br /><small>Decided {fmtDT(r.decided_at)}</small></>}
-                  {r.processed_at && <><br /><small>Processed {fmtDT(r.processed_at)}</small></>}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="v3-list"><div className="v3-list-header"><span>Customer / event</span><span>Amount</span><span>Status</span><span>Details</span></div>
+            {refPg.items.map(r => <button key={r.id} className="v3-list-row" onClick={() => setRefundDetail(r.id)}><span className="v3-primary"><b>{r.customer_name ?? "Member"}</b><small>{r.plan_title ?? "Refund"} · {fmtDT(r.created_at)}</small></span><strong>{rs(r.amount)}</strong><span><Pill m={REFUND_LABEL} s={r.status} /></span><span className="v3-review">Review ›</span></button>)}</div>
         )}
         <Pager pg={refPg} />
       </>}
 
+      <Modal drawer open={!!detail} onClose={()=>setDetail(null)} title="Transaction details">
+        {detail && <div className="v3-detail"><h3>{detail.customer_name ?? "Member"}</h3><p>{detail.plan_title ?? detail.plan_ref}</p><div className="v3-detail-summary"><strong>{rs(detail.amount)}</strong><Pill m={PAY_LABEL} s={detail.status}/></div><dl className="v3-facts">{[
+          ["Contact", [detail.customer_email,detail.customer_phone].filter(Boolean).join(" · ")],["Method",methodName(detail.method)],["Payment ID",detail.rzp_payment_id],["Order ID",detail.rzp_order_id],["Booking",detail.request_id ? "#"+detail.request_id : null],["Date",fmtDT(detail.paid_at ?? detail.created_at)],["Refunded",rs(detail.refunded_amount)],["Refundable",rs(detail.refundable)],["Error",detail.error_reason],["Refund status",detail.open_refund ? REFUND_LABEL[detail.open_refund]?.[1] ?? detail.open_refund : null]
+        ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value || "–"}</dd></div>)}</dl>
+        {detail.refundable > 0 && !detail.open_refund && ["paid","partially_refunded","refund_failed"].includes(detail.status) && detail.rzp_payment_id && <button className="btn btn-white" disabled={pays.loading} onClick={()=>{setSel(detail);setDetail(null)}}>Start refund</button>}</div>}
+      </Modal>
+      <Modal drawer open={!!refundDetail} onClose={()=>setRefundDetail(null)} title="Refund details">
+        {refundDetail && <div className="v3-detail"><h3>{refundDetail.customer_name ?? "Member"}</h3><p>{refundDetail.plan_title}</p><div className="v3-detail-summary"><strong>{rs(refundDetail.amount)}</strong><Pill m={REFUND_LABEL} s={refundDetail.status}/></div><dl className="v3-facts">{[
+          ["Reason",refundDetail.reason],["Note",refundDetail.decided_note],["Source",refundDetail.source === "dashboard" ? (refundDetail.mine ? "You" : refundDetail.requested_by ?? "admin") : SOURCE[refundDetail.source]],["Decided by",refundDetail.decided_by],["Payment ID",refundDetail.rzp_payment_id],["Refund ID",refundDetail.rzp_refund_id],["Started",fmtDT(refundDetail.created_at)],["Decided",refundDetail.decided_at ? fmtDT(refundDetail.decided_at) : null],["Processed",refundDetail.processed_at ? fmtDT(refundDetail.processed_at) : null],["Error",refundDetail.error]
+        ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value || "–"}</dd></div>)}</dl>{refundDetail.req_no && <button className="btn btn-white" onClick={()=>goApprovals(refundDetail.req_no!)}>View approval {refundDetail.req_no}</button>}{refundDetail.status === "processing" && !refundDetail.rzp_refund_id && Date.now()-new Date(refundDetail.decided_at ?? refundDetail.created_at).getTime()>120e3 && <button className="btn btn-white" disabled={refs.loading} onClick={()=>{void recheck(refundDetail);setRefundDetail(null)}}>Check again</button>}</div>}
+      </Modal>
       <RefundSheet pay={sel} onClose={() => setSel(null)} onDone={(req) => { setSel(null); reload(); setView("refunds"); if (req) setRst("processing"); }} />
     </motion.section>
   );

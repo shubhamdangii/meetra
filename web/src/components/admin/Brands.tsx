@@ -1,8 +1,8 @@
 "use client";
 // Brands & venues enquiries: a small pipeline (New → Talking → Deal done / Not now) with notes and an owner.
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
-import { LoadError, Empty, Modal, cityName, fmtDT, useCall, useRpc } from "./shared";
+import { useMemo, useRef, useState } from "react";
+import { LoadError, Empty, Modal, Pager, usePaged, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 type Lead = { id: number; name: string; company: string; kind: string; city_slug: string | null; phone: string | null; email: string | null; link: string | null;
   message: string; status: string; admin_note: string | null; owner_name: string | null; created_at: string; updated_at: string };
@@ -16,15 +16,18 @@ export function AdminBrands() {
   const [open, setOpen] = useState<Lead | null>(null); const [note, setNote] = useState("");
   const list = useMemo(() => (l.data ?? []).filter((x) => (st === "open" ? ["new", "talking"].includes(x.status) : st === "all" || x.status === st)
     && (!kind || x.kind === kind) && (!q || `${x.company} ${x.name} ${x.message}`.toLowerCase().includes(q.toLowerCase()))), [l.data, st, kind, q]);
+  const pg = usePaged(list,10,JSON.stringify([st,kind,q]));
   const n = (s: string) => (l.data ?? []).filter((x) => x.status === s).length;
 
+  const saving=useRef(false); const [busy,setBusy]=useState(false);
   async function save(x: Lead, status: string | null, take = false) {
-    if (await call("admin_update_partner_lead", { p_id: x.id, p_status: status, p_note: note.trim() || null, p_take: take }, "Saved ✓")) { l.reload(); setOpen(null); }
+    if(saving.current)return;saving.current=true;setBusy(true);
+    try {if (await call("admin_update_partner_lead", { p_id: x.id, p_status: status, p_note: note.trim() || null, p_take: take }, "Saved ✓")) { l.reload(); setOpen(null); }} finally {saving.current=false;setBusy(false)}
   }
 
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="dash-cards" style={{ marginBottom: 12 }}>
+    <motion.section className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <div className="dash-cards v3-metrics" style={{ marginBottom: 12 }}>
         {ST.map(([k, lbl]) => <button key={k} type="button" className="dash-card link" onClick={() => setSt(k)}><b>{n(k)}</b><small>{lbl}</small></button>)}
       </div>
       <div className="adm-bar">
@@ -34,23 +37,11 @@ export function AdminBrands() {
         <button className="btn btn-white btn-sm" onClick={l.reload}>↻</button>
       </div>
       {l.error ? <LoadError label="brand enquiries" retry={l.reload} /> : !l.data ? <div className="skeleton" style={{ minHeight: 140 }} /> : !list.length ? <Empty>No enquiries here. They arrive from the <b>For brands &amp; venues</b> page.</Empty> : (
-        <div className="tbl-wrap"><table className="adm-tbl">
-          <thead><tr><th>Company</th><th>Type</th><th>Contact</th><th>Status</th><th>Owner</th><th>Received</th><th /></tr></thead>
-          <tbody>{list.map((x) => (
-            <tr key={x.id}>
-              <td><button className="adm-link" onClick={() => { setOpen(x); setNote(x.admin_note ?? ""); }}>{x.company}</button><br /><small className="muted">{x.name}{x.city_slug ? ` · ${cityName(x.city_slug)}` : ""}</small></td>
-              <td style={{ whiteSpace: "nowrap" }}>{KIND[x.kind] ?? x.kind}</td>
-              <td style={{ whiteSpace: "nowrap" }}>{x.phone && <a href={`https://wa.me/${x.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">{x.phone}</a>}{x.phone && x.email && <br />}{x.email && <a href={`mailto:${x.email}`}>{x.email}</a>}</td>
-              <td><span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{ST.find(([k]) => k === x.status)?.[1]}</span></td>
-              <td>{x.owner_name ?? "–"}</td>
-              <td style={{ whiteSpace: "nowrap" }}>{fmtDT(x.created_at)}</td>
-              <td><button className="adm-cta" onClick={() => { setOpen(x); setNote(x.admin_note ?? ""); }}>Open →</button></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+        <div className="v3-list"><div className="v3-list-header"><span>Company / contact</span><span>Type</span><span>Status</span><span>Details</span></div>{pg.items.map(x=><button className="v3-list-row" key={x.id} onClick={()=>{setOpen(x);setNote(x.admin_note ?? "")}}><span className="v3-primary"><b>{x.company}</b><small>{x.name} · {x.city_slug ? cityName(x.city_slug) : "No city"} · {fmtDT(x.created_at)}</small></span><span>{KIND[x.kind] ?? x.kind}</span><span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{ST.find(([k])=>k===x.status)?.[1]}</span><span className="v3-review">Open ›</span></button>)}</div>
       )}
-      <Modal open={!!open} onClose={() => setOpen(null)} title={open ? `${open.company} · ${KIND[open.kind] ?? open.kind}` : ""}>
-        {open && <div style={{ display: "grid", gap: 10 }}>
+      <Pager pg={pg}/>
+      <Modal drawer open={!!open} onClose={() => {if(!busy)setOpen(null)}} title={open ? `${open.company} · ${KIND[open.kind] ?? open.kind}` : ""}>
+        {open && <div className="v3-detail">
           <p><b>{open.name}</b>{open.city_slug ? ` · ${cityName(open.city_slug)}` : ""} · received {fmtDT(open.created_at)}</p>
           <p className="acts">{open.phone && <a href={`https://wa.me/${open.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">💬 WhatsApp {open.phone}</a>}
             {open.email && <a href={`mailto:${open.email}`}>✉️ {open.email}</a>}{open.link && <span className="muted">🔗 {open.link}</span>}</p>
@@ -58,9 +49,9 @@ export function AdminBrands() {
           <div className="field"><label htmlFor="ln">Team note (only admins see this)</label><textarea id="ln" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Called on Tue, visiting the space Sat 4 pm…" /></div>
           <p className="muted" style={{ fontSize: 13 }}>Owner: {open.owner_name ?? "nobody yet"} · last update {fmtDT(open.updated_at)}</p>
           <div className="acts">
-            {ST.map(([k, lbl]) => <button key={k} className={open.status === k ? "ok" : ""} onClick={() => save(open, k)}>{lbl}</button>)}
-            <button onClick={() => save(open, null, true)}>🙋 I&apos;ll handle it</button>
-            <button onClick={() => save(open, null)}>Save note</button>
+            {ST.map(([k, lbl]) => <button key={k} className={open.status === k ? "ok" : ""} disabled={busy} onClick={() => save(open, k)}>{lbl}</button>)}
+            <button disabled={busy} onClick={() => save(open, null, true)}>🙋 I&apos;ll handle it</button>
+            <button disabled={busy} onClick={() => save(open, null)}>Save note</button>
           </div>
         </div>}
       </Modal>

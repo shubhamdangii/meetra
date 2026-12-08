@@ -11,7 +11,7 @@ import type { AdminEvent } from "./Events";
 import { ApproveHostDialog, type HostApp } from "./ApproveHost";
 import { compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
-import { ALL_CITIES, CITIES, Chip, cityOpt, LoadError, Empty, Modal, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
+import { ALL_CITIES, CITIES, Chip, cityOpt, LoadError, Empty, Modal, Pager, usePaged, Stars, cityName, fmtDT, useAsk, useCall, useRpc } from "./shared";
 import { CONFIG } from "@/lib/config";
 
 export type HostRow = {
@@ -147,8 +147,10 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
     if (no) refresh();
   }
 
+  const pg = usePaged(list,10,JSON.stringify([city,event,st,qq]));
+  const waitingPg = usePaged(waiting);
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
         <input className="adm-search" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
@@ -161,7 +163,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
         <div className="hosts-waiting">
           <b>✅ Verified but no host profile yet ({waiting.length})</b>
           <p className="muted" style={{ fontSize: 13 }}>Approved as hosts, but their profile wasn&apos;t created. Create it so they show up here and get their Host desk.</p>
-          {waiting.map((a) => (
+          {waitingPg.items.map((a) => (
             <div key={a.id} className="hw-row">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {a.avatar_url ? <img src={a.avatar_url} alt="" /> : <span className="ph">{(a.display_name || "?")[0]}</span>}
@@ -169,28 +171,13 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
               {a.pending_req ? <button className="adm-cta" onClick={() => goApprovals(a.pending_req!)}>⏳ {a.pending_req}</button>
                 : <button className="adm-cta" onClick={() => makeProfile(a)}>Create profile</button>}
             </div>
-          ))}
+          ))}<Pager pg={waitingPg}/>
         </div>
       )}
       {hs.error ? <LoadError label="hosts" retry={hs.reload} /> : !hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No hosts match. Tap <b>＋ Add host</b>.</Empty> : (
-        <div className="tbl-wrap"><table className="adm-tbl">
-          <thead><tr><th>Host</th><th>City</th><th>Status</th><th>Rating</th><th>Events</th><th>Upcoming</th><th>Bookings</th><th /></tr></thead>
-          <tbody>{list.map((h) => (
-            <tr key={h.id}>
-              <td><div className="who">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {h.photo_url ? <img src={h.photo_url} alt="" /> : <span className="ph">{h.name[0]}</span>}
-                <div><button className="adm-link" onClick={() => setView(h)}>{h.name}</button>
-                  {h.pending_req && <><br /><button className="adm-link small" onClick={() => goApprovals(h.pending_req!)}>⏳ {h.pending_req}</button></>}</div></div></td>
-              <td>{h.cities.map(cityName).join(", ")}</td>
-              <td><Chip s={h.status} /></td>
-              <td><Stars v={h.avg_rating} n={h.reviews} /></td>
-              <td className="num">{h.total_events}</td><td className="num">{h.upcoming_events}</td><td className="num">{h.bookings}</td>
-              <td><button className="adm-cta" onClick={() => setView(h)}>Open →</button></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+        <div className="v3-list"><div className="v3-list-header"><span>Host / city</span><span>Rating / events</span><span>Status</span><span>Details</span></div>{pg.items.map(h=><button key={h.id} className="v3-list-row" onClick={()=>setView(h)}><span className="v3-primary"><b>{h.name}</b><small>{h.cities.map(cityName).join(", ")} · {h.upcoming_events} upcoming{h.pending_req ? " · "+h.pending_req : ""}</small></span><span><span className="v3-rating">{h.avg_rating == null ? "No rating" : "★ "+Number(h.avg_rating).toFixed(1)} ({h.reviews})</span><small className="v3-secondary">{h.total_events} events · {h.bookings} bookings</small></span><span><Chip s={h.status}/></span><span className="v3-review">Open ›</span></button>)}</div>
       )}
+      <Pager pg={pg}/>
       <Modal open={!!form} onClose={() => setForm(null)} wide title={form?.h ? `Request edit: ${form.h.name}` : "Add a host"}>
         {form && <>
           <p className="adm-note">{form.h ? "Saving changes the host right away." : "The host is added right away."}</p>
@@ -199,7 +186,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
           <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setForm(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={submit}>Save</button></div>
         </>}
       </Modal>
-      <Modal open={!!view} onClose={() => setView(null)} wide title={view ? `${view.name} · ${cityName(view.city_slug)}` : ""}>{view && <>
+      <Modal drawer open={!!view} onClose={() => setView(null)} wide title={view ? `${view.name} · ${cityName(view.city_slug)}` : ""}>{view && <div className="v3-detail">
         <div className="acts" style={{ marginBottom: 12 }}>
           <Link href={`/host-profile/?id=${view.id}`}>Public profile ↗</Link>
           {view.pending_req ? <button onClick={() => { setView(null); goApprovals(view.pending_req!); }}>⏳ {view.pending_req} pending →</button> : <>
@@ -207,7 +194,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
             {view.status === "active" ? <button onClick={() => { const h = view; setView(null); act(h, "deactivate"); }}>Deactivate</button> : <button onClick={() => { const h = view; setView(null); act(h, "activate"); }}>Activate</button>}
             <button onClick={() => { const h = view; setView(null); act(h, "delete"); }}>Remove</button></>}
         </div>
-        <HostProfile h={view} /></>}</Modal>
+        <HostProfile h={view} /></div>}</Modal>
       <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); apps.reload(); refresh(); }} />
       {ui}
     </motion.div>
@@ -221,9 +208,12 @@ function HostProfile({ h }: { h: HostRow }) {
   const d = useRpc<Detail>("admin_host_detail", { p_id: h.id });
   const call = useCall();
   const [tab, setTab] = useState<"events" | "reviews" | "history">("events");
+  const eventPg=usePaged(d.data?.events ?? []);
+  const reviewPg=usePaged(d.data?.reviews ?? []);
+  const historyPg=usePaged(d.data?.history ?? []);
   return (
     <div>
-      <div className="adm-stats big">
+      <div className="adm-stats big v3-host-stats">
         <span><b>{h.total_events}</b>total events</span><span><b>{h.active_events}</b>live now</span><span><b>{h.upcoming_events}</b>upcoming</span>
         <span><b>{h.completed_events}</b>completed</span><span><b>{h.bookings}</b>bookings</span><span><b>{h.cities.length}</b>{h.cities.map(cityName).join(", ")}</span></div>
       <div style={{ margin: "10px 0 14px" }}><Stars v={h.avg_rating} n={h.reviews} /></div>
@@ -233,17 +223,18 @@ function HostProfile({ h }: { h: HostRow }) {
         <button className={tab === "reviews" ? "on" : ""} onClick={() => setTab("reviews")}>Reviews</button><button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>History</button></div>
       {d.error ? <LoadError label="host details" retry={d.reload} /> : !d.data ? <div className="skeleton" style={{ minHeight: 100 }} /> : tab === "events" ? (
         d.data.events.length ? <div className="tbl-wrap"><table><thead><tr><th>Event</th><th>When</th><th>Status</th><th>Booked</th><th>Came</th><th>Rating</th></tr></thead>
-          <tbody>{d.data.events.map((e) => <tr key={e.id}><td><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td>{fmtDT(e.starts_at)}</td><td><Chip s={e.status} /></td>
+          <tbody>{eventPg.items.map((e) => <tr key={e.id}><td><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td>{fmtDT(e.starts_at)}</td><td><Chip s={e.status} /></td>
             <td className="num">{e.booked}/{e.seats}</td><td className="num">{e.attended}</td><td><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>No events with this host yet.</Empty>
       ) : tab === "reviews" ? (
-        d.data.reviews.length ? <ul className="adm-reviews">{d.data.reviews.map((r) => (
+        d.data.reviews.length ? <ul className="adm-reviews">{reviewPg.items.map((r) => (
           <li key={r.id} className={r.hidden ? "hidden" : ""}><Stars v={r.rating} /><p>{r.comment || <i className="muted">No comment</i>}</p>
             <small className="muted">{r.by} · {r.event ?? "–"} · {fmtDT(r.at)}{r.hidden ? " · hidden from site" : ""}</small>
             <button className="linkish" onClick={async () => { if (await call("admin_hide_review", { p_id: r.id, p_hide: !r.hidden }, r.hidden ? "Shown again" : "Hidden from the site")) d.reload(); }}>{r.hidden ? "Show on site" : "Hide from site"}</button></li>
         ))}</ul> : <Empty>No reviews yet. Only guests who were checked in can review.</Empty>
       ) : (
-        d.data.history.length ? <ol className="adm-timeline">{d.data.history.map((x, i) => <li key={i}><span className="dot" /><div><b>{x.what}</b><small>{fmtDT(x.at)} · {x.who}</small></div></li>)}</ol> : <Empty>No history yet.</Empty>
+        d.data.history.length ? <ol className="adm-timeline">{historyPg.items.map((x, i) => <li key={i}><span className="dot" /><div><b>{x.what}</b><small>{fmtDT(x.at)} · {x.who}</small></div></li>)}</ol> : <Empty>No history yet.</Empty>
       )}
+      <Pager pg={tab==="events" ? eventPg : tab==="reviews" ? reviewPg : historyPg}/>
     </div>
   );
 }

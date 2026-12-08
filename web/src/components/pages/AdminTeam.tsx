@@ -1,6 +1,7 @@
 "use client";
 // Admin tab: door check-in (QR scanner + guest list).
 // The database checks every permission again.
+import { Pager, usePaged } from "../admin/shared";
 import { AnimatePresence, motion } from "framer-motion";
 import jsQR from "jsqr";
 import Link from "next/link";
@@ -122,6 +123,10 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   // auto-hide a result after a few seconds so the next guest can be scanned
   useEffect(() => { if (!hit || hit.kind === "bad") return; const t = setTimeout(() => setHit(null), 3500); return () => clearTimeout(t); }, [hit]);
 
+  const [guestStatus,setGuestStatus]=useState("all");
+  const matches=(guests ?? []).filter(g=>(guestStatus==="all" || (guestStatus==="in" ? g.status==="attended" : g.status!=="attended")) && (!gq || `${g.full_name ?? ""} ${g.display_name ?? ""} ${String(g.request_id).padStart(5,"0")} ${g.phone ?? ""}`.toLowerCase().includes(gq.toLowerCase().replace(/^#/,"")))).sort((a,b)=>Number(a.status==="attended")-Number(b.status==="attended"));
+  const guestPg=usePaged(matches);
+  useEffect(()=>guestPg.setPage(1),[plan,gq,guestStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ci">
       {!plans.length ? <div className="setup-note">No plans yesterday, today or tomorrow in your cities.</div> : <>
@@ -138,7 +143,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             </motion.button>
           )}
         </AnimatePresence>
-        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (/^#?[0-9]+$/.test(code.trim())) { setGq(code.trim().replace(/^#0*|^0+/, "")); toast("Verify the guest before tapping Check in"); } else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
+        <form className="ci-manual" onSubmit={(e) => { e.preventDefault(); if (/^#?[0-9]+$/.test(code.trim())) { setGuestStatus("all"); setGq(code.trim().replace(/^#0*|^0+/, "")); toast("Verify the guest before tapping Check in"); } else setHit({ kind: "bad", title: "Pass number likhiye", sub: "Jaise: 00123. Ya camera se pass scan kijiye." }); setCode(""); }}>
           <span className="ci-hash" aria-hidden="true">#</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" placeholder="Pass number" aria-label="Pass number, for example 00123" />
           <motion.button whileTap={{ scale: 0.95 }} className="ci-go" type="submit">Find guest</motion.button>
@@ -184,10 +189,9 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             <i><motion.em animate={{ width: `${(inCount / total) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></i>
           </div>}
         </div>}
-        {(sel && shown.some((p) => p.id === sel.id)) && (guests?.length ?? 0) > 4 && <input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" />}
+        {(sel && shown.some((p) => p.id === sel.id)) && !!guests?.length && <div className="v3-door-filter"><input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" /><select className="select" aria-label="Check-in status" value={guestStatus} onChange={e=>setGuestStatus(e.target.value)}><option value="all">All guests</option><option value="waiting">Not checked in</option><option value="in">Checked in</option></select></div>}
         {(sel && shown.some((p) => p.id === sel.id)) && <div className="ci-list">
-          {!guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>Approve requests in Seat requests and they show up here.</small></div> : [...guests].filter((g) => !gq || `${g.full_name ?? ""} ${g.display_name ?? ""} ${String(g.request_id).padStart(5, "0")} ${g.phone ?? ""}`.toLowerCase().includes(gq.toLowerCase().replace(/^#/, "")))
-            .sort((a, b) => Number(a.status === "attended") - Number(b.status === "attended")).map((g) => {
+          {!guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>Approve requests in Seat requests and they show up here.</small></div> : !matches.length ? <div className="ci-empty">No matching guests.</div> : guestPg.items.map((g) => {
             const inn = g.status === "attended";
             return (
               <div key={g.request_id} className={`ci-row ${inn ? "in" : ""}`}>
@@ -198,7 +202,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
                   : <button className="pill" onClick={() => checkIn(g.request_id, false, plan)}>Check in</button>}
               </div>
             );
-          })}
+          })}<Pager pg={guestPg}/>
         </div>}
       </>}
     </motion.section>

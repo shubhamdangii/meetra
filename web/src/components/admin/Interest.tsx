@@ -20,7 +20,7 @@ function SuggestedIdeas({ cities, q }: { cities: string[] | null; q: string }) {
     && (show === "all" || (show === "open" ? ["new", "reviewed"].includes(i.status) : i.status === show))
     && (!q || `${i.title} ${i.description ?? ""}`.toLowerCase().includes(q.toLowerCase())));
   const fresh = (r.data ?? []).filter((i) => i.status === "new" && (!cities || cities.includes(i.city_slug))).length;
-  const pg = usePaged(list, 8);
+  const pg = usePaged(list,10,JSON.stringify([show,q]));
   const setStatus = async (i: Idea, status: string) => { if (await call("admin_update_plan_idea", { p_id: i.id, p_status: status }, `Marked ${IDEA_ST.find(([k]) => k === status)?.[1]} ✓`) !== undefined) r.reload(); };
   return <div style={{ marginBottom: 18 }}>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "4px 0 8px" }}>
@@ -62,35 +62,38 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
       .filter((r) => !activeOnly || r.swipes || r.requests)
       .sort((a, b) => sort === "day" ? a.e.date.getTime() - b.e.date.getTime() : (Number(b[sort as keyof Row]) - Number(a[sort as keyof Row])) || a.e.date.getTime() - b.e.date.getTime());
   }, [all, cities, s.data, sort, q, when, activeOnly]);
-  const pg = usePaged(rows, 10);
+  const pg = usePaged(rows,10,JSON.stringify([q,sort,when,activeOnly]));
   // event types with no date yet that people ♥ in Discover: plan these first
   const ideas = useMemo(() => (s.data ?? []).map((x) => ({ x, i: ideaFromRef(x.plan_ref) }))
     .filter((r) => r.i && (!cities || cities.includes(r.i.city)) && (!q || r.i.type.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => b.x.interested - a.x.interested || a.x.skipped - b.x.skipped), [s.data, cities, q]);
   const tot = (k: keyof Sum) => rows.reduce((n, r) => n + Number(r[k]), 0);
 
+  const ideaPg=usePaged(ideas,10,q);
+  const [view,setView]=useState<"plans"|"ideas">("plans");
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="dash-cards" style={{ marginBottom: 12 }}>
+      <div className="dash-cards v3-metrics" style={{ marginBottom: 12 }}>
         {([["interested", "♥ Interested"], ["skipped", "✕ Skipped"], ["requests", "🎟 Seat requests"], ["waitlisted", "🕒 Waiting list"]] as [keyof Sum, string][]).map(([k, l]) => (
           <div key={k} className="dash-card"><b>{tot(k)}</b><small>{l}</small></div>
         ))}
       </div>
-      <div className="sr-filters">
+      <div className="adm-seg v3-tabs"><button className={view==="plans" ? "on" : ""} onClick={()=>setView("plans")}>Event demand</button><button className={view==="ideas" ? "on" : ""} onClick={()=>setView("ideas")}>Ideas from Discover</button></div>
+      <div className="sr-filters v3-interest-filters">
         <label><span>Search</span><input className="select" placeholder="Plan or area…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <label><span>Sort by</span><select className="select" value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label><span>When</span><select className="select" value={when} onChange={(e) => setWhen(e.target.value)}><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All dates</option></select></label>
       </div>
       <label className="check" style={{ margin: "0 0 12px" }}><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} /> Only plans with swipes or requests</label>
-      <SuggestedIdeas cities={cities} q={q} />
+      {view==="ideas" && <><SuggestedIdeas cities={cities} q={q} />
       {ideas.length > 0 && <div style={{ marginBottom: 16 }}>
         <h3 style={{ margin: "4px 0 8px", fontSize: 16 }}>✨ Event ideas people want (no date yet)</h3>
         <div className="tbl-wrap"><table className="adm-tbl">
           <thead><tr><th>Event type</th><th>City</th><th>♥ Interested</th><th>✕ Skipped</th></tr></thead>
-          <tbody>{ideas.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
-        </table></div>
-      </div>}
-      {s.error ? <LoadError label="interest counts" retry={s.reload} /> : !s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
+          <tbody>{ideaPg.items.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
+        </table></div><Pager pg={ideaPg}/>
+      </div>}</>}
+      {view==="plans" && <>{s.error ? <LoadError label="interest counts" retry={s.reload} /> : !s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
         <ul className="int-list">{pg.items.map((r) => {
           const pct = r.swipes ? Math.round(r.rate * 100) : null; const fill = Math.round(r.fill * 100);
           return (
@@ -108,7 +111,7 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
           );
         })}</ul>
       )}
-      <Pager pg={pg} />
+      <Pager pg={pg} /></>}
     </motion.section>
   );
 }

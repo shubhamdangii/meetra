@@ -313,3 +313,67 @@ body:has(.admin-v2) #main { padding-bottom: 0; }
 .seat-v3-person .rq-av.ph,.seat-v3-detail-person .rq-av.ph {background:#e8eddf;color:#405327}
 .seat-v3-feedback {padding:9px 12px;margin:0;border-radius:9px;background:#e6efdd;color:#35531f;font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .seat-v3-feedback.error {background:#fbe9e7;color:#943b30}
+
+/* Compact operational workspaces (V3). Only the remaining admin sections opt in. */
+.admin-v3-workspace {min-width:0;display:grid;gap:12px}
+.admin-v3-workspace .adm-bar {margin:0}
+.v3-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v3-toolbar p {margin:0;font-size:13px}
+.admin-v2 .v3-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;overflow:visible;padding:0}
+.admin-v2 .v3-metrics .dash-card {min-width:0;width:auto;min-height:76px;padding:12px;box-shadow:none;white-space:normal}
+.admin-v2 .v3-metrics .dash-card b {font-size:clamp(19px,2vw,26px);overflow-wrap:anywhere}
+.admin-v2 .v3-metrics .dash-card small {font-size:12px;line-height:1.3}
+.admin-v2 .v3-tabs {display:flex;flex-wrap:wrap;overflow:visible;gap:6px;margin:0}
+.admin-v2 .v3-tabs button {white-space:normal;min-height:40px}
+.v3-search {width:100%;min-width:0;margin:0 0 8px}
+.v3-list {background:#fff;border:1px solid #e2e6dc;border-radius:14px;overflow:hidden;min-width:0}
+.v3-list-header,.v3-list-row {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.9fr) 75px;gap:12px;align-items:center;padding:13px 14px}
+.v3-list-header {background:#f1f4ec;color:#67745a;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.025em}
+.v3-list-row {width:100%;border:0;border-top:1px solid #eef0e9;background:#fff;text-align:left;cursor:pointer;color:#304026;font:inherit;font-size:13px;min-height:64px;overflow-wrap:anywhere}
+.v3-list-row:hover {background:#f7f9f4}
+.v3-list-row:focus-visible {outline:2px solid #405327;outline-offset:-3px}
+.v3-list-row>* {min-width:0}
+.v3-primary {display:grid;gap:4px;min-width:0}
+.v3-primary b {font-size:14px;line-height:1.3}
+.v3-primary small,.v3-secondary {display:block;font-size:11px;line-height:1.4;color:#67745a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-list-row .adm-chip,.v3-list-row .st {font-size:11px;white-space:normal;max-width:100%;display:inline-block;margin:2px 0}
+.v3-review {text-align:right;font-size:12px;font-weight:750;color:#405327}
+.v3-rating {font-weight:700;color:#405327}
+.v3-detail {display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.v3-detail h3,.v3-detail p {margin:0}
+.v3-detail-summary {display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px;background:#eef2e7;border-radius:12px}
+.v3-detail-summary strong {font-size:25px}
+.v3-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;padding:14px;background:white;border:1px solid #e2e6dc;border-radius:12px}
+.v3-facts dt {font-size:11px;color:#67745a;font-weight:700}
+.v3-facts dd {margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}
+.v3-message {background:white;border:1px solid #e2e6dc;border-radius:12px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.adm-modal-bg:has(.v3-detail) {align-items:stretch;justify-content:flex-end;padding:0}
+.adm-modal:has(.v3-detail) {width:min(100%,520px);max-width:none;max-height:100%;height:100%;border-radius:18px 0 0 18px;background:#f7f8f4}
+.adm-modal:has(.v3-detail) .adm-modal-body {overflow:auto;min-height:0;flex:1}
+.adm-modal:has(.v3-detail) .acts {flex-wrap:wrap}
+.v3-door-filter {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}
+.v3-door-filter .ci-find {margin:0;min-width:0;width:100%}
+.v3-door-filter .select {min-width:0}
+@media(max-width:700px){
+ .admin-v2 .v3-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-v2 .v3-metrics .dash-card {min-height:70px;padding:10px}
+ .admin-v2 .v3-metrics .dash-card>span {display:none}
+ .v3-list-header {display:none}
+ .v3-list-row {grid-template-columns:minmax(0,1fr) minmax(60px,.65fr) auto;grid-template-areas:"primary primary review" "metric status review";gap:5px 8px;padding:10px 12px;min-height:72px}
+ .v3-list-row>:nth-child(1){grid-area:primary}.v3-list-row>:nth-child(2){grid-area:metric}.v3-list-row>:nth-child(3){grid-area:status}.v3-list-row>:nth-child(4){grid-area:review}
+ .v3-review {font-size:11px}
+ .v3-list-row .v3-secondary {white-space:normal}
+ .v3-door-filter {grid-template-columns:1fr}
+ .adm-modal:has(.v3-detail) {width:100%;border-radius:0}
+ .adm-modal:has(.v3-detail) .adm-modal-head {padding-top:calc(14px + env(safe-area-inset-top,0px))}
+}
+.v3-star-track {position:relative;display:inline-block;line-height:1.2}
+body:has(.adm-modal-bg .v3-detail) .toast {z-index:180}
+.v3-host-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.v3-host-stats span {min-width:0;overflow-wrap:anywhere}
+.v3-interest-filters {margin-top:12px}
+@media(max-width:380px){.v3-host-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.admin-v2 .v3-payment-summary .v3-metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.v3-more-metrics {margin-top:8px;color:#405327}
+.v3-more-metrics summary {font-size:13px;font-weight:700;cursor:pointer;padding:9px 0}
+@media(max-width:700px){.admin-v2 .v3-payment-summary .dash-card{min-height:65px;padding:9px 8px}.admin-v2 .v3-payment-summary .dash-card b{font-size:18px}.admin-v2 .v3-payment-summary .dash-card small{font-size:10px}}

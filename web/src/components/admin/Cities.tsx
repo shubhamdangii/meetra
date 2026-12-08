@@ -1,4 +1,5 @@
 "use client";
+import { Pager,usePaged } from "./shared";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
@@ -42,10 +43,14 @@ export function AdminCities() {
     else { await reloadCities(); toast(`${c.name} deleted`); }
     setSure(null); setBusy(false);
   };
+  const [query,setQuery]=useState("");
+  const [statusF,setStatusF]=useState("all");
   const ordered = useMemo(() => [...cities].sort((a, b) => Number(b.is_live) - Number(a.is_live) || a.name.localeCompare(b.name)), [cities]);
+  const cityPg=usePaged(ordered.filter(c=>(statusF==="all" || c.is_live === (statusF==="active")) && (c.name+" "+c.slug).toLowerCase().includes(query.trim().toLowerCase())),10,JSON.stringify([query,statusF]));
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((old) => ({ ...old, [key]: value }));
   const startEdit = (c?: City) => {
     setError(""); setEditSlug(c?.slug ?? null); setEditing(true);
+    requestAnimationFrame(()=>document.querySelector(".city-admin-form")?.scrollIntoView({block:"start",behavior:"smooth"}));
     setDraft(c ? { slug: c.slug, name: c.name, description: c.description, image_url: c.image_url ?? "", latitude: c.latitude == null ? "" : String(c.latitude), longitude: c.longitude == null ? "" : String(c.longitude), is_live: c.is_live } : blank);
   };
   const save = async (e: React.FormEvent) => {
@@ -101,7 +106,8 @@ export function AdminCities() {
       <div className="city-admin-actions"><button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={() => { setEditing(false); setEditSlug(null); setDraft(blank); }}>Cancel</button><button className="btn btn-ink btn-sm" disabled={busy}>{busy ? "Saving…" : "Save city"}</button></div>
     </form> : null}
     {usageErr && <p className="form-msg err" role="alert">Could not load event counts: {usageErr}</p>}
-    <div className="city-admin-list">{ordered.map((c) => <article className="city-admin-card" key={c.slug}>
+    <div className="adm-bar"><input className="adm-search" aria-label="Search cities" placeholder="Search cities" value={query} onChange={e=>setQuery(e.target.value)}/><select className="select" aria-label="City status" value={statusF} onChange={e=>setStatusF(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+    <div className="city-admin-list">{cityPg.items.map((c) => <article className="city-admin-card" key={c.slug}>
       <div className="city-admin-thumb" style={c.image_url ? { backgroundImage: `url("${c.image_url.replace(/"/g, "")}")` } : undefined}><span>⌖</span></div>
       <div className="city-admin-info"><div><h3>{c.name}</h3>{c.is_new && <span className="city-new">New</span>}<span className={`city-admin-status ${c.is_live ? "live" : ""}`}>{c.is_live ? "Active" : "Inactive"}</span></div><p>{c.description || "No description added yet."}</p><small>/{c.slug} · {usage[c.slug] ? `${usage[c.slug].events} events, ${usage[c.slug].plans} plans` : "…"}{c.is_new && c.activated_at ? ` · live since ${new Date(c.activated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}</small></div>
       <div className="city-admin-buttons"><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => startEdit(c)}>Edit</button><button type="button" className={`btn btn-sm ${c.is_live ? "btn-white" : "btn-ink"}`} disabled={busy} onClick={() => toggle(c)}>{c.is_live ? "Deactivate" : "Activate"}</button>
@@ -109,6 +115,6 @@ export function AdminCities() {
         {usage[c.slug] && usage[c.slug].events + usage[c.slug].plans + usage[c.slug].team === 0 && (sure === c.slug
           ? <><button type="button" className="btn btn-pink btn-sm" disabled={busy} onClick={() => remove(c)}>Yes, delete {c.name}</button><button type="button" className="btn btn-white btn-sm" onClick={() => setSure(null)}>Keep</button></>
           : <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setSure(c.slug)}>Delete</button>)}</div>
-    </article>)}{!ordered.length && <p className="muted">No cities loaded yet.</p>}</div>
+    </article>)}{!cityPg.total && <p className="muted">{ordered.length ? "No matching cities." : "No cities loaded yet."}</p>}</div><Pager pg={cityPg}/>
   </section>;
 }

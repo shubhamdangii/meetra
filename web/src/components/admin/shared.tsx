@@ -92,9 +92,25 @@ export function useCall() {
   }, [auth.client, toast]);
 }
 
-export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title, children, wide, drawer = false }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean; drawer?: boolean }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const drawerRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!open || !drawer || !mounted) return;
+    const prior=document.activeElement as HTMLElement|null;
+    const frame=requestAnimationFrame(()=>drawerRef.current?.querySelector<HTMLElement>(".adm-x")?.focus());
+    const trap=(e:KeyboardEvent)=>{
+      if(e.key!=="Tab" || !drawerRef.current || document.querySelector(".confirm-bg")) return;
+      const nodes=Array.from(drawerRef.current.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
+      if(!nodes.length)return;
+      const first=nodes[0],last=nodes[nodes.length-1];
+      if(e.shiftKey && (document.activeElement===first || !drawerRef.current.contains(document.activeElement))){e.preventDefault();last.focus()}
+      else if(!e.shiftKey && (document.activeElement===last || !drawerRef.current.contains(document.activeElement))){e.preventDefault();first.focus()}
+    };
+    document.addEventListener("keydown",trap);
+    return ()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected)prior.focus()};
+  },[open,drawer,mounted]);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -107,7 +123,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
     <AnimatePresence>
       {open && (
         <motion.div className="adm-modal-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-          <motion.div className={`adm-modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+          <motion.div ref={drawerRef} className={`adm-modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
             initial={{ y: 40, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}>
             <div className="adm-modal-head"><h3>{title}</h3><button type="button" className="adm-x" aria-label="Close" onClick={onClose}>✕</button></div>
             <div className="adm-modal-body">{children}</div>
@@ -154,7 +170,7 @@ export function Stars({ v, n }: { v: number | null | undefined; n?: number }) {
   if (v == null) return <span className="muted" style={{ fontSize: 13 }}>No ratings yet</span>;
   const pct = Math.max(0, Math.min(100, (Number(v) / 5) * 100));
   return (
-    <span className="adm-stars" title={`${v} out of 5`}><span className="s-bg">★★★★★</span><span className="s-fg" style={{ width: `${pct}%` }}>★★★★★</span>
+    <span className="adm-stars" title={`${v} out of 5`}><span className="v3-star-track"><span className="s-bg">★★★★★</span><span className="s-fg" style={{ width: `${pct}%` }}>★★★★★</span></span>
       <b>{Number(v).toFixed(1)}</b>{n != null && <small>({n})</small>}</span>
   );
 }
@@ -199,10 +215,10 @@ export function Empty({ children }: { children: React.ReactNode }) {
 }
 
 /** 10-per-page paging that resets to page 1 when the list changes size (filters). */
-export function usePaged<T>(list: T[], size = 10) {
+export function usePaged<T>(list: T[], size = 10, resetKey = "") {
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(list.length / size));
-  useEffect(() => { setPage(1); }, [list.length]);
+  useEffect(() => { setPage(1); }, [list.length, resetKey]);
   const p = Math.min(page, pages);
   return { page: p, pages, setPage, items: list.slice((p - 1) * size, p * size), from: list.length ? (p - 1) * size + 1 : 0, to: Math.min(p * size, list.length), total: list.length };
 }
