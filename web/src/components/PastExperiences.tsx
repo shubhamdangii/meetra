@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { cityName, EVENT_TYPES, eventUrl, typePhotos } from "@/lib/events";
+import { cityName, eventUrl, typePhotos } from "@/lib/events";
 import { useApp } from "./AppProvider";
 import { MemoryImage, useHostedMemories, type DiaryRow } from "./Diary";
 import { Lightbox } from "./Photos";
@@ -13,7 +13,7 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
 });
 
-function CityExperiences({ city, rows, showMorePhotos }: { city: string; rows: DiaryRow[]; showMorePhotos: boolean }) {
+function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
   const [expanded, setExpanded] = useState(false);
   const { byId } = useApp();
   const [series, setSeries] = useState<string[]>([]);
@@ -27,10 +27,6 @@ function CityExperiences({ city, rows, showMorePhotos }: { city: string; rows: D
   const others = rows.filter(row => !preview.includes(row));
   const ordered = [...preview, ...others];
   const visible = expanded ? ordered : ordered.slice(0, previewSize);
-  const photoCount = visible.filter(row => row.cover).length;
-  const otherSeries = showMorePhotos && photoCount < previewSize
-    ? EVENT_TYPES.filter(type => typePhotos(type).length && !visible.some(row => row.cover && (row.event_type || row.title) === type)).slice(0, previewSize - photoCount)
-    : [];
   return <section className={styles.group} aria-label={cityName(city)}>
     <h3>{cityName(city)}</h3>
     {rows.length === 0 ? <p className="muted">No past experiences in this archive yet.</p> : <>
@@ -67,24 +63,26 @@ function CityExperiences({ city, rows, showMorePhotos }: { city: string; rows: D
         {expanded ? "Show fewer" : `Show all ${rows.length} experiences`}
       </button>}
     </>}
-    {otherSeries.length > 0 && <div className={styles.community}>
-      <h4>Meetup photos from across Minglos</h4>
-      <div className={styles.grid}>{otherSeries.map(type => {
-        const photos = typePhotos(type);
-        return <button type="button" className={styles.card} key={type} aria-label={`View ${type} series photos`}
-          onClick={() => { setSeries(photos); setOpenPhoto(0); }}>
-          <div className={styles.picture}><MemoryImage src={photos[0]} alt={`${type} meetup series`} loading="lazy" decoding="async" /></div>
-          <div className={styles.caption}><strong>{type}</strong></div>
-        </button>;
-      })}</div>
-    </div>}
     <Lightbox photos={series.map(src => ({ src, caption: "Meetup series photo" }))} index={openPhoto} onIndex={setOpenPhoto} />
   </section>;
 }
 
+function CityArchive({ city }: { city: string }) {
+  const { rows, loading, error, reload } = useHostedMemories(city, true);
+  if (error) return <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>;
+  if (loading) return <p role="status">Loading past experiences…</p>;
+  return <CityExperiences city={city} rows={(rows ?? []).filter(row => row.city_slug === city)} />;
+}
+
 export default function PastExperiences() {
-  const { cities } = useApp();
-  const [selected, setSelected] = useState("all");
+  const { city } = useApp();
+  return <CityGallery key={city} navbarCity={city} />;
+}
+
+function CityGallery({ navbarCity }: { navbarCity: string }) {
+  const { cities, catalogError, reloadCities } = useApp();
+  const [pickedCity, setPickedCity] = useState(navbarCity);
+  const selected = cities.some(c => c.slug === pickedCity) ? pickedCity : cities.find(c => c.is_live)?.slug ?? cities[0]?.slug;
   const [nearby, setNearby] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -95,24 +93,14 @@ export default function PastExperiences() {
     observer.observe(section.current);
     return () => observer.disconnect();
   }, []);
-  const { rows, loading, error, reload } = useHostedMemories(nearby ? "all" : undefined, true);
-  const groups = new Map<string, DiaryRow[]>();
-  for (const row of rows ?? []) {
-    const group = groups.get(row.city_slug) ?? [];
-    group.push(row);
-    groups.set(row.city_slug, group);
-  }
-  const slugs = Array.from(new Set([...cities.map(c => c.slug), ...groups.keys()]));
-  const visible = selected === "all" ? slugs.filter(slug => groups.has(slug)) : [selected];
   return <section ref={section} className={`wrap sec ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
     <div className={styles.filters} role="group" aria-label="Filter past experiences by city">
-      {["all", ...slugs].map(slug => <button type="button" key={slug}
-        aria-pressed={selected === slug} onClick={() => setSelected(slug)}>{cityName(slug)}</button>)}
+      {cities.map(({slug}) => <button type="button" key={slug}
+        aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>
-    {error ? <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>
-      : loading ? <p role="status">Loading past experiences…</p>
-      : visible.length ? visible.map(city => <CityExperiences key={city} city={city} showMorePhotos={selected !== "all"} rows={groups.get(city) ?? []} />)
-      : <p>No past experiences in this archive yet.</p>}
+    {selected && nearby ? <CityArchive key={selected} city={selected} />
+      : catalogError && !cities.length ? <div role="alert"><p>Cities couldn’t load.</p><button type="button" className="btn btn-white" onClick={() => void reloadCities()}>Retry</button></div>
+      : <p role="status">{nearby && !cities.length ? "No city archive available yet." : "Loading past experiences…"}</p>}
   </section>;
 }

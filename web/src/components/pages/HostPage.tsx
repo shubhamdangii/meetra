@@ -14,18 +14,7 @@ import { useFeaturedReviews, useHostCount } from "@/lib/publicData";
 
 type App = { id: number; city_slug: string; status: string; team_note: string | null; created_at: string };
 const OPEN = ["applied", "shortlisted", "call_scheduled", "trial", "waitlisted"];
-// one line under the confirmation for the later steps (Pending uses the confirmation text alone)
-const STATUS_NOTE: Record<string, string> = {
-  shortlisted: "You've been shortlisted. Expect our call soon.",
-  call_scheduled: "Your verification call is booked. Check the note below for the time.",
-  trial: "You're on a trial plan with a buddy host. Going live comes next.",
-  waitlisted: "We have enough hosts in your city right now. You keep your place in line.",
-};
-// the progress tracker on the application (waiting list sits at the first step)
-const STEPS: [string, string][] = [["applied", "Applied"], ["shortlisted", "Shortlisted"], ["call_scheduled", "Call"], ["trial", "Trial"], ["approved", "Approved"]];
-const STATUS_LABEL: Record<string, string> = {
-  applied: "Pending", shortlisted: "Shortlisted", call_scheduled: "Verification call booked", trial: "Trial plan", waitlisted: "On the waiting list", approved: "Approved",
-};
+const STEPS = ["Applied", "Call", "Approved"];
 const DRAFT_KEY = "mt-host-draft";
 type Form = { name: string; city: string; phone: string; email: string; instagram: string; reason: string };
 const cleanPhone = (p: string) => p.replace(/[\s-]/g, "").replace(/^(\+91|0091|91(?=\d{10}$)|0)/, "");
@@ -172,6 +161,8 @@ function HostApply({ rev }: { rev: number }) {
   }
 
   const open = !!app && OPEN.includes(app.status);
+  const atCall = app?.status === "call_scheduled" || app?.status === "trial";
+  const currentStep = atCall ? 1 : 0;
   if (loadFailed) return <HostLoadError label="host application" retry={() => void load()} />;
   const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
   return (
@@ -187,16 +178,16 @@ function HostApply({ rev }: { rev: number }) {
             </motion.div>
           ) : open ? (
             <motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
-              <span className={`host-status s-${app!.status}`}>{STATUS_LABEL[app!.status] ?? app!.status}</span>
-              <ol className="host-track" aria-label="Application progress">
-                {STEPS.map(([s, l], i) => { const cur = Math.max(0, STEPS.findIndex(([x]) => x === app!.status)); return (
-                  <li key={s} className={i < cur ? "done" : i === cur ? "now" : ""} aria-current={i === cur ? "step" : undefined}>
-                    <span className="dot">{i < cur ? "✓" : i + 1}</span><span className="lbl">{l}</span>
-                  </li>); })}
+              <span className={`host-status s-${atCall ? "call_scheduled" : "applied"}`}>{STEPS[currentStep]}</span>
+              <ol className="host-track" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} aria-label="Application progress">
+                {STEPS.map((label, i) => (
+                  <li key={label} className={i < currentStep ? "done" : i === currentStep ? "now" : ""} aria-current={i === currentStep ? "step" : undefined}>
+                    <span className="dot">{i < currentStep ? "✓" : i + 1}</span><span className="lbl">{label}</span>
+                  </li>
+                ))}
               </ol>
-              <h1>You&apos;re one step closer to becoming a Minglos Host!&nbsp;🎉</h1>
-              <p>Our team will contact you for a quick conversation and verification. Once approved, you&apos;ll be able to create and host your own experiences.</p>
-              {STATUS_NOTE[app!.status] && <p className="host-step-note">{STATUS_NOTE[app!.status]}</p>}
+              <h1>{atCall ? "Your verification call" : "Your host application is in"}</h1>
+              <p>{atCall ? "After your call, a Minglos admin can approve your application and open your Host Desk." : "The Minglos team will contact you for a verification call."}</p>
               <small className="muted">Applied for {CONFIG.cities[app!.city_slug]?.name ?? app!.city_slug} on {new Date(app!.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</small>
               {app!.team_note && <div className="team-note"><b>Note from the team:</b> {app!.team_note}</div>}
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
@@ -245,13 +236,11 @@ function HostApply({ rev }: { rev: number }) {
               </section>}
 
               <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
-                <div className="creator-section-heading"><span className="eyebrow">From idea to IRL</span><h2 id="creator-how-title">Five steps. About a week.</h2><p>We’ll keep you in the loop at each step.</p></div>
+                <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
                 <ol className="creator-timeline">
-                  <li><span>1</span><div><b>Apply</b><small>Tell us a little about you and your idea.</small></div></li>
-                  <li><span>2</span><div><b>Meet the team</b><small>A quick conversation and verification.</small></div></li>
-                  <li><span>3</span><div><b>Shape your plan</b><small>Set the format, timing and guest details.</small></div></li>
-                  <li><span>4</span><div><b>Open the seats</b><small>Your plan is shared with people in your city.</small></div></li>
-                  <li><span>5</span><div><b>Host your first one</b><small>Meet your guests and make it a good night.</small></div></li>
+                  <li><span>1</span><div><b>Applied</b><small>Send your name, city and mobile number.</small></div></li>
+                  <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
+                  <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
                 </ol>
               </section>
 
