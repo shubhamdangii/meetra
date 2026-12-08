@@ -17,6 +17,14 @@ const OPEN = ["applied", "shortlisted", "call_scheduled", "trial", "waitlisted"]
 const STEPS = ["Applied", "Call", "Approved"];
 const DRAFT_KEY = "mt-host-draft";
 type Form = { name: string; city: string; phone: string; email: string; instagram: string; reason: string };
+const QUESTIONS: { key: keyof Form; title: string; hint: string; optional?: boolean }[] = [
+  { key: "name", title: "What's your full name?", hint: "Let's start with a quick introduction." },
+  { key: "city", title: "Which city would you like to host in?", hint: "Choose the city where you'll bring people together." },
+  { key: "phone", title: "What's your mobile number?", hint: "We'll call this number for a quick verification." },
+  { key: "email", title: "What's your email address?", hint: "Share an email if you'd like us to reach you there.", optional: true },
+  { key: "instagram", title: "What's your Instagram username?", hint: "Help us get to know you a little better.", optional: true },
+  { key: "reason", title: "Why do you want to become a Minglos Host?", hint: "Tell us a little about yourself and the experiences you'd love to host.", optional: true },
+];
 const cleanPhone = (p: string) => p.replace(/[\s-]/g, "").replace(/^(\+91|0091|91(?=\d{10}$)|0)/, "");
 const cleanInsta = (i: string) => i.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/$/, "");
 
@@ -67,13 +75,37 @@ function HostApply({ rev }: { rev: number }) {
   const realReviews = guestReviews.data.filter((r) => r.comment?.trim()).slice(0, 3);
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
+  const [step, setStep] = useState(0);
+  const question = QUESTIONS[step];
+  const last = step === QUESTIONS.length - 1;
+  const formRef = useRef<HTMLFormElement>(null);
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const focusStep = useRef(false);
+  const draftFields = useRef(new Set<keyof Form>());
+  const submitting = useRef(false);
   const [app, setApp] = useState<App | null | undefined>(undefined);   // undefined = loading
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [bad, setBad] = useState<keyof Form | "">("");   // the field the error is about (aria-invalid)
   const loaded = useRef({ name: "", email: "", instagram: "" });   // what the profile already had
-  const fail = (field: keyof Form | "", msg: string) => { setBad(field); setErr(msg); };
+  const fail = (field: keyof Form | "", msg: string) => {
+    setBad(field); setErr(msg);
+    const target = QUESTIONS.findIndex(q => q.key === field);
+    if (target >= 0 && target !== step) { focusStep.current = true; setStep(target); }
+  };
+  const go = (next: number) => { setErr(""); setBad(""); focusStep.current = true; setStep(next); };
+  const focusCurrent = useCallback(() => {
+    if (!focusStep.current || !formRef.current) return;
+    focusStep.current = false;
+    questionRef.current?.focus({ preventScroll: true });
+    formRef.current.scrollIntoView({ block: "start", behavior: "instant" });
+  }, []);
+  const attachForm = useCallback((node: HTMLFormElement | null) => {
+    formRef.current = node;
+    if (node && focusStep.current) requestAnimationFrame(() => { if (formRef.current === node) focusCurrent(); });
+  }, [focusCurrent]);
+  useEffect(() => { focusCurrent(); }, [step, app, loadFailed, focusCurrent]);
   const [waText, setWaText] = useState<string | null>(null);
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setErr(""); setBad(""); setF((x) => ({ ...x, [k]: e.target.value })); };
   const phoneLocked = !!auth.me?.phone_verified;   // a verified number stays as it is
@@ -82,7 +114,22 @@ function HostApply({ rev }: { rev: number }) {
   const [cityTouched, setCityTouched] = useState(false);
   useEffect(() => { if (!cityTouched && CONFIG.cities[city]?.live) setF((x) => (x.city === city ? x : { ...x, city })); }, [city, cityTouched]);
   // a form typed before logging in comes back
-  useEffect(() => { try { const d = sessionStorage.getItem(DRAFT_KEY); if (d) { const draft = JSON.parse(d) as Partial<Form>; if (draft.city) setCityTouched(true); setF((x) => ({ ...x, ...draft })); sessionStorage.removeItem(DRAFT_KEY); } } catch {} }, []);
+  useEffect(() => {
+    try {
+      const d = sessionStorage.getItem(DRAFT_KEY);
+      if (d) {
+        const draft = JSON.parse(d) as Partial<Form> & { step?: number };
+        if (draft.city) setCityTouched(true);
+        draftFields.current = new Set(QUESTIONS.map(q => q.key).filter(key => typeof draft[key] === "string"));
+        setF(x => Object.fromEntries(QUESTIONS.map(({key}) => [key, typeof draft[key] === "string" ? draft[key] : x[key]])) as Form);
+        if (Number.isInteger(draft.step) && draft.step! >= 0 && draft.step! < QUESTIONS.length) {
+          focusStep.current = true; setStep(draft.step!);
+        }
+        // Keep a guest draft until sign-in returns, even if the guest refreshes.
+        if (auth.session) sessionStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {}
+  }, [auth.session?.user.id]);
 
   const seq = useRef(0); const filled = useRef(false);
   const load = useCallback(async () => {
@@ -105,9 +152,9 @@ function HostApply({ rev }: { rev: number }) {
       setF((x) => ({
         ...x,
         name: x.name || pr.full_name || me,
-        phone: x.phone || (pr.phone ? cleanPhone(pr.phone) : ""),
-        email: x.email || pr.email || auth.session?.user.email || "",
-        instagram: x.instagram || (pr.instagram_url ? cleanInsta(pr.instagram_url) : ""),
+        phone: auth.me?.phone_verified ? cleanPhone(pr.phone ?? "") : x.phone || (pr.phone ? cleanPhone(pr.phone) : ""),
+        email: draftFields.current.has("email") ? x.email : x.email || pr.email || auth.session?.user.email || "",
+        instagram: draftFields.current.has("instagram") ? x.instagram : x.instagram || (pr.instagram_url ? cleanInsta(pr.instagram_url) : ""),
       }));
     } catch {
       if (n === seq.current) setLoadFailed(true);
@@ -115,23 +162,35 @@ function HostApply({ rev }: { rev: number }) {
   }, [auth.client, auth.me, auth.ready, auth.session]);
   useEffect(() => { load(); }, [load, rev]);
 
+  function validate(key: keyof Form) {
+    if (key === "name" && f.name.trim().length < 2) return "Enter your full name.";
+    if (key === "city" && !liveCities.some(c => c.slug === f.city)) return "Select your city.";
+    if (key === "phone" && !phoneLocked && !/^[6-9]\d{9}$/.test(cleanPhone(f.phone))) return "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.";
+    if (key === "email" && f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) return "Check your email address, or leave it empty.";
+    if (key === "instagram" && cleanInsta(f.instagram) && !/^[A-Za-z0-9._]{1,30}$/.test(cleanInsta(f.instagram))) return "Instagram usernames use letters, numbers, dots and underscores only.";
+    return "";
+  }
+
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (busy) return;
+    if (busy || submitting.current) return;
+    const message = validate(question.key);
+    if (message) return fail(question.key, message);
+    if (!last) { go(step + 1); return; }
+    // Revalidate all answers at submission, including after a login or profile refresh.
+    for (const { key } of QUESTIONS) {
+      const message = validate(key);
+      if (message) return fail(key, message);
+    }
     const phone = cleanPhone(f.phone), insta = cleanInsta(f.instagram), email = f.email.trim();
-    if (f.name.trim().length < 2) return fail("name", "Enter your full name.");
-    if (!f.city) return fail("city", "Select your city.");
-    if (!phoneLocked && !/^[6-9]\d{9}$/.test(phone)) return fail("phone", "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.");
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("email", "Check your email address, or leave it empty.");
-    if (insta && !/^[A-Za-z0-9._]{1,30}$/.test(insta)) return fail("instagram", "Instagram usernames use letters, numbers, dots and underscores only.");
     if (!auth.enabled) {
       const c = CONFIG.cities[f.city]?.name ?? f.city;
       setWaText(`Hi! I'd like to become a ${CONFIG.brand} host.\n\nName: ${f.name.trim()}\nCity: ${c}\nMobile: +91 ${phone}${email ? "\nEmail: " + email : ""}${insta ? "\nInstagram: @" + insta : ""}${f.reason.trim() ? "\nWhy: " + f.reason.trim() : ""}`);
       return;
     }
-    if (!auth.session) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch {} auth.requireLogin("/host/"); return; }
+    if (!auth.session) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...f, step })); } catch {} auth.requireLogin("/host/"); return; }
     if (!auth.client || !auth.me) return fail("", "Still loading your account. Try again in a second.");
-    setBusy(true); setErr(""); setBad("");
+    submitting.current = true; setBusy(true); setErr(""); setBad("");
     try {
     // Mobile, email and Instagram live in the profile row made at sign-up (the admin approval reads them there).
     // Only changed, non-empty values are sent, so leaving an optional field empty never wipes the profile.
@@ -145,11 +204,10 @@ function HostApply({ rev }: { rev: number }) {
       if (saved.error || !saved.data?.length) { setBusy(false); return fail("", "Could not save your details" + (saved.error ? ": " + saved.error.message : ". Open your profile once, then try again.")); }
     }
     const { error } = await auth.client.from("host_applications").insert({ city_slug: f.city, pitch: f.reason.trim() || null });
-    setBusy(false);
     if (error) return fail("", /one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a (meetra|minglos) host/i.test(error.message) ? "You're already a host. Reload to open your Host Dashboard." : error.message);
     await load();
     window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch { fail("", "Couldn’t submit your application. Please retry."); } finally { setBusy(false); }
+    } catch { fail("", "Couldn’t submit your application. Please retry."); } finally { submitting.current = false; setBusy(false); }
   }
 
   async function withdraw() {
@@ -258,22 +316,33 @@ function HostApply({ rev }: { rev: number }) {
 
               <div className="creator-bottom-cta"><div><span className="eyebrow">Your city could use your idea</span><h2>Want to bring people together?</h2></div><a className="btn btn-sun" href="#host-application">Start your application <span aria-hidden="true">↗</span></a></div>
 
-            <motion.form id="host-application" className="host-form creator-application" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
-              <div className="host-form-heading"><span className="eyebrow">Your application</span><h2 id="host-application-title">A few details, then we’ll talk.</h2><p className="muted">About two minutes. Fields marked * are required.</p></div>
-              <div className="field"><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-err" : undefined} /></div>
-              <div className="field"><label htmlFor="h-city">City <span aria-hidden="true">*</span></label>
-                <select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-err" : undefined} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}</select></div>
-              <div className="field"><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label>
-                <div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-err h-phone-hint" : "h-phone-hint"} /></div>
-                <small id="h-phone-hint" className="muted">{phoneLocked ? "Your verified number. Change it from your profile." : "We'll call this number for a quick verification."}</small></div>
-              <div className="field"><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-err" : undefined} /></div>
-              <div className="field"><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label>
-                <div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-err" : undefined} /></div></div>
-              <div className="field"><label htmlFor="h-why">Why do you want to become a Minglos Host? <small className="muted">(optional)</small></label>
-                <textarea id="h-why" rows={3} maxLength={500} value={f.reason} onChange={set("reason")} /></div>
-              {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
-              <button className="btn btn-sun btn-block" type="submit" disabled={busy}>{busy ? "Sending…" : "Apply to become an IRL creator →"}</button>
-              {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link>.</> : "You'll log in with Google first. Already applied? Your status shows here once you log in."}</p>}
+            <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
+              <div className="host-wizard-top"><span className="eyebrow">IRL Creator application</span><span className="host-wizard-time">About 2 min</span></div>
+              <div className="host-wizard-progress">
+                <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
+                <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
+              </div>
+              <div className="host-wizard-question" key={question.key}>
+                <span className="host-wizard-number" aria-hidden="true">{String(step + 1).padStart(2, "0")}</span>
+                <h2 id="host-application-title" ref={questionRef} tabIndex={-1}>{question.title}</h2>
+                <p id="h-question-hint" className="muted">{question.key === "phone" && phoneLocked ? "Your verified number. Change it from your profile." : question.hint}</p>
+                <div className="field">
+                  {question.key === "name" && <><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} placeholder="Enter your full name" value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                  {question.key === "city" && <><label htmlFor="h-city">City <span aria-hidden="true">*</span></label><select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-question-hint h-err" : "h-question-hint"} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}</select></>}
+                  {question.key === "phone" && <><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label><div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                  {question.key === "email" && <><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                  {question.key === "instagram" && <><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label><div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                  {question.key === "reason" && <><label htmlFor="h-why">Your reason <small className="muted">(optional)</small></label><textarea id="h-why" aria-describedby="h-question-hint" rows={4} maxLength={500} placeholder="I'd love to host..." value={f.reason} onChange={set("reason")} /><small className="muted host-wizard-count">{f.reason.length}/500</small></>}
+                </div>
+                {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
+              </div>
+              <div className="host-wizard-actions">
+                <button className="btn btn-white" type="button" disabled={busy || step === 0} onClick={() => go(step - 1)}>← Back</button>
+                <button className="btn btn-sun" type="submit" disabled={busy}>{busy ? "Sending…" : last ? "Submit application →" : "Continue →"}</button>
+              </div>
+              {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
+              {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
+              {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
             </motion.form>
             </div>
           )}
