@@ -26,6 +26,44 @@ import { HostPhoto } from "../Home";
 import { CONFIG } from "@/lib/config";
 import { HostProfileEdit } from "./HostProfileEdit";
 
+type HostRequest = {request_id:number;display_name:string;status:string;party_size:number;paid_at:string|null};
+function HostPaymentRequests({event,onChange}:{event:HE;onChange:()=>void}) {
+  const {client}=useAuth();
+  const [rows,setRows]=useState<HostRequest[]|null>(null);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState<number|null>(null);
+  const [open,setOpen]=useState(false);
+  const load=useCallback(async()=>{
+    if (!client) return;
+    const res=await client.rpc("host_payment_requests",{p_ref:event.plan_ref});
+    if(res.error) {setError(res.error.message);return;}
+    setRows(res.data as HostRequest[]);setError("");
+  },[client,event.plan_ref]);
+  useEffect(()=>{if(!open)return;void load();const timer=setInterval(load,15000);return()=>clearInterval(timer);},[open,load]);
+  async function approve(id:number){
+    if(!client||busy!==null)return;
+    setBusy(id);setError("");
+    try {
+      const res=await client.rpc("host_approve_request",{p_ref:event.plan_ref,p_request:id});
+      if(res.error)throw res.error;
+      await load();onChange();
+    }catch(err){setError((err as Error).message || "Could not approve request");}
+    finally{setBusy(null);}
+  }
+  const paidEvent=event.price_type!=="free"&&event.price>0;
+  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>Guest requests &amp; payment status</summary>
+    {error&&<p role="alert">{error} <button type="button" onClick={load}>Refresh</button></p>}
+    {!rows&&!error&&<p>Loading requests…</p>}
+    {rows?.length===0&&<p>No requests yet.</p>}
+    {rows?.map(r=><div className="hd-who" key={r.request_id}>
+      <span>{r.display_name} · {r.party_size} seat(s) · {r.status==="pending"?"Awaiting approval":r.paid_at?"Paid":paidEvent?"Approved · payment pending":"Confirmed · free"}</span>
+      {r.status==="pending"&&<button type="button" className="btn btn-sun btn-sm" disabled={busy!==null} onClick={()=>approve(r.request_id)}>{busy===r.request_id?"Approving…":"Approve request"}</button>}
+    </div>)}
+  </details>;
+}
+
+
 export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number;
   /** only the host themself gets these (for Edit profile) */
   phone?: string | null; email?: string | null; instagram?: string | null };
@@ -221,6 +259,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                     <small><b>{e.confirmed}/{e.seats}</b> confirmed · {Math.max(0, e.seats - e.confirmed)} seats left{e.attended ? ` · ${e.attended} came` : ""}{e.pending ? ` · ${e.pending} new requests` : ""}<WaitCount planRef={e.plan_ref} /></small></div>
                 )}
                 {(e.display_status === "active" || e.display_status === "completed") && <div className="hd-who"><span>Who&apos;s coming</span><WhoComing planRef={e.plan_ref} seats={e.seats} /></div>}
+                {e.display_status === "active" && <HostPaymentRequests event={e} onChange={load} />}
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { setErr(""); setForm({ id: e.id, f: formOf(e) }); }}>Edit</button>
                     <button className="ok" onClick={() => send(e)}>{rejected ? "Send again" : "Send to the team"}</button>

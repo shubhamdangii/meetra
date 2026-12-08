@@ -46,6 +46,29 @@ async function onPayment(event: string, p: any) {
   }
 }
 
+// Payment Link events are signed and identify both the unique link and captured payment.
+// deno-lint-ignore no-explicit-any
+async function onLinkPaid(link: any, p: any) {
+  const match = /^mtl_([1-9][0-9]*)$/.exec(String(link?.reference_id ?? ""));
+  if (!match) return; // unrelated merchant links
+  const id = Number(match[1]);
+  if (!Number.isSafeInteger(id)) throw new Error("Invalid link reference");
+  const {data: pay} = must(await admin.from("payments").select("id,amount,rzp_link_id,link_approval_at").eq("id",id).maybeSingle());
+  if (!pay?.link_approval_at) return;
+  if (link.status!=="paid" || link.currency!=="INR" || link.amount!==pay.amount || link.amount_paid!==pay.amount ||
+      link.accept_partial!==false || !/^plink_[A-Za-z0-9]+$/.test(String(link.id)) ||
+      (pay.rzp_link_id && pay.rzp_link_id!==link.id) || p?.status!=="captured" || p.amount!==pay.amount || p.currency!=="INR" || (link.order_id && p.order_id!==link.order_id))
+    throw new Error("Payment link details do not match");
+  const result = must(await admin.rpc("payment_finalize_link",{p_id:id,p_link:link.id,p_order:p.order_id,
+    p_payment:p.id,p_amount:p.amount,p_currency:p.currency,p_meta:{method:p.method,email:p.email,contact:p.contact}}));
+  if (result.data?.refund_id) {
+    const secret = Deno.env.get("PUSH_HOOK_SECRET");
+    if (!secret) throw new Error("Refund dispatch pending");
+    const refund = must(await admin.functions.invoke("pay-refund",{body:{refund_id:result.data.refund_id},headers:{"x-push-secret":secret}}));
+    if (refund.data?.failed) throw new Error("Refund needs attention");
+  }
+}
+
 // deno-lint-ignore no-explicit-any
 async function onRefund(event: string, r: any) {
   const map: Record<string, string> = { "refund.created": "processing", "refund.processed": "processed", "refund.failed": "failed" };
@@ -96,6 +119,7 @@ Deno.serve(async (req) => {
   if (dup?.code === "23505") return ok("already handled");   // same event again (primary key)
   if (dup) return new Response(dup.message, { status: 500 });  // Razorpay retries later
   try {
+    if (event === "payment_link.paid") await onLinkPaid(body?.payload?.payment_link?.entity, body?.payload?.payment?.entity);
     if (event.startsWith("payment.") && body?.payload?.payment?.entity) await onPayment(event, body.payload.payment.entity);
     if (event.startsWith("refund.") && body?.payload?.refund?.entity) await onRefund(event, body.payload.refund.entity);
   } catch (e) {

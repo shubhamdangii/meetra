@@ -1,107 +1,46 @@
 "use client";
-// Razorpay Checkout (UPI / QR, cards, netbanking, wallets). The order is created and the payment
-// verified by our `payments` edge function; the key secret never reaches the browser.
+// The server creates a unique, fixed-amount hosted Razorpay Payment Link only for approved bookings.
+// Browser redirects never prove payment: only the server-verified capture unlocks the booking.
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-type Order = { key_id: string; order_id: string; amount: number; currency: string; name: string; description: string; prefill: Record<string, string> };
-type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-type RzpCtor = new (opts: Record<string, unknown>) => { open: () => void; on: (ev: string, cb: (r: { error?: { description?: string } }) => void) => void };
 export type PaidSeat = { id: number; status: string; party_size: number; paid_at?: string | null };
-
-let loading: Promise<void> | null = null;
-function loadCheckout(): Promise<void> {
-  if ((window as unknown as { Razorpay?: RzpCtor }).Razorpay) return Promise.resolve();
-  if (!loading) loading = new Promise((ok, fail) => {
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.async = true;
-    const failed = () => { clearTimeout(timer); s.remove(); loading = null; fail(new Error("Couldn’t load checkout. Check your connection and retry.")); };
-    const timer = setTimeout(failed, 15000);
-    s.onload = () => { clearTimeout(timer); if ((window as unknown as {Razorpay?:RzpCtor}).Razorpay) ok(); else failed(); };
-    s.onerror = failed;
-    document.head.appendChild(s);
-  });
-  return loading;
-}
-
+type Settlement = { request?: PaidSeat | null; payment_status?: string; payment_url?: string; error?: string };
 const checkouts = new Set<string>();
-type Settlement = { request?: PaidSeat | null; payment_status?: string; error?: string };
+
+async function readError(e: unknown): Promise<string | null> {
+  const ctx = (e as { context?: Response } | null)?.context;
+  try { const j = await ctx?.json(); return j?.error ?? null; } catch { return null; }
+}
 async function bounded<T>(task: PromiseLike<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   try { return await Promise.race([Promise.resolve(task), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Connection timed out. Check Your plans before retrying.")), 20000); })]); }
   finally { clearTimeout(timer!); }
 }
-function paidResult(data: Settlement | null): PaidSeat | null {
-  if (data?.payment_status?.startsWith("refund") || data?.payment_status === "partially_refunded") throw new Error("Payment recorded. Refund status: " + data.payment_status + ". Check Your plans or contact support.");
-  if (data?.request?.paid_at && ["cancelled","declined"].includes(data.request.status)) throw new Error("Your booking is " + data.request.status + ". Check Your plans and refund status before paying again.");
-  return data?.request?.paid_at ? data.request : null;
-}
 
-/** One active checkout per member/event. Recover the same order after a lost callback. */
-export async function payForSeat(client: SupabaseClient, body: { plan_ref: string; party_size?: number; icebreaker?: string | null; price_hint?: number; request_id?: number }): Promise<PaidSeat | null> {
+export async function payForSeat(client: SupabaseClient, body: {plan_ref:string; request_id:number; price_hint?:number}): Promise<PaidSeat | null> {
   const identity = await bounded(client.auth.getUser());
   if (!identity.data.user) throw new Error("Please log in again.");
-  const scope = identity.data.user.id + ":" + body.plan_ref;
-  if (checkouts.has(scope)) throw new Error("A checkout is already open for this event.");
+  const scope = identity.data.user.id + ":" + body.request_id;
+  if (checkouts.has(scope)) throw new Error("A payment is already opening for this booking.");
   checkouts.add(scope);
-  const storageKey = "mt-checkout:" + scope;
-  const savedOrder = () => { try { return sessionStorage.getItem(storageKey); } catch { return null; } };
-  const remember = (id: string | null) => { try { if (id) sessionStorage.setItem(storageKey,id); else sessionStorage.removeItem(storageKey); } catch { /* blocked storage */ } };
-  const status = async (id: string) => {
-    const result = await bounded(client.functions.invoke("payments", {body:{action:"status",order_id:id}}));
-    if (result.error) throw new Error("Payment status is unconfirmed. Check Your plans before retrying.");
-    const data = result.data as Settlement;
-    if (data?.error) throw new Error(data.error);
-    if (data?.payment_status === "refunded") remember(null);
-    return data;
-  };
   try {
-    const previous = savedOrder();
-    if (previous) { const data = await status(previous); const seat = paidResult(data); if (seat) { remember(null); return seat; } }
-    await loadCheckout();
-    const {price_hint: _hint, ...selection} = body;
-    const { data, error } = await bounded(client.functions.invoke("payments", { body: { action: "order", ...selection } }));
-    const order = data as Order & { error?: string };
-    if (error || !order?.order_id) throw new Error(order?.error || (await readError(error)) || "Couldn't start the payment");
-    remember(order.order_id);
-    // Another tab or a previous attempt may already have paid this same order.
-    const existing = paidResult(await status(order.order_id));
-    if (existing) { remember(null); return existing; }
-    const Razorpay = (window as unknown as { Razorpay: RzpCtor }).Razorpay;
-    const seat = await new Promise<PaidSeat | null>((resolve, reject) => {
-      let verifying = false, settled = false, lastFailure = "";
-      const succeed = (value: PaidSeat | null) => { settled = true; resolve(value); };
-      const fail = (e: unknown) => { settled = true; reject(e instanceof Error ? e : new Error("Payment confirmation pending. Check Your plans.")); };
-      const rzp = new Razorpay({
-        key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
-        name: order.name, description: order.description, prefill: order.prefill, theme: { color: "#6C4CF5" },
-        modal: {confirm_close:true, ondismiss:async()=>{
-          if (verifying || settled) return; verifying = true;
-          try { const paid = paidResult(await status(order.order_id)); if (paid) succeed(paid); else if (lastFailure) fail(new Error(lastFailure)); else succeed(null); }
-          catch(e) { fail(e); }
-        }},
-        handler:async(r:RzpResponse)=>{
-          if (verifying || settled) return; verifying = true;
-          try {
-            const v = await bounded(client.functions.invoke("payments", {body:{action:"verify",order_id:r.razorpay_order_id,payment_id:r.razorpay_payment_id,signature:r.razorpay_signature}}));
-            const paid = v.error ? null : paidResult(v.data as Settlement);
-            if (paid) return succeed(paid);
-            const recovered = paidResult(await status(order.order_id));
-            if (recovered) return succeed(recovered);
-            fail(new Error(`Payment confirmation pending. Check Your plans before paying again. Reference: ${r.razorpay_payment_id}`));
-          } catch(e) { fail(e); }
-        },
-      });
-      rzp.on("payment.failed", r=>{lastFailure=r.error?.description || "Payment attempt failed. Check Your plans before retrying.";});
-      rzp.open();
-    });
-    if (seat) remember(null);
-    return seat;
+    const {data,error} = await bounded(client.functions.invoke("payments",{body:{action:"link",plan_ref:body.plan_ref,request_id:body.request_id}}));
+    const result = data as Settlement | null;
+    if (error || result?.error) throw new Error(result?.error || await readError(error) || "Couldn't open payment link.");
+    if (result?.payment_status?.startsWith("refund") || result?.payment_status==="partially_refunded")
+      throw new Error("Payment recorded. Check Your plans for refund status.");
+    if (result?.request?.paid_at && ["approved","attended"].includes(result.request.status)) return result.request;
+    if (!result?.payment_url || !/^https:\/\/(rzp\.io|razorpay\.me)\//.test(result.payment_url))
+      throw new Error("Payment link is unavailable. Check Your plans before retrying.");
+    window.location.assign(result.payment_url);
+    return null;
   } finally { checkouts.delete(scope); }
 }
 
-async function readError(e: unknown): Promise<string | null> {
-  const ctx = (e as { context?: Response } | null)?.context;
-  try { const j = await ctx?.json(); return j?.error ?? null; } catch { return null; }
+/** The redirect's parameters are only lookup hints; the edge function fetches the provider's actual status. */
+export async function verifyReturnedLink(client:SupabaseClient, linkId:string):Promise<Settlement> {
+  const {data,error}=await bounded(client.functions.invoke("payments",{body:{action:"link_status",link_id:linkId}}));
+  if(error || !data || data.error) throw new Error(data?.error || await readError(error) || "Payment confirmation pending.");
+  return data as Settlement;
 }
 
 export const rupees = (paise: number | null | undefined) => (paise == null ? "" : `₹${(paise / 100).toLocaleString("en-IN")}`);
