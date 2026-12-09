@@ -8,7 +8,7 @@ import styles from "./PlanReactionCard.module.css";
 import tone from "./PopupTone.module.css";
 
 export type PlanReaction =
-  | { kind: "nazar" }
+  | { kind: "nazar"; title: string; detail: string }
   | { kind: "saved"; undo: () => void }
   | { kind: "cancelled"; nextPlan?: MeetEvent }
   | { kind: "checkout"; amount: number | null }
@@ -19,6 +19,8 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const isChristmas = reaction.kind === "santa";
+  const focusTitle = isChristmas || reaction.kind === "nazar";
+  const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const detailId = useId();
 
@@ -27,16 +29,17 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
     if (!node) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     node.showModal();
-    closeButton.current?.focus();
+    const focusTarget = focusTitle ? heading.current : closeButton.current;
+    focusTarget?.focus({ preventScroll: true });
     return () => {
       node.close();
-      if (previous?.isConnected && previous !== document.body) previous.focus();
+      if (previous?.isConnected && previous !== document.body) previous.focus({ preventScroll: true });
       else document.querySelector<HTMLElement>('.yp-tabs button[aria-pressed="true"]')?.focus();
     };
-  }, []);
+  }, [focusTitle]);
 
   const copy = reaction.kind === "nazar"
-    ? { label: "Nazar check", title: "Nazar utar di. Ab plan bana lo.", detail: "Ab bhi ghar pe baithe toh nimbu bhi judge karega. 🍋" }
+    ? { label: "Nazar check", title: reaction.title, detail: reaction.detail }
     : reaction.kind === "saved"
     ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
     : reaction.kind === "cancelled"
@@ -60,7 +63,7 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
         </header>
         <div className={`${styles.body} ${tone.surface} ${reaction.kind === "nazar" ? tone.green : tone.red}${isChristmas ? ` ${styles.christmas}` : ""}`}>
           <span className={styles.stamp}>{copy.label}</span>
-          <h2 id={titleId}>{copy.title}</h2>
+          <h2 ref={heading} id={titleId} tabIndex={focusTitle ? -1 : undefined}>{copy.title}</h2>
           {reaction.kind === "checkout" && reaction.amount !== null && (
             <p className={styles.mainLine}>Hum toh bas {rupees(reaction.amount)} maang rahe the.</p>
           )}
