@@ -376,5 +376,5 @@ Finding: Google's live Rich Results Test showed event pages blank (its own fetch
 | Page fade skipped on first load: static HTML opacity 1, content visible with JavaScript off (/, /about/, /events/) | Pass | Playwright on the static build |
 | Fade still runs on in-app navigation (phone, desktop), 0 console errors | Pass | Playwright, opacity sampled per frame |
 | Event sitemap query with the public key: 42 events, same as Explore, QA TEST ONLY excluded | Pass | node fetch with the anon key |
-| Event sitemap function deployed and listed in robots.txt | Not tested | Supabase CLI login needed (owner) |
+| Event sitemap function deployed (from main 7e79954) and listed in robots.txt: 200, 42 event URLs, no QA, event links 200, POST refused | Pass | curl as Googlebot; robots.txt in the build |
 | Search Console: sitemap resubmitted, indexing requested for home + 6 events (x965, x983, x1009, x1003, x998, x978) | Done | Search Console, main admin 2 account with owner's "akash is informed" |
