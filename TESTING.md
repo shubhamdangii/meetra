@@ -396,3 +396,37 @@ PGLITE_MODULE=/path/to/@electric-sql/pglite node web/tests/audit/attendance-remi
 - [ ] iPhone Safari verification.
 
 Deployment: the migration enrolls up to three eligible events once and retains that roster. If the staged admin-security preparation SQL is applied later outside timestamp order, include the pilot migration's `admin_notifications_mark_read` definition in that separately reviewed rollout, since preparation replaces that function. The pilot's separate recipient read policy persists.
+
+## Account lifecycle and main-admin user directory (2026-12-09)
+
+Feature branch only. Migration `20261209200000_account_lifecycle.sql` has NOT been applied to production. The existing main deployment remains untouched.
+
+| Chain step | Role | Result | Evidence |
+|---|---|---|---|
+| Delete login then register again using its verified email; no automatic host access | Host / member | Pass | `account-lifecycle-db.mjs` reproduced old behaviour with `REPRODUCE_OLD=1`, passes with migration; `account-lifecycle-chain.mjs` actual schema |
+| Existing completed-event and review references retained; open event unassigned without changing guest seat request | Host / guest | Pass | Both isolated database tests |
+| New verified host invitation still links; unconfirmed email does not; duplicate waiting invite cannot restore revoked account | Member | Pass | Focused isolated SQL regression |
+| Old Hosts Activate action cannot bypass reapproval; wrong or editable contact email denied; duplicate restore denied | Main admin / member | Pass | Focused isolated SQL regression |
+| Directory with registered accounts lacking member profile, role filters, bounded pagination and verified email | Main admin | Pass | Focused isolated SQL regression |
+| Direct directory and restore RPC access denied to unauthorised users, including anonymous and city admins | Member / city admin | Pass | Focused isolated SQL regression; migration-chain test |
+| Restore with verified matching account, explicit reason and existing recent-verification gate; same host ID and audit entry | Main admin | Pass | Focused SQL and migration-chain test (MFA enforcement staged, not activated) |
+| Directory UI, search, filter, restore, responsive width, failure/retry and non-admin navigation | Main admin / city admin / member | Pass | `admin-desk-regression.cjs`, isolated Chromium 1440, 390, 375 px; no uncaught page errors |
+| Existing large admin history pagination and old approval notification | Main admin | Pass | Existing Chromium regressions at 320, 768, 1366 px |
+| TypeScript and static production build | All | Pass | `npm run typecheck`, `NEXT_PUBLIC_BASE_PATH='' npm run build` |
+| Existing unit suite | All | 13 pass, 1 fail | Existing `customer-discovery.spec.ts` reservation-price-label expectation differs from unchanged main; not changed in this feature |
+| WebKit/iPhone Safari | All | Not tested | WebKit installed but environment lacks GTK4 and Graphene runtime libraries |
+| Production Auth deletion, real guest notifications, real payment/refund, live permission changes | All | Not tested | Deployment hold; no real user data, messages or production database changes |
+
+Reproduce with disposable PGlite and Chromium:
+
+```sh
+cd web
+PGLITE_MODULE=/path/to/pglite/dist/index.js node tests/audit/account-lifecycle-db.mjs
+node tests/db/account-lifecycle-chain.mjs /path/to/pglite/dist/index.js
+NEXT_PUBLIC_BASE_PATH='' npm run build
+PROFILE_FILTER='user directory|large admin history paging' CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/admin-desk-regression.cjs
+```
+
+The chain applies 100 SQL migrations with inert Supabase service stubs and synthetic identities; deliberate MFA enforcement activation is skipped. The browser uses isolated response fixtures rather than real Supabase Auth/network requests. Set `USER_SCREENSHOTS` to an existing directory to capture test screenshots.
+
+Release notes: review and apply the new DB migration after approval before publishing the frontend. Host profiles already unlinked before this migration cannot reliably be distinguished from unused first-time invitations, and previously re-linked active accounts are not retroactively revoked. Review those separately; do not automatically change real user roles. Future deletion detaches open assignments for replacement but never reassigns them automatically. Historical rows remain intact; normal cascading account-data deletion remains the existing policy. Do not roll back the reapproval guard by restoring the old automatic linking behaviour.
