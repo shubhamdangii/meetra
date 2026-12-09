@@ -383,7 +383,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
    await expect(p).toHaveURL(/id=memory-804/);
-   await expect(p.locator('.booking-start')).toContainText('No booking fee');
+   await expect(p.locator('.booking-start')).toContainText('₹0 booking fee only');
    await p.locator('.booking-start a').click();
    await expect(p.locator('#booking-form')).toBeVisible();
    expect(s.writes).toHaveLength(0);
@@ -398,6 +398,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await f.page.goto(base+'/profile/');
    await expect(f.page.locator('.pf-score')).toHaveAttribute('open','');
    await expect(f.page.locator('.ps-checks')).toBeVisible();
+   await close(f);
+ });
+ await check('related cards exclude ended dates and duplicate meetup series',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   const original=s.plans[3], start=Date.now();
+   const plan=(id,title,hours)=>({...original,id,plan_ref:'related-'+id,title,
+     starts_on:new Date(start+hours*3600000+19800000).toISOString().slice(0,10),
+     starts_at:new Date(start+hours*3600000).toISOString(),ends_at:new Date(start+(hours+2)*3600000).toISOString()});
+   s.plans.push(plan(901,original.title,48),plan(902,'Ended plan',-4),plan(903,'Dinner',5),plan(904,'Dinner',8));
+   await p.goto(base+'/event/?id=memory-804');
+   const section=p.locator('section').filter({has:p.getByRole('heading',{name:'More plans to try',exact:true})});
+   await expect(section.getByRole('link',{name:'Dinner',exact:true})).toHaveCount(1);
+   await expect(section.getByRole('link',{name:'Ended plan',exact:true})).toHaveCount(0);
+   await expect(section.getByRole('link',{name:original.title,exact:true})).toHaveCount(0);
    await close(f);
  });
  await check('Explore series count matches the event page and all alternative dates open',async()=>{

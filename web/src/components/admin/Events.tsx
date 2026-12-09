@@ -14,6 +14,7 @@ import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
 import { useEffect, useRef } from "react";
 import { CONFIG } from "@/lib/config";
+import { hostAssignmentQueue } from "@/lib/host-readiness";
 
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
@@ -269,7 +270,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
 
 
-  const needsHost = (ev.data ?? []).filter(e => e.status === "approved" && e.display_status === "active" && !e.host_id && extras.get(e.id)?.is_active !== false && new Date(e.ends_at).getTime() > Date.now());
+  const { all: needsHost, urgent: urgentHosts } = hostAssignmentQueue((ev.data ?? []).map(withX), Date.now());
   const list = useMemo(() => (ev.data ?? []).filter((e) => (!city || e.city_slug === city) && (!host || String(e.host_id ?? "team") === host)
     && (st === "all" || (st === "active" ? e.display_status === "active" && extras.get(e.id)?.is_active !== false : e.display_status === st)) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase())))
     // date order: upcoming first (nearest on top), then past events (newest first)
@@ -359,7 +360,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
       {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
-      {needsHost.length > 0 && <div className="adm-note" role="status"><b>{needsHost.length} upcoming/live events need a host.</b> Assign an approved host and confirm the venue and activity costs before attendance. <button className="btn btn-white btn-sm" onClick={() => {setView("list");setCity("");setHost("team");setSt("active");setQ("");}}>Review unassigned events</button></div>}
+      {needsHost.length > 0 && <div className="adm-note" role="status"><b>{needsHost.length} upcoming/live events need a host.</b> {urgentHosts.length > 0 && <p role="alert"><b>Urgent: {urgentHosts.length} live or starting within 24 hours.</b> Assign a host or review whether the event can safely proceed.</p>} Assign an approved host and confirm the venue and activity costs before attendance. <button className="btn btn-white btn-sm" onClick={() => {setView("list");setCity("");setHost("team");setSt("active");setQ("");}}>Review unassigned events</button></div>}
       {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}
       {view === "cards" ? <>
         <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}

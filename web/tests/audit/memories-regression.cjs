@@ -146,6 +146,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(archive.locator('time')).toHaveCount(3);
    await close(f);
  });
+ await check('early morning archive dates stay IST in a UTC browser',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   const start='2026-12-01T23:15:00Z';
+   Object.assign(s.plans[0],{starts_at:start,ends_at:'2026-12-02T01:15:00Z',starts_on:'2026-12-02'});
+   await p.goto(base+'/past/');
+   await expect(p.locator('.diary-card[href*="memory-801"]')).toContainText('Wed, 2 Dec');
+   await p.locator('.diary-card[href*="memory-801"]').click();
+   await expect(p.locator('.diary-facts')).toContainText('Wed, 2 Dec');
+   await close(f);
+ });
  await check('past list includes host-less completed memories and excludes future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await close(f)});
  await check('host-less diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByText('Host details will be added soon',{exact:true})).toBeVisible();await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});

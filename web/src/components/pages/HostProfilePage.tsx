@@ -129,7 +129,7 @@ export default function HostProfilePage() {
           <section className="hp2-sec">
             <div className="hp2-h"><h2>Past plans</h2><span>{past.length}</span></div>
             <ul className="hp2-past">{past.map((e) => (
-              <li key={e.plan_ref}><span className="em" aria-hidden="true">{e.emoji}</span><div><b>{e.title}</b><small>{new Date(e.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</small></div>
+              <li key={e.plan_ref}><span className="em" aria-hidden="true">{e.emoji}</span><div><b>{e.title}</b><small>{new Date(e.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</small></div>
                 <span className="rt">{e.reviews ? <>★ {Number(e.avg_rating).toFixed(1)} <small>({e.reviews})</small></> : <small>No ratings</small>}</span></li>
             ))}</ul>
           </section>

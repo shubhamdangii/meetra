@@ -254,13 +254,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await expect(p.locator('.hs-next')).toContainText('4 new requests');
    await p.getByRole('button',{name:'My events',exact:true}).click();
-   await p.getByLabel('Event status',{exact:true}).selectOption('inactive');
+   await p.getByRole('combobox',{name:'Event status',exact:true}).selectOption('inactive');
    await expect(p.locator('.hd-ev')).toHaveCount(1);
    await expect(p.locator('.hd-ev')).toContainText('Hidden host meetup');
-   await p.getByLabel('Event status',{exact:true}).selectOption('active');
+   await p.getByRole('combobox',{name:'Event status',exact:true}).selectOption('active');
    await expect(p.locator('.hd-ev')).toHaveCount(1);
    await expect(p.locator('.hd-ev')).toContainText('Host board games');
-   await p.getByLabel('Event status',{exact:true}).selectOption('all');
+   await p.getByRole('combobox',{name:'Event status',exact:true}).selectOption('all');
    await p.getByRole('textbox',{name:'Search my events'}).fill('draft');
    await expect(p.locator('.hd-ev')).toHaveCount(1);
    await expect(p.locator('.hd-ev')).toContainText('Host draft');
@@ -358,8 +358,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('admin unassigned event review is accessible from default view',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
-   s.adminEvents=[{...s.adminEvents[0],status:'approved',display_status:'active',title:'Unassigned meetup',host_id:null},{...s.adminEvents[0],id:900,title:'Assigned meetup',status:'approved',display_status:'active',host_id:17,host_name:'Riya'}];
+   s.adminEvents=[{...s.adminEvents[0],status:'approved',display_status:'active',title:'Unassigned meetup',host_id:null,starts_at:new Date(Date.now()+7200000).toISOString(),ends_at:new Date(Date.now()+14400000).toISOString()},{...s.adminEvents[0],id:900,title:'Assigned meetup',status:'approved',display_status:'active',host_id:17,host_name:'Riya'}];
    await p.goto(base+'/admin/?tab=events');
+   await expect(p.getByRole('alert').filter({hasText:'Urgent: 1 live or starting within 24 hours.'})).toBeVisible();
    await p.getByRole('button',{name:'Review unassigned events'}).click();
    await expect(p.getByRole('table')).toContainText('Unassigned meetup');
    await expect(p.getByRole('table')).not.toContainText('Assigned meetup');

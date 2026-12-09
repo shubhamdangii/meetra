@@ -260,6 +260,24 @@ export const addressDropAt = (e: MeetEvent) => {
   if (+s - +indianTime(indiaDay(s), 0) < 10 * 36e5) return indianTime(indiaDay(s), -240);
   return new Date(s.getTime() - 2 * 36e5);
 };
+/** Format actual event instants in the meetup's timezone, independent of the viewer's device. */
+export const fmtMeetupDate = (d: Date) => d.toLocaleDateString("en-IN", {
+  timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+});
+
+/** Recommendations are for other bookable series, not past dates or repeated dates of this meetup. */
+export function relatedBookableEvents(current: MeetEvent, events: readonly MeetEvent[], now: number): MeetEvent[] {
+  const seen = new Set([eventSeriesKey(current)]);
+  return events.filter(e => e.city === current.city && e.id !== current.id &&
+    e.day <= current.day + 7 && bookingState(e, now) === "open")
+    .sort((a, b) => +startsAt(a) - +startsAt(b))
+    .filter(e => {
+      const key = eventSeriesKey(e);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 4);
+}
 export const fmtTime = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " ").toLowerCase();
 export const fmtWhen = (d: Date) => `${fmtDay(indiaDay(d))}, ${fmtTime(d)}`;
 

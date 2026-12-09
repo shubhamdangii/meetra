@@ -11,7 +11,7 @@ import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, Wha
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
-import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, relatedBookableEvents, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
@@ -87,12 +87,14 @@ function EventDetails() {
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (!e) return;
-    const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime()]
+    const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime(),
+      ...upcoming.filter(x => x.city === e.city).map(x => bookingClosesAt(x).getTime())]
       .filter((at) => at > clock).sort((a, b) => a - b)[0];
-    if (!next) return;
-    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
-    return () => window.clearTimeout(timer);
-  }, [e, clock]);
+    const refreshClock = () => { if (!document.hidden) setClock(Date.now()); };
+    const timer = next === undefined ? undefined : window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
+    document.addEventListener("visibilitychange", refreshClock);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", refreshClock); };
+  }, [e, clock, upcoming]);
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
@@ -154,7 +156,7 @@ function EventDetails() {
   const series = eventSeriesKey(e);
   const moreDates = upcoming.filter((x) => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
     .sort((a, b) => +startsAt(a) - +startsAt(b));
-  const others = upcoming.filter((x) => x.city === e.city && x.key !== e.key && x.day <= e.day + 7).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i).slice(0, 4);
+  const others = relatedBookableEvents(e, upcoming, clock);
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
@@ -439,7 +441,7 @@ function EventDetails() {
           <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={eventUrl(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
-      <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>
+      {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
       <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small><br /><small className="muted">{fmtDay(e.date)} · {e.time}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{bookingCta}</a></div>
     </div>
