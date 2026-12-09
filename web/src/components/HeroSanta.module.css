@@ -8,6 +8,7 @@
 
 .heading :global(.swap-to) {
   display: inline;
+  clip-path: none;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }

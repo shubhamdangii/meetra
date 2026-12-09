@@ -614,7 +614,13 @@ const CircularCarousel = ({
       else state.last = 0;
     };
 
-    const wake = () => {
+    const wake = (requested = false) => {
+      if (requested && !visible && state.target !== null) {
+        state.angle = state.target;
+        state.target = null;
+        state.velocity = 0;
+        render(settingsRef.current, performance.now());
+      }
       if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
     wakeRef.current = wake;
@@ -695,7 +701,7 @@ const CircularCarousel = ({
     target += 360 * Math.round((state.angle - target) / 360);
     state.target = target;
     state.holdUntil = performance.now() + 2800;
-    wakeRef.current();
+    wakeRef.current(true);
   }, []);
 
   const stepBy = useCallback(delta => {
@@ -704,7 +710,7 @@ const CircularCarousel = ({
     const base = state.target ?? Math.round(state.angle / s.step) * s.step;
     state.target = base - delta * s.step * (s.layout.inward ? -1 : 1);
     state.holdUntil = performance.now() + 2800;
-    wakeRef.current();
+    wakeRef.current(true);
   }, []);
 
   useImperativeHandle(controllerRef, () => ({ focusIndex, stepBy }), [focusIndex, stepBy]);

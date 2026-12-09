@@ -10,7 +10,7 @@
 #more-dates-heading{scroll-margin-top:90px}
 @media (max-width: 600px){
   .swap-hero .swap-grid{display:grid;gap:14px}
-  .sheet-top,.ps-cats-wrap{display:none}
+  .ps-cats-wrap{display:none}
   .plan-search{position:relative;top:auto;padding:2px 0 6px;z-index:2}
   .deck-sec{padding:16px 0 24px}
   .deck-head .eyebrow{display:none}
@@ -195,19 +195,21 @@
 
 @media (min-width: 601px){
   .swap-hero .swap-art{
-    width:min(100%,530px);max-width:530px;height:auto;aspect-ratio:2.2;
-    margin:0 auto;overflow:visible;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;
+    width:min(100%,530px);max-width:530px;height:auto;
+    padding:clamp(32px,4vw,46px) 8px 18px;margin:0 auto;overflow:visible;
   }
   .swap-hero .swap-art .pol{
-    top:var(--card-top);left:var(--card-left);right:auto;bottom:auto;
-    width:27%;padding:5px;translate:-50% 0;border-radius:16px;
-    animation-name:desktop-pin-swing;
+    position:relative;inset:auto;width:auto;min-width:0;
+    margin:var(--row-offset,0) -4% 0;
+    padding:5px;translate:none;border-radius:16px;
+    backface-visibility:visible;animation-name:desktop-pin-swing;
   }
   @keyframes desktop-pin-swing{50%{rotate:var(--sway)}}
-  .swap-hero .swap-art .pol-0{--card-left:13%;--card-top:23%;--hang:-4deg;--sway:-5deg}
-  .swap-hero .swap-art .pol-1{--card-left:37.7%;--card-top:29%;--hang:3deg;--sway:4deg}
-  .swap-hero .swap-art .pol-2{--card-left:62.3%;--card-top:21%;--hang:-3deg;--sway:-4deg}
-  .swap-hero .swap-art .pol-3{--card-left:87%;--card-top:28%;--hang:4deg;--sway:5deg}
+  .swap-hero .swap-art .pol-0{--row-offset:4px;--hang:-4deg;--sway:-5deg}
+  .swap-hero .swap-art .pol-1{--row-offset:12px;--hang:3deg;--sway:4deg}
+  .swap-hero .swap-art .pol-2{--row-offset:1px;--hang:-3deg;--sway:-4deg}
+  .swap-hero .swap-art .pol-3{--row-offset:10px;--hang:4deg;--sway:5deg}
   .swap-hero .pol img{aspect-ratio:7/6;border-radius:10px}
   .swap-hero .pol figcaption{
     position:static;width:fit-content;max-width:100%;margin:4px auto 0;
