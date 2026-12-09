@@ -26,7 +26,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   state.plans[3].price=0;state.plans[3].price_type='free';
-  const ctx=await browser.newContext({...(touch ? devices[process.env.EXPLORE_WEBKIT ? 'iPhone 13' : 'Pixel 5'] : {}),viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  const ctx=await browser.newContext({...(touch ? devices[process.env.EXPLORE_WEBKIT ? 'iPhone 13' : 'Pixel 5'] : {}),viewport:{width,height:844},hasTouch:touch,isMobile:touch,...(process.env.WEEKEND_VIDEO && touch ? {recordVideo:{dir:process.env.WEEKEND_VIDEO,size:{width,height:844}}} : {}),reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(()=>{window.Razorpay=class{constructor(o){this.o=o}on(){}open(){setTimeout(()=>{if(window.checkoutDismiss)this.o.modal.ondismiss();else this.o.handler({razorpay_order_id:'order_isolated',razorpay_payment_id:'pay_isolated',razorpay_signature:'isolated'})},350)}}});
   if(logged)await ctx.addInitScript(({key,s})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{key:authKey,s:session()});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
@@ -44,6 +44,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user'&&req.method()==='GET')data=session().user;
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
+   else if(op==='my_door_token')data='isolated-door-pass-for-browser-tests';
    else if(op==='event_meeting_info')data=state.meetingInfo ?? [];
    else if(op==='my_event_location'){
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
@@ -118,9 +119,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
-     await expect(hero.locator('.swap-this')).toHaveText('This week,');
-     await expect(hero.locator('h1 a.swap-to:visible')).toHaveAttribute('href', /id=hero-/, {timeout:7000});
-     await expect(hero.locator('.swap-stack')).not.toContainText('Closed tonight');
+     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet new people.');
+     await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
      await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
      for (const photo of await hero.locator('.swap-art figure img').all()) {
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
@@ -618,6 +618,177 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.keyboard.press('Escape');
    await expect(card).toHaveCount(0);
    await expect(payment).toBeEnabled();
+   await close(f);
+ });
+ for (const width of [320,390]) await check(`Weekend preview mobile at ${width}`, async () => {
+   const f = await fixture({width, touch:true});
+   const {page, state} = f;
+   const shots = process.env.WEEKEND_SHOTS;
+   const pauseForDemo = () => process.env.WEEKEND_VIDEO ? page.waitForTimeout(1400) : Promise.resolve();
+   const additions = ['Coffee Rave','Book Swap','Pottery & Chai'].map((title, index) => {
+     const start = new Date(Date.now() + (5 + index) * 86400000);
+     return {...state.plans[3], id:810 + index, plan_ref:'memory-' + (810 + index), title, event_type:title,
+       starts_on:start.toISOString().slice(0,10), starts_at:start.toISOString(), ends_at:new Date(+start+7200000).toISOString(),
+       booking_closes_at:new Date(+start-3600000).toISOString()};
+   });
+   state.plans.push(...additions, {...additions[0],id:819,plan_ref:'closed-next',booking_closes_at:new Date(Date.now()-60000).toISOString()});
+   state.bookings = [{...booking(),status:'approved'}];
+   await page.evaluate(() => localStorage.setItem('mt-city',JSON.stringify('jaipur')));
+   await page.goto(base+'/');
+   const slip = page.getByRole('complementary',{name:'Plan suggestions'});
+   await expect(slip).toHaveCount(0);
+   await expect(page.getByRole('heading',{name:'First meetup?'})).toBeAttached();
+   await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()}).toBe(true);
+   await expect(slip.getByText('Scroll karte karte Sunday aa jayega.')).toBeVisible();
+   if(shots) await page.screenshot({path:path.join(shots,`01-scroll-${width}.png`), animations:'disabled'});
+   await pauseForDemo();
+   await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
+   await expect(slip.getByRole('link')).toHaveCount(3);
+   await expect(slip.getByRole('link',{name:/Boards & Chai/})).toHaveAttribute('href','/event/?id=memory-804');
+   await expect(slip.getByRole('link',{name:/Coffee Rave/})).toHaveAttribute('href','/event/?id=memory-810');
+   if(shots) await page.screenshot({path:path.join(shots,`01b-plans-${width}.png`),animations:'disabled'});
+   await slip.getByRole('button',{name:'Dismiss plan suggestions'}).tap();
+   await page.reload();
+   await page.evaluate(()=>window.scrollTo(0,innerHeight*4));
+   await expect(slip).toHaveCount(0);
+
+   await page.getByText('Ye meetup hai ya speed dating?',{exact:true}).tap();
+   await expect(page.getByText(/Seat booking hai, rishta booking nahi/)).toBeVisible();
+   if(shots) await page.screenshot({path:path.join(shots,`02-faq-${width}.png`), animations:'disabled'});
+   await pauseForDemo();
+
+   await page.goto(base+'/saved/');
+   await page.getByRole('link',{name:'View pass →'}).tap();
+   const approval = page.getByRole('region',{name:'Seat approved'});
+   await expect(approval).toBeVisible();
+   await expect(approval).toContainText('Chalo, baat pakki ho gayi.');
+   await expect(page.getByRole('img',{name:'Door pass for Asha'})).toBeVisible();
+   if(shots) await page.screenshot({path:path.join(shots,`03-approval-${width}.png`), animations:'disabled'});
+   await pauseForDemo();
+   await page.reload();
+   await expect(page.getByRole('img',{name:'Door pass for Asha'})).toBeVisible();
+   await expect(approval).toHaveCount(0);
+
+   await page.goto(base+'/saved/');
+   await page.getByRole('button',{name:"I can't make it"}).tap();
+   await page.getByRole('button',{name:'Yes, cancel',exact:true}).tap();
+   const cancelledCard = page.getByRole('dialog',{name:/Isliye toh abhi tak single ho/});
+   await expect(cancelledCard).toContainText('Booking cancelled');
+   const next = cancelledCard.getByRole('link',{name:'See next plan'});
+   await expect(next).toHaveAttribute('href','/event/?id=memory-810');
+   if(shots) await page.screenshot({path:path.join(shots,`04-cancel-${width}.png`), animations:'disabled'});
+   await pauseForDemo();
+   await next.tap();
+   await expect(page.getByRole('heading',{name:'Coffee Rave',exact:true})).toBeVisible();
+
+   await page.goto(base+'/past/');
+   await page.getByRole('link',{name:/Open diary/}).tap();
+   await expect(page.getByRole('heading',{name:'Goransh Live.'})).toBeVisible();
+   await expect(page.getByText('Event clips coming soon.')).toBeVisible();
+   await expect(page.getByRole('heading',{name:'One last song'})).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   if(shots) await page.screenshot({path:path.join(shots,`05-diary-${width}.png`), animations:'disabled'});
+   await pauseForDemo();
+   await close(f);
+ });
+ for (const width of [320,390,960,1366]) await check(`Paid plan prompt timing and UI at ${width}`, async () => {
+   const f = await fixture({width,touch:width<=980,logged:width>=390});
+   const {page,state} = f;
+   state.plans[3].price = 249;
+   state.plans[3].price_type = 'reservation';
+   await page.reload({waitUntil:'domcontentloaded'});
+   const prompt = page.getByRole('complementary',{name:/Kya pata yahan apne type ke log/});
+   await expect(prompt).toHaveCount(0);
+   await expect(prompt).toBeVisible({timeout:7000});
+   const elapsed = await page.evaluate(()=>performance.now()-performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
+   expect(elapsed).toBeGreaterThanOrEqual(2800);
+   await expect(prompt).toContainText('₹249');
+   await expect(prompt).toContainText('School-college mein fees toh kaafi di.');
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   const bounds = await prompt.boundingBox();
+   expect(bounds.x).toBeGreaterThanOrEqual(0);
+   expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+   const sticky = await page.locator('.mobile-book').boundingBox();
+   if (sticky) expect(bounds.y+bounds.height).toBeLessThanOrEqual(sticky.y);
+   expect(state.orders).toBe(0);
+   if(process.env.WEEKEND_SHOTS) await page.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`06-paid-${width}.png`),animations:'disabled'});
+   if(process.env.WEEKEND_VIDEO) await page.waitForTimeout(1800);
+   if (width === 390) {
+     await prompt.getByRole('link',{name:'See price & request'}).tap();
+     await expect(page).toHaveURL(/#book$/);
+     await expect(page.locator('#book')).toBeFocused();
+     await expect(page.getByRole('button',{name:/Request a seat/})).toBeVisible();
+   } else {
+     await prompt.getByRole('button',{name:'Abhi nahi'}).click();
+   }
+   await expect(prompt).toHaveCount(0);
+   expect(state.orders).toBe(0);
+   await page.reload();
+   await expect(page.locator('#book')).toBeVisible();
+   await page.waitForTimeout(3200);
+   await expect(prompt).toHaveCount(0);
+   await close(f);
+ });
+ await check('Paid plan prompt stays quiet for free, full, closed, booked or in-progress visits', async () => {
+   for (const reason of ['free','full','closed','booked','in-progress']) {
+     const f = await fixture({width:390,touch:true});
+     const {page,state} = f;
+     if (reason !== 'free') Object.assign(state.plans[3],{price:249,price_type:'reservation'});
+     if (reason === 'full') state.count = 12;
+     if (reason === 'closed') state.plans[3].starts_at = new Date(Date.now()+30*60000).toISOString();
+     if (reason === 'booked') state.bookings = [{...booking(),status:'approved',paid_at:new Date().toISOString()}];
+     await page.reload();
+     await expect(page.locator('#book')).toBeVisible();
+     if (reason === 'in-progress') {
+       await expect(page.getByText(/Booking as Asha/)).toBeVisible();
+       await page.locator('#ice').tap();
+       await page.locator('#ice').fill('Already looking at booking.');
+     }
+     await page.waitForTimeout(3200);
+     await expect(page.getByRole('complementary',{name:/Kya pata yahan apne type ke log/}), 'Suppress the paid prompt for '+reason).toHaveCount(0);
+     expect(state.orders).toBe(0);
+     await close(f);
+   }
+ });
+ await check('Playful public paths at 390px: hero, mood, empty Explore, entry pick, footer and 404', async () => {
+   const f = await fixture({width:390,touch:true});
+   const {page,state} = f;
+   state.plans[3].category = 'games';
+   await page.goto(base+'/');
+   await expect(page.getByRole('link',{name:'Find Boards & Chai'})).toHaveAttribute('href','/event/?id=memory-804');
+   const moods = page.getByRole('navigation',{name:'Find a plan by mood'}).filter({visible:true});
+   await moods.getByRole('link',{name:'Kuch competitive'}).tap();
+   await expect(page).toHaveURL(/cat=games/);
+   await page.goto(base+'/events/?q=no-results-for-this-test');
+   await expect(page.getByText('Itni specific choice toh rishtedaar bhi nahi rakhte.')).toBeVisible();
+   await expect(page.getByRole('link',{name:'See this weekend',exact:true})).toHaveAttribute('href','/events/?when=weekend');
+   await page.goto(base+'/event/?id=memory-804');
+   const entry = page.getByRole('group',{name:'Apni entry choose karo'});
+   await entry.getByRole('button',{name:'Main chai team se hoon'}).tap();
+   await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
+   await page.getByRole('button',{name:'Swing the nimbu-mirchi'}).tap();
+   await expect(page.getByText('Nazar utar di. Ab plan bana lo.')).toBeVisible();
+   await page.goto(base+'/404.html');
+   await expect(page.getByRole('heading',{name:/Galat gali aa gaye/})).toBeVisible();
+   await page.getByRole('link',{name:'Back to Explore →'}).tap();
+   await expect(page).toHaveURL(/events\/$/);
+   await close(f);
+ });
+ await check('Online game invite and rematch reactions stay in their room states', async () => {
+   const f = await fixture({width:390,touch:true});
+   const {page} = f;
+   const player = id => ({id,name:id,seat:1,alive:true,score:0,here:true});
+   const room = {code:'TEST21',game:'trivia',mode:'trivia',min:2,host:'Asha',me:'Asha',phase:'lobby',round:1,revision:1,players:[player('Asha')],lines:[]};
+   await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value => {window.testInvite=value;}}}));
+   await page.route('**/rpc/game_room_view',route=>route.fulfill({json:room}));
+   await page.goto(base+'/play/?room=TEST21');
+   await page.getByRole('button',{name:'Copy invite link'}).tap();
+   await expect(page.getByText(/Single rehna choice hai/)).toBeVisible();
+   expect(await page.evaluate(()=>window.testInvite)).toContain('/play/?invite=TEST21');
+   room.phase='finished';room.players.push(player('Riya'));room.result='Asha wins';
+   await page.reload();
+   await expect(page.getByText(/Score settle hua/)).toBeVisible();
+   await expect(page.getByRole('button',{name:'Reopen lobby'})).toBeEnabled();
    await close(f);
  });
  expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();

@@ -1,0 +1,29 @@
+.slip {
+  position: fixed;
+  z-index: 46;
+  right: clamp(.75rem, 4vw, 2.5rem);
+  bottom: 1.5rem;
+  box-sizing: border-box;
+  width: min(21.5rem, calc(100vw - 1.5rem));
+  max-height: min(25rem, 49dvh);
+  overflow: auto;
+  padding: 1rem 1.1rem;
+  border: 1px solid #c5cc9c;
+  border-radius: 1.15rem;
+  background: #f5f6de;
+  color: #304404;
+  box-shadow: 0 12px 45px #22330644;
+  animation: arrive .38s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes arrive { from { translate: 0 1.5rem; opacity: 0; } }
+.kicker { color: #536323; font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 .8rem .35rem 0; }
+.slip h2 { font-size: clamp(1.2rem, 5vw, 1.55rem); line-height: 1.05; max-width: 19ch; margin: 0 1.6rem .7rem 0; }
+.close, .action { min-height: 44px; cursor: pointer; color: inherit; font: inherit; }
+.close { position: absolute; right: .45rem; top: .3rem; width: 44px; background: transparent; border: 0; border-radius: 50%; font-size: 1.5rem; }
+.action { padding: .5rem .8rem; border: 0; border-radius: 999px; background: #304404; color: white; font-weight: 800; }
+.plans { list-style: none; margin: 0; padding: 0; }
+.plans li + li { border-top: 1px solid #ccd4a5; }
+.plans a { display: grid; gap: .15rem; min-height: 44px; padding: .35rem 0; color: inherit; font-weight: 750; }
+.plans small { color: #526223; font-weight: 500; }
+@media (max-width: 720px) { .slip { right: .75rem; bottom: calc(6.25rem + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .slip { animation: none; } }

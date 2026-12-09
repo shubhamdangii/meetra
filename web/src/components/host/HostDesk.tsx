@@ -4,6 +4,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import CopyPlanLink from "../CopyPlanLink";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
@@ -303,6 +304,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   <div className="grow"><b>{e.title}</b><small>{fmtDT(e.starts_at)} · {e.area}</small></div>
                   <span className={`adm-chip c-${rejected ? "rejected" : e.display_status}`}>{rejected ? "Changes needed" : (e.display_status === "visibility_unknown" ? "Visibility unconfirmed" : statusLabel(e.display_status))}</span></div>
                 {rejected && e.req_remark && <p className="hd-remark">💬 The team said: “{e.req_remark}”</p>}
+                {e.display_status === "active" && <p className="host-live-note"><b>LIVE</b> · Ab group chat mein “kaun kaun aa raha hai?” bhej do.</p>}
                 {e.status === "pending" && <p className="muted" style={{ fontSize: 13 }}>⏳ {e.req_no} · the team is checking it.</p>}
                 {(e.display_status === "active" || e.display_status === "completed") && (
                   <div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div>
@@ -317,7 +319,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   {[ "active", "completed" ].includes(e.display_status) && <button onClick={() => showGuests(e.plan_ref)}>Guests</button>}
                   {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
                   <button onClick={() => duplicate(e)}>Duplicate</button>
-                  {e.display_status === "active" && <Link href={`/event/?id=${e.plan_ref}`}>View live page</Link>}
+                  {e.display_status === "active" && <><Link href={`/event/?id=${e.plan_ref}`}>View live page</Link><CopyPlanLink planRef={e.plan_ref} /></>}
                   {[ "active", "completed" ].includes(e.display_status) && <CommunityChatLink planRef={e.plan_ref} />}
                   {e.status === "approved" && new Date(e.starts_at).getTime() - now < 3600e3 && <DiaryUploader planRef={e.plan_ref} />}
                   {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
@@ -335,7 +337,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         {form && <>
           <p className="adm-note">Complete drafts are saved online. Incomplete drafts can be saved on this device. Nothing is public until the team approves it.</p>
           <div className="hs-wizard" aria-label="Event creation steps">{["Details","Place & time","Tickets & description","Review"].map((label,i)=><button type="button" key={label} aria-current={step===i?"step":undefined} disabled={busy} onClick={()=>{setStep(i);setErr("");}}>{i+1}. {label}</button>)}</div>
-          {step<3 ? <EventForm value={form.f} onChange={(f) => {setForm({ ...form, f }); setDirty(true); setErr("");}} hosts={[]} lockCity hideHost step={step} /> : <div className="hs-preview"><span className="eyebrow">Event preview · not public</span><h3>{form.f.title || "Untitled event"}</h3>{form.f.image_url && <img src={form.f.image_url} alt="Event cover"/>}<p>{form.f.area} · {form.f.city_slug}</p><p>{form.f.starts.replace("T"," ")} – {form.f.ends.replace("T"," ")} IST</p><p>{form.f.seats} seats · {form.f.price_type==="free"?"Free":"₹"+form.f.price}</p><p>{form.f.blurb}</p><p>Dates to create: {form.id ? 1 : expandRepeat(form.f,rep).length}</p></div>}
+          {step<3 ? <EventForm value={form.f} onChange={(f) => {setForm({ ...form, f }); setDirty(true); setErr("");}} hosts={[]} lockCity hideHost step={step} /> : <div className="hs-preview"><span className="eyebrow">Mic check. Mood check. · Event preview</span><h3>{form.f.title || "Untitled event"}</h3>{form.f.image_url && <img src={form.f.image_url} alt="Event cover"/>}<p>{form.f.area} · {form.f.city_slug}</p><p>{form.f.starts.replace("T"," ")} – {form.f.ends.replace("T"," ")} IST</p><p>{form.f.seats} seats · {form.f.price_type==="free"?"Free":"₹"+form.f.price}</p><p>{form.f.blurb}</p><p>Dates to create: {form.id ? 1 : expandRepeat(form.f,rep).length}</p></div>}
           {!form.id && step===1 && <div className="adm-form"><RepeatPick value={rep} firstYmd={form.f.starts.slice(0, 10)} onChange={r=>{setRep(r);setDirty(true);}} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">

@@ -112,7 +112,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
         {svg === "" ? <button onClick={() => setRetry(n => n + 1)}>Retry QR or ask the host to check the guest list</button> : svg ? <div className="qr" role="img" aria-label={`Door pass for ${name}`} dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr skeleton" />}
         <span className="pass-shine" aria-hidden="true" />
         {used && <motion.span className="pass-stamp" initial={{ scale: 2.4, opacity: 0, rotate: -30 }} animate={{ scale: 1, opacity: 1, rotate: -14 }} transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.5 }}>Checked in ✓</motion.span>}
-        <small>Turn your brightness up. Only your host scans this.</small>
+        <small>{used ? "Group chat se real life tak. Checked in." : "Turn your brightness up. Only your host scans this."}</small>
         <code>#{String(reqId).padStart(5, "0")}</code>
       </div>
     </motion.div>

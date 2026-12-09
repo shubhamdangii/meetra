@@ -2,6 +2,8 @@
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import PaidEventPrompt from "../PaidEventPrompt";
+import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import styles from "./EventPage.module.css";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -74,6 +76,8 @@ function EventDetails() {
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
   useSeoHead(e ? eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left) : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
+  const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
+  const [bookingEngaged, setBookingEngaged] = useState(false);
   const [pos, setPos] = useState<number | null>(null);
   const [name, setName] = useState(""); const [ice, setIce] = useState(""); const [friend, setFriend] = useState(false);
   const [requestError, setRequestError] = useState("");
@@ -110,7 +114,7 @@ function EventDetails() {
     if (!e || !auth.client || !auth.me) { setMyReq(null); return; }
     const seq = ++generation.current;
     auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", e.id).eq("user_id", auth.me.id).maybeSingle()
-      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) setMyReq(data as MyReq); }, () => { if (seq === generation.current) setBookingError(true); });
+      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { setMyReq(data as MyReq); setCheckedBooking(e.id); } }, () => { if (seq === generation.current) setBookingError(true); });
   }, [e, auth.client, auth.me]);
   useEffect(() => {
     loadMine();
@@ -161,6 +165,10 @@ function EventDetails() {
     if (otherSeries.size === 4) break;
   }
   const others = [...otherSeries.values()];
+  const entryLines = e.cat === "sports" ? ["Main pace banaunga", "Main playlist launga", "Main breakfast ke liye aa raha hoon"]
+    : e.cat === "art" ? ["Main artist hoon", "Main details pe jaunga", "Mera version abstract hoga"]
+    : e.cat === "games" ? ["Rules samjha do", "Main bluff karunga", "Main chai team se hoon"]
+    : ["Host se hello bolunga", "Pehle vibe dekhunga", "Main conversation shuru karunga"];
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
@@ -251,15 +259,15 @@ function EventDetails() {
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
-    setMyReq({ ...myReq, status: "cancelled" }); showPlanReaction({ kind: "cancelled" });
+    setMyReq({ ...myReq, status: "cancelled" }); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
 
   const share = async () => {
-    const data = { title: e.title, text: `${e.title} · ${fmtDay(e.date)}, ${e.time}`, url: location.href };
+    const data = { title: e.title, text: `Ye plan karein? Main seriously pooch raha hoon. ${e.title} · ${fmtDay(e.date)}, ${e.time}`, url: location.href };
     try { if (navigator.share) { await navigator.share(data); return; } } catch (err) { if ((err as Error)?.name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(data.url); toast("Link copied"); } catch { toast("Copy the link from your address bar"); }
+    try { await navigator.clipboard.writeText(data.url); toast("Link copied. Group chat ko kaam pe lagao."); } catch { toast("Copy the link from your address bar"); }
   };
 
   const showStatus = myReq && myReq.status !== "cancelled";
@@ -351,11 +359,12 @@ function EventDetails() {
           </details>
         </div>
 
-        <aside className="book" id="book">
+        <aside className="book" id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
           <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{priceLabel(e)}</small><small>{audience}{!closed && <> · {full ? "Waitlist open" : `${left} of ${e.seats} seats left`}</>}</small></div></div>
           <div className="book-body">
             {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
 
+            {full && !closed && !showStatus && <p className="plan-note">Is table ki chairs khatam. {nextDate && <Link href={eventUrl(nextDate)}>See next available date →</Link>}</p>}
             <AnimatePresence mode="wait">
               {bookingError ? <div key="booking-error" role="alert">Couldn’t check your booking. <button type="button" onClick={loadMine}>Retry</button></div> : waText ? (
                 <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
@@ -372,6 +381,7 @@ function EventDetails() {
                   <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : needsPay ? "Seat held" : statusText(myReq!.status)[1]}</b>
                   <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : needsPay ? "Pay to unlock your door pass." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
+                  {myReq!.status === "pending" && !lapsed && <p className="plan-note">Abhi “dekhte hain” stage pe hai.</p>}
                   {needsPay && closed && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
                   {needsPay && !closed && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
@@ -387,6 +397,8 @@ function EventDetails() {
                   {auth.enabled && !auth.session && <p>Sign in to request a seat.</p>}
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
                   {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">{iceQuestion} <span>(optional)</span></label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} placeholder="A line or two is plenty" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                  <div className="entry-picks" role="group" aria-label="Apni entry choose karo"><small>Apni entry choose karo (optional)</small>{entryLines.map(line =>
+                    <button type="button" key={line} className="pill" aria-pressed={ice === line} onClick={() => setIce(ice === line ? "" : line)}>{line}</button>)}</div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
                   {moreDates.length > 0 && <p><a href="#more-dates-heading" className="linkish">Choose another date ({moreDates.length} available)</a></p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} No payment is collected until your request is approved.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
@@ -425,7 +437,10 @@ function EventDetails() {
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book">{bookingCta}</a></div>
+      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>
+      <PaidEventPrompt key={e.id} eventId={e.id} price={priceShort(e)} priceLabel={priceLabel(e)}
+        eligible={paid && !closed && !full && !showStatus && !busy && !bookingError && !waText && !bookingEngaged
+          && auth.ready && (!auth.session || checkedBooking === e.id) && (!auth.client || counts !== null)} />
     </div>
   );
 }
@@ -443,6 +458,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
         loc.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
       ) : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
+      {loc?.allowed && (loc.address || loc.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
       {meet?.meeting_point && <p><b>Meeting point</b> · {meet.meeting_point}</p>}
     </div>
     <a className="linkish" href={exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{exactPin ? "Open the venue in Google Maps ↗" : "Explore the area in Google Maps ↗"}</a>
