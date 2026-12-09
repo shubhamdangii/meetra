@@ -7,6 +7,7 @@ import { fmtDT } from "./shared";
 type Status = { eligible:boolean; unlocked:boolean; enforced:boolean; expires_at:string|null; recent:boolean };
 type Factor = { id:string; friendly_name?:string; status:string };
 type Enrollment = { id:string; qr:string; secret:string };
+type DeviceFlow = {operation:"add"|"remove"; target?:string; existing:string; pending?:{id:string;qr:string}};
 type Active = { session_id:string; verified_at:string; current_session:boolean };
 type History = { action:string; created_at:string };
 const asOne = <T,>(data: unknown): T | null => (Array.isArray(data) ? data[0] : data) as T | null;
@@ -27,6 +28,9 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const [factor,setFactor]=useState("");
   const [enrollment,setEnrollment]=useState<Enrollment|null>(null);
   const [code,setCode]=useState("");
+  const [deviceFlow,setDeviceFlow]=useState<DeviceFlow|null>(null);
+  const [deviceCode,setDeviceCode]=useState("");
+  const [deviceNotice,setDeviceNotice]=useState("");
   const [sessions,setSessions]=useState<Active[]>([]);
   const [history,setHistory]=useState<History[]>([]);
   const dialogRef=useRef<HTMLElement>(null);
@@ -42,7 +46,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     setCheckedFor(scope);
   },[client,scope,hasTeam]);
   useEffect(()=>{
-    setStatus(null);setCheckedFor(null);setCode("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setOpen(false);
+    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setOpen(false);
     if(!client || !scope || !hasTeam)return;
     void load().catch(()=>setError("Could not verify admin security."));
     const tick=setInterval(()=>void load().catch(()=>setStatus(null)),15000);
@@ -55,7 +59,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const valid=checkedFor===scope && !!status?.unlocked && !!status.expires_at && Date.parse(status.expires_at)>Date.now();
   useEffect(()=>{
     if(!valid || !status?.expires_at)return;
-    const timer=setTimeout(()=>{setStatus(s=>s?{...s,unlocked:false}:null);setOpen(false)},Math.max(0,Date.parse(status.expires_at)-Date.now()+100));
+    const timer=setTimeout(()=>{setStatus(s=>s?{...s,unlocked:false}:null);setOpen(false);setDeviceFlow(null);setDeviceCode("")},Math.max(0,Date.parse(status.expires_at)-Date.now()+100));
     return()=>clearTimeout(timer);
   },[valid,status?.expires_at]);
   useEffect(()=>{
@@ -64,7 +68,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     const panel=dialogRef.current;
     const frame=requestAnimationFrame(()=>panel?.querySelector<HTMLElement>("button")?.focus());
     const key=(e:KeyboardEvent)=>{
-      if(e.key==="Escape" && !lock.current){setOpen(false);setCode("");setEnrollment(null);return}
+      if(e.key==="Escape" && !lock.current && !deviceFlow){setOpen(false);setCode("");setEnrollment(null);setDeviceFlow(null);setDeviceCode("");return}
       if(e.key!=="Tab" || !panel)return;
       const items=[...panel.querySelectorAll<HTMLElement>("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],summary")].filter(x=>x.getClientRects().length);
       if(!items.length)return;
@@ -74,7 +78,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     };
     document.addEventListener("keydown",key);
     return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",key);if(prev?.isConnected)prev.focus()};
-  },[open,valid]);
+  },[open,valid,deviceFlow]);
   const factorsLoad=useCallback(async()=>{
     if(!client)return;
     const r=await client.auth.mfa.listFactors();
@@ -115,7 +119,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     });
   }
   async function verify(){
-    if(!client || !factor || !/^\d{6}$/.test(code))return;
+    if(!client || !factor || deviceFlow || !/^\d{6}$/.test(code))return;
     await action(async()=>{
       const r=await client.auth.mfa.challengeAndVerify({factorId:factor,code});
       setCode("");
@@ -126,6 +130,61 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       if(u.error || !u.data)throw u.error??new Error("Denied");
       await load();await factorsLoad();
     });
+  }
+  async function beginDevice(operation:"add"|"remove",target?:string){
+    if(!client || !valid || deviceFlow || busy || (operation==="add" ? factors.length!==1 : factors.length<2))return;
+    const existing=factors.find(f=>f.id!==target)?.id;
+    if(!existing)return;
+    await action(async()=>{
+      const r=await client.rpc("admin_mfa_begin",{p_operation:operation});
+      if(r.error || !r.data)throw r.error??new Error("Denied");
+      setDeviceCode("");setDeviceNotice("");setDeviceFlow({operation,target,existing});
+    });
+  }
+  async function submitDevice(){
+    if(!client || !valid || !deviceFlow || !/^\d{6}$/.test(deviceCode))return;
+    const flow=deviceFlow;
+    await action(async()=>{
+      const currentCode=deviceCode;setDeviceCode("");
+      if(flow.pending){
+        const verified=await client.auth.mfa.challengeAndVerify({factorId:flow.pending.id,code:currentCode});
+        if(verified.error)throw verified.error;
+        setDeviceFlow(null);
+        const grant=await client.rpc("admin_security_unlock");
+        if(grant.error || !grant.data)throw grant.error??new Error("Denied");
+        setDeviceNotice("Backup authenticator verified. Keep it on a separate trusted device.");
+        await factorsLoad();await load();await securityData();
+        return;
+      }
+      const verified=await client.auth.mfa.challengeAndVerify({factorId:flow.existing,code:currentCode});
+      if(verified.error)throw verified.error;
+      const grant=await client.rpc("admin_security_unlock");
+      if(grant.error || !grant.data)throw grant.error??new Error("Denied");
+      if(flow.operation==="remove"){
+        if(!flow.target)throw new Error("Missing target");
+        const allowed=await client.rpc("admin_mfa_authorize",{p_operation:"remove",p_factor_id:flow.target});
+        if(allowed.error || !allowed.data)throw allowed.error??new Error("Denied");
+        const removed=await client.auth.mfa.unenroll({factorId:flow.target});
+        if(removed.error)throw removed.error;
+        setDeviceFlow(null);setStatus(null);await logout();return;
+      }
+      // GoTrue only creates an unverified factor here. The database guard requires
+      // a factor-specific, short-lived permission before this factor can be verified.
+      const e=await client.auth.mfa.enroll({factorType:"totp",friendlyName:"Minglos backup "+Date.now()});
+      if(e.error)throw e.error;
+      const allowed=await client.rpc("admin_mfa_authorize",{p_operation:"add",p_factor_id:e.data.id});
+      if(allowed.error || !allowed.data){
+        await client.auth.mfa.unenroll({factorId:e.data.id});
+        throw allowed.error??new Error("Denied");
+      }
+      setDeviceFlow({...flow,pending:{id:e.data.id,qr:e.data.totp.qr_code}});
+      await load();
+    });
+  }
+  async function cancelDevice(){
+    const pending=deviceFlow?.pending?.id;
+    setDeviceFlow(null);setDeviceCode("");
+    if(client && pending)await action(async()=>{const r=await client.auth.mfa.unenroll({factorId:pending});if(r.error)throw r.error;});
   }
   async function revoke(s:Active){
     if(!client || !window.confirm(s.current_session?"End this admin session and sign out?":"Revoke this admin session?"))return;
@@ -147,14 +206,31 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       {/* eslint-disable-next-line @next/next/no-img-element */}<img alt="Authenticator enrollment QR code" src={enrollment.qr} width={180} height={180}/>
       <details><summary>Manual setup key</summary><code>{enrollment.secret}</code></details></div>}
     {factors.length>1 && <label>Authenticator<select className="select" value={factor} onChange={e=>setFactor(e.target.value)}>{factors.map(f=><option key={f.id} value={f.id}>{f.friendly_name || "Authenticator"}</option>)}</select></label>}
-    {!!factor && <form onSubmit={e=>{e.preventDefault();void verify()}}><label htmlFor="admin-auth-code">Authenticator code</label><input id="admin-auth-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000" required pattern="[0-9]{6}" disabled={busy}/><button className="btn btn-ink" disabled={busy || code.length!==6}>{busy?"Verifying…":"Verify authenticator"}</button></form>}
-    <button className="btn btn-white" disabled={busy} onClick={()=>void factorsLoad().catch(()=>setError("Could not load factors."))}>Reload authenticators</button>
+    {!!factor && <form onSubmit={e=>{e.preventDefault();void verify()}}><label htmlFor="admin-auth-code">Authenticator code</label><input id="admin-auth-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000" required pattern="[0-9]{6}" disabled={busy}/><button className="btn btn-ink" disabled={busy || !!deviceFlow || code.length!==6}>{busy?"Verifying…":"Verify authenticator"}</button></form>}
+    <button className="btn btn-white" disabled={busy || !!deviceFlow} onClick={()=>void factorsLoad().catch(()=>setError("Could not load factors."))}>Reload authenticators</button>
     <p className="muted">Lost your authenticator? Contact the project owner for identity-verified recovery. There is no bypass code.</p>
   </section>;
   if(!valid)return <section className="wrap admin-security-page"><h1>Admin security</h1>{!status.enforced && <p className="adm-note">Enrollment stage: database enforcement has not been activated yet.</p>}{error && <p role="alert">{error}</p>}{verifyPanel}<button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
   return <>{children}
-    {open && <div className="admin-security-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Admin security" className="admin-security-dialog"><div className="admin-security-heading"><h2>Admin security</h2><button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setOpen(false);setEnrollment(null);setCode("")}}>Close</button></div>
+    {open && <div className="admin-security-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Admin security" className="admin-security-dialog"><div className="admin-security-heading"><h2>Admin security</h2><button className="btn btn-white btn-sm" disabled={busy || !!deviceFlow} onClick={()=>{setOpen(false);setEnrollment(null);setCode("");setDeviceFlow(null);setDeviceCode("")}}>Close</button></div>
       <p>{status.enforced?"Database enforcement active.":"Enrollment stage: database enforcement is not yet active."}</p><p>Verified until {fmtDT(status.expires_at!)}.</p>{error && <p role="alert">{error}</p>}{verifyPanel}
+      <section className="admin-security-panel"><h3>Trusted authenticators</h3>
+        <p className="muted">Keep a backup on a separate device. Adding or removing a device requires a new code from an existing authenticator.</p>
+        {factors.map((f,i)=><div className="admin-security-session" key={f.id}><span>{f.friendly_name || "Authenticator "+(i+1)}<small>Verified</small></span>{factors.length>1 && !deviceFlow && <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>void beginDevice("remove",f.id)}>Remove</button>}</div>)}
+        {deviceNotice && <p role="status">{deviceNotice}</p>}
+        {factors.length===1 && !deviceFlow && <button className="btn btn-ink" disabled={busy} onClick={()=>void beginDevice("add")}>Add backup authenticator</button>}
+        {factors.length>=2 && !deviceFlow && <p className="muted">Both trusted authenticators are configured. Keep at least one verified device.</p>}
+        {deviceFlow && <form onSubmit={e=>{e.preventDefault();void submitDevice()}}>
+          {deviceFlow.pending ? <div className="admin-security-enrollment"><p>Scan this new QR code on your backup device. Do not share it. Verify within two minutes.</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}<img alt="Backup authenticator QR code" src={deviceFlow.pending.qr} width={180} height={180}/></div> :
+            <><p>{deviceFlow.operation==="remove"?"Verify with the device you intend to keep. You will be signed out after removal.":"Verify an existing authenticator before generating a new QR."}</p>
+              <label>Existing authenticator<select className="select" value={deviceFlow.existing} disabled={busy} onChange={e=>{setDeviceFlow({...deviceFlow,existing:e.target.value});setDeviceCode("")}}>{factors.filter(f=>f.id!==deviceFlow.target).map(f=><option key={f.id} value={f.id}>{f.friendly_name||"Authenticator"}</option>)}</select></label></>}
+          <label htmlFor="admin-device-code">{deviceFlow.pending?"Backup authenticator code":"Existing authenticator code"}</label>
+          <input id="admin-device-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={deviceCode} onChange={e=>setDeviceCode(e.target.value.replace(/\D/g,""))} placeholder="000000" required pattern="[0-9]{6}" disabled={busy}/>
+          <button className="btn btn-ink" disabled={busy || deviceCode.length!==6}>{busy?"Verifying…":deviceFlow.pending?"Verify backup authenticator":deviceFlow.operation==="remove"?"Verify and remove":"Verify existing authenticator"}</button>
+          <button type="button" className="btn btn-white" disabled={busy} onClick={()=>void cancelDevice()}>Cancel</button>
+        </form>}
+      </section>
       <section className="admin-security-panel"><h3>Active admin sessions</h3>{sessions.map(s=><div className="admin-security-session" key={s.session_id}><span>{s.current_session?"This session":"Other session"}<small>{fmtDT(s.verified_at)}</small></span><button className="btn btn-white btn-sm" disabled={busy || (!s.current_session && !status.recent)} onClick={()=>void revoke(s)}>{s.current_session?"Sign out":"Revoke"}</button></div>)}{!sessions.length && <p>No active sessions loaded.</p>}</section>
       <section className="admin-security-panel"><h3>Security activity</h3>{history.map((h,i)=><p key={i}>{h.action.replace(/_/g," ")} · {fmtDT(h.created_at)}</p>)}</section></section></div>}</>;
 }
