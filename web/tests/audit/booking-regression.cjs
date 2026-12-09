@@ -418,7 +418,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const cardPlace=card.getByText(place,{exact:true});
    for(const line of [cardTitle,cardPlace]){
      await expect(line).toBeVisible();
-     expect(await line.evaluate(el=>{const css=getComputedStyle(el);return css.whiteSpace==='nowrap'&&css.textOverflow==='ellipsis'&&el.clientWidth<=el.parentElement.clientWidth;})).toBe(true);
+     expect(await line.evaluate(el=>{const css=getComputedStyle(el);return el.clientWidth<=el.parentElement.clientWidth && (css.webkitLineClamp==='2' || css.textOverflow==='ellipsis');})).toBe(true);
    }
    await expect(card.getByText('Board Games',{exact:true})).toHaveCount(0);
    if(process.env.COMPACT_CAPTURE) await p.getByText('Showing Ahmedabad/Gandhinagar',{exact:false}).waitFor({state:'hidden'});
@@ -557,16 +557,21 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: The dice get one dramatic encore.');
    await close(f);
  });
- await check('seat icebreaker carries the same context into paid checkout',async()=>{
+ await check('paid seat request records icebreaker and blocks checkout until approval',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    s.plans[3].price=199;s.plans[3].price_type='reservation';
    await p.reload();
-   await expect(request(p)).toHaveText(/Pay .*request a seat/);
+   await expect(request(p)).toHaveText(/Request a seat/);
    const question=p.locator('label[for="ice"]');
    const prompt=(await question.innerText()).replace(/\s*\(optional\)$/,'');
    await p.locator('#ice').fill('Nobody can flip the board.');
    await request(p).click();
-   await expect.poll(()=>s.orderIcebreaker).toBe('Q: '+prompt+'\nA: Nobody can flip the board.');
+   await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: Nobody can flip the board.');
+   expect(s.orders).toBe(0);
+   await expect.poll(()=>s.bookings[0]?.status).toBe('pending');
+   s.bookings[0].status='approved'; await p.reload();
+   await p.getByRole('button',{name:'Pay & confirm my seat →',exact:true}).click();
+   await expect.poll(()=>s.verifies).toBe(1); expect(s.orders).toBe(1);
    await close(f);
  });
  await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});

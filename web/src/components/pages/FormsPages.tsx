@@ -47,7 +47,7 @@ export function PartnerForm() {
           <motion.div key="done" className="status-card s-approved" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }}>
             <div className="st-ic">🤝</div><b>Got it, {v.name.split(" ")[0]}!</b>
             <p>Your enquiry is with the {CONFIG.brand} team. We reply within 2 working days on WhatsApp or email.</p>
-            <a className="btn btn-white btn-sm" href={whatsappLink(done)} target="_blank" rel="noopener noreferrer" style={{ marginTop: 10 }}>In a hurry? Ping us on WhatsApp</a>
+            <a className="btn btn-white btn-sm" href={whatsappLink(done)} target="_blank" rel="noopener noreferrer" style={{ marginTop: 10 }}>Contact the team</a>
             <button className="linkish" type="button" onClick={() => { setDone(null); setV({ ...v, company: "", msg: "", link: "" }); }}>Send another enquiry</button>
           </motion.div>
         ) : (

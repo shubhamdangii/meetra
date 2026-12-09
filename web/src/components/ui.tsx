@@ -133,7 +133,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
-  const low = left <= 4;
+  const low = left > 0 && left / Math.max(1, e.seats) <= 0.25;
   const cityLabel = cityName(e.city);
   const place = city === "all" && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
   const [clock, setClock] = useState(() => Date.now());
@@ -161,7 +161,8 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
         <div className="when">{e.time}</div>
         <h3 className="event-card-line" title={e.title}>{e.title}</h3>
         <div className="event-card-line card-place" title={place}>{place}</div>
-        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host pending" : hostLine(e)}</CardDetail>
+        <span className="event-audience">{e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : "Everyone"} · 18+</span>
+        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host to be announced" : hostLine(e)}</CardDetail>
         <div className="card-foot">
           <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></CardDetail>
           {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
@@ -220,7 +221,7 @@ export function WhatsAppDone({ text, heading, link }: { text: string; heading: s
       <div style={{ fontSize: 44 }}>✅</div>
       <h3 style={{ fontSize: 22, letterSpacing: "-.03em", margin: "6px 0" }}>{heading}</h3>
       <p className="muted" style={{ marginBottom: 14 }}>Last step: send the message we&apos;ve written for you.</p>
-      <a className="btn btn-sun btn-block" href={link} target="_blank" rel="noopener noreferrer">Send on WhatsApp →</a>
+      <a className="btn btn-sun btn-block" href={link} target="_blank" rel="noopener noreferrer">Contact the team →</a>
       <p className="fine" style={{ marginTop: 8 }}>{text.split("\n")[0]}</p>
     </motion.div>
   );

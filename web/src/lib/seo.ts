@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { CONFIG } from "./config";
 
 export const LIVE_CITIES = "Ahmedabad, Jaipur & Bhilwara";   // the live cities (update when a city goes live)
-export const HOME_TITLE = `${CONFIG.brand} · Meetups for people coming solo in ${LIVE_CITIES}`;
+export const HOME_TITLE = `${CONFIG.brand} · Meetups for people coming solo`;
 export const HOME_DESCRIPTION = `Small hosted meetups for people coming solo in Ahmedabad, Gandhinagar, Jaipur and Bhilwara: dinners, game nights, walks, sports and trips. Come alone, leave with a group.`;
 
 export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
@@ -42,4 +42,4 @@ export const SITE_JSON_LD = {
 export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 /** A plain first line for the home page heading (the visible heading is made of moving words). */
-export const HOME_H1 = `Meetups for people coming solo in ${LIVE_CITIES}.`;
+export const HOME_H1 = `Meetups for people coming solo.`;

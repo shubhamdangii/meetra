@@ -132,8 +132,8 @@
 .ideaDoneButtons .primary{background:var(--olive);border-color:var(--olive);color:#fff}
 
 @media(max-width:600px){
-  .page{padding:14px 16px 32px}
-  .stage{height:clamp(470px,64svh,560px)}
+  .page{padding:14px 16px 92px}
+  .stage{height:clamp(385px,57svh,520px)}
   .body{padding:14px 16px 16px}
   .body h2{font-size:23px}
   .back{padding:16px}

@@ -52,7 +52,7 @@ export function HostPage() {
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
-      Message the team on WhatsApp or at {CONFIG.email} if you think this is a mistake.</div></div>
+      Email the team at {CONFIG.email} if you think this is a mistake.</div></div>
   );
   return <HostApply key={auth.session?.user.id ?? "guest"} rev={rev} />;
 }
@@ -232,7 +232,7 @@ function HostApply({ rev }: { rev: number }) {
             <motion.div key="former" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
               <span className="host-status">Host access off</span>
               <h1>Your host access is switched off</h1>
-              <p>You were approved as a host before, but your host profile is not active now. Message the team on WhatsApp or at {CONFIG.email} to switch it back on.</p>
+              <p>You were approved as a host before, but your host profile is not active now. Email the team at {CONFIG.email} to switch it back on.</p>
             </motion.div>
           ) : open ? (
             <motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
@@ -258,7 +258,7 @@ function HostApply({ rev }: { rev: number }) {
               <section className="creator-hero" aria-labelledby="host-apply-title">
                 <div className="creator-hero-copy">
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
-                  <h1 id="host-apply-title">Your thing.<br /><span className="serif">A room of strangers.</span></h1>
+                  <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
                   <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Become an IRL creator <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>

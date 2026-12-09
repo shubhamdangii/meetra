@@ -185,7 +185,7 @@ function AccountSlot() {
           <motion.div className="city-menu account-menu open" role="menu" {...menuMotion}>
             <div className="acct-head">
               <span className="acct-avatar">{me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}</span>
-              <span className="acct-who"><b>{name}</b><small>Profile completion</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
+              <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
               <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
             </div>
             <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
@@ -212,7 +212,7 @@ function ProfileNudge() {
   const [hidden, setHidden] = useState(true);
   useEffect(() => { setHidden(store.get("mt-nudge-off", 0) > Date.now()); }, []);
   const left = setupLeft(me);
-  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe|ticket)\/?$/.test(path)) return null;
+  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe|ticket|chat|saved|event)\/?$/.test(path)) return null;
   const close = () => { store.set("mt-nudge-off", Date.now() + 3 * 864e5); setHidden(true); }; // back in 3 days
   return (
     <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>

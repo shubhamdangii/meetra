@@ -82,9 +82,10 @@ export function AdminDashboard({ openRequests, openEvents, openEvent, rangeParam
             {x.events.no_host > 0 && <button type="button" onClick={() => openEvents({ kind: "Live events without a host", from, to, city })}><span aria-hidden="true">🎙️</span><span><b>{x.events.no_host}</b> live {x.events.no_host === 1 ? "event has" : "events have"} no host</span><span className="dash-arrow" aria-hidden="true">→</span></button>}
           </div>
         </section>}
+        <section className="dash-quick"><h2 className="dash-summary-title">Quick actions</h2><div className="dash-quick-grid">{([["events","Manage events"],["requests","Review seat requests"],["door","Door check-in"],["payments","Payments & refunds"]] as const).map(([tab,label]) => <button type="button" key={tab} onClick={() => quickAction(tab)}>{label} <span aria-hidden="true">→</span></button>)}</div></section>
         <h2 className="dash-summary-title">Overview</h2>
         <div className="dash-strip">{cards.slice(0, 4).map(metric)}</div>
-        <section className="dash-quick"><h2 className="dash-summary-title">Quick actions</h2><div className="dash-quick-grid">{([["events","Manage events"],["requests","Review seat requests"],["door","Door check-in"],["payments","Payments & refunds"]] as const).map(([tab,label]) => <button type="button" key={tab} onClick={() => quickAction(tab)}>{label} <span aria-hidden="true">→</span></button>)}</div></section>
+
         <div className="dash-two">
           <Panel title="Next events · seats filled"><Next rows={x.next} openEvent={openEvent} /></Panel>
           <Panel title="Seat requests by status"><Split r={x.requests} /></Panel>

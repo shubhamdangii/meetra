@@ -33,8 +33,9 @@ async function edgeTests(){
  const call=async b=>{let r=await handler(new Request('https://local.invalid',{method:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify(b)}));return {status:r.status,data:await r.json()}};
  validUser=false;assert.equal((await call({action:'order',plan_ref:'x123-test'})).status,401);validUser=true;
  assert.equal((await call({action:'order',plan_ref:'x123-test',party_size:1.5})).status,400);
- priceMissing=true;assert.equal((await call({action:'order',plan_ref:'x123-test',price_hint:1})).status,409);assert.equal(orders,0);priceMissing=false;
- const pair=await Promise.all([call({action:'order',plan_ref:'x123-test',price_hint:1}),call({action:'order',plan_ref:'x123-test',price_hint:1})]);assert(pair.every(r=>r.status===200&&r.data.order_id==='order_Test'&&r.data.amount===19900));
+ assert.equal((await call({action:'order',plan_ref:'x123-test'})).status,409);assert.equal(orders,0);
+ priceMissing=true;assert.equal((await call({action:'order',plan_ref:'x123-test',request_id:7,price_hint:1})).status,409);assert.equal(orders,0);priceMissing=false;
+ const pair=await Promise.all([call({action:'order',plan_ref:'x123-test',request_id:7,price_hint:1}),call({action:'order',plan_ref:'x123-test',request_id:7,price_hint:1})]);assert(pair.every(r=>r.status===200&&r.data.order_id==='order_Test'&&r.data.amount===19900));
  assert.equal((await call({action:'verify',order_id:'order_Test',payment_id:'pay_Test',signature:'bad'})).status,400);assert.equal(settles,0);
  phase='authorized';providerFailure=true;assert.equal((await call({action:'verify',order_id:'order_Test',payment_id:'pay_Test',signature:await signature('order_Test|pay_Test')})).status,409);assert.equal(settles,0);
  phase='captured';providerFailure=false;assert.equal((await call({action:'verify',order_id:'order_Test',payment_id:'pay_Test',signature:await signature('order_Test|pay_Test')})).data.request.id,7);
@@ -56,8 +57,8 @@ async function clientTests(){
   class Razorpay{constructor(o){options=o}on(k,f){events[k]=f}open(){queueMicrotask(()=>{if(mode==='dismiss'||mode==='refund')options.modal.ondismiss();else{events['payment.failed']?.({error:{description:'first attempt failed'}});options.handler({razorpay_order_id:'order_Test',razorpay_payment_id:'pay_Test',razorpay_signature:'synthetic'})}})}}
   const storageApi={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
   const pay=new Function('window','sessionStorage','document',source+';return payForSeat')({Razorpay},storageApi,{});
-  if(mode==='refund')await assert.rejects(pay(client,{plan_ref:'x123-test'}),/refund/);
-  else {const result=await pay(client,{plan_ref:'x123-test'});assert.equal(result?.id??null,mode==='dismiss'?null:7);}
+  if(mode==='refund')await assert.rejects(pay(client,{plan_ref:'x123-test',request_id:7}),/refund/);
+  else {const result=await pay(client,{plan_ref:'x123-test',request_id:7});assert.equal(result?.seat?.id??null,mode==='dismiss'?null:7);}
   if(mode==='retry-success')assert.equal(verified,1);
  }
  console.log('PASS checkout failed-attempt retry, lost callback recovery, dismissal and pending refund UX');

@@ -454,3 +454,15 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
 .admin-security-activity-foot button:focus-visible{outline:2px solid #405327;outline-offset:2px}
 .admin-security-activity-empty{color:#65725d;background:#f5f7f2;border-radius:10px;padding:12px;font-size:13px;display:grid;gap:8px}
 @media(max-width:380px){.admin-security-activity-foot nav{width:100%}.admin-security-activity-foot nav button{flex:1}}
+
+/* Compact active session list shares the activity pagination controls. */
+.admin-security-session-row{align-items:center}
+.admin-security-session-row .admin-security-activity-dot{align-self:flex-start;margin-top:5px}
+.admin-security-session-row.is-current{background:#f1f5ec}
+.admin-security-session-info{flex:1}
+.admin-security-session-current{justify-self:start;font-size:10px;font-weight:700;background:#e0ebd7;color:#405327;border-radius:99px;padding:3px 7px}
+.admin-security-session-action{flex:none;min-height:44px;padding:8px 10px;border:1px solid #dbe1d4;border-radius:9px;background:#fff;color:#405327;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.admin-security-session-action:disabled{opacity:.5;cursor:default}
+.admin-security-session-action:focus-visible{outline:2px solid #405327;outline-offset:2px}
+.admin-security-sessions-hint{font-size:12px;color:#65725d;line-height:1.4}
+@media(max-width:380px){.admin-security-session-row{gap:7px;padding:9px 8px}.admin-security-session-action{padding:7px 8px}}
