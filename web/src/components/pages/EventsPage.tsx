@@ -218,7 +218,7 @@ export default function EventsPage() {
       ) : visible.length ? (
         groupDates ? <div className="grid x-grid x-discovery-grid">{visible.flatMap(([, evs]) => evs).map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} readable compact extra={<small>{relDay(e.date, today)}{dates && dates.length > 1 ? ` · ${dates.length - 1} more dates` : ""}</small>} />;
+          return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
         })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -228,7 +228,7 @@ export default function EventsPage() {
               </div>
               <div className="grid x-grid">{evs.map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} readable compact extra={dates && dates.length > 1 ? <small>Next date · {dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
               })}</div>
             </motion.section>
           ))}

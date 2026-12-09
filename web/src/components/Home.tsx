@@ -797,8 +797,9 @@ export function Deck() {
             {cur && (
               <AnimatePresence mode="wait">
                 <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-                  <h3>{short(cur.title)}</h3>
-                  <p>{relDay(cur.date, today)}, {cur.time} · {cur.area} · {hostLine(cur)}</p>
+                  <h3 className="event-card-line" title={cur.title}>{cur.title}</h3>
+                  <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}</p>
+                  <p>{relDay(cur.date, today)}, {cur.time} · {hostLine(cur)}</p>
                 </motion.div>
               </AnimatePresence>
             )}
@@ -986,7 +987,7 @@ export function LandingDiscovery() {
 
 function DesktopDiscovery() {
   const { ready, list, today } = useCityPlans();
-  const { catalogError, customLoaded } = useApp();
+  const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState("all");
@@ -1027,13 +1028,16 @@ function DesktopDiscovery() {
     <div className="laptop-section-heading"><h2 id="laptop-upcoming">Upcoming near you</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
-      : cards.length ? <div className="laptop-event-grid">{cards.map(e => <Link href={eventUrl(e)} key={e.id} className="laptop-event-card">
+      : cards.length ? <div className="laptop-event-grid">{cards.map(e => {
+        const eventCity = cityName(e.city);
+        const place = city === "all" && e.area && e.area !== eventCity ? `${e.area} · ${eventCity}` : e.area || eventCity;
+        return <Link href={eventUrl(e)} key={e.id} className="laptop-event-card">
           <div className="laptop-event-image"><Poster e={e} badge={false} /></div>
-          <div className="laptop-event-body"><h3>{short(e.title)}</h3>
-            <div className="laptop-event-meta"><div><span>{relDay(e.date, today)} · {e.time}</span><span>{e.area} · {cityName(e.city)}</span></div><span className="laptop-price"><b>{priceShort(e)}</b><small>{priceLabel(e)}</small></span></div>
+          <div className="laptop-event-body"><h3 className="event-card-line" title={e.title}>{e.title}</h3>
+            <div className="laptop-event-meta"><div><span>{relDay(e.date, today)} · {e.time}</span><span className="event-card-line" title={place}>{place}</span></div><span className="laptop-price"><b>{priceShort(e)}</b><small>{priceLabel(e)}</small></span></div>
             <div className="laptop-event-bottom"><span>{hostLine(e)}</span><b>{isSoldOut(e, counts) ? "Join waitlist" : "View details"} <Arrow /></b></div>
           </div>
-        </Link>)}</div> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
+        </Link>})}</div> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
   </section>;
 }
 

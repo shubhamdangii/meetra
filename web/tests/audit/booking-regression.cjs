@@ -1,7 +1,7 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
-const {chromium,webkit,expect}=require('@playwright/test');
-const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
+const {chromium,webkit,expect,devices}=require('@playwright/test');
+const port=Number(process.env.BOOKING_TEST_PORT ?? 3132),base='http://127.0.0.1:'+port,root=path.resolve(__dirname,'../..');
 const configModule={exports:{}};
 new Function('exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/lib/config.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(configModule.exports);
 const authKey='sb-'+new URL(configModule.exports.CONFIG.supabaseUrl).hostname.split('.')[0]+'-auth-token';
@@ -12,8 +12,10 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+12025550102':'+12025550101',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
- const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ // The isolated static server uses HTTP. Keep the rest of the exported CSP.
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
+ const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
+ const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
  async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
@@ -24,12 +26,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   state.plans[3].price=0;state.plans[3].price_type='free';
-  const ctx=await browser.newContext({viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  const ctx=await browser.newContext({...(touch ? devices[process.env.EXPLORE_WEBKIT ? 'iPhone 13' : 'Pixel 5'] : {}),viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:touch?'no-preference':'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(()=>{window.Razorpay=class{constructor(o){this.o=o}on(){}open(){setTimeout(()=>{if(window.checkoutDismiss)this.o.modal.ondismiss();else this.o.handler({razorpay_order_id:'order_isolated',razorpay_payment_id:'pay_isolated',razorpay_signature:'isolated'})},350)}}});
   if(logged)await ctx.addInitScript(({key,s})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{key:authKey,s:session()});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   const cors={'access-control-allow-origin':base,'access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,HEAD,OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers'] || '*'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -40,6 +44,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user'&&req.method()==='GET')data=session().user;
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
+   else if(op==='event_meeting_info')data=state.meetingInfo ?? [];
+   else if(op==='my_event_location'){
+     const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
+     data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
+   }
    else if(op==='payments'){
     if(body.action==='order'){state.orders++;state.orderIcebreaker=body.icebreaker;data={order_id:'order_isolated',key_id:'test',amount:state.orderAmount ?? 19900,currency:'INR'};}
     else if(body.action==='verify'){state.verifies++;state.bookings=[{id:91,plan_ref:'memory-804',status:'approved',party_size:1,paid_at:new Date().toISOString(),created_at:new Date().toISOString()}];data={payment_status:'paid',request:state.bookings[0]};}
@@ -53,7 +62,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
-   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
+   else if(op==='cities')data=state.cities ?? [{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
@@ -83,12 +92,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private')data=[state.private[i]];
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
-   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+   return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
+  if(process.env.EXPLORE_WEBKIT) await page.waitForLoadState('networkidle');
   return{ctx,page,state};
  }
- async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
  for (const width of [320, 390, 600, 1366]) {
@@ -256,10 +266,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const booking=()=>({id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()});
  await check('free event explains the actual request and venue states',async()=>{
    const f=await fixture(),p=f.page;
-   await expect(p.locator('#book')).toContainText('After you send your request');
+   await expect(p.locator('#book')).toContainText('Check Your plans for confirmation');
    await expect(p.locator('#book')).not.toContainText('Your request is saved');
-   await expect(p.locator('#where')).toContainText('once your seat is confirmed');
-   await expect(p.locator('#where')).not.toContainText('payment is complete');
+   await expect(p.locator('#where')).toContainText('after confirmation');
+   await expect(p.locator('#where')).not.toContainText('and payment');
    await close(f);
  });
  await check('changing group size updates the total before payment',async()=>{
@@ -383,10 +393,65 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
    await expect(p).toHaveURL(/id=memory-804/);
-   await expect(p.locator('.booking-start')).toContainText('No booking fee');
-   await p.locator('.booking-start a').click();
+   await expect(p.locator('#book')).toContainText('booking fee · extras may apply');
    await expect(p.locator('#booking-form')).toBeVisible();
    expect(s.writes).toHaveLength(0);
+   await close(f);
+ });
+ for(const width of [320,390,768,1366]) await check(`compact city, cards and event page at ${width}px`,async()=>{
+   const f=await fixture({width,touch:width<600,logged:width!==320}),{page:p,state:s}=f;
+   const title='An Extremely Long Board Games & Chai Night With Friends';
+   const place='Corner Café by the Long Named Shopping Centre in Sargasan';
+   s.cities=[{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},{slug:'jaipur',name:'Jaipur',is_live:true}];
+   Object.assign(s.plans[3],{title,area:place,city_slug:'ahmedabad',tags:['Board Games']});
+   await p.goto(base+'/events/');
+   const cityButton=p.getByRole('button',{name:/Choose city|Ahmedabad|Jaipur/}).first();
+   await cityButton.click();
+   const picker=p.getByRole('dialog',{name:'Choose your city'});
+   await picker.getByRole('button',{name:/Ahmedabad\/Gandhinagar/}).click();
+   const city=p.getByRole('button',{name:'Ahmedabad/Gandhinagar',exact:true});
+   await expect(city).toBeVisible();
+   await expect(city.locator('span')).toHaveCount(1);
+   expect(await city.evaluate(el=>{const r=el.getBoundingClientRect(), last=el.parentElement.parentElement.lastElementChild.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&last.right<=innerWidth;})).toBe(true);
+   const card=p.locator('article.card').filter({has:p.getByRole('link',{name:title,exact:true})});
+   const cardTitle=card.getByRole('heading',{name:title,exact:true});
+   const cardPlace=card.getByText(place,{exact:true});
+   for(const line of [cardTitle,cardPlace]){
+     await expect(line).toBeVisible();
+     expect(await line.evaluate(el=>{const css=getComputedStyle(el);return css.whiteSpace==='nowrap'&&css.textOverflow==='ellipsis'&&el.clientWidth<=el.parentElement.clientWidth;})).toBe(true);
+   }
+   await expect(card.getByText('Board Games',{exact:true})).toHaveCount(0);
+   if(process.env.COMPACT_CAPTURE) await p.getByText('Showing Ahmedabad/Gandhinagar',{exact:false}).waitFor({state:'hidden'});
+   if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-cards-${width}.png`,animations:'disabled'});
+   await card.getByRole('link',{name:title,exact:true}).click();
+   await expect(p.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
+   await expect(p.getByText('Host not confirmed yet',{exact:false})).toHaveCount(1);
+   await expect(p.locator('#book')).toContainText('booking fee · extras may apply');
+   await expect(p.locator('#book')).not.toContainText(place);
+   await expect(p.getByText('Only an approximate area is shown.',{exact:false})).toBeVisible();
+   await expect(p.getByRole('button',{name:/Sign in to continue|Request a seat/}).first()).toBeVisible();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-detail-${width}.png`,animations:'disabled'});
+   expect(s.writes).toHaveLength(0);
+   await close(f);
+ });
+ await check('event location refreshes after approval and cancellation',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   s.plans[3].plan_ref='x804-jaipur-20261212';
+   s.meetingInfo=[{landmark:'Public venue landmark',meeting_point:null,has_pin:true}];
+   s.bookings=[{id:91,plan_ref:s.plans[3].plan_ref,status:'pending',party_size:1}];
+   await p.goto(base+'/event/?id='+s.plans[3].plan_ref);
+   const location=p.locator('#where');
+   await expect(location.getByText('Public venue landmark',{exact:false})).toBeVisible();
+   await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
+   s.bookings[0].status='approved';
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await expect(location.getByText('Private rehearsal address',{exact:true})).toBeVisible();
+   await expect(location.getByText(/Explore the area in Google Maps/)).toHaveCount(0);
+   s.bookings[0].status='cancelled';
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
+   await expect(location.getByText('Public venue landmark',{exact:false})).toBeVisible();
    await close(f);
  });
  await check('customer mobile login and profile checklist',async()=>{
@@ -409,11 +474,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        starts_at:shift(first.starts_at),ends_at:shift(first.ends_at),booking_closes_at:shift(first.booking_closes_at)});
    }
    await p.goto(base+'/events/?q=chai%20boards');
-   await expect(p.getByText(/· 6 more dates/)).toBeVisible();
+   await expect(p.getByText("6 more dates",{exact:true})).toBeVisible();
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
-   const alternatives=p.getByRole('region',{name:'More dates for Boards & Chai'});
-   await expect(alternatives.getByRole('link',{name:'Boards & Chai',exact:true})).toHaveCount(4);
-   await alternatives.getByText('Show all 6 alternative dates').click();
+   const alternatives=p.getByRole('region',{name:'More dates',exact:true});
+   await expect(alternatives.getByRole('link')).toHaveCount(4);
+   await alternatives.getByText('Show 2 more dates').click();
    await expect(alternatives.locator('details a')).toHaveCount(2);
    await alternatives.locator('details a').last().click();
    await expect(p).toHaveURL(/id=memory-816/);

@@ -129,11 +129,12 @@ function CityPicker() {
     if (open) panel.current?.focus();
   }, [open]);
 
+  const selectedCity = ready && city ? cityName(city) : "City";
   return (
-    <div ref={ref} style={{ position: "relative" }}>
-      <button ref={trigger} className="city-btn" aria-label={city ? cityName(city) : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div ref={ref} className="city-select">
+      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span className="city-label-full">{ready && city ? cityName(city) : "City"}</span><span className="city-label-compact">{ready && city ? city === "ahmedabad" ? "Ahmedabad + G’nagar" : cityName(city) : "City"}</span> <i className="caret" aria-hidden="true">▾</i>
+        <span className="city-label">{selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
       </button>
       <AnimatePresence>
         {open && (

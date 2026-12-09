@@ -13,8 +13,6 @@
 .explore .x-grid .save-btn{z-index:6}
 .x-card-action{position:absolute;bottom:8px;right:12px;font-weight:700;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .x-grid .card-link:hover .x-card-action{color:var(--olive)}
-.booking-start{display:grid;gap:8px;margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--bd)}
-.booking-start p,.booking-start small{font-size:13px;color:var(--ink-2);margin:0}
 #booking-form{scroll-margin-top:90px}
 @media(max-width:600px){
  .x-discovery-grid,.x-grid{grid-template-columns:minmax(0,1fr);gap:12px}
@@ -23,3 +21,9 @@
  .nudge .nudge-x{right:4px}
  .tabbar a{min-width:0;min-height:44px}
 }
+
+/* Keep the title and venue on separate single lines without shrinking the type. */
+.event-card-line{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-place{font-size:12px;color:var(--muted)}
+.deck-info .event-card-line{display:block;-webkit-line-clamp:unset}
+.deck-info p{min-height:0}
