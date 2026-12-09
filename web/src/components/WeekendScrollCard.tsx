@@ -7,7 +7,6 @@ import { lockScroll } from "@/lib/scrollLock";
 import { nextPlans } from "@/lib/next-plans";
 import { useApp } from "./AppProvider";
 import styles from "./WeekendScrollCard.module.css";
-import tone from "./PopupTone.module.css";
 
 const seenKey = "mt-weekend-scroll-card";
 const popupSound = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/audio/sunday-slip.wav";
@@ -97,7 +96,7 @@ export default function WeekendScrollCard() {
   return (
     <dialog
       ref={dialog}
-      className={`${styles.slip} ${tone.green} ${tone.surface}`}
+      className={styles.slip}
       aria-labelledby={titleId}
       onCancel={event => { event.preventDefault(); setOpen(false); }}
       onClick={event => {
@@ -120,7 +119,7 @@ export default function WeekendScrollCard() {
           {plans.map(event => <li key={event.id}><Link href={eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
-        <h2 id={titleId}>Scroll hi karoge toh Sunday aa jayega.</h2>
+        <h2 id={titleId} className={styles.introTitle}>Scroll hi karoge toh Sunday aa jayega.</h2>
         <button type="button" className={styles.action} onClick={() => setShowPlans(true)}>Show me {plans.length === 1 ? "a plan" : plans.length + " plans"} <span aria-hidden="true">↗</span></button>
       </>}
     </dialog>

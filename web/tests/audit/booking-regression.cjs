@@ -723,7 +723,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()},{timeout:10000}).toBe(true);
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
    await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
+   await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
    const frame=await slip.boundingBox();
+   expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
+   expect(frame.width).toBeLessThan(270);
    const closeBox=await slip.getByRole('button',{name:'Dismiss plan suggestions'}).boundingBox();
    expect(Math.abs(frame.x+frame.width/2-width/2)).toBeLessThan(3);
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
@@ -737,6 +740,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await pauseForDemo();
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
    await expect(slip.getByRole('link')).toHaveCount(3);
+   const planFrame=await slip.boundingBox();
+   expect(Math.abs(planFrame.width-planFrame.height)).toBeLessThan(2);
    await expect(slip.getByRole('link',{name:/Boards & Chai/})).toHaveAttribute('href','/event/?id=memory-804');
    await expect(slip.getByRole('link',{name:/Coffee Rave/})).toHaveAttribute('href','/event/?id=memory-810');
    if(shots) await page.screenshot({path:path.join(shots,`01b-plans-${width}.png`),animations:'disabled'});
