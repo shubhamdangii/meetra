@@ -18,3 +18,15 @@ button.card { cursor: pointer; }
 
 .community { margin-top: 1.5rem; }
 .community h4 { margin: 0 0 .75rem; }
+
+/* The homepage archive uses the laptop design without changing its mobile grid. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .archive .filters { margin: .75rem 0 1rem; }
+  .archive .filters button { border-color: #d6d8c7; border-radius: 999px; font-size: 14px; }
+  .archive .filters button[aria-pressed="true"] { color: var(--ink); background: var(--neon); border-color: var(--neon); }
+  .archive .group { margin-top: 1rem; }
+  .archive .grid { gap: 14px; }
+  .archive .card { border-color: #d6d8c7; border-radius: 14px; background: #fffdf7; }
+  .archive .picture { aspect-ratio: 16 / 10; }
+  .archive .caption { padding: .8rem; }
+}
