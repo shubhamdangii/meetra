@@ -15,9 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install pinned Supabase CLI
+        run: |
+          npm install --prefix /tmp/mfa-cli supabase@3.5.0 --no-fund --no-audit
+          echo /tmp/mfa-cli/node_modules/.bin >> "$GITHUB_PATH"
       - name: Install locked web dependencies
         working-directory: web
         run: npm ci --no-fund --no-audit
