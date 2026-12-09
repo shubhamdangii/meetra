@@ -25,10 +25,104 @@ function openLabel(row: DiaryRow) {
   return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : "View meetup series photos";
 }
 
+function ExperienceControls({ current, openSeries, onStep }: {
+  current: DiaryRow; openSeries: (row: DiaryRow) => void; onStep: (direction: number) => void;
+}) {
+  return <div className={styles.carouselControls}>
+    <button type="button" aria-label="Previous experience" onClick={() => onStep(-1)}>←</button>
+    <div className={styles.selectedExperience}>
+      <strong aria-live="polite">{current.title}</strong>
+      <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
+      {current.photoSource === "album"
+        ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}>{openLabel(current)} →</Link>
+        : <button type="button" className={styles.seriesLink}
+            aria-label={`View meetup series photos for ${current.title}, ${dateFormat.format(new Date(current.starts_at))}`}
+            onClick={() => openSeries(current)}>{openLabel(current)} →</button>}
+    </div>
+    <button type="button" aria-label="Next experience" onClick={() => onStep(1)}>→</button>
+  </div>;
+}
+
+function PhoneCarousel({ rows, city, openSeries }: {
+  rows: DiaryRow[]; city: string; openSeries: (row: DiaryRow) => void;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(0);
+  const [active, setActive] = useState(0);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const current = rows[active] ?? rows[0];
+
+  function stopTracking() {
+    if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
+  }
+  useEffect(() => () => {
+    if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
+  }, []);
+
+  function center(index: number) {
+    const rail = track.current;
+    const card = rail?.children[index];
+    if (!rail || !(card instanceof HTMLElement)) return;
+    stopTracking();
+    activeRef.current = index;
+    setActive(index);
+    rail.scrollTo({
+      left: card.offsetLeft + card.offsetWidth / 2 - rail.clientWidth / 2,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }
+
+  function trackScroll() {
+    stopTracking();
+    scrollTimer.current = setTimeout(() => {
+      const rail = track.current;
+      if (!rail) return;
+      const middle = rail.scrollLeft + rail.clientWidth / 2;
+      let nearest = 0;
+      let distance = Infinity;
+      Array.from(rail.children).forEach((card, index) => {
+        if (!(card instanceof HTMLElement)) return;
+        const offset = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle);
+        if (offset < distance) { nearest = index; distance = offset; }
+      });
+      if (nearest === activeRef.current) return;
+      activeRef.current = nearest;
+      setActive(nearest);
+      setExpanded(null);
+    }, 110);
+  }
+
+  function step(direction: number) {
+    setExpanded(null);
+    center((activeRef.current + direction + rows.length) % rows.length);
+  }
+
+  return <div data-phone-carousel role="region" aria-roledescription="carousel" aria-label={`Past event photos in ${cityName(city)}`}>
+    <div ref={track} className={styles.phoneTrack} onScroll={trackScroll} data-expanded={expanded !== null}
+      onKeyDown={event => {
+        if (event.key === "Escape") setExpanded(null);
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          step(event.key === "ArrowRight" ? 1 : -1);
+        }
+      }}>
+      {rows.map((row, index) => <button type="button" key={row.plan_ref} className={styles.phoneSlide}
+        aria-label={`${row.title}, ${dateFormat.format(new Date(row.starts_at))}`}
+        aria-current={index === active ? "true" : undefined} aria-expanded={index === expanded}
+        onClick={() => { center(index); setExpanded(previous => previous === index ? null : index); }}>
+        <MemoryImage src={row.cover} alt="" loading="eager" decoding="async" draggable={false} />
+      </button>)}
+    </div>
+    <ExperienceControls current={current} openSeries={openSeries} onStep={step} />
+  </div>;
+}
+
 function EventCarousel({ rows, city, fallback, openSeries }: {
   rows: DiaryRow[]; city: string; fallback: ReactNode; openSeries: (row: DiaryRow) => void;
 }) {
   const [allowMotion, setAllowMotion] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState(0);
   const controller = useRef<FlexController | null>(null);
@@ -40,16 +134,24 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const touchQuery = window.matchMedia("(max-width: 820px), (pointer: coarse)");
     const update = () => {
-      setAllowMotion(!query.matches);
-      if (query.matches) setReady(false);
+      setPhone(touchQuery.matches);
+      setAllowMotion(!query.matches && !touchQuery.matches);
+      if (query.matches || touchQuery.matches) setReady(false);
     };
     update();
     query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    touchQuery.addEventListener("change", update);
+    return () => {
+      query.removeEventListener("change", update);
+      touchQuery.removeEventListener("change", update);
+    };
   }, []);
 
-  if (items.length < 2 || !allowMotion) return fallback;
+  if (items.length < 2) return fallback;
+  if (phone) return <PhoneCarousel rows={slides} city={city} openSeries={openSeries} />;
+  if (!allowMotion) return fallback;
   return <>
     <div className={styles.carouselStage} data-flex-ready={ready}>
       <div className={styles.carouselCanvas} inert={!ready} aria-hidden={!ready}>
@@ -60,19 +162,8 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
       </div>
       {!ready && fallback}
     </div>
-    {ready && current && <div className={styles.carouselControls}>
-      <button type="button" aria-label="Previous experience" onClick={() => controller.current?.stepBy(-1)}>←</button>
-      <div className={styles.selectedExperience}>
-        <strong>{current.title}</strong>
-        <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
-        {current.photoSource === "album"
-          ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}>{openLabel(current)} →</Link>
-          : <button type="button" className={styles.seriesLink}
-              aria-label={`View meetup series photos for ${current.title}, ${dateFormat.format(new Date(current.starts_at))}`}
-              onClick={() => openSeries(current)}>{openLabel(current)} →</button>}
-      </div>
-      <button type="button" aria-label="Next experience" onClick={() => controller.current?.stepBy(1)}>→</button>
-    </div>}
+    {ready && current && <ExperienceControls current={current} openSeries={openSeries}
+      onStep={direction => controller.current?.stepBy(direction)} />}
   </>;
 }
 

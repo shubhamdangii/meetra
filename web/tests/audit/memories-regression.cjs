@@ -95,7 +95,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await page.goto(base + '/#past-experiences');
      const archive = page.getByRole('region', {name:'Past experiences.'});
      const jaipur = archive.getByRole('region', {name:'Jaipur'});
-     await expect(jaipur.locator('time')).toHaveCount(4);
+     await expect(jaipur.locator('time')).toHaveCount(width < 821 ? 1 : 4);
      await expect(archive.getByRole('button',{name:'All cities',exact:true})).toHaveCount(0);
      await expect(archive.getByText('Gouransh Is Live')).toHaveCount(0);
      await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
@@ -105,6 +105,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if (process.env.GALLERY_SCREENSHOT_DIR) {
        await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR, `gallery-${width}.png`)});
      }
+     if (width <= 820 && !(await jaipur.getByRole('button',{name:/View meetup series photos/}).count()))
+       await jaipur.getByRole('button',{name:'Next experience'}).click();
      await jaipur.getByRole('button',{name:/View meetup series photos/}).first().click();
      await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('Meetup series photo');
      await page.keyboard.press('Escape');
@@ -127,7 +129,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
  }
  if (process.env.PAST_FLEX_WEBGL) await check('homepage Flex Carousel uses event photos, expands and changes city', async () => {
-   const f = await fixture({flex:true});
+   const f = await fixture({flex:true,width:1440});
    const { page, state } = f;
    state.plans[1] = {...state.plans[1], title:'Sketch Walk', event_type:'Sketch Walk'};
    state.plans.push({...state.plans[0],id:909,plan_ref:'memories-bhilwara-909',title:'Bhilwara meetup',city_slug:'bhilwara'});
@@ -143,7 +145,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
    const box=await carousel.boundingBox();
    const y=box.y+box.height/2;
-   await page.touchscreen.tap(box.x+box.width/2,y);
+   await page.mouse.click(box.x+box.width/2,y);
    await expect(carousel).toHaveAttribute('data-expanded','true');
    await carousel.press('Escape');
    await expect(carousel).toHaveAttribute('data-expanded','false');
@@ -153,6 +155,44 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
    await expect(archive.getByRole('region',{name:'Bhilwara'})).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ await check('homepage phone carousel swipes and opens a photo with WebGL blocked', async () => {
+   const f=await fixture({flex:true,width:390});
+   const {page,state,ctx}=f;
+   state.plans[1]={...state.plans[1],title:'Sketch Walk',event_type:'Sketch Walk'};
+   await ctx.addInitScript(()=>{
+     const get=HTMLCanvasElement.prototype.getContext;
+     HTMLCanvasElement.prototype.getContext=function(kind,...options){
+       return kind.startsWith('webgl') ? null : get.call(this,kind,...options);
+     };
+   });
+   await page.goto(base+'/#past-experiences');
+   const archive=page.getByRole('region',{name:'Past experiences.'});
+   const carousel=archive.getByRole('region',{name:'Past event photos in Jaipur'});
+   await expect(carousel).toHaveAttribute('data-phone-carousel','true');
+   await expect(carousel.locator('canvas')).toHaveCount(0);
+   const first=carousel.getByRole('button',{name:/^Boards & Chai,/}).first();
+   const second=carousel.getByRole('button',{name:/^Sketch Walk,/});
+   await first.scrollIntoViewIfNeeded();
+   const box=await first.boundingBox();
+   const y=Math.round(box.y+box.height/2), x=Math.round(box.x+box.width/2+66);
+   await page.touchscreen.tap(box.x+box.width/2,y);
+   await expect(first).toHaveAttribute('aria-expanded','true');
+   const cdp=await ctx.newCDPSession(page);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+   for(let step=1;step<=10;step++){
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-step*23,y}]});
+     await page.waitForTimeout(27);
+   }
+   await page.waitForTimeout(110);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await expect(second).toHaveAttribute('aria-current','true');
+   await expect(first).toHaveAttribute('aria-expanded','false');
+   await expect(carousel.getByRole('button',{name:/View meetup series photos for Sketch Walk/})).toBeVisible();
+   await carousel.getByRole('button',{name:'Previous experience'}).click();
+   await expect(first).toHaveAttribute('aria-current','true');
+   await expect(carousel.getByRole('link',{name:/View album/})).toBeVisible();
    await close(f);
  });
  await check('homepage archive starts in the visitor’s saved navbar city', async () => {
@@ -173,7 +213,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(archive.getByRole('alert')).toBeVisible();
    f.state.memoryFail = false;
    await archive.getByRole('button',{name:'Retry'}).click();
-   await expect(archive.locator('time')).toHaveCount(3);
+   await expect(archive.locator('time')).toHaveCount(1);
    await close(f);
  });
  await check('past list includes host-less completed memories and excludes future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await close(f)});
