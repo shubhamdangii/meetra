@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
+import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
 import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
@@ -24,6 +25,7 @@ export default function HomePage() {
       <WeekendScrollCard />
       <div className="landing-below">
         <LandingDiscovery />
+        <GiftSurprise />
         <TrendingSanta />
         <LaptopCategories />
         <PriceRows />
