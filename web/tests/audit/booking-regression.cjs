@@ -541,6 +541,34 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(location.getByText('Public venue landmark',{exact:false})).toBeVisible();
    await close(f);
  });
+ await check('login note types with keyboard clicks after a gesture and respects reduced motion',async()=>{
+   const f=await fixture({logged:false,width:390,touch:true}),p=f.page;
+   await p.addInitScript(()=>{
+     window.loginClicks=0;
+     const create=AudioContext.prototype.createBufferSource;
+     AudioContext.prototype.createBufferSource=function(){
+       window.loginClicks++;
+       return create.call(this);
+     };
+   });
+   await p.goto(base+'/login/');
+   const note=p.locator('.login-typing-note');
+   await expect(note.locator('.sr')).toHaveText(/Kitne single ho/);
+   await p.getByLabel('Email',{exact:true}).tap();
+   await note.scrollIntoViewIfNeeded();
+   await expect.poll(()=>p.evaluate(()=>window.loginClicks)).toBeGreaterThan(0);
+   await expect(note.locator('.login-typing-pending')).toHaveCount(0);
+   await p.getByRole('button',{name:'Forgot password?'}).tap();
+   await expect(note).toHaveCount(0);
+   await expect(p.getByRole('button',{name:'Send reset link',exact:false})).toBeVisible();
+   await p.emulateMedia({reducedMotion:'reduce'});
+   await p.goto(base+'/login/');
+   await note.scrollIntoViewIfNeeded();
+   await expect(note.locator('.login-typing-pending')).toHaveCount(0);
+   await p.getByLabel('Email',{exact:true}).tap();
+   expect(await p.evaluate(()=>window.loginClicks)).toBe(0);
+   await close(f);
+ });
  await check('customer mobile login and profile checklist',async()=>{
    const guest=await fixture({logged:false,width:390,touch:true});
    await guest.page.goto(base+'/events/');
