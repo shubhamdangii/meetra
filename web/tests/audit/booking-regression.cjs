@@ -103,7 +103,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
- for (const width of [320, 390, 600, 1366]) {
+ for (const width of [320, 390, 600, 601, 820, 900, 1366]) {
    await check(`swap hero shows the city, event link and hanging cards at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });
      const { page, state } = f;
@@ -121,6 +121,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
      await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet your people.');
+     await expect(hero.locator('.swap-h1 .swap-to')).toHaveCSS('clip-path','none');
      await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
      await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
      for (const photo of await hero.locator('.swap-art figure img').all()) {
@@ -128,8 +129,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      }
      if(width>600){
        await expect(hero.locator('.pol-quip').first()).toBeHidden();
-       const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>el.scrollWidth<=el.clientWidth&&getComputedStyle(el).whiteSpace==='nowrap'));
+       await page.evaluate(()=>document.fonts.ready);
+       const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
+         const range=document.createRange();
+         range.selectNodeContents(el);
+         const text=range.getBoundingClientRect();
+         return el.scrollWidth<=el.clientWidth && getComputedStyle(el).whiteSpace==='nowrap'
+           && [.05,.5,.95].every(probe=>el.parentElement.contains(
+             document.elementFromPoint(text.x+text.width*probe,text.y+text.height*.75)
+           ));
+       }));
        expect(fit).toBe(true);
+       const cta=hero.getByRole('link',{name:'Explore meetups'});
+       expect(await cta.evaluate(el=>{
+         const box=el.getBoundingClientRect();
+         return el.contains(document.elementFromPoint(box.x+box.width/2,box.bottom-3));
+       })).toBe(true);
      }
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
@@ -139,7 +154,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    });
  }
- await check('desktop landing shows three real cards, working filters and unchanged narrow layout', async () => {
+ await check('desktop landing circular carousel focuses side cards and follows search and date filters', async () => {
    const f = await fixture({width:1366});
    const {page,state} = f;
    const plan=state.plans[3];
@@ -147,42 +162,78 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      {...plan,id:910,plan_ref:'desktop-910',title:'Run Club',category:'sports'},
      {...plan,id:911,plan_ref:'desktop-911',title:'Boards & Chai',category:'games'},
      {...plan,id:912,plan_ref:'desktop-912',title:'Introverts Dinner',category:'food'},
+     {...plan,id:913,plan_ref:'desktop-913',title:'Pottery & Chai',category:'art'},
    ];
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const discovery=page.locator('.laptop-discovery');
-   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
-   await expect(discovery.getByText('booking fee · extras may apply')).toHaveCount(3);
+   const ring=discovery.getByRole('region',{name:'Upcoming plans'});
+   const current=discovery.locator('.laptop-event-body h3');
+   await expect(ring).toHaveAttribute('data-ready','');
+   await expect(ring.getByRole('group')).toHaveCount(4);
+   await expect(discovery.getByText('booking fee · extras may apply')).toBeVisible();
    await expect(page.locator('.swap-hero .swap-art figure')).toHaveCount(4);
    await expect(page.locator('.laptop-final')).toBeVisible();
    await expect(page.locator('.deck-fan')).toHaveCount(0);
+
+   const clickCard=async (index, centered=false)=>{
+     await ring.scrollIntoViewIfNeeded();
+     const card=ring.locator(`[data-cc-index="${index}"] .circular-carousel__tile`);
+     await expect.poll(()=>card.evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-cc-index]')?.getAttribute('data-cc-index');
+     })).toBe(String(index));
+     if (centered) await expect.poll(()=>card.evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       const stage=el.closest('.circular-carousel').getBoundingClientRect();
+       return Math.abs(r.x+r.width/2-stage.x-stage.width/2);
+     })).toBeLessThan(2);
+     const rect=await card.boundingBox();
+     await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+   };
+   await clickCard(1);
+   await expect(current).toHaveText('Boards & Chai');
+   await expect(page).toHaveURL(base+'/');
+   await discovery.getByRole('button',{name:'Next plan'}).click();
+   await expect(current).toHaveText('Introverts Dinner');
+   await ring.press('ArrowLeft');
+   await expect(current).toHaveText('Boards & Chai');
+   await expect(discovery.getByRole('link',{name:'View details'})).toHaveAttribute('href','/event/?id=desktop-911');
+   await clickCard(1,true);
+   await expect(page).toHaveURL(/event.*id=desktop-911/);
+   await page.goto(base+'/');
+
+   await expect(ring).toHaveAttribute('data-ready','');
+   await ring.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().bottom+18,behavior:'instant'}));
+   await expect.poll(()=>ring.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThan(0);
+   await discovery.getByRole('button',{name:'Next plan'}).click();
+   await expect(current).toHaveText('Boards & Chai');
    await discovery.getByRole('button',{name:'Sports',exact:true}).click();
-   await expect(discovery.locator('.laptop-event-card')).toHaveCount(1);
-   await expect(discovery.locator('.laptop-event-card')).toHaveAttribute('href','/event/?id=desktop-910');
+   await expect(ring).toHaveCount(0);
+   await expect(discovery.locator('.laptop-event-image')).toHaveAttribute('href','/event/?id=desktop-910');
    await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('not a real meetup');
    await expect(discovery.getByText('No upcoming meetups match your filters.')).toBeVisible();
    await discovery.getByRole('button',{name:'Clear filters'}).click();
-   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
+   await expect(ring.getByRole('group')).toHaveCount(4);
    await discovery.getByRole('combobox',{name:'Select date'}).selectOption('today');
-   await expect(discovery.locator('.laptop-event-card')).toHaveCount(0);
+   await expect(ring).toHaveCount(0);
    await discovery.getByRole('button',{name:'Clear filters'}).click();
    for (const width of [1024, 1280, 1440, 1920]) {
      await page.setViewportSize({width,height:850});
-     await expect(discovery).toBeVisible();
+     await expect(ring).toBeVisible();
      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
-     const cards=await discovery.locator('.laptop-event-card').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().top));
-     expect(new Set(cards).size).toBe(1);
    }
    for (const width of [1023,768,390]) {
      await page.setViewportSize({width,height:850});
      await expect(page.locator('#ps-q')).toBeVisible();
-     await expect(page.locator('.deck-fan')).toBeVisible();
+     await expect(page.locator('#deck .circular-carousel')).toBeVisible();
      await expect(discovery).toHaveCount(0);
      await expect(page.locator('.laptop-final')).toBeHidden();
    }
    await page.setViewportSize({width:1366,height:850});
-   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
+   await expect(ring.getByRole('group')).toHaveCount(4);
    await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('Run Club');
+   await expect(current).toHaveText('Run Club');
    await discovery.getByRole('button',{name:'Search',exact:true}).click();
    await expect(page).toHaveURL(/events.*q=Run\+Club/);
    await close(f);
@@ -197,25 +248,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base + '/');
    const carousel = page.getByRole('region', { name: 'Upcoming plans' });
    await carousel.hover();
-   const current = carousel.locator('.front .deck-hit');
-   await expect(current).toHaveAttribute('href', /memory-804$/);
+   const current = page.locator('#deck .deck-info h3');
+   await expect(current).toHaveText('Boards & Chai');
    await expect(page.locator('#deck').getByRole('button', {name:/sound on|sound off/i})).toHaveCount(0);
-   await page.mouse.wheel(100, 3);
-   await expect(current).toHaveAttribute('href', /memory-901$/);
-   await page.mouse.wheel(14, 0);
-   await page.mouse.wheel(6, 0);
-   await page.mouse.wheel(-110, 0);
-   await expect(current).toHaveAttribute('href', /memory-804$/);
+   await page.mouse.wheel(35, 3);
+   await expect(current).not.toHaveText('Boards & Chai');
+   await carousel.press('Home');
+   await expect(current).toHaveText('Boards & Chai');
    await carousel.hover();
    const scroll = await page.evaluate(() => scrollY);
    await page.mouse.wheel(0, 150);
    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
-   await expect(current).toHaveAttribute('href', /memory-804$/);
+   await expect(current).toHaveText('Boards & Chai');
    await expect(page).toHaveURL(base + '/');
    await close(f);
  });
  await check('landing carousel settles a small trackpad gesture during a stationary press', async () => {
-   const f = await fixture({width:900});
+   const f = await fixture({width:900,touch:true});
    const {page,state} = f;
    state.plans.push({...state.plans[3],id:901,plan_ref:'memory-901',title:'Second plan'});
    await page.emulateMedia({ reducedMotion:'no-preference' });

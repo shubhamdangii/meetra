@@ -3,7 +3,7 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type Ref, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -505,20 +505,51 @@ function useEventPhaseClock(events: MeetEvent[]) {
   }, [events]);
   return now;
 }
-const PHONE_DECK_QUERY = "(max-width: 600px)";
-const isPhoneDeck = () => window.matchMedia(PHONE_DECK_QUERY).matches;
-function subscribePhoneDeck(update: () => void) {
-  const media = window.matchMedia(PHONE_DECK_QUERY);
+const CIRCULAR_DECK_QUERY = "(max-width: 600px), (hover: hover) and (pointer: fine)";
+const isCircularDeck = () => window.matchMedia(CIRCULAR_DECK_QUERY).matches;
+function subscribeCircularDeck(update: () => void) {
+  const media = window.matchMedia(CIRCULAR_DECK_QUERY);
   media.addEventListener("change", update);
   return () => media.removeEventListener("change", update);
 }
 
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
-export function Deck() {
+function PlanCarousel({ plans, controller, onChange, desktop = false }: {
+  plans: MeetEvent[];
+  controller: Ref<CarouselController>;
+  onChange: (index: number) => void;
+  desktop?: boolean;
+}) {
   const router = useRouter();
+  const sparse = plans.length < 5;
+  return <CircularCarousel
+    items={plans.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), fallback: plan.emoji }))}
+    preset={sparse ? "orbit" : "cylinder"}
+    intro="none"
+    cardWidth={desktop ? 240 : 190}
+    aspectRatio={0.8}
+    gap={sparse ? 10 : 4}
+    curve={0.72}
+    tilt={sparse ? -8 : -5}
+    autoplay="off"
+    momentum={0.30}
+    parallax={0}
+    stretch={0}
+    cornerRadius={16}
+    fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
+    controllerRef={controller}
+    ariaLabel="Upcoming plans"
+    onChange={onChange}
+    onItemClick={(_, index, centered) => {
+      if (centered && plans[index]) router.push(eventUrl(plans[index]));
+    }}
+  />;
+}
+
+export function Deck() {
   const carousel = useRef<CarouselController>(null);
   const reduceMotion = useReducedMotion();
-  const phoneDeck = useSyncExternalStore(subscribePhoneDeck, isPhoneDeck, () => false);
+  const circularDeck = useSyncExternalStore(subscribeCircularDeck, isCircularDeck, () => false);
   const { catalogError, customLoaded } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
@@ -554,7 +585,7 @@ export function Deck() {
   const hand = [...diverse(dates.filter((e) => !isSoldOut(e, counts))), ...diverse(dates.filter((e) => isSoldOut(e, counts)))].slice(0, 7);
   const handKey = hand.map((e) => e.id).join("|");
   const n = hand.length;
-  const circular = phoneDeck && n > 1;
+  const circular = circularDeck && n > 1;
   useEffect(() => { setFront(0); }, [when, handKey, circular]);
   useEffect(() => {
     const fan = fanRef.current;
@@ -614,12 +645,12 @@ export function Deck() {
     return () => { observer.disconnect(); setDeckVisible(false); };
   }, [n, ready, customLoaded, circular]);
   useEffect(() => {
-    if (phoneDeck || reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
+    if (circularDeck || reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
     const timer = window.setInterval(() => {
       if (!document.hidden && !pointerStart.current) setFront((current) => (current + 1) % n);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [front, n, phoneDeck, reduceMotion, deckPaused, deckHover, deckFocus, deckVisible]);
+  }, [front, n, circularDeck, reduceMotion, deckPaused, deckHover, deckFocus, deckVisible]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || !n) return;
@@ -670,29 +701,7 @@ export function Deck() {
         ) : (
           <>
             {circular ? <div className={`deck-fan deck-circular${n < 5 ? " deck-sparse" : ""}`}>
-              <CircularCarousel
-                key={`${when}:${handKey}`}
-                items={hand.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), fallback: plan.emoji }))}
-                preset={n < 5 ? "orbit" : "cylinder"}
-                intro="none"
-                cardWidth={190}
-                aspectRatio={0.8}
-                gap={n < 5 ? 10 : 4}
-                curve={0.72}
-                tilt={n < 5 ? -8 : -5}
-                autoplay="off"
-                momentum={0.30}
-                parallax={0}
-                stretch={0}
-                cornerRadius={16}
-                fadeColor="#fdfdf7"
-                controllerRef={carousel}
-                ariaLabel="Upcoming plans"
-                onChange={setFront}
-                onItemClick={(_, index, centered) => {
-                  if (centered && hand[index]) router.push(eventUrl(hand[index]));
-                }}
-              />
+              <PlanCarousel key={`${when}:${handKey}`} plans={hand} controller={carousel} onChange={setFront} />
             </div> : <motion.div className="deck-fan" style={{ x: offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
               if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
                 ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
@@ -776,7 +785,7 @@ export function Deck() {
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
                 className={k === front % n ? "on" : ""} onClick={() => focusPlan(k)} />)}</div>
-              {!phoneDeck && !reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
+              {!circularDeck && !reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}
             {cur && (
@@ -912,12 +921,6 @@ export function HostBandPhoto() {
 
 /* ---------- search + kinds of plans: sticks under the header while you scroll ---------- */
 const QUICK_CATS = ["food", "games", "sports", "night", "outing", "trips", "art", "music"];
-function MoodLinks() {
-  return <nav className="wrap mood-links" aria-label="Find a plan by mood"><span>Meri social battery...</span>
-    {[[ "Low-key chai", "food" ], ["Kuch competitive", "games"], ["Ghar se nikalo bas", "all"]].map(([label, cat]) =>
-      <Link key={cat} className="btn btn-white btn-sm" href={`/events/?booking=open${cat === "all" ? "" : "&cat=" + cat}`}>{label}</Link>)}
-  </nav>;
-}
 export function PlanSearch() {
   const { list } = useCityPlans();
   const router = useRouter();
@@ -926,7 +929,6 @@ export function PlanSearch() {
   const cats = QUICK_CATS.filter((c) => counts[c]);
   return (
     <>
-      <div className="sheet-top" aria-hidden="true" />
       <div className="plan-search">
         <div className="wrap">
           <form className="srch-bar" role="search" onSubmit={(ev) => { ev.preventDefault(); const t = q.trim(); router.push(t ? `/events/?q=${encodeURIComponent(t)}` : "/events/"); }}>
@@ -939,8 +941,7 @@ export function PlanSearch() {
           </form>
         </div>
       </div>
-      <MoodLinks />
-      {cats.length > 0 && (
+        {cats.length > 0 && (
         <div className="wrap ps-cats-wrap">
             <nav className="ps-cats" aria-label="Kinds of plans">
               <Link href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
@@ -990,7 +991,7 @@ function DesktopDiscovery() {
   const dates = list.filter(e => bookingState(e, now) === "open");
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && dates.some(e => e.cat === c.id));
   const filtered = filterLandingEvents(dates, today, now, query, category, when);
-  const cards = nextBookableDates(filtered, counts, now).slice(0, 3);
+  const cards = nextBookableDates(filtered, counts, now).slice(0, 7);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
   if (when !== "all") params.set("when", when);
@@ -1017,21 +1018,52 @@ function DesktopDiscovery() {
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
-    <MoodLinks />
-    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Upcoming near you</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
+    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
-      : cards.length ? <div className="laptop-event-grid">{cards.map(e => {
-        const eventCity = cityName(e.city);
-        const place = city === "all" && e.area && e.area !== eventCity ? `${e.area} · ${eventCity}` : e.area || eventCity;
-        return <Link href={eventUrl(e)} key={e.id} className="laptop-event-card">
-          <div className="laptop-event-image"><Poster e={e} badge={false} /></div>
-          <div className="laptop-event-body"><h3 className="event-card-line" title={e.title}>{e.title}</h3>
-            <div className="laptop-event-meta"><div><span>{relDay(e.date, today)} · {e.time}</span><span className="event-card-line" title={place}>{place}</span></div><span className="laptop-price"><b>{priceShort(e)}</b><small>{priceLabel(e)}</small></span></div>
-            <div className="laptop-event-bottom"><span>{hostLine(e)}</span><b>{isSoldOut(e, counts) ? "Join waitlist" : "View details"} <Arrow /></b></div>
-          </div>
-        </Link>})}</div> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
+      : cards.length ? <DesktopPlanCarousel
+        key={JSON.stringify([city, query.trim(), when, category, cards.map(card => card.id)])}
+        plans={cards} today={today} city={city} counts={counts}
+      /> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
   </section>;
+}
+
+function DesktopPlanCarousel({ plans, today, city, counts }: {
+  plans: MeetEvent[];
+  today: Date;
+  city: string;
+  counts: ReadonlyMap<string, PlanCount>;
+}) {
+  const carousel = useRef<CarouselController>(null);
+  const [front, setFront] = useState(0);
+  const event = plans[front] ?? plans[0];
+  const eventCity = cityName(event.city);
+  const place = city === "all" && event.area && event.area !== eventCity ? `${event.area} · ${eventCity}` : event.area || eventCity;
+  const action = isSoldOut(event, counts) ? "Join waitlist" : "View details";
+
+  return <div className="laptop-plan-carousel">
+    {plans.length > 1 ? <>
+      <div className="laptop-plan-ring">
+        <PlanCarousel plans={plans} controller={carousel} onChange={setFront} desktop />
+      </div>
+      <div className="flow-dots" aria-label="Plans">
+        {plans.map((plan, index) => <button key={plan.id} type="button" aria-label={`Plan ${index + 1}: ${short(plan.title)}`}
+          className={index === front ? "on" : ""} aria-current={index === front || undefined}
+          onClick={() => carousel.current?.focusIndex(index)} />)}
+      </div>
+    </> : <Link href={eventUrl(event)} className="laptop-event-image" aria-label={event.title}><Poster e={event} badge={false} /></Link>}
+    <div className="laptop-event-body">
+      <h3 className="event-card-line" title={event.title}>{event.title}</h3>
+      <p className="event-card-line" title={place}>{place}</p>
+      <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
+      <p><b>{priceShort(event)}</b> <span>{priceLabel(event)}</span></p>
+      <div className="laptop-plan-actions">
+        {plans.length > 1 && <button className="btn btn-white btn-sm" type="button" aria-label="Previous plan" onClick={() => carousel.current?.stepBy(-1)}>←</button>}
+        <Link href={eventUrl(event)} className="btn btn-sun btn-sm">{action} <Arrow /></Link>
+        {plans.length > 1 && <button className="btn btn-white btn-sm" type="button" aria-label="Next plan" onClick={() => carousel.current?.stepBy(1)}>→</button>}
+      </div>
+    </div>
+  </div>;
 }
 
 export function LaptopCategories() {
