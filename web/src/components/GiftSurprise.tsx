@@ -61,8 +61,8 @@ export default function GiftSurprise() {
   }
 
   return (
-    <div className={`wrap ${styles.section}`}>
-      <button ref={button} type="button" className={styles.button} aria-haspopup="dialog" data-unwrapping={unwrapping} onClick={open}>
+    <>
+      <button ref={button} type="button" className={styles.button} aria-label="Unwrap the surprise gift" aria-haspopup="dialog" data-unwrapping={unwrapping} onClick={open}>
         <span className={styles.trigger} aria-hidden="true">
           <svg viewBox="0 0 120 120" className={styles.edge} fill="none">
             <defs>
@@ -84,10 +84,6 @@ export default function GiftSurprise() {
             <Image className={styles.lid} src={giftArt} width={256} height={256} loading="lazy" unoptimized alt="" />
           </span>
         </span>
-        <span className={styles.message}>
-          <strong className={styles.headline}>A little something for you.</strong>
-          <span className={styles.unwrap}>Tap to unwrap</span>
-        </span>
       </button>
 
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={`${id}-title`} aria-describedby={`${id}-detail`}
@@ -100,6 +96,6 @@ export default function GiftSurprise() {
           <Link className={styles.cta} href="/events/?booking=open" onClick={() => dialog.current?.close()}>Find a plan →</Link>
         </div>
       </dialog>
-    </div>
+    </>
   );
 }

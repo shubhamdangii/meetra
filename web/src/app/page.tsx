@@ -25,7 +25,6 @@ export default function HomePage() {
       <WeekendScrollCard />
       <div className="landing-below">
         <LandingDiscovery />
-        <GiftSurprise />
         <TrendingSanta />
         <LaptopCategories />
         <PriceRows />
@@ -53,6 +52,7 @@ export default function HomePage() {
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
         </section>
       </div>
+      <GiftSurprise />
     </>
   );
 }
