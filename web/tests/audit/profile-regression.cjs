@@ -11,9 +11,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false}={}){
+ async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,cardMotion=false,blockWebGL=false,avatar=null}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false};
-  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  state.users[0].avatar_url = avatar;
+  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:cardMotion?'no-preference':'reduce',serviceWorkers:'block'});
+  if(blockWebGL)await ctx.addInitScript(()=>{const context=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type.startsWith('webgl')?null:context.call(this,type,...args);};});await ctx.routeWebSocket('**/*',s=>s.close());
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
@@ -55,11 +57,70 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.locator('#bio').fill('12345678901234');await expect(p.locator('.ps-num b').first()).toHaveText('0');await expect(p.locator('#bio-help')).toContainText('1 more character');
    await p.locator('#bio').fill('123456789012345');await expect(p.locator('.ps-num b').first()).toHaveText('25');await expect(p.locator('#bio-help')).toContainText('Full points (25)');
    await expect(p.getByRole('progressbar',{name:'Priority score progress'})).toHaveAttribute('value','25');
-   await p.locator('.pf-score summary').click();await expect(p.locator('.ps-checks li')).toHaveCount(6);
+   if ((await p.locator('.pf-score').getAttribute('open')) === null) await p.locator('.pf-score summary').click();
+   await expect(p.locator('.ps-checks li')).toHaveCount(6);
    await p.getByRole('link',{name:'Complete three words'}).click();await expect(p.locator('#profile-personality')).toHaveAttribute('open','');
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await save(p);await expect(p.locator('.save-bar')).toHaveCount(0);expect(s.saves[0].p_public.bio).toBe('123456789012345');
    await p.reload();await expect(p.locator('#bio')).toHaveValue('123456789012345');await expect(p.locator('.ps-num b').first()).toHaveText('25');await close(f);
+ });
+ await check('Minglos ID shows photo, updates while editing and keeps private details off the card',async()=>{
+   const f=await fixture({width:320,avatar:'/icons/icon-192.png'}),p=f.page;
+   const card=p.getByRole('region',{name:'Your Minglos ID'});
+   await expect(card.getByRole('img',{name:'Your profile photo'})).toBeVisible();
+   await expect(card.getByRole('heading',{name:'Asha'})).toBeVisible();
+   await expect(card.getByText('Jaipur')).toBeVisible();
+   await p.locator('#displayName').fill('Asha Changed');
+   await expect(card.getByRole('heading',{name:'Asha Changed'})).toBeVisible();
+   await p.locator('#bio').fill('I make friends over chai and a round of cards.');
+   await card.getByRole('button',{name:'Show back'}).click();
+   await expect(card.getByText('I make friends over chai and a round of cards.')).toBeVisible();
+   await expect(card).not.toContainText('Asha Test');
+   await expect(card).not.toContainText('test0@example.invalid');
+   await expect(card).not.toContainText('9876543210');
+   await expect(card).not.toContainText('1998-02-15');
+   await expect(card.locator('canvas')).toHaveCount(0);
+   await card.getByRole('button',{name:'Show front'}).click();
+   await expect(card.getByText('Developer')).toBeVisible();
+   await close(f);
+ });
+ await check('Minglos ID photo and flip remain usable without WebGL',async()=>{
+   const f=await fixture({cardMotion:true,blockWebGL:true,avatar:'/icons/icon-192.png'}),p=f.page;
+   const card=p.getByRole('region',{name:'Your Minglos ID'});
+   await expect(card.getByRole('img',{name:'Your profile photo'})).toBeVisible();
+   await card.getByRole('button',{name:'Show back'}).click();
+   await expect(card.getByRole('heading',{name:'About me'})).toBeVisible();
+   await close(f);
+ });
+ if (process.env.PROFILE_WEBGL) await check('Minglos ID 3D lanyard renders, accepts pointer drag and tap, and flips through its button',async()=>{
+   const f=await fixture({cardMotion:true,avatar:'/icons/icon-192.png'}),p=f.page;
+   const card=p.getByRole('region',{name:'Your Minglos ID'});
+   await expect(card.locator('[data-motion-ready="true"]')).toBeVisible({timeout:20000});
+   const canvas=card.locator('canvas');
+   await expect(canvas).toBeVisible();
+   await canvas.scrollIntoViewIfNeeded();
+   const {x,y,width,height}=await canvas.boundingBox();
+   const center={x:x+width*.5,y:y+height*.5};
+   await expect.poll(async()=>{
+     await p.mouse.move(center.x,center.y);
+     return canvas.evaluate(c=>c.style.cursor);
+   },{timeout:10000}).toBe('grab');
+   await p.mouse.down();
+   await expect(canvas).toHaveCSS('cursor','grabbing');
+   await p.mouse.move(center.x+60,center.y-12,{steps:8});
+   await p.mouse.up();
+   await expect(card.getByRole('button',{name:'Show back'})).toBeVisible();
+   await expect.poll(async()=>{
+     await p.mouse.move(center.x+.2,center.y);
+     await p.mouse.move(center.x,center.y+.2);
+     return canvas.evaluate(c=>c.style.cursor);
+   },{timeout:12000}).toBe('grab');
+   await p.mouse.click(center.x,center.y);
+   await expect(card.getByRole('button',{name:'Show front'})).toBeVisible();
+   await card.getByRole('button',{name:'Show front'}).click();
+   await expect(card.getByRole('button',{name:'Show back'})).toBeVisible();
+   if(process.env.PROFILE_SHOTS) await card.screenshot({path:process.env.PROFILE_SHOTS+'/profile-lanyard-webgl.png'});
+   await close(f);
  });
  await check('mobile header avatar stays circular without shrinking the tap target', async () => {
    const f = await fixture();
