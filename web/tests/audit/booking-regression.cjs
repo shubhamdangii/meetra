@@ -232,7 +232,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f = await fixture({width:390,touch:true});
    const {page,state} = f;
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
-   const coverFiles=['boards-and-chai','cake-painting','book-swap','pottery-and-chai'];
+   const coverFiles=['boards-and-chai','cake-painting','book-swap','pottery-and-chai','book-swap','pottery-and-chai'];
    state.plans[3].image_url='/images/landing/boards-and-chai.webp';
    for (const id of [901,902,903,904,905]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`,
      image_url:`/images/landing/${coverFiles[(id-900)%coverFiles.length]}.webp`});
