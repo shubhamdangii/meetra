@@ -224,7 +224,19 @@ export function usePaged<T>(list: T[], size = 10, resetKey = "") {
   const p = Math.min(page, pages);
   return { page: p, pages, setPage, items: list.slice((p - 1) * size, p * size), from: list.length ? (p - 1) * size + 1 : 0, to: Math.min(p * size, list.length), total: list.length };
 }
-export function Pager({ pg }: { pg: ReturnType<typeof usePaged<unknown>> }) {
+/** Server paging: reset synchronously on filter changes, never fetch an old page for new filters. */
+export function useServerPage(key: string) {
+  const [state, setState] = useState({ key, page: 1 });
+  const page = state.key === key ? state.page : 1;
+  const setPage = (page: number) => setState({ key, page });
+  return { page, setPage };
+}
+export function serverPage<T>(items: T[], total: number, state: ReturnType<typeof useServerPage>) {
+  const pages = Math.max(1, Math.ceil(total / 10));
+  return { ...state, pages, items, total, from: total ? (state.page - 1) * 10 + 1 : 0,
+    to: Math.min(state.page * 10, total) };
+}
+export function Pager({ pg }: { pg: Omit<ReturnType<typeof usePaged<unknown>>, "setPage"> & { setPage: (page: number) => void } }) {
   if (pg.total <= 10) return pg.total ? <p className="pager-sum">Showing all {pg.total}</p> : null;
   const go = (n: number) => { pg.setPage(n); setTimeout(() => window.scrollTo({ top: Math.max(0, (document.querySelector(".adm-tabs")?.getBoundingClientRect().top ?? 0) + window.scrollY - 70), behavior: "smooth" }), 0); };
   return (

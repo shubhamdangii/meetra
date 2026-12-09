@@ -63,6 +63,10 @@ async function fakeSupabase(page: Page) {
         case "admin_payments_summary": return json(SUMMARY);
         case "admin_payments": return json(PAYMENTS);
         case "admin_refunds": return json(REFUNDS);
+        case "admin_approvals_page": {
+          const filtered = REQUESTS.filter(x => (!body.p_kind || x.entity === body.p_kind) && (body.p_status === "all" || x.status === body.p_status) && (!body.p_query || x.req_no.toLowerCase().includes(String(body.p_query).toLowerCase())));
+          return json({ items: filtered, total: filtered.length, counts: { pending: REQUESTS.length }, kinds: { refund: REQUESTS.length }, all_count: REQUESTS.length, focus: REQUESTS.find(x => x.req_no === body.p_focus) ?? null });
+        }
         case "admin_requests_list": return json(REQUESTS);
         case "admin_hosts": return json([]);
         case "admin_recheck_refund": await new Promise((r) => setTimeout(r, 400)); return json(null);
