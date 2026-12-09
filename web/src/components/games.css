@@ -22,3 +22,8 @@
 .og-roster li { background: var(--cream,#f4f5e9); padding: 5px 10px; border-radius: 12px; }
 .og-lines { max-height: 13rem; overflow-y: auto; padding-inline-start: 20px; }
 .og-result { white-space: pre-line; }
+
+/* Online Santa activity and invite states. */
+.santa-assignment-notice{border-color:#ead798;background:#fff9e6;color:#55440a;display:grid;gap:5px}
+.santa-assignment-notice p,.santa-invite p{margin:0;font-size:13px}
+.santa-invite .santa-code{margin-bottom:10px;flex-wrap:wrap}

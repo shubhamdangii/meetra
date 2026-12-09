@@ -11,11 +11,11 @@ import { useApp } from "./AppProvider";
 import { compressImage } from "@/lib/imageCompress";
 import { SANTA_THEMES } from "@/lib/games";
 import {
-  CATS, VIDEO_MAX_MB, type SantaGame, type SantaJoinRequest, type SantaMedia, type SantaPair, type SantaPlayer, type SantaVote, type VoteCat,
-  addPost, createGame, deleteGame, errText, joinGame, loadGame, myGames, removePost, rpc, toLocalInput,
+  CATS, VIDEO_MAX_MB, type SantaData, type SantaGame, type SantaHistoryPair, type SantaJoinRequest, type SantaMedia, type SantaPair, type SantaPlayer, type SantaVote, type VoteCat,
+  addPost, createGame, deleteGame, errText, joinGame, loadGame, myGames, removePost, roundHistory, rpc, toLocalInput,
 } from "@/lib/santa";
 
-type Data = { revealed: boolean; game: SantaGame | null; players: SantaPlayer[]; pairs: SantaPair[]; media: SantaMedia[]; votes: SantaVote[]; requests: SantaJoinRequest[]; room: NonNullable<Awaited<ReturnType<typeof loadGame>>["room"]> | null };
+type Data = SantaData;
 
 export default function SantaOnline() {
   const auth = useAuth();
@@ -30,7 +30,7 @@ export default function SantaOnline() {
       <div className="wrap santa"><OnlineRules />
         <SantaHead title="Secret Santa," accent="online." line="Everyone plays on their own phone. Log in to host or join a game." />
         <div className="santa-card">
-          <p>Your name and the person you gift stay private. Only the host sees every pair before the reveal.</p>
+          <p>Your recipient stays private from other players until the reveal. The host can see every pair.</p>
           <Link className="btn btn-sun" href="/login/" onClick={() => auth.rememberNext(back)}>Log in to continue</Link>
           <p className="fine">Just want one phone for everyone? <Link href="/game/?id=secret-santa" style={{ textDecoration: "underline" }}>Play the one-phone version</Link>.</p>
         </div>
@@ -68,7 +68,6 @@ function Lobby({ code }: { code: string | null }) {
   const listVersion = useRef(0);
   const loadGames = useCallback(async () => { const version = ++listVersion.current; setGamesError(false); try { const list = await myGames(sb); if (version === listVersion.current) setGames(list); } catch { if (version === listVersion.current) setGamesError(true); } }, [sb]);
   useEffect(() => { void loadGames(); return () => { ++listVersion.current; }; }, [loadGames]);
-  useEffect(() => { if (!name && auth.me?.display_name) setName(auth.me.display_name); }, [auth.me, name]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); if (busy || actionLock.current) return; setErr("");
@@ -144,17 +143,20 @@ function Lobby({ code }: { code: string | null }) {
 }
 
 /* ---------------- one game ---------------- */
-function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
+function useNow(ms = 1000) { const [n, setN] = useState(() => performance.now()); useEffect(() => { const t = setInterval(() => setN(performance.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 
 function GameView({ id }: { id: string }) {
-  const auth = useAuth(); const sb = auth.client!; const { toast, confirm } = useApp(); const router = useRouter();
+  const auth = useAuth(); const sb = auth.client!; const { toast, confirm, showPlanReaction } = useApp(); const router = useRouter();
   const meId = auth.me?.id ?? ""; const authId = auth.session?.user.id ?? "";
   const [d, setD] = useState<Data | null>(null); const [err, setErr] = useState("");
   const [joinMinutes, setJoinMinutes] = useState(10); const [nextReveal, setNextReveal] = useState(() => toLocalInput(new Date(Date.now() + 24 * 36e5)));
-  const now = useNow();
+  const localNow = useNow();
+  const now = d?.room?.server_now ? new Date(d.room.server_now).getTime() + Math.max(0, localNow - d.receivedAt) : Date.now();
   const loadVersion = useRef(0);
   const actionPending = useRef(false);
-  const load = useCallback(async () => { const version = ++loadVersion.current; try { const data = await loadGame(sb, id); if (version === loadVersion.current) { setD(data); setErr(""); } } catch (x) { if (version === loadVersion.current) setErr(errText(x)); } }, [sb, id]);
+  const [onlineState,setOnlineState]=useState(true);
+  useEffect(()=>{const update=()=>setOnlineState(navigator.onLine);update();window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);}},[]);
+  const load = useCallback(async () => { const version = ++loadVersion.current; try { const data = await loadGame(sb, id, authId); if (version === loadVersion.current) { setD(data); setErr(""); } } catch (x) { if (version === loadVersion.current) setErr(errText(x)); } }, [sb, id, authId]);
   const participating = !!d?.players.some(p => p.user_id === meId && p.status === "active");
   const playing = !!d?.players.some((p) => p.user_id === meId && p.status === "active" && (p.joined_round ?? 1) <= (d.game?.current_round ?? 1));
   useEffect(() => { const refresh = () => { if (!document.hidden && navigator.onLine) void load(); }; refresh(); const t = setInterval(refresh, 30000); window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh); return () => { clearInterval(t); ++loadVersion.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); }; }, [load]);
@@ -165,7 +167,6 @@ function GameView({ id }: { id: string }) {
     const channel = sb.channel(`santa-room-${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "santa_games", filter: `id=eq.${id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "santa_players", filter: `game_id=eq.${id}` }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "santa_pairs", filter: `game_id=eq.${id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "santa_join_requests", filter: `game_id=eq.${id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "santa_media", filter: `game_id=eq.${id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "santa_votes", filter: `game_id=eq.${id}` }, refresh)
@@ -186,7 +187,7 @@ function GameView({ id }: { id: string }) {
   const clockSaysRevealed = !!game?.drawn_at && now >= revealAt;
   const revealed = !!d?.revealed;   // from santa_status: the database decides, never this phone
   const waitingForDb = clockSaysRevealed && !revealed;
-  useEffect(() => { if (!waitingForDb) return; const t = setInterval(load, 5000); return () => clearInterval(t); }, [waitingForDb, load]);
+  useEffect(() => { if (!waitingForDb) return; void load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [waitingForDb, load]);
   // the moment the countdown ends, ask the database again (it decides, not this phone's clock)
   const wasRevealed = useRef(revealed);
   useEffect(() => { if (revealed && !wasRevealed.current) load(); wasRevealed.current = revealed; }, [revealed, load]);
@@ -194,7 +195,7 @@ function GameView({ id }: { id: string }) {
   if (err && !d) return <div className="wrap santa"><OnlineRules /><p className="santa-err" role="alert">{err}</p><button type="button" className="btn btn-sun" onClick={load}>Retry</button> <Link className="btn btn-white" href="/santa/">Back</Link></div>;
   if (!d) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 320 }} /></div>;
   if (!game) return (
-    <div className="wrap santa"><OnlineRules /><SantaHead title="Game not" accent="found." line="It was deleted, or you are not in it. Ask the host for the code." /><Link className="btn btn-sun" href="/santa/">Join with a code</Link></div>
+    <div className="wrap santa"><OnlineRules /><SantaHead title="Game not" accent="found." line="This room may have been deleted, or your account does not have access. Check the invite code with your host." /><Link className="btn btn-sun" href="/santa/">Join with a code</Link></div>
   );
 
   const isHost = game.host_id === meId;
@@ -206,10 +207,15 @@ function GameView({ id }: { id: string }) {
   const activePlayers = currentPlayers.filter((p) => p.status === "active");
   const disconnected = activePlayers.filter((p) => now - new Date(p.last_seen_at).getTime() > 75000);
   const online = activePlayers.length - disconnected.length;
-  const pendingRequests = d.requests.filter((r) => r.status === "pending");
+  const revision = game.assignment_revision ?? 1;
+  const fresh = onlineState && !err && localNow - d.receivedAt < 90000;
+  const windowRemaining = d.room?.join_open && d.room.join_until ? Math.max(0, Math.ceil((new Date(d.room.join_until).getTime()-now)/1000)) : 0;
+  const pendingRequests = windowRemaining > 0 ? d.requests.filter((r) => r.status === "pending") : [];
   const myRequest = d.requests.find((r) => r.user_id === meId);
+  const rawRequestStatus = d.room?.my_request_status ?? myRequest?.status;
+  const myRequestStatus = rawRequestStatus === "pending" && windowRemaining <= 0 ? "rejected" : rawRequestStatus;
   const presence = (p: SantaPlayer) => p.status === "removed" ? "Removed" : p.status === "left" ? "Left" : now - new Date(p.last_seen_at).getTime() > 75000 ? "Disconnected" : "Active";
-  const run = async (fn: () => Promise<void>, ok?: string, reload = true) => { if (actionPending.current) return false; actionPending.current = true; try { await fn(); if (ok) toast(ok); if (reload) await load(); return true; } catch (x) { toast(errText(x)); return false; } finally { actionPending.current = false; } };
+  const run = async (fn: () => Promise<void>, ok?: string, reload = true) => { if (actionPending.current) return false; actionPending.current = true; try { await fn(); if (ok) toast(ok); if (reload) await load(); return true; } catch (x) { toast(errText(x)); await load(); return false; } finally { actionPending.current = false; } };
   const decideJoin = async (r: SantaJoinRequest, decision: "current" | "next" | "reject") => {
     if (decision === "current" && !await confirm({ title: "Add them to this draw?", body: "Everyone’s current assignments will be re-shuffled. The host is confirming this change.", ok: "Re-shuffle this draw", cancel: "Keep current draw", icon: "🎲" })) return;
     await run(() => rpc(sb, "santa_decide_join", { p_game: game.id, p_user: r.user_id, p_decision: decision }), decision === "current" ? "Added to this draw and assignments re-shuffled" : decision === "next" ? "Queued for the next round" : "Join request declined");
@@ -217,7 +223,7 @@ function GameView({ id }: { id: string }) {
   const openWindow = () => run(() => rpc(sb, "santa_join_window", { p_game: game.id, p_open: true, p_minutes: joinMinutes }), `Joining open for ${joinMinutes} minutes`);
   const closeWindow = () => run(() => rpc(sb, "santa_join_window", { p_game: game.id, p_open: false, p_minutes: joinMinutes }), "Joining closed. Pending requests declined.");
   const handleDeparture = async (p: SantaPlayer, action: "keep" | "skip" | "redraw") => {
-    const copy = action === "keep" ? "Keep this participant’s current assignment unchanged?" : action === "skip" ? "Remove this participant from the visible draw without changing anyone else’s assignment?" : "Re-shuffle every active participant’s assignment?";
+    const copy = action === "keep" ? "Keep this participant’s current assignment unchanged?" : action === "skip" ? "Remove their assignment and connect the person who was gifting them to their recipient. Other assignments stay unchanged." : "Re-shuffle every active participant’s assignment?";
     if (!await confirm({ title: "Confirm draw change", body: copy, ok: "Confirm", cancel: "Go back", icon: "🎁" })) return;
     await run(() => rpc(sb, "santa_handle_departure", { p_game: game.id, p_user: p.user_id, p_action: action }), action === "redraw" ? "Active players re-shuffled" : action === "skip" ? "Participant skipped" : "Assignment kept");
   };
@@ -230,7 +236,7 @@ function GameView({ id }: { id: string }) {
   const link = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname.replace(/santa\/?$/, "santa/")}?code=${game.code}` : "";
   const share = async () => {
     const text = `Join my Secret Santa "${game.title}" on minglos. Code: ${game.code}`;
-    try { if (navigator.share) await navigator.share({ title: "Secret Santa", text, url: link }); else { await navigator.clipboard.writeText(`${text} ${link}`); toast("Invite link copied"); } } catch {}
+    try { if (navigator.share) await navigator.share({ title: "Secret Santa", text, url: link }); else { await navigator.clipboard.writeText(`${text} ${link}`); toast("Invite link copied"); } } catch (error) { if ((error as Error)?.name !== "AbortError") toast(`Couldn’t share. Copy the game code: ${game.code}`); }
   };
 
   return (
@@ -240,11 +246,16 @@ function GameView({ id }: { id: string }) {
 
       {err && <p className="santa-err" role="alert">{err} <button type="button" onClick={load}>Retry</button></p>}
       <Countdown revealAt={revealAt} now={now} drawn={!!game.drawn_at} revealed={revealed} />
+      {!fresh && <p className="santa-err" role="status">Room connection is unavailable. Reconnect to see current assignments. <button type="button" onClick={load}>Retry</button></p>}
+      {game.deleting && <p role="status" className="santa-err">This room is being deleted. {isHost ? "Resume deletion in Host settings to finish cleaning up its files." : "The host is removing this room. New uploads are unavailable."}</p>}
+      {game.drawn_at && !game.deleting && (isHost || playing) && <section className="santa-card santa-invite"><div className="santa-code"><span>Invite code</span><b>{game.code}</b><button className="btn btn-white btn-sm" type="button" onClick={share}>Share invite</button></div><p className="fine">{d.room?.join_open && windowRemaining > 0 ? "Joining is open; the host approves each request." : "The host must open joining before new players can request access."}</p></section>}
+      {!revealed && game.drawn_at && (playing || isHost) && revision > 1 && <section className="santa-card santa-assignment-notice" role="status"><b>Assignments updated · revision {revision}</b><p>Someone joined or left, or the host changed the draw. Check your recipient again before buying a gift.</p></section>}
+      {game.draw_needs_repair && !revealed && <p className="santa-err" role="status">The draw needs repair after an account was removed. {isHost ? "Open joining and accept enough players into this draw to repair assignments, or repair once at least three active players are present." : "Wait for the host to repair the draw before gifting."}</p>}
 
       {game.drawn_at && !playing && !isHost && <section className="santa-card santa-late-state" role="status">
-        {myRequest?.status === "pending" ? <><span className="eyebrow">Request sent</span><h2>The host has your request.</h2><p>We’ll update this room as soon as they decide.</p></>
-          : myRequest?.status === "queued_next" ? <><span className="eyebrow">Next round</span><h2>You’re in for the next round.</h2><p>Your name won’t change the assignments in progress.</p></>
-          : myRequest?.status === "rejected" ? <><span className="eyebrow">Joining closed</span><h2>This draw is closed to new players.</h2><p>Ask the host to open a new joining window, or wait for another round.</p></>
+        {myRequestStatus === "pending" ? <><span className="eyebrow">Request sent</span><h2>The host has your request.</h2><p>We’ll update this room as soon as they decide.</p></>
+          : myRequestStatus === "queued_next" ? <><span className="eyebrow">Next round</span><h2>You’re in for the next round.</h2><p>Your name won’t change the assignments in progress.</p></>
+          : myRequestStatus === "rejected" ? <><span className="eyebrow">Joining closed</span><h2>This draw is closed to new players.</h2><p>Ask the host to open a new joining window, or wait for another round.</p><Link className="btn btn-white btn-sm" href={`/santa/?code=${encodeURIComponent(game.code)}`}>Request again</Link></>
           : <><span className="eyebrow">Draw in progress</span><h2>Ask the host to join.</h2><p>They control the joining window and decide whether you join this draw or the next one.</p></>}
       </section>}
 
@@ -267,29 +278,29 @@ function GameView({ id }: { id: string }) {
         </section>
       )}
 
-      {game.drawn_at && playing && myPair && <MyPerson key={`${game.current_round}-${myPair?.receiver_id}`} name={nameOf(myPair.receiver_id)} santa={revealed && mySanta ? nameOf(mySanta.giver_id) : null} budget={game.budget} theme={game.theme} />}
+      {game.drawn_at && fresh && !game.deleting && playing && myPair && !game.draw_needs_repair && <MyPerson key={`${game.current_round}-${revision}-${myPair?.receiver_id}`} name={nameOf(myPair.receiver_id)} santa={revealed && mySanta ? nameOf(mySanta.giver_id) : null} budget={game.budget} theme={game.theme} />}
 
-      {game.drawn_at && (isHost || revealed) && (
+      {game.drawn_at && fresh && !game.deleting && (isHost || (revealed && playing)) && (
         <section className="santa-card">
           <h2>{revealed ? "Who was whose Santa" : "All Santas (only you, the host, can see this)"}</h2>
-          <AllPairs key={currentRound} pairs={d.pairs} nameOf={nameOf} hidden={!revealed} />
+          <AllPairs key={`${currentRound}-${revision}`} pairs={d.pairs} nameOf={nameOf} hidden={!revealed} />
         </section>
       )}
 
-      {game.drawn_at && isHost && <section className="santa-card santa-room-panel">
+      {game.drawn_at && isHost && !game.deleting && <section className="santa-card santa-room-panel">
         <div className="santa-room-title"><div><span className="eyebrow">Host controls</span><h2>Room status</h2></div><span className={`santa-room-pill ${d.room?.draw_status ?? ""}`}>{d.room?.draw_status === "not_started" ? "Not started" : d.room?.draw_status === "completed" ? "Completed" : "In progress"}</span></div>
         <div className="santa-room-metrics">
           <div><b>{d.players.length}</b><small>Total players</small></div><div><b>{online}</b><small>Active</small></div><div><b>{pendingRequests.length}</b><small>Join requests</small></div><div><b>{disconnected.length}</b><small>Disconnected</small></div>
         </div>
-        <div className={`santa-window-status ${d.room?.join_open ? "open" : ""}`}><span className="santa-live-dot" /> Joining window {d.room?.join_open ? "Open" : "Closed"}{d.room?.join_open && d.room.join_until ? <small>until {new Date(d.room.join_until).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</small> : null}</div>
+        <div className={`santa-window-status ${windowRemaining > 0 ? "open" : ""}`}><span className="santa-live-dot" /> Joining window {windowRemaining > 0 ? "Open" : "Closed"}{windowRemaining > 0 ? <small>{Math.floor(windowRemaining / 60)}:{String(windowRemaining % 60).padStart(2, "0")} remaining</small> : null}</div>
         {d.room?.draw_status === "in_progress" && <div className="santa-window-actions">
           <label className="santa-field"><span>Window length</span><select value={joinMinutes} onChange={(e) => setJoinMinutes(Number(e.target.value))}>{[5,10,15,30].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
-          <button className="btn btn-sun btn-sm" type="button" disabled={!!d.room?.join_open} onClick={openWindow}>Open joining</button>
+          <button className="btn btn-sun btn-sm" type="button" disabled={windowRemaining > 0} onClick={openWindow}>Open joining</button>
           {(d.room?.join_open || pendingRequests.length > 0) && <button className="btn btn-white btn-sm" type="button" onClick={closeWindow}>Close &amp; decline pending</button>}
         </div>}
         {pendingRequests.length > 0 && <div className="santa-requests"><h3>Late join requests</h3>
           {pendingRequests.map((r) => <div className="santa-request" key={r.user_id}><span><b>{r.name}</b><small>Requested {new Date(r.requested_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</small></span>
-            <div><button className="btn btn-sun btn-sm" type="button" disabled={!d.room?.join_open} onClick={() => decideJoin(r, "current")}>Add to this draw</button><button className="btn btn-white btn-sm" type="button" disabled={!d.room?.join_open} onClick={() => decideJoin(r, "next")}>Next round</button><button className="linkish" type="button" onClick={() => decideJoin(r, "reject")}>Decline</button></div>
+            <div><button className="btn btn-sun btn-sm" type="button" disabled={windowRemaining <= 0} onClick={() => decideJoin(r, "current")}>Add to this draw</button><button className="btn btn-white btn-sm" type="button" disabled={windowRemaining <= 0} onClick={() => decideJoin(r, "next")}>Next round</button><button className="linkish" type="button" onClick={() => decideJoin(r, "reject")}>Decline</button></div>
           </div>)}
         </div>}
         <div className="santa-roster"><h3>Participants</h3><ul className="santa-players">{d.players.map((p) => {
@@ -298,22 +309,24 @@ function GameView({ id }: { id: string }) {
           return <li key={p.user_id}><span>{p.name}{p.user_id === game.host_id ? " · host" : ""}{p.user_id === meId ? " (you)" : ""} <i className={`santa-presence ${state.toLowerCase().replace(/\s/g, "-")}`}>{state}</i></span>
             <span className="santa-roster-actions">{p.status === "active" && p.user_id !== meId && <button className="linkish" type="button" onClick={async () => { if (await confirm({ title: `Remove ${p.name}?`, body: "Their draw assignment will stay unchanged until you choose how to handle it.", ok: "Remove", cancel: "Keep player", danger: true })) await run(() => rpc(sb, "santa_leave", { p_game: game.id, p_user: p.user_id }), `${p.name} removed`); }}>Remove</button>}
               {p.status === "removed" && <button className="linkish" type="button" onClick={() => run(() => rpc(sb, "santa_allow_rejoin", { p_game: game.id, p_user: p.user_id }), `${p.name} may request to rejoin`)}>Allow rejoin</button>}
-              {p.status !== "active" && assigned && <><button className="linkish" type="button" onClick={() => handleDeparture(p, "keep")}>Keep assignment</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "skip")}>Skip</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "redraw")}>Re-shuffle</button></>}
+              {!revealed && p.status !== "active" && assigned && <><button className="linkish" type="button" onClick={() => handleDeparture(p, "keep")}>Keep assignment</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "skip")}>Skip</button><button className="linkish" type="button" onClick={() => handleDeparture(p, "redraw")}>Re-shuffle</button></>}
             </span></li>;
         })}</ul></div>
 
+        {game.draw_needs_repair && !revealed && <button className="btn btn-sun btn-sm" type="button" disabled={activePlayers.length < 3 || !fresh} onClick={async()=>{if(await confirm({title:"Repair this draw?",body:"All active players will receive new assignments.",ok:"Repair draw",cancel:"Cancel"})) await run(()=>rpc(sb,"santa_repair_draw",{p_game:game.id}),"Draw repaired");}}>Repair draw</button>}
         {revealed && <div className="santa-next-round"><h3>Start a new round</h3><label className="santa-field"><span>Next reveal date and time</span><input type="datetime-local" min={toLocalInput(new Date(Date.now() + 10 * 60e3))} value={nextReveal} onChange={(e) => setNextReveal(e.target.value)} /></label><button className="btn btn-ink btn-sm" type="button" onClick={startNextRound}>Draw round {currentRound + 1}</button></div>}
       </section>}
 
-      {!revealed && participating && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false)) router.push("/santa/"); } }}>Leave room</button></section>}
+      {!revealed && participating && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), undefined, false)) { router.push("/santa/"); showPlanReaction({ kind: "santa-left", isHost }); } } }}>Leave room</button></section>}
 
-      {revealed && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
+      {revealed && fresh && (playing || isHost) && !game.deleting && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
 
+      {currentRound > 1 && fresh && !game.deleting && (playing || isHost) && <RoundHistory key={currentRound} sb={sb} gameId={game.id} nameOf={nameOf} />}
       {isHost && (
         <section className="santa-card santa-host">
           <h2>Host settings</h2>
-          {!revealed && <RevealEditor current={game.reveal_at} onSave={(at) => run(() => rpc(sb, "santa_set_reveal", { p_game: game.id, p_reveal_at: at.toISOString() }), "Reveal time changed")} />}
-          <DeleteGame onDelete={async () => { if (await run(() => deleteGame(sb, game.id, d.media), "Game deleted", false)) router.push("/santa/"); }} />
+          {!revealed && !game.deleting && <RevealEditor current={game.reveal_at} onSave={(at) => run(() => rpc(sb, "santa_set_reveal", { p_game: game.id, p_reveal_at: at.toISOString() }), "Reveal time changed")} />}
+          <DeleteGame deleting={!!game.deleting} onDelete={async () => { if (await run(() => deleteGame(sb, game.id), "Game deleted", false)) router.push("/santa/"); }} />
         </section>
       )}
     </div>
@@ -323,7 +336,7 @@ function GameView({ id }: { id: string }) {
 function Countdown({ revealAt, now, drawn, revealed }: { revealAt: number; now: number; drawn: boolean; revealed: boolean }) {
   const ms = Math.max(0, revealAt - now);
   const when = new Date(revealAt).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  if (!ms && drawn && revealed) return <div className="santa-count done"><b>Santas revealed</b><span>{when}</span></div>;
+  if (drawn && revealed) return <div className="santa-count done"><b>Santas revealed</b><span>{when}</span></div>;
   const s = Math.floor(ms / 1000), parts: [number, string][] = [[Math.floor(s / 86400), "days"], [Math.floor(s / 3600) % 24, "hrs"], [Math.floor(s / 60) % 60, "min"], [s % 60, "sec"]];
   return (
     <div className="santa-count" role="timer" aria-label={`Santas revealed ${when}`}>
@@ -352,6 +365,7 @@ function MyPerson({ name, santa, budget, theme }: { name: string; santa: string 
 
 function AllPairs({ pairs, nameOf, hidden }: { pairs: SantaPair[]; nameOf: (u: string) => string; hidden: boolean }) {
   const [show, setShow] = useState(!hidden);
+  useEffect(() => { if (!hidden) setShow(true); }, [hidden]);
   useEffect(() => { const hide = () => { if (hidden && document.hidden) setShow(false); }; document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide); }, [hidden]);
   if (!show) return <button className="btn btn-white" type="button" onClick={() => setShow(true)}>Show all {pairs.length} pairs</button>;
   return (
@@ -362,8 +376,22 @@ function AllPairs({ pairs, nameOf, hidden }: { pairs: SantaPair[]; nameOf: (u: s
   );
 }
 
+function RoundHistory({ sb, gameId, nameOf }: { sb: NonNullable<ReturnType<typeof useAuth>["client"]>; gameId: string; nameOf: (id: string) => string }) {
+  const [history, setHistory] = useState<SantaHistoryPair[] | null>(null);
+  const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const load = async () => { setBusy(true); setError(""); try { setHistory(await roundHistory(sb, gameId)); } catch (e) { setError(errText(e)); } finally { setBusy(false); } };
+  const rounds = [...new Set(history?.map(p => p.round_no) ?? [])];
+  return <section className="santa-card"><h2>Previous rounds</h2><p className="fine">Completed pairings from rounds you were allowed to see.</p>
+    {history === null && <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={load}>{busy ? "Loading…" : error ? "Retry history" : "Show previous rounds"}</button>}
+    {error && <p role="alert" className="santa-err">{error}</p>}
+    {history && !rounds.length && <p className="fine">No previous rounds available for your account.</p>}
+    {rounds.map(round => <details key={round} className="acc"><summary>Round {round}</summary><div className="acc-body"><AllPairs pairs={history!.filter(p=>p.round_no===round)} nameOf={nameOf} hidden={false}/></div></details>)}
+  </section>;
+}
+
 function RevealEditor({ current, onSave }: { current: string; onSave: (d: Date) => void }) {
   const [v, setV] = useState(toLocalInput(new Date(current)));
+  useEffect(() => setV(toLocalInput(new Date(current))), [current]);
   return (
     <form className="santa-inline" onSubmit={(e) => { e.preventDefault(); const at = new Date(v); if (!isNaN(at.getTime())) onSave(at); }}>
       <label className="santa-field"><span>Reveal Santas on</span><input type="datetime-local" value={v} onChange={(e) => setV(e.target.value)} /></label>
@@ -372,11 +400,11 @@ function RevealEditor({ current, onSave }: { current: string; onSave: (d: Date) 
   );
 }
 
-function DeleteGame({ onDelete }: { onDelete: () => void }) {
+function DeleteGame({ onDelete, deleting }: { onDelete: () => void; deleting: boolean }) {
   const [sure, setSure] = useState(false);
-  return sure ? (
-    <div className="santa-inline"><span>Delete the game, every pair, photo, video and vote? This cannot be undone.</span>
-      <button className="btn btn-white" type="button" onClick={() => setSure(false)}>Keep it</button><button className="btn btn-pink" type="button" onClick={onDelete}>Delete for everyone</button></div>
+  return sure || deleting ? (
+    <div className="santa-inline"><span>{deleting ? "Finish deleting this room and any remaining files." : "Delete the game, every pair, photo, video and vote? This cannot be undone."}</span>
+      {!deleting && <button className="btn btn-white" type="button" onClick={() => setSure(false)}>Keep it</button>}<button className="btn btn-pink" type="button" onClick={onDelete}>Delete for everyone</button></div>
   ) : <button className="santa-del" type="button" onClick={() => setSure(true)}>Delete this game</button>;
 }
 
@@ -385,14 +413,17 @@ function GiftWall({ d, meId, authId, isHost, playing, nameOf, reload }: { d: Dat
   const auth = useAuth(); const sb = auth.client!; const { toast } = useApp();
   const game = d.game!;
   const [caption, setCaption] = useState(""); const [busy, setBusy] = useState(false);
+  const uploadLock = useRef(false);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const voteLock = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const santaOf = (uid: string) => { const p = d.pairs.find((x) => x.receiver_id === uid); return p ? nameOf(p.giver_id) : null; };
   const myVote = (c: VoteCat) => d.votes.find((v) => v.voter_id === meId && v.category === c)?.media_id;
   const count = (c: VoteCat, m: number) => d.votes.filter((v) => v.category === c && v.media_id === m).length;
 
   const upload = async (file: File | undefined) => {
-    if (!file || busy) return;
-    setBusy(true);
+    if (!file || uploadLock.current) return;
+    uploadLock.current=true;setBusy(true);
     try {
       if (file.type.startsWith("video/")) {
         if (file.size > VIDEO_MAX_MB * 1024 * 1024) throw new Error(`Videos can be up to ${VIDEO_MAX_MB} MB. Trim it and try again.`);
@@ -404,9 +435,9 @@ function GiftWall({ d, meId, authId, isHost, playing, nameOf, reload }: { d: Dat
       }
       setCaption(""); toast("Posted"); await reload();
     } catch (x) { toast(errText(x)); }
-    setBusy(false); if (fileRef.current) fileRef.current.value = "";
+    uploadLock.current=false;setBusy(false); if (fileRef.current) fileRef.current.value = "";
   };
-  const vote = async (c: VoteCat, m: number) => { try { await rpc(sb, "santa_vote", { p_game: game.id, p_category: c, p_media: m }); await reload(); } catch (x) { toast(errText(x)); } };
+  const vote = async (c: VoteCat, m: number) => { if(voteLock.current)return;voteLock.current=true;setVoteBusy(true);try { await rpc(sb, "santa_vote", { p_game: game.id, p_category: c, p_media: m }); await reload(); } catch (x) { toast(errText(x)); } finally{voteLock.current=false;setVoteBusy(false);} };
 
   const board = CATS.map(([c, label]) => {
     const ranked = d.media.map((m) => ({ m, n: count(c, m.id) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 3);
@@ -440,7 +471,7 @@ function GiftWall({ d, meId, authId, isHost, playing, nameOf, reload }: { d: Dat
                     {m.caption && <p>{m.caption}</p>}
                     {playing && !mine && (
                       <div className="santa-votes" role="group" aria-label={`Vote for ${nameOf(m.user_id)}'s gift`}>
-                        {CATS.map(([c, label]) => <button key={c} type="button" className={`pill ${myVote(c) === m.id ? "on" : ""}`} aria-pressed={myVote(c) === m.id} onClick={() => vote(c, m.id)}>{label} <small>{count(c, m.id) || ""}</small></button>)}
+                        {CATS.map(([c, label]) => <button key={c} type="button" className={`pill ${myVote(c) === m.id ? "on" : ""}`} aria-pressed={myVote(c) === m.id} disabled={voteBusy} onClick={() => vote(c, m.id)}>{label} <small>{count(c, m.id) || ""}</small></button>)}
                       </div>
                     )}
                     {(mine || isHost) && <button type="button" className="santa-del" onClick={async () => { try { await removePost(sb, m); await reload(); } catch (x) { toast(errText(x)); } }}>Delete post</button>}

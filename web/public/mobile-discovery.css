@@ -95,48 +95,63 @@
 
 @media (max-width: 600px) {
   .swap-hero .swap-art {
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    align-items:start;
-    justify-items:center;
-    gap:12px 0;
-    width:min(100%,304px);
+    width:min(100%,344px);
     height:auto;
+    aspect-ratio:1.28;
     margin:12px auto 2px;
-    padding-block:8px 6px;
     overflow:visible;
   }
   .swap-hero .swap-art .pol {
-    position:relative;
-    inset:auto;
-    width:82%;
-    min-width:0;
+    --cord-length:16px;
+    position:absolute;
+    top:var(--card-top);
+    left:var(--card-left);
+    right:auto;
+    bottom:auto;
+    translate:-50% 0;
+    width:32%;
     padding:5px;
     border:1px solid var(--bd);
-    border-radius:14px;
-    box-shadow:0 8px 18px rgba(48,68,4,.18);
+    border-radius:13px;
+    background:var(--paper);
+    box-shadow:0 7px 15px rgba(48,68,4,.2);
+    transform-origin:50% calc(-1 * var(--cord-length));
+    animation:hero-pin-swing 3.4s ease-in-out var(--pin-delay,0s);
   }
-  .swap-hero .swap-art .pol-0,.swap-hero .swap-art .pol-3 {
-    grid-column:1/-1;
-    width:41%;
+  .swap-hero .swap-art .pol-0{--card-left:50%;--card-top:9%;--hang:3deg;--swing-left:-1deg;--swing-right:6deg}
+  .swap-hero .swap-art .pol-1{--card-left:18%;--card-top:31%;--pin-delay:.1s;--hang:-5deg;--swing-left:-8deg;--swing-right:-2deg}
+  .swap-hero .swap-art .pol-2{--card-left:82%;--card-top:28%;--pin-delay:.2s;--hang:5deg;--swing-left:2deg;--swing-right:8deg}
+  .swap-hero .swap-art .pol-3{--card-left:50%;--card-top:55%;--pin-delay:.3s;--hang:-3deg;--swing-left:-6deg;--swing-right:0deg}
+  @keyframes hero-pin-swing {
+    0%,100%{rotate:var(--hang)}
+    24%{rotate:var(--swing-right)}
+    54%{rotate:var(--swing-left)}
+    78%{rotate:calc(var(--hang) + 1deg)}
   }
-  .swap-hero .swap-art .pol-0{--hang:5deg;--sway:7deg}
-  .swap-hero .swap-art .pol-1{--hang:-6deg;--sway:-8deg}
-  .swap-hero .swap-art .pol-2{margin-top:9px;--hang:6deg;--sway:8deg}
-  .swap-hero .swap-art .pol-3{--hang:-4deg;--sway:-6deg}
-  .swap-hero .pol::before {
+  .swap-hero .swap-art .pol:focus-within,.swap-hero .swap-art .pol:active{animation-play-state:paused}
+  .swap-hero .pol::before,.swap-hero .pol::after {
     content:"";
     position:absolute;
-    left:calc(50% - 1px);
+    left:50%;
+    translate:-50% 0;
+    pointer-events:none;
+  }
+  .swap-hero .pol::before {
     bottom:100%;
-    width:2px;
-    height:10px;
+    width:1.5px;
+    height:var(--cord-length);
     background:var(--muted);
-    border-radius:2px;
-    opacity:.6;
+  }
+  .swap-hero .pol::after {
+    bottom:calc(100% + var(--cord-length) - 3px);
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:#9a7336;
+    box-shadow:0 0 0 2px var(--paper),0 2px 4px #30440446;
   }
   .swap-hero .pol-event-link {display:block;border-radius:9px}
-  .swap-hero .pol img {aspect-ratio:16/9;border-radius:9px}
+  .swap-hero .pol img {aspect-ratio:4/3;border-radius:9px}
   .swap-hero .pol figcaption {
     position:static;
     width:fit-content;
@@ -145,11 +160,11 @@
     padding:2px 6px 3px;
     transform:none;
     box-shadow:none;
-    font-size:clamp(13px,4vw,16px);
+    font-size:clamp(11px,3.45vw,15px);
     line-height:1.1;
     text-align:center;
   }
-  .swap-hero .pol-quip,.swap-hero .swap-sticker,
+  .swap-hero .swap-string,.swap-hero .pol-quip,.swap-hero .swap-sticker,
   .landing-below .mood-links,.landing-below .deck-navigation>.pill{display:none}
   .landing-below .price-rows{padding-bottom:12px}
   .landing-below .trip-sec{padding-block:16px}
@@ -160,12 +175,24 @@
 
 .deck-ring{display:contents}
 @media (max-width: 600px){
+  #deck{padding-block:12px 18px}
+  #deck .deck-tabs{margin-block:8px 4px}
+  #deck .deck-navigation{display:grid;place-items:center;min-height:44px;margin:0 auto}
+  #deck .flow-dots{margin-top:0}
+  #deck .deck-info{min-height:0;margin-top:4px}
+  #deck .deck-info p{margin-top:3px}
+  #deck .deck-position{margin-block:5px}
+  #deck .deck-nav{margin-top:10px}
+  #deck .more-row{margin-top:12px}
+  #deck .deck-fan{height:clamp(204px,67vw,286px)}
+  #deck .deck-fan :is(.deck-card,.deck-skel){width:clamp(130px,42vw,192px)}
+  #deck .deck-fan .deck-skel{top:50%;bottom:auto;translate:-50% -50%}
   .deck-circular{perspective:760px;perspective-origin:50% 35%}
   .deck-circular .deck-ring{
     display:block;position:absolute;inset:0;transform-style:preserve-3d;touch-action:pan-y;
   }
   .deck-circular .deck-card{
-    width:clamp(130px,42vw,192px);border-radius:19px;
+    border-radius:19px;
     box-shadow:0 13px 26px rgba(48,68,4,.24);backface-visibility:visible;
   }
   .deck-circular .deck-card.front{box-shadow:0 16px 31px rgba(48,68,4,.26),0 0 0 3px var(--neon)}

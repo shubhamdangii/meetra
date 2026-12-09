@@ -11,10 +11,33 @@ import styles from "./WeekendScrollCard.module.css";
 const seenKey = "mt-weekend-scroll-card";
 const popupSound = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/audio/sunday-slip.wav";
 
-function playPopupSound() {
-  const audio = new Audio(popupSound);
-  audio.volume = 0.42;
-  void audio.play().catch(() => {});
+type PopupAudio = { context: AudioContext; buffer: Promise<AudioBuffer | null> };
+
+function playPopupSound(player: PopupAudio | null, dialog: HTMLDialogElement) {
+  const fallback = () => {
+    if (!dialog.open || navigator.userActivation?.hasBeenActive === false) return;
+    const audio = new Audio(popupSound);
+    audio.volume = 0.42;
+    void audio.play().catch(() => {});
+  };
+  if (player?.context.state !== "running") {
+    fallback();
+    return;
+  }
+  const { context, buffer } = player;
+  void buffer.then(sound => {
+    if (!dialog.open || context.state === "closed") return;
+    if (!sound || context.state !== "running") {
+      fallback();
+      return;
+    }
+    const source = context.createBufferSource();
+    const volume = context.createGain();
+    source.buffer = sound;
+    volume.gain.value = 0.42;
+    source.connect(volume).connect(context.destination);
+    source.start();
+  });
 }
 
 export default function WeekendScrollCard() {
@@ -22,10 +45,44 @@ export default function WeekendScrollCard() {
   const [open, setOpen] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const opened = useRef(false);
+  const audio = useRef<PopupAudio | null>(null);
+  const playedSound = useRef(false);
+
+  useEffect(() => {
+    try { if (sessionStorage.getItem(seenKey)) return; } catch { /* session storage is optional */ }
+    const controller = new AbortController();
+    const prepareAudio = () => {
+      if (opened.current || typeof AudioContext === "undefined" ||
+          navigator.userActivation?.hasBeenActive === false) return;
+      if (!audio.current) {
+        let context: AudioContext;
+        try { context = new AudioContext(); } catch { return; }
+        const buffer = fetch(popupSound, { signal: controller.signal })
+          .then(response => {
+            if (!response.ok) throw new Error("Popup audio could not load");
+            return response.arrayBuffer();
+          })
+          .then(bytes => context.decodeAudioData(bytes))
+          .catch(() => null);
+        audio.current = { context, buffer };
+      }
+      if (audio.current.context.state === "suspended") {
+        void audio.current.context.resume().catch(() => {});
+      }
+    };
+    const gestures = ["pointerup", "touchend", "keydown"] as const;
+    for (const gesture of gestures) {
+      window.addEventListener(gesture, prepareAudio, { passive: true, signal: controller.signal });
+    }
+    return () => {
+      controller.abort();
+      void audio.current?.context.close().catch(() => {});
+      audio.current = null;
+    };
+  }, []);
   const uniquePlans = new Set<string>();
   const plans = nextPlans(upcoming.filter(inCity)).filter(event => {
     const key = eventSeriesKey(event);
@@ -59,7 +116,6 @@ export default function WeekendScrollCard() {
         if (opened.current || !canOpen()) return;
         markSeen();
         setOpen(true);
-        if (navigator.userActivation?.hasBeenActive) playPopupSound();
       }, 2200 + Math.random() * 2200);
     };
     document.addEventListener("click", onClick, true);
@@ -80,7 +136,11 @@ export default function WeekendScrollCard() {
     const previous = document.activeElement;
     const unlock = lockScroll();
     node.showModal();
-    closeButton.current?.focus({ preventScroll: true });
+    if (!playedSound.current) {
+      playedSound.current = true;
+      playPopupSound(audio.current, node);
+    }
+    heading.current?.focus({ preventScroll: true });
     return () => {
       node.close();
       unlock();
@@ -89,7 +149,7 @@ export default function WeekendScrollCard() {
   }, [open, hasPlans]);
 
   useEffect(() => {
-    if (showPlans) heading.current?.focus();
+    if (showPlans) heading.current?.focus({ preventScroll: true });
   }, [showPlans]);
 
   if (!open || !plans.length) return null;
@@ -106,12 +166,7 @@ export default function WeekendScrollCard() {
             event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false);
       }}
     >
-      <div className={styles.controls}>
-        <button className={styles.iconButton} type="button" aria-label="Play Sunday popup sound" onClick={playPopupSound}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>
-        </button>
-        <button ref={closeButton} className={styles.iconButton} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
-      </div>
+      <button className={styles.close} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
       <p className={styles.kicker}>Sunday loading…</p>
       {showPlans ? <>
         <h2 id={titleId} ref={heading} tabIndex={-1}>Pick your next plan</h2>
@@ -119,7 +174,7 @@ export default function WeekendScrollCard() {
           {plans.map(event => <li key={event.id}><Link href={eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
-        <h2 id={titleId} className={styles.introTitle}>Scroll hi karoge toh Sunday aa jayega.</h2>
+        <h2 id={titleId} ref={heading} className={styles.introTitle} tabIndex={-1}>Scroll hi karoge toh Sunday aa jayega.</h2>
         <button type="button" className={styles.action} onClick={() => setShowPlans(true)}>Show me {plans.length === 1 ? "a plan" : plans.length + " plans"} <span aria-hidden="true">↗</span></button>
       </>}
     </dialog>

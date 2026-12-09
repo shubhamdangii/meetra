@@ -724,8 +724,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.evaluate(simulateNoActivation=>{
      if(simulateNoActivation) Object.defineProperty(navigator,'userActivation',{configurable:true,value:{hasBeenActive:false}});
      Math.random=()=>simulateNoActivation ? 0 : .99;
-     window.sundaySoundCalls=[];
-     HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls.push(this.currentSrc || this.src);return Promise.resolve();};
+     window.sundaySoundCalls=0;
+     const start=AudioBufferSourceNode.prototype.start;
+     AudioBufferSourceNode.prototype.start=function(...args){
+       window.sundaySoundCalls++;
+       return start.apply(this,args);
+     };
+     HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls++;return Promise.resolve();};
    },width===320);
    if(width===390) await page.touchscreen.tap(4,180);
    const started=Date.now();
@@ -733,18 +738,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
    await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
    await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
+   await expect(slip).toHaveCSS("animation-name", /unroll/);
+   await expect(slip.getByRole("button",{name:/sound/i})).toHaveCount(0);
    const frame=await slip.boundingBox();
    expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
    expect(frame.width).toBeLessThan(270);
-   const closeBox=await slip.getByRole('button',{name:'Dismiss plan suggestions'}).boundingBox();
+   const closePopup=slip.getByRole('button',{name:'Dismiss plan suggestions'});
+   await expect(slip.getByRole('heading',{name:/Scroll hi karoge/})).toBeFocused();
+   await expect(closePopup).toHaveCSS('outline-style','none');
+   await page.keyboard.press('Shift+Tab');
+   await expect(closePopup).toBeFocused();
+   await expect(closePopup).toHaveCSS('outline-style','solid');
+   await slip.getByRole('heading',{name:/Scroll hi karoge/}).focus();
+   const closeBox=await closePopup.boundingBox();
    expect(Math.abs(frame.x+frame.width/2-width/2)).toBeLessThan(3);
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
    expect(closeBox.x).toBeGreaterThan(frame.x+frame.width/2);
    expect(closeBox.y-frame.y).toBeLessThan(16);
-   if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(1);
-   else await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(0);
-   await slip.getByRole('button',{name:'Play Sunday popup sound'}).tap();
-   await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.at(-1))).toContain('/audio/sunday-slip.wav');
+   if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls)).toBe(1);
+   else await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls)).toBe(0);
    if(shots) await page.screenshot({path:path.join(shots,`01-scroll-${width}.png`), animations:'disabled'});
    await pauseForDemo();
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
@@ -865,7 +877,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
    const dates={starts_on:'2026-12-12',starts_at:'2026-12-12T13:00:00Z',ends_at:'2026-12-12T15:00:00Z'};
    Object.assign(s.plans[3],dates,{category:'games'});
-   s.plans.push({...s.plans[3],id:902,plan_ref:'memory-902',title:'Garden Walk',category:width===430?'trips':'outing'});
+   const secondDate=width===390?{starts_on:'2026-12-10',starts_at:'2026-12-10T13:00:00Z',ends_at:'2026-12-10T15:00:00Z'}:{};
+   s.plans.push({...s.plans[3],...secondDate,id:902,plan_ref:'memory-902',title:'Garden Walk',category:width===430?'trips':'outing'});
    await p.route('**/rpc/featured_reviews',r=>r.fulfill({json:[
      {first_name:'Asha',comment:'I felt welcome even though I came solo.',rating:5,plan_ref:'memory-804',event_title:'Boards & Chai',created_at:'2026-12-08T12:00:00Z'}
    ]}));
@@ -874,11 +887,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const hero=p.locator('.swap-art');
    await expect(hero.locator('figure')).toHaveCount(4);
    await expect.poll(()=>hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
-   await expect(hero.locator('.swap-string')).toBeVisible();
    const cards=await hero.locator('figure').all();
    for(const card of cards){
-     await expect(card).toHaveCSS('animation-name','hero-hang');
+     await expect(card).toHaveCSS('animation-name','hero-pin-swing');
      await expect(card.locator('figcaption')).toBeVisible();
+     expect(await card.evaluate(el=>({
+       cord:getComputedStyle(el,'::before').height,
+       pin:getComputedStyle(el,'::after').width,
+       pivot:parseFloat(getComputedStyle(el).transformOrigin.split(' ')[1]),
+     }))).toEqual({cord:'16px',pin:'6px',pivot:-16});
    }
    await p.emulateMedia({reducedMotion:'reduce'});
    for(const card of cards) await expect(card).toHaveCSS('animation-name','none');
@@ -886,11 +903,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const art=el.getBoundingClientRect();
      const figures=[...el.querySelectorAll('figure')];
      const [top,left,right,bottom]=figures.map(x=>x.getBoundingClientRect());
-     return top.bottom<=Math.min(left.top,right.top)
-       && left.right<=right.left && Math.max(left.bottom,right.bottom)<=bottom.top
+     return top.top<Math.min(left.top,right.top)
+       && Math.max(left.top,right.top)<bottom.top && left.right<right.left
        && figures.every(card=>{
          const rect=card.getBoundingClientRect(),label=card.querySelector('figcaption');
-         return rect.left>=art.left && rect.right<=art.right
+         return rect.left>=art.left && rect.right<=art.right && rect.bottom<=art.bottom
            && getComputedStyle(card).rotate!=='none' && label.scrollWidth<=label.clientWidth;
        });
    })).toBe(true);
@@ -898,6 +915,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(hero.locator('.pol-quip').first()).toBeHidden();
    await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
+   const deck=p.locator('#deck');
+   await expect(deck.locator('.deck-circular .deck-card.front')).toBeVisible();
+   const deckGaps=await deck.evaluate(el=>{
+     const box=selector=>el.querySelector(selector).getBoundingClientRect();
+     const card=box('.deck-card.front');
+     return [
+       card.top-box('.deck-tabs').bottom,
+       box('.deck-info').top-card.bottom,
+       box('.deck-info').top-box('.deck-navigation').bottom,
+     ];
+   });
+   expect(deckGaps[0]).toBeLessThanOrEqual(36);
+   expect(deckGaps[1]).toBeLessThanOrEqual(78);
+   expect(deckGaps[2]).toBeLessThanOrEqual(8);
    await expect(p.getByRole('button',{name:/(Play|Pause) plan carousel/})).toHaveCount(0);
    const active=p.locator('.deck-info h3');
    const first=await active.innerText();
@@ -905,6 +936,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(active).not.toHaveText(first);
    await p.getByRole('button',{name:'Previous plan',exact:true}).tap();
    await expect(active).toHaveText(first);
+   if(width===390){
+     await deck.getByRole('tab',{name:'Tomorrow',exact:true}).tap();
+     await expect(deck.locator('.deck-card')).toHaveCount(1);
+     expect(await deck.evaluate(el=>{
+       const tabs=el.querySelector('.deck-tabs').getBoundingClientRect();
+       return el.querySelector('.deck-card.front').getBoundingClientRect().top-tabs.bottom;
+     })).toBeLessThanOrEqual(36);
+     await deck.getByRole('tab',{name:'All',exact:true}).tap();
+     await expect(deck.locator('.deck-card')).toHaveCount(2);
+   }
    await expect(p.locator('.overheard .oh-card')).toBeVisible();
    const aboveReviews=width===430?'.trip-banner':'.price-rows .pr-col:last-child';
    for(const selector of [aboveReviews,'.overheard .oh-card']){
