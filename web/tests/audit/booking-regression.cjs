@@ -120,7 +120,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
-     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet new people.');
+     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet your people.');
      await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
      await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
      for (const photo of await hero.locator('.swap-art figure img').all()) {
@@ -143,6 +143,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      {...plan,id:911,plan_ref:'desktop-911',title:'Boards & Chai',category:'games'},
      {...plan,id:912,plan_ref:'desktop-912',title:'Introverts Dinner',category:'food'},
    ];
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const discovery=page.locator('.laptop-discovery');
    await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
@@ -187,6 +188,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    for (const [id, title] of [[901, 'Second plan'], [902, 'Third plan']]) {
      state.plans.push({ ...state.plans[3], id, plan_ref: `memory-${id}`, title });
    }
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base + '/');
    const carousel = page.getByRole('region', { name: 'Upcoming plans' });
    await carousel.hover();
@@ -212,6 +214,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const {page,state} = f;
    state.plans.push({...state.plans[3],id:901,plan_ref:'memory-901',title:'Second plan'});
    await page.emulateMedia({ reducedMotion:'no-preference' });
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    await page.getByRole('button',{name:'Pause plan carousel'}).click();
    const fan = page.getByRole('region',{name:'Upcoming plans'});
@@ -228,31 +231,44 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('landing carousel touch drag settles within one card and retains tap navigation', async () => {
    const f = await fixture({width:390,touch:true});
    const {page,state} = f;
-   for (const id of [901,902]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`});
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+   const coverFiles=['boards-and-chai','cake-painting','book-swap','pottery-and-chai','book-swap','pottery-and-chai'];
+   state.plans[3].image_url='/images/landing/boards-and-chai.webp';
+   for (const id of [901,902,903,904,905]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`,
+     image_url:`/images/landing/${coverFiles[(id-900)%coverFiles.length]}.webp`});
    await page.goto(base + '/');
    await expect(page.getByRole('button',{name:'Pause plan carousel'})).toHaveCount(0);
    const fan = page.getByRole('region',{name:'Upcoming plans'});
    const front = fan.locator('.front .deck-hit');
    await expect(front).toHaveAttribute('href',/memory-804$/);
+   await expect(fan.locator('.deck-rear')).toHaveCount(3);
+   const overlap=await fan.locator('.deck-card:not(.deck-rear)').evaluateAll(cards=>{
+     const front=cards.find(card=>card.classList.contains('front')).getBoundingClientRect();
+     const side=cards.map(card=>card.getBoundingClientRect()).find(rect=>rect.left>front.left);
+     return (front.right-side.left)/front.width;
+   });
+   expect(overlap).toBeGreaterThanOrEqual(0.06);
+   expect(overlap).toBeLessThanOrEqual(0.10);
    await front.scrollIntoViewIfNeeded();
+   if(process.env.DEAL_RING_CAPTURE) await fan.screenshot({path:process.env.DEAL_RING_CAPTURE,animations:'disabled'});
    const box = await front.boundingBox();
    const x = box.x + box.width / 2, y = box.y + box.height / 2;
    const cdp = await page.context().newCDPSession(page);
    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
    await touch('touchStart',[{x,y}]);
    for (const dx of [12,35,75,125,155]) await touch('touchMove',[{x:x-dx,y}]);
-   const shift = () => fan.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
-   const spacing = await fan.locator('.deck-card').first().evaluate(el=>el.offsetWidth*0.58);
-   await expect.poll(shift).toBeLessThan(-20);
-   expect(Math.abs(await shift())).toBeLessThanOrEqual(spacing + 1);
+   const ring=fan.locator('.deck-ring');
+   const rotation=()=>ring.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m31);
+   await expect.poll(rotation).toBeLessThan(-0.2);
+   expect(Math.abs(await rotation())).toBeLessThanOrEqual(Math.sin(Math.PI/3)+0.01);
    await touch('touchEnd',[]);
    await expect(front).toHaveAttribute('href',/memory-901$/);
-   await expect.poll(shift).toBe(0);
+   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
    await expect(page).toHaveURL(base+'/');
    await touch('touchStart',[{x,y}]);
    await touch('touchMove',[{x:x+16,y}]);
    await touch('touchEnd',[]);
-   await expect.poll(shift).toBe(0);
+   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
    await expect(front).toHaveAttribute('href',/memory-901$/);
    const beforeScroll = await page.evaluate(()=>scrollY);
    await touch('touchStart',[{x,y}]);
@@ -868,7 +884,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
    const dates={starts_on:'2026-12-12',starts_at:'2026-12-12T13:00:00Z',ends_at:'2026-12-12T15:00:00Z'};
    Object.assign(s.plans[3],dates,{category:'games'});
-   s.plans.push({...s.plans[3],id:902,plan_ref:'memory-902',title:'Garden Walk',category:width===430?'trips':'outing'});
+   const secondDate=width===390?{starts_on:'2026-12-10',starts_at:'2026-12-10T13:00:00Z',ends_at:'2026-12-10T15:00:00Z'}:{};
+   s.plans.push({...s.plans[3],...secondDate,id:902,plan_ref:'memory-902',title:'Garden Walk',category:width===430?'trips':'outing'});
    await p.route('**/rpc/featured_reviews',r=>r.fulfill({json:[
      {first_name:'Asha',comment:'I felt welcome even though I came solo.',rating:5,plan_ref:'memory-804',event_title:'Boards & Chai',created_at:'2026-12-08T12:00:00Z'}
    ]}));
@@ -877,11 +894,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const hero=p.locator('.swap-art');
    await expect(hero.locator('figure')).toHaveCount(4);
    await expect.poll(()=>hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
-   await expect(hero.locator('.swap-string')).toBeVisible();
    const cards=await hero.locator('figure').all();
    for(const card of cards){
-     await expect(card).toHaveCSS('animation-name','hero-hang');
+     await expect(card).toHaveCSS('animation-name','hero-pin-swing');
      await expect(card.locator('figcaption')).toBeVisible();
+     const cord=(await card.getAttribute('class')).includes('pol-3')?8:16;
+     expect(await card.evaluate(el=>({
+       cord:getComputedStyle(el,'::before').height,
+       pin:getComputedStyle(el,'::after').width,
+       pivot:parseFloat(getComputedStyle(el).transformOrigin.split(' ')[1]),
+     }))).toEqual({cord:`${cord}px`,pin:'6px',pivot:-cord});
    }
    await p.emulateMedia({reducedMotion:'reduce'});
    for(const card of cards) await expect(card).toHaveCSS('animation-name','none');
@@ -889,11 +911,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const art=el.getBoundingClientRect();
      const figures=[...el.querySelectorAll('figure')];
      const [top,left,right,bottom]=figures.map(x=>x.getBoundingClientRect());
-     return top.bottom<=Math.min(left.top,right.top)
-       && left.right<=right.left && Math.max(left.bottom,right.bottom)<=bottom.top
+     const overlap=1-Math.abs(figures[0].offsetLeft-figures[1].offsetLeft)/figures[0].offsetWidth;
+     return overlap>=0.06 && overlap<=0.10 && top.top<Math.min(left.top,right.top)
+       && Math.max(left.top,right.top)<bottom.top && left.right<right.left
        && figures.every(card=>{
          const rect=card.getBoundingClientRect(),label=card.querySelector('figcaption');
-         return rect.left>=art.left && rect.right<=art.right
+         return rect.left>=0 && rect.right<=innerWidth && rect.bottom<=art.bottom+1
            && getComputedStyle(card).rotate!=='none' && label.scrollWidth<=label.clientWidth;
        });
    })).toBe(true);
@@ -901,6 +924,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(hero.locator('.pol-quip').first()).toBeHidden();
    await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
+   const deck=p.locator('#deck');
+   await expect(deck.locator('.deck-circular .deck-card.front')).toBeVisible();
+   const deckGaps=await deck.evaluate(el=>{
+     const box=selector=>el.querySelector(selector).getBoundingClientRect();
+     const card=box('.deck-card.front');
+     return [
+       card.top-box('.deck-tabs').bottom,
+       box('.deck-info').top-card.bottom,
+       box('.deck-info').top-box('.deck-navigation').bottom,
+     ];
+   });
+   expect(deckGaps[0]).toBeLessThanOrEqual(36);
+   expect(deckGaps[1]).toBeLessThanOrEqual(78);
+   expect(deckGaps[2]).toBeLessThanOrEqual(8);
    await expect(p.getByRole('button',{name:/(Play|Pause) plan carousel/})).toHaveCount(0);
    const active=p.locator('.deck-info h3');
    const first=await active.innerText();
@@ -908,6 +945,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(active).not.toHaveText(first);
    await p.getByRole('button',{name:'Previous plan',exact:true}).tap();
    await expect(active).toHaveText(first);
+   if(width===390){
+     await deck.getByRole('tab',{name:'Tomorrow',exact:true}).tap();
+     await expect(deck.locator('.deck-card')).toHaveCount(1);
+     expect(await deck.evaluate(el=>{
+       const tabs=el.querySelector('.deck-tabs').getBoundingClientRect();
+       return el.querySelector('.deck-card.front').getBoundingClientRect().top-tabs.bottom;
+     })).toBeLessThanOrEqual(36);
+     await deck.getByRole('tab',{name:'All',exact:true}).tap();
+     await expect(deck.locator('.deck-card')).toHaveCount(2);
+   }
    await expect(p.locator('.overheard .oh-card')).toBeVisible();
    const aboveReviews=width===430?'.trip-banner':'.price-rows .pr-col:last-child';
    for(const selector of [aboveReviews,'.overheard .oh-card']){
@@ -929,7 +976,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await charm.scrollIntoViewIfNeeded();
    const charmSize=await charm.boundingBox();
    await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
-   const nazar=p.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   const nazar=p.getByRole('dialog').filter({has:p.getByText('Nazar check',{exact:true})});
    await expect(nazar).toBeVisible();
    expect((await nazar.boundingBox()).width).toBeLessThanOrEqual(width);
    await nazar.getByRole('button',{name:'Got it'}).click();
