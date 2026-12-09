@@ -10,6 +10,7 @@
 .body::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.19;background:repeating-linear-gradient(126deg,transparent 0 16px,#ffcd9a 17px,transparent 18px 30px);mask-image:linear-gradient(95deg,transparent 48%,#000)}
 .stamp{display:inline-block;padding:.22rem .48rem;border:1px solid var(--popup-accent, #ffe9cc);transform:rotate(-4deg);font:750 .8rem/1.25 ui-monospace,monospace;letter-spacing:.045em;text-transform:uppercase}
 .body h2{max-width:16ch;margin:.68rem 0 .54rem;color:inherit;font-size:clamp(1.95rem,7.3vw,3.5rem);line-height:1.02;text-wrap:balance;letter-spacing:-.055em;font-weight:900;overflow-wrap:anywhere}
+.body h2[tabindex="-1"]:focus{outline:none}
 .mainLine,.detail{margin:0 0 .8rem;line-height:1.4;max-width:39ch;overflow-wrap:anywhere}
 .mainLine{font-weight:800;font-size:clamp(1rem,3.8vw,1.28rem)}
 .detail{font-size:.95rem}
@@ -36,3 +37,56 @@
 .approval small { display: block; line-height: 1.3; }
 @keyframes approval-print { from { transform: translateY(-.7rem); opacity: 0; clip-path: inset(0 0 80%); } }
 @media (prefers-reduced-motion: reduce) { .approval { animation: none; } }
+
+.christmasDialog {
+  width: min(26rem, calc(100vw - 1.5rem));
+}
+
+.christmasDialog[open] {
+  animation: christmas-open .42s cubic-bezier(.2,.75,.25,1) both;
+}
+
+.greeting {
+  margin-inline-start: auto;
+  color: #8b201a;
+  font-weight: 800;
+  font-size: clamp(.7rem, 3vw, .8rem);
+}
+
+.christmasClose { border: 0; }
+
+.christmasDialog .body.christmas {
+  padding: clamp(1.15rem, 5vw, 1.85rem);
+  background: radial-gradient(ellipse at 100% 0, #b8392e, transparent 62%), #8b201a;
+}
+
+.christmas::before {
+  opacity: .7;
+  background:
+    radial-gradient(circle at 12% 13%, #ffdd9d 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 8%, #ffdd9d 0 2px, transparent 3px),
+    radial-gradient(circle at 90% 36%, #ffdd9d 0 1px, transparent 2px),
+    radial-gradient(circle at 95% 22%, #ffdd9d 0 1px, transparent 2px);
+  mask-image: none;
+}
+
+.christmas h2 { max-width: 19ch; font-size: clamp(1.9rem, 7vw, 2.8rem); }
+.christmas .stamp { color: #ffdfa2; border-color: #ffdfa2; }
+
+.stars {
+  margin-top: 1.35rem;
+  padding-top: .7rem;
+  border-top: 1px dashed #ffdfa280;
+  color: #ffdfa2;
+  text-align: center;
+  letter-spacing: .42em;
+}
+
+@keyframes christmas-open {
+  from { opacity: 0; transform: perspective(600px) rotateX(-19deg) translateY(1rem) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmasDialog[open] { animation: none; }
+}

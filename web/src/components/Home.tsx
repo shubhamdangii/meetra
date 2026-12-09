@@ -19,6 +19,8 @@ import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
+import { HeroSanta } from "./HeroSanta";
+import santaStyles from "./HeroSanta.module.css";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -462,7 +464,10 @@ export function SwapHero() {
     <div className="wrap swap-grid">
       <div className="swap-text">
         <HeroCount />
-        <h1 className="swap-h1">Come solo. <span className="swap-to">Meet new people.</span></h1>
+        <div className={santaStyles.heading}>
+          <h1 className="swap-h1">Come solo. <span className="swap-to">Meet your people.</span></h1>
+          <HeroSanta />
+        </div>
         <p className="hero-sub">Find small group meetups near you. Pick a date, request a seat, and meet people in real life.</p>
         <div className="hero-ctas"><Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link><a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a></div>
       </div>
@@ -548,7 +553,15 @@ export function Deck() {
   const n = hand.length;
   const circular = phoneDeck && n > 1;
   const ringStep = 360 / Math.max(n, 1);
-  const ringRadius = (cardWidth + 14) / (2 * Math.tan(Math.PI / Math.max(n, 6)));
+  const ringAngle = ringStep * Math.PI / 180;
+  const sideEdge = cardWidth * 0.42;
+  const cameraDistance = 760; // Matches the mobile ring's CSS perspective.
+  const nearEdgeDepth = cardWidth / 2 * Math.sin(ringAngle);
+  // Place each visible side card's projected near edge 8% into the front card.
+  const ringRadius = n >= 5
+    ? (sideEdge * (1 - nearEdgeDepth / cameraDistance) + cardWidth / 2 * Math.cos(ringAngle))
+      / (Math.sin(ringAngle) - sideEdge / cameraDistance * (1 - Math.cos(ringAngle)))
+    : (cardWidth + 14) / (2 * Math.tan(Math.PI / 6));
   const ringRotation = useMotionValue(0);
   const ringSnap = useRef<ReturnType<typeof animate> | null>(null);
   const ringDrag = useTransform(() =>
@@ -742,7 +755,7 @@ export function Deck() {
                 const radians = angle * Math.PI / 180;
                 const depth = 1 - Math.cos(radians);
                 const pose = circular
-                  ? { x: Math.sin(radians) * ringRadius, y: 0, z: -depth * ringRadius,
+                  ? { x: Math.sin(radians) * ringRadius, y: 0, z: rel === 0 ? 18 : -depth * ringRadius,
                       rotateY: angle, scale: 1, opacity: 1 - (1 - Math.cos(off * ringStep * Math.PI / 180)) * 0.22 }
                   : { x: s.x, y: 0, z: 0, rotateY: s.rotateY, scale: s.scale, opacity: hide ? 0 : s.opacity };
                 const img = coverOf(e);

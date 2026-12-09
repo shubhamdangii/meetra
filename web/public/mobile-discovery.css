@@ -95,10 +95,10 @@
 
 @media (max-width: 600px) {
   .swap-hero .swap-art {
-    width:min(100%,344px);
+    width:min(100%,352px);
     height:auto;
     aspect-ratio:1.28;
-    margin:12px auto 2px;
+    margin:5px auto 0;
     overflow:visible;
   }
   .swap-hero .swap-art .pol {
@@ -109,7 +109,7 @@
     right:auto;
     bottom:auto;
     translate:-50% 0;
-    width:32%;
+    width:37%;
     padding:5px;
     border:1px solid var(--bd);
     border-radius:13px;
@@ -118,10 +118,10 @@
     transform-origin:50% calc(-1 * var(--cord-length));
     animation:hero-pin-swing 3.4s ease-in-out var(--pin-delay,0s);
   }
-  .swap-hero .swap-art .pol-0{--card-left:50%;--card-top:9%;--hang:3deg;--swing-left:-1deg;--swing-right:6deg}
-  .swap-hero .swap-art .pol-1{--card-left:18%;--card-top:31%;--pin-delay:.1s;--hang:-5deg;--swing-left:-8deg;--swing-right:-2deg}
-  .swap-hero .swap-art .pol-2{--card-left:82%;--card-top:28%;--pin-delay:.2s;--hang:5deg;--swing-left:2deg;--swing-right:8deg}
-  .swap-hero .swap-art .pol-3{--card-left:50%;--card-top:55%;--pin-delay:.3s;--hang:-3deg;--swing-left:-6deg;--swing-right:0deg}
+  .swap-hero .swap-art .pol-0{--card-left:50%;--card-top:9%;--hang:0deg;--swing-left:-2deg;--swing-right:2deg}
+  .swap-hero .swap-art .pol-1{--card-left:15.5%;--card-top:30%;--pin-delay:.1s;--hang:-1.5deg;--swing-left:-3deg;--swing-right:0deg}
+  .swap-hero .swap-art .pol-2{--card-left:84.5%;--card-top:27%;--pin-delay:.2s;--hang:1.5deg;--swing-left:0deg;--swing-right:3deg}
+  .swap-hero .swap-art .pol-3{--card-left:50%;--cord-length:8px;top:auto;bottom:4px;--pin-delay:.3s;--hang:0deg;--swing-left:-2deg;--swing-right:2deg}
   @keyframes hero-pin-swing {
     0%,100%{rotate:var(--hang)}
     24%{rotate:var(--swing-right)}
@@ -151,7 +151,7 @@
     box-shadow:0 0 0 2px var(--paper),0 2px 4px #30440446;
   }
   .swap-hero .pol-event-link {display:block;border-radius:9px}
-  .swap-hero .pol img {aspect-ratio:4/3;border-radius:9px}
+  .swap-hero .pol img {aspect-ratio:7/5;border-radius:9px}
   .swap-hero .pol figcaption {
     position:static;
     width:fit-content;
@@ -175,17 +175,17 @@
 
 .deck-ring{display:contents}
 @media (max-width: 600px){
-  #deck{padding-block:12px 18px}
+  #deck{--deck-card-width:clamp(142px,46vw,214px);padding-block:10px 14px}
   #deck .deck-tabs{margin-block:8px 4px}
   #deck .deck-navigation{display:grid;place-items:center;min-height:44px;margin:0 auto}
   #deck .flow-dots{margin-top:0}
   #deck .deck-info{min-height:0;margin-top:4px}
   #deck .deck-info p{margin-top:3px}
   #deck .deck-position{margin-block:5px}
-  #deck .deck-nav{margin-top:10px}
-  #deck .more-row{margin-top:12px}
-  #deck .deck-fan{height:clamp(204px,67vw,286px)}
-  #deck .deck-fan :is(.deck-card,.deck-skel){width:clamp(130px,42vw,192px)}
+  #deck .deck-nav{margin-top:6px}
+  #deck .more-row{margin-top:8px}
+  #deck .deck-fan{height:calc(var(--deck-card-width) * 1.33333 + 24px)}
+  #deck .deck-fan :is(.deck-card,.deck-skel){width:var(--deck-card-width)}
   #deck .deck-fan .deck-skel{top:50%;bottom:auto;translate:-50% -50%}
   .deck-circular{perspective:760px;perspective-origin:50% 35%}
   .deck-circular .deck-ring{

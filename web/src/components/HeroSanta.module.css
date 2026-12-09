@@ -1,0 +1,67 @@
+.heading {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  align-items: start;
+  justify-content: start;
+  gap: clamp(.6rem, 1.6vw, 1.3rem);
+}
+
+.heading :global(.swap-to) {
+  display: inline;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.hanger {
+  position: relative;
+  display: block;
+  padding-top: 17px;
+}
+
+.hanger::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 20px;
+  background: #a2723e;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.ornament {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 5.8vw, 70px);
+  padding: 0;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ornament img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 7px 6px #2c1c1526);
+  animation: sway 3.7s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.ornament:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 3px;
+}
+
+@keyframes sway {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ornament img { animation: none; }
+}

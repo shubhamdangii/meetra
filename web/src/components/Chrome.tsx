@@ -369,13 +369,26 @@ export function Header() {
 }
 
 const FOOT_GAMES: [string, string][] = [["two-truths", "Two Truths & a Lie"], ["would-you-rather", "Would You Rather"], ["dumb-charades", "Dumb Charades"], ["antakshari", "Antakshari"], ["trivia", "Table Trivia"], ["word-chain", "Word Chain"]];
+const NAZAR_SURPRISES = [
+  { title: "Mat touch kar, single reh jaayega. 🌶️", detail: "Mazaak tha. Ab kisi meetup pe jaa ke hello bol." },
+  { title: "Main gir gaya toh ₹30 dene padenge. 🍋", detail: "Nimbu ke bhaav pata hain aajkal? Bill sambhaal ke rakhna." },
+  { title: "Nazar utar di. Ab plan bana lo.", detail: "Ab bhi ghar pe baithe toh nimbu bhi judge karega. 🍋" },
+  { title: "Nazar meri zimmedari. First move tumhari. 👀", detail: "Ek hi toh ‘hi’ bolna hai. Baaki chai sambhaal legi." },
+  { title: "Itna mat hila, nimbu hoon, maraca nahi. 🪇", detail: "Thoda energy weekend ke liye bhi bacha lo." },
+];
+
 function FooterNazar() {
   const { showPlanReaction } = useApp();
   const pendulum = useRef<HTMLDivElement>(null);
   const swing = useRef<Animation | null>(null);
+  const previousIndex = useRef<number | null>(null);
 
   function nudge() {
-    showPlanReaction({ kind: "nazar" });
+    const previous = previousIndex.current;
+    const option = Math.floor(Math.random() * (previous === null ? NAZAR_SURPRISES.length : NAZAR_SURPRISES.length - 1));
+    const index = previous !== null && option >= previous ? option + 1 : option;
+    previousIndex.current = index;
+    showPlanReaction({ kind: "nazar", ...NAZAR_SURPRISES[index] });
     const charm = pendulum.current;
     if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     swing.current?.cancel();
@@ -396,7 +409,7 @@ function FooterNazar() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
     </div>
-    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" />
+    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" aria-haspopup="dialog" />
   </div>;
 }
 

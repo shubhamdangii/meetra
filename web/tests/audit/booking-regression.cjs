@@ -120,7 +120,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
-     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet new people.');
+     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet your people.');
      await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
      await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
      for (const photo of await hero.locator('.swap-art figure img').all()) {
@@ -242,6 +242,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const front = fan.locator('.front .deck-hit');
    await expect(front).toHaveAttribute('href',/memory-804$/);
    await expect(fan.locator('.deck-rear')).toHaveCount(3);
+   const overlap=await fan.locator('.deck-card:not(.deck-rear)').evaluateAll(cards=>{
+     const front=cards.find(card=>card.classList.contains('front')).getBoundingClientRect();
+     const side=cards.map(card=>card.getBoundingClientRect()).find(rect=>rect.left>front.left);
+     return (front.right-side.left)/front.width;
+   });
+   expect(overlap).toBeGreaterThanOrEqual(0.06);
+   expect(overlap).toBeLessThanOrEqual(0.10);
    await front.scrollIntoViewIfNeeded();
    if(process.env.DEAL_RING_CAPTURE) await fan.screenshot({path:process.env.DEAL_RING_CAPTURE,animations:'disabled'});
    const box = await front.boundingBox();
@@ -891,11 +898,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    for(const card of cards){
      await expect(card).toHaveCSS('animation-name','hero-pin-swing');
      await expect(card.locator('figcaption')).toBeVisible();
+     const cord=(await card.getAttribute('class')).includes('pol-3')?8:16;
      expect(await card.evaluate(el=>({
        cord:getComputedStyle(el,'::before').height,
        pin:getComputedStyle(el,'::after').width,
        pivot:parseFloat(getComputedStyle(el).transformOrigin.split(' ')[1]),
-     }))).toEqual({cord:'16px',pin:'6px',pivot:-16});
+     }))).toEqual({cord:`${cord}px`,pin:'6px',pivot:-cord});
    }
    await p.emulateMedia({reducedMotion:'reduce'});
    for(const card of cards) await expect(card).toHaveCSS('animation-name','none');
@@ -903,11 +911,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const art=el.getBoundingClientRect();
      const figures=[...el.querySelectorAll('figure')];
      const [top,left,right,bottom]=figures.map(x=>x.getBoundingClientRect());
-     return top.top<Math.min(left.top,right.top)
+     const overlap=1-Math.abs(figures[0].offsetLeft-figures[1].offsetLeft)/figures[0].offsetWidth;
+     return overlap>=0.06 && overlap<=0.10 && top.top<Math.min(left.top,right.top)
        && Math.max(left.top,right.top)<bottom.top && left.right<right.left
        && figures.every(card=>{
          const rect=card.getBoundingClientRect(),label=card.querySelector('figcaption');
-         return rect.left>=art.left && rect.right<=art.right && rect.bottom<=art.bottom
+         return rect.left>=0 && rect.right<=innerWidth && rect.bottom<=art.bottom+1
            && getComputedStyle(card).rotate!=='none' && label.scrollWidth<=label.clientWidth;
        });
    })).toBe(true);
@@ -967,7 +976,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await charm.scrollIntoViewIfNeeded();
    const charmSize=await charm.boundingBox();
    await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
-   const nazar=p.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   const nazar=p.getByRole('dialog').filter({has:p.getByText('Nazar check',{exact:true})});
    await expect(nazar).toBeVisible();
    expect((await nazar.boundingBox()).width).toBeLessThanOrEqual(width);
    await nazar.getByRole('button',{name:'Got it'}).click();

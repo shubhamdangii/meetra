@@ -55,7 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261208-host-wizard`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=3`} />
-        <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=13`} />
+        <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=14`} />
         <link rel="stylesheet" href={`${BASE}/your-plans.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=3`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
