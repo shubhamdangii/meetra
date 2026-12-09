@@ -59,6 +59,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
    else if(op==='admin_hosts')data=[];
+   else if(op==='admin_user_directory')data={total:0,rows:[]};
    else if(op==='event_extras'){status=state.extraFail?500:200;data=state.extraFail?{message:'Offline'}:(body.p_ids||[]).map(id=>({id,event_type:'Boards & Chai',image_url:'/qa-images/p1.svg',maps_url:'https://maps.google.com/maps?q=Jaipur',address:'Saved private address',landmark:'Clock tower',meeting_point:'Front door',is_active:true}));}
    else if(op==='admin_save_event_draft'){state.saves.push(body);await new Promise(r=>setTimeout(r,300));data=804;}
    else if(op==='admin_submit_request'){state.submits.push(body);data='REQ-TEST';}
@@ -132,6 +133,51 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.getByText('Unique second approval',{exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
+ });
+ await check('user directory searches, filters, restores and guards access on desktop and mobile',async()=>{
+   for(const width of [1440,390,375]){
+     const f=await fixture({width,initial:'/admin/?tab=users'}),p=f.page;
+     const row={auth_id:ids[1],user_id:uid[1],name:'Returning Member',email:'returning@example.invalid',email_verified:true,city_slug:'jaipur',profile_score:40,created_at:new Date().toISOString(),last_sign_in_at:null,banned:false,host_id:null,host_status:null,main_admin:false,admin_cities:[],restore_host_id:17};
+     let writes=0,fail=false,restoreFail=true,searches=[];
+     await p.route('**/rpc/admin_user_directory', async r=>{let body=r.request().postDataJSON();searches.push(body);if(fail)return r.fulfill({status:500,json:{message:'Offline'}});const matches=(!body.p_search||row.email.includes(body.p_search))&&(body.p_role!=='restore'||row.restore_host_id!==null);return r.fulfill({json:{total:matches?1:0,rows:matches?[row]:[]}})});
+     await p.route('**/rpc/admin_restore_host',async r=>{writes++;const body=r.request().postDataJSON();if(body.p_host_id!==17||body.p_user_id!==uid[1]||body.p_note!=='Identity verified')throw Error('wrong restore args');await new Promise(resolve=>setTimeout(resolve,150));if(restoreFail)return r.fulfill({status:400,json:{message:'Approval unavailable'}});row.host_id=17;row.host_status='active';row.restore_host_id=null;return r.fulfill({json:true})});
+     await p.reload();
+     await expect(p.getByRole('heading',{name:'User management'})).toBeVisible();
+     await expect(p.getByText('Returning Member',{exact:true})).toBeVisible();
+     await expect(p.locator('.user-role').filter({hasText:'Host reapproval needed'})).toBeVisible();
+     await p.getByRole('textbox',{name:'Search users'}).fill('missing');await p.getByRole('button',{name:'Search',exact:true}).click();
+     await expect(p.getByText('0 matching accounts')).toBeVisible();
+     await p.getByRole('textbox',{name:'Search users'}).fill('returning');await p.getByRole('button',{name:'Search',exact:true}).click();
+     await p.getByLabel('Filter by role').selectOption('restore');await expect.poll(()=>searches.at(-1).p_role).toBe('restore');
+     await p.getByRole('button',{name:'View Returning Member'}).click();
+     await expect(p.getByRole('button',{name:'Approve and restore host'})).toBeDisabled();
+     await p.getByLabel('Reason for reapproval').fill('Identity verified');
+     if(process.env.USER_SCREENSHOTS)await p.screenshot({path:process.env.USER_SCREENSHOTS+'/restore-'+width+'.png',fullPage:true});
+     await p.getByRole('button',{name:'Approve and restore host'}).click();
+     await expect(p.getByText('Restoration could not be confirmed.',{exact:false})).toBeVisible();
+     await expect(p.getByRole('button',{name:'Approve and restore host'})).toBeDisabled();
+     await p.keyboard.press('Escape');
+     await p.getByRole('button',{name:'Refresh',exact:true}).click();
+     await p.getByRole('button',{name:'View Returning Member'}).click();
+     restoreFail=false;
+     await p.getByLabel('Reason for reapproval').fill('Identity verified');
+     await p.getByRole('button',{name:'Approve and restore host'}).dblclick({force:true});
+     await expect(p.getByRole('button',{name:'View Returning Member'})).toBeVisible();
+     await expect.poll(()=>writes).toBe(2);
+     await expect(p.locator('.user-role').filter({hasText:/^Host$/})).toBeVisible();
+     fail=true;await p.getByRole('button',{name:'Refresh',exact:true}).click();await expect(p.locator('.admin-user-directory').getByRole('alert')).toContainText('Couldn’t load registered accounts');
+     fail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.getByText('Returning Member',{exact:true})).toBeVisible();
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+     if(process.env.USER_SCREENSHOTS)await p.screenshot({path:process.env.USER_SCREENSHOTS+'/directory-'+width+'.png',fullPage:true});
+     await close(f);
+   }
+   for(const role of ['city','member']){
+     const f=await fixture({role,initial:role==='member'?'/':'/admin/?tab=users'}),p=f.page;
+     if(role==='member')await p.goto(base+'/admin/?tab=users');
+     await expect(p.getByRole('heading',{name:'User management'})).toHaveCount(0);
+     await expect(p.getByRole('button',{name:'User management'})).toHaveCount(0);
+     await close(f);
+   }
  });
  await check('open door list drops a cancelled guest and shows the newly approved guest on focus',async()=>{
    const f=await fixture(),p=f.page;
