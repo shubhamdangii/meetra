@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { burst, burstFrom, buzz } from "../fx";
 import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
+import { useSeoHead } from "@/lib/useSeoHead";
 import { GameSession, useGameState, clearGameRound } from "@/lib/game-session";
 import { GAME_GUIDES } from "@/lib/game-guides";
 import { store } from "@/lib/store";
@@ -42,10 +43,9 @@ export default function GamePage() {
   const id = useSearchParams().get("id") ?? "";
   const deck = DECKS.find((d) => d.id === id);
   const party = PARTY.find((p) => p.id === id);
-  useEffect(() => {
-    const n = deck?.name ?? party?.name; if (!n) return;
-    const t = `${n} · Games · ${CONFIG.brand}`; document.title = t; const k = setTimeout(() => { document.title = t; }, 60); return () => clearTimeout(k);
-  }, [deck, party]);
+  // tab title for this game ("Two Truths & a Lie · Games · minglos")
+  const gameName = deck?.name ?? party?.name;
+  useSeoHead(gameName ? { title: `${gameName} · Games · ${CONFIG.brand}` } : null);
   if (!deck && !party) return (
     <section className="wrap page-hero"><h1>That game <span className="serif">rolled away.</span></h1><p>Pick another one.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/games/">All games →</Link></div></section>

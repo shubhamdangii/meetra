@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { CONFIG } from "@/lib/config";
 
-export const metadata: Metadata = {
-  title: "Help & safety",
-  description: "How minglos keeps plans safe: house rules, reporting someone, blocking, emergency tips, common questions and how to reach us.",
-};
+export const metadata: Metadata = pageMeta({ title: "Help & safety", description: "How minglos keeps plans safe: house rules, reporting someone, blocking, emergency tips, common questions and how to reach us.", path: "/safety/" });
 
 const wa = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Hi ${CONFIG.brand} team, I need help with:`)}`;
 

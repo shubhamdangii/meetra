@@ -11,6 +11,7 @@ import { EventCard, Reveal } from "../ui";
 import { getSupabase } from "@/lib/supabase";
 import { cityName } from "@/lib/events";
 import { CONFIG } from "@/lib/config";
+import { useSeoHead } from "@/lib/useSeoHead";
 
 type Profile = {
   id: number; name: string; city: string; bio: string; photo_url: string | null; gallery: string[]; avg_rating: number | null;
@@ -27,6 +28,8 @@ export default function HostProfilePage() {
     if (!sb || !id) { setP(null); return; }
     sb.rpc("public_host", { p_id: id }).then(({ data, error }) => setP(error ? null : ((data as Profile) ?? null)));
   }, [id]);
+  // tab title for this host ("Meera · Host in Jaipur · minglos")
+  useSeoHead(p ? { title: `${p.name} · Host in ${cityName(p.city)} · ${CONFIG.brand}` } : null);
 
   if (p === undefined || !ready) return <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 380 }} /></div>;
   if (!p) return (

@@ -7,6 +7,7 @@ import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { NotificationsProvider } from "@/components/Notifications";
 import { CONFIG } from "@/lib/config";
+import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Plus Jakarta Sans for everything, Caveat for sticker captions. Both free Google Fonts (SIL Open Font License).
@@ -14,13 +15,14 @@ const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const live = "India";
-
 export const metadata: Metadata = {
-  title: { default: `${CONFIG.brand} · Hosted meetups in ${live}`, template: `%s · ${CONFIG.brand}` },
-  description: `Small hosted meetups for people coming solo: dinners, games nights, walks, sports and trips in ${live}.`,
-  openGraph: { title: `${CONFIG.brand} · Hosted meetups for people coming solo`, description: "100+ small hosted plans every month. Come alone, leave with a group chat." },
-  icons: { apple: `${BASE}/icons/apple-touch-icon.png`, icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%235E6B3B'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='%23F6F3EC' font-family='Arial' font-weight='900'>m</text></svg>" },
+  metadataBase: new URL(CONFIG.siteUrl),   // share and canonical links become full https://minglos.in addresses
+  title: { default: HOME_TITLE, template: `%s · ${CONFIG.brand}` },
+  description: HOME_DESCRIPTION,
+  openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
+  twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
+  // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
+  icons: { icon: [{ url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
   referrer: "strict-origin-when-cross-origin",
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { PartnerForm } from "@/components/pages/FormsPages";
 import { Reveal } from "@/components/ui";
 
-export const metadata: Metadata = { title: "For brands & venues", description: "Bring a room full of curious, new faces to your café, studio or brand." };
+export const metadata: Metadata = pageMeta({ title: "For brands & venues", description: "Bring a room full of curious, new faces to your café, studio or brand.", path: "/partners/" });
 
 export default function Page() {
   return (

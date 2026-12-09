@@ -17,6 +17,7 @@ import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHo
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
+import { HOME_H1 as SEO_H1 } from "@/lib/seo";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -494,6 +495,8 @@ export function SwapHero() {
               <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{copy.from}</s></span>{" "}for{" "}<span className="swap-to"><span>{copy.to}.</span></span></p>
             ))}
             <h1 className="swap-h1">
+              {/* what Google and screen readers read first; the moving words below stay as they are */}
+              <span className="visually-hidden">{SEO_H1} </span>
               <span className="swap-fixed">swap</span>{" "}
               {event || step > 0 ? (
                 <span className="swap-from"><s key={from} className="swap-word-enter">{from}</s></span>

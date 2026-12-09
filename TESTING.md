@@ -348,3 +348,21 @@ The admin audit changes are isolated from main. No migration, live notification,
 | Production deployment | Not performed | User requested no deployment; deploy workflow only triggers on main push or explicit dispatch. |
 
 Reproduce selected browser checks with the production-path build and the repository's isolated audit runner: `NEXT_PUBLIC_BASE_PATH='' npm run build`, then `CHROMIUM_MODULE=<local chromium module> PROFILE_FILTER='admin UX audit|all admin sections open|event fetch failure|event editor refuses' node tests/audit/admin-desk-regression.cjs` from `web/`. The audit fixture mocks the admin MFA status only within the isolated browser harness. Actual admin security and database protections remain unchanged.
+
+## SEO for minglos.in (2026-12-09)
+Share image `web/public/og.png` (1200x630), canonical + share tags per page (`web/src/lib/seo.ts`), real PNG favicon, home title with live cities, `/saved/` noindex, hidden home H1 sentence, H1 in the `/events/` and `/past/` loading state, game pages in the sitemap, own tab title on event, host and game pages (fixed description per page type) and Google Event data on event pages (`web/src/lib/useSeoHead.ts`). Event data carries area and city only, never the exact address.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Built HTML: title, canonical, og:title/url/image/site_name, twitter card, favicon, H1 on home, events, games, past, host, saved, event, host-profile | Pass | temp script reading `web/out/*.html` after `npm run build` |
+| Sitemap: 10 pages + 23 game pages | Pass | same script, `out/sitemap.xml` |
+| Home H1 starts with the hidden sentence, not visible, design unchanged (Pixel 7, desktop) | Pass | Playwright (Edge) on localhost, phone screenshot |
+| Event page: own title, own description (not the home one), Event JSON-LD with dates, area + city, INR offer, sold out from the live seat count (phone, desktop) | Pass | Playwright on localhost, future event `x983` |
+| Host page title "Name · Host in City · minglos" (phone, desktop) | Pass | Playwright, host 131 |
+| Game page title "Two Truths & a Lie · Games · minglos" (phone, desktop) | Pass | Playwright (was failing before: Next overwrote it) |
+| Leaving the page removes its title and Event data | Pass | Playwright |
+| In-app link from an event, host and game page to /games/: exactly one title and one description, both the new page's (reviewer found a stale title + duplicate description; fixed) | Pass | Playwright on the static build |
+| Console errors | Pass (3 runs), 1 one-off dev hydration warning not reproducible | Playwright |
+| iPhone Safari (WebKit) | Not tested | WebKit not installed |
+| WhatsApp/Instagram share preview on a real phone | Not tested | needs a real phone |
+| Google Search Console: verify site, submit sitemap, Rich Results Test | Not tested | owner's Google account |

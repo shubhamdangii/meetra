@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
 import PastExperiences from "@/components/PastExperiences";
 import { Deck, Hosts, HowItWorks, Overheard, PlanSearch, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
@@ -16,9 +18,12 @@ const STEPS = [
   ["03", "Show up. We handle the awkward bit.", "Once confirmed, check Your plans for venue details and your pass. Your host helps everyone settle in."],
 ];
 
+export const metadata: Metadata = pageMeta({ description: HOME_DESCRIPTION, path: "/" });
+
 export default function HomePage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
       <SwapHero />
       <PlanSearch />
       <Deck />

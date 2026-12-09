@@ -10,6 +10,7 @@ import { useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
+import { useSeoHead } from "@/lib/useSeoHead";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
@@ -65,17 +66,12 @@ function EventDetails() {
   }, [e, customLoaded]);
   // the next date of the same plan: same sample key, or same title in the same city for real events (each date is its own event: its own requests and statuses)
   const nextDate = useMemo(() => (e ? upcoming.filter((x) => x.city === e.city && x.id !== e.id && x.date > e.date && (x.key === e.key || (isReal(x) && isReal(e) && sameTitle(x.title, e.title))) && bookingState(x) === "open").sort((a, b) => a.date.getTime() - b.date.getTime())[0] : undefined), [e, upcoming]);
-  // Tab title ("Introverts' Dinner · Jaipur · minglos"). Set after Next applies its own page title.
-  useEffect(() => {
-    if (!e) return;
-    const t = `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`;
-    document.title = t; const id = setTimeout(() => { document.title = t; }, 60);
-    return () => clearTimeout(id);
-  }, [e]);
 
   const uploads = useTypeUploads();
   const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
+  // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
+  useSeoHead(e ? eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left) : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [pos, setPos] = useState<number | null>(null);
   const [name, setName] = useState(""); const [ice, setIce] = useState(""); const [friend, setFriend] = useState(false);
@@ -576,3 +572,24 @@ function EventIntro({ text }: { text: string }) {
   );
 }
 
+/** Tab title and schema.org Event data for one event page. */
+function eventSeo(e: MeetEvent, left: number) {
+  const city = cityName(e.city), url = `${CONFIG.siteUrl}${eventUrl(e)}`;
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const pic = e.photoUrl || e.image;
+  const image = pic ? (/^https:\/\//.test(pic) ? pic : `${CONFIG.siteUrl}${pic.startsWith(base) ? pic.slice(base.length) : pic}`) : `${CONFIG.siteUrl}/og.png`;
+  const about = (e.blurb || `A small hosted ${catOf(e.cat).label.toLowerCase()} plan for people coming solo.`).replace(/\s+/g, " ").trim();
+  const upcoming = startsAt(e).getTime() > Date.now();
+  return {
+    title: `${e.title} · ${city} · ${CONFIG.brand}`,
+    data: upcoming ? {
+      "@context": "https://schema.org", "@type": "Event", name: e.title, description: about, url, image: [image],
+      startDate: startsAt(e).toISOString(), endDate: endsAt(e).toISOString(),
+      eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      location: { "@type": "Place", name: `${e.area}, ${city}`, address: { "@type": "PostalAddress", addressLocality: city, addressCountry: "IN" } },
+      organizer: { "@type": "Organization", name: CONFIG.brand, url: `${CONFIG.siteUrl}/` },
+      offers: { "@type": "Offer", url, price: e.priceType === "free" ? 0 : e.price, priceCurrency: "INR",
+        availability: left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut" },
+    } : undefined,
+  };
+}
