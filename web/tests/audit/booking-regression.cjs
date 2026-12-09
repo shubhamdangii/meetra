@@ -950,8 +950,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(new Set(startRows).size).toBe(1);
      const links=footer.locator('.foot-grid a');
      for(const link of await links.all()){
-       await link.scrollIntoViewIfNeeded();
-       expect(await link.evaluate(anchor=>{
+       await expect.poll(()=>link.evaluate(anchor=>{
+         anchor.scrollIntoView({block:'center',behavior:'instant'});
          const text=anchor.firstChild;
          if(!text || text.nodeType!==Node.TEXT_NODE) return true;
          const range=document.createRange();
@@ -959,18 +959,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
          range.setEnd(text,Math.min(2,text.length));
          const r=range.getBoundingClientRect();
          return anchor.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-       }),await link.innerText()).toBe(true);
+       }),{message:await link.innerText()}).toBe(true);
      }
      await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
    }
+   const mobileLinks=footer.locator('.foot-mobile');
+   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
+   const email=(width<601 ? mobileLinks : footer.locator('.foot-grid')).getByRole('link',{name:'support.minglos@gmail.com',exact:true});
+   await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
+   await expect(email).toBeVisible();
+   const emailLayout=await email.evaluate(link=>{
+     const range=document.createRange();
+     range.selectNodeContents(link);
+     const bounds=range.getBoundingClientRect();
+     return {lines:range.getClientRects().length, fits:bounds.left>=0 && bounds.right<=innerWidth};
+   });
+   expect(emailLayout).toEqual({lines:1,fits:true});
+   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
-   await expect.poll(async()=>{
-     await charm.scrollIntoViewIfNeeded();
-     return charm.evaluate(button=>{
-       const rect=button.getBoundingClientRect();
-       return rect.top>=0 && rect.bottom<=innerHeight;
-     });
-   }).toBe(true);
+   await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
       return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
@@ -979,23 +986,28 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(x).toBeGreaterThan(w*.53);
    expect(bottom).toBeLessThan(legalTop);
    expect(animation).toContain('drift');
-   const points=await charm.evaluate(button=>{
-     const r=button.getBoundingClientRect(), x=r.x+r.width/2;
+   const hitTarget=async()=>charm.evaluate(button=>{
+     const r=button.getBoundingClientRect(),x=r.x+r.width/2;
      return {
        ropeHitsButton:document.elementFromPoint(x,r.y+r.height*.08)===button,
        lemonHitsButton:document.elementFromPoint(x,r.y+r.height*.84)===button,
-       x,y:r.y+r.height*.84,
      };
    });
-   expect(points.ropeHitsButton).toBe(false);
-   expect(points.lemonHitsButton).toBe(true);
-   await page.mouse.click(points.x,points.y);
+   await expect.poll(async()=>{
+     await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
+     return hitTarget();
+   }).toEqual({ropeHitsButton:false,lemonHitsButton:true});
+   const clickLemon=async()=>{
+     const box=await charm.boundingBox();
+     await charm.click({position:{x:box.width/2,y:box.height*.84}});
+   };
+   await clickLemon();
    await expect(charm).toHaveCSS('outline-style','none');
    await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
    await page.emulateMedia({reducedMotion:'reduce'});
-   await page.mouse.click(points.x,points.y);
+   await clickLemon();
    expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
