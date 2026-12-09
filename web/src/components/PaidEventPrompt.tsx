@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import styles from "./PaidEventPrompt.module.css";
+import tone from "./PopupTone.module.css";
 
 type Props = { eventId: string; price: string; priceLabel: string; eligible: boolean };
 
@@ -22,7 +23,7 @@ export default function PaidEventPrompt({ eventId, price, priceLabel, eligible }
 
   if (!visible || !eligible) return null;
   return (
-    <aside className={styles.prompt} aria-labelledby="paid-event-prompt-title" onKeyDown={event => {
+    <aside className={`${styles.prompt} ${tone.green} ${tone.surface}`} aria-labelledby="paid-event-prompt-title" onKeyDown={event => {
       if (event.key === "Escape") setVisible(false);
     }}>
       <button className={styles.close} type="button" onClick={() => setVisible(false)} aria-label="Dismiss booking suggestion">×</button>

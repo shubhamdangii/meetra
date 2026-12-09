@@ -671,7 +671,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
    await close(f);
  });
- await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toHaveCount(0);await close(f)}});
+ await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toHaveCount(0);await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
@@ -888,12 +888,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await charm.scrollIntoViewIfNeeded();
    const charmSize=await charm.boundingBox();
    await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
-   const message=p.getByText('Nazar utar di. Ab plan bana lo.',{exact:true});
-   await expect(message).toBeVisible();
-   const charmBox=await charm.boundingBox(),messageBox=await message.boundingBox();
-   expect(messageBox.y-charmBox.y-charmBox.height).toBeGreaterThanOrEqual(0);
-   expect(messageBox.y-charmBox.y-charmBox.height).toBeLessThanOrEqual(12);
-   expect(messageBox.x+messageBox.width).toBeLessThanOrEqual(width);
+   const nazar=p.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   await expect(nazar).toBeVisible();
+   expect((await nazar.boundingBox()).width).toBeLessThanOrEqual(width);
+   await nazar.getByRole('button',{name:'Got it'}).click();
    expect(await charm.evaluate(el=>{
      const rope=getComputedStyle(el.parentElement.firstElementChild,'::before');
      return parseFloat(rope.height);
@@ -922,8 +920,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.getByText('Add a note (optional)',{exact:true}).tap();
    await page.locator('#ice').fill('Main chai team se hoon');
    await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
-   await page.getByRole('button',{name:'Swing the nimbu-mirchi'}).tap();
-   await expect(page.getByText('Nazar utar di. Ab plan bana lo.')).toBeVisible();
+   const charm=page.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charmBox=await charm.boundingBox();
+   await charm.tap({position:{x:charmBox.width/2,y:charmBox.height*.84}});
+   const nazar=page.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   await expect(nazar).toBeVisible();
+   await nazar.getByRole('button',{name:'Got it'}).click();
    await page.goto(base+'/404.html');
    await expect(page.getByRole('heading',{name:/Galat gali aa gaye/})).toBeVisible();
    await page.getByRole('link',{name:'Back to Explore →'}).tap();
@@ -1003,13 +1005,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    };
    await clickLemon();
    await expect(charm).toHaveCSS('outline-style','none');
-   await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
+   const nazar=page.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   await expect(nazar).toBeVisible();
+   await expect(nazar).toContainText('nimbu bhi judge karega');
+   await expect(nazar.getByRole('link',{name:'Plan dhundo'})).toHaveAttribute('href','/events/');
+   expect(await nazar.evaluate(dialog=>getComputedStyle(dialog.querySelector('h2').parentElement).getPropertyValue('--popup-base').trim())).toBe('#304404');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
-   if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
+   if(process.env.WEEKEND_SHOTS) await page.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
+   await page.keyboard.press('Escape');
+   await expect(nazar).toHaveCount(0);
+   await expect(charm).toBeFocused();
    await page.emulateMedia({reducedMotion:'reduce'});
    await clickLemon();
+   await expect(nazar).toBeVisible();
    expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
+   await nazar.getByRole('button',{name:'Got it'}).click();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ await check('Shared status toast uses a green card', async()=>{
+   const f=await fixture({width:390,touch:true,logged:false});
+   const {page}=f;
+   await page.getByRole('button',{name:'Save',exact:true}).first().tap();
+   const saved=page.locator('.toast[data-tone=green]');
+   await expect(saved).toBeVisible();
+   await expect(saved).toContainText('Saved to your plans');
+   await expect(saved).toHaveCSS('background-color','rgb(48, 68, 4)');
    await close(f);
  });
  await check('Online game invite and rematch reactions stay in their room states', async () => {

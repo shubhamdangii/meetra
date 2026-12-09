@@ -8,8 +8,10 @@ import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 import { setCityCatalog, type City } from "@/lib/cities";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
+import tone from "./PopupTone.module.css";
 
 const NEAR_KM = 80;
+const negativeNotice = /couldn|could not|can[’']?t|unable|⚠|error|fail|cancel(?:led|ed|lation)|declined|denied|invalid|not saved|try again/i;
 
 export type ConfirmOpts = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string };
 type Req = { id: string; name: string; friend: boolean; at: number };
@@ -54,6 +56,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [requests, setRequests] = useState<Req[]>([]);
   const [custom, setCustom] = useState<CustomPlan[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastRed = toastMsg ? negativeNotice.test(toastMsg) : false;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [ask, setAsk] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
   const confirmFn = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setAsk({ ...o, resolve })), []);
@@ -194,7 +197,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMsg(null), /couldn|⚠️|error|failed|not saved/i.test(msg) ? 5000 : 3000);
+    toastTimer.current = setTimeout(() => setToastMsg(null), negativeNotice.test(msg) ? 5000 : 3000);
   }, []);
 
   const showPlanReaction = (reaction: PlanReaction) => {
@@ -243,7 +246,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppCtx.Provider value={value}>
       {soon && (
         <div className="soon-wrap" role="dialog" aria-modal="true" aria-label="Coming soon">
-          <div className="soon-card">
+          <div className={`soon-card ${tone.green} ${tone.surface}`}>
             <span className="soon-em" aria-hidden="true">📍</span>
             <h2>minglos is coming to your city soon</h2>
             <p>Right now we host meetups in:</p>
@@ -258,22 +261,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       {planReaction && <PlanReactionCard reaction={planReaction} onClose={() => setPlanReaction(null)} />}
       <AnimatePresence>
         {toastMsg && (
-          <motion.div key={toastMsg} className={`toast show ${/couldn|⚠️|error|failed|not saved/i.test(toastMsg) ? "t-err" : /✓|✅|🎉|saved|sent|cancelled|updated|thanks/i.test(toastMsg) ? "t-ok" : ""}`} role={/couldn|⚠️|error|failed/i.test(toastMsg) ? "alert" : "status"}
+          <motion.div key={toastMsg} className={`toast show ${tone.toastCard} ${tone.surface} ${toastRed ? tone.red : tone.green}`}
+            data-tone={toastRed ? "red" : "green"} role={toastRed ? "alert" : "status"}
             initial={{ y: 40, opacity: 0, x: "-50%" }} animate={{ y: 0, opacity: 1, x: "-50%" }} exit={{ y: 40, opacity: 0, x: "-50%" }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}>
-            {toastMsg}
+            <span className={tone.label} aria-hidden="true">Minglos</span>
+            <span>{toastMsg}</span>
           </motion.div>
         )}
       </AnimatePresence>
       <AnimatePresence>
         {ask && (
           <motion.div className="cfm-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => answer(false)}>
-            <motion.div className="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" onClick={(e) => e.stopPropagation()}
+            <motion.div className={`cfm ${tone.surface} ${ask.danger ? tone.red : tone.green}`} role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" onClick={(e) => e.stopPropagation()}
               initial={{ y: 60, scale: 0.9, rotate: -2, opacity: 0 }} animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
               transition={{ type: "spring", stiffness: 380, damping: 24 }}>
               <motion.span className="cfm-ic" aria-hidden="true" initial={{ scale: 0.3, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 12, delay: 0.08 }}>{ask.icon ?? (ask.danger ? "⚠️" : "🤔")}</motion.span>
               <h3 id="cfm-t">{ask.title}</h3>
-              {ask.body && <p>{ask.body}</p>}
+              {ask.body && <p style={{color:"var(--popup-muted)"}}>{ask.body}</p>}
               <div className="cfm-btns">
                 <button type="button" className="btn btn-white" onClick={() => answer(false)} autoFocus>{ask.cancel ?? "Go back"}</button>
                 <button type="button" className={`btn ${ask.danger ? "btn-danger" : "btn-ink"}`} onClick={() => answer(true)}>{ask.ok ?? "Yes"}</button>

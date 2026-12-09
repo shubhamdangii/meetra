@@ -10,8 +10,6 @@
   padding: 1rem 1.1rem;
   border: 1px solid #c5cc9c;
   border-radius: 1.15rem;
-  background: #f5f6de;
-  color: #304404;
   box-shadow: 0 12px 45px #22330644;
   transform-origin: 100% 100%;
   animation: arrive .58s cubic-bezier(.22,.76,.25,1) both;
@@ -21,16 +19,16 @@
   76% { transform: translate(0, -2px) scale(1) rotate(.35deg); opacity: 1; }
   to { transform: none; opacity: 1; }
 }
-.kicker { color: #536323; font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 5.1rem .55rem 0; min-height: 1.25rem; }
+.kicker { color: var(--popup-accent); font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 5.1rem .55rem 0; min-height: 1.25rem; }
 .slip h2 { font-size: clamp(1.2rem, 5vw, 1.55rem); line-height: 1.05; max-width: 19ch; margin: 0 0 .7rem; }
 .iconButton, .action { min-height: 44px; cursor: pointer; color: inherit; font: inherit; }
 .controls { position: absolute; top: .15rem; right: .25rem; display: flex; }
 .iconButton { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; border: 0; border-radius: 50%; font-size: 1.5rem; }
-.iconButton:hover { background: #e3e8bf; }
-.action { padding: .5rem .8rem; border: 0; border-radius: 999px; background: #304404; color: white; font-weight: 800; }
+.iconButton:hover { background: #ffffff22; }
+.action { padding: .5rem .8rem; border: 0; border-radius: 999px; background: var(--popup-accent); color: var(--popup-base); font-weight: 800; }
 .plans { list-style: none; margin: 0; padding: 0; }
 .plans li + li { border-top: 1px solid #ccd4a5; }
 .plans a { display: grid; gap: .15rem; min-height: 44px; padding: .35rem 0; color: inherit; font-weight: 750; }
-.plans small { color: #526223; font-weight: 500; }
+.plans small { color: var(--popup-muted); font-weight: 500; }
 @media (max-width: 720px) { .slip { right: .75rem; bottom: calc(6.25rem + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .slip { animation: none; } }
