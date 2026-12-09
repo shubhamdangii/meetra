@@ -8,6 +8,13 @@ import { useApp } from "./AppProvider";
 import styles from "./WeekendScrollCard.module.css";
 
 const seenKey = "mt-weekend-scroll-card";
+const popupSound = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/audio/sunday-slip.wav";
+
+function playPopupSound() {
+  const audio = new Audio(popupSound);
+  audio.volume = 0.42;
+  void audio.play().catch(() => {});
+}
 
 export default function WeekendScrollCard() {
   const { inCity, upcoming, ready, customLoaded } = useApp();
@@ -40,6 +47,7 @@ export default function WeekendScrollCard() {
       if (document.querySelector("dialog[open], [aria-modal='true'], .install-banner")) return;
       markSeen();
       setOpen(true);
+      if (navigator.userActivation?.hasBeenActive) playPopupSound();
     };
     document.addEventListener("click", onClick, true);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -56,7 +64,12 @@ export default function WeekendScrollCard() {
   if (!open || !plans.length) return null;
   return (
     <aside className={styles.slip} aria-label="Plan suggestions" onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
-      <button className={styles.close} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
+      <div className={styles.controls}>
+        <button className={styles.iconButton} type="button" aria-label="Play Sunday popup sound" onClick={playPopupSound}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>
+        </button>
+        <button className={styles.iconButton} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
+      </div>
       <p className={styles.kicker}>Sunday loading…</p>
       {showPlans ? <>
         <h2 ref={heading} tabIndex={-1}>Pick your next plan</h2>
@@ -64,7 +77,7 @@ export default function WeekendScrollCard() {
           {plans.map(event => <li key={event.id}><Link href={eventUrl(event)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
-        <h2>Scroll karte karte Sunday aa jayega.</h2>
+        <h2>Scroll hi karoge toh Sunday aa jayega.</h2>
         <button type="button" className={styles.action} onClick={() => setShowPlans(true)}>Show me {plans.length === 1 ? "a plan" : plans.length + " plans"} <span aria-hidden="true">↗</span></button>
       </>}
     </aside>
