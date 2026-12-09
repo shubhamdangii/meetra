@@ -18,6 +18,19 @@ type R = {
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
   phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean;
 };
+const EMAIL_STATES = {
+  pending: "Queued", sending: "Sending", sent: "Sent", skipped: "Skipped",
+  failed: "Failed", uncertain: "Delivery uncertain",
+} as const;
+const EMAIL_KINDS = {
+  requested: "Request received", waitlisted: "Waitlist", payment_pending: "Payment required",
+  confirmed: "Seat confirmed", declined: "Declined", cancelled: "Cancelled",
+} as const;
+type EmailStatus = {
+  request_id: number; kind: keyof typeof EMAIL_KINDS;
+  state: keyof typeof EMAIL_STATES; state_changed_at: string | null;
+};
+
 const DATES = [["upcoming", "Upcoming"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["past", "Past"], ["all", "Any date"], ["pick", "Pick a date…"]] as const;
 const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["approved", "Approved"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
@@ -110,6 +123,25 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const sel = event ? byId(event) : undefined;
   const count = (s: string) => matching.filter((r) => !r.expired && (!s || r.status === s)).length;
   const review = reviewId == null ? undefined : scoped.find(r => r.request_id === reviewId);
+  const emailIds = [...new Set([...pg.items, ...expiredPg.items, ...(review ? [review] : [])].map(r => r.request_id))];
+  const emailQuery = useRpc<EmailStatus[]>("admin_booking_email_status", { p_request_ids: emailIds }, emailIds.length > 0);
+  const refreshEmail = emailQuery.reload;
+  useEffect(() => {
+    if (!emailIds.length) return;
+    const refreshVisible = () => { if (document.visibilityState === "visible") refreshEmail(); };
+    const timer = window.setInterval(refreshVisible, 30000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [refreshEmail, emailIds.length]);
+  const emailByRequest = new Map((emailQuery.data ?? []).map(email => [email.request_id, email]));
+  const reviewEmail = review ? emailByRequest.get(review.request_id) : undefined;
+  const emailLabel = (id: number) => {
+    const email = emailByRequest.get(id);
+    return email ? EMAIL_STATES[email.state] : emailQuery.error ? "Unavailable" : emailQuery.loading ? "Loading…" : "No record";
+  };
   const capacity = useRpc<{ plan_ref: string; approved_seats: number }[]>("plan_counts", { p_refs: review ? [review.plan_ref] : [] }, !!review);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setFeedback(null); setReviewId(r.request_id); };
   const closeReview = () => { if (actionLock.current) return; setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
@@ -215,12 +247,12 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
       {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
         <div className="seat-v3-list" role="list" aria-label="Seat requests">
           <div className="seat-v3-columns" aria-hidden="true"><span>Guest</span><span>Event</span><span>Score</span><span>Payment</span><span>Status</span><span>Action</span></div>
-          {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${r.status === "pending" || r.status === "waitlisted" ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}`} onClick={e => openReview(r, e.currentTarget)}>
+          {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${r.status === "pending" || r.status === "waitlisted" ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}, email ${emailLabel(r.request_id)}`} onClick={e => openReview(r, e.currentTarget)}>
             <span className="seat-v3-person">{avatar(r)}<span className="rq-id"><b>{r.full_name || r.display_name}</b><small>#{r.request_id} · {r.party_size} {r.party_size === 1 ? "seat" : "seats"}</small></span></span>
             <span className="seat-v3-event"><b>{eventTitle(r)}</b><small>{eventInfo(r)}</small></span>
             <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
             <span className="seat-v3-pay">{payChip(r)}</span>
-            <span className="seat-v3-state">{chip(r)}</span>
+            <span className="seat-v3-state">{chip(r)}<small className="muted" style={{ display: "block" }}>Email · {emailLabel(r.request_id)}{emailByRequest.get(r.request_id)?.state_changed_at && ` · ${fmtDT(emailByRequest.get(r.request_id)?.state_changed_at)}`}</small></span>
             <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : "Details"}</span> <span aria-hidden="true">›</span></span>
           </button></div>)}
         </div>
@@ -228,7 +260,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
       <Pager pg={pg} />
       {expired.length > 0 && <details className="sr-expired">
         <summary>⌛ Expired requests ({expired.length}) <small>not answered before the event started; the member was told</small></summary>
-        <ul>{expiredPg.items.map((r) => { const e = evOf(r); return <li key={r.request_id}><b>{r.full_name || r.display_name}</b> · {e ? e.title.split(" · ")[0] : r.plan_ref} · {r.plan_date} · requested {fmtDT(r.requested_at)}</li>; })}</ul><Pager pg={expiredPg} />
+        <ul>{expiredPg.items.map((r) => { const e = evOf(r); return <li key={r.request_id}><b>{r.full_name || r.display_name}</b> · {e ? e.title.split(" · ")[0] : r.plan_ref} · {r.plan_date} · requested {fmtDT(r.requested_at)} · email {emailLabel(r.request_id)}</li>; })}</ul><Pager pg={expiredPg} />
       </details>}
       <Modal open={!!review} onClose={closeReview} title="Request details">
         {review && <div className="seat-v3-detail">
@@ -243,6 +275,13 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
+            <section className="seat-v3-detail-section"><h3>Booking email</h3>
+              <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
+              {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
+                ? fmtDT(reviewEmail.state_changed_at) : "Status time wasn’t recorded."}</p>}
+              {reviewEmail?.state === "sent" && <p className="muted">Gmail accepted the email. Inbox placement is unknown.</p>}
+              {emailQuery.error && <button type="button" className="adm-link" onClick={refreshEmail}>Retry email status</button>}
+            </section>
             <section className="seat-v3-detail-section"><h3>Guest profile</h3><p>{review.occupation || "No occupation added"}</p>
               {!!about.get(review.request_id)?.three_words?.length && <div className="rq-words">{about.get(review.request_id)!.three_words.map((w,i) => <span key={i}>{w}</span>)}</div>}
               {reviewIcebreaker?.question && <p><b>{reviewIcebreaker.question}</b></p>}
