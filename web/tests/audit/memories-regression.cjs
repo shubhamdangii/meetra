@@ -195,6 +195,33 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(carousel.getByRole('link',{name:/View album/})).toBeVisible();
    await close(f);
  });
+ if (process.env.PAST_FLEX_WEBGL) await check('homepage phone uses the Flex lens over the native touch rail', async () => {
+   const f=await fixture({flex:true,width:390});
+   const {page,state,ctx}=f;
+   state.plans[1]={...state.plans[1],title:'Sketch Walk',event_type:'Sketch Walk'};
+   await page.goto(base+'/#past-experiences');
+   const carousel=page.getByRole('region',{name:'Past event photos in Jaipur'});
+   const lens=carousel.locator('[data-phone-lens="true"] .flex-carousel');
+   await expect(lens.locator('canvas')).toBeVisible({timeout:20000});
+   const current=carousel.locator('button[aria-current="true"]');
+   const box=await current.boundingBox();
+   const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+   await page.touchscreen.tap(x,y);
+   await expect(lens).toHaveAttribute('data-expanded','true');
+   await expect.poll(()=>lens.evaluate(el=>Number(el.style.getPropertyValue('--flex-carousel-lift')))).toBeGreaterThan(1.08);
+   await expect(current.locator('img')).toHaveCSS('visibility','hidden');
+   const cdp=await ctx.newCDPSession(page);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+64,y}]});
+   for(let i=1;i<=10;i++) {
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+64-i*23,y}]});
+     await page.waitForTimeout(27);
+   }
+   await page.waitForTimeout(110);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await expect(current).toHaveAccessibleName(/Sketch Walk/);
+   await expect(lens).toHaveAttribute('data-expanded','false');
+   await close(f);
+ });
  await check('homepage archive starts in the visitor’s saved navbar city', async () => {
    const f = await fixture();
    await f.page.evaluate(() => localStorage.setItem('mt-city', JSON.stringify('bhilwara')));

@@ -250,6 +250,7 @@ const FlexCarousel = ({
   onSelect,
   onReadyChange,
   controllerRef,
+  nativeScroll = false,
   ariaLabel = "Image carousel",
   className = '',
   style
@@ -292,7 +293,8 @@ const FlexCarousel = ({
       focusOnClick,
       autoplay,
       interval,
-      captureWheel
+      captureWheel,
+      nativeScroll
     };
     engineRef.current?.wake();
   });
@@ -686,6 +688,9 @@ const FlexCarousel = ({
       start();
     };
 
+    let nativePosition = 0;
+    let nativeFocus = null;
+
     const frame = now => {
       if (contextLost) return;
       raf = 0;
@@ -767,6 +772,16 @@ const FlexCarousel = ({
         pos -= shift;
         goal -= shift;
         pointer.startPos -= shift;
+      }
+
+      if (s.nativeScroll) {
+        const slide = Math.max(0, Math.min(n - 1, nativePosition));
+        const left = Math.floor(slide);
+        const right = Math.min(n - 1, left + 1);
+        pos = goal = m.centers[left] + (m.centers[right] - m.centers[left]) * (slide - left);
+        const focused = nativeFocus !== null && Math.abs(nativeFocus - slide) < 0.045;
+        if (!focused) closeFocus();
+        else if (focus.index !== nativeFocus || focus.target !== 1) openFocus(nativeFocus);
       }
 
       const current = nearest(m, pos);
@@ -881,8 +896,9 @@ const FlexCarousel = ({
         const draws = [];
         for (let i = 0; i < n; i++) {
           const w = m.widths[i];
-          const baseRel = wrap(m.centers[i] - pos, m.loop);
-          for (let k = -3; k <= 3; k++) {
+          const baseRel = s.nativeScroll ? m.centers[i] - pos : wrap(m.centers[i] - pos, m.loop);
+          const copies = s.nativeScroll ? 0 : 3;
+          for (let k = -copies; k <= copies; k++) {
             const rel = baseRel + k * m.loop;
             if (Math.abs(rel) - w / 2 > width + 40) continue;
             const fx = effects.card ? effects.card(rel) : null;
@@ -1199,6 +1215,13 @@ const FlexCarousel = ({
     };
 
     if (controllerRef) controllerRef.current = {
+      sync(position, focused) {
+        if (contextLost) return;
+        nativePosition = position;
+        nativeFocus = focused;
+        dirty = true;
+        start();
+      },
       stepBy(delta) {
         const s = settingsRef.current;
         if (!s || contextLost || !slots.length) return;

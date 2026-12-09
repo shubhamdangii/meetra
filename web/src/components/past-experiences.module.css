@@ -95,40 +95,55 @@ button.card { cursor: pointer; }
   cursor: pointer;
 }
 
+.phoneScene { position: relative; isolation: isolate; }
+.phoneLens { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.phoneScene[data-phone-lens="true"] .phoneLens { opacity: 1; }
+.phoneScene[data-phone-lens="true"] .phoneFace { visibility: hidden; }
+
 .phoneTrack {
   --slide-width: min(67vw, 19rem);
   position: relative;
+  z-index: 1;
   display: flex;
   gap: .65rem;
   align-items: center;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  padding: .95rem calc((100% - var(--slide-width)) / 2);
+  padding: 2rem calc((100% - var(--slide-width)) / 2);
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 .phoneTrack::-webkit-scrollbar { display: none; }
 .phoneSlide {
+  --bend: 0;
+  --bend-depth: 0;
   flex: none;
   width: var(--slide-width);
   aspect-ratio: 4 / 3;
   padding: 0;
   border: 0;
   border-radius: .9rem;
-  overflow: hidden;
-  background: #eeeee6;
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
   scroll-snap-align: center;
-  opacity: .69;
-  transform: scale(.92);
-  transition: transform .3s ease, opacity .3s ease;
 }
-.phoneTrack[data-expanded="true"] .phoneSlide:not([aria-expanded="true"]) { opacity: .47; }
-.phoneSlide[aria-current="true"] { opacity: 1; transform: none; }
-.phoneSlide[aria-expanded="true"] { opacity: 1; transform: scale(1.075); }
+.phoneFace {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #eeeee6;
+  opacity: calc(1 - .23 * var(--bend-depth));
+  transform: perspective(560px) translateY(calc(13px * var(--bend))) rotateY(calc(-28deg * var(--bend)))
+    skewY(calc(10deg * var(--bend))) scale(calc(1 - .12 * var(--bend-depth)));
+  transition: opacity .22s ease;
+}
+.phoneTrack[data-expanded="true"] .phoneSlide:not([aria-expanded="true"]) .phoneFace { opacity: .32; }
+.phoneSlide[aria-expanded="true"] .phoneFace { opacity: 1; transform: scale(1.12); }
 .phoneSlide:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
-.phoneSlide :is(img, :global(.memory-photo-unavailable)) { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.phoneFace :is(img, :global(.memory-photo-unavailable)) { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .phoneSlide { transition: none; }
+  .phoneFace { transition: none; transform: none; }
 }

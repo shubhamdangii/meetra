@@ -48,16 +48,77 @@ function PhoneCarousel({ rows, city, openSeries }: {
 }) {
   const track = useRef<HTMLDivElement>(null);
   const activeRef = useRef(0);
+  const expandedRef = useRef<number | null>(null);
+  const drawFrame = useRef<number | null>(null);
+  const lens = useRef<FlexController | null>(null);
+  const [lensSize, setLensSize] = useState<{ height: number; gap: number } | null>(null);
+  const [lensReady, setLensReady] = useState(false);
+  const items = useMemo(() => rows.map(row => ({
+    src: row.cover, alt: photoLabel(row), title: row.title,
+  })), [rows]);
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const current = rows[active] ?? rows[0];
 
+  function draw() {
+    const rail = track.current;
+    const first = rail?.children[0];
+    const second = rail?.children[1];
+    if (!(first instanceof HTMLElement) || !(second instanceof HTMLElement) || !rail) return;
+    const stride = second.offsetLeft - first.offsetLeft;
+    if (stride <= 0) return;
+    const progress = (rail.scrollLeft + rail.clientWidth / 2 - first.offsetLeft - first.offsetWidth / 2) / stride;
+    lens.current?.sync(progress, expandedRef.current);
+    Array.from(rail.children).forEach((card, index) => {
+      if (!(card instanceof HTMLElement)) return;
+      const bend = Math.max(-1, Math.min(1, index - progress));
+      card.style.setProperty("--bend", String(bend));
+      card.style.setProperty("--bend-depth", String(Math.abs(bend)));
+    });
+  }
+
+  function scheduleDraw() {
+    if (drawFrame.current !== null) return;
+    drawFrame.current = requestAnimationFrame(() => { drawFrame.current = null; draw(); });
+  }
+
+  function setOpen(index: number | null) {
+    expandedRef.current = index;
+    setExpanded(index);
+    scheduleDraw();
+  }
+
   function stopTracking() {
     if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
   }
-  useEffect(() => () => {
-    if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
+  useEffect(() => {
+    const rail = track.current;
+    if (!rail) return;
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const resize = () => {
+      const first = rail.children[0];
+      const second = rail.children[1];
+      if (preference.matches || !(first instanceof HTMLElement) || !(second instanceof HTMLElement) || !rail.clientHeight) {
+        setLensSize(null);
+        setLensReady(false);
+      } else {
+        const height = first.offsetHeight / rail.clientHeight;
+        const gap = second.offsetLeft - first.offsetLeft - first.offsetWidth;
+        setLensSize(saved => saved?.height === height && saved.gap === gap ? saved : { height, gap });
+      }
+      scheduleDraw();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(rail);
+    preference.addEventListener("change", resize);
+    resize();
+    return () => {
+      observer.disconnect();
+      preference.removeEventListener("change", resize);
+      if (drawFrame.current !== null) { cancelAnimationFrame(drawFrame.current); drawFrame.current = null; }
+      if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
+    };
   }, []);
 
   function center(index: number) {
@@ -74,6 +135,7 @@ function PhoneCarousel({ rows, city, openSeries }: {
   }
 
   function trackScroll() {
+    scheduleDraw();
     stopTracking();
     scrollTimer.current = setTimeout(() => {
       const rail = track.current;
@@ -89,30 +151,40 @@ function PhoneCarousel({ rows, city, openSeries }: {
       if (nearest === activeRef.current) return;
       activeRef.current = nearest;
       setActive(nearest);
-      setExpanded(null);
+      setOpen(null);
     }, 110);
   }
 
   function step(direction: number) {
-    setExpanded(null);
+    setOpen(null);
     center((activeRef.current + direction + rows.length) % rows.length);
   }
 
   return <div data-phone-carousel role="region" aria-roledescription="carousel" aria-label={`Past event photos in ${cityName(city)}`}>
-    <div ref={track} className={styles.phoneTrack} onScroll={trackScroll} data-expanded={expanded !== null}
-      onKeyDown={event => {
-        if (event.key === "Escape") setExpanded(null);
-        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-          event.preventDefault();
-          step(event.key === "ArrowRight" ? 1 : -1);
-        }
-      }}>
-      {rows.map((row, index) => <button type="button" key={row.plan_ref} className={styles.phoneSlide}
-        aria-label={`${row.title}, ${dateFormat.format(new Date(row.starts_at))}`}
-        aria-current={index === active ? "true" : undefined} aria-expanded={index === expanded}
-        onClick={() => { center(index); setExpanded(previous => previous === index ? null : index); }}>
-        <MemoryImage src={row.cover} alt="" loading="eager" decoding="async" draggable={false} />
-      </button>)}
+    <div className={styles.phoneScene} data-phone-lens={lensReady}>
+      {lensSize && <div className={styles.phoneLens} inert aria-hidden="true">
+        <FlexCarousel items={items} preset="liquid" intro="none" fit="landscape" cardHeight={lensSize.height}
+          gap={lensSize.gap} radius={15} captions={false} focusOnClick={false} captureWheel={false}
+          nativeScroll ariaLabel="Photo effects" controllerRef={lens}
+          onReadyChange={ready => { setLensReady(ready); scheduleDraw(); }} />
+      </div>}
+      <div ref={track} className={styles.phoneTrack} onScroll={trackScroll} data-expanded={expanded !== null}
+        onKeyDown={event => {
+          if (event.key === "Escape") setOpen(null);
+          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+            event.preventDefault();
+            step(event.key === "ArrowRight" ? 1 : -1);
+          }
+        }}>
+        {rows.map((row, index) => <button type="button" key={row.plan_ref} className={styles.phoneSlide}
+          aria-label={`${row.title}, ${dateFormat.format(new Date(row.starts_at))}`}
+          aria-current={index === active ? "true" : undefined} aria-expanded={index === expanded}
+          onClick={() => { center(index); setOpen(expandedRef.current === index ? null : index); }}>
+          <span className={styles.phoneFace}>
+            <MemoryImage src={row.cover} alt="" loading="eager" decoding="async" draggable={false} />
+          </span>
+        </button>)}
+      </div>
     </div>
     <ExperienceControls current={current} openSeries={openSeries} onStep={step} />
   </div>;

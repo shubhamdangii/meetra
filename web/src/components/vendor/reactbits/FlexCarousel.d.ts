@@ -7,12 +7,15 @@ export type FlexCarouselItem = {
   subtitle?: string;
 };
 
-export type FlexController = { stepBy(delta: number): void };
+export type FlexController = {
+  stepBy(delta: number): void;
+  sync(position: number, focused: number | null): void;
+};
 
 declare const FlexCarousel: ComponentType<{
   items: FlexCarouselItem[];
   preset: "liquid";
-  intro: "rise";
+  intro: "rise" | "none";
   fit: "landscape";
   cardHeight: number;
   gap: number;
@@ -21,8 +24,9 @@ declare const FlexCarousel: ComponentType<{
   focusOnClick: boolean;
   captureWheel: boolean;
   ariaLabel: string;
+  nativeScroll?: boolean;
   controllerRef: RefObject<FlexController | null>;
-  onChange: (index: number) => void;
+  onChange?: (index: number) => void;
   onReadyChange: (ready: boolean) => void;
 }>;
 
