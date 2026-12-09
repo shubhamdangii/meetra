@@ -392,12 +392,11 @@ function FooterNazar() {
   }
 
   return <div className={footerStyles.nazar}>
-    <div className={footerStyles.pendulum} ref={pendulum}>
-      <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
-      </button>
+    <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
     </div>
+    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" />
     {tapped && <p className={footerStyles.reaction} role="status">Nazar utar di. Ab plan bana lo.</p>}
   </div>;
 }

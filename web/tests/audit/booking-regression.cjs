@@ -796,7 +796,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await charm.scrollIntoViewIfNeeded();
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
-      return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.parentElement).animationName};
+      return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
    });
    expect(size).toBeGreaterThanOrEqual(95);
    expect(x).toBeGreaterThan(w*.53);
@@ -804,11 +804,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(animation).toContain('drift');
    await charm.click();
    await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
-   expect(await charm.evaluate(button=>button.parentElement.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
+   expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
    await page.emulateMedia({reducedMotion:'reduce'});
    await charm.click();
-   expect(await charm.evaluate(button=>getComputedStyle(button.parentElement).animationName)).toBe('none');
+   expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
