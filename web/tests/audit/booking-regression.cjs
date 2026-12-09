@@ -644,7 +644,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      window.sundaySoundCalls=[];
      HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls.push(this.currentSrc || this.src);return Promise.resolve();};
    },width===320);
-   if(width===390) await page.locator('.swap-this').tap();
+   if(width===390) await page.touchscreen.tap(4,180);
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()}).toBe(true);
    await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
    if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(1);
