@@ -7,6 +7,7 @@ type Order = { key_id: string; order_id: string; amount: number; currency: strin
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type RzpCtor = new (opts: Record<string, unknown>) => { open: () => void; on: (ev: string, cb: (r: { error?: { description?: string } }) => void) => void };
 export type PaidSeat = { id: number; status: string; party_size: number; paid_at?: string | null };
+type SeatCheckout = { seat: PaidSeat; dismissedAmount: null } | { seat: null; dismissedAmount: number | null };
 
 let loading: Promise<void> | null = null;
 function loadCheckout(): Promise<void> {
@@ -37,7 +38,7 @@ function paidResult(data: Settlement | null): PaidSeat | null {
 }
 
 /** One active checkout per member/event. Recover the same order after a lost callback. */
-export async function payForSeat(client: SupabaseClient, body: { plan_ref: string; party_size?: number; icebreaker?: string | null; price_hint?: number; request_id?: number }): Promise<PaidSeat | null> {
+export async function payForSeat(client: SupabaseClient, body: { plan_ref: string; party_size?: number; icebreaker?: string | null; price_hint?: number; request_id?: number }): Promise<SeatCheckout> {
   const identity = await bounded(client.auth.getUser());
   if (!identity.data.user) throw new Error("Please log in again.");
   const scope = identity.data.user.id + ":" + body.plan_ref;
@@ -56,7 +57,7 @@ export async function payForSeat(client: SupabaseClient, body: { plan_ref: strin
   };
   try {
     const previous = savedOrder();
-    if (previous) { const data = await status(previous); const seat = paidResult(data); if (seat) { remember(null); return seat; } }
+    if (previous) { const data = await status(previous); const seat = paidResult(data); if (seat) { remember(null); return { seat, dismissedAmount: null }; } }
     await loadCheckout();
     const {price_hint: _hint, ...selection} = body;
     const { data, error } = await bounded(client.functions.invoke("payments", { body: { action: "order", ...selection } }));
@@ -65,7 +66,7 @@ export async function payForSeat(client: SupabaseClient, body: { plan_ref: strin
     remember(order.order_id);
     // Another tab or a previous attempt may already have paid this same order.
     const existing = paidResult(await status(order.order_id));
-    if (existing) { remember(null); return existing; }
+    if (existing) { remember(null); return { seat: existing, dismissedAmount: null }; }
     const Razorpay = (window as unknown as { Razorpay: RzpCtor }).Razorpay;
     const seat = await new Promise<PaidSeat | null>((resolve, reject) => {
       let verifying = false, settled = false, lastFailure = "";
@@ -94,8 +95,12 @@ export async function payForSeat(client: SupabaseClient, body: { plan_ref: strin
       rzp.on("payment.failed", r=>{lastFailure=r.error?.description || "Payment attempt failed. Check Your plans before retrying.";});
       rzp.open();
     });
-    if (seat) remember(null);
-    return seat;
+    if (seat) {
+      remember(null);
+      return { seat, dismissedAmount: null };
+    }
+    const amount = order.currency === "INR" && Number.isSafeInteger(order.amount) && order.amount > 0 ? order.amount : null;
+    return { seat: null, dismissedAmount: amount };
   } finally { checkouts.delete(scope); }
 }
 
@@ -105,3 +110,8 @@ async function readError(e: unknown): Promise<string | null> {
 }
 
 export const rupees = (paise: number | null | undefined) => (paise == null ? "" : `₹${(paise / 100).toLocaleString("en-IN")}`);
+
+export function checkoutClosedMessage(amount: number | null): string {
+  const status = "Checkout closed. Check Your plans for payment status before retrying.";
+  return amount === null ? status : status + " School-college pe itna paisa uda diya. Hum toh bas " + rupees(amount) + " maang rahe the.";
+}

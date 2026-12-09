@@ -3,13 +3,13 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useIsHost } from "../host/useIsHost";
 import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyRequests, type MyRequest } from "../plans";
-import { payForSeat, rupees } from "@/lib/razorpay";
+import { checkoutClosedMessage, payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, Poster } from "../ui";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
@@ -22,10 +22,13 @@ export default function SavedPage() {
   const { ready, upcoming, byId, customLoaded, requests, savedIds, toggleSave, toast, confirm } = useApp();
   const auth = useAuth();
   const isHost = useIsHost();
+  const reduceMotion = useReducedMotion();
   const { rows, setRows, reload, loadError } = useMyRequests();
   const pastEvents = usePastBookedEvents(rows, byId, customLoaded);
   const [chosenTab, setChosenTab] = useState<"upcoming" | "past" | "saved" | null>(null);
   const [now, setNow] = useState(Date.now);
+  const [lastRemoved, setLastRemoved] = useState<string | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const update = () => setNow(Date.now());
     const timer = setInterval(update, 30000);
@@ -47,8 +50,20 @@ export default function SavedPage() {
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
   const tab = chosenTab ?? (live.length ? "upcoming" : past.length || cancelled.length ? "past" : "upcoming");
+  const showEmptyTicket = !!lastRemoved && !savedIds.includes(lastRemoved) && !saved.length;
+  useEffect(() => { if (tab === "saved" && showEmptyTicket) undoButton.current?.focus(); }, [tab, showEmptyTicket]);
   const loading = !loadError && (!ready || (auth.session && !rows && auth.enabled));
   const find = <Link className="btn btn-sun btn-sm" href="/events/" style={{ marginTop: 16 }}>Find a plan →</Link>;
+
+  function removeSaved(id: string) {
+    setLastRemoved(saved.length === 1 ? id : null);
+    toggleSave(id);
+  }
+
+  function restoreSaved() {
+    if (lastRemoved && !savedIds.includes(lastRemoved)) toggleSave(lastRemoved);
+    setLastRemoved(null);
+  }
 
   async function cancel(r: MyRequest) {
     if (!auth.client || cancelLock.current) return;
@@ -61,7 +76,7 @@ export default function SavedPage() {
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
-    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); toast("Booking cancelled. Check History for the record."); buzz();
+    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); toast("Booking cancelled. Check History for the record. Isliye toh abhi tak single ho 😏"); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
@@ -113,8 +128,23 @@ export default function SavedPage() {
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
         {!ready ? <div className="skeleton" style={{minHeight:140}} /> : saved.length ? <div className="plan-list">{saved.map(e => <article className="plan-row" key={e.id}>
           <PlanHeader e={e} label="Saved" tone="neutral" />
-          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link><button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
-        </article>)}</div> : <Empty title="Nothing saved yet">Tap the ♡ on any plan to save it for later.<div>{find}</div></Empty>}
+          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link><button className="btn btn-white btn-sm" onClick={() => removeSaved(e.id)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
+        </article>)}</div> : showEmptyTicket ? (
+          <motion.div className="yp-empty-ticket" role="region" aria-label="Saved plans empty"
+            initial={reduceMotion ? false : { opacity: 0, y: -20, rotate: -2 }}
+            animate={{ opacity: 1, y: 0, rotate: 0 }}
+            transition={{ duration: .32 }}>
+            <div role="status">
+              <span className="yp-empty-ticket-label">Khaali ticket</span>
+              <h3>Plan save karne aaye the, sab uda gaye?</h3>
+              <p>Phir bologe, “Weekend pe kuch tha hi nahi.”</p>
+            </div>
+            <div className="yp-empty-ticket-actions">
+              <button type="button" className="btn btn-white btn-sm" ref={undoButton} onClick={restoreSaved}>Undo</button>
+              <Link className="btn btn-sun btn-sm" href="/events/">Plan dhundo</Link>
+            </div>
+          </motion.div>
+        ) : <Empty title="Nothing saved yet">Tap the ♡ on any plan to save it for later.<div>{find}</div></Empty>}
       </section>
     </div>
   );
@@ -195,9 +225,9 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     if (bookingState(e) !== "open") return toast("Payment closes one hour before the event.");
     const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
     try {
-      const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
+      const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
       setPaying(false);
-      if (!seat) return toast("Checkout closed. Check Your plans for payment status before retrying.");
+      if (!seat) return toast(checkoutClosedMessage(dismissedAmount));
       burstFrom(btn, ["🎉", "🎫", "✨"]); toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status."); onPaid?.();
     } catch (err) { toast("⚠️ " + (err as Error).message); }
     finally { paymentLock.current = false; setPaying(false); }
