@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
       }
       const { data: priv } = await admin.from("user_private").select("full_name,phone,email").eq("user_id",me.id).maybeSingle();
       return json(req, { key_id:KEY_ID,order_id:orderId,amount:pay.amount,currency:"INR",name:"minglos",
-        description:`Event seat${pay.party_size>1?" · 2 participants":""}`,
+        description:`Event seat${pay.party_size>1?" · 2 participants":""}${pay.price_locked ? " · Original reserved price" : ""}`,
         prefill:{name:priv?.full_name||me.display_name||"",email:priv?.email||who.user.email||"",contact:priv?.phone||""} });
     }
     if (body.action === "verify" || body.action === "status") {

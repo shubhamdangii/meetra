@@ -12,6 +12,19 @@ export type PlanReaction =
   | { kind: "checkout"; amount: number | null };
 
 export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction; onClose: () => void }) {
+  if (reaction.kind === "saved") return <SavedReactionToast undo={reaction.undo} onClose={onClose} />;
+  return <BlockingReactionCard reaction={reaction} onClose={onClose} />;
+}
+
+function SavedReactionToast({ undo, onClose }: { undo: () => void; onClose: () => void }) {
+  return <aside className={styles.savedToast} aria-label="Saved event removed">
+    <span role="status"><b>Plan removed from saved.</b><small>Weekend plans can change!</small></span>
+    <button type="button" className={styles.undoToast} onClick={() => { undo(); onClose(); }}>Undo</button>
+    <button type="button" className={styles.toastClose} aria-label="Close card" onClick={onClose}>×</button>
+  </aside>;
+}
+
+function BlockingReactionCard({ reaction, onClose }: { reaction: Exclude<PlanReaction, { kind: "saved" }>; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -30,9 +43,7 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
     };
   }, []);
 
-  const copy = reaction.kind === "saved"
-    ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
-    : reaction.kind === "cancelled"
+  const copy = reaction.kind === "cancelled"
       ? { label: "Booking cancelled", title: "Isliye toh abhi tak single ho 😏", detail: "Your booking is cancelled. You can find it under History in Your plans." }
       : { label: "Checkout closed", title: reaction.amount === null ? "Checkout close ho gaya." : "School-college pe itna paisa uda diya.",
           detail: "Check Your plans for payment status before retrying." };
@@ -55,14 +66,11 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
           <p id={detailId} className={styles.detail}>{copy.detail}</p>
           {reaction.kind === "cancelled" && reaction.nextPlan && <p className={styles.detail}>Try <strong>{reaction.nextPlan.title}</strong> on {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(reaction.nextPlan.date)}.</p>}
           <div className={styles.actions}>
-            {reaction.kind === "saved" ? <>
-              <button type="button" className={styles.primary} onClick={() => { reaction.undo(); onClose(); }}>Undo</button>
-              <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>
-            </> : <>
+            <>
               <button type="button" className={styles.primary} onClick={onClose}>Got it</button>
               {reaction.kind === "cancelled" && <Link className={styles.secondary} href={reaction.nextPlan ? eventUrl(reaction.nextPlan) : "/events/?booking=open"} onClick={onClose}>{reaction.nextPlan ? "See next plan" : "Find another plan"}</Link>}
               {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
-            </>}
+            </>
           </div>
           <div className={styles.barcode} aria-hidden="true" />
         </div>
