@@ -430,3 +430,27 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
 .event-create-review dt {font-size:12px;color:#606a56;}
 .event-create-review dd {font-weight:650;margin:4px 0 0;}
 @media(max-width:600px){.event-create-steps {grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+/* Bounded security history: five rows, no nested scrolling, responsive controls. */
+.admin-security-activity{gap:10px}
+.admin-security-activity-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.admin-security-activity-head h3{font-size:16px}
+.admin-security-activity-head p{font-size:12px;margin-top:4px}
+.admin-security-activity-count{background:#edf1e8;color:#405327;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.admin-security-activity-list{list-style:none;margin:0;padding:0;border:1px solid #e2e6dc;border-radius:12px;overflow:hidden}
+.admin-security-activity-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;min-width:0}
+.admin-security-activity-row+ .admin-security-activity-row{border-top:1px solid #e2e6dc}
+.admin-security-activity-dot{flex:0 0 9px;width:9px;height:9px;margin-top:5px;border-radius:50%;background:#687563}
+.admin-security-activity-dot.positive{background:#4a763e}
+.admin-security-activity-dot.attention{background:#b66a23}
+.admin-security-activity-row div{min-width:0;display:grid;gap:3px}
+.admin-security-activity-row strong{font-size:13px;line-height:1.35;color:#25351e;font-weight:650}
+.admin-security-activity-row time{font-size:12px;line-height:1.35;color:#65725d}
+.admin-security-activity-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-security-activity-foot>span{font-size:12px;color:#65725d}
+.admin-security-activity-foot nav{display:flex;gap:6px}
+.admin-security-activity-foot button{min-height:44px;padding:8px 12px;border:1px solid #dbe1d4;border-radius:9px;background:white;color:#405327;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.admin-security-activity-foot button:disabled{opacity:.5;cursor:default}
+.admin-security-activity-foot button:focus-visible{outline:2px solid #405327;outline-offset:2px}
+.admin-security-activity-empty{color:#65725d;background:#f5f7f2;border-radius:10px;padding:12px;font-size:13px;display:grid;gap:8px}
+@media(max-width:380px){.admin-security-activity-foot nav{width:100%}.admin-security-activity-foot nav button{flex:1}}
