@@ -1,6 +1,6 @@
 "use client";
 // Interactive parts of the home page.
-import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -21,6 +21,8 @@ import { filterLandingEvents } from "@/lib/landing-discovery";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
+
+import CircularCarousel, { type CarouselController } from "./vendor/reactbits/CircularCarousel";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -513,6 +515,8 @@ function subscribePhoneDeck(update: () => void) {
 
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
+  const router = useRouter();
+  const carousel = useRef<CarouselController>(null);
   const reduceMotion = useReducedMotion();
   const phoneDeck = useSyncExternalStore(subscribePhoneDeck, isPhoneDeck, () => false);
   const { catalogError, customLoaded } = useApp();
@@ -549,44 +553,9 @@ export function Deck() {
   };
   const hand = [...diverse(dates.filter((e) => !isSoldOut(e, counts))), ...diverse(dates.filter((e) => isSoldOut(e, counts)))].slice(0, 7);
   const handKey = hand.map((e) => e.id).join("|");
-  useEffect(() => { setFront(0); }, [when, handKey]);
   const n = hand.length;
   const circular = phoneDeck && n > 1;
-  const ringStep = 360 / Math.max(n, 1);
-  const ringAngle = ringStep * Math.PI / 180;
-  const sideEdge = cardWidth * 0.42;
-  const cameraDistance = 760; // Matches the mobile ring's CSS perspective.
-  const nearEdgeDepth = cardWidth / 2 * Math.sin(ringAngle);
-  // Place each visible side card's projected near edge 8% into the front card.
-  const ringRadius = n >= 5
-    ? (sideEdge * (1 - nearEdgeDepth / cameraDistance) + cardWidth / 2 * Math.cos(ringAngle))
-      / (Math.sin(ringAngle) - sideEdge / cameraDistance * (1 - Math.cos(ringAngle)))
-    : (cardWidth + 14) / (2 * Math.tan(Math.PI / 6));
-  const ringRotation = useMotionValue(0);
-  const ringSnap = useRef<ReturnType<typeof animate> | null>(null);
-  const ringDrag = useTransform(() =>
-    circular ? ringRotation.get() + offset.get() * ringStep / (cardWidth * deckSpacing) : 0);
-  const snapRing = useCallback(() => {
-    ringSnap.current?.stop();
-    if (!circular) {
-      ringRotation.set(0);
-      return;
-    }
-    const angle = ringRotation.get();
-    const desired = -(front % n) * ringStep;
-    let delta = ((desired - angle + 180) % 360 + 360) % 360 - 180;
-    // Either direction reaches the other side of a two-card ring.
-    if (delta === -180 && offset.get() > 0) delta = 180;
-    if (reduceMotion) {
-      ringRotation.set(angle + delta);
-      return;
-    }
-    ringSnap.current = animate(ringRotation, angle + delta, deckTransition);
-  }, [circular, front, n, offset, reduceMotion, ringRotation, ringStep]);
-  useEffect(() => {
-    snapRing();
-    return () => ringSnap.current?.stop();
-  }, [snapRing]);
+  useEffect(() => { setFront(0); }, [when, handKey, circular]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || n < 2) return;
@@ -636,14 +605,14 @@ export function Deck() {
       pointerStart.current = null;
       offset.set(0);
     };
-  }, [n, when, ready, customLoaded, catalogError, cardWidth, offset, reduceMotion, settle]);
+  }, [n, when, ready, customLoaded, catalogError, cardWidth, offset, reduceMotion, settle, circular]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || !n) return;
     const observer = new IntersectionObserver(([entry]) => setDeckVisible(entry.isIntersecting), { threshold: 0.5 });
     observer.observe(fan);
     return () => { observer.disconnect(); setDeckVisible(false); };
-  }, [n, ready, customLoaded]);
+  }, [n, ready, customLoaded, circular]);
   useEffect(() => {
     if (phoneDeck || reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
     const timer = window.setInterval(() => {
@@ -665,8 +634,18 @@ export function Deck() {
     if (card) observer?.observe(card);
     window.addEventListener("resize", measure, { passive: true });
     return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [n]);
-  const go = (d: number) => { if (n > 1) { setFront((f) => (f + d + n) % n); buzz(); } };
+  }, [n, circular]);
+  function go(delta: number) {
+    if (n < 2) return;
+    if (circular) carousel.current?.stepBy(delta);
+    else setFront(index => (index + delta + n) % n);
+    buzz();
+  }
+  function focusPlan(index: number) {
+    if (circular) carousel.current?.focusIndex(index);
+    else setFront(index);
+    buzz();
+  }
   const cur = n ? hand[front % n] : null;
   useEffect(() => { prevFront.current = n ? front % n : null; }, [front, n]);
   const offOf = (k: number, f: number) => { let o = k - f; if (o > n / 2) o -= n; if (o <= -n / 2) o += n; return o; };
@@ -690,7 +669,31 @@ export function Deck() {
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>
-            <motion.div className={`deck-fan${circular ? " deck-circular" : ""}`} style={{ x: circular ? 0 : offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
+            {circular ? <div className={`deck-fan deck-circular${n < 5 ? " deck-sparse" : ""}`}>
+              <CircularCarousel
+                key={`${when}:${handKey}`}
+                items={hand.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), fallback: plan.emoji }))}
+                preset={n < 5 ? "orbit" : "cylinder"}
+                intro="none"
+                cardWidth={190}
+                aspectRatio={0.8}
+                gap={n < 5 ? 10 : 4}
+                curve={0.72}
+                tilt={n < 5 ? -8 : -5}
+                autoplay="off"
+                momentum={0.30}
+                parallax={0}
+                stretch={0}
+                cornerRadius={16}
+                fadeColor="#fdfdf7"
+                controllerRef={carousel}
+                ariaLabel="Upcoming plans"
+                onChange={setFront}
+                onItemClick={(_, index, centered) => {
+                  if (centered && hand[index]) router.push(eventUrl(hand[index]));
+                }}
+              />
+            </div> : <motion.div className="deck-fan" style={{ x: offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
               if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
                 ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
                 requestAnimationFrame(() => fanRef.current?.querySelector<HTMLElement>(".front .deck-hit")?.focus({preventScroll:true}));
@@ -706,7 +709,6 @@ export function Deck() {
               const y = event.clientY - start.y;
               if (!start.horizontal && Math.abs(x) > 8 && Math.abs(x) > Math.abs(y) * 1.15) {
                 settling.current?.stop();
-                ringSnap.current?.stop();
                 start.origin = offset.get();
                 start.horizontal = true;
                 event.currentTarget.setPointerCapture(event.pointerId);
@@ -726,12 +728,10 @@ export function Deck() {
               const travel = event.clientX - start.x;
               const speed = Math.abs(travel) / Math.max(1, performance.now() - start.at) * 1000;
               if (Math.abs(travel) >= Math.max(38, cardWidth * 0.22) || (Math.abs(travel) > 24 && speed > 360)) go(travel < 0 ? 1 : -1);
-              else if (circular) snapRing();
               settle();
             }} onPointerCancel={(event) => {
               if (pointerStart.current?.id !== event.pointerId) return;
               pointerStart.current = null;
-              if (circular) snapRing();
               settle();
             }} onPointerLeave={() => {
               if (!pointerStart.current?.horizontal) pointerStart.current = null;
@@ -741,30 +741,21 @@ export function Deck() {
                 event.stopPropagation();
               }
             }}>
-              <motion.div className="deck-ring" style={{ rotateY: ringDrag,
-                transformOrigin: circular ? `50% 50% -${ringRadius}px` : undefined }}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
                 const s = flow(off, cardWidth);
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
-                const hide = !circular && n >= 4 && n % 2 === 0 && off === n / 2;
-                const rear = circular && Math.abs(off * ringStep) >= 90;
+                const hide = n >= 4 && n % 2 === 0 && off === n / 2;
                 const far = Math.abs(off) >= 2;
-                const angle = k * ringStep;
-                const radians = angle * Math.PI / 180;
-                const depth = 1 - Math.cos(radians);
-                const pose = circular
-                  ? { x: Math.sin(radians) * ringRadius, y: 0, z: rel === 0 ? 18 : -depth * ringRadius,
-                      rotateY: angle, scale: 1, opacity: 1 - (1 - Math.cos(off * ringStep * Math.PI / 180)) * 0.22 }
-                  : { x: s.x, y: 0, z: 0, rotateY: s.rotateY, scale: s.scale, opacity: hide ? 0 : s.opacity };
                 const img = coverOf(e);
                 const phase = eventPhase(e, phaseNow);
                 return (
-                  <motion.div key={e.id} className={`deck-card${rel === 0 ? " front" : ""}${rear ? " deck-rear" : ""}`}
-                    style={{ zIndex: circular ? undefined : s.z }} aria-hidden={hide || rear || undefined}
-                    initial={reduceMotion || circular ? false : { opacity: 0, y: 60, x: "0%" }} animate={pose}
-                    transition={circular || jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
+                  <motion.div key={e.id} className={`deck-card${rel === 0 ? " front" : ""}`}
+                    style={{ zIndex: s.z }} aria-hidden={hide || undefined}
+                    initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }}
+                    animate={{ x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale, opacity: hide ? 0 : s.opacity }}
+                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
@@ -776,16 +767,15 @@ export function Deck() {
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
-                      : <button className="deck-hit" type="button" tabIndex={far || hide || rear ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
+                      : <button className="deck-hit" type="button" tabIndex={far || hide ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
                   </motion.div>
                 );
               })}
-              </motion.div>
-            </motion.div>
+            </motion.div>}
             {n > 1 && <div className="deck-navigation" aria-label="Carousel controls">
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
-                className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
+                className={k === front % n ? "on" : ""} onClick={() => focusPlan(k)} />)}</div>
               {!phoneDeck && !reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}
@@ -793,7 +783,7 @@ export function Deck() {
               <AnimatePresence mode="wait">
                 <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
                   <h3 className="event-card-line" title={cur.title}>{cur.title}</h3>
-                  <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}</p>
+                  <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}{circular && ` · ${cur.priceType === "free" ? "₹0 booking fee" : priceShort(cur)}`}</p>
                   <p>{relDay(cur.date, today)}, {cur.time} · {hostLine(cur)}</p>
                 </motion.div>
               </AnimatePresence>

@@ -173,7 +173,6 @@
   .landing-below #how{padding-top:14px}
 }
 
-.deck-ring{display:contents}
 @media (max-width: 600px){
   #deck{--deck-card-width:clamp(142px,46vw,214px);padding-block:10px 14px}
   #deck .deck-tabs{margin-block:8px 4px}
@@ -187,16 +186,33 @@
   #deck .deck-fan{height:calc(var(--deck-card-width) * 1.33333 + 24px)}
   #deck .deck-fan :is(.deck-card,.deck-skel){width:var(--deck-card-width)}
   #deck .deck-fan .deck-skel{top:50%;bottom:auto;translate:-50% -50%}
-  .deck-circular{perspective:760px;perspective-origin:50% 35%}
-  .deck-circular .deck-ring{
-    display:block;position:absolute;inset:0;transform-style:preserve-3d;touch-action:pan-y;
+  #deck .deck-circular{height:clamp(206px,62vw,270px)}
+  #deck .deck-circular.deck-sparse{height:clamp(170px,50vw,220px)}
+  #deck .deck-circular .circular-carousel{overflow:visible}
+}
+
+.swap-hero .pol-quip,.landing-below .mood-links{display:none}
+
+@media (min-width: 601px){
+  .swap-hero .swap-art{
+    width:min(100%,530px);max-width:530px;height:auto;aspect-ratio:2.2;
+    margin:0 auto;overflow:visible;
   }
-  .deck-circular .deck-card{
-    border-radius:19px;
-    box-shadow:0 13px 26px rgba(48,68,4,.24);backface-visibility:visible;
+  .swap-hero .swap-art .pol{
+    top:var(--card-top);left:var(--card-left);right:auto;bottom:auto;
+    width:27%;padding:5px;translate:-50% 0;border-radius:16px;
+    animation-name:desktop-pin-swing;
   }
-  .deck-circular .deck-card.front{box-shadow:0 16px 31px rgba(48,68,4,.26),0 0 0 3px var(--neon)}
-  .deck-circular .deck-pip-b{display:none}
-  .deck-circular .deck-rear{pointer-events:none}
-  .deck-circular .deck-rear :is(.deck-title,.deck-tag,.deck-pip,.deck-hit){visibility:hidden}
+  @keyframes desktop-pin-swing{50%{rotate:var(--sway)}}
+  .swap-hero .swap-art .pol-0{--card-left:13%;--card-top:23%;--hang:-4deg;--sway:-5deg}
+  .swap-hero .swap-art .pol-1{--card-left:37.7%;--card-top:29%;--hang:3deg;--sway:4deg}
+  .swap-hero .swap-art .pol-2{--card-left:62.3%;--card-top:21%;--hang:-3deg;--sway:-4deg}
+  .swap-hero .swap-art .pol-3{--card-left:87%;--card-top:28%;--hang:4deg;--sway:5deg}
+  .swap-hero .pol img{aspect-ratio:7/6;border-radius:10px}
+  .swap-hero .pol figcaption{
+    position:static;width:fit-content;max-width:100%;margin:4px auto 0;
+    padding:3px 5px;transform:none;box-shadow:none;
+    font-size:clamp(11px,1.15vw,16px);line-height:1.15;white-space:nowrap;
+  }
+  .swap-hero .swap-sticker{left:1%;top:0;padding:5px 9px;font-size:12px}
 }

@@ -126,6 +126,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      for (const photo of await hero.locator('.swap-art figure img').all()) {
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
      }
+     if(width>600){
+       await expect(hero.locator('.pol-quip').first()).toBeHidden();
+       const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>el.scrollWidth<=el.clientWidth&&getComputedStyle(el).whiteSpace==='nowrap'));
+       expect(fit).toBe(true);
+     }
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
      if (width <= 600) {
@@ -228,56 +233,80 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(fan.locator('.front .deck-hit')).toHaveAttribute('href',/memory-804$/);
    await close(f);
  });
- await check('landing carousel touch drag settles within one card and retains tap navigation', async () => {
-   const f = await fixture({width:390,touch:true});
-   const {page,state} = f;
+ await check('landing carousel touch drag snaps, scrolls vertically and opens the centered plan', async()=>{
+   const f=await fixture({width:390,touch:true}),{page,state}=f;
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    const coverFiles=['boards-and-chai','cake-painting','book-swap','pottery-and-chai','book-swap','pottery-and-chai'];
    state.plans[3].image_url='/images/landing/boards-and-chai.webp';
-   for (const id of [901,902,903,904,905]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`,
-     image_url:`/images/landing/${coverFiles[(id-900)%coverFiles.length]}.webp`});
-   await page.goto(base + '/');
-   await expect(page.getByRole('button',{name:'Pause plan carousel'})).toHaveCount(0);
-   const fan = page.getByRole('region',{name:'Upcoming plans'});
-   const front = fan.locator('.front .deck-hit');
-   await expect(front).toHaveAttribute('href',/memory-804$/);
-   await expect(fan.locator('.deck-rear')).toHaveCount(3);
-   const overlap=await fan.locator('.deck-card:not(.deck-rear)').evaluateAll(cards=>{
-     const front=cards.find(card=>card.classList.contains('front')).getBoundingClientRect();
-     const side=cards.map(card=>card.getBoundingClientRect()).find(rect=>rect.left>front.left);
-     return (front.right-side.left)/front.width;
-   });
-   expect(overlap).toBeGreaterThanOrEqual(0.06);
-   expect(overlap).toBeLessThanOrEqual(0.10);
-   await front.scrollIntoViewIfNeeded();
-   if(process.env.DEAL_RING_CAPTURE) await fan.screenshot({path:process.env.DEAL_RING_CAPTURE,animations:'disabled'});
-   const box = await front.boundingBox();
-   const x = box.x + box.width / 2, y = box.y + box.height / 2;
-   const cdp = await page.context().newCDPSession(page);
-   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
-   await touch('touchStart',[{x,y}]);
-   for (const dx of [12,35,75,125,155]) await touch('touchMove',[{x:x-dx,y}]);
-   const ring=fan.locator('.deck-ring');
-   const rotation=()=>ring.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m31);
-   await expect.poll(rotation).toBeLessThan(-0.2);
-   expect(Math.abs(await rotation())).toBeLessThanOrEqual(Math.sin(Math.PI/3)+0.01);
+   for(const id of [901,902,903,904,905]) state.plans.push({...state.plans[3],id,plan_ref:'memory-'+id,title:'Plan '+id,
+     image_url:'/images/landing/'+coverFiles[id-900]+'.webp'});
+   await page.goto(base+'/');
+   const deck=page.locator('#deck');
+   const carousel=deck.getByRole('region',{name:'Upcoming plans'});
+   await expect(carousel).toHaveAttribute('data-ready','');
+   await expect(carousel.getByRole('group')).toHaveCount(6);
+   await carousel.scrollIntoViewIfNeeded();
+   if(process.env.DEAL_RING_CAPTURE) await carousel.screenshot({path:process.env.DEAL_RING_CAPTURE,animations:'disabled'});
+   const position=async()=>{
+     const rect=await carousel.boundingBox();
+     return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+   };
+   const cdp=await page.context().newCDPSession(page);
+   const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+   const point=await position();
+   await touch('touchStart',[point]);
+   for(let dx=20;dx<=140;dx+=20){
+     await touch('touchMove',[{x:point.x-dx,y:point.y}]);
+     await page.waitForTimeout(25);
+   }
    await touch('touchEnd',[]);
-   await expect(front).toHaveAttribute('href',/memory-901$/);
-   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
+   const matrix=()=>carousel.locator('.circular-carousel__ring').evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m31);
+   await expect(deck.locator('.deck-info h3')).not.toHaveText('Boards & Chai');
+   await expect.poll(async()=>{const v=await matrix();return Math.min(...[0,-Math.sqrt(3)/2,Math.sqrt(3)/2].map(target=>Math.abs(v-target)));}).toBeLessThan(0.01);
+   const active=await deck.getByRole('link',{name:'Request a seat'}).getAttribute('href');
+   expect(active).not.toContain('memory-804');
+   const scrollY=await page.evaluate(()=>window.scrollY);
+   const vertical=await position();
+   await touch('touchStart',[vertical]);
+   for(const dy of [15,40,65,90]) await touch('touchMove',[{x:vertical.x,y:vertical.y-dy}]);
+   await touch('touchEnd',[]);
+   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(scrollY);
    await expect(page).toHaveURL(base+'/');
-   await touch('touchStart',[{x,y}]);
-   await touch('touchMove',[{x:x+16,y}]);
-   await touch('touchEnd',[]);
-   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
-   await expect(front).toHaveAttribute('href',/memory-901$/);
-   const beforeScroll = await page.evaluate(()=>scrollY);
-   await touch('touchStart',[{x,y}]);
-   for (const dy of [15,40,65,90]) await touch('touchMove',[{x,y:y-dy}]);
-   await touch('touchEnd',[]);
-   await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(beforeScroll);
-   await expect(front).toHaveAttribute('href',/memory-901$/);
-   await front.tap();
-   await expect(page).toHaveURL(/event.*memory-901/);
+   await carousel.scrollIntoViewIfNeeded();
+   const center=await position();
+   await page.touchscreen.tap(center.x,center.y);
+   await expect(page).toHaveURL(new URL(active,base).href);
+   await close(f);
+ });
+ await check('landing carousel four-plan date filter keeps side cards reachable',async()=>{
+   const f=await fixture({width:390,touch:true}),{page,state}=f;
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+   await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
+   Object.assign(state.plans[3],{starts_on:'2026-12-10',starts_at:'2026-12-10T13:00:00Z',ends_at:'2026-12-10T15:00:00Z'});
+   for(const id of [901,902,903]) state.plans.push({...state.plans[3],id,plan_ref:'memory-'+id,title:'Plan '+id});
+   await page.goto(base+'/');
+   const deck=page.locator('#deck');
+   const carousel=deck.getByRole('region',{name:'Upcoming plans'});
+   await expect(carousel).toHaveAttribute('data-ready','');
+   await expect(carousel.getByRole('group')).toHaveCount(4);
+   await carousel.scrollIntoViewIfNeeded();
+   const side=await carousel.locator('[data-cc-index="1"] .circular-carousel__tile').evaluate(el=>{
+     const r=el.getBoundingClientRect();
+     const x=r.left+r.width/2,y=r.top+r.height/2;
+     return {x,y,index:document.elementFromPoint(x,y)?.closest('[data-cc-index]')?.getAttribute('data-cc-index')};
+   });
+   expect(side.index).toBe('1');
+   await page.touchscreen.tap(side.x,side.y);
+   await expect(deck.locator('.deck-info h3')).toHaveText('Plan 901');
+   await expect(page).toHaveURL(base+'/');
+   await deck.getByRole('button',{name:'Next plan'}).tap();
+   await expect(deck.locator('.deck-info h3')).toHaveText('Plan 902');
+   await deck.getByRole('button',{name:'Previous plan'}).tap();
+   await expect(deck.locator('.deck-info h3')).toHaveText('Plan 901');
+   await deck.getByRole('tab',{name:'Tomorrow',exact:true}).tap();
+   await expect(carousel.getByRole('group')).toHaveCount(4);
+   await expect(deck.locator('.deck-info h3')).toHaveText('Boards & Chai');
+   await expect(carousel.locator('.circular-carousel__live')).toHaveText('Boards & Chai, 1 of 4');
    await close(f);
  });
  const booking=()=>({id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()});
@@ -953,10 +982,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
    const deck=p.locator('#deck');
-   await expect(deck.locator('.deck-circular .deck-card.front')).toBeVisible();
+   await expect(deck.getByRole('region',{name:'Upcoming plans'})).toHaveAttribute('data-ready','');
    const deckGaps=await deck.evaluate(el=>{
      const box=selector=>el.querySelector(selector).getBoundingClientRect();
-     const card=box('.deck-card.front');
+     const card=box('[data-cc-index="0"] .circular-carousel__tile');
      return [
        card.top-box('.deck-tabs').bottom,
        box('.deck-info').top-card.bottom,
@@ -976,12 +1005,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    if(width===390){
      await deck.getByRole('tab',{name:'Tomorrow',exact:true}).tap();
      await expect(deck.locator('.deck-card')).toHaveCount(1);
-     expect(await deck.evaluate(el=>{
+     await expect.poll(()=>deck.evaluate(el=>{
        const tabs=el.querySelector('.deck-tabs').getBoundingClientRect();
        return el.querySelector('.deck-card.front').getBoundingClientRect().top-tabs.bottom;
      })).toBeLessThanOrEqual(36);
      await deck.getByRole('tab',{name:'All',exact:true}).tap();
-     await expect(deck.locator('.deck-card')).toHaveCount(2);
+     await expect(deck.locator('.circular-carousel__card')).toHaveCount(2);
    }
    await expect(p.locator('.overheard .oh-card')).toBeVisible();
    const aboveReviews=width===430?'.trip-banner':'.price-rows .pr-col:last-child';
