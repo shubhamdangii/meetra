@@ -11,6 +11,7 @@ export type PlanReaction =
   | { kind: "nazar" }
   | { kind: "saved"; undo: () => void }
   | { kind: "cancelled"; nextPlan?: MeetEvent }
+  | { kind: "santa-left"; isHost: boolean }
   | { kind: "checkout"; amount: number | null };
 
 export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction; onClose: () => void }) {
@@ -38,6 +39,8 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
     ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
     : reaction.kind === "cancelled"
       ? { label: "Booking cancelled", title: "Isliye toh abhi tak single ho 😏", detail: "Your booking is cancelled. You can find it under History in Your plans." }
+      : reaction.kind === "santa-left"
+      ? { label: "Room left", title: "Single by choice. Whose choice? 💀", detail: reaction.isHost ? "You’ve left the draw, but you’re still the host. Manage the room from Your games." : "You’ve left the room. If names were drawn, your host will handle your assignment." }
       : { label: "Checkout closed", title: reaction.amount === null ? "Checkout close ho gaya." : "School-college pe itna paisa uda diya.",
           detail: "Check Your plans for payment status before retrying." };
 

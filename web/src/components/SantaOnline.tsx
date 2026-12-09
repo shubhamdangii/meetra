@@ -146,7 +146,7 @@ function Lobby({ code }: { code: string | null }) {
 function useNow(ms = 1000) { const [n, setN] = useState(() => performance.now()); useEffect(() => { const t = setInterval(() => setN(performance.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 
 function GameView({ id }: { id: string }) {
-  const auth = useAuth(); const sb = auth.client!; const { toast, confirm } = useApp(); const router = useRouter();
+  const auth = useAuth(); const sb = auth.client!; const { toast, confirm, showPlanReaction } = useApp(); const router = useRouter();
   const meId = auth.me?.id ?? ""; const authId = auth.session?.user.id ?? "";
   const [d, setD] = useState<Data | null>(null); const [err, setErr] = useState("");
   const [joinMinutes, setJoinMinutes] = useState(10); const [nextReveal, setNextReveal] = useState(() => toLocalInput(new Date(Date.now() + 24 * 36e5)));
@@ -317,7 +317,7 @@ function GameView({ id }: { id: string }) {
         {revealed && <div className="santa-next-round"><h3>Start a new round</h3><label className="santa-field"><span>Next reveal date and time</span><input type="datetime-local" min={toLocalInput(new Date(Date.now() + 10 * 60e3))} value={nextReveal} onChange={(e) => setNextReveal(e.target.value)} /></label><button className="btn btn-ink btn-sm" type="button" onClick={startNextRound}>Draw round {currentRound + 1}</button></div>}
       </section>}
 
-      {!revealed && participating && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), "You left the room", false)) router.push("/santa/"); } }}>Leave room</button></section>}
+      {!revealed && participating && <section className="santa-card"><button type="button" className="btn btn-white btn-sm" onClick={async () => { if (await confirm({ title: "Leave this room?", body: isHost ? "You’ll leave the draw but remain the room host. Return through Your games to manage assignments." : "Your draw assignment stays unchanged until the host handles your departure.", ok: "Leave room", cancel: "Stay", danger: true })) { if (await run(() => rpc(sb, "santa_leave", { p_game: game.id }), undefined, false)) { router.push("/santa/"); showPlanReaction({ kind: "santa-left", isHost }); } } }}>Leave room</button></section>}
 
       {revealed && fresh && (playing || isHost) && !game.deleting && <GiftWall d={d} meId={meId} authId={authId} isHost={isHost} playing={playing} nameOf={nameOf} reload={load} />}
 
