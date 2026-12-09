@@ -366,3 +366,15 @@ Share image `web/public/og.png` (1200x630), canonical + share tags per page (`we
 | iPhone Safari (WebKit) | Not tested | WebKit not installed |
 | WhatsApp/Instagram share preview on a real phone | Not tested | needs a real phone |
 | Google Search Console: verify site, submit sitemap, Rich Results Test | Not tested | owner's Google account |
+
+### Event pages and Google (2026-12-09)
+Finding: Google's live Rich Results Test showed event pages blank (its own fetch limit: 4/29 scripts skipped, 9/27 on a game page), but the real crawler renders pages fully (crawled HTML of an indexed game page). Real gap: event URLs were "unknown to Google" (no sitemap, Explore links appear only after data loads).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Event page as Googlebot (live, new browser): title, H1, Event JSON-LD, visible | Pass | Playwright with Googlebot user agent |
+| Page fade skipped on first load: static HTML opacity 1, content visible with JavaScript off (/, /about/, /events/) | Pass | Playwright on the static build |
+| Fade still runs on in-app navigation (phone, desktop), 0 console errors | Pass | Playwright, opacity sampled per frame |
+| Event sitemap query with the public key: 42 events, same as Explore, QA TEST ONLY excluded | Pass | node fetch with the anon key |
+| Event sitemap function deployed and listed in robots.txt | Not tested | Supabase CLI login needed (owner) |
+| Search Console: sitemap resubmitted, indexing requested for home + 6 events (x965, x983, x1009, x1003, x998, x978) | Done | Search Console, main admin 2 account with owner's "akash is informed" |

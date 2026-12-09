@@ -330,6 +330,9 @@ verify_jwt = false   # only the database calls it, with the X-Push-Secret header
 [functions.payments]
 verify_jwt = false   # checks the member token itself (and answers CORS preflight)
 
+[functions.sitemap]
+verify_jwt = false   # Google reads it without a login; it only lists public events (anon key, row level security)
+
 [functions.pay-refund]
 verify_jwt = false   # only the database calls it, with the X-Push-Secret header
 
