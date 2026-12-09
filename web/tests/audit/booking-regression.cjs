@@ -715,8 +715,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.evaluate(simulateNoActivation=>{
      if(simulateNoActivation) Object.defineProperty(navigator,'userActivation',{configurable:true,value:{hasBeenActive:false}});
      Math.random=()=>simulateNoActivation ? 0 : .99;
-     window.sundaySoundCalls=[];
-     HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls.push(this.currentSrc || this.src);return Promise.resolve();};
+     window.sundaySoundCalls=0;
+     const start=AudioBufferSourceNode.prototype.start;
+     AudioBufferSourceNode.prototype.start=function(...args){
+       window.sundaySoundCalls++;
+       return start.apply(this,args);
+     };
+     HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls++;return Promise.resolve();};
    },width===320);
    if(width===390) await page.touchscreen.tap(4,180);
    const started=Date.now();
@@ -724,6 +729,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
    await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
    await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
+   await expect(slip).toHaveCSS("animation-name", /unroll/);
+   await expect(slip.getByRole("button",{name:/sound/i})).toHaveCount(0);
    const frame=await slip.boundingBox();
    expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
    expect(frame.width).toBeLessThan(270);
@@ -732,10 +739,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
    expect(closeBox.x).toBeGreaterThan(frame.x+frame.width/2);
    expect(closeBox.y-frame.y).toBeLessThan(16);
-   if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(1);
-   else await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(0);
-   await slip.getByRole('button',{name:'Play Sunday popup sound'}).tap();
-   await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.at(-1))).toContain('/audio/sunday-slip.wav');
+   if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls)).toBe(1);
+   else await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls)).toBe(0);
    if(shots) await page.screenshot({path:path.join(shots,`01-scroll-${width}.png`), animations:'disabled'});
    await pauseForDemo();
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
