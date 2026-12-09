@@ -160,15 +160,15 @@ function EventPages({ page, total, change, position, busy }: { page: number; tot
   </nav>;
 }
 
-export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, newTick = 0 }: {
+export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, onCustomize, newTick = 0 }: {
   dashboardScope?: DashboardEventScope; clearScope?: () => void;
   mode: "admin" | "host"; events: LibEvent[] | null; hosts?: AdminHost[]; city?: string; onChange?: () => void;
-  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onOpen?: (e: LibEvent) => void; newTick?: number;
+  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onCustomize?: (f: EventFormValue, repeat: Repeat) => void; onOpen?: (e: LibEvent) => void; newTick?: number;
 }) {
   const auth = useAuth(); const { toast, confirm, hiddenKeys, reloadHidden, reloadCustom } = useApp();
   const { ask, ui } = useAsk();
   const admin = mode === "admin";
-  const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>(mode === "admin" ? "live" : "active");
+  const [q, setQ] = useState(""); const [tab, setTab] = useState<Tab>(mode === "admin" ? "live" : "templates");
   const [focus, setFocus] = useState<Focus>(null); const [showF, setShowF] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -188,7 +188,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     if (!newTick) return;
     let requested = "";
     try { requested = sessionStorage.getItem("minglos-discover-create") ?? ""; sessionStorage.removeItem("minglos-discover-create"); } catch {}
-    if (requested) { setQ(requested.slice(0,120)); setTab(mode === "admin" ? "templates" : "active"); setChooser(false); if (mode === "admin") { setFocus(null); setDateF("any"); setDay(""); setFrom(""); setTo(""); setSort(SORT_ALL); setSelecting(false); setSel(new Set()); } }
+    if (requested) { setQ(requested.slice(0,120)); setTab("templates"); setChooser(false); if (mode === "admin") { setFocus(null); setDateF("any"); setDay(""); setFrom(""); setTo(""); setSort(SORT_ALL); setSelecting(false); setSel(new Set()); } }
     else setChooser(true);
   }, [newTick, mode]);
   // quick changes on a live event: just the time, or just the place (full form stays one tap away)
@@ -211,7 +211,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     for (const v of m.values()) v.sort((a, b) => a.at.localeCompare(b.at));
     return m;
   }, [events]);
-  const tabFor = admin ? adminTab : tabOf;
+  const tabFor = admin ? adminTab : (c: Card) => c.kind === "example" && c.active ? "templates" : tabOf(c);
   const counts = useMemo(() => all.reduce((m, c) => { const t = tabFor(c); m[t] = (m[t] ?? 0) + 1; return m; }, {} as Record<Tab, number>), [all]); // eslint-disable-line react-hooks/exhaustive-deps
   // Needs attention (admin): what to act on today, each one tap away
   const attn = useMemo(() => {
@@ -291,7 +291,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const clearFilters = () => { setSelecting(false); setSel(new Set()); setQ(""); setCity(lockCity ?? ""); setSort(SORT_ALL); clearDate(); setFocus(null); };
   const openTab = (t: Tab) => { setTab(t); setFocus(null); setSelecting(false); setSel(new Set()); if (t === "templates") clearDate(); };
   const goFocus = (f: Focus) => { setTab("live"); setSelecting(false); setSel(new Set()); setFocus((x) => (x === f ? null : f)); };
-  const isTemplates = admin && tab === "templates" && !dashboardScope;
+  const isTemplates = tab === "templates" && !dashboardScope;
   const selectedOther = tab === "hidden" || tab === "cancelled";
 
   const closeMenu = (ev: React.MouseEvent) => { const d = (ev.currentTarget as HTMLElement).closest("details"); if (d) d.open = false; };
@@ -335,18 +335,18 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     for (const d of dates) {
       const payload = formToPayload(d);
       const id = await auth.client.rpc(admin ? "admin_save_event_draft" : "host_save_event_draft", { p_id: null, p_payload: payload });
-      if (id.error) { setBusy(false); setErr(`${sent.length ? `${sent.length} sent, then: ` : ""}${id.error.message}`); onChange?.(); return; }
+      if (id.error) { setBusy(false); if(sent.length){toast(`${sent.length} dates sent. Check My events before retrying.`); setAdd(null);} else setErr(id.error.message); onChange?.(); return; }
       const no = admin
         ? await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id.data, p_payload: null, p_note: `Added from the Event library (${add.card.title}${dates.length > 1 ? `, ${dates.length} dates` : ""})` })
         : await auth.client.rpc("host_submit_event", { p_id: id.data, p_note: null });
-      if (no.error) { setBusy(false); setErr(no.error.message); onChange?.(); return; }
+      if (no.error) { setBusy(false); toast(`Draft saved but submission failed. Check the saved draft before retrying. ${no.error.message}`); setAdd(null); onChange?.(); return; }
       sent.push(String(no.data));
     }
     setBusy(false);
     burstFrom(btn, ["🎉", "✨", "📅"], 12);
     toast(sent.length > 1 ? `${sent.length} dates sent ✓ (${sent[0]}…${sent[sent.length - 1]})` : `${sent[0]} ${admin ? "is live now ✓" : "sent ✓ The team checks it"}`);
     setAdd(null); onChange?.();
-    } finally { sending.current = false; }
+    } catch { setErr("Could not finish saving. Check My events for drafts before retrying."); onChange?.(); } finally { sending.current = false; setBusy(false); }
   }
 
   async function toggle(card: Card) {
@@ -469,7 +469,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
             {tab === k && <motion.span layoutId={"lib-tab-" + mode} className="lib-tab-bg" transition={spring} />}
             <span className="lib-tab-l">{l} <small>{events === null ? "…" : counts[k] ?? 0}</small></span>
           </button>))}
-          {admin && <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{events === null ? "…" : counts.templates ?? 0}</small></span></button>}
+          <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{events === null ? "…" : counts.templates ?? 0}</small></span></button>
         </div>
         {admin && <select className="select events-v2-more-status" aria-label="More event statuses" value={selectedOther ? tab : ""} onChange={e => { if (e.target.value) openTab(e.target.value as Tab); else openTab("live"); }}>
           <option value="">More statuses</option><option value="hidden">Hidden ({events === null ? "…" : counts.hidden ?? 0})</option><option value="cancelled">Cancelled ({events === null ? "…" : counts.cancelled ?? 0})</option>
@@ -655,7 +655,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       {/* "＋ New event": pick from the library (only date/time/place to fill) or create from scratch (all fields) */}
       <Modal open={chooser} onClose={() => setChooser(false)} title="New event">
         <div className="lib-choose">
-          <button type="button" onClick={() => { setChooser(false); openTab(admin ? "templates" : "active"); if (admin) { setQ(""); setSort(SORT_ALL); } toast("Pick a card below and tap ＋ Add date");
+          <button type="button" onClick={() => { setChooser(false); openTab("templates"); if (admin) { setQ(""); setSort(SORT_ALL); } toast("Pick a card below and tap ＋ Add date");
             // the window unlocks scrolling only after the chooser has closed, so scroll a moment later (a scroll while locked does nothing on phones)
             setTimeout(() => document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }}>
             <span aria-hidden="true">📚</span><b>Pick an event</b><small>Copy an existing event. You only set the date, time and place.</small></button>
@@ -664,7 +664,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
         </div>
       </Modal>
 
-      <Modal open={!!add} onClose={() => setAdd(null)} title={add ? `Add a date: ${add.card.title}` : ""}>
+      <Modal open={!!add} onClose={() => {if(!busy)setAdd(null);}} title={add ? `Add a date: ${add.card.title}` : ""}>
         {add && <>
           <p className="adm-note">Title, description, photo, price and seats are copied from this event. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
           <div className="adm-form lib-when">
@@ -677,7 +677,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
               })}</div></div>}
             <div className="field"><label htmlFor="lib-cat">Category</label><select id="lib-cat" value={add.f.category} onChange={(e) => setF({ category: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Other</option></select></div>
             {add.f.category === "other" && <div className="field"><label htmlFor="lib-category-other">Your category *</label><input id="lib-category-other" value={add.f.other} maxLength={40} onChange={(e) => setF({ other: e.target.value })} /></div>}
-            <EventTypePicker searchable={admin} title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
+            <EventTypePicker searchable={true} title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
             <AudiencePick value={add.f.audience} onChange={(v) => setF({ audience: v })} />
             <DayPartPick value={add.f.day_part} starts={add.f.starts} onChange={(v) => setF({ day_part: v })} />
             <div className="field"><label htmlFor="lib-date">{add.rep.days.length ? "First date *" : "Date *"}</label><input id="lib-date" type="date" min={new Date().toISOString().slice(0, 10)} value={add.date} onChange={(e) => setWhen(e.target.value, startT, endT)} /></div>
@@ -692,10 +692,11 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
             {admin && <div className="field span2"><label htmlFor="lib-host">Host</label><select id="lib-host" value={add.f.host_id} onChange={(e) => setF({ host_id: e.target.value })}>
               <option value="">Not decided yet (shows &quot;Host announced soon&quot;)</option>{addHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>}
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "Free" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings stay open until the start</p>
+          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "Free" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings close one hour before the start</p>
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
-            <button className="btn btn-white btn-sm" onClick={() => setAdd(null)}>Close</button>
+            <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setAdd(null)}>Close</button>
+            {!admin && onCustomize && <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{onCustomize({...add.f,ends:endT<=startT?nextDay(`${add.date}T${endT}`):add.f.ends},add.rep);setAdd(null);}}>Customize & preview</button>}
             <button className="btn btn-ink btn-sm" disabled={busy} onClick={create}>{busy ? "Sending…" : `${repeatDates(add.date, add.rep).length > 1 ? `Add ${repeatDates(add.date, add.rep).length} dates` : "Add"}${admin ? ", live now" : " & send to the team"}`}</button>
           </div>
         </>}

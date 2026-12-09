@@ -23,8 +23,10 @@ function WaitCount({ planRef }: { planRef: string }) {
 import { Modal, fmtDT, statusLabel } from "../admin/shared";
 import { AdminCheckIn } from "../pages/AdminTeam";
 import { HostPhoto } from "../Home";
-import { CONFIG } from "@/lib/config";
 import { HostProfileEdit } from "./HostProfileEdit";
+import { HostSupport } from "./HostSupport";
+import { HostGuests } from "./HostGuests";
+import "./host-studio.css";
 
 export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number;
   /** only the host themself gets these (for Edit profile) */
@@ -69,12 +71,27 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [form, setForm] = useState<{ id: number | null; f: EventFormValue } | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [door, setDoor] = useState(false);
+  const [doorRef, setDoorRef] = useState("");
+  const [tab, setTab] = useState<"overview" | "events" | "guests" | "help">("overview");
+  const [guestRef, setGuestRef] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("soon");
+  const [limit, setLimit] = useState(10);
+  const [step, setStep] = useState(0);
+  const [dirty, setDirty] = useState(false);
+  const [supportEvent, setSupportEvent] = useState("");
+  const openForm = (id: number | null, f: EventFormValue) => { setErr(""); setStep(0); setDirty(id===null && !!f.title); setRep({ days: [], weeks: 4 }); setForm({ id, f }); };
+  const closeForm = async () => { if (busy) return; if (dirty && !(await confirm({ title: "Discard unsaved changes?", body: "Your changes have not been saved.", ok: "Discard changes", cancel: "Keep editing" }))) return; setForm(null); };
+  useEffect(() => { if (!dirty || !form) return; const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [dirty, form]);
+  useEffect(() => setLimit(10), [filter, query, order]);
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   const [libOpen, setLibOpen] = useState(false); const [newTick, setNewTick] = useState(0);
-  const pickOrCreate = () => { setLibOpen(true); setNewTick((n) => n + 1); };
+  const pickOrCreate = () => { setTab("events"); setLibOpen(true); setNewTick((n) => n + 1); };
 
   const [loadError, setLoadError] = useState(false);
   const saveLock = useRef(false);
+  const sendingCards=useRef(new Set<number>());
   const load = useCallback(async () => {
     if (!auth.client) return;
     try {
@@ -107,13 +124,14 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   async function save(send: boolean, ev: React.MouseEvent<HTMLButtonElement>) {
     if (!form || saveLock.current) return;
     const was = form.id ? (events ?? []).find((x) => x.id === form.id) : undefined;
-    const p = validateEvent(form.f, { original: was ? formOf(was) : undefined }); if (p) return setErr(p);
+    const p = validateEvent(form.f, { original: was ? formOf(was) : undefined }); if (p) { setErr(p); setStep(/Title|category/i.test(p) ? 0 : /Seats|Price/i.test(p) ? 2 : 1); return; }
     saveLock.current = true;
     setErr(""); setBusy(true);
     try {
     const btn = ev.currentTarget;
     // a new event repeated on several days (alarm-style): one draft per date
     const dates = form.id ? [form.f] : expandRepeat(form.f, rep);
+    if(dates.length>40){setErr("Choose at most 40 dates.");setStep(1);return;}
     if (dates.length > 1) {
       for (const g of dates) { const q = validateEvent(g); if (q) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${q}`); } }
       let ok = 0, created = 0;
@@ -130,7 +148,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       return;
     }
     const id = await call<number>("host_save_event_draft", { p_id: form.id, p_payload: formToPayload(form.f) });
-    if (id) setForm({ id, f: form.f });
+    if (id) { setForm({ id, f: form.f }); setDirty(false); }
     if (id && send) {
       const no = await call<string>("host_submit_event", { p_id: id, p_note: null });
       if (!no) { await load(); return; }
@@ -141,9 +159,10 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     } catch { setErr("Couldn’t save. Please retry."); } finally { saveLock.current = false; setBusy(false); }
   }
   async function send(e: HE) {
-    const p = validateEvent(formOf(e)); if (p) { setErr(p); setForm({ id: e.id, f: formOf(e) }); return; }
-    const no = await call<string>("host_submit_event", { p_id: e.id, p_note: null });
-    if (no) { toast(`Sent to the team ✓ (${no})`); load(); }
+    const p = validateEvent(formOf(e)); if (p) { openForm(e.id, formOf(e)); setErr(p); return; }
+    if(sendingCards.current.has(e.id))return; sendingCards.current.add(e.id);
+    try { const no = await call<string>("host_submit_event", { p_id: e.id, p_note: null });
+    if (no) { toast(`Sent to the team ✓ (${no})`); await load(); } } finally { sendingCards.current.delete(e.id); }
   }
   async function withdraw(e: HE) {
     if (!(await confirm({ title: "Take it back?", body: `"${e.title}" goes back to your drafts so you can change it.`, ok: "Withdraw" }))) return;
@@ -156,13 +175,23 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
 
   const now = Date.now();
   const live = (events ?? []).filter((e) => e.display_status === "active");
+  const upcoming = live.filter(e => new Date(e.ends_at).getTime() > now).sort((a,b) => a.starts_at.localeCompare(b.starts_at));
+  const next = upcoming[0];
+  const guestEvents = (events ?? []).filter(e => e.status === "approved" && ["active","completed"].includes(e.display_status));
+  const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); setDoor(false); };
+  const showDoor = (ref = "") => { setDoorRef(ref); setTab("overview"); setDoor(true); setTimeout(()=>document.querySelector(".hd-door")?.scrollIntoView({block:"start",behavior:"smooth"}),100); };
+  const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); setDoor(false); };
+  const duplicate = (e: HE) => openForm(null, { ...formOf(e), starts: "", ends: "", closes: "", maps_url:"", address:"", landmark:"", meeting_point:"" });
+  const visible = (events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))).sort((a,b) => order === "recent" ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at));
+  const displayed = (tab==="overview" ? (events??[]).filter(e=>e.status==="draft"||e.status==="pending"||e.display_status==="active").sort((a,b)=>a.starts_at.localeCompare(b.starts_at)) : visible).slice(0,limit);
   const doorPlans = useMemo(() => all.filter((x) => x.hostId === host.id && x.day >= -1 && x.day <= 1), [all, host.id]);
   useEffect(() => { reloadCustom(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups: [string, HE[]][] = [
-    ["Needs your attention", (events ?? []).filter((e) => e.status === "draft")],
-    ["Waiting for the team", (events ?? []).filter((e) => e.status === "pending")],
-    ["Live", live],
-    ["Past & cancelled", (events ?? []).filter((e) => ["completed", "cancelled"].includes(e.display_status))],
+    ["Needs your attention", displayed.filter((e) => e.status === "draft")],
+    ["Waiting for the team", displayed.filter((e) => e.status === "pending")],
+    ["Live", displayed.filter(e => e.display_status === "active")],
+    ["Past & cancelled", displayed.filter((e) => ["completed", "cancelled"].includes(e.display_status))],
+    ["Hidden", displayed.filter(e=>e.display_status==="inactive" || e.display_status==="hidden")],
   ];
 
   return (
@@ -170,7 +199,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       <motion.div className="hd-head" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <HostPhoto h={host} className="hd-av" />
         <div className="grow">
-          <span className="eyebrow">Your host desk</span>
+          <span className="eyebrow">Host Studio · Verified host</span>
           <h2>Hi {host.name.split(" ")[0]} 👋</h2>
           <p className="muted">{cityName(host.city_slug)} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
         </div>
@@ -181,29 +210,45 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
-      <div className="hd-actions">
-        <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={pickOrCreate}>＋ Propose an event</motion.button>
-        {doorPlans.length > 0 && <button className="btn btn-ink" onClick={() => setDoor((d) => !d)}>{door ? "Hide door" : "📷 Door check-in"}</button>}
-      </div>
-      <AnimatePresence>{door && doorPlans.length > 0 && (
-        <motion.div className="hd-door" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-          <AdminCheckIn plans={doorPlans} guestsFn="host_guest_list" />
+      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","guests","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t} onClick={() => { setTab(t); if(t!=="overview") setDoor(false); }}>{({overview:"Overview",events:"My events",guests:"Guests",help:"Help"})[t]}</button>)}</nav>
+      {tab === "overview" && <>
+        <div className="hs-stats">{[
+          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
+        ].map(([label,value]) => <div key={label}><strong>{events ? value : "—"}</strong><small>{label}</small></div>)}</div>
+        {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
+        {next && <article className="hs-next"><span className="eyebrow">Your next event</span><h3>{next.title}</h3><p>{fmtDT(next.starts_at)} · {next.area}</p><progress aria-label="Seats confirmed" value={Math.min(next.confirmed,next.seats)} max={Math.max(1,next.seats)}/><p>{next.confirmed} of {next.seats} confirmed · {next.pending} new requests</p><div className="hs-row"><button className="btn btn-ink btn-sm" onClick={()=>showGuests(next.plan_ref)}>View guests</button><Link className="btn btn-white btn-sm" href={`/event/?id=${next.plan_ref}`}>Live page</Link></div></article>}
+      </>}
+      {(tab==="overview" || tab==="events") && <div className="hd-actions">
+        <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={()=>openForm(null,blankEvent(host.city_slug))}>＋ Create an event</motion.button>
+        <button className="btn btn-white" onClick={()=>{setTab("events");setLibOpen(true);setTimeout(()=>document.querySelector(".hd-lib")?.scrollIntoView({block:"start",behavior:"smooth"}),100);}}>Browse event templates</button>
+        {doorPlans.length > 0 && <button className="btn btn-ink" onClick={() => door ? setDoor(false) : showDoor()}>{door ? "Hide door" : "📷 Door check-in"}</button>}
+      </div>}
+      <AnimatePresence>{tab==="overview" && door && doorPlans.length > 0 && (
+        <motion.div className="hd-door" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <AdminCheckIn key={doorRef} plans={doorRef ? doorPlans.filter(p=>p.id===doorRef) : doorPlans} guestsFn="host_guest_list" />
         </motion.div>
       )}</AnimatePresence>
-
+      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} />}
+      {tab==="help" && <HostSupport events={guestEvents} selected={supportEvent} />}
+      <div hidden={tab!=="overview" && tab!=="events"}>
       <details className="hd-lib" open={libOpen} onToggle={(e) => setLibOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>📚 Event library: add any event with your own date</summary>
         <EventLibrary mode="host" city={host.city_slug} onChange={load} newTick={newTick}
-          onCreateNew={() => { setErr(""); setForm({ id: null, f: blankEvent(host.city_slug) }); }}
+          onCreateNew={() => openForm(null, blankEvent(host.city_slug))}
+          onCustomize={(f,r)=>{openForm(null,f);setRep(r);setDirty(true);}}
           events={(events ?? []).map((e) => ({ ...e, ...(extras.get(e.id) ?? {}), host_id: host.id, host_name: host.name, waitlisted: 0, pending_req: e.req_status === "pending" ? e.req_no : null, cancel_reason: null, created_by_name: null, updated_at: e.starts_at }) as unknown as AdminEvent)} />
       </details>
+      </div>
+      {tab==="events" && <div className="hs-event-filters"><h3>My events</h3><div className="hs-row"><input aria-label="Search my events" placeholder="Search events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div></div>}
+      {(tab==="overview" || tab==="events") && <>
+      {tab==="overview" && <button className="btn btn-white btn-sm" onClick={()=>setTab("events")}>View all events →</button>}
       <ol className="hd-how">
         <li><b>1</b>Propose an event</li><li><b>2</b>The team checks it</li><li><b>3</b>It goes live everywhere</li>
       </ol>
 
       {loadError ? <div role="alert">Couldn’t load your events. <button className="pill" onClick={load}>Retry</button></div> : !events ? <div className="skeleton" style={{ minHeight: 160 }} /> : !events.length ? (
-        <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team usually replies within a day.</p></div>
-      ) : groups.filter(([, l]) => l.length).map(([title, list]) => (
+        <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team reviews your proposal before publishing.</p></div>
+      ) : !displayed.length ? <p role="status">{tab==="overview"?"No upcoming events or drafts. View all events for past plans.":"No matching events. Try another filter."}</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
         <div key={title} className="hd-group">
           <h3>{title} <small>{list.length}</small></h3>
           {list.map((e) => {
@@ -222,33 +267,38 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                 )}
                 {(e.display_status === "active" || e.display_status === "completed") && <div className="hd-who"><span>Who&apos;s coming</span><WhoComing planRef={e.plan_ref} seats={e.seats} /></div>}
                 <div className="acts">
-                  {e.status === "draft" && <><button onClick={() => { setErr(""); setForm({ id: e.id, f: formOf(e) }); }}>Edit</button>
+                  {e.status === "draft" && <><button onClick={() => openForm(e.id, formOf(e))}>Edit</button>
                     <button className="ok" onClick={() => send(e)}>{rejected ? "Send again" : "Send to the team"}</button>
                     <button onClick={() => discard(e)}>Delete</button></>}
                   {e.status === "pending" && <button onClick={() => withdraw(e)}>Withdraw</button>}
+                  {e.status === "approved" && <button onClick={() => showGuests(e.plan_ref)}>Guests</button>}
+                  {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
+                  <button onClick={() => duplicate(e)}>Duplicate</button>
                   {e.status === "approved" && <Link href={`/event/?id=${e.plan_ref}`}>View live page</Link>}
                   {e.status === "approved" && <CommunityChatLink planRef={e.plan_ref} />}
                   {e.status === "approved" && new Date(e.starts_at).getTime() - now < 3600e3 && <DiaryUploader planRef={e.plan_ref} />}
                   {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
-                  {e.display_status === "active" && new Date(e.starts_at).getTime() - now < 36 * 3600e3 && <button onClick={() => setDoor(true)}>📷 Door</button>}
+                  {doorPlans.some(p=>p.id===e.plan_ref) && <button onClick={() => showDoor(e.plan_ref)}>📷 Door</button>}
                 </div>
               </motion.article>
             );
           })}
         </div>
       ))}
-      <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>Need to change or cancel a live event? Message the {CONFIG.brand} team on WhatsApp and they&apos;ll update it.</p>
+      {tab==="events" && visible.length > limit && <button className="btn btn-white" onClick={()=>setLimit(n=>n+10)}>Show more events ({visible.length-limit} remaining)</button>}
+      </>}
 
-      <Modal open={!!form} onClose={() => setForm(null)} wide title={form?.id ? "Edit your event" : "Propose an event"}>
+      <Modal open={!!form} onClose={() => void closeForm()} wide drawer title={form?.id ? "Edit your event" : "Propose an event"}>
         {form && <>
           <p className="adm-note">Saved as a draft first. Nothing is public until the team approves it.</p>
-          <EventForm value={form.f} onChange={(f) => setForm({ ...form, f })} hosts={[]} lockCity hideHost adminUX={false} />
-          {!form.id && <div className="adm-form"><RepeatPick value={rep} firstYmd={form.f.starts.slice(0, 10)} onChange={setRep} /></div>}
+          <div className="hs-wizard" aria-label="Event creation steps">{["Details","Place & time","Tickets & description","Review"].map((label,i)=><button type="button" key={label} aria-current={step===i?"step":undefined} disabled={busy} onClick={()=>{setStep(i);setErr("");}}>{i+1}. {label}</button>)}</div>
+          {step<3 ? <EventForm value={form.f} onChange={(f) => {setForm({ ...form, f }); setDirty(true); setErr("");}} hosts={[]} lockCity hideHost step={step} /> : <div className="hs-preview"><span className="eyebrow">Event preview · not public</span><h3>{form.f.title || "Untitled event"}</h3>{form.f.image_url && <img src={form.f.image_url} alt="Event cover"/>}<p>{form.f.area} · {form.f.city_slug}</p><p>{form.f.starts.replace("T"," ")} – {form.f.ends.replace("T"," ")} IST</p><p>{form.f.seats} seats · {form.f.price_type==="free"?"Free":"₹"+form.f.price}</p><p>{form.f.blurb}</p><p>Dates to create: {form.id ? 1 : expandRepeat(form.f,rep).length}</p></div>}
+          {!form.id && step===1 && <div className="adm-form"><RepeatPick value={rep} firstYmd={form.f.starts.slice(0, 10)} onChange={r=>{setRep(r);setDirty(true);}} /></div>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
-            <button className="btn btn-white btn-sm" onClick={() => setForm(null)}>Close</button>
+            <button className="btn btn-white btn-sm" disabled={busy} onClick={() => step ? setStep(step-1) : void closeForm()}>{step ? "Back" : "Close"}</button>
             <button className="btn btn-white btn-sm" disabled={busy} onClick={(ev) => save(false, ev)}>Save draft</button>
-            <button className="btn btn-ink btn-sm" disabled={busy} onClick={(ev) => save(true, ev)}>Send to the team →</button>
+            {step<3 ? <button className="btn btn-ink btn-sm" disabled={busy} onClick={()=>setStep(step+1)}>Continue →</button> : <button className="btn btn-ink btn-sm" disabled={busy} onClick={(ev) => save(true, ev)}>Send to the team →</button>}
           </div>
         </>}
       </Modal>

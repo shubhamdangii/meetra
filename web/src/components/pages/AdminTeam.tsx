@@ -26,8 +26,10 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const sorted = useMemo(() => [...plans].sort((a, b) => Math.abs(a.day) - Math.abs(b.day) || a.date.getTime() - b.date.getTime()), [plans]);
   const [plan, setPlan] = useState(sorted[0]?.id ?? "");
   const [lists, setLists] = useState<Record<string, G[]>>({});
+  const [listErrors,setListErrors] = useState<Record<string,boolean>>({});
   const [sure, setSure] = useState<Record<string, Set<number>>>({});
   const [scan, setScan] = useState(false);
+  const [focusScan,setFocusScan]=useState(false);
   const [hit, setHit] = useState<Hit | null>(null);
   const [code, setCode] = useState("");
   useEffect(() => { if (!plan && sorted[0]) setPlan(sorted[0].id); }, [sorted, plan]);
@@ -37,8 +39,10 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
     if (!auth.client) return;
     const sequence = (requests.current.get(ref) ?? 0) + 1;
     requests.current.set(ref, sequence);
-    const { data, error } = await auth.client.rpc(guestsFn, { p_plan_ref: ref });
-    if (error || requests.current.get(ref) !== sequence) return;
+    const { data, error } = await auth.client.rpc(guestsFn, { p_plan_ref: ref }).then(r=>r,()=>({data:null,error:true}));
+    if (requests.current.get(ref) !== sequence) return;
+    setListErrors(l=>({...l,[ref]:!!error}));
+    if(error)return;
     setLists((l) => ({ ...l, [ref]: (data as G[]).filter((g) => g.status === "approved" || g.status === "attended") }));
     const rc = await auth.client.rpc("plan_reconfirmed", { p_plan_ref: ref });
     if (!rc.error && requests.current.get(ref) === sequence) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
@@ -82,8 +86,8 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
       setHit({ kind: "bad", title: "Pass could not be verified", sub: "Refresh the pass or check the guest list." });
       return;
     }
-    await checkIn(Number(data));
-  }, [auth.client, checkIn]);
+    await checkIn(Number(data), false, guestsFn==="host_guest_list" && plans.length===1 ? plans[0].id : null);
+  }, [auth.client, checkIn, guestsFn, plans]);
 
   // keep the chosen plan's chip in view (arrows, scans, taps)
   const chipsRef = useRef<HTMLDivElement>(null);
@@ -101,7 +105,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const days = useMemo(() => [-1, 0, 1].filter((d) => sorted.some((p) => p.day === d)), [sorted]);
   const [cityF, setCityF] = useState<string>("all");
   const [dayF, setDayF] = useState<number | null>(null);
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(guestsFn==="host_guest_list" && plans.length===1);
   const [gq, setGq] = useState("");   // find a guest by name or pass number
   useEffect(() => { if (dayF === null && days.length) setDayF(days.includes(0) ? 0 : days[0]); }, [days, dayF]);
   const inView = sorted.filter((p) => (cityF === "all" || p.city === cityF) && (dayF === null || p.day === dayF));
@@ -128,12 +132,12 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const guestPg=usePaged(matches);
   useEffect(()=>guestPg.setPage(1),[plan,gq,guestStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ci">
+    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`ci${focusScan&&scan?" hs-scan-focus":""}`}>
       {!plans.length ? <div className="setup-note">No plans yesterday, today or tomorrow in your cities.</div> : <>
         <motion.button whileTap={{ scale: 0.97 }} className={`ci-scan-btn ${scan ? "on" : ""}`} onClick={() => { setScan((s) => !s); setHit(null); }}>
-          {scan ? "■ Stop camera" : "📷 Scan door passes"}<small>{scan ? "Point at the QR. It works for any plan." : "Any plan · we find the guest's plan automatically"}</small>
+          {scan ? "■ Stop camera" : "📷 Scan door passes"}<small>{scan ? "Point at the QR. Only authorized passes can be checked in." : "Scan a pass or find the guest manually"}</small>
         </motion.button>
-        {scan && <Scanner onCode={onCode} paused={!!hit} />}
+        {scan && <><button type="button" className="btn btn-white btn-sm" onClick={()=>setFocusScan(v=>!v)}>{focusScan?"Exit focus mode":"Focus scanner"}</button><Scanner onCode={onCode} paused={!!hit} /></>}
         <AnimatePresence>
           {hit && (
             <motion.button key={hit.title} className={`ci-hit ${hit.kind}`} onClick={() => setHit(null)} initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
@@ -191,7 +195,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
         </div>}
         {(sel && shown.some((p) => p.id === sel.id)) && !!guests?.length && <div className="v3-door-filter"><input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" /><select className="select" aria-label="Check-in status" value={guestStatus} onChange={e=>setGuestStatus(e.target.value)}><option value="all">All guests</option><option value="waiting">Not checked in</option><option value="in">Checked in</option></select></div>}
         {(sel && shown.some((p) => p.id === sel.id)) && <div className="ci-list">
-          {!guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>Approve requests in Seat requests and they show up here.</small></div> : !matches.length ? <div className="ci-empty">No matching guests.</div> : guestPg.items.map((g) => {
+          {listErrors[plan] ? <p role="alert">Could not refresh guest list. <button className="pill" onClick={()=>loadOne(plan)}>Retry</button></p> : !guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>{guestsFn==="host_guest_list" ? "Confirmed guests will appear here after the team approves their booking." : "Approve requests in Seat requests and they show up here."}</small></div> : !matches.length ? <div className="ci-empty">No matching guests.</div> : guestPg.items.map((g) => {
             const inn = g.status === "attended";
             return (
               <div key={g.request_id} className={`ci-row ${inn ? "in" : ""}`}>

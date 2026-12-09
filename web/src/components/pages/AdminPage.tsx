@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { AdminHosts } from "./AdminHosts";
+import { AdminHostSupport } from "../host/HostSupport";
+import "../host/host-studio.css";
 import { AdminCheckIn } from "./AdminTeam";
 import { AdminApprovals } from "../admin/Approvals";
 import { AdminBell } from "../admin/Bell";
@@ -29,12 +31,12 @@ import { type MeetEvent, cityName } from "@/lib/events";
 
 
 
-type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat";
-const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat"];
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support";
+const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support"];
 const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
-const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports" };
+const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
-const operations: Tab[] = ["approvals", "hosts"];
+const operations: Tab[] = ["approvals", "hosts", "host-support"];
 const management: Tab[] = ["cities", "team", "chat", "activity"];
 const paths: Record<Tab | "more", string> = {
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -50,6 +52,7 @@ const paths: Record<Tab | "more", string> = {
   activity: "M3 4h18v16H3z M6 12h3l2-5 3 10 2-5h2",
   cities: "M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13z M12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
   chat: "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
+  "host-support": "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
   more: "M4 6h16 M4 12h16 M4 18h16",
 };
 function NavIcon({ tab }: { tab: Tab | "more" }) {
@@ -227,7 +230,7 @@ function AdminWorkspace() {
           <h1 tabIndex={-1}>{title}</h1>
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
         </div>
-      {tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+      {tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}

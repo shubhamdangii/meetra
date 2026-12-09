@@ -10,7 +10,7 @@ const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_bir
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
- const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
+ const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||await c.executablePath(),args:c?.args??['--no-sandbox']});const errors=[];
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
@@ -161,7 +161,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await next.click();await form.getByRole('button',{name:'Submit application →'}).click();await expect(p.getByRole('list',{name:'Application progress'})).toBeVisible();expect(calls.insert).toEqual([{city_slug:'jaipur',pitch:'Guest idea'}]);await close(f);
  });
  await check('host tracker shows Applied, Call and Approved for current and legacy applications', async () => {
-   const f = await fixture({role:'member'}), p = f.page;
+   const f = await fixture({role:'member',initial:'/host/'}), p = f.page;
    let status = 'applied';
    await p.route('**/rpc/my_host', r => r.fulfill({body:'null',contentType:'application/json'}));
    await p.route('**/host_applications*', r => r.fulfill({json:{
@@ -202,7 +202,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  await check('host access and application failures offer Retry and recover', async () => {
-   const f = await fixture({role: 'member'}), p = f.page;
+   const f = await fixture({role: 'member',initial:'/host/'}), p = f.page;
    let failAccess = true, failApplication = true, host = null;
    await p.route('**/rpc/my_host', r => r.fulfill({
      status: failAccess ? 503 : 200, contentType: 'application/json',
@@ -230,7 +230,72 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    host = {id:74, name:'Test Host', city_slug:'jaipur', status:'active', reviews:0};
    failAccess = false;
    await retry.click();
-   await expect(p.getByText('Your host desk', {exact:true})).toBeVisible();
+   await expect(p.getByText('Host Studio · Verified host', {exact:true})).toBeVisible();
+   await close(f);
+ });
+ for(const width of [390,1280]) await check('host studio mock '+width,async()=>{
+   const f=await fixture({role:'member',width,initial:'/host/'}),p=f.page;
+   const host={id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:3,avg_rating:4.8,bio:'Test'};
+   const ev={...f.state.plans[3],host_id:74,title:'Host board games',display_status:'active',confirmed:3,attended:1,pending:2,req_id:null,req_no:null,req_status:null,req_remark:null};
+   const drafts=[{...ev,id:805,plan_ref:'draft-805',title:'Host draft',status:'draft',display_status:'draft',confirmed:0}];
+   let guestFail=true,tickets=[],writes=[];
+   await p.route('**/rpc/my_host',r=>r.fulfill({json:host}));
+   await p.route('**/rpc/host_my_events',r=>r.fulfill({json:[ev,...drafts]}));
+   await p.route('**/rpc/host_guest_list',r=>r.fulfill({status:guestFail?503:200,json:guestFail?{message:'Offline'}:[{request_id:12,full_name:'Confirmed Guest',display_name:'Guest',party_size:2,status:'approved'},{request_id:13,full_name:'Arrived Guest',display_name:'Arrived',party_size:1,status:'attended'}]}));
+   await p.route('**/rpc/host_support_list',r=>r.fulfill({json:tickets}));
+   await p.route('**/rpc/host_create_support',r=>{writes.push(r.request().postDataJSON());tickets=[{id:42,kind:'Event change',message:'Move the venue',status:'open',created_at:new Date().toISOString()}];return r.fulfill({json:42});});
+   await p.reload();
+   await expect(p.getByText('Host Studio · Verified host')).toBeVisible();
+   await expect(p.locator('.hs-next')).toContainText('Host board games');
+   await p.getByRole('button',{name:'My events',exact:true}).click();
+   await p.getByRole('textbox',{name:'Search my events'}).fill('draft');
+   await expect(p.locator('.hd-ev')).toHaveCount(1);
+   await expect(p.locator('.hd-ev')).toContainText('Host draft');
+   await p.getByRole('textbox',{name:'Search my events'}).fill('');
+   await p.getByRole('button',{name:'Guests',exact:true}).first().click();
+   await expect(p.getByRole('alert').filter({hasText:'Guest list could not load'})).toBeVisible();
+   guestFail=false;
+   await p.getByRole('button',{name:'Retry',exact:true}).click();
+   await expect(p.getByText('Confirmed Guest',{exact:true})).toBeVisible();
+   await p.getByLabel('Guest status').selectOption('attended');
+   await expect(p.getByText('Confirmed Guest',{exact:true})).toHaveCount(0);
+   await expect(p.getByText('Arrived Guest',{exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Overview',exact:true}).click();
+   await p.getByRole('button',{name:'Create an event',exact:false}).click();
+   const dialog=p.getByRole('dialog',{name:'Propose an event'});
+   await expect(dialog).toBeVisible();
+   await dialog.getByLabel('Title *',{exact:true}).fill('Test new event');
+   await dialog.getByRole('button',{name:'Continue →'}).click();
+   await expect(dialog.getByLabel('Area *',{exact:true})).toBeVisible();
+   await dialog.getByRole('button',{name:'Continue →'}).click();
+   await expect(dialog.getByLabel('Seats *',{exact:true})).toBeVisible();
+   await dialog.getByRole('button',{name:'Continue →'}).click();
+   await expect(dialog.getByText('Event preview · not public')).toBeVisible();
+   await dialog.getByRole('button',{name:'Send to the team →'}).click();
+   await expect(dialog.getByRole('alert')).toContainText('Area');
+   await dialog.getByRole('button',{name:'Close',exact:true}).click();
+   await expect(p.getByText('Discard unsaved changes?')).toBeVisible();
+   await p.getByRole('button',{name:'Discard changes',exact:true}).click();
+   await p.getByRole('button',{name:'Help',exact:true}).click();
+   await p.getByLabel('Describe your request').fill('Move the venue');
+   await p.getByRole('button',{name:'Submit support request'}).click();
+   await expect(p.getByText('HOST-S42 · Event change')).toBeVisible();
+   expect(writes).toHaveLength(1);
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+   await close(f);
+ });
+ await check('host support admin reply uses the dedicated RPC',async()=>{
+   const f=await fixture({initial:'/admin/?tab=host-support'}),p=f.page;
+   let ticket={id:42,host_name:'Test Host',plan_ref:'memory-804',kind:'Event change',message:'Move the venue',status:'open',created_at:new Date().toISOString(),team_note:null},writes=[];
+   await p.route('**/rpc/admin_host_support_list',r=>r.fulfill({json:[ticket]}));
+   await p.route('**/rpc/admin_update_host_support',r=>{const body=r.request().postDataJSON();writes.push(body);ticket={...ticket,status:body.p_status,team_note:body.p_note};return r.fulfill({json:null});});
+   await p.reload();
+   await p.getByRole('button',{name:'Review request'}).click();
+   await p.getByLabel('Status',{exact:true}).selectOption('in_review');
+   await p.getByLabel('Reply to host').fill('Checking venue');
+   await p.getByRole('button',{name:'Save update'}).click();
+   await expect(p.getByText('Team response: Checking venue')).toBeVisible();
+   expect(writes).toEqual([{p_id:42,p_status:'in_review',p_note:'Checking venue'}]);
    await close(f);
  });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});

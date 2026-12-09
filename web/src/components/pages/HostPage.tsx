@@ -48,7 +48,7 @@ export function HostPage() {
   const host = useMyHost(rev);
   if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
   if (host === "error") return <HostLoadError label="host access" retry={() => setRev(r => r + 1)} />;
-  if (host && host.status === "active") return <HostDesk host={host} />;
+  if (host && host.status === "active") return <HostDesk key={host.id} host={host} />;
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
@@ -246,12 +246,15 @@ function HostApply({ rev }: { rev: number }) {
               </ol>
               <h1>{atCall ? "Your verification call" : "Your host application is in"}</h1>
               <p>{atCall ? "After your call, a Minglos admin can approve your application and open your Host Desk." : "The Minglos team will contact you for a verification call."}</p>
+              <p className="muted">Application reference: HOST-{app!.id} · {app!.status === "waitlisted" ? "Waitlisted" : atCall ? "Verification stage" : "Under review"}</p>
               <small className="muted">Applied for {CONFIG.cities[app!.city_slug]?.name ?? app!.city_slug} on {new Date(app!.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</small>
+              <p className="muted">{app!.status==="waitlisted" ? "The team will contact you when a hosting opportunity is available." : atCall ? "Keep your phone available. If you haven’t received call details, contact the team with your reference." : "The team will contact you on your registered number. No action is needed until then."} No confirmed reply date yet.</p><a className="btn btn-white btn-sm" href={`mailto:${CONFIG.email}?subject=${encodeURIComponent("Host application HOST-"+app!.id)}`}>Ask about your application</a>
               {app!.team_note && <div className="team-note"><b>Note from the team:</b> {app!.team_note}</div>}
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
             </motion.div>
           ) : (
             <div key="form" className="creator-page">
+              {app?.status==="rejected" && <div className="host-done"><h2>Application not approved</h2><p>You can apply again with an updated introduction.</p>{app.team_note&&<p className="team-note">{app.team_note}</p>}<a href="#host-application">Start a new application</a></div>}
               <section className="creator-hero" aria-labelledby="host-apply-title">
                 <div className="creator-hero-copy">
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
@@ -296,7 +299,7 @@ function HostApply({ rev }: { rev: number }) {
               <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
                 <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
                 <ol className="creator-timeline">
-                  <li><span>1</span><div><b>Applied</b><small>Send your name, city and mobile number.</small></div></li>
+                  <li><span>1</span><div><b>Applied</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
                   <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
                   <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
                 </ol>
