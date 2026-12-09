@@ -79,6 +79,7 @@ async function main() {
       expect(timing.before.map(([word])=>word)).toEqual(['swap','for']);
       expect(timing.before).toEqual(timing.after);
       expect(await headline.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
+      expect(timing.swap-timing.headline).toBeGreaterThanOrEqual(850);
       expect(timing.swap-timing.headline).toBeLessThan(1250);
       console.log('PASS', width, 'first headline flip', Math.round(timing.swap-timing.headline),
         'ms after the first headline,', Math.round(timing.swap), 'ms after navigation with delayed scripts and catalogue');
@@ -91,6 +92,7 @@ async function main() {
       expect(Math.min(...cardWidths)).toBeGreaterThan(width<800 ? 0.31 : 0.38);
       for(const photo of await art.locator('img').all()) {
         await expect(photo).toBeVisible();
+        expect(await photo.evaluate(img => Math.abs(img.clientWidth-img.clientHeight))).toBeLessThanOrEqual(1);
         await expect.poll(()=>photo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
       }
       const animations=await art.locator('.pol').evaluateAll(cards=>cards.map(card=>[getComputedStyle(card).animationName,getComputedStyle(card).animationDuration]));

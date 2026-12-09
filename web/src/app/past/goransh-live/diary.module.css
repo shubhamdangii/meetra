@@ -1,0 +1,18 @@
+.diary { max-width: 48rem; margin: 1.5rem auto 4rem; }
+.back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: .45rem; }
+.cover {
+  padding: clamp(1.5rem, 7vw, 5rem);
+  border-radius: .45rem 1.2rem 0 0;
+  background: repeating-linear-gradient(117deg,#d0df3e15 0 3px,transparent 4px 28px), linear-gradient(140deg,#3e510a,#182800);
+  color: #fffbe6;
+  border-left: .55rem solid #b7cd36;
+}
+.cover h1 { margin: .6rem 0 .2rem; color: inherit; font-size: clamp(2.8rem, 12vw, 6.5rem); line-height: .9; letter-spacing: -.075em; }
+.cover em { color: #eaff61; font-weight: 750; }
+.cover p { margin: 0; font: 750 .8rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .07em; }
+.pages { background: #fffbeb; color: #34470c; border: 1px solid #dddabf; border-top: 0; padding: clamp(1rem, 5vw, 2rem); border-radius: 0 0 .9rem .9rem; box-shadow: 0 10px 0 -5px #e2ddc3, 0 21px 28px -15px #40511155; }
+.pending { margin: 0 0 .85rem; }
+.chapter { border-top: 1px dashed #a5aa78; padding: .9rem 0; }
+.chapter h2 { display: flex; align-items: baseline; gap: .7rem; margin: 0; font-size: clamp(1.05rem, 5vw, 1.6rem); }
+.chapter h2 span { font: 750 .78rem/1 ui-monospace, monospace; color: #59642e; }
+.chapter video { display: block; width: 100%; border-radius: .7rem; margin-top: .55rem; }

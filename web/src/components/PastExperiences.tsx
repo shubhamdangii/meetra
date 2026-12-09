@@ -99,6 +99,7 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
       {cities.map(({slug}) => <button type="button" key={slug}
         aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>
+    {selected === "bhilwara" && <p><Link className="btn btn-white btn-sm" href="/past/goransh-live/">Goransh Live · Open diary →</Link></p>}
     {selected && nearby ? <CityArchive key={selected} city={selected} />
       : catalogError && !cities.length ? <div role="alert"><p>Cities couldn’t load.</p><button type="button" className="btn btn-white" onClick={() => void reloadCities()}>Retry</button></div>
       : <p role="status">{nearby && !cities.length ? "No city archive available yet." : "Loading past experiences…"}</p>}

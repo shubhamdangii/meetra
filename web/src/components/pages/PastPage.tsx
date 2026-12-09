@@ -22,6 +22,10 @@ function PastList() {
         <h1>Been there, <span className="serif">together.</span></h1>
         <p>From the first awkward hello to the group photo at the end. A look inside the plans that already happened.</p>
       </section>
+      <section className="past-host-invite" aria-label="Featured event diary">
+        <span className="eyebrow">Bhilwara · Event diary</span><h2>Goransh Live</h2>
+        <Link className="btn btn-ink" href="/past/goransh-live/">Open diary →</Link>
+      </section>
       <section className="past-memories">
         <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : memories?.length

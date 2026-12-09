@@ -2,6 +2,8 @@
 // Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
 import { motion } from "framer-motion";
 import Link from "next/link";
+import CopyPlanLink from "../CopyPlanLink";
+import { customPlanId } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { ALL_CITIES, cityOpt, CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
@@ -251,6 +253,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   const auth = useAuth();
   const editLock = useRef(false);
   const [publishNote, setPublishNote] = useState("");
+  const [published, setPublished] = useState<{ title: string; ref: string } | null>(null);
   async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish") {
     if (!auth.client || editLock.current) return;
     editLock.current = true;
@@ -332,7 +335,10 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     if (!id) return setBusy(false);
     if (submitAfter) {
       const note = edit.mode === "publish" ? publishNote : await ask("Publish", "Note (optional, for the Activity log)", { ok: "Publish" });
-      if (note !== null) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id, p_payload: null, p_note: note }, "Published ✓ Live now"); if (no) { setBusy(false); setEdit(null); refresh(); return; } }
+      if (note !== null) { const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "create", p_target: id, p_payload: null, p_note: note }, "Published ✓ Live now"); if (no) {
+        if (auth.team?.is_super) setPublished({ title: edit.f.title, ref: stored?.plan_ref || customPlanId({ id, city_slug: edit.f.city_slug, starts_on: edit.f.starts.slice(0, 10) }) });
+        setBusy(false); setEdit(null); refresh(); return;
+      } }
     }
     setBusy(false); setEdit(null); refresh();
   }
@@ -397,6 +403,12 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       )}
 
       </>}
+      <Modal open={!!published} onClose={() => setPublished(null)} title="Event is live">
+        {published && <div className="adm-card">
+          <span className="adm-chip">LIVE</span><h3>{published.title}</h3><p>Ab bas group chat mein “kaun kaun aa raha hai?” bhejna hai.</p>
+          <div className="acts"><CopyPlanLink planRef={published.ref} /><Link href={`/event/?id=${encodeURIComponent(published.ref)}`}>View event</Link></div>
+        </div>}
+      </Modal>
       <Modal open={!!openNow} onClose={() => setOpen(null)} wide title={openNow ? openNow.title : ""}>
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
           <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
@@ -409,6 +421,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                   <span>💸 ₹{e.price} {e.price_type}</span></div>
                 <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>
                   <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {e.waitlisted} waiting</small></div>
+                {e.display_status === "completed" && <CompletedEventSummary event={e} />}
                 {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
                 {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
                 <p className="ev-detail-label">Event actions</p>
@@ -457,6 +470,20 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
 }
 
 /** Last few admin actions on events (who switched, rescheduled, assigned a host…). The full log is in the Activity tab. */
+
+function CompletedEventSummary({ event }: { event: AdminEvent }) {
+  const day = new Date(event.starts_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+  const requests = useRpc<{ plan_ref: string; status: string; party_size: number }[]>(
+    "admin_all_requests", { p_from: day, p_to: day },
+  );
+  const reviews = useRpc<{ review_count: number } | { review_count: number }[]>("plan_review_summary", { p_plan_ref: event.plan_ref });
+  const checkedIn = requests.data?.filter(request => request.plan_ref === event.plan_ref && request.status === "attended")
+    .reduce((total, request) => total + request.party_size, 0);
+  const reviewCount = (Array.isArray(reviews.data) ? reviews.data[0] : reviews.data)?.review_count;
+  if (checkedIn == null && reviewCount == null) return null;
+  return <p className="adm-note"><b>Event recap</b>{checkedIn != null && ` · ${checkedIn} checked in`}{reviewCount != null && ` · ${reviewCount} reviews received`}</p>;
+}
+
 function EventActivity() {
   const a = useRpc<{ id: number; at: string; who: string | null; action: string; summary: string; details: Record<string, unknown> | null }[]>("admin_activity", { p_entity: "event", p_limit: 8 });
   const [expanded, setExpanded] = useState(false);

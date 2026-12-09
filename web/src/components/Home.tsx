@@ -274,6 +274,7 @@ export function Hosts() {
           <Link href={`/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
+            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
           </Link>
         </motion.div>
@@ -417,10 +418,13 @@ function onePerKind(list: MeetEvent[], max: number) {
 }
 
 /* ---------- home hero ---------- */
-const HERO_COVERS = ["Boards & Chai", "Cake Painting", "Book Swap", "Pottery & Chai"];
-const heroFallbacks = HERO_COVERS.map((title) => ({
-  title, src: typeImages(title)[0],
-}));
+const heroCovers = [
+  { title: "Boards & Chai", file: "boards-and-chai", quip: "Game face on. Chai first." },
+  { title: "Cake Painting", file: "cake-painting", quip: "Abstract cake bhi art hai." },
+  { title: "Book Swap", file: "book-swap", quip: "Books ka swap, plot twist free." },
+  { title: "Pottery & Chai", file: "pottery-and-chai", quip: "Haath gande, mood achha." },
+];
+const heroImageBase = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/landing/";
 
 const SWAP_INTRO = [
   { from: "netflix again", to: "a table of new friends", href: "/events/" },
@@ -431,13 +435,22 @@ const FLIP_DURATION_MS = 280;
 const SWAP_INTERVAL_MS = 3800;
 
 function HangingHeroCards() {
+  const { list } = useCityPlans();
+  const start = useRef<{x:number;y:number} | null>(null);
   return <div className="swap-art" aria-label="Featured meetup cards">
     <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
-    {heroFallbacks.map((photo, index) => <figure key={photo.title} className={`pol pol-${index}`}>
+    {heroCovers.map((photo, index) => <figure key={photo.title} className={`pol pol-${index}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo.src} alt="" loading="eager" decoding="async" />
+      <Link className="pol-event-link" href={(() => {
+        const event = list.find(event => (event.eventType === photo.title || event.title.toLowerCase().includes(photo.title.toLowerCase())) && bookingState(event) === "open");
+        return event ? eventUrl(event) : `/events/?q=${encodeURIComponent(photo.title)}`;
+      })()} aria-label={`Find ${photo.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+        onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
+        <img src={heroImageBase + photo.file + ".webp"} width={440} height={440} alt="" loading="eager" decoding="async" />
+        <span className="pol-quip">{photo.quip}</span>
+      </Link>
       <figcaption>{photo.title}</figcaption>
     </figure>)}
     <span className="swap-sticker">Hosted<br />meetups</span>
@@ -927,6 +940,12 @@ export function HostBandPhoto() {
 
 /* ---------- search + kinds of plans: sticks under the header while you scroll ---------- */
 const QUICK_CATS = ["food", "games", "sports", "night", "outing", "trips", "art", "music"];
+function MoodLinks() {
+  return <nav className="wrap mood-links" aria-label="Find a plan by mood"><span>Meri social battery...</span>
+    {[[ "Low-key chai", "food" ], ["Kuch competitive", "games"], ["Ghar se nikalo bas", "all"]].map(([label, cat]) =>
+      <Link key={cat} className="btn btn-white btn-sm" href={`/events/?booking=open${cat === "all" ? "" : "&cat=" + cat}`}>{label}</Link>)}
+  </nav>;
+}
 export function PlanSearch() {
   const { list } = useCityPlans();
   const router = useRouter();
@@ -948,6 +967,7 @@ export function PlanSearch() {
           </form>
         </div>
       </div>
+      <MoodLinks />
       {cats.length > 0 && (
         <div className="wrap ps-cats-wrap">
             <nav className="ps-cats" aria-label="Kinds of plans">
@@ -1025,6 +1045,7 @@ function DesktopDiscovery() {
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
+    <MoodLinks />
     <div className="laptop-section-heading"><h2 id="laptop-upcoming">Upcoming near you</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>

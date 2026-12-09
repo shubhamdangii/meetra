@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
+import { eventUrl, type MeetEvent } from "@/lib/events";
 import { rupees } from "@/lib/razorpay";
 import styles from "./PlanReactionCard.module.css";
 
 export type PlanReaction =
   | { kind: "saved"; undo: () => void }
-  | { kind: "cancelled" }
+  | { kind: "cancelled"; nextPlan?: MeetEvent }
   | { kind: "checkout"; amount: number | null };
 
 export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction; onClose: () => void }) {
@@ -52,12 +53,14 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
             <p className={styles.mainLine}>Hum toh bas {rupees(reaction.amount)} maang rahe the.</p>
           )}
           <p id={detailId} className={styles.detail}>{copy.detail}</p>
+          {reaction.kind === "cancelled" && reaction.nextPlan && <p className={styles.detail}>Try <strong>{reaction.nextPlan.title}</strong> on {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(reaction.nextPlan.date)}.</p>}
           <div className={styles.actions}>
             {reaction.kind === "saved" ? <>
               <button type="button" className={styles.primary} onClick={() => { reaction.undo(); onClose(); }}>Undo</button>
               <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>
             </> : <>
               <button type="button" className={styles.primary} onClick={onClose}>Got it</button>
+              {reaction.kind === "cancelled" && <Link className={styles.secondary} href={reaction.nextPlan ? eventUrl(reaction.nextPlan) : "/events/?booking=open"} onClick={onClose}>{reaction.nextPlan ? "See next plan" : "Find another plan"}</Link>}
               {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
             </>}
           </div>
