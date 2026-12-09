@@ -39,6 +39,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='GET')data={...session().user,factors:[{id:'test-factor',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'}]};
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
    else if(op==='admin_dashboard'){state.adminCalls++;data={approvals:{waiting_for_me:0}};}
+   else if(op==='admin_seat_requests_page'){state.adminCalls++;status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:{items:state.seats,total:state.seats.length,expired_items:[],expired_total:0,requested_seats:state.seats.reduce((n,x)=>n+x.party_size,0),confirmed_seats:0,counts:{pending:state.seats.length},all_count:state.seats.length,events:[]};}
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
    else if(op==='admin_hosts')data=[];

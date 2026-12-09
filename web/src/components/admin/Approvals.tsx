@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { EventForm, type AdminHost, type EventFormValue, eventToForm, formToPayload, validateEvent } from "./Events";
 import { HostForm, type HostFormValue, hostPayload, hostToForm, validateHost } from "./Hosts";
-import { Chip, Diff, Empty, Modal, Pager, fmtDT, useAsk, useCall, usePaged, useRpc } from "./shared";
+import { Chip, Diff, Empty, Modal, Pager, fmtDT, useAsk, useCall, usePaged, useRpc, useServerPage, serverPage } from "./shared";
 import { useEventExtras } from "./Events";
 import { rs } from "./Payments";
 
@@ -23,7 +23,6 @@ type Lead = { id: number; name: string; company: string; kind: string; city_slug
 const LEAD_ST: Record<string, string> = { new: "New", talking: "Talking", won: "Deal done", not_now: "Not now" };
 
 export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string; onChanged?: () => void; goBrands?: () => void }) {
-  const r = useRpc<Req[]>("admin_requests_list", { p_status: null, p_limit: 300 });
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [q, setQ] = useState("");
@@ -35,25 +34,27 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const [openId, setOpenId] = useState<number | null>(null);
   const hostNames = useMemo(() => new Map((hs.data ?? []).map((h) => [h.id, h.name])), [hs.data]);
 
+  type Result = { items: Req[]; total: number; counts: Record<string, number>; kinds: Record<string, number>; all_count: number; focus: Req | null };
+  const paging = useServerPage(JSON.stringify([q, tab, kind]));
+  const r = useRpc<Result>("admin_approvals_page", { p_status: tab, p_kind: kind, p_query: q.trim(), p_page: paging.page, p_focus: focus ?? null }, true);
+  const focusReq = r.data?.focus;
   useEffect(() => {
-    if (!focus || !r.data || focused.current === focus) return;
-    const f = r.data.find((x) => x.req_no === focus); if (!f) return;
+    if (!focus || !focusReq || focused.current === focus) return;
     focused.current = focus;
-    setTab((f.status as typeof tab) in Object.fromEntries(TABS) ? (f.status as typeof tab) : "all"); setKind(f.entity);
-    setQ(""); setErr(null); setOpenId(f.id);   // a notification link opens that request's details straight away
-  }, [focus, r.data]);
-
-  const ofKind = (r.data ?? []).filter((x) => !kind || x.entity === kind);
-  const list = ofKind.filter((x) => (tab === "all" || x.status === tab) && (!q.trim() || [x.req_no, x.target_label, x.maker_name, x.entity, x.action, ACTION[x.action], ENTITY[x.entity], x.entity === "refund" ? "payment payments" : "", x.status].join(" ").toLowerCase().includes(q.trim().toLowerCase())));   // newest first (as the server sends them)
-  const count = (t: string) => ofKind.filter((x) => t === "all" || x.status === t).length;
-  // brand & venue enquiries are not admin changes, but they wait for an answer too: they get their own tab here
+    setTab((focusReq.status as typeof tab) in Object.fromEntries(TABS) ? (focusReq.status as typeof tab) : "all");
+    setKind(focusReq.entity); setQ(""); setErr(null); setOpenId(focusReq.id);
+  }, [focus, focusReq]);
+  const list = r.data?.items ?? [];
+  const total = r.data?.total ?? 0;
+  const pg = serverPage(list, total, paging);
+  useEffect(() => { if (r.data && paging.page > pg.pages) paging.setPage(pg.pages); }, [r.data, paging.page, pg.pages]);
+  const count = (t: string) => t === "all" ? Object.values(r.data?.counts ?? {}).reduce((a,b) => a+b,0) : r.data?.counts[t] ?? 0;
   const leads = useRpc<Lead[]>("admin_partner_leads", undefined, kind === "brand");
-  const kindCount = (k: string) => k === "brand" ? (leads.data ?? []).filter((x) => ["new", "talking"].includes(x.status)).length : (r.data ?? []).filter((x) => !k || x.entity === k).length;
-  const pg = usePaged(list, 10);
+  const kindCount = (k: string) => k === "brand" ? (leads.data ?? []).filter((x) => ["new", "talking"].includes(x.status)).length : k ? r.data?.kinds[k] ?? 0 : r.data?.all_count ?? 0;
   const brandList = (leads.data ?? []).filter(x => !q.trim() || [x.name, x.company, x.kind, x.city_slug].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
   const brandPg = usePaged(brandList, 10);
-  useEffect(() => { pg.setPage(1); brandPg.setPage(1); }, [q, tab, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openReq = (r.data ?? []).find((q) => q.id === openId);
+  useEffect(() => { brandPg.setPage(1); }, [q, kind]);
+  const openReq = list.find(x => x.id === openId) ?? (focusReq?.id === openId ? focusReq : undefined);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
   const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
 
@@ -99,7 +100,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       <div className="ops-search"><input className="adm-search" aria-label="Search approvals" placeholder="Search approvals" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" onClick={() => { done(); if (kind === "brand") leads.reload(); }} aria-label="Refresh" disabled={kind === "brand" ? leads.loading : r.loading}>↻ Refresh</button></div>
       <div className="ops-tabs" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{(k === "brand" ? leads.data : r.data) ? kindCount(k) : "…"}</small></button>)}</div>
       {kind !== "brand" && <div className="ops-tabs ops-status-tabs" role="tablist" aria-label="Approval status">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l} <small>{r.data ? count(k) : "…"}</small></button>)}</div>}
-      <div className="ops-listhead"><b>{kind === "brand" ? "Brand enquiries" : "Approval requests"}</b><small>{(kind === "brand" ? leads.data : r.data) ? (kind === "brand" ? brandList.length : list.length) + " matching results" : "Loading results…"}</small></div>
+      <div className="ops-listhead"><b>{kind === "brand" ? "Brand enquiries" : "Approval requests"}</b><small>{(kind === "brand" ? leads.data : r.data) ? (kind === "brand" ? brandList.length : total) + " matching results" : "Loading results…"}</small></div>
       {kind === "brand" ? (leads.error ? <div role="alert">{leads.error} <button className="pill" onClick={leads.reload}>Retry</button></div> : !leads.data ? <div className="skeleton" style={{ minHeight: 120 }} /> : !brandList.length ? <Empty>No brand or venue enquiries match.</Empty> : (
         <><ul className="appr-list">{brandPg.items.map((x) => (
           <li key={x.id}>
@@ -108,8 +109,9 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
             <span className={`adm-chip c-${x.status === "won" ? "approved" : x.status === "talking" ? "pending" : x.status === "not_now" ? "inactive" : "draft"}`}>{LEAD_ST[x.status] ?? x.status}</span>
             <button className="adm-cta" onClick={() => goBrands?.()}>Open →</button>
           </li>))}</ul><Pager pg={brandPg} /></>)) : <>
+      {focus && r.data && !focusReq && <p role="status">This approval is no longer available.</p>}
       {r.error && <div className="form-msg err" role="alert">{r.error} <button type="button" className="pill" onClick={r.reload}>Retry</button></div>}
-      {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>{q.trim() ? "No matching approvals." : tab === "pending" ? "No approvals waiting for a decision." : "No changes here."}</Empty> : (
+      {r.error ? null : !r.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !total ? <Empty>{q.trim() ? "No matching approvals." : tab === "pending" ? "No approvals waiting for a decision." : "No changes here."}</Empty> : (
         <ul className="appr-list">{pg.items.map((x) => (
           <li key={x.id} className={focus === x.req_no ? "focus" : ""}>
             <button type="button" className="appr-main" onClick={() => { setErr(null); setOpenId(x.id); }}>
@@ -125,7 +127,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
       )}
       <Pager pg={pg} />
       </>}
-      {(() => { const x = (r.data ?? []).find((q) => q.id === openId); return (
+      {(() => { const x = openReq; return (
         <Modal open={!!x} onClose={() => { if (!actionLock.current) setOpenId(null); }} wide title={x ? `${x.req_no} · ${ACTION[x.action] ?? x.action} ${x.entity}` : ""}>
           {x && <div className="ops-approval-detail">
             <div className="ops-detail-head"><div><span className="ops-request-id">{x.req_no} · {ENTITY[x.entity]} · {ACTION[x.action] ?? x.action}</span><h2>{x.target_label}</h2></div><Chip s={x.status} /></div>

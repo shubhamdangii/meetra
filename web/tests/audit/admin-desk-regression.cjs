@@ -40,6 +40,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
    else if(op==='admin_booking_email_status')data=(state.bookingEmails ?? []).filter(email=>body.p_request_ids.includes(email.request_id));
+   else if(op==='admin_seat_requests_page'){
+     status=state.requestsFail?500:200;
+     const scoped=state.seats.filter(x=>(!body.p_from||x.plan_date>=body.p_from)&&(!body.p_to||x.plan_date<=body.p_to)&&(!body.p_city||x.city_slug===body.p_city)&&(!body.p_host_refs||body.p_host_refs.includes(x.plan_ref)));
+     const matches=scoped.filter(x=>(!body.p_event||x.plan_ref===body.p_event)&&(!body.p_score||x.profile_score>=body.p_score)&&(!body.p_query||[x.full_name,x.display_name,x.request_id,x.plan_ref].join(' ').toLowerCase().includes(body.p_query)||(body.p_query_refs||[]).includes(x.plan_ref)));
+     const selected=matches.filter(x=>!body.p_status||(body.p_status==='expired'?x.expired:body.p_status==='confirmed_seats'?['approved','attended'].includes(x.status):body.p_status==='noncancelled'?x.status!=='cancelled':body.p_status===x.status));
+     const active=selected.filter(x=>!x.expired||body.p_status==='expired'),expired=selected.filter(x=>x.expired&&body.p_status!=='expired');
+     const count={};for(const x of matches.filter(x=>!x.expired))count[x.status]=(count[x.status]||0)+1;
+     const events=Array.from(new Set(scoped.map(x=>x.plan_ref))).map(ref=>({ref,d:scoped.find(x=>x.plan_ref===ref).plan_date,n:scoped.filter(x=>x.plan_ref===ref&&x.status!=='cancelled').length}));
+     data=state.requestsFail?{message:'Offline'}:{items:active.slice((body.p_page-1)*10,body.p_page*10),expired_items:expired.slice((body.p_expired_page-1)*10,body.p_expired_page*10),total:active.length,expired_total:expired.length,requested_seats:selected.reduce((a,x)=>a+x.party_size,0),confirmed_seats:active.filter(x=>['approved','attended'].includes(x.status)).reduce((a,x)=>a+x.party_size,0),counts:count,all_count:matches.filter(x=>!x.expired).length,events};
+   }
+   else if(op==='admin_approvals_page'){
+     const all=state.approvals||[], kind=all.filter(x=>!body.p_kind||x.entity===body.p_kind);
+     const matches=kind.filter(x=>(body.p_status==='all'||x.status===body.p_status)&&(!body.p_query||[x.req_no,x.target_label].join(' ').toLowerCase().includes(body.p_query.toLowerCase())));
+     const counts={},kinds={};for(const x of kind)counts[x.status]=(counts[x.status]||0)+1;for(const x of all)kinds[x.entity]=(kinds[x.entity]||0)+1;
+     data={items:matches.slice((body.p_page-1)*10,body.p_page*10),total:matches.length,counts,kinds,all_count:all.length,focus:all.find(x=>x.req_no===body.p_focus)||null};
+   }
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
    else if(op==='admin_hosts')data=[];
@@ -94,6 +110,29 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
+ for(const width of [320,768,1366]) await check('large admin history paging and old approval notification at '+width,async()=>{
+   const f=await fixture({width}),p=f.page,s=f.state;
+   const template=s.seats[0];s.seats=Array.from({length:10002},(_,i)=>({...template,request_id:i+1,display_name:'Guest '+(i+1),full_name:'Guest '+(i+1)}));
+   await p.reload();
+   await expect(p.getByRole('navigation',{name:'Pages'})).toContainText('10002');
+   await expect(p.getByRole('list',{name:'Seat requests'}).getByRole('listitem')).toHaveCount(10);
+   await p.getByRole('button',{name:'Next page'}).click();
+   await expect(p.getByRole('navigation',{name:'Pages'})).toContainText('11–20');
+   await p.getByRole('textbox',{name:'Search seat requests'}).fill('10002');
+   await expect(p.getByRole('list',{name:'Seat requests'}).getByRole('listitem')).toHaveCount(1);
+   await expect(p.getByRole('button',{name:/Review request for Guest 10002/})).toBeVisible();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   s.approvals=Array.from({length:10002},(_,i)=>({id:10002-i,req_no:'REQ-'+(10002-i),entity:'event',action:'create',target_id:null,target_label:(10002-i===2?'Unique second approval':'Old event '+(10002-i)),old_value:null,new_value:{},status:'approved',maker_id:uid[0],maker_name:'Admin',resubmits:0,created_at:new Date().toISOString(),mine:true}));
+   await p.goto(base+'/admin/?tab=approvals&req=REQ-1');
+   await expect(p.getByRole('heading',{name:'Old event 1',exact:true})).toBeVisible();
+   await p.keyboard.press('Escape');await expect(p.getByRole('heading',{name:'Old event 1',exact:true})).toHaveCount(0);
+   await p.getByRole('textbox',{name:'Search approvals'}).fill('REQ-1');
+   await expect(p.getByRole('navigation',{name:'Pages'})).toContainText('1114');
+   await p.getByRole('textbox',{name:'Search approvals'}).fill('Unique second approval');
+   await expect(p.getByText('Unique second approval',{exact:true})).toBeVisible();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
  await check('open door list drops a cancelled guest and shows the newly approved guest on focus',async()=>{
    const f=await fixture(),p=f.page;
    const now=new Date();Object.assign(f.state.plans[3],{starts_at:now.toISOString(),starts_on:now.toISOString().slice(0,10),ends_at:new Date(+now+3600000).toISOString()});

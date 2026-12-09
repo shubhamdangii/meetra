@@ -4,11 +4,11 @@
 // and requests still open when the event starts expire: they get their own section and can't be changed.
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { type MeetEvent, eventUrl, hostNames, relDay } from "@/lib/events";
-import { Empty, Modal, Pager, cityName, fmtDT, usePaged, useRpc } from "./shared";
+import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
 import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
@@ -16,7 +16,7 @@ import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean;
+  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number;
 };
 const EMAIL_STATES = {
   pending: "Queued", sending: "Sending", sent: "Sent", skipped: "Skipped",
@@ -48,10 +48,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   dashboardScope?: DashboardRequestScope;
   clearScope: () => void;
 }) {   // null = main admin: every city
-  const auth = useAuth(); const { adminById: byId, today, confirm } = useApp();
-  const requestQuery = useRpc<R[]>("admin_all_requests", { p_from: dashboardScope?.from ?? null, p_to: dashboardScope?.to ?? null });
-  const rows = requestQuery.data;
-  const load = requestQuery.reload;
+  const auth = useAuth(); const { adminById: byId, adminAll, today, confirm } = useApp();
   const actionLock = useRef(false);
   const [updating, setUpdating] = useState(false);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
@@ -63,66 +60,49 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const listHead = useRef<HTMLDivElement | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null); const [minScore, setMinScore] = useState("");
 
+  const evOf = useCallback((r: R): MeetEvent | undefined => byId(r.plan_ref), [byId]);
+  const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "-"; }, [evOf]);
+  const t0 = ymd(today), t1 = ymd(new Date(today.getTime() + 864e5)), t7 = ymd(new Date(today.getTime() + 7 * 864e5));
+  const from = dashboardScope?.from ?? (date === "upcoming" || date === "today" || date === "week" ? t0 : date === "tomorrow" ? t1 : date === "pick" ? day || null : null);
+  const to = dashboardScope?.to ?? (date === "today" ? t0 : date === "tomorrow" ? t1 : date === "week" ? t7 : date === "past" ? ymd(new Date(today.getTime()-864e5)) : date === "pick" ? day || null : null);
+  const statusFilter = dashboardScope ? ({ "Seat requests": "noncancelled", "To review": "pending", "Waiting list": "waitlisted", "Confirmed seats": "confirmed_seats" } as const)[dashboardScope.kind] : status;
+  const hostRefs = host ? adminAll.filter(e => hostNames(e) === host).map(e => e.id) : null;
+  const search = q.trim().toLowerCase().replace(/^#/, "");
+  const queryRefs = search ? adminAll.filter(e => [e.title, cityName(e.city)].join(" ").toLowerCase().includes(search)).map(e => e.id) : null;
+  const args = { p_from: from, p_to: to, p_city: dashboardScope?.city || null, p_host_refs: hostRefs, p_event: event || null,
+    p_status: statusFilter, p_score: minScore ? Number(minScore) : null, p_query: search, p_query_refs: queryRefs };
+  const key = JSON.stringify(args);
+  const paging = useServerPage(key), expiredPaging = useServerPage(key);
+  type Result = { items: R[]; expired_items: R[]; total: number; expired_total: number; requested_seats: number; confirmed_seats: number; counts: Record<string,number>; all_count: number; events: { ref: string; d: string; n: number }[] };
+  const requestQuery = useRpc<Result>("admin_seat_requests_page", { ...args, p_page: paging.page, p_expired_page: expiredPaging.page });
+  const rows = requestQuery.data;
+  const load = requestQuery.reload;
+  const list = rows?.items ?? [], expired = rows?.expired_items ?? [];
+  const total = rows?.total ?? 0, expiredTotal = rows?.expired_total ?? 0;
+  const pg = serverPage(list, total, paging), expiredPg = serverPage(expired, expiredTotal, expiredPaging);
+  useEffect(() => { if (rows && paging.page > pg.pages) paging.setPage(pg.pages); if (rows && expiredPaging.page > expiredPg.pages) expiredPaging.setPage(expiredPg.pages); }, [rows, paging.page, expiredPaging.page, pg.pages, expiredPg.pages]);
+  const events = (rows?.events ?? []).map(x => { const e = byId(x.ref); return { ...x, label: e ? `${relDay(e.date, today)} · ${e.title}` : x.ref }; });
+  const hosts = [...new Set(adminAll.filter(e => !cities || cities.includes(e.city)).map(hostNames))].sort();
+  const sel = event ? byId(event) : undefined;
+  const count = (s: string) => s ? rows?.counts[s] ?? 0 : rows?.all_count ?? 0;
+  const review = reviewId == null ? undefined : [...list, ...expired].find(r => r.request_id === reviewId);
+
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
   useEffect(() => {
     setAbout(new Map());
-    if (!auth.client || !rows?.length) return;
+    if (!auth.client || reviewId == null) return;
     let active = true;
     const client = auth.client;
     void (async () => {
-      const pr = await client.from("plan_requests").select("id,user_id").in("id", rows.map(r => r.request_id).slice(0, 500));
+      const pr = await client.from("plan_requests").select("id,user_id").eq("id", reviewId);
       const uids = [...new Set(((pr.data ?? []) as { id: number; user_id: string }[]).map(x => x.user_id))];
       const us = uids.length ? await client.from("users").select("id,three_words,prompt_a").in("id", uids) : { data: [] };
       const byU = new Map(((us.data ?? []) as { id: string; three_words: string[]; prompt_a: string | null }[]).map(u => [u.id, u]));
       if (active) setAbout(new Map(((pr.data ?? []) as { id: number; user_id: string }[]).flatMap(x => { const u = byU.get(x.user_id); return u ? [[x.id, u] as const] : []; })));
     })().catch(() => {});
     return () => { active = false; };
-  }, [auth.client, rows]);
+  }, [auth.client, reviewId]);
 
-  const evOf = useCallback((r: R): MeetEvent | undefined => byId(r.plan_ref), [byId]);
-  const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "-"; }, [evOf]);
-  const t0 = ymd(today), t1 = ymd(new Date(today.getTime() + 864e5)), t7 = ymd(new Date(today.getTime() + 7 * 864e5));
-  const inDate = useCallback((r: R) => {
-    const d = r.plan_date;
-    if (dashboardScope) return d >= dashboardScope.from && d <= dashboardScope.to && (!dashboardScope.city || r.city_slug === dashboardScope.city);
-    switch (date) {
-      case "upcoming": return d >= t0; case "today": return d === t0; case "tomorrow": return d === t1;
-      case "week": return d >= t0 && d <= t7; case "past": return d < t0; case "pick": return !day || d === day; default: return true;
-    }
-  }, [date, day, t0, t1, t7, dashboardScope]);
-
-  const scoped = useMemo(() => (rows ?? []).filter((r) => (!cities || cities.includes(r.city_slug)) && inDate(r) && (!host || hostOf(r) === host)), [rows, cities, inDate, host, hostOf]);
-  const events = useMemo(() => {
-    const m = new Map<string, { ref: string; label: string; n: number; d: string }>();
-    scoped.forEach((r) => { const e = evOf(r); const x = m.get(r.plan_ref) ?? { ref: r.plan_ref, d: r.plan_date, n: 0, label: e ? `${relDay(e.date, today)} · ${e.title}` : r.plan_ref };
-      if (r.status !== "cancelled") x.n++; m.set(r.plan_ref, x); });
-    return [...m.values()].sort((a, b) => a.d.localeCompare(b.d));
-  }, [scoped, evOf, today]);
-  const hosts = useMemo(() => [...new Set((rows ?? []).filter((r) => !cities || cities.includes(r.city_slug)).map(hostOf))].filter((h) => h !== "-").sort(), [rows, cities, hostOf]);
-  useEffect(() => { if (event && !events.some((e) => e.ref === event)) setEvent(""); }, [events, event]);
-  // first come, first served: the oldest request on top, the same order the waiting list moves in
-  const statusOk = (r: R) => {
-    switch (dashboardScope?.kind) {
-      case "Seat requests": return r.status !== "cancelled";
-      case "To review": return r.status === "pending";
-      case "Waiting list": return r.status === "waitlisted";
-      case "Confirmed seats": return r.status === "approved" || r.status === "attended";
-    }
-    return !status || (status === "expired" ? !!r.expired : status === "declined" ? r.status === "declined" && !r.expired : r.status === status);
-  };
-  const matching = useMemo(() => scoped.filter((r) => (!event || r.plan_ref === event) && (!minScore || r.profile_score >= Number(minScore)) && (!q.trim() || [r.display_name, r.full_name, r.request_id, r.plan_ref, evOf(r)?.title, cityName(r.city_slug)].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/, "")))), [scoped, event, minScore, q, evOf]);
-  const all = useMemo(() => matching.filter(statusOk)
-    .sort((a, b) => a.requested_at.localeCompare(b.requested_at)), [matching, status, dashboardScope]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = useMemo(() => (status === "expired" ? all : all.filter((r) => !r.expired)), [all, status]);
-  const expired = useMemo(() => (status === "expired" ? [] : all.filter((r) => r.expired)), [all, status]);
-  // place in the waiting list per event (1 = next to move up)
-  const lineNo = useMemo(() => { const m = new Map<number, number>(); const n = new Map<string, number>();
-    (rows ?? []).filter((r) => r.status === "waitlisted").sort((a, b) => a.requested_at.localeCompare(b.requested_at))
-      .forEach((r) => { const k = (n.get(r.plan_ref) ?? 0) + 1; n.set(r.plan_ref, k); m.set(r.request_id, k); }); return m; }, [rows]);
-  const pg = usePaged(list, 10); const expiredPg = usePaged(expired, 10);
-  const sel = event ? byId(event) : undefined;
-  const count = (s: string) => matching.filter((r) => !r.expired && (!s || r.status === s)).length;
-  const review = reviewId == null ? undefined : scoped.find(r => r.request_id === reviewId);
   const emailIds = [...new Set([...pg.items, ...expiredPg.items, ...(review ? [review] : [])].map(r => r.request_id))];
   const emailQuery = useRpc<EmailStatus[]>("admin_booking_email_status", { p_request_ids: emailIds }, emailIds.length > 0);
   const refreshEmail = emailQuery.reload;
@@ -165,18 +145,17 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
     return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
   };
-  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${lineNo.get(r.request_id) ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
   const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
   const chip = (r: R) => <span className={`rq-st ${r.expired ? "expired" : r.status}`}>{statusLabel(r)}</span>;
   const payChip = (r: R) => { const [tone, label] = payment(r); return <span className={`pay-chip ${tone}`}>{label}</span>; };
-  useEffect(() => { pg.setPage(1); expiredPg.setPage(1); }, [event, host, date, day, status, minScore, q, dashboardScope]); // eslint-disable-line react-hooks/exhaustive-deps
   const clear = () => { setEvent(""); setHost(""); setDate("upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
 
-  const confirmedSeats = list.reduce((total, r) => total + (r.status === "approved" || r.status === "attended" ? r.party_size : 0), 0);
-  const shown = list.length + expired.length;
-  const requestedSeats = all.reduce((total, r) => total + r.party_size, 0);
+  const confirmedSeats = rows?.confirmed_seats ?? 0;
+  const shown = total + expiredTotal;
+  const requestedSeats = rows?.requested_seats ?? 0;
 
   async function setTo(r: R, s: "approved" | "declined") {
     if (actionLock.current || !auth.client) return;
@@ -239,12 +218,12 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
       <div className="sr-bar ops-listhead seat-v3-listhead" ref={listHead} tabIndex={-1}>
         {rows && <span className="sr-sum">{dashboardScope
           ? <><b>{shown}</b> {shown === 1 ? "request" : "requests"} · <b>{requestedSeats}</b> {requestedSeats === 1 ? "seat" : "seats"}</>
-          : <><b>{list.length}</b> {status === "pending" ? "pending" : "matching"} requests{status === "pending" ? " · Oldest first" : ` · ${confirmedSeats} confirmed seats`}{expired.length ? ` · ${expired.length} expired` : ""}</>}</span>}
+          : <><b>{total}</b> {status === "pending" ? "pending" : "matching"} requests{status === "pending" ? " · Oldest first" : ` · ${confirmedSeats} confirmed seats`}{expiredTotal ? ` · ${expiredTotal} expired` : ""}</>}</span>}
         {sel && <Link className="btn btn-white btn-sm" href={eventUrl(sel)}>Plan page</Link>}
         <button className="btn btn-white btn-sm" onClick={load} disabled={requestQuery.loading} aria-label="Refresh">↻ Refresh</button>
       </div>
       {!review && feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-      {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>No seat requests match these filters.</Empty> : (
+      {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !total ? <Empty>No seat requests match these filters.</Empty> : (
         <div className="seat-v3-list" role="list" aria-label="Seat requests">
           <div className="seat-v3-columns" aria-hidden="true"><span>Guest</span><span>Event</span><span>Score</span><span>Payment</span><span>Status</span><span>Action</span></div>
           {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${r.status === "pending" || r.status === "waitlisted" ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}, email ${emailLabel(r.request_id)}`} onClick={e => openReview(r, e.currentTarget)}>
@@ -258,8 +237,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
         </div>
       )}
       <Pager pg={pg} />
-      {expired.length > 0 && <details className="sr-expired">
-        <summary>⌛ Expired requests ({expired.length}) <small>not answered before the event started; the member was told</small></summary>
+      {expiredTotal > 0 && <details className="sr-expired">
+        <summary>⌛ Expired requests ({expiredTotal}) <small>not answered before the event started; the member was told</small></summary>
         <ul>{expiredPg.items.map((r) => { const e = evOf(r); return <li key={r.request_id}><b>{r.full_name || r.display_name}</b> · {e ? e.title.split(" · ")[0] : r.plan_ref} · {r.plan_date} · requested {fmtDT(r.requested_at)} · email {emailLabel(r.request_id)}</li>; })}</ul><Pager pg={expiredPg} />
       </details>}
       <Modal open={!!review} onClose={closeReview} title="Request details">
