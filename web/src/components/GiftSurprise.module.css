@@ -9,15 +9,14 @@
   border: 0;
   border-radius: .85rem;
   background: transparent;
-  box-shadow: 0 .3rem .9rem #11271c35;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.button[data-unwrapping="false"] { animation: hover-gift 3.8s ease-in-out infinite; }
+.button[data-unwrapping="false"] .trigger { animation: hover-gift 3.8s ease-in-out infinite; }
 @keyframes hover-gift { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 @media (max-width: 820px) {
-  .button { bottom: calc(6.75rem + env(safe-area-inset-bottom)); }
+  .button { bottom: calc(7.25rem + env(safe-area-inset-bottom)); }
 }
 
 .trigger {
@@ -31,6 +30,8 @@
   border: 1px solid #8ddd76;
   border-radius: inherit;
   background: radial-gradient(ellipse, #77c87132 12%, #14281dcc 85%);
+  box-shadow: 0 .3rem .9rem #11271c35;
+  pointer-events: none;
 }
 
 .button[data-unwrapping="false"]:hover .parcel { transform: scale(1.08) rotate(-4deg); }
@@ -116,7 +117,7 @@
 .note p { margin: 0 0 1.1rem; color: #e2f3d9; line-height: 1.45; }
 .cta { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .95rem; border-radius: 999px; background: #bdf879; color: #132e1d; font-weight: 850; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
-  .current, .spark, .dialog[open], .button[data-unwrapping="false"],
+  .current, .spark, .dialog[open], .button[data-unwrapping="false"] .trigger,
   .button[data-unwrapping="true"] :is(.lid,.paper) { animation: none; }
   .parcel, .inside { transition: none; }
 }
