@@ -62,12 +62,12 @@ export function HostAv({ h }: { h: { name: string; color: string; photo_url?: st
 }
 
 export function SaveButton({ id, label = false, className = "" }: { id: string; label?: boolean; className?: string }) {
-  const { isSaved, toggleSave } = useApp();
+  const { isSaved, savedIds, toggleSave } = useApp();
   const on = isSaved(id);
   return (
     <motion.button whileTap={{ scale: 0.85 }} className={`${label ? "btn btn-white btn-sm" : "save-btn"} ${on ? "on" : ""} ${className}`}
       aria-label={on ? "Remove from saved" : "Save"} aria-pressed={on}
-      onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); if (!on) { burstFrom(ev.currentTarget, ["💖", "💕", "✨"], 9); buzz(); } toggleSave(id); }}>
+      onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); if (!on) { burstFrom(ev.currentTarget, ["💖", "💕", "✨"], 9); buzz(); } toggleSave(id, on && savedIds.length === 1); }}>
       <motion.span key={String(on)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 15 }}>
         {on ? "♥" : "♡"}
       </motion.span>

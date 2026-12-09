@@ -7,6 +7,7 @@ import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts,
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 import { setCityCatalog, type City } from "@/lib/cities";
+import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
 
 const NEAR_KM = 80;
 
@@ -26,9 +27,10 @@ type Ctx = {
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
-  isSaved: (id: string) => boolean; toggleSave: (id: string) => void; savedIds: string[];
+  isSaved: (id: string) => boolean; toggleSave: (id: string, showEmptyCard?: boolean) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
   toast: (msg: string) => void;
+  showPlanReaction: (reaction: PlanReaction) => void;
   /** Styled "Are you sure?" dialog. Resolves true when the person confirms. */
   confirm: (o: ConfirmOpts) => Promise<boolean>;
   reloadCustom: () => void;
@@ -47,6 +49,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [city, setCityState] = useState(CONFIG.defaultCity);
   const [cities, setCities] = useState<City[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
+  const savedRef = useRef<string[]>([]);
+  const [planReaction, setPlanReaction] = useState<PlanReaction | null>(null);
   const [requests, setRequests] = useState<Req[]>([]);
   const [custom, setCustom] = useState<CustomPlan[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -92,7 +96,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     refreshDay();
     document.addEventListener("visibilitychange", refreshDay);
-    setSaved(store.get<string[]>("mt-saved", []));
+    savedRef.current = store.get<string[]>("mt-saved", []);
+    setSaved(savedRef.current);
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     setReady(true);
     const selectedCity = (loadedCities: City[]) => {
@@ -192,6 +197,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToastMsg(null), /couldn|⚠️|error|failed|not saved/i.test(msg) ? 5000 : 3000);
   }, []);
 
+  const showPlanReaction = (reaction: PlanReaction) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToastMsg(null);
+    setPlanReaction(reaction);
+  };
+  const commitSaved = (next: string[]) => {
+    savedRef.current = next;
+    setSaved(next);
+    store.set("mt-saved", next);
+  };
+
   const value: Ctx = {
     ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
@@ -202,15 +218,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
-    toggleSave: (id) => {
-      setSaved((s) => {
-        const on = !s.includes(id);
-        const next = on ? [...s, id] : s.filter((x) => x !== id);
-        store.set("mt-saved", next);
+    toggleSave: (id, showEmptyCard) => {
+      const previous = savedRef.current;
+      const on = !previous.includes(id);
+      const next = on ? [...previous, id] : previous.filter((x) => x !== id);
+      commitSaved(next);
+      if (!on && showEmptyCard) {
+        showPlanReaction({ kind: "saved", undo: () => {
+          if (!savedRef.current.includes(id)) commitSaved([...savedRef.current, id]);
+        } });
+      } else {
         toast(on ? "♥ Saved to your plans" : "Removed from saved");
-        return next;
-      });
+      }
     },
+    showPlanReaction,
     requests,
     addRequest: (r) => setRequests((l) => { const next = [r, ...l.filter((x) => x.id !== r.id)]; return next; }),
     toast,
@@ -234,6 +255,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {children}
+      {planReaction && <PlanReactionCard reaction={planReaction} onClose={() => setPlanReaction(null)} />}
       <AnimatePresence>
         {toastMsg && (
           <motion.div key={toastMsg} className={`toast show ${/couldn|⚠️|error|failed|not saved/i.test(toastMsg) ? "t-err" : /✓|✅|🎉|saved|sent|cancelled|updated|thanks/i.test(toastMsg) ? "t-ok" : ""}`} role={/couldn|⚠️|error|failed/i.test(toastMsg) ? "alert" : "status"}

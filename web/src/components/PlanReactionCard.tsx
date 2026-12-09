@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef } from "react";
+import { rupees } from "@/lib/razorpay";
+import styles from "./PlanReactionCard.module.css";
+
+export type PlanReaction =
+  | { kind: "saved"; undo: () => void }
+  | { kind: "cancelled" }
+  | { kind: "checkout"; amount: number | null };
+
+export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const detailId = useId();
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    node.showModal();
+    closeButton.current?.focus();
+    return () => {
+      node.close();
+      if (previous?.isConnected && previous !== document.body) previous.focus();
+      else document.querySelector<HTMLElement>('.yp-tabs button[aria-pressed="true"]')?.focus();
+    };
+  }, []);
+
+  const copy = reaction.kind === "saved"
+    ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
+    : reaction.kind === "cancelled"
+      ? { label: "Booking cancelled", title: "Isliye toh abhi tak single ho 😏", detail: "Your booking is cancelled. You can find it under History in Your plans." }
+      : { label: "Checkout closed", title: reaction.amount === null ? "Checkout close ho gaya." : "School-college pe itna paisa uda diya.",
+          detail: "Check Your plans for payment status before retrying." };
+
+  return (
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} aria-describedby={detailId}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className={styles.ticket}>
+        <header className={styles.header}>
+          <span className={styles.brand}>minglos</span>
+          <button ref={closeButton} type="button" className={styles.close} aria-label="Close card" onClick={onClose}>×</button>
+        </header>
+        <div className={styles.body}>
+          <span className={styles.stamp}>{copy.label}</span>
+          <h2 id={titleId}>{copy.title}</h2>
+          {reaction.kind === "checkout" && reaction.amount !== null && (
+            <p className={styles.mainLine}>Hum toh bas {rupees(reaction.amount)} maang rahe the.</p>
+          )}
+          <p id={detailId} className={styles.detail}>{copy.detail}</p>
+          <div className={styles.actions}>
+            {reaction.kind === "saved" ? <>
+              <button type="button" className={styles.primary} onClick={() => { reaction.undo(); onClose(); }}>Undo</button>
+              <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>
+            </> : <>
+              <button type="button" className={styles.primary} onClick={onClose}>Got it</button>
+              {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
+            </>}
+          </div>
+          <div className={styles.barcode} aria-hidden="true" />
+        </div>
+      </div>
+    </dialog>
+  );
+}

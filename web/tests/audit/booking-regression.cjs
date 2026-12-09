@@ -455,10 +455,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const saved=p.getByRole('region',{name:'Saved events'});await expect(saved.getByRole('link',{name:'View event →'})).toBeVisible();
    if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'saved-'+width+'.png'),fullPage:false});}
    await saved.getByRole('button',{name:'Remove Coffee Rave from saved'}).click();
-   await expect(saved.getByRole('heading',{name:'Plan save karne aaye the, sab uda gaye?'})).toBeVisible();
-   await expect(nav.getByRole('button',{name:'Saved 0'})).toBeVisible();
-   await expect(saved.getByRole('button',{name:'Undo',exact:true})).toBeFocused();
-   await saved.getByRole('button',{name:'Undo',exact:true}).click();
+   const emptyCard=p.getByRole('dialog',{name:'Plan save karne aaye the, sab uda gaye?'});
+   await expect(emptyCard).toBeVisible();
+   await expect(emptyCard.getByRole('button',{name:'Close card'})).toBeFocused();
+   await expect(p.locator('.toast')).toHaveCount(0);
+   const cardBox=await emptyCard.boundingBox();
+   expect(cardBox.width).toBeGreaterThanOrEqual(Math.min(300,width-24));
+   expect(cardBox.height).toBeGreaterThan(230);
+   if(process.env.REACTION_SHOTS && width===390) await emptyCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'saved-card.png'),animations:'disabled'});
+   await emptyCard.getByRole('button',{name:'Undo',exact:true}).click();
    await expect(saved.getByRole('button',{name:'Remove Coffee Rave from saved'})).toBeVisible();
    await expect(nav.getByRole('button',{name:'Saved 1'})).toBeVisible();
    await nav.getByRole('button',{name:'Upcoming 3'}).click();await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
@@ -508,6 +513,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base + '/saved/');
    await page.getByRole('button', {name:"I can't make it"}).click();
    await page.getByRole('button', {name:'Yes, cancel'}).click();
+   const cancellationCard = page.getByRole('dialog',{name:/Isliye toh abhi tak single ho/});
+   await expect(cancellationCard).toBeVisible();
+   await expect(cancellationCard).toContainText('Booking cancelled');
+   if(process.env.REACTION_SHOTS) await cancellationCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'cancel-card.png'),animations:'disabled'});
+   await cancellationCard.getByRole('button',{name:'Got it'}).click();
    const cancelled = page.getByRole('region', {name:'Cancelled bookings', exact:true});
    await expect(cancelled).toContainText('Boards & Chai');
    await expect(cancelled).toContainText('This booking no longer holds a seat.');
@@ -523,6 +533,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
- await check('checkout dismissal keeps unpaid status and permits a later attempt',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.orderAmount=39800;s.bookings=[{...booking(),status:'approved'}];await p.evaluate(()=>window.checkoutDismiss=true);await p.goto(base+'/event/?id=memory-804');await p.evaluate(()=>window.checkoutDismiss=true);await p.getByRole('button',{name:'Pay & confirm my seat →',exact:true}).click();await expect(p.locator('#book').getByRole('alert').filter({hasText:'Checkout closed. Check Your plans for payment status before retrying.'})).toContainText('Hum toh bas ₹398 maang rahe the.');expect(s.verifies).toBe(0);await expect(p.getByRole('button',{name:'Pay & confirm my seat →',exact:true})).toBeEnabled();await close(f)});
+ await check('checkout dismissal opens a red card with the provider amount and permits a later attempt',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   s.plans[3].price=199;s.plans[3].price_type='reservation';s.orderAmount=39800;s.bookings=[{...booking(),status:'approved'}];
+   await p.goto(base+'/event/?id=memory-804');await p.evaluate(()=>window.checkoutDismiss=true);
+   const payment=p.getByRole('button',{name:'Pay & confirm my seat →',exact:true});
+   await payment.click();
+   const card=p.getByRole('dialog',{name:'School-college pe itna paisa uda diya.'});
+   await expect(card).toContainText('Hum toh bas ₹398 maang rahe the.');
+   await expect(card).toContainText('Check Your plans for payment status before retrying.');
+   await expect(p.locator('.toast')).toHaveCount(0);
+   expect(s.verifies).toBe(0);
+   if(process.env.REACTION_SHOTS) await card.screenshot({path:path.join(process.env.REACTION_SHOTS,'checkout-card.png'),animations:'disabled'});
+   await p.keyboard.press('Escape');
+   await expect(card).toHaveCount(0);
+   await expect(payment).toBeEnabled();
+   await close(f);
+ });
  expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
