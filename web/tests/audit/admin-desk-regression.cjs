@@ -355,8 +355,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('combobox',{name:'City'}).selectOption('jaipur');
    await p.getByRole('button',{name:/Confirmed seats/}).click();
    await expect(p.locator('.sr-sum')).toHaveText('1 request · 3 seats');
-   await expect(p.locator('.rq-id')).toHaveText(/Test Guest \+2/);
+   await expect(p.locator('.rq-id')).toHaveText(/Test Guest.*3 seats/);
    await p.getByRole('button',{name:'Clear dashboard filters'}).click();
+   await expect(p.locator('.rq-id')).toHaveCount(1);
+   await p.getByRole('group',{name:'Request status'}).getByRole('button',{name:/^All/}).click();
    await expect(p.locator('.rq-id')).toHaveCount(3);
    await close(f);
  });
@@ -381,9 +383,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.getByRole('tab', { name: /Templates/ }).click();
    const cards = page.locator('.lib-card');
    const manifest = require('../../src/lib/image-manifest.json');
-   await expect(cards).toHaveCount(Object.keys(manifest.events).length);
+   const total = Object.keys(manifest.events).length;
+   await page.getByLabel('Events per page').selectOption('20');
    const allCovers = new Set();
-   for (const card of await cards.all()) {
+   for (let n=1; n<=Math.ceil(total/20); n++) {
+     await page.getByRole('navigation',{name:'Event pages (top)'}).getByLabel('Jump to page').selectOption(String(n));
+     await expect(cards).toHaveCount(Math.min(20,total-(n-1)*20));
+     for (const card of await cards.all()) {
      await card.getByRole('button', { name: /Add date/ }).click();
      const dialog = page.getByRole('dialog', { name: /Add a date/ });
      const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
@@ -406,6 +412,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
      }
      await expect(dialog).toHaveCount(0);
+     }
    }
    await close(f);
  });

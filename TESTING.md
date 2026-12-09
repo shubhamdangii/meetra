@@ -416,3 +416,5 @@ Branch: reliability-audit-fixes. Production data unchanged; latest main (PR 68) 
 | iPhone WebKit chat | Partial 10 functional scenarios | local TLS test ran, final page-error assertion failed on local access-control errors; real-device Safari not verified |
 
 Test fixture corrections: current admin drawers/nav instead of retired table/tab selectors; attendance pilot response; chat public build configuration and optional localhost-only TLS. No production authentication/payment behavior altered by these test corrections.
+
+Final merged-build retest: 17/17 unit tests, typecheck and static export passed; booking/discovery 10/10 browser scenarios (including payment verification, cancellation, waitlist and recommendations); notifications 16/16 browser scenarios, isolated HTTP/WebSocket mocks; confirmed-seat dashboard, event editor/publish/cancel, email status, responsive admin and dashboard filters passed. All-template cover traversal must account for the library's new pagination; retest tracked separately.
