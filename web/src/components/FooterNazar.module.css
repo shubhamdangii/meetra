@@ -1,0 +1,84 @@
+.footer {
+  --nazar-width: clamp(7rem, 15vw, 12rem);
+  --nazar-gutter: clamp(1.4rem, 4vw, 3.7rem);
+}
+.linkArea { padding-inline-end: calc(var(--nazar-width) + var(--nazar-gutter)); }
+.linkArea :global(.foot-grid) > div:first-child p { white-space: normal; }
+.linkArea :global(.wordmark) { font-size: clamp(3.9rem, 12.5vw, 12rem); }
+.nazar {
+  position: absolute;
+  inset-block: clamp(3.2rem, 7.3vw, 7rem) 5.7rem;
+  right: max(var(--nazar-gutter), calc((100% - 1180px) / 2));
+  z-index: 1;
+  width: var(--nazar-width);
+  pointer-events: none;
+}
+.pendulum {
+  --tap-angle: 6.5deg;
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 0;
+  animation: drift 5s ease-in-out infinite both;
+}
+.pendulum::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1.5px);
+  top: 0;
+  bottom: min(calc(var(--nazar-width) * 1.46), 82%);
+  width: 3px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(145deg, #f9dd93 0 3px, #b57838 3px 6px);
+  box-shadow: 1px 0 2px #161d0866;
+}
+.pendulum::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d7a261;
+  box-shadow: 0 1px 3px #1d2608a6;
+}
+.charm, .art {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: min(calc(var(--nazar-width) * 1.64), 86%);
+}
+.charm {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 1.2rem;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.art { display: block; object-fit: contain; object-position: top center; filter: drop-shadow(0 16px 16px #17210665); }
+.charm:focus-visible { outline: 2px solid #f9ff6e; outline-offset: 4px; }
+.reaction {
+  position: absolute;
+  bottom: -1.75rem;
+  inset-inline: -.35rem;
+  margin: 0;
+  color: #f8ffb9;
+  text-align: center;
+  font-size: .76rem;
+  line-height: 1.12;
+  font-weight: 750;
+}
+@keyframes drift {
+  0%, 100% { transform: rotate(-2.1deg); }
+  50% { transform: rotate(2.1deg); }
+}
+@media (max-width: 600px) {
+  .footer { --nazar-width: clamp(5.45rem, 31vw, 8rem); --nazar-gutter: 1.05rem; }
+  .nazar { inset-block: 0 7rem; right: 1.3rem; }
+  .pendulum { --tap-angle: 4.5deg; }
+  .reaction { bottom: -1.65rem; font-size: .67rem; }
+}
+@media (prefers-reduced-motion: reduce) { .pendulum { animation: none; } }

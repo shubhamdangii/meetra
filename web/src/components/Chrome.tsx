@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
 import wordmark from "./Wordmark.module.css";
+import footerStyles from "./FooterNazar.module.css";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -369,13 +370,34 @@ export function Header() {
 
 const FOOT_GAMES: [string, string][] = [["two-truths", "Two Truths & a Lie"], ["would-you-rather", "Would You Rather"], ["dumb-charades", "Dumb Charades"], ["antakshari", "Antakshari"], ["trivia", "Table Trivia"], ["word-chain", "Word Chain"]];
 function FooterNazar() {
-  const [swing, setSwing] = useState(0);
-  return <div className="footer-nazar">
-    <button type="button" onClick={() => setSwing(count => count+1)} aria-label="Swing the nimbu-mirchi">
+  const [tapped, setTapped] = useState(false);
+  const pendulum = useRef<HTMLDivElement>(null);
+  const swing = useRef<Animation | null>(null);
+
+  function nudge() {
+    setTapped(true);
+    const charm = pendulum.current;
+    if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    swing.current?.cancel();
+    swing.current = charm.animate(
+      [
+        { transform: "rotate(0deg)" },
+        { transform: "rotate(var(--tap-angle))", offset: .24 },
+        { transform: "rotate(calc(var(--tap-angle) * -.7))", offset: .56 },
+        { transform: "rotate(calc(var(--tap-angle) * .36))", offset: .8 },
+        { transform: "rotate(0deg)" },
+      ],
+      { duration: 1400, easing: "ease-in-out", composite: "add" },
+    );
+  }
+
+  return <div className={footerStyles.nazar}>
+    <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img key={swing} className={swing ? "swing" : ""} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width="64" height="88" alt="" loading="lazy" />
-    </button>
-    {swing > 0 && <p role="status">Nazar utar di. Ab plan bana lo.</p>}
+      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
+    </div>
+    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" />
+    {tapped && <p className={footerStyles.reaction} role="status">Nazar utar di. Ab plan bana lo.</p>}
   </div>;
 }
 
@@ -385,13 +407,14 @@ export function Footer() {
   const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link></>;
   const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a><span className="foot-soon" aria-disabled="true">WhatsApp community <small>announcing soon</small></span><a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
-    <footer className="site-footer">
+    <footer className={`site-footer ${footerStyles.footer}`}>
       {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
       <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0H1440V96C1310 150 1160 162 996 128C842 96 736 54 586 66C424 80 318 158 156 154C78 152 30 134 0 116Z" fill="var(--cream)" fillOpacity="0.55" />
         <path d="M0 0H1440V60C1318 116 1176 132 1008 100C856 70 752 22 596 36C430 52 326 132 166 124C86 120 34 100 0 78Z" fill="var(--cream)" />
       </svg>
       <div className="wrap">
+        <div className={footerStyles.linkArea}>
         <div className="foot-grid">
           <div><Logo /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link>{explore}</div>
@@ -411,9 +434,10 @@ export function Footer() {
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           come solo<i>.</i>
         </motion.div>
-        <FooterNazar />
+        </div>
         <div className="foot-bottom"><span>© February 2026 {CONFIG.brand}. Made with chai.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
       </div>
+      <FooterNazar />
     </footer>
   );
 }

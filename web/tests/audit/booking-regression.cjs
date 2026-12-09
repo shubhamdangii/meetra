@@ -637,9 +637,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base+'/');
    const slip = page.getByRole('complementary',{name:'Plan suggestions'});
    await expect(slip).toHaveCount(0);
-   await expect(page.getByRole('heading',{name:'First meetup?'})).toBeAttached();
+   await expect(page.getByRole('heading',{name:'First meetup?'})).toHaveCount(0);
+   await expect(page.locator('#faq')).toHaveCount(0);
+   await page.evaluate(simulateNoActivation=>{
+     if(simulateNoActivation) Object.defineProperty(navigator,'userActivation',{configurable:true,value:{hasBeenActive:false}});
+     window.sundaySoundCalls=[];
+     HTMLMediaElement.prototype.play=function(){window.sundaySoundCalls.push(this.currentSrc || this.src);return Promise.resolve();};
+   },width===320);
+   if(width===390) await page.touchscreen.tap(4,180);
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()}).toBe(true);
-   await expect(slip.getByText('Scroll karte karte Sunday aa jayega.')).toBeVisible();
+   await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
+   if(width===390) await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(1);
+   else await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.length)).toBe(0);
+   await slip.getByRole('button',{name:'Play Sunday popup sound'}).tap();
+   await expect.poll(()=>page.evaluate(()=>window.sundaySoundCalls.at(-1))).toContain('/audio/sunday-slip.wav');
    if(shots) await page.screenshot({path:path.join(shots,`01-scroll-${width}.png`), animations:'disabled'});
    await pauseForDemo();
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
@@ -652,6 +663,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.evaluate(()=>window.scrollTo(0,innerHeight*4));
    await expect(slip).toHaveCount(0);
 
+   await page.goto(base+'/safety/#faq');
    await page.getByText('Ye meetup hai ya speed dating?',{exact:true}).tap();
    await expect(page.getByText(/Seat booking hai, rishta booking nahi/)).toBeVisible();
    if(shots) await page.screenshot({path:path.join(shots,`02-faq-${width}.png`), animations:'disabled'});
@@ -772,6 +784,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByRole('heading',{name:/Galat gali aa gaye/})).toBeVisible();
    await page.getByRole('link',{name:'Back to Explore →'}).tap();
    await expect(page).toHaveURL(/events\/$/);
+   await close(f);
+ });
+ for(const width of [320,390,1366]) await check(`Footer nimbu-mirchi stays to the right and swings at ${width}`,async()=>{
+   const f = await fixture({width,touch:width<700,logged:false});
+   const {page} = f;
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.goto(base+'/safety/');
+   const footer=page.getByRole('contentinfo');
+   const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   await charm.scrollIntoViewIfNeeded();
+   const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
+      const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
+      return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
+   });
+   expect(size).toBeGreaterThanOrEqual(95);
+   expect(x).toBeGreaterThan(w*.53);
+   expect(bottom).toBeLessThan(legalTop);
+   expect(animation).toContain('drift');
+   await charm.click();
+   await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
+   expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
+   if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await charm.click();
+   expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
  await check('Online game invite and rematch reactions stay in their room states', async () => {

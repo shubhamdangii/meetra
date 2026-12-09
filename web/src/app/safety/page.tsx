@@ -1,3 +1,4 @@
+import FirstMeetupFaq from "@/components/FirstMeetupFaq";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
@@ -91,6 +92,7 @@ export default function Page() {
       <section id="faq" className="sf-sec">
         <div className="sf-head"><span className="eyebrow">Quick answers</span><h2>FAQ</h2></div>
         <div>{FAQ.map(([q, a], i) => <details key={q} className="acc" open={i === 0}><summary>{q}</summary><div className="acc-body">{a}</div></details>)}</div>
+        <FirstMeetupFaq />
       </section>
 
       <section id="contact" className="sf-sec">
