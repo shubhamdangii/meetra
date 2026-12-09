@@ -32,7 +32,13 @@
 
 .button[data-unwrapping="false"]:hover .parcel { transform: scale(1.08) rotate(-4deg); }
 .button[data-unwrapping="false"]:active .parcel { transform: scale(.94); }
-.button:focus-visible { outline: 2px solid #285c34; outline-offset: 4px; }
+.button:focus-visible { outline: none; }
+.button:focus-visible .parcel {
+  filter: drop-shadow(0 0 2px #503716) drop-shadow(0 0 5px #e8b95e) drop-shadow(0 6px 5px #14291d60);
+}
+@media (forced-colors: active) {
+  .button:focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
+}
 
 .parcel {
   position: relative;
@@ -55,7 +61,6 @@
   position: absolute;
   inset: 8% 21% auto;
   height: 56%;
-  border: 1px solid #bdf879;
   border-radius: 9%;
   background: radial-gradient(ellipse at 65% 5%, #6e9a63, transparent 70%), #254631;
   opacity: 0;
@@ -118,7 +123,7 @@
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #86b56a;
+  border: 0;
   border-radius: 1.2rem;
   background: radial-gradient(ellipse at 90% 0, #395f3c, transparent 70%), #122e1d;
   color: #f8fff2;
@@ -132,7 +137,7 @@
 }
 .note { position: relative; padding: 1.35rem; }
 .close { position: absolute; top: .35rem; right: .35rem; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #f8fff2; font: inherit; font-size: 1.6rem; cursor: pointer; }
-.close:focus-visible, .cta:focus-visible { outline: 2px solid #bdf879; outline-offset: 3px; }
+.close:focus-visible, .cta:focus-visible { outline: 2px solid #fff9e9; outline-offset: 3px; }
 .ribbon { display: inline-block; margin: 0 2.2rem .8rem 0; padding: .3rem .55rem; border: 1px dashed #a2d889; color: #cff9b0; font: 800 .73rem/1.25 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); }
 .note h2 { margin: 0 0 .7rem; color: inherit; font-size: clamp(1.6rem, 8vw, 2.6rem); line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
 .note h2:focus { outline: none; }
