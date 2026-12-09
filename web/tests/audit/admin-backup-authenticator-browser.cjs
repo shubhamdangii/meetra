@@ -13,7 +13,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const c=process.env.HOST_WEBKIT||!process.env.CHROMIUM_MODULE?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch(c?{executablePath:await c.executablePath(),args:c.args}:{executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const errors=[];
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.history=[];state.historyFail=false;state.factors=[{id:"test-factor",factor_type:"totp",status:"verified",friendly_name:"Primary device",created_at:new Date().toISOString(),updated_at:new Date().toISOString()}];state.deviceCalls=[];state.role=role;state.locked=true;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
+  state.history=[];state.historyFail=false;state.sessions=[];state.sessionsFail=false;state.recent=true;state.revokes=[];state.factors=[{id:"test-factor",factor_type:"totp",status:"verified",friendly_name:"Primary device",created_at:new Date().toISOString(),updated_at:new Date().toISOString()}];state.deviceCalls=[];state.role=role;state.locked=true;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -34,8 +34,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
-   else if(op==='admin_security_status'){status=state.securityFail?503:200;data=state.securityFail?{message:'Offline'}:[{eligible:state.role!=='member',unlocked:!state.locked,enforced:true,expires_at:new Date(state.expires).toISOString(),recent:true}];}
-   else if(op==='admin_security_sessions')data=[];
+   else if(op==='admin_security_status'){status=state.securityFail?503:200;data=state.securityFail?{message:'Offline'}:[{eligible:state.role!=='member',unlocked:!state.locked,enforced:true,expires_at:new Date(state.expires).toISOString(),recent:state.recent}];}
+   else if(op==='admin_security_sessions'){status=state.sessionsFail?503:200;data=state.sessionsFail?{message:'Unavailable'}:state.sessions;}
+   else if(op==='admin_security_revoke'){state.revokes.push(body.p_session_id);state.sessions=state.sessions.filter(s=>s.session_id!==body.p_session_id);data=true;}
    else if(op==='admin_security_history'){status=state.historyFail?503:200;data=state.historyFail?{message:'Unavailable'}:state.history;}
    else if(op==='admin_security_unlock'){state.locked=false;data=true;}
    else if(op==='admin_mfa_begin'||op==='admin_mfa_authorize'){state.deviceCalls.push([op,body]);data=true;}
@@ -189,6 +190,49 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await expect(activity.getByRole('listitem')).toHaveCount(1);
   await expect(activity.getByText('Showing 1–1 of 1')).toBeVisible();
   await expect(activity.getByRole('navigation')).toHaveCount(0);
+  await close(f);
+ });
+ for(const width of [320,768,1366]) await check('compact active session pagination and revoke at '+width,async()=>{
+  const f=await fixture({width}),p=f.page,s=f.state;s.locked=false;
+  s.sessions=Array.from({length:26},(_,i)=>({session_id:'session-'+i,current_session:i===25,verified_at:new Date(Date.now()-i*1000).toISOString()}));
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await p.getByRole('button',{name:'Admin security',exact:true}).click();
+  const panel=p.getByRole('region',{name:'Active admin sessions'});
+  const items=panel.getByRole('listitem');
+  const prev=panel.getByRole('button',{name:'Previous sessions page'}),next=panel.getByRole('button',{name:'Next sessions page'});
+  await expect(items).toHaveCount(5);await expect(items.first()).toContainText('This session');
+  await expect(items.first().getByRole('button',{name:'Sign out'})).toBeEnabled();
+  await expect(panel.getByText('Showing 1–5 of 26')).toBeVisible();await expect(prev).toBeDisabled();
+  await next.click();await expect(panel.getByText('Showing 6–10 of 26')).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Sign out'})).toHaveCount(0);
+  for(let i=0;i<4;i++)await next.click();
+  await expect(panel.getByText('Showing 26–26 of 26')).toBeVisible();
+  await expect(next).toBeDisabled();await expect(items).toHaveCount(1);
+  p.once('dialog',d=>d.dismiss());await items.first().getByRole('button',{name:'Revoke'}).click();
+  expect(s.revokes).toEqual([]);
+  p.once('dialog',d=>d.accept());await items.first().getByRole('button',{name:'Revoke'}).click();
+  await expect(panel.getByText('Showing 21–25 of 25')).toBeVisible();
+  expect(s.revokes).toEqual(['session-24']);await expect(next).toBeDisabled();
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await p.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Admin security',exact:true}).click();
+  await expect(panel.getByText('Showing 1–5 of 25')).toBeVisible();
+  await close(f);
+ });
+ await check('active sessions empty, retry and recent verification restriction',async()=>{
+  const f=await fixture(),p=f.page,s=f.state;s.locked=false;s.sessionsFail=true;s.recent=false;
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await p.getByRole('button',{name:'Admin security',exact:true}).click();
+  const panel=p.getByRole('region',{name:'Active admin sessions'});
+  await expect(panel.getByText('Could not load active admin sessions.')).toBeVisible();
+  s.sessionsFail=false;await panel.getByRole('button',{name:'Retry sessions'}).click();
+  await expect(panel.getByText('No active sessions found.')).toBeVisible();
+  s.sessions=[{session_id:'self',current_session:true,verified_at:new Date().toISOString()},{session_id:'other',current_session:false,verified_at:new Date().toISOString()}];
+  await p.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Admin security',exact:true}).click();
+  await expect(panel.getByText('Verify again to revoke another session.')).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Revoke'})).toBeDisabled();
+  await expect(panel.getByRole('button',{name:'Sign out'})).toBeEnabled();
+  await expect(panel.getByRole('navigation')).toHaveCount(0);
   await close(f);
  });
  console.log(passed+' browser checks passed');

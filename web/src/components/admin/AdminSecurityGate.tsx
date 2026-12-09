@@ -57,6 +57,48 @@ function SecurityActivity({history,loading,failed,onRetry}:{history:History[];lo
   </section>;
 }
 
+const SESSION_PAGE_SIZE = 5;
+
+function ActiveAdminSessions({sessions,loading,failed,busy,recent,onRetry,onRevoke}:{sessions:Active[];loading:boolean;failed:boolean;busy:boolean;recent:boolean;onRetry:()=>void;onRevoke:(session:Active)=>void}) {
+  const [page,setPage]=useState(0);
+  // The current session appears first; other sessions keep the server's newest-first order.
+  const ordered=[...sessions].sort((a,b)=>Number(b.current_session)-Number(a.current_session));
+  const totalPages=Math.max(1,Math.ceil(ordered.length/SESSION_PAGE_SIZE));
+  const current=Math.min(page,totalPages-1);
+  const start=current*SESSION_PAGE_SIZE;
+  useEffect(()=>{setPage(p=>Math.min(p,totalPages-1))},[totalPages]);
+  return <section className="admin-security-panel admin-security-activity admin-security-sessions" aria-labelledby="active-admin-sessions-heading">
+    <div className="admin-security-activity-head">
+      <div><h3 id="active-admin-sessions-heading">Active admin sessions</h3><p className="muted">Verified admin access · India time</p></div>
+      {!loading && !failed && <span className="admin-security-activity-count">{sessions.length} {sessions.length===1?"session":"sessions"}</span>}
+    </div>
+    {loading ? <p className="admin-security-activity-empty" role="status">Loading sessions…</p> :
+      failed ? <div className="admin-security-activity-empty"><p role="alert">Could not load active admin sessions.</p><button type="button" className="btn btn-white btn-sm" onClick={onRetry}>Retry sessions</button></div> :
+      !ordered.length ? <p className="admin-security-activity-empty">No active sessions found.</p> :
+      <>
+        <ul className="admin-security-activity-list" aria-label="Active sessions">
+          {ordered.slice(start,start+SESSION_PAGE_SIZE).map(s=><li className={"admin-security-activity-row admin-security-session-row"+(s.current_session?" is-current":"")} key={s.session_id}>
+            <span className={"admin-security-activity-dot "+(s.current_session?"positive":"neutral")} aria-hidden="true"/>
+            <div className="admin-security-session-info">
+              <strong>{s.current_session?"This session":"Other session"}</strong>
+              <time dateTime={s.verified_at}>Verified {fmtDT(s.verified_at)}</time>
+              {s.current_session && <span className="admin-security-session-current">Current</span>}
+            </div>
+            <button type="button" className="admin-security-session-action" disabled={busy || (!s.current_session && !recent)} onClick={()=>onRevoke(s)}>{s.current_session?"Sign out":"Revoke"}</button>
+          </li>)}
+        </ul>
+        {!recent && ordered.some(s=>!s.current_session) && <p className="admin-security-sessions-hint">Verify again to revoke another session.</p>}
+        <div className="admin-security-activity-foot">
+          <span role="status" aria-live="polite">Showing {start+1}–{Math.min(start+SESSION_PAGE_SIZE,ordered.length)} of {ordered.length}</span>
+          {totalPages>1 && <nav aria-label="Active sessions pagination">
+            <button type="button" disabled={current===0 || busy} onClick={()=>setPage(current-1)} aria-label="Previous sessions page">‹ Prev</button>
+            <button type="button" disabled={current===totalPages-1 || busy} onClick={()=>setPage(current+1)} aria-label="Next sessions page">Next ›</button>
+          </nav>}
+        </div>
+      </>}
+  </section>;
+}
+
 export function AdminSecurityGate({children}:{children:ReactNode}) {
   const { client,session,team,ready,logout }=useAuth();
   const uid=session?.user.id;
@@ -77,6 +119,8 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const [deviceCode,setDeviceCode]=useState("");
   const [deviceNotice,setDeviceNotice]=useState("");
   const [sessions,setSessions]=useState<Active[]>([]);
+  const [sessionsLoading,setSessionsLoading]=useState(true);
+  const [sessionsFailed,setSessionsFailed]=useState(false);
   const [history,setHistory]=useState<History[]>([]);
   const [historyLoading,setHistoryLoading]=useState(true);
   const [historyFailed,setHistoryFailed]=useState(false);
@@ -93,7 +137,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     setCheckedFor(scope);
   },[client,scope,hasTeam]);
   useEffect(()=>{
-    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setHistoryLoading(true);setHistoryFailed(false);setOpen(false);
+    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setSessionsLoading(true);setSessionsFailed(false);setHistory([]);setHistoryLoading(true);setHistoryFailed(false);setOpen(false);
     if(!client || !scope || !hasTeam)return;
     void load().catch(()=>setError("Could not verify admin security."));
     const tick=setInterval(()=>void load().catch(()=>setStatus(null)),15000);
@@ -139,16 +183,16 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   },[hasTeam,status?.eligible,valid,open,factorsLoad]);
   const securityData=useCallback(async()=>{
     if(!client)return;
-    setHistoryLoading(true);setHistoryFailed(false);
+    setHistoryLoading(true);setHistoryFailed(false);setSessionsLoading(true);setSessionsFailed(false);
     try {
       const [s,h]=await Promise.all([client.rpc("admin_security_sessions"),client.rpc("admin_security_history")]);
-      if(s.error)setError("Could not load active admin sessions.");
+      if(s.error){setSessions([]);setSessionsFailed(true)}
       else setSessions(s.data??[]);
       if(h.error){setHistory([]);setHistoryFailed(true)}
       else setHistory(h.data??[]);
     } catch {
-      setHistory([]);setHistoryFailed(true);setError("Could not load active admin sessions.");
-    } finally {setHistoryLoading(false)}
+      setHistory([]);setHistoryFailed(true);setSessions([]);setSessionsFailed(true);
+    } finally {setHistoryLoading(false);setSessionsLoading(false)}
   },[client]);
   useEffect(()=>{if(valid && open)void securityData().catch(()=>setError("Could not load active admin sessions."))},[valid,open,securityData]);
   async function action(fn:()=>Promise<void>){
@@ -285,6 +329,6 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
           <button type="button" className="btn btn-white" disabled={busy} onClick={()=>void cancelDevice()}>Cancel</button>
         </form>}
       </section>
-      <section className="admin-security-panel"><h3>Active admin sessions</h3>{sessions.map(s=><div className="admin-security-session" key={s.session_id}><span>{s.current_session?"This session":"Other session"}<small>{fmtDT(s.verified_at)}</small></span><button className="btn btn-white btn-sm" disabled={busy || (!s.current_session && !status.recent)} onClick={()=>void revoke(s)}>{s.current_session?"Sign out":"Revoke"}</button></div>)}{!sessions.length && <p>No active sessions loaded.</p>}</section>
+      <ActiveAdminSessions sessions={sessions} loading={sessionsLoading} failed={sessionsFailed} busy={busy} recent={status.recent} onRetry={()=>void securityData()} onRevoke={s=>void revoke(s)}/>
       <SecurityActivity history={history} loading={historyLoading} failed={historyFailed} onRetry={()=>void securityData()}/></section></div>}</>;
 }
