@@ -128,12 +128,14 @@ function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> 
   return <Tag className={props.className}>{props.children}</Tag>;
 }
 
-export function EventCard({ e, index = 0, extra, readable = false, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; readable?: boolean; compact?: boolean }) {
+export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean }) {
   const { city } = useApp();
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
   const low = left <= 4;
+  const cityLabel = cityName(e.city);
+  const place = city === "all" && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime()].filter((at) => at > clock).sort((a, b) => a - b)[0];
@@ -154,17 +156,15 @@ export function EventCard({ e, index = 0, extra, readable = false, compact = fal
       <Poster e={e} />
       {live ? <span className="live-badge"><i aria-hidden="true" />Live · booking closed</span> : st !== "open" && <span className="closed-badge">{phase === "ended" ? "Ended" : "Booking closed"}</span>}
       <SaveButton id={e.id} />
-      {e.tags.length > 0 && <div className="tagrow">{e.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
       <div className="card-body">
         {extra}
-        {readable ? <div className="when" style={{ flexWrap: "wrap" }}><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</div>
-          : <FitLine group="card-when" floor={10.5} min={8.5} className="when"><b>{e.time}</b><i aria-hidden="true">·</i>{e.area}{city === "all" ? ` · ${cityName(e.city)}` : ""}</FitLine>}
-        <span className="card-tt" title={e.title}>{readable ? <h3>{e.title}</h3> : <FitLine group="card-title" floor={13.5} min={9} as="h3">{e.title.split(" · ")[0]}</FitLine>}</span>
-        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
+        <div className="when">{e.time}</div>
+        <h3 className="event-card-line" title={e.title}>{e.title}</h3>
+        <div className="event-card-line card-place" title={place}>{place}</div>
+        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host pending" : hostLine(e)}</CardDetail>
         <div className="card-foot">
           <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></CardDetail>
-          {st !== "open" ? <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats closed${live ? " live" : ""}`}><b>{live ? "🔵 Event is live · no bookings" : phase === "ended" ? "🏁 Event ended" : "🔒 Registration closed"}</b></CardDetail> :
-          <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
+          {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
         </div>
       </div>
