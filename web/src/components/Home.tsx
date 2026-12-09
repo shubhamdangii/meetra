@@ -3,20 +3,21 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
-import { REVIEWS } from "@/lib/data";
+import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, eventSeriesKey, priceOk, priceShort, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, eventSeriesKey, priceOk, priceShort, priceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
+import { filterLandingEvents } from "@/lib/landing-discovery";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
@@ -958,6 +959,101 @@ export function PlanSearch() {
   );
 }
 const CAT_LABEL: Record<string, string> = { food: "Food & cafés", games: "Games & talk", sports: "Sports", night: "Nightlife", outing: "City outings", trips: "Trips", art: "Art", music: "Music" };
+
+/* Desktop-only landing discovery. Mobile/tablet retain the original search and deck. */
+const LAPTOP_QUERY = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
+function subscribeLaptop(callback: () => void) {
+  const media = window.matchMedia(LAPTOP_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const laptopSnapshot = () => window.matchMedia(LAPTOP_QUERY).matches;
+const serverLaptopSnapshot = () => false;
+export function useLaptopLanding() {
+  return useSyncExternalStore(subscribeLaptop, laptopSnapshot, serverLaptopSnapshot);
+}
+
+export function LandingDiscovery() {
+  const laptop = useLaptopLanding();
+  return laptop ? <DesktopDiscovery /> : <>
+    <div className="laptop-discovery-placeholder wrap" aria-hidden="true">
+      <div className="skeleton laptop-search-skeleton" />
+      <div className="laptop-event-grid">{[0, 1, 2].map(i => <div className="skeleton laptop-event-skeleton" key={i} />)}</div>
+    </div>
+    <PlanSearch /><Deck />
+  </>;
+}
+
+function DesktopDiscovery() {
+  const { ready, list, today } = useCityPlans();
+  const { catalogError, customLoaded } = useApp();
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [when, setWhen] = useState("all");
+  const [category, setCategory] = useState("all");
+  const now = useEventPhaseClock(list);
+  const refs = useMemo(() => list.filter(e => bookingState(e, now) === "open").map(e => e.id), [list, now]);
+  const counts = usePlanCounts(refs);
+  const dates = list.filter(e => bookingState(e, now) === "open");
+  const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && dates.some(e => e.cat === c.id));
+  const filtered = filterLandingEvents(dates, today, now, query, category, when);
+  const cards = nextBookableDates(filtered, counts, now).slice(0, 3);
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (when !== "all") params.set("when", when);
+  if (category !== "all") params.set("cat", category);
+  params.set("booking", "open");
+  const allHref = "/events/?" + params.toString();
+  const reset = () => { setQuery(""); setWhen("all"); setCategory("all"); };
+  return <section className="wrap laptop-discovery" id="deck" aria-labelledby="laptop-upcoming">
+    <div className="laptop-search-panel">
+      <form className="laptop-search-form" role="search" onSubmit={ev => { ev.preventDefault(); router.push(allHref); }}>
+        <label className="laptop-search-field">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+          <span className="sr">Search meetups</span>
+          <input type="search" placeholder="Search meetups, activities or areas" value={query} onChange={ev => setQuery(ev.target.value)} />
+        </label>
+        <label className="laptop-date"><span className="sr">Select date</span><select value={when} onChange={ev => setWhen(ev.target.value)}>
+          <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option>
+        </select></label>
+        <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
+        <Link className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+      </form>
+      <div className="laptop-filters" role="group" aria-label="Meetup categories">
+        <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
+        {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
+      </div>
+    </div>
+    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Upcoming near you</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
+    {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
+      : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
+      : cards.length ? <div className="laptop-event-grid">{cards.map(e => <Link href={eventUrl(e)} key={e.id} className="laptop-event-card">
+          <div className="laptop-event-image"><Poster e={e} badge={false} /></div>
+          <div className="laptop-event-body"><h3>{short(e.title)}</h3>
+            <div className="laptop-event-meta"><div><span>{relDay(e.date, today)} · {e.time}</span><span>{e.area} · {cityName(e.city)}</span></div><span className="laptop-price"><b>{priceShort(e)}</b><small>{priceLabel(e)}</small></span></div>
+            <div className="laptop-event-bottom"><span>{hostLine(e)}</span><b>{isSoldOut(e, counts) ? "Join waitlist" : "View details"} <Arrow /></b></div>
+          </div>
+        </Link>)}</div> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
+  </section>;
+}
+
+export function LaptopCategories() {
+  const laptop = useLaptopLanding();
+  const { list, ready } = useCityPlans();
+  const entries = [["food", "Food & cafés", "Good food, better company.", "🍽"], ["games", "Games & talk", "Play, laugh and connect.", "🎲"], ["sports", "Sports", "Move and meet new people.", "🏸"], ["night", "Nightlife", "Make an evening of it.", "🌙"]];
+  if (!laptop || !ready) return null;
+  return <section className="wrap laptop-categories" aria-labelledby="laptop-categories-heading">
+    <div className="laptop-section-heading"><h2 id="laptop-categories-heading">Find your kind of meetup</h2><Link href="/events/">Explore all <Arrow /></Link></div>
+    <div className="laptop-category-grid">{entries.map(([cat, title, desc, icon]) => {
+      const event = list.find(e => e.cat === cat);
+      const image = event && coverOf(event);
+      return <Link className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
+        <div><h3>{title}</h3><p>{desc}</p><Arrow /></div>
+        {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">{icon}</span>}
+      </Link>;
+    })}</div>
+  </section>;
+}
 
 /* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
 export function Overheard() {

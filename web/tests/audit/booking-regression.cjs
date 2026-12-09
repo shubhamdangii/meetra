@@ -123,8 +123,55 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    });
  }
+ await check('desktop landing shows three real cards, working filters and unchanged narrow layout', async () => {
+   const f = await fixture({width:1366});
+   const {page,state} = f;
+   const plan=state.plans[3];
+   state.plans = [
+     {...plan,id:910,plan_ref:'desktop-910',title:'Run Club',category:'sports'},
+     {...plan,id:911,plan_ref:'desktop-911',title:'Boards & Chai',category:'games'},
+     {...plan,id:912,plan_ref:'desktop-912',title:'Introverts Dinner',category:'food'},
+   ];
+   await page.goto(base+'/');
+   const discovery=page.locator('.laptop-discovery');
+   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
+   await expect(discovery.getByText('booking fee · extras may apply')).toHaveCount(3);
+   await expect(page.locator('.swap-hero .swap-art figure')).toHaveCount(4);
+   await expect(page.locator('.laptop-final')).toBeVisible();
+   await expect(page.locator('.deck-fan')).toHaveCount(0);
+   await discovery.getByRole('button',{name:'Sports',exact:true}).click();
+   await expect(discovery.locator('.laptop-event-card')).toHaveCount(1);
+   await expect(discovery.locator('.laptop-event-card')).toHaveAttribute('href','/event/?id=desktop-910');
+   await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('not a real meetup');
+   await expect(discovery.getByText('No upcoming meetups match your filters.')).toBeVisible();
+   await discovery.getByRole('button',{name:'Clear filters'}).click();
+   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
+   await discovery.getByRole('combobox',{name:'Select date'}).selectOption('today');
+   await expect(discovery.locator('.laptop-event-card')).toHaveCount(0);
+   await discovery.getByRole('button',{name:'Clear filters'}).click();
+   for (const width of [1024, 1280, 1440, 1920]) {
+     await page.setViewportSize({width,height:850});
+     await expect(discovery).toBeVisible();
+     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+     const cards=await discovery.locator('.laptop-event-card').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().top));
+     expect(new Set(cards).size).toBe(1);
+   }
+   for (const width of [1023,768,390]) {
+     await page.setViewportSize({width,height:850});
+     await expect(page.locator('#ps-q')).toBeVisible();
+     await expect(page.locator('.deck-fan')).toBeVisible();
+     await expect(discovery).toHaveCount(0);
+     await expect(page.locator('.laptop-final')).toBeHidden();
+   }
+   await page.setViewportSize({width:1366,height:850});
+   await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
+   await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('Run Club');
+   await discovery.getByRole('button',{name:'Search',exact:true}).click();
+   await expect(page).toHaveURL(/events.*q=Run\+Club/);
+   await close(f);
+ });
  await check('landing carousel follows horizontal wheel gestures without a click', async () => {
-   const f = await fixture({ width: 1366 });
+   const f = await fixture({ width: 900 });
    const { page, state } = f;
    for (const [id, title] of [[901, 'Second plan'], [902, 'Third plan']]) {
      state.plans.push({ ...state.plans[3], id, plan_ref: `memory-${id}`, title });
@@ -150,7 +197,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  await check('landing carousel settles a small trackpad gesture during a stationary press', async () => {
-   const f = await fixture({width:1366});
+   const f = await fixture({width:900});
    const {page,state} = f;
    state.plans.push({...state.plans[3],id:901,plan_ref:'memory-901',title:'Second plan'});
    await page.emulateMedia({ reducedMotion:'no-preference' });
