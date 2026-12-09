@@ -626,7 +626,7 @@ function Trivia() {
   };
   if (win >= 0) return (
     <div className="panel gm-panel center"><span className="gm-big">🏆</span><h2>Team {win ? "B" : "A"} wins {score[win]}–{score[1 - win]}</h2>
-      <button className="btn btn-sun btn-block" onClick={() => { setScore([0, 0]); setN(n + 1); }}>Play again</button></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setScore([0, 0]); setN(n + 1); }}>Play again</button><small>Score settle hua ya abhi group chat mein case chalega?</small></div>
   );
   return (
     <>
@@ -674,7 +674,7 @@ function WordChain({ names }: EP) {
   );
   if (alive.length <= 1) return (
     <div className="panel gm-panel center"><span className="gm-big">🔗</span><h2>{alive[0] ?? "Nobody"} wins!</h2><p className="muted">{words.length} words in the chain.</p>
-      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); t.stop(); }}>Play again</button></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); t.stop(); }}>Play again</button><small>Score settle hua ya abhi group chat mein case chalega?</small></div>
   );
   return (
     <>

@@ -5,6 +5,7 @@ import "../memories.css";
 // calendar files, past plans and saved-for-later.
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useIsHost } from "../host/useIsHost";
@@ -61,7 +62,7 @@ export default function SavedPage() {
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
-    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); showPlanReaction({ kind: "cancelled" }); buzz();
+    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
@@ -223,7 +224,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       </div>}
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
-      {!past && r?.status === "pending" && <p className="plan-note">Your status will update when the host or team responds.</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">Abhi “dekhte hain” stage pe hai. This updates when the host or team responds.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}

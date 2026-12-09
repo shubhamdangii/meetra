@@ -106,12 +106,13 @@ function GameRoom({code,sb}:{code:string;sb:SupabaseClient}) {
   const host=room.me===room.host, lobby=room.phase==="lobby", done=room.phase==="finished", result=room.phase==="result";
   async function share(){const u=new URL(location.href);u.search=new URLSearchParams({invite:code}).toString();try{await navigator.clipboard.writeText(u.href);setCopied(true);}catch{setError(`Share room code ${code} with your friends.`);}}
   return <><h1>{title(room.game)}</h1><section className="panel og-panel"><div className="og-row"><b>Room {code}</b><button className="pill" onClick={share}>{copied?"Invite link copied":"Copy invite link"}</button></div>
+    {lobby && copied && <p role="status">{room.players.length === 1 ? "Single rehna choice hai. Is game ke liye ek dost bula lo. 👀" : "Dekha? Koi toh time pe aaya."}</p>}
     <h2>{room.players.length} players joined</h2>{!host&&!room.players.find(p=>p.id===room.host)?.here&&<button className="pill" disabled={busy} onClick={()=>act("host")}>Take over as host</button>}<ul className="og-roster">{room.players.map(p=><li key={p.id}>{p.name}{p.id===room.me?" (you)":""}{p.id===room.host?" · Host":""}{!p.here?" · Away":""}{!p.alive?" · Out":""}{p.score>0?` · ${p.score} pt`:""}</li>)}</ul></section>
     {loadError&&<p role="status">Reconnecting. {loadError} <button className="pill" onClick={load}>Retry</button></p>}
     {error&&<p role="alert">{error}</p>}
     <section className="panel og-panel" aria-label="Current round">
     {lobby ? <><h2>Waiting for players</h2><p>{room.players.length<room.min?`Invite ${room.min-room.players.length} more to start.`:host?"Everyone’s in? Start when you’re ready.":"The host can start the game."}</p>{host&&<button className="btn btn-sun" onClick={()=>act("start")} disabled={busy||room.players.length<room.min}>Start game</button>}</> :
-    result||done ? <><h2>{done?"Game finished":`Round ${room.round} result`}</h2><p className="og-result">{room.result}</p>{host&&<button className="btn btn-sun" disabled={busy} onClick={()=>act(done?"lobby":"next")}>{done?"Reopen lobby":"Next round"}</button>}</> :
+    result||done ? <><h2>{done?"Game finished":`Round ${room.round} result`}</h2><p className="og-result">{room.result}</p>{done && <p>Score settle hua ya abhi group chat mein case chalega?</p>}{host&&<button className="btn btn-sun" disabled={busy} onClick={()=>act(done?"lobby":"next")}>{done?"Reopen lobby":"Next round"}</button>}</> :
     <Round key={room.revision} room={room} busy={busy} act={act}/>}</section>
     <div className="og-row">{host&&!done&&!lobby&&<button className="pill" disabled={busy} onClick={()=>{if(confirm("End the game for everyone?"))void act("end");}}>End game</button>}
     <button className="pill" disabled={busy} onClick={()=>{if(confirm(lobby||done?"Leave this room?":"Leaving ends this game for the group. Leave now?"))void act("leave");}}>Leave room</button></div></>;

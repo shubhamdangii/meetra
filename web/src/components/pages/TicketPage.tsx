@@ -7,7 +7,7 @@ import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { CalendarButton, DoorPass, hasDoorPass, InviteBox, STATUS_UI, needsPayment, useMyRequests } from "../plans";
-import { burst } from "../fx";
+import SeatApprovedTicket from "../SeatApprovedTicket";
 import { CONFIG } from "@/lib/config";
 import { addressDropAt, eventUrl, fmtWhen } from "@/lib/events";
 
@@ -23,7 +23,6 @@ export default function TicketPage() {
   const ok = hasDoorPass(e, r);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const tick = () => setNow(Date.now()); const timer = setInterval(tick, 30000); document.addEventListener("visibilitychange", tick); return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); }; }, []);
-  useEffect(() => { if (ok) { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.35, ["🎫", "🎉", "✨", "💜"], 16), 500); return () => clearTimeout(t); } }, [ok]);
 
   if (loadError) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
   if (!ready || (auth.enabled && auth.session && !rows) || (!e && auth.me && r && ["approved", "attended"].includes(r.status) && (!customLoaded || !pastEvents))) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
@@ -45,6 +44,7 @@ export default function TicketPage() {
   return (
     <div className="wrap ticket-wrap">
       <Link className="btn btn-white btn-sm back-btn" href="/saved/">‹ Your plans</Link>
+      {r?.status === "approved" && <SeatApprovedTicket key={r.id + ":" + e.id} requestId={r.id} eventId={e.id} />}
       <DoorPass e={e} name={name} reqId={r!.id} partySize={r!.party_size} used={r!.status === "attended"} />
       <div className="ticket-facts">
         <p>{Date.now() >= drop.getTime() ? "📍 Check Plan details below for the exact spot." : <>📍 Exact spot arrives <b>{fmtWhen(drop)}</b>. Check Plan details below.</>}</p>

@@ -368,6 +368,17 @@ export function Header() {
 }
 
 const FOOT_GAMES: [string, string][] = [["two-truths", "Two Truths & a Lie"], ["would-you-rather", "Would You Rather"], ["dumb-charades", "Dumb Charades"], ["antakshari", "Antakshari"], ["trivia", "Table Trivia"], ["word-chain", "Word Chain"]];
+function FooterNazar() {
+  const [swing, setSwing] = useState(0);
+  return <div className="footer-nazar">
+    <button type="button" onClick={() => setSwing(count => count+1)} aria-label="Swing the nimbu-mirchi">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={swing} className={swing ? "swing" : ""} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width="64" height="88" alt="" loading="lazy" />
+    </button>
+    {swing > 0 && <p role="status">Nazar utar di. Ab plan bana lo.</p>}
+  </div>;
+}
+
 export function Footer() {
   const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></>;
   const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
@@ -400,6 +411,7 @@ export function Footer() {
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           come solo<i>.</i>
         </motion.div>
+        <FooterNazar />
         <div className="foot-bottom"><span>© February 2026 {CONFIG.brand}. Made with chai.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
       </div>
     </footer>

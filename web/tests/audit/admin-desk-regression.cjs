@@ -1,7 +1,7 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
 const {chromium,webkit,expect}=require('@playwright/test');
-const base='http://127.0.0.1:3132',root=path.resolve(__dirname,'../..');
+const port=Number(process.env.ADMIN_TEST_PORT ?? 3132),base='http://127.0.0.1:'+port,root=path.resolve(__dirname,'../..');
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
@@ -9,7 +9,7 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||await c.executablePath(),args:c?.args??['--no-sandbox']});const errors=[];
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
@@ -433,7 +433,36 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
    await close(f);
  });
- await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('verified host can open and copy a live event link', async () => {
+   const f = await fixture({role:'member',width:390,initial:'/host/'});
+   const {page,state} = f;
+   const host = {id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:3,avg_rating:4.8,bio:'Test'};
+   const event = {...state.plans[3],host_id:74,title:'Host board games',display_status:'active',confirmed:0,attended:0,pending:0};
+   await page.route('**/rpc/my_host',route=>route.fulfill({json:host}));
+   await page.route('**/rpc/host_my_events',route=>route.fulfill({json:[event]}));
+   await page.route('**/rpc/event_extras',route=>route.fulfill({json:[{id:event.id,is_active:true}]}));
+   await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.testHostCopy=value;}}}));
+   await page.reload();
+   const card = page.locator('.hd-ev').filter({hasText:event.title});
+   await expect(card.getByText(/Ab group chat mein/)).toBeVisible();
+   await card.getByRole('button',{name:'Copy event link'}).click();
+   await expect(card.getByRole('status')).toContainText('Link copied');
+   expect(await page.evaluate(()=>window.testHostCopy)).toContain('/event/?id=memory-804');
+   await close(f);
+ });
+ await check('completed event recap uses recorded check-in and review totals', async () => {
+   const f = await fixture();
+   const {page,state} = f;
+   Object.assign(state.adminEvents[0], {status:'approved',display_status:'completed',starts_at:new Date(Date.now()-2*86400000).toISOString(),ends_at:new Date(Date.now()-86400000).toISOString()});
+   state.seats[0].status = 'attended';
+   state.seats[0].party_size = 2;
+   await page.goto(base+'/admin/?tab=events&event='+state.adminEvents[0].id);
+   const recap = page.getByRole('dialog',{name:'Future meetup',exact:true});
+   await expect(recap.locator('p').filter({hasText:'Event recap'})).toContainText('2 checked in');
+   await expect(recap.locator('p').filter({hasText:'Event recap'})).toContainText('55 reviews received');
+   await close(f);
+ });
  await check('profile load failure recovers admin access instead of spinning forever',async()=>{const f=await fixture({meFail:true}),{page:p,state:s}=f;await expect(p.getByRole('alert').filter({hasText:'Couldn’t load your admin access'})).toBeVisible();s.meFail=false;await p.getByRole('button',{name:'Retry access',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.locator('.adm-tabs')).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.locator('.adm-tabs button')).toHaveCount(4);await expect(f.page.locator('.adm-tabs').getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
  await check('mobile and desktop admin seat requests remain inside viewport',async()=>{for(const width of[320,390,1366]){const f=await fixture({width}),p=f.page;await expect(p.locator('.rq-id')).toContainText('Test Guest');expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});

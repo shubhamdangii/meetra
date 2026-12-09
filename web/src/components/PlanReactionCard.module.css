@@ -22,3 +22,20 @@
 .close:focus-visible{outline:2px solid #304404;outline-offset:2px}
 .barcode{height:1.5rem;width:min(13rem,75%);margin-top:1.15rem;background:repeating-linear-gradient(90deg,#ffe7c7 0 2px,transparent 2px 5px,#ffe7c7 5px 9px,transparent 9px 12px,#ffe7c7 12px 13px,transparent 13px 19px)}
 @media(prefers-reduced-motion:reduce){.dialog[open]{animation:none}}
+.approval {
+  width: min(100%, 29rem);
+  box-sizing: border-box;
+  margin: .75rem auto 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid #9aa86d;
+  border-bottom: 2px dashed #7a8b4b;
+  border-radius: .9rem;
+  background: linear-gradient(110deg, #eef2d5, #dfeab9);
+  color: #34470c;
+  animation: approval-print .42s cubic-bezier(.2,.75,.2,1) both;
+}
+.approval .stamp { border-color: #697d32; }
+.approval p { margin: .55rem 0 .25rem; font-size: clamp(1.15rem, 5.4vw, 1.6rem); font-weight: 850; line-height: 1.08; text-wrap: balance; }
+.approval small { display: block; line-height: 1.3; }
+@keyframes approval-print { from { transform: translateY(-.7rem); opacity: 0; clip-path: inset(0 0 80%); } }
+@media (prefers-reduced-motion: reduce) { .approval { animation: none; } }

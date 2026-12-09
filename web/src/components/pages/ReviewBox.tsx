@@ -114,7 +114,7 @@ function RateBox({ planRef, hostAssigned }: { planRef: string; hostAssigned: boo
       {stars > 0 && <div className="rv-tags" role="group" aria-label={hostAssigned ? "What did your host do well?" : "What went well?"}>{REVIEW_TAGS.map(([k, l]) => (
         <button key={k} type="button" disabled={busy} aria-pressed={tags.includes(k)} className={tags.includes(k) ? "on" : ""} onClick={() => setTags((t) => t.includes(k) ? t.filter((x) => x !== k) : [...t, k])}>{l}</button>
       ))}</div>}
-      {stars > 0 && <textarea rows={2} maxLength={600} disabled={busy} aria-label="Your review" placeholder="Anything to share? (optional)" value={text} onChange={(e) => setText(e.target.value)} />}
+      {stars > 0 && <textarea rows={2} maxLength={600} disabled={busy} aria-label="Your review" placeholder="Agla solo guest tumhari review padhega. Usko kya bataoge?" value={text} onChange={(e) => setText(e.target.value)} />}
       {error && <p className="form-msg err" role="alert">{error}</p>}
       {stars > 0 && <div className="rate-foot">
         {done && <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => { setStars(savedReview.current.stars); setText(savedReview.current.text); setTags(savedReview.current.tags); setError(""); setEditing(false); }}>Cancel</button>}
