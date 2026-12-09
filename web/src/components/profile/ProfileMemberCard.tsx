@@ -11,6 +11,7 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
   const stage = useRef<HTMLDivElement>(null);
   const title = useId();
   const [motion, setMotion] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [inView, setInView] = useState(false);
   const [ready, setReady] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -24,6 +25,14 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
     update();
     preference.addEventListener("change", update);
     return () => preference.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const viewport = matchMedia("(max-width: 560px)");
+    const update = () => setCompact(viewport.matches);
+    update();
+    viewport.addEventListener("change", update);
+    return () => viewport.removeEventListener("change", update);
   }, []);
 
   useEffect(() => {
@@ -90,7 +99,8 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
         </div>
         {animate && faces && <div className={styles.canvas} aria-hidden="true">
           <Lanyard frontImage={faces.front} backImage={faces.back} cardColor="#fff9e9" strapColor="#304404"
-            finish="matte" size={.64} strapLength={.26} damping={.65} breeze={.14}
+            finish="matte" size={compact ? .73 : .64} strapLength={compact ? .15 : .26}
+            damping={compact ? .78 : .65} breeze={compact ? .08 : .14} intro={!compact}
             flipped={flipped} onFlip={setFlipped} onReadyChange={setReady} />
         </div>}
       </div>
