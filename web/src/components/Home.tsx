@@ -550,9 +550,11 @@ export function Deck() {
   const ringStep = 360 / Math.max(n, 1);
   const ringRadius = (cardWidth + 14) / (2 * Math.tan(Math.PI / Math.max(n, 6)));
   const ringRotation = useMotionValue(0);
+  const ringSnap = useRef<ReturnType<typeof animate> | null>(null);
   const ringDrag = useTransform(() =>
     circular ? ringRotation.get() + offset.get() * ringStep / (cardWidth * deckSpacing) : 0);
-  useEffect(() => {
+  const snapRing = useCallback(() => {
+    ringSnap.current?.stop();
     if (!circular) {
       ringRotation.set(0);
       return;
@@ -566,9 +568,12 @@ export function Deck() {
       ringRotation.set(angle + delta);
       return;
     }
-    const snap = animate(ringRotation, angle + delta, deckTransition);
-    return () => snap.stop();
+    ringSnap.current = animate(ringRotation, angle + delta, deckTransition);
   }, [circular, front, n, offset, reduceMotion, ringRotation, ringStep]);
+  useEffect(() => {
+    snapRing();
+    return () => ringSnap.current?.stop();
+  }, [snapRing]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || n < 2) return;
@@ -688,6 +693,7 @@ export function Deck() {
               const y = event.clientY - start.y;
               if (!start.horizontal && Math.abs(x) > 8 && Math.abs(x) > Math.abs(y) * 1.15) {
                 settling.current?.stop();
+                ringSnap.current?.stop();
                 start.origin = offset.get();
                 start.horizontal = true;
                 event.currentTarget.setPointerCapture(event.pointerId);
@@ -707,10 +713,12 @@ export function Deck() {
               const travel = event.clientX - start.x;
               const speed = Math.abs(travel) / Math.max(1, performance.now() - start.at) * 1000;
               if (Math.abs(travel) >= Math.max(38, cardWidth * 0.22) || (Math.abs(travel) > 24 && speed > 360)) go(travel < 0 ? 1 : -1);
+              else if (circular) snapRing();
               settle();
             }} onPointerCancel={(event) => {
               if (pointerStart.current?.id !== event.pointerId) return;
               pointerStart.current = null;
+              if (circular) snapRing();
               settle();
             }} onPointerLeave={() => {
               if (!pointerStart.current?.horizontal) pointerStart.current = null;
@@ -728,6 +736,7 @@ export function Deck() {
                 const s = flow(off, cardWidth);
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
                 const hide = !circular && n >= 4 && n % 2 === 0 && off === n / 2;
+                const rear = circular && Math.abs(off * ringStep) >= 90;
                 const far = Math.abs(off) >= 2;
                 const angle = k * ringStep;
                 const radians = angle * Math.PI / 180;
@@ -739,8 +748,8 @@ export function Deck() {
                 const img = coverOf(e);
                 const phase = eventPhase(e, phaseNow);
                 return (
-                  <motion.div key={e.id} className={`deck-card${rel === 0 ? " front" : ""}${circular && far ? " deck-rear" : ""}`}
-                    style={{ zIndex: circular ? undefined : s.z }} aria-hidden={hide || (circular && far) || undefined}
+                  <motion.div key={e.id} className={`deck-card${rel === 0 ? " front" : ""}${rear ? " deck-rear" : ""}`}
+                    style={{ zIndex: circular ? undefined : s.z }} aria-hidden={hide || rear || undefined}
                     initial={reduceMotion || circular ? false : { opacity: 0, y: 60, x: "0%" }} animate={pose}
                     transition={circular || jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
                     {img ? (
@@ -754,7 +763,7 @@ export function Deck() {
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
-                      : <button className="deck-hit" type="button" tabIndex={far || hide ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
+                      : <button className="deck-hit" type="button" tabIndex={far || hide || rear ? -1 : undefined} aria-label={`Show ${short(e.title)}`} onClick={() => { setFront(k); buzz(); }} />}
                   </motion.div>
                 );
               })}
