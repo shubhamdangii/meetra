@@ -169,6 +169,7 @@
     box-shadow:0 13px 26px rgba(48,68,4,.24);backface-visibility:visible;
   }
   .deck-circular .deck-card.front{box-shadow:0 16px 31px rgba(48,68,4,.26),0 0 0 3px var(--neon)}
+  .deck-circular .deck-pip-b{display:none}
   .deck-circular .deck-rear{pointer-events:none}
   .deck-circular .deck-rear :is(.deck-title,.deck-tag,.deck-pip,.deck-hit){visibility:hidden}
 }
