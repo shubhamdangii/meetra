@@ -10,12 +10,3 @@
 @media(max-width:720px){.lightbox .lb-nav{display:grid;place-items:center;top:auto;bottom:24px;transform:none}.lightbox .lb-nav.prev{left:calc(50% - 58px)}.lightbox .lb-nav.next{right:calc(50% - 58px)}}
 
 .attended-memory{min-width:0;max-width:100%}.attended-memory .gallery{min-width:0}.rate-done{min-width:0;max-width:100%}.rate-review-quote{flex-basis:100%;overflow-wrap:anywhere}
-
-/* Your plans: reveal the empty ticket after the last visible save is removed. */
-.yp-empty-ticket{color:#fff5df;background:linear-gradient(120deg,#9c211b,#b72920 74%,#ba391e);max-width:38rem;border-radius:1.2rem;padding:clamp(1rem,4vw,1.65rem);box-shadow:0 .65rem 1.5rem #57140e23}
-.yp-empty-ticket-label{display:inline-block;border:1px solid currentColor;border-radius:.2rem;padding:.16rem .45rem;font-size:.84rem;font-weight:800;transform:rotate(-3deg)}
-.yp-empty-ticket h3{font-size:clamp(1.55rem,5vw,2.25rem);line-height:1.12;letter-spacing:-.035em;margin:.72rem 0 .35rem;color:inherit}
-.yp-empty-ticket p{margin:0;max-width:34ch}
-.yp-empty-ticket-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem;padding-top:.9rem;border-top:1px dashed #ffe8c788}
-.yp-empty-ticket-actions .btn{min-height:44px}
-.yp-empty-ticket-actions .btn:focus-visible{outline:2px solid #fff5df;outline-offset:3px}

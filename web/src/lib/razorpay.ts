@@ -110,8 +110,3 @@ async function readError(e: unknown): Promise<string | null> {
 }
 
 export const rupees = (paise: number | null | undefined) => (paise == null ? "" : `₹${(paise / 100).toLocaleString("en-IN")}`);
-
-export function checkoutClosedMessage(amount: number | null): string {
-  const status = "Checkout closed. Check Your plans for payment status before retrying.";
-  return amount === null ? status : status + " School-college pe itna paisa uda diya. Hum toh bas " + rupees(amount) + " maang rahe the.";
-}
