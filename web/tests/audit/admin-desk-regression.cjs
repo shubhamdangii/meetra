@@ -244,6 +244,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.route('**/rpc/my_host',r=>r.fulfill({json:host}));
    await p.route('**/rpc/host_my_events',r=>r.fulfill({json:[ev,...drafts,hidden]}));
    await p.route('**/rpc/event_extras',r=>r.fulfill({json:(r.request().postDataJSON().p_ids||[]).map(id=>({id,is_active:id!==806,event_type:'Boards & Chai',image_url:'/qa-images/p1.svg',maps_url:null,address:null,landmark:null,meeting_point:null}))}));
+   // Non-pilot event: the attendance RPC returns null and the guest list is used.
+   await p.route('**/rpc/plan_attendance_pilot',r=>r.fulfill({contentType:'application/json',body:'null'}));
    await p.route('**/rpc/host_guest_list',r=>r.fulfill({status:guestFail?503:200,json:guestFail?{message:'Offline'}:[{request_id:12,full_name:'Confirmed Guest',display_name:'Guest',party_size:2,status:'approved'},{request_id:13,full_name:'Arrived Guest',display_name:'Arrived',party_size:1,status:'attended'}]}));
    await p.route('**/rpc/host_support_list',r=>r.fulfill({json:tickets}));
    await p.route('**/rpc/host_create_support',r=>{writes.push(r.request().postDataJSON());tickets=[{id:42,kind:'Event change',message:'Move the venue',status:'open',created_at:new Date().toISOString()}];return r.fulfill({json:42});});
