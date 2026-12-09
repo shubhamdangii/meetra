@@ -89,7 +89,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin') && logged && role!=='member' && !meFail)await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -191,7 +191,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    await p.goto(base+'/admin/?tab=hosts');
    await p.getByRole('button',{name:/Applications/}).click();
-   const row=p.getByRole('row').filter({hasText:'Applicant'}).filter({hasText:'No event yet'});
+   await p.getByRole('button').filter({hasText:'Applicant'}).filter({hasText:'No event yet'}).click();
+   const row=p.getByRole('dialog',{name:'Review application'});
    await expect(row.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
    await expect(row.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
    await row.getByRole('button',{name:'Schedule call'}).click();
@@ -324,12 +325,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
- await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
- await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
+ await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:/Review request for Test Guest/}).click();await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.getByRole('dialog')).toContainText('Approved');await close(f)});
+ await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:/Review request for Test Guest/}).click();await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByRole('dialog')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
  await check('admin sees remaining seats when the group stays waitlisted',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    Object.assign(s.seats[0],{status:'waitlisted',party_size:2});s.availableSeats=1;
-   await p.reload();await p.getByRole('button',{name:'Approve',exact:true}).click();
+   await p.reload();await p.getByRole('button',{name:/Waitlist/}).click();await p.getByRole('button',{name:/Review request for Test Guest/}).click();await p.getByRole('button',{name:'Approve',exact:true}).click();
    await expect(p.getByText('1 seat available · 2 requested. On the waiting list.')).toBeVisible();
    expect(s.seats[0].status).toBe('waitlisted');await close(f);
  });
@@ -337,6 +338,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    for(const change of [{status:'cancelled'},{party_size:3}]){
      const f=await fixture(),{page:p,state:s}=f;
      await expect(p.locator('.rq-id')).toContainText('Test Guest');
+     await p.getByRole('button',{name:/Review request for Test Guest/}).click();
      Object.assign(s.seats[0],change);
      await p.getByRole('button',{name:'Approve',exact:true}).click();
      await expect(p.getByText(/Request status, party size or access changed/)).toBeVisible();
@@ -438,7 +440,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
  await check('profile load failure recovers admin access instead of spinning forever',async()=>{const f=await fixture({meFail:true}),{page:p,state:s}=f;await expect(p.getByRole('alert').filter({hasText:'Couldn’t load your admin access'})).toBeVisible();s.meFail=false;await p.getByRole('button',{name:'Retry access',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
- await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.locator('.adm-tabs')).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.locator('.adm-tabs button')).toHaveCount(4);await expect(f.page.locator('.adm-tabs').getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
+ await check('member denied admin; city admin sees only permitted tabs',async()=>{const m=await fixture({role:'member'});await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();await expect(m.page.getByRole('navigation',{name:'Admin sections'})).toHaveCount(0);await close(m);const f=await fixture({role:'city'});await expect(f.page.getByRole('navigation',{name:'Admin sections'}).getByRole('button')).toHaveCount(4);await expect(f.page.getByRole('navigation',{name:'Admin sections'}).getByText('Events',{exact:true})).toHaveCount(0);await close(f)});
  await check('mobile and desktop admin seat requests remain inside viewport',async()=>{for(const width of[320,390,1366]){const f=await fixture({width}),p=f.page;await expect(p.locator('.rq-id')).toContainText('Test Guest');expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)}});
  await check('dashboard event shortcuts preserve the city and week and let admins clear the view',async()=>{
    const f=await fixture(),p=f.page, seed=f.state.adminEvents[0];

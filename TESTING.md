@@ -396,3 +396,23 @@ PGLITE_MODULE=/path/to/@electric-sql/pglite node web/tests/audit/attendance-remi
 - [ ] iPhone Safari verification.
 
 Deployment: the migration enrolls up to three eligible events once and retains that roster. If the staged admin-security preparation SQL is applied later outside timestamp order, include the pilot migration's `admin_notifications_mark_read` definition in that separately reviewed rollout, since preparation replaces that function. The pilot's separate recipient read policy persists.
+
+## Reliability follow-up (2026-12-09)
+
+Branch: reliability-audit-fixes. Production data unchanged; latest main (PR 68) integrated before release.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Chat two independent browser sessions, delivery, report, pagination, private/expired room access, mobile overflow, page errors | Pass 11/11 | community-chat-browser.cjs, Chromium, production-path export, mocked transport |
+| Chat database authorization, moderation, rate and message limits | Pass 24/24 | community-chat-isolated.mjs, disposable PGlite |
+| All 13 existing admin sections in navigation/failed reads and retry | Pass | admin-desk-regression.cjs, all admin sections scenario |
+| Normal member denied and city-admin navigation restricted; payment filters and seat capacity | Pass | admin-desk-regression.cjs, targeted scenarios |
+| Admin host application call and approval, support reply, error recovery | Pass | admin-desk-regression.cjs, isolated RPC fixtures |
+| Seat approval duplicate click, retry, waitlist and stale mutation protection | Pass 4/4 | admin-desk-regression.cjs, isolated RPC fixtures |
+| Owner's actual admin authenticator | Verified | live Admin security panel, database enforcement remains enrollment-stage |
+| Second main admin authenticator, database MFA enforcement | Pending | independent account-owner verification and privileged SQL access required |
+| Host assignments | Pending | live dashboard showed 13 unassigned events in next 7 days; host availability not provided |
+| Real payment/refund, push and live community delivery | Not tested | isolated provider/transport and DB covered; no real charges, messages or member mutations |
+| iPhone WebKit chat | Partial 10 functional scenarios | local TLS test ran, final page-error assertion failed on local access-control errors; real-device Safari not verified |
+
+Test fixture corrections: current admin drawers/nav instead of retired table/tab selectors; attendance pilot response; chat public build configuration and optional localhost-only TLS. No production authentication/payment behavior altered by these test corrections.
