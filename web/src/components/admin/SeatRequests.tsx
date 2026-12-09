@@ -11,6 +11,7 @@ import { type MeetEvent, eventUrl, hostNames, relDay } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, usePaged, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
+import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
 
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
@@ -175,6 +176,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
 
   }
 
+  const reviewIcebreaker = review?.icebreaker ? readSeatIcebreaker(review.icebreaker) : null;
+
   return (
     <motion.section className="ops-seat seat-v3" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {dashboardScope && <p className="ev-focus">
@@ -242,7 +245,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
             </dl></section>
             <section className="seat-v3-detail-section"><h3>Guest profile</h3><p>{review.occupation || "No occupation added"}</p>
               {!!about.get(review.request_id)?.three_words?.length && <div className="rq-words">{about.get(review.request_id)!.three_words.map((w,i) => <span key={i}>{w}</span>)}</div>}
-              {(review.icebreaker || about.get(review.request_id)?.prompt_a) && <p className="seat-v3-quote">“{review.icebreaker || about.get(review.request_id)?.prompt_a}”</p>}
+              {reviewIcebreaker?.question && <p><b>{reviewIcebreaker.question}</b></p>}
+              {(reviewIcebreaker?.answer || about.get(review.request_id)?.prompt_a) && <p className="seat-v3-quote">“{reviewIcebreaker?.answer || about.get(review.request_id)?.prompt_a}”</p>}
               <div className="rq-contact">{review.phone ? <a href={`https://wa.me/${review.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a> : <span className="muted">No phone</span>}{review.instagram_url && <a href={review.instagram_url} target="_blank" rel="noopener noreferrer">Instagram ↗</a>}{review.linkedin_url && <a href={review.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>}</div>
             </section>
           </div>
