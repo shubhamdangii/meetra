@@ -33,7 +33,7 @@
 .ornament {
   display: grid;
   place-items: center;
-  width: clamp(44px, 5.8vw, 70px);
+  width: clamp(64px, 6vw, 88px);
   padding: 0;
   border: 0;
   border-radius: .45rem;
@@ -53,8 +53,19 @@
 }
 
 .ornament:focus-visible {
-  outline: 2px solid var(--olive);
-  outline-offset: 3px;
+  outline: none;
+}
+
+.ornament:focus-visible img {
+  filter: drop-shadow(0 0 2px #825a19) drop-shadow(0 0 5px #ffc94c);
+}
+
+@media (max-width: 720px) {
+  .ornament { width: clamp(56px, 17vw, 74px); }
+}
+
+@media (forced-colors: active) {
+  .ornament:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 
 @keyframes sway {
