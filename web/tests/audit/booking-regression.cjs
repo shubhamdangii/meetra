@@ -895,6 +895,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      }
      await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
    }
+   const mobileLinks=footer.locator('.foot-mobile');
+   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
+   const email=(width<601 ? mobileLinks : footer.locator('.foot-grid')).getByRole('link',{name:'support.minglos@gmail.com',exact:true});
+   await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
+   await expect(email).toBeVisible();
+   const emailLayout=await email.evaluate(link=>{
+     const range=document.createRange();
+     range.selectNodeContents(link);
+     const bounds=range.getBoundingClientRect();
+     return {lines:range.getClientRects().length, fits:bounds.left>=0 && bounds.right<=innerWidth};
+   });
+   expect(emailLayout).toEqual({lines:1,fits:true});
+   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
    await charm.scrollIntoViewIfNeeded();
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{

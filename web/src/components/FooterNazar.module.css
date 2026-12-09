@@ -95,8 +95,20 @@
   position: relative;
   z-index: 2;
 }
+.footLinks .email {
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (max-width: 600px) {
+  .footLinks .email { font-size: clamp(.8rem, 3.6vw, .94rem); }
+}
 @media (min-width: 601px) {
   .linkArea { padding-inline-end: 0; }
+  .linkArea .footLinks {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr);
+  }
   .footLinks a {
     width: fit-content;
     max-width: 100%;
@@ -104,5 +116,5 @@
   }
 }
 @media (min-width: 601px) and (max-width: 900px) {
-  .linkArea .footLinks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  .linkArea .footLinks { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr); gap: 18px; }
 }
