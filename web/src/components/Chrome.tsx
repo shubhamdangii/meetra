@@ -370,12 +370,12 @@ export function Header() {
 
 const FOOT_GAMES: [string, string][] = [["two-truths", "Two Truths & a Lie"], ["would-you-rather", "Would You Rather"], ["dumb-charades", "Dumb Charades"], ["antakshari", "Antakshari"], ["trivia", "Table Trivia"], ["word-chain", "Word Chain"]];
 function FooterNazar() {
-  const [tapped, setTapped] = useState(false);
+  const { showPlanReaction } = useApp();
   const pendulum = useRef<HTMLDivElement>(null);
   const swing = useRef<Animation | null>(null);
 
   function nudge() {
-    setTapped(true);
+    showPlanReaction({ kind: "nazar" });
     const charm = pendulum.current;
     if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     swing.current?.cancel();
@@ -397,7 +397,6 @@ function FooterNazar() {
       <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
     </div>
     <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" />
-    {tapped && <p className={footerStyles.reaction} role="status">Nazar utar di. Ab plan bana lo.</p>}
   </div>;
 }
 

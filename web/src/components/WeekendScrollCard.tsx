@@ -6,6 +6,7 @@ import { eventSeriesKey, eventUrl, fmtWhen, startsAt } from "@/lib/events";
 import { nextPlans } from "@/lib/next-plans";
 import { useApp } from "./AppProvider";
 import styles from "./WeekendScrollCard.module.css";
+import tone from "./PopupTone.module.css";
 
 const seenKey = "mt-weekend-scroll-card";
 const popupSound = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/audio/sunday-slip.wav";
@@ -63,7 +64,7 @@ export default function WeekendScrollCard() {
 
   if (!open || !plans.length) return null;
   return (
-    <aside className={styles.slip} aria-label="Plan suggestions" onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
+    <aside className={`${styles.slip} ${tone.green} ${tone.surface}`} aria-label="Plan suggestions" onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
       <div className={styles.controls}>
         <button className={styles.iconButton} type="button" aria-label="Play Sunday popup sound" onClick={playPopupSound}>
           <svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>
