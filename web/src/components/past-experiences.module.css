@@ -94,3 +94,41 @@ button.card { cursor: pointer; }
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+.phoneTrack {
+  --slide-width: min(67vw, 19rem);
+  position: relative;
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: .95rem calc((100% - var(--slide-width)) / 2);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.phoneTrack::-webkit-scrollbar { display: none; }
+.phoneSlide {
+  flex: none;
+  width: var(--slide-width);
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: .9rem;
+  overflow: hidden;
+  background: #eeeee6;
+  color: var(--ink);
+  cursor: pointer;
+  scroll-snap-align: center;
+  opacity: .69;
+  transform: scale(.92);
+  transition: transform .3s ease, opacity .3s ease;
+}
+.phoneTrack[data-expanded="true"] .phoneSlide:not([aria-expanded="true"]) { opacity: .47; }
+.phoneSlide[aria-current="true"] { opacity: 1; transform: none; }
+.phoneSlide[aria-expanded="true"] { opacity: 1; transform: scale(1.075); }
+.phoneSlide:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.phoneSlide :is(img, :global(.memory-photo-unavailable)) { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .phoneSlide { transition: none; }
+}
