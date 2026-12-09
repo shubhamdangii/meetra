@@ -13,7 +13,7 @@ import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
-import { payForSeat, rupees } from "@/lib/razorpay";
+import { checkoutClosedMessage, payForSeat, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
 import { eventAlbumPhotos } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
@@ -162,9 +162,9 @@ function EventDetails() {
     if (closed) return toast("Payment closes one hour before the event.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
-      const seat = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
+      const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
       setBusy(false);
-      if (!seat) return setRequestError("Checkout closed. Check Your plans for payment status before retrying.");
+      if (!seat) return setRequestError(checkoutClosedMessage(dismissedAmount));
       burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
       toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
     } catch (err) { setRequestError((err as Error).message); }
@@ -206,9 +206,9 @@ function EventDetails() {
       if (paid && !full) {
         setBusy(true);
         try {
-          const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, price_hint: e.price });
+          const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, price_hint: e.price });
           setBusy(false);
-          if (!seat) return setRequestError("Checkout closed. If you were charged, check Your plans before trying again.");
+          if (!seat) return setRequestError(checkoutClosedMessage(dismissedAmount));
           generation.current++;
           burstFrom(submitBtn, ["🎉", "🥳", "✨", "💖", "💸"]);
           setMyReq({ id: seat.id, status: seat.status as NonNullable<MyReq>["status"], party_size: seat.party_size, paid_at: seat.paid_at ?? new Date().toISOString() });
@@ -256,7 +256,7 @@ function EventDetails() {
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
-    setMyReq({ ...myReq, status: "cancelled" }); toast("Cancelled ✓");
+    setMyReq({ ...myReq, status: "cancelled" }); toast("Booking cancelled. Isliye toh abhi tak single ho 😏");
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
