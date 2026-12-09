@@ -7,6 +7,7 @@ import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts,
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
 import { setCityCatalog, type City } from "@/lib/cities";
+import { useAuth } from "./AuthProvider";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
 import tone from "./PopupTone.module.css";
 
@@ -43,13 +44,22 @@ const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error("useApp outside AppProvider"); return c; };
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const { ready: authReady, session, me } = useAuth();
+  const accountId = session?.user.id;
+  const profileCity = me?.city_slug ?? "";
+  const mayPromptForLocation = authReady && (!accountId || (!!me && !profileCity));
   const [ready, setReady] = useState(false);
   const [cityError, setCityError] = useState(false);
   const [planError, setPlanError] = useState(false);
   const [customLoaded, setCustomLoaded] = useState(false);
   const [today, setToday] = useState(() => new Date(0));
-  const [city, setCityState] = useState(CONFIG.defaultCity);
+  const [browserCity, setCityState] = useState(CONFIG.defaultCity);
+  const [cityOverride, setCityOverride] = useState<string | null>(null);
   const [cities, setCities] = useState<City[]>([]);
+  const liveProfileCity = cities.some(c => c.slug === profileCity && c.is_live) ? profileCity : "";
+  const liveOverride = cities.some(c => c.slug === cityOverride && c.is_live) ? cityOverride : null;
+  const city = liveProfileCity ? liveOverride ?? liveProfileCity : browserCity;
+  useEffect(() => { setCityOverride(null); }, [accountId, profileCity]);
   const [saved, setSaved] = useState<string[]>([]);
   const savedRef = useRef<string[]>([]);
   const [planReaction, setPlanReaction] = useState<PlanReaction | null>(null);
@@ -130,17 +140,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [reloadCities]);
 
   useEffect(() => {
-    if (!ready || !cities.length || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
+    if (!mayPromptForLocation || !ready || !cities.length || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
     if (/^\/(admin|host|login|ticket)/.test(window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))) return;
+    let cancelled = false;
     store.set("mt-geo", "asked");
     navigator.geolocation.getCurrentPosition((pos) => {
+      if (cancelled) return;
       const { latitude: la, longitude: lo } = pos.coords;
       const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
       const near = cities.filter((c) => c.is_live && c.latitude != null && c.longitude != null).map((c) => [c.slug, km(la, lo, c.latitude!, c.longitude!)] as const).sort((x, y) => x[1] - y[1])[0];
       if (near && near[1] <= NEAR_KM) { setCityState(near[0]); store.set("mt-city", near[0]); }
       else setSoon(true);
     }, () => {}, { maximumAge: 6e5, timeout: 15000 });
-  }, [ready, cities]);
+    return () => { cancelled = true; };
+  }, [ready, cities, mayPromptForLocation]);
+  useEffect(() => { if (profileCity) setSoon(false); }, [profileCity]);
 
   const [hiddenKeys, setHidden] = useState<Set<string>>(new Set());
   const reloadHidden = useCallback(() => {
@@ -217,7 +231,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     weekCount: (slug) => perWeek[slug] ?? 0,
     adminAll: adminData, adminById: (id) => adminIndex.get(id),
     city,
-    setCity: (c) => { if (!cities.some((x) => x.slug === c && x.is_live)) return; setCityState(c); store.set("mt-city", c); },
+    setCity: (c) => {
+      if (!cities.some(x => x.slug === c && x.is_live)) return;
+      if (liveProfileCity) setCityOverride(c);
+      else { setCityState(c); store.set("mt-city", c); }
+    },
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
@@ -244,7 +262,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppCtx.Provider value={value}>
-      {soon && (
+      {soon && mayPromptForLocation && (
         <div className="soon-wrap" role="dialog" aria-modal="true" aria-label="Coming soon">
           <div className={`soon-card ${tone.green} ${tone.surface}`}>
             <span className="soon-em" aria-hidden="true">📍</span>

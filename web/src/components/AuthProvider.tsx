@@ -49,7 +49,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { setLoggingOut(false); }, [path]);
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
+  const [profile, setProfile] = useState<{ uid: string; me: Me | null } | null>(null);
+  const me = profile?.uid === session?.user.id ? profile?.me ?? null : null;
   const [ready, setReady] = useState(!loginEnabled);
   const [team, setTeam] = useState<Team | null>(null);
 
@@ -58,9 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profileGeneration = useRef(0);
   const inflight = useRef<{ uid: string; p: Promise<Me | null> } | null>(null);
   const loadMe = useCallback(async (c: SupabaseClient | null, s: Session | null, force = false): Promise<Me | null> => {
-    if (!c || !s) { profileGeneration.current++; inflight.current = null; setMe(null); setTeam(null); return null; }
+    if (!c || !s) { profileGeneration.current++; inflight.current = null; setProfile(null); setTeam(null); return null; }
     if (!force && inflight.current?.uid === s.user.id) return inflight.current.p;
-    if (inflight.current?.uid !== s.user.id) { setMe(null); setTeam(null); }
+    if (inflight.current?.uid !== s.user.id) { setProfile(null); setTeam(null); }
     const generation = ++profileGeneration.current;
     const p = (async () => {
       const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
       if (generation !== profileGeneration.current) return null;
       setTeam(tm && (tm.is_super || tm.cities?.length) ? tm : null);
-      setMe(m); return m;
+      setProfile({ uid: s.user.id, me: m }); return m;
     })();
     inflight.current = { uid: s.user.id, p };
     p.catch(() => { if (inflight.current?.p === p) inflight.current = null; });
@@ -144,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await disconnectDevicePush(client);
       if (client) { const { error } = await client.auth.signOut({ scope: "local" });
         if (error) { const { data } = await client.auth.getSession(); if (data.session) throw error; } }
-      profileGeneration.current++; inflight.current = null; setSession(null); setMe(null); setTeam(null);
+      profileGeneration.current++; inflight.current = null; setSession(null); setProfile(null); setTeam(null);
       try { [NEXT_KEY, PENDING_KEY, "mt-wa-login", "mt-google-direct", "mt-login-retry"].forEach(k => sessionStorage.removeItem(k)); } catch {}
       router.push("/");
       } catch (error) { setLoggingOut(false); throw error; }
