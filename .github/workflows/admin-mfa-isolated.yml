@@ -1,0 +1,36 @@
+name: Admin MFA isolated Auth regression
+on:
+  push:
+    branches: [feature/admin-backup-authenticator]
+permissions:
+  contents: read
+jobs:
+  isolated-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Install locked web dependencies
+        working-directory: web
+        run: npm ci --no-fund --no-audit
+      - name: Start disposable local Supabase stack
+        run: |
+          mkdir -p /tmp/isolated-mfa
+          cd /tmp/isolated-mfa
+          supabase init
+          supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
+          supabase status -o env > /tmp/isolated-mfa.env
+      - name: Auth HTTP regression
+        run: |
+          set -a
+          source /tmp/isolated-mfa.env
+          set +a
+          node web/tests/audit/admin-backup-authenticator-auth.cjs
