@@ -41,7 +41,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
    else if(op==='payments'){
-    if(body.action==='order'){state.orders++;data={order_id:'order_isolated',key_id:'test',amount:19900,currency:'INR'};}
+    if(body.action==='order'){state.orders++;state.orderIcebreaker=body.icebreaker;data={order_id:'order_isolated',key_id:'test',amount:19900,currency:'INR'};}
     else if(body.action==='verify'){state.verifies++;state.bookings=[{id:91,plan_ref:'memory-804',status:'approved',party_size:1,paid_at:new Date().toISOString(),created_at:new Date().toISOString()}];data={payment_status:'paid',request:state.bookings[0]};}
     else data=state.bookings[0]?.paid_at?{payment_status:'paid',request:state.bookings[0]}:{payment_status:'created'};
    }
@@ -422,8 +422,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    f.state.bookingsFail=false;await f.page.getByRole('button',{name:'Retry',exact:true}).click();
    await expect(f.page.getByText('No upcoming plans')).toBeVisible();await close(f);
  });
+ await check('seat icebreaker stays stable and saves the matching question and optional answer',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   const question=p.locator('label[for="ice"]');
+   await expect(question).toHaveText(/(chai.*board-game rule|board-game piece).*optional/i);
+   const prompt=(await question.innerText()).replace(/\s*\(optional\)$/,'');
+   await p.reload();
+   await expect(question).toHaveText(prompt+' (optional)');
+   await p.locator('#ice').fill('The dice get one dramatic encore.');
+   await request(p).click();
+   await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: The dice get one dramatic encore.');
+   await close(f);
+ });
+ await check('seat icebreaker carries the same context into paid checkout',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   s.plans[3].price=199;s.plans[3].price_type='reservation';
+   await p.reload();
+   await expect(request(p)).toHaveText(/Pay .*request a seat/);
+   const question=p.locator('label[for="ice"]');
+   const prompt=(await question.innerText()).replace(/\s*\(optional\)$/,'');
+   await p.locator('#ice').fill('Nobody can flip the board.');
+   await request(p).click();
+   await expect.poll(()=>s.orderIcebreaker).toBe('Q: '+prompt+'\nA: Nobody can flip the board.');
+   await close(f);
+ });
  await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
- await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);await close(f)});
+ await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);expect(s.writes.at(-1)?.icebreaker).toBeNull();await close(f)});
  await check('cancelled guest booking remains in History with no pass or payment actions', async () => {
    const f = await fixture({width:320});
    const {page, state} = f;

@@ -14,6 +14,7 @@ import { useSeoHead } from "@/lib/useSeoHead";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
+import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
 import { eventAlbumPhotos } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
@@ -178,6 +179,8 @@ function EventDetails() {
   const endLabel = e.end ? ` – ${overnight ? endDay + " " : ""}${e.end}` : "";
   const spotTiming = Date.now() < addressDropAt(e).getTime() ? ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.` : "";
 
+  const iceQuestion = e ? seatIcebreaker(e) : "";
+
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
     if (!e || bookingLock.current || cancelLock.current) return;
@@ -198,11 +201,12 @@ function EventDetails() {
         setCounts(data[0]);
         if (e.seats - data[0].approved_seats < 2) return setRequestError("Two seats are no longer available. Change to one seat if available, or choose another date.");
       }
+      const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
       // paid plans: pay first (Razorpay); the verified payment creates the seat request. Waiting list stays free.
       if (paid && !full) {
         setBusy(true);
         try {
-          const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, price_hint: e.price });
+          const seat = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, price_hint: e.price });
           setBusy(false);
           if (!seat) return setRequestError("Checkout closed. If you were charged, check Your plans before trying again.");
           generation.current++;
@@ -213,7 +217,7 @@ function EventDetails() {
         return;
       }
       setBusy(true);
-      const row = { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker: ice.trim() || null, status: full ? "waitlisted" : "pending" };
+      const row = { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending" };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
       if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
       const res = myReq
@@ -399,7 +403,7 @@ function EventDetails() {
                 <motion.form id="booking-form" key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   {auth.enabled && !auth.session && <p>Sign in to send a request. You can review the plan and price here first.</p>}
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">Icebreaker (optional) — what do you enjoy talking about?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">{iceQuestion} <span>(optional)</span></label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} placeholder="A line or two is plenty" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
                   {e.priceType === "free" && <p><b>Booking fee: ₹0.</b> Activity/venue expenses are separate unless stated. Expected total: not specified.</p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} The team reviews your request after payment.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
