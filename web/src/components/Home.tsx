@@ -2,6 +2,7 @@
 // Interactive parts of the home page.
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
@@ -434,19 +435,95 @@ const FIRST_SWAP_MS = 1000;
 const FLIP_DURATION_MS = 280;
 const SWAP_INTERVAL_MS = 3800;
 
+function heroPlanHref(photo: (typeof heroCovers)[number], list: MeetEvent[]) {
+  const plan = list.find(event =>
+    (event.eventType === photo.title || event.title.toLowerCase().includes(photo.title.toLowerCase()))
+    && bookingState(event) === "open");
+  return plan ? eventUrl(plan) : `/events/?q=${encodeURIComponent(photo.title)}`;
+}
+
+function MobileHeroGallery({ list }: { list: MeetEvent[] }) {
+  const [selected, setSelected] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const swipeStart = useRef<number | null>(null);
+  const photo = heroCovers[selected];
+
+  function open(index: number, button: HTMLButtonElement) {
+    flushSync(() => setSelected(index));
+    trigger.current = button;
+    dialog.current?.showModal();
+  }
+
+  useEffect(() => {
+    const phone = window.matchMedia(PHONE_DECK_QUERY);
+    const sync = () => { if (!phone.matches) dialog.current?.close(); };
+    phone.addEventListener("change", sync);
+    return () => phone.removeEventListener("change", sync);
+  }, []);
+
+  return <div className="hero-backstage" role="region" aria-label="Featured meetups">
+    <div className="backstage-fan">
+      {heroCovers.map((cover, index) => (
+        <button key={cover.file} type="button" className={`backstage-card backstage-card-${index}`}
+          aria-label={`Preview ${cover.title}`} aria-haspopup="dialog"
+          onClick={event => open(index, event.currentTarget)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${heroImageBase}${cover.file}.webp`} alt="" width={440} height={440} decoding="async" />
+        </button>
+      ))}
+    </div>
+    <div className="backstage-index">
+      {heroCovers.map((cover, index) => (
+        <button key={cover.file} type="button" aria-haspopup="dialog" onClick={event => open(index, event.currentTarget)}>
+          {cover.title}
+        </button>
+      ))}
+    </div>
+    <dialog ref={dialog} className="backstage-detail" aria-labelledby="backstage-title"
+      onClose={() => trigger.current?.focus({ preventScroll: true })}>
+      <button type="button" className="backstage-close" aria-label="Close meetup preview"
+        onClick={() => dialog.current?.close()}>×</button>
+      <div key={photo.file} className="backstage-feature"
+        onPointerDown={event => { swipeStart.current = event.clientX; }}
+        onPointerCancel={() => { swipeStart.current = null; }}
+        onPointerUp={event => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (start === null || Math.abs(event.clientX - start) < 45) return;
+          const step = event.clientX < start ? 1 : -1;
+          setSelected(index => (index + step + heroCovers.length) % heroCovers.length);
+        }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`${heroImageBase}${photo.file}.webp`} alt="" width={440} height={440} decoding="async" />
+      </div>
+      <h2 id="backstage-title">{photo.title}</h2>
+      <div className="backstage-thumbs" role="group" aria-label="Choose a meetup">
+        {heroCovers.map((cover, index) => (
+          <button key={cover.file} type="button" aria-label={cover.title} aria-pressed={selected === index}
+            onClick={() => setSelected(index)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${heroImageBase}${cover.file}.webp`} alt="" width={64} height={64} loading="lazy" />
+          </button>
+        ))}
+      </div>
+      <Link className="btn btn-sun" href={heroPlanHref(photo, list)}
+        onClick={() => dialog.current?.close()}>See plans <Arrow /></Link>
+    </dialog>
+  </div>;
+}
+
 function HangingHeroCards() {
   const { list } = useCityPlans();
   const start = useRef<{x:number;y:number} | null>(null);
-  return <div className="swap-art" aria-label="Featured meetup cards">
+  return <>
+  <div className="swap-art" aria-label="Featured meetup cards">
     <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
     {heroCovers.map((photo, index) => <figure key={photo.title} className={`pol pol-${index}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <Link className="pol-event-link" href={(() => {
-        const event = list.find(event => (event.eventType === photo.title || event.title.toLowerCase().includes(photo.title.toLowerCase())) && bookingState(event) === "open");
-        return event ? eventUrl(event) : `/events/?q=${encodeURIComponent(photo.title)}`;
-      })()} aria-label={`Find ${photo.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+      <Link className="pol-event-link" href={heroPlanHref(photo, list)} aria-label={`Find ${photo.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
         onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
         <img src={heroImageBase + photo.file + ".webp"} width={440} height={440} alt="" loading="eager" decoding="async" />
         <span className="pol-quip">{photo.quip}</span>
@@ -454,7 +531,9 @@ function HangingHeroCards() {
       <figcaption>{photo.title}</figcaption>
     </figure>)}
     <span className="swap-sticker">Hosted<br />meetups</span>
-  </div>;
+  </div>
+  <MobileHeroGallery list={list} />
+  </>;
 }
 
 export function SwapHero() {

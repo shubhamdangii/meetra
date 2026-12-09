@@ -104,7 +104,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
  const request=p=>p.locator('#book button[type=submit]');
  for (const width of [320, 390, 600, 1366]) {
-   await check(`swap hero shows the city, event link and hanging cards at ${width}px`, async () => {
+   await check(`swap hero shows the city, event link and four cards at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });
      const { page, state } = f;
      const plan = state.plans[3];
@@ -121,10 +121,20 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
      await expect(hero.locator('.tag')).toContainText('Jaipur');
      await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet new people.');
-     await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
-     await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
-     for (const photo of await hero.locator('.swap-art figure img').all()) {
+     const artwork=hero.locator(width<=600?'.backstage-fan img':'.swap-art figure img');
+     await expect(artwork).toHaveCount(4);
+     for (const photo of await artwork.all()) {
        await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+     }
+     if(width<=600){
+       await hero.getByRole('button',{name:'Cake Painting',exact:true}).tap();
+       const detail=hero.getByRole('dialog',{name:'Cake Painting'});
+       await expect(detail.getByRole('link',{name:'See plans'})).toHaveAttribute('href',/id=hero-1/);
+       await detail.getByRole('button',{name:'Close meetup preview'}).tap();
+       await expect(detail).toBeHidden();
+     }else{
+       await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href',/id=hero-1/);
+       await expect(hero.getByRole('region',{name:'Featured meetups'})).toBeHidden();
      }
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
@@ -867,31 +877,39 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    ]}));
    await p.goto(base+'/');
    if(process.env.EXPLORE_WEBKIT) await p.waitForLoadState('networkidle');
-   const hero=p.locator('.swap-art');
-   await expect(hero.locator('figure')).toHaveCount(4);
-   await expect.poll(()=>hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
-   await expect(hero.locator('.swap-string')).toBeVisible();
-   const cards=await hero.locator('figure').all();
-   for(const card of cards){
-     await expect(card).toHaveCSS('animation-name','hero-hang');
-     await expect(card.locator('figcaption')).toBeVisible();
+   const hero=p.getByRole('region',{name:'Featured meetups'});
+   const fan=hero.locator('.backstage-fan');
+   await expect(fan.getByRole('button')).toHaveCount(4);
+   const arc=await fan.getByRole('button').evaluateAll(cards=>cards.map(card=>{
+     const rect=card.getBoundingClientRect();
+     return rect.top+rect.height/2;
+   }));
+   expect(Math.max(arc[0],arc[3])).toBeLessThan(Math.min(arc[1],arc[2]));
+   await expect.poll(()=>fan.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
+   const cover=fan.getByRole('button',{name:'Preview Boards & Chai'});
+   if(process.env.BACKSTAGE_CAPTURE && width===390){
+     await hero.screenshot({path:`${process.env.BACKSTAGE_CAPTURE}-fan.png`,animations:'disabled'});
    }
-   await p.emulateMedia({reducedMotion:'reduce'});
-   for(const card of cards) await expect(card).toHaveCSS('animation-name','none');
-   expect(await hero.evaluate(el=>{
-     const art=el.getBoundingClientRect();
-     const figures=[...el.querySelectorAll('figure')];
-     const [top,left,right,bottom]=figures.map(x=>x.getBoundingClientRect());
-     return top.bottom<=Math.min(left.top,right.top)
-       && left.right<=right.left && Math.max(left.bottom,right.bottom)<=bottom.top
-       && figures.every(card=>{
-         const rect=card.getBoundingClientRect(),label=card.querySelector('figcaption');
-         return rect.left>=art.left && rect.right<=art.right
-           && getComputedStyle(card).rotate!=='none' && label.scrollWidth<=label.clientWidth;
-       });
-   })).toBe(true);
-   await p.emulateMedia({reducedMotion:'no-preference'});
-   await expect(hero.locator('.pol-quip').first()).toBeHidden();
+   await cover.tap();
+   const detail=hero.getByRole('dialog');
+   await expect(detail).toHaveAccessibleName('Boards & Chai');
+   await expect(detail.getByRole('link',{name:'See plans'})).toHaveAttribute('href','/event/?id=memory-804');
+   await expect(detail.getByRole('button',{name:'Boards & Chai',exact:true})).toHaveAttribute('aria-pressed','true');
+   await detail.getByRole('button',{name:'Cake Painting',exact:true}).tap();
+   await expect(detail.getByRole('heading',{name:'Cake Painting'})).toBeVisible();
+   await expect(detail.getByRole('link',{name:'See plans'})).toHaveAttribute('href',/q=Cake%20Painting/);
+   const art=detail.locator('.backstage-feature');
+   const box=await art.boundingBox();
+   await art.dispatchEvent('pointerdown',{clientX:box.x+box.width-20,clientY:box.y+30});
+   await art.dispatchEvent('pointerup',{clientX:box.x+20,clientY:box.y+30});
+   await expect(detail.getByRole('heading',{name:'Book Swap'})).toBeVisible();
+   if(process.env.BACKSTAGE_CAPTURE && width===390){
+     await detail.getByRole('button',{name:'Cake Painting',exact:true}).tap();
+     await detail.screenshot({path:`${process.env.BACKSTAGE_CAPTURE}-detail.png`,animations:'disabled'});
+   }
+   await detail.getByRole('button',{name:'Close meetup preview'}).tap();
+   await expect(detail).toBeHidden();
+   await expect(cover).toBeFocused();
    await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
    await expect(p.getByRole('button',{name:/(Play|Pause) plan carousel/})).toHaveCount(0);
@@ -930,12 +948,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const rope=getComputedStyle(el.parentElement.firstElementChild,'::before');
      return parseFloat(rope.height);
    })).toBeLessThanOrEqual(16);
-   if(process.env.COMPACT_CAPTURE){
-     await hero.scrollIntoViewIfNeeded();
-     await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-hero-${width}.png`,animations:'disabled'});
-     await message.scrollIntoViewIfNeeded();
-     await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-charm-${width}.png`,animations:'disabled'});
-   }
    await close(f);
  });
  await check('Playful public paths at 390px: hero, empty Explore, optional booking note, footer and 404', async () => {
@@ -943,7 +955,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const {page,state} = f;
    state.plans[3].category = 'games';
    await page.goto(base+'/');
-   await expect(page.getByRole('link',{name:'Find Boards & Chai'})).toHaveAttribute('href','/event/?id=memory-804');
+   await page.getByRole('button',{name:'Boards & Chai',exact:true}).tap();
+   const gallery=page.getByRole('dialog',{name:'Boards & Chai'});
+   await expect(gallery.getByRole('link',{name:'See plans'})).toHaveAttribute('href','/event/?id=memory-804');
+   await gallery.getByRole('button',{name:'Close meetup preview'}).tap();
    await expect(page.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await page.goto(base+'/events/?q=no-results-for-this-test');
    await expect(page.getByText('Itni specific choice toh rishtedaar bhi nahi rakhte.')).toBeVisible();
