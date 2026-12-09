@@ -1,6 +1,7 @@
 "use client";
 import { MAX_ORIGINAL_MB, compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
+import { ProfileMemberCard } from "../profile/ProfileMemberCard";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -244,6 +245,9 @@ function ProfileForm() {
       </section>
       {photoMsg && <p role="status" className={`form-msg ${photoMsg.includes("saved") ? "ok" : ""}`}>{photoMsg}</p>}
       {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
+
+      <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
+        bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
 
       <section className="pf-completion" aria-labelledby="pf-completion-title">
         <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
