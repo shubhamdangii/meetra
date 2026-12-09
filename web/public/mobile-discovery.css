@@ -157,3 +157,18 @@
   .landing-below .overheard .gallery-track{padding-bottom:6px}
   .landing-below #how{padding-top:14px}
 }
+
+.deck-ring{display:contents}
+@media (max-width: 600px){
+  .deck-circular{perspective:760px;perspective-origin:50% 35%}
+  .deck-circular .deck-ring{
+    display:block;position:absolute;inset:0;transform-style:preserve-3d;touch-action:pan-y;
+  }
+  .deck-circular .deck-card{
+    width:clamp(130px,42vw,192px);border-radius:19px;
+    box-shadow:0 13px 26px rgba(48,68,4,.24);backface-visibility:visible;
+  }
+  .deck-circular .deck-card.front{box-shadow:0 16px 31px rgba(48,68,4,.26),0 0 0 3px var(--neon)}
+  .deck-circular .deck-rear{pointer-events:none}
+  .deck-circular .deck-rear :is(.deck-title,.deck-tag,.deck-pip,.deck-hit){visibility:hidden}
+}

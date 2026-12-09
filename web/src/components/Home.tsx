@@ -1,6 +1,6 @@
 "use client";
 // Interactive parts of the home page.
-import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -546,6 +546,29 @@ export function Deck() {
   const handKey = hand.map((e) => e.id).join("|");
   useEffect(() => { setFront(0); }, [when, handKey]);
   const n = hand.length;
+  const circular = phoneDeck && n > 1;
+  const ringStep = 360 / Math.max(n, 1);
+  const ringRadius = (cardWidth + 14) / (2 * Math.tan(Math.PI / Math.max(n, 6)));
+  const ringRotation = useMotionValue(0);
+  const ringDrag = useTransform(() =>
+    circular ? ringRotation.get() + offset.get() * ringStep / (cardWidth * deckSpacing) : 0);
+  useEffect(() => {
+    if (!circular) {
+      ringRotation.set(0);
+      return;
+    }
+    const angle = ringRotation.get();
+    const desired = -(front % n) * ringStep;
+    let delta = ((desired - angle + 180) % 360 + 360) % 360 - 180;
+    // Either direction reaches the other side of a two-card ring.
+    if (delta === -180 && offset.get() > 0) delta = 180;
+    if (reduceMotion) {
+      ringRotation.set(angle + delta);
+      return;
+    }
+    const snap = animate(ringRotation, angle + delta, deckTransition);
+    return () => snap.stop();
+  }, [circular, front, n, offset, reduceMotion, ringRotation, ringStep]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || n < 2) return;
@@ -649,7 +672,7 @@ export function Deck() {
           <div className="deck-empty"><Empty title={`Nothing ${when === "all" ? "coming up" : WHENS.find(([v]) => v === when)?.[1].toLowerCase()} yet.`}><Link href="/events/" style={{ textDecoration: "underline" }}>See every plan</Link></Empty></div>
         ) : (
           <>
-            <motion.div className="deck-fan" style={{ x: offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
+            <motion.div className={`deck-fan${circular ? " deck-circular" : ""}`} style={{ x: circular ? 0 : offset }} ref={fanRef} role="region" aria-roledescription="carousel" aria-label="Upcoming plans" onKeyDown={ev => {
               if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
                 ev.preventDefault(); go(ev.key === "ArrowLeft" ? -1 : 1);
                 requestAnimationFrame(() => fanRef.current?.querySelector<HTMLElement>(".front .deck-hit")?.focus({preventScroll:true}));
@@ -697,19 +720,29 @@ export function Deck() {
                 event.stopPropagation();
               }
             }}>
+              <motion.div className="deck-ring" style={{ rotateY: ringDrag,
+                transformOrigin: circular ? `50% 50% -${ringRadius}px` : undefined }}>
               {hand.map((e, k) => {
                 let off = k - (front % n); if (off > n / 2) off -= n; if (off <= -n / 2) off += n;
                 const rel = off === 0 ? 0 : 1;
                 const s = flow(off, cardWidth);
                 const jump = prevFront.current !== null && Math.abs(offOf(k, prevFront.current) - off) > 1;
-                const hide = n >= 4 && n % 2 === 0 && off === n / 2;   // the one card left over with an even count stays out of sight
+                const hide = !circular && n >= 4 && n % 2 === 0 && off === n / 2;
                 const far = Math.abs(off) >= 2;
+                const angle = k * ringStep;
+                const radians = angle * Math.PI / 180;
+                const depth = 1 - Math.cos(radians);
+                const pose = circular
+                  ? { x: Math.sin(radians) * ringRadius, y: 0, z: -depth * ringRadius,
+                      rotateY: angle, scale: 1, opacity: 1 - (1 - Math.cos(off * ringStep * Math.PI / 180)) * 0.22 }
+                  : { x: s.x, y: 0, z: 0, rotateY: s.rotateY, scale: s.scale, opacity: hide ? 0 : s.opacity };
                 const img = coverOf(e);
                 const phase = eventPhase(e, phaseNow);
                 return (
-                  <motion.div key={e.id} className={`deck-card ${rel === 0 ? "front" : ""}`} style={{ zIndex: s.z }} aria-hidden={hide || undefined}
-                    initial={reduceMotion ? false : { opacity: 0, y: 60, x: "0%" }} animate={{ opacity: hide ? 0 : s.opacity, x: s.x, y: 0, rotateY: s.rotateY, scale: s.scale }}
-                    transition={jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
+                  <motion.div key={e.id} className={`deck-card${rel === 0 ? " front" : ""}${circular && far ? " deck-rear" : ""}`}
+                    style={{ zIndex: circular ? undefined : s.z }} aria-hidden={hide || (circular && far) || undefined}
+                    initial={reduceMotion || circular ? false : { opacity: 0, y: 60, x: "0%" }} animate={pose}
+                    transition={circular || jump || reduceMotion ? { duration: 0 } : { type: "tween", ...deckTransition }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img className="deck-img" src={img} alt="" draggable={false} loading="lazy" />
@@ -725,6 +758,7 @@ export function Deck() {
                   </motion.div>
                 );
               })}
+              </motion.div>
             </motion.div>
             {n > 1 && <div className="deck-navigation" aria-label="Carousel controls">
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"

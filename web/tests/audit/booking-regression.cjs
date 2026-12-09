@@ -143,6 +143,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      {...plan,id:911,plan_ref:'desktop-911',title:'Boards & Chai',category:'games'},
      {...plan,id:912,plan_ref:'desktop-912',title:'Introverts Dinner',category:'food'},
    ];
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const discovery=page.locator('.laptop-discovery');
    await expect(discovery.locator('.laptop-event-card')).toHaveCount(3);
@@ -187,6 +188,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    for (const [id, title] of [[901, 'Second plan'], [902, 'Third plan']]) {
      state.plans.push({ ...state.plans[3], id, plan_ref: `memory-${id}`, title });
    }
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base + '/');
    const carousel = page.getByRole('region', { name: 'Upcoming plans' });
    await carousel.hover();
@@ -212,6 +214,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const {page,state} = f;
    state.plans.push({...state.plans[3],id:901,plan_ref:'memory-901',title:'Second plan'});
    await page.emulateMedia({ reducedMotion:'no-preference' });
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    await page.getByRole('button',{name:'Pause plan carousel'}).click();
    const fan = page.getByRole('region',{name:'Upcoming plans'});
@@ -228,31 +231,37 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('landing carousel touch drag settles within one card and retains tap navigation', async () => {
    const f = await fixture({width:390,touch:true});
    const {page,state} = f;
-   for (const id of [901,902]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`});
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+   const coverFiles=['boards-and-chai','cake-painting','book-swap','pottery-and-chai'];
+   state.plans[3].image_url='/images/landing/boards-and-chai.webp';
+   for (const id of [901,902,903,904,905]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`,
+     image_url:`/images/landing/${coverFiles[(id-900)%coverFiles.length]}.webp`});
    await page.goto(base + '/');
    await expect(page.getByRole('button',{name:'Pause plan carousel'})).toHaveCount(0);
    const fan = page.getByRole('region',{name:'Upcoming plans'});
    const front = fan.locator('.front .deck-hit');
    await expect(front).toHaveAttribute('href',/memory-804$/);
+   await expect(fan.locator('.deck-rear')).toHaveCount(3);
    await front.scrollIntoViewIfNeeded();
+   if(process.env.DEAL_RING_CAPTURE) await fan.screenshot({path:process.env.DEAL_RING_CAPTURE,animations:'disabled'});
    const box = await front.boundingBox();
    const x = box.x + box.width / 2, y = box.y + box.height / 2;
    const cdp = await page.context().newCDPSession(page);
    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
    await touch('touchStart',[{x,y}]);
    for (const dx of [12,35,75,125,155]) await touch('touchMove',[{x:x-dx,y}]);
-   const shift = () => fan.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
-   const spacing = await fan.locator('.deck-card').first().evaluate(el=>el.offsetWidth*0.58);
-   await expect.poll(shift).toBeLessThan(-20);
-   expect(Math.abs(await shift())).toBeLessThanOrEqual(spacing + 1);
+   const ring=fan.locator('.deck-ring');
+   const rotation=()=>ring.evaluate(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m31);
+   await expect.poll(rotation).toBeLessThan(-0.2);
+   expect(Math.abs(await rotation())).toBeLessThanOrEqual(Math.sin(Math.PI/3)+0.01);
    await touch('touchEnd',[]);
    await expect(front).toHaveAttribute('href',/memory-901$/);
-   await expect.poll(shift).toBe(0);
+   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
    await expect(page).toHaveURL(base+'/');
    await touch('touchStart',[{x,y}]);
    await touch('touchMove',[{x:x+16,y}]);
    await touch('touchEnd',[]);
-   await expect.poll(shift).toBe(0);
+   await expect.poll(rotation).toBeCloseTo(-Math.sin(Math.PI/3),2);
    await expect(front).toHaveAttribute('href',/memory-901$/);
    const beforeScroll = await page.evaluate(()=>scrollY);
    await touch('touchStart',[{x,y}]);
