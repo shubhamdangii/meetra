@@ -19,6 +19,8 @@ import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
+import { HeroSanta } from "./HeroSanta";
+import santaStyles from "./HeroSanta.module.css";
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -462,7 +464,10 @@ export function SwapHero() {
     <div className="wrap swap-grid">
       <div className="swap-text">
         <HeroCount />
-        <h1 className="swap-h1">Come solo. <span className="swap-to">Meet new people.</span></h1>
+        <div className={santaStyles.heading}>
+          <h1 className="swap-h1">Come solo. <span className="swap-to">Meet your people.</span></h1>
+          <HeroSanta />
+        </div>
         <p className="hero-sub">Find small group meetups near you. Pick a date, request a seat, and meet people in real life.</p>
         <div className="hero-ctas"><Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link><a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a></div>
       </div>
