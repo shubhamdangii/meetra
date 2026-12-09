@@ -11,7 +11,7 @@ type Member = { user_id: string; display_name: string; avatar_url: string | null
 type Room = Omit<RoomSummary, "unread"> & { members: Member[] };
 type Message = { id: number; sender_id: string | null; sender_name: string; sender_avatar: string | null; body: string; created_at: string };
 const fields = "id,sender_id,sender_name,sender_avatar,body,created_at";
-const date = (value: string) => new Date(value).toLocaleString();
+const date = (value: string) => new Date(value).toLocaleString("en-IN", {day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const PAGE = 50;
 
 export default function ChatPage() {
@@ -36,9 +36,14 @@ function Inbox({ client }: { client: SupabaseClient }) {
     void load(); const timer = setInterval(load, 15000);
     return () => { active = false; clearInterval(timer); };
   }, [client]);
+  const active = rooms?.filter(r => r.can_send) ?? [];
+  const archived = rooms?.filter(r => !r.can_send) ?? [];
+  const roomLink = (r: RoomSummary) => <Link key={r.plan_ref} href={chatHref(r.plan_ref)} className={styles.room}><b>{r.title}</b><span>{r.can_send ? "Active" : "Read-only"}{r.unread ? ` · ${r.unread} unread` : ""}</span></Link>;
   return <section className={styles.shell}><h1>Community chats</h1><p>Private groups for your confirmed events.</p>
-    {error ? <p role="alert">Could not load your groups. Retrying…</p> : rooms === null ? <p role="status">Loading…</p> : !rooms.length ? <p>No groups yet. Your confirmed event groups will appear here.</p> : rooms.map(r =>
-      <Link key={r.plan_ref} href={chatHref(r.plan_ref)} className={styles.room}><b>{r.title}</b><span>{r.can_send ? "Active" : "Read-only"}{r.unread ? ` · ${r.unread} unread` : ""}</span></Link>)}
+    {error ? <p role="alert">Could not load your groups. Retrying…</p> : rooms === null ? <p role="status">Loading…</p> : !rooms.length ? <p>No groups yet. Your confirmed event groups will appear here.</p> : <>
+      <h2 className={styles.groupHeading}>Active chats · {active.length}</h2>{active.length ? active.map(roomLink) : <p>No active chats.</p>}
+      {archived.length > 0 && <details className={styles.archive} open={active.length===0}><summary>Archived chats · {archived.length}</summary>{archived.map(roomLink)}</details>}
+    </>}
   </section>;
 }
 
@@ -147,7 +152,7 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
     } catch { setNotice("Report failed. Please retry."); }
     finally { setReportBusy(false); }
   };
-  return <section className={styles.shell}>
+  return <section className={`${styles.shell} ${styles.roomShell}`}>
     <h1>{room.title}</h1><p><Link href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
     <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}</li>)}</ul></details>
     <div className={styles.log} ref={log} role="log" aria-label="Event chat messages" onScroll={() => {
@@ -158,11 +163,11 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
       {!messages.length && <p>No messages yet. Say hello!</p>}
       {messages.map(m => <article className={styles.message} data-own={m.sender_id === uid} key={m.id}>
         <div className={styles.sender}>{m.sender_avatar && <img src={m.sender_avatar} alt="" width={24} height={24} loading="lazy" referrerPolicy="no-referrer" />}<b>{m.sender_id === uid ? "You" : m.sender_name}</b><time dateTime={m.created_at}>{date(m.created_at)}</time></div>
-        <p>{m.body}</p>{m.sender_id !== uid && <button className="linkish" onClick={() => { setReport(m.id); setReason(""); }}>Report</button>}
+        <p>{m.body}</p>{m.sender_id !== uid && <details className={styles.messageActions}><summary aria-label="Message actions">⋯</summary><button className="linkish" onClick={() => { setReport(m.id); setReason(""); requestAnimationFrame(() => document.getElementById("chat-report")?.scrollIntoView({block:"nearest"})); }}>Report</button></details>}
       </article>)}
     </div>
     {writable ? <form className={styles.composer} onSubmit={e => { e.preventDefault(); void send(); }}><textarea aria-label="Message" placeholder="Write a message…" value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} rows={2} /><button className="btn btn-ink" disabled={busy || !draft.trim()}>{busy ? "Sending…" : "Send"}</button></form> : <p role="status">This chat is read-only. You can still read the full history.</p>}
-    {report !== null && <form className={styles.report} onSubmit={e => { e.preventDefault(); void submitReport(); }}><label>Why are you reporting this message?<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} required /></label><button className="btn btn-ink" disabled={reportBusy || !reason.trim()}>Submit report</button><button type="button" className="btn btn-white" onClick={() => setReport(null)}>Cancel</button></form>}
+    {report !== null && <form id="chat-report" className={styles.report} onSubmit={e => { e.preventDefault(); void submitReport(); }}><label>Why are you reporting this message?<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} required /></label><button className="btn btn-ink" disabled={reportBusy || !reason.trim()}>Submit report</button><button type="button" className="btn btn-white" onClick={() => setReport(null)}>Cancel</button></form>}
     {notice && <p role="status">{notice}</p>}
   </section>;
 }

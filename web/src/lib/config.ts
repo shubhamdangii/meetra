@@ -9,7 +9,7 @@ export const CONFIG: {
 } = {
   brand: "minglos",                 // shown as "minglos." everywhere
   tagline: "Hosted meetups for people coming solo.",
-  whatsapp: "910000000000",        // your WhatsApp number with country code, no +
+  whatsapp: process.env.NEXT_PUBLIC_MINGLOS_WHATSAPP || "",        // your WhatsApp number with country code, no +
   email: "support.minglos@gmail.com",
   instagram: "https://instagram.com/minglos.in",
   whatsappCommunity: "https://chat.whatsapp.com/",

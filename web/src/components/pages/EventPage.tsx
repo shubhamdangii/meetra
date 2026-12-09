@@ -218,20 +218,7 @@ function EventDetails() {
         if (e.seats - data[0].approved_seats < 2) return setRequestError("Two seats are no longer available. Change to one seat if available, or choose another date.");
       }
       const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
-      // paid plans: pay first (Razorpay); the verified payment creates the seat request. Waiting list stays free.
-      if (paid && !full) {
-        setBusy(true);
-        try {
-          const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, price_hint: e.price });
-          setBusy(false);
-          if (!seat) return showPlanReaction({ kind: "checkout", amount: dismissedAmount });
-          generation.current++;
-          burstFrom(submitBtn, ["🎉", "🥳", "✨", "💖", "💸"]);
-          setMyReq({ id: seat.id, status: seat.status as NonNullable<MyReq>["status"], party_size: seat.party_size, paid_at: seat.paid_at ?? new Date().toISOString() });
-          toast("Paid ✓ Request sent. Refunded automatically if you don't get a seat");
-        } catch (err) { setBusy(false); setRequestError((err as Error).message); }
-        return;
-      }
+      // Requests are free; approval is required before checkout.
       setBusy(true);
       const row = { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending" };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
@@ -413,9 +400,10 @@ function EventDetails() {
                   <div className="entry-picks" role="group" aria-label="Apni entry choose karo"><small>Apni entry choose karo (optional)</small>{entryLines.map(line =>
                     <button type="button" key={line} className="pill" aria-pressed={ice === line} onClick={() => setIce(ice === line ? "" : line)}>{line}</button>)}</div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
-                  {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Full refund if you don&apos;t get a seat.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
+                  {moreDates.length > 0 && <p><a href="#more-dates-heading" className="linkish">Choose another date ({moreDates.length} available)</a></p>}
+                  {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} No payment is collected until your request is approved.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : paid ? `Pay ${due(friend ? 2 : 1)} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+                  <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
                   {auth.enabled && (
                     <div className="priority">
                       <b>Seats go to the most complete profiles first.</b>
@@ -426,9 +414,9 @@ function EventDetails() {
                     </div>
                   )}
                   {(!auth.enabled || auth.session) && <p className="fine">{!auth.enabled
-                    ? "Opens WhatsApp. Your host confirms your request there, then you pay. Only your host sees your number."
-                    : paid && !full ? "Payment is collected before review. Only your host sees your number."
-                    : paid ? "Pay only if a seat opens and you’re approved. Only your host sees your number."
+                    ? "Contact the team to request a seat. Pay only after confirmation."
+                    : paid && !full ? "Request for free. Pay only after approval."
+                    : paid ? "Pay only if a seat opens and you’re approved."
                     : "Check Your plans for confirmation after the team reviews your request."}</p>}
                 </motion.form>
               )}
@@ -438,7 +426,7 @@ function EventDetails() {
       </div>
 
       {moreDates.length > 0 && <section className="sec" style={{ paddingBottom: 0 }} aria-labelledby="more-dates-heading">
-        <div className="group-head"><h3 id="more-dates-heading">More dates</h3></div>
+        <div className="group-head"><h3 id="more-dates-heading">Choose another date</h3></div>
         <ul className={styles.dates}>
           {moreDates.slice(0, 4).map(x => <li key={x.id}><Link className="btn btn-white btn-sm" href={eventUrl(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}
         </ul>
@@ -468,7 +456,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
     <div className={styles.location}>
       {loc?.allowed ? (
         loc.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
-      ) : <p className="muted">Only an approximate area is shown. Exact venue details appear in Your Plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
+      ) : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
       {loc?.allowed && (loc.address || loc.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
       {meet?.meeting_point && <p><b>Meeting point</b> · {meet.meeting_point}</p>}

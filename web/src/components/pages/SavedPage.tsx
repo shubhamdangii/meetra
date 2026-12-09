@@ -25,6 +25,8 @@ export default function SavedPage() {
   const isHost = useIsHost();
   const { rows, setRows, reload, loadError } = useMyRequests();
   const pastEvents = usePastBookedEvents(rows, byId, customLoaded);
+  const [historyLimit, setHistoryLimit] = useState(10);
+  const [cancelledLimit, setCancelledLimit] = useState(10);
   const [chosenTab, setChosenTab] = useState<"upcoming" | "past" | "saved" | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -91,12 +93,13 @@ export default function SavedPage() {
       </section>
       <section hidden={tab !== "past"} aria-label="Past and cancelled bookings">
         <div className="yp-section-head"><h2>Past plans</h2><span>{past.length} event{past.length !== 1 ? "s" : ""}</span></div>
-        {loading ? <div className="skeleton" style={{minHeight:140}} /> : !loadError && (past.length ? <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
+        {loading ? <div className="skeleton" style={{minHeight:140}} /> : !loadError && (past.length ? <div className="plan-list past">{past.slice(0,historyLimit).map(({ e, r }, i) => r?.status === "attended"
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
           : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title="No past plans yet">Your completed plans and reviews will appear here.<div>{find}</div></Empty>)}
+        {past.length > historyLimit && <button className="btn btn-white" onClick={() => setHistoryLimit(n => n+10)}>Load more past plans ({past.length-historyLimit})</button>}
         {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Cancelled bookings">
           <div className="yp-section-head"><h2>Cancelled bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
-          <div className="plan-list past">{cancelled.map(r => {
+          <div className="plan-list past">{cancelled.slice(0,cancelledLimit).map(r => {
             const event = byId(r.plan_ref);
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
@@ -108,7 +111,7 @@ export default function SavedPage() {
               <p className="plan-note">This booking no longer holds a seat.</p>
             </article>;
           })}</div>
-        </section>}
+        {cancelled.length > cancelledLimit && <button className="btn btn-white" onClick={() => setCancelledLimit(n => n+10)}>Load more cancelled bookings</button>}</section>}
       </section>
       <section hidden={tab !== "saved"} aria-label="Saved events">
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
@@ -163,7 +166,7 @@ function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
   const [busy, setBusy] = useState(false);
   const msLeft = startsAt(e).getTime() - Date.now();
   if (msLeft <= 0 || msLeft > 3 * 864e5) return null;
-  if (at) return <span className="imin done">I&apos;m in ✅</span>;
+  if (at) return <span className="imin done">Confirm attendance</span>;
   return (
     <button type="button" className="btn btn-sun btn-sm imin" disabled={busy} onClick={async (ev) => {
       if (!auth.client) return;
@@ -174,7 +177,7 @@ function ImIn({ r, e }: { r: MyRequest; e: MeetEvent }) {
       if (error) return toast("⚠️ " + error.message);
       setAt(String(data)); burstFrom(btn, ["✅", "🙌", "✨"], 10); toast("Your host knows you're coming ✓");
       } catch { toast("Couldn’t reconfirm. Please retry."); } finally { setBusy(false); }
-    }}>I&apos;m in ✅</button>
+    }}>Confirm attendance</button>
   );
 }
 
@@ -186,7 +189,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const unpaid = needsPayment(e, r);
   const paymentOpen = bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
-  const label = !r ? "Sent on WhatsApp" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
+  const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
     : unpaid ? (paymentOpen ? "Payment required" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Requested · Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" ? "amber" : confirmed ? "green" : "neutral";
@@ -211,7 +214,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       <PlanHeader e={e} label={label} tone={tone} />
       {!past && unpaid && !paymentOpen && <p className="plan-note">Payment deadline passed. Contact support about your seat.</p>}
       {!past && unpaid && paymentOpen && (
-        <div className="pay-box"><div className="yp-payline"><span>Approved by host or team</span><b>{amount}</b></div>
+        <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>
       )}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}

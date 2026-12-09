@@ -19,7 +19,7 @@ function PastList() {
     <div className="wrap">
       <section className="page-hero">
         <span className="eyebrow">Past nights</span>
-        <h1>Been there, <span className="serif">together.</span></h1>
+        <h1>Past <span className="serif">experiences.</span></h1>
         <p>From the first awkward hello to the group photo at the end. A look inside the plans that already happened.</p>
       </section>
       <section className="past-host-invite" aria-label="Featured event diary">

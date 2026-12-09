@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
       const planRef = String(body.plan_ref ?? "");
       const party = Number(body.party_size ?? 1), requestId = body.request_id == null ? null : Number(body.request_id);
       if (!/^[a-z0-9][a-z0-9-]{2,120}$/.test(planRef) || !Number.isInteger(party) || party < 1 || party > 2 || (requestId !== null && (!Number.isSafeInteger(requestId) || requestId <= 0))) return json(req, { error: "Invalid event or participant selection" }, 400);
+      if (requestId === null) return json(req, { error: "Request a seat and wait for approval before paying." }, 409);
       const { data: pay, error } = await admin.rpc("payment_reserve_checkout", {
         p_user: me.id, p_ref: planRef, p_request: requestId, p_party: party,
         p_ice: body.icebreaker ? String(body.icebreaker).slice(0,300) : null,

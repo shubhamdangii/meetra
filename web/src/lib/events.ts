@@ -216,7 +216,7 @@ export function runningCover(e: MeetEvent): string | null {
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "₹0" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>
-  ({ free: "booking fee · extras may apply", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
+  ({ free: "booking fee · extras may apply", reservation: "booking fee", "per person": "per person", estimate: "estimated total" })[e.priceType];
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
 export const eventSeriesKey = (e: MeetEvent) =>
   JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);
@@ -225,7 +225,7 @@ export const palette = (i: number): [string, string] => PALETTES[i % PALETTES.le
 export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c) || "your city");
 
 export function whatsappLink(text: string) {
-  return `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
+  return /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}` : `mailto:${CONFIG.email}?subject=Minglos%20support&body=${encodeURIComponent(text)}`;
 }
 
 /** Price filter shared by Home and Explore: Free · ₹99 · more than ₹99 */

@@ -16,7 +16,7 @@ export type Req = {
 };
 const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin", refund: "Refund" };
 const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
-const TABS = [["all", "All"], ["pending", "Waiting"], ["approved", "Done"], ["rejected", "Rejected"]] as const;
+const TABS = [["all", "All"], ["pending", "Waiting"], ["approved", "Approved"], ["rejected", "Rejected"]] as const;
 /** One tab per kind of change, so events, hosts, payments and team changes are never mixed up. */
 const KINDS = [["", "All"], ["event", "🚀 Events"], ["host", "🎙️ Hosts"], ["refund", "💳 Payments"], ["team", "👥 Team"], ["brand", "🤝 Brands"]] as const;
 type Lead = { id: number; name: string; company: string; kind: string; city_slug: string | null; status: string; created_at: string };
@@ -94,7 +94,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
 
   return (
     <motion.section className="ops-approvals" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <div className="ops-kpis approval-kpis">{([["pending", "Waiting", "Needs a decision"], ["approved", "Approved", "Already live"], ["rejected", "Rejected", "Needs attention"]] as const).map(([k,l,desc]) => <button key={k} type="button" className={"ops-kpi " + (k === "pending" ? "pending" : "")} aria-pressed={kind !== "brand" && tab === k} onClick={() => { if (kind === "brand") setKind(""); setTab(tab === k && kind !== "brand" ? "all" : k); }}><span>{l}</span><b>{r.data ? (kind === "brand" ? r.data.filter(x => x.status === k).length : count(k)) : "…"}</b><small>{desc}</small></button>)}</div>
+
       <details className="ops-info"><summary>How approvals work</summary><p>Every admin change is listed here. Main admins don&apos;t need each other: changes are live as soon as one admin makes them, and the other gets an FYI. Old requests that still wait can be approved by either admin.</p></details>
       <div className="ops-search"><input className="adm-search" aria-label="Search approvals" placeholder="Search approvals" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" onClick={() => { done(); if (kind === "brand") leads.reload(); }} aria-label="Refresh" disabled={kind === "brand" ? leads.loading : r.loading}>↻ Refresh</button></div>
       <div className="ops-tabs" role="tablist" aria-label="Type">{KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l} <small>{(k === "brand" ? leads.data : r.data) ? kindCount(k) : "…"}</small></button>)}</div>

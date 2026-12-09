@@ -199,11 +199,12 @@ export default function EventsPage() {
       </div>
 
       <div className="x-quick-dates x-category-quick" role="group" aria-label="Quick category filters">
-        {(CATEGORIES as {id: string; label: string}[]).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
+        {(CATEGORIES as {id: string; label: string}[]).filter((c,i) => i < 5 || c.id === cat).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
+        <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>More categories</button>
         <button type="button" className={`x-quick-date${openOnly ? " on" : ""}`} aria-pressed={openOnly} onClick={() => setParam("booking", openOnly ? "" : "open")}>Taking requests</button>
       </div>
       <div className="x-results">
-        <span role="status">{ready && customLoaded ? `${list.length} event date${list.length === 1 ? "" : "s"}${groupDates && view === "list" && displayPlans.length !== list.length ? ` · ${displayPlans.length} distinct listings` : ""}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <span role="status">{ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>

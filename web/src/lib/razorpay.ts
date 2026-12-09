@@ -38,7 +38,7 @@ function paidResult(data: Settlement | null): PaidSeat | null {
 }
 
 /** One active checkout per member/event. Recover the same order after a lost callback. */
-export async function payForSeat(client: SupabaseClient, body: { plan_ref: string; party_size?: number; icebreaker?: string | null; price_hint?: number; request_id?: number }): Promise<SeatCheckout> {
+export async function payForSeat(client: SupabaseClient, body: { plan_ref: string; party_size?: number; icebreaker?: string | null; price_hint?: number; request_id: number }): Promise<SeatCheckout> {
   const identity = await bounded(client.auth.getUser());
   if (!identity.data.user) throw new Error("Please log in again.");
   const scope = identity.data.user.id + ":" + body.plan_ref;
