@@ -964,7 +964,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
    }
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
-   await charm.scrollIntoViewIfNeeded();
+   await expect.poll(async()=>{
+     await charm.scrollIntoViewIfNeeded();
+     return charm.evaluate(button=>{
+       const rect=button.getBoundingClientRect();
+       return rect.top>=0 && rect.bottom<=innerHeight;
+     });
+   }).toBe(true);
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
       return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
