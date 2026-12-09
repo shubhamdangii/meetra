@@ -12,6 +12,51 @@ type Active = { session_id:string; verified_at:string; current_session:boolean }
 type History = { action:string; created_at:string };
 const asOne = <T,>(data: unknown): T | null => (Array.isArray(data) ? data[0] : data) as T | null;
 
+const ACTIVITY_PAGE_SIZE = 5;
+const activityLabels: Record<string, {label:string; tone:string}> = {
+  new_session: {label:"New admin session",tone:"positive"},
+  verified: {label:"Authenticator verified",tone:"positive"},
+  locked: {label:"Session locked",tone:"neutral"},
+  revoked: {label:"Session revoked",tone:"attention"},
+  authenticator_added: {label:"Authenticator added",tone:"positive"},
+  authenticator_removed: {label:"Authenticator removed",tone:"attention"},
+};
+
+function SecurityActivity({history,loading,failed,onRetry}:{history:History[];loading:boolean;failed:boolean;onRetry:()=>void}) {
+  const [page,setPage]=useState(0);
+  const totalPages=Math.max(1,Math.ceil(history.length/ACTIVITY_PAGE_SIZE));
+  const current=Math.min(page,totalPages-1);
+  const start=current*ACTIVITY_PAGE_SIZE;
+  useEffect(()=>{setPage(p=>Math.min(p,totalPages-1))},[totalPages]);
+  return <section className="admin-security-panel admin-security-activity" aria-labelledby="security-activity-heading">
+    <div className="admin-security-activity-head">
+      <div><h3 id="security-activity-heading">Security activity</h3><p className="muted">Latest 30 events · India time</p></div>
+      {!loading && !failed && <span className="admin-security-activity-count">{history.length} events</span>}
+    </div>
+    {loading ? <p className="admin-security-activity-empty" role="status">Loading activity…</p> :
+      failed ? <div className="admin-security-activity-empty"><p role="alert">Could not load security activity.</p><button type="button" className="btn btn-white btn-sm" onClick={onRetry}>Retry activity</button></div> :
+      !history.length ? <p className="admin-security-activity-empty">No security activity yet.</p> :
+      <>
+        <ol className="admin-security-activity-list" aria-label="Recent security events">
+          {history.slice(start,start+ACTIVITY_PAGE_SIZE).map((event,i)=>{
+            const item=activityLabels[event.action]??{label:event.action.replace(/_/g," "),tone:"neutral"};
+            return <li className="admin-security-activity-row" key={event.created_at+event.action+(start+i)}>
+              <span className={"admin-security-activity-dot "+item.tone} aria-hidden="true"/>
+              <div><strong>{item.label}</strong><time dateTime={event.created_at}>{fmtDT(event.created_at)} · {new Date(event.created_at).toLocaleDateString("en-IN",{year:"numeric",timeZone:"Asia/Kolkata"})}</time></div>
+            </li>;
+          })}
+        </ol>
+        <div className="admin-security-activity-foot">
+          <span role="status" aria-live="polite">Showing {start+1}–{Math.min(start+ACTIVITY_PAGE_SIZE,history.length)} of {history.length}</span>
+          {totalPages>1 && <nav aria-label="Security activity pagination">
+            <button type="button" disabled={current===0} onClick={()=>setPage(current-1)} aria-label="Previous activity page">‹ Prev</button>
+            <button type="button" disabled={current===totalPages-1} onClick={()=>setPage(current+1)} aria-label="Next activity page">Next ›</button>
+          </nav>}
+        </div>
+      </>}
+  </section>;
+}
+
 export function AdminSecurityGate({children}:{children:ReactNode}) {
   const { client,session,team,ready,logout }=useAuth();
   const uid=session?.user.id;
@@ -33,6 +78,8 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const [deviceNotice,setDeviceNotice]=useState("");
   const [sessions,setSessions]=useState<Active[]>([]);
   const [history,setHistory]=useState<History[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const [historyFailed,setHistoryFailed]=useState(false);
   const dialogRef=useRef<HTMLElement>(null);
   const lock=useRef(false);
   const seq=useRef(0);
@@ -46,7 +93,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     setCheckedFor(scope);
   },[client,scope,hasTeam]);
   useEffect(()=>{
-    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setOpen(false);
+    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setHistory([]);setHistoryLoading(true);setHistoryFailed(false);setOpen(false);
     if(!client || !scope || !hasTeam)return;
     void load().catch(()=>setError("Could not verify admin security."));
     const tick=setInterval(()=>void load().catch(()=>setStatus(null)),15000);
@@ -92,9 +139,16 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   },[hasTeam,status?.eligible,valid,open,factorsLoad]);
   const securityData=useCallback(async()=>{
     if(!client)return;
-    const [s,h]=await Promise.all([client.rpc("admin_security_sessions"),client.rpc("admin_security_history")]);
-    if(s.error || h.error){setError("Could not load active admin sessions.");return}
-    setSessions(s.data??[]);setHistory(h.data??[]);
+    setHistoryLoading(true);setHistoryFailed(false);
+    try {
+      const [s,h]=await Promise.all([client.rpc("admin_security_sessions"),client.rpc("admin_security_history")]);
+      if(s.error)setError("Could not load active admin sessions.");
+      else setSessions(s.data??[]);
+      if(h.error){setHistory([]);setHistoryFailed(true)}
+      else setHistory(h.data??[]);
+    } catch {
+      setHistory([]);setHistoryFailed(true);setError("Could not load active admin sessions.");
+    } finally {setHistoryLoading(false)}
   },[client]);
   useEffect(()=>{if(valid && open)void securityData().catch(()=>setError("Could not load active admin sessions."))},[valid,open,securityData]);
   async function action(fn:()=>Promise<void>){
@@ -232,5 +286,5 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
         </form>}
       </section>
       <section className="admin-security-panel"><h3>Active admin sessions</h3>{sessions.map(s=><div className="admin-security-session" key={s.session_id}><span>{s.current_session?"This session":"Other session"}<small>{fmtDT(s.verified_at)}</small></span><button className="btn btn-white btn-sm" disabled={busy || (!s.current_session && !status.recent)} onClick={()=>void revoke(s)}>{s.current_session?"Sign out":"Revoke"}</button></div>)}{!sessions.length && <p>No active sessions loaded.</p>}</section>
-      <section className="admin-security-panel"><h3>Security activity</h3>{history.map((h,i)=><p key={i}>{h.action.replace(/_/g," ")} · {fmtDT(h.created_at)}</p>)}</section></section></div>}</>;
+      <SecurityActivity history={history} loading={historyLoading} failed={historyFailed} onRetry={()=>void securityData()}/></section></div>}</>;
 }
