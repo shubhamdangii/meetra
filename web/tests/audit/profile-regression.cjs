@@ -175,6 +175,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('login uses saved profile city instead of cached city or location prompts',async()=>{
    const f=await fixture({logged:false,avatar:'/icons/icon-192.png',mockCities:true}),p=f.page;
    await expect(p).toHaveURL(/\/login\//);
+   await expect(p.getByRole('dialog',{name:'Coming soon'})).toHaveCount(0);
+   expect(await p.evaluate(()=>window.profileGeoRequests)).toBe(0);
    await p.getByLabel('Email',{exact:true}).fill('test0@example.invalid');
    await p.getByLabel('Password',{exact:true}).fill('test-password');
    await p.getByRole('button',{name:'Log in →',exact:true}).click();
@@ -184,6 +186,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.getByRole('dialog',{name:'Choose your city'})).toHaveCount(0);
    await expect(p.getByRole('dialog',{name:'Coming soon'})).toHaveCount(0);
    expect(await p.evaluate(()=>window.profileGeoRequests)).toBe(0);
+   await p.goto(base+'/events/');
+   await expect(cityButton).toHaveAccessibleName('Jaipur');
+   await expect(p.getByRole('dialog',{name:'Coming soon'})).toHaveCount(0);
+   expect(await p.evaluate(()=>window.profileGeoRequests)).toBe(0);
+   await p.goto(base+'/profile/');
+   await expect(cityButton).toHaveAccessibleName('Jaipur');
    await cityButton.click();
    await p.getByRole('dialog',{name:'Choose your city'}).getByRole('button',{name:/Ahmedabad/}).click();
    await expect(cityButton).toHaveAccessibleName('Ahmedabad');

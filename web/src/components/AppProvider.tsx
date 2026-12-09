@@ -1,6 +1,7 @@
 "use client";
 // App-wide state: today's events, chosen city, saved plans, requested seats, toasts.
 import { AnimatePresence, motion } from "framer-motion";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
@@ -45,9 +46,11 @@ export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Er
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { ready: authReady, session, me } = useAuth();
+  const path = usePathname();
   const accountId = session?.user.id;
   const profileCity = me?.city_slug ?? "";
-  const mayPromptForLocation = authReady && (!accountId || (!!me && !profileCity));
+  const mayPromptForLocation = authReady && !!path && !/^\/(admin|host|login|ticket|profile)/.test(path)
+    && (!accountId || (!!me && !profileCity));
   const [ready, setReady] = useState(false);
   const [cityError, setCityError] = useState(false);
   const [planError, setPlanError] = useState(false);
@@ -141,7 +144,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!mayPromptForLocation || !ready || !cities.length || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
-    if (/^\/(admin|host|login|ticket)/.test(window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))) return;
     let cancelled = false;
     store.set("mt-geo", "asked");
     navigator.geolocation.getCurrentPosition((pos) => {

@@ -26,11 +26,7 @@
   isolation: isolate;
   width: 100%;
   aspect-ratio: 1 / 1;
-  padding: .58rem;
-  border: 1px solid #8ddd76;
-  border-radius: inherit;
-  background: radial-gradient(ellipse, #77c87132 12%, #14281dcc 85%);
-  box-shadow: 0 .3rem .9rem #11271c35;
+  padding: .12rem;
   pointer-events: none;
 }
 
@@ -43,7 +39,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  filter: drop-shadow(0 5px 4px #061008b0);
+  filter: drop-shadow(0 6px 5px #14291d60);
   transition: transform .22s ease;
   pointer-events: none;
 }
@@ -75,17 +71,43 @@
 .button[data-unwrapping="true"] .inside { opacity: 1; transition: opacity .14s ease .1s; }
 .button[data-unwrapping="true"] .paper { animation: lift-paper .46s .24s cubic-bezier(.17,.71,.26,1) both; }
 @keyframes lift-lid {
-  to { transform: translate(-53%, -61%) rotate(-38deg); }
+  66% { transform: translate(-58%, -68%) rotate(-43deg); }
+  100% { transform: translate(-53%, -61%) rotate(-38deg); }
 }
 @keyframes lift-paper {
   0% { transform: translateY(61%) scale(.57); opacity: 0; }
   22% { opacity: 1; }
   100% { transform: translate(11%, -78%) rotate(7deg); opacity: 1; }
 }
-.edge { position: absolute; inset: -5%; width: 110%; height: 110%; overflow: visible; pointer-events: none; }
-.current { stroke-dasharray: 12 13 2 9 4 10; animation: travel 1.9s linear infinite; }
-.spark { stroke-dasharray: 2 18 3 28; animation: travel 2.7s linear infinite reverse; }
-@keyframes travel { to { stroke-dashoffset: -100; } }
+.shimmer, .flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.shimmer {
+  mask: var(--gift-mask) center / 100% 100% no-repeat;
+  background: linear-gradient(115deg, transparent 42%, #ecffccaa 49%, transparent 56%) 100% 0 / 245% 100% no-repeat;
+  animation: gift-shimmer 5s ease-in-out infinite;
+}
+@keyframes gift-shimmer {
+  0%, 67% { background-position: 100% 0; }
+  89%, 100% { background-position: 0 0; }
+}
+.flash {
+  opacity: 0;
+  background:
+    radial-gradient(circle at 21% 34%, #95c878 0 2px, transparent 3px),
+    radial-gradient(circle at 69% 21%, #cbfb8b 0 3px, transparent 4px),
+    radial-gradient(circle at 91% 42%, #7da853 0 2px, transparent 3px),
+    radial-gradient(circle at 42% 13%, #a7d66b 0 2px, transparent 3px);
+}
+.button[data-unwrapping="true"] .shimmer { visibility: hidden; }
+.button[data-unwrapping="true"] .flash { animation: gift-spark .58s .14s ease-out both; }
+@keyframes gift-spark {
+  0% { opacity: 0; transform: scale(.27) translateY(8%); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.65) translate(-4%, -16%); }
+}
 
 .dialog {
   position: fixed;
@@ -117,7 +139,7 @@
 .note p { margin: 0 0 1.1rem; color: #e2f3d9; line-height: 1.45; }
 .cta { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .95rem; border-radius: 999px; background: #bdf879; color: #132e1d; font-weight: 850; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
-  .current, .spark, .dialog[open], .button[data-unwrapping="false"] .trigger,
-  .button[data-unwrapping="true"] :is(.lid,.paper) { animation: none; }
+  .shimmer, .dialog[open], .button[data-unwrapping="false"] .trigger,
+  .button[data-unwrapping="true"] :is(.lid,.paper,.flash) { animation: none; }
   .parcel, .inside { transition: none; }
 }
