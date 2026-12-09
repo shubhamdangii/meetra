@@ -431,7 +431,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base + '/saved/');
    await page.getByRole('button', {name:"I can't make it"}).click();
    await page.getByRole('button', {name:'Yes, cancel'}).click();
-   const cancelled = page.getByRole('region', {name:'Cancelled bookings'});
+   const cancelled = page.getByRole('region', {name:'Cancelled bookings', exact:true});
    await expect(cancelled).toContainText('Boards & Chai');
    await expect(cancelled).toContainText('This booking no longer holds a seat.');
    await expect(cancelled.getByRole('link', {name:/pass|chat/i})).toHaveCount(0);
