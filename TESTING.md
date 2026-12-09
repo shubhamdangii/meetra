@@ -378,3 +378,21 @@ Finding: Google's live Rich Results Test showed event pages blank (its own fetch
 | Event sitemap query with the public key: 42 events, same as Explore, QA TEST ONLY excluded | Pass | node fetch with the anon key |
 | Event sitemap function deployed (from main 7e79954) and listed in robots.txt: 200, 42 event URLs, no QA, event links 200, POST refused | Pass | curl as Googlebot; robots.txt in the build |
 | Search Console: sitemap resubmitted, indexing requested for home + 6 events (x965, x983, x1009, x1003, x998, x978) | Done | Search Console, main admin 2 account with owner's "akash is informed" |
+
+## Attendance reminder pilot
+
+Run the isolated PostgreSQL regression from the repository root:
+
+```sh
+PGLITE_MODULE=/path/to/@electric-sql/pglite node web/tests/audit/attendance-reminder-regression.cjs
+```
+
+- [x] Guest: one bell-only reminder per event inside the three-hour window. Pending, cancelled, banned and already-reconfirmed bookings are excluded. An unanswered booking stays approved. Evidence: attendance database regression.
+- [x] Guest: opens the reminder, marks it read and reaches Your Plans. Evidence: isolated Chromium pilot browser check at 390 px and 1366 px.
+- [x] Assigned host: sees response counts and filters cancelled bookings. Checked-in and response states are separate. Evidence: attendance database regression and isolated Chromium pilot browser check at 390 px and 1366 px.
+- [x] Admin: sees seat counts and the cancelled list. Cancelled bookings are absent from the check-in list. Evidence: isolated Chromium pilot browser check at 390 px and 1366 px.
+- [x] Unrelated host, member and anonymous access are denied. Existing member bell read and dismiss permissions are covered with staged admin security in the fixture. Evidence: attendance database regression.
+- [ ] After SQL approval and deployment: record the selected event refs, verify a scheduled production reminder reaches a real eligible member, and check both role views after a guest responds. Admin review is in Door check-in's existing yesterday, today and tomorrow window.
+- [ ] iPhone Safari verification.
+
+Deployment: the migration enrolls up to three eligible events once and retains that roster. If the staged admin-security preparation SQL is applied later outside timestamp order, include the pilot migration's `admin_notifications_mark_read` definition in that separately reviewed rollout, since preparation replaces that function. The pilot's separate recipient read policy persists.
