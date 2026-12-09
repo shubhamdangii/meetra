@@ -41,3 +41,11 @@
 .pf-premium :is(#profile-details,#bio,#profile-rules,#phone-card,#profile-photo,#profile-personality){scroll-margin-top:96px}
 @media(max-width:560px){.pf-premium{padding-top:16px}.pf-premium .pf-top{grid-template-columns:auto minmax(0,1fr);padding:14px}.pf-premium .pf-edit{grid-column:1/-1;width:100%}.pf-premium .pf-completion{padding:14px}.pf-premium .pcard,.pf-premium .pf-extra{padding:16px}.pf-premium .pf-score summary b{font-size:13px}.pf-premium .pf-extra summary b{min-width:0}.pf-premium .pf-extra summary span{font-size:12px}.pf-premium .pf-more summary .muted{font-size:11px}.pf-premium .save-bar{bottom:calc(106px + env(safe-area-inset-bottom));padding:10px 12px}.pf-premium .save-bar b{font-size:13px}}
 .pf-premium .pf-who small{overflow-wrap:anywhere}
+
+.auth-card .login-typing-note{
+  margin:4px 0 0;padding:10px 12px;border-inline-start:3px solid var(--olive);
+  border-radius:0 10px 10px 0;background:var(--soft);color:var(--ink);
+  font-size:.92rem;font-weight:650;line-height:1.45;
+}
+.login-typing-pending{opacity:0}
+@media (prefers-reduced-motion:reduce){.login-typing-pending{opacity:1}}
