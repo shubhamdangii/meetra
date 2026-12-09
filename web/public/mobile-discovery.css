@@ -108,10 +108,10 @@
   .backstage-card img,.backstage-feature img,.backstage-thumbs img{
     display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;
   }
-  .backstage-card-0{--x:18%;--angle:-12deg}
-  .backstage-card-1{--x:39%;--angle:-5deg;bottom:20%}
-  .backstage-card-2{--x:61%;--angle:5deg;bottom:20%}
-  .backstage-card-3{--x:82%;--angle:12deg}
+  .backstage-card-0{--x:15%;--angle:13deg;bottom:29%}
+  .backstage-card-1{--x:38%;--angle:4deg}
+  .backstage-card-2{--x:62%;--angle:-4deg}
+  .backstage-card-3{--x:85%;--angle:-13deg;bottom:29%}
   .backstage-card:active,.backstage-card:focus-visible{
     z-index:1;transform:translate(-50%,-7px) rotate(var(--angle));
   }
