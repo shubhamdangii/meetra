@@ -405,7 +405,8 @@ export function Footer() {
   const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></>;
   const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
   const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link></>;
-  const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a><span className="foot-soon" aria-disabled="true">WhatsApp community <small>announcing soon</small></span><a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
+  const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
+  const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <Link className="foot-soon" href="/safety/#contact">WhatsApp community <small>announcing soon</small></Link>}<a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
       {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
@@ -415,14 +416,14 @@ export function Footer() {
       </svg>
       <div className="wrap">
         <div className={footerStyles.linkArea}>
-        <div className="foot-grid">
+        <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div><Logo /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link>{explore}</div>
           <div><h5>Games</h5>{games}</div>
           <div><h5>Help</h5><Link href="/safety/">Help &amp; safety</Link>{help}<Link href="/safety/#contact">Contact support</Link></div>
           <div><h5>{CONFIG.brand}</h5>{brand}</div>
         </div>
-        <div className="foot-mobile">
+        <div className={`foot-mobile ${footerStyles.footLinks}`}>
           <Logo />
           <nav className="foot-essential" aria-label="Meetups and support">
             <Link href="/events/">Find a meetup</Link><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#contact">Contact support</Link>

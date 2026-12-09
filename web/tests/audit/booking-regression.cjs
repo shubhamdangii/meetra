@@ -862,10 +862,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page).toHaveURL(/events\/$/);
    await close(f);
  });
- for(const width of [320,390,1366]) await check(`Footer nimbu-mirchi stays to the right and swings at ${width}`,async()=>{
+ for(const width of [320,390,768,1366]) await check(`Footer nimbu-mirchi stays to the right and swings at ${width}`,async()=>{
    const f = await fixture({width,touch:width<700,logged:false});
    const {page} = f;
    await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const footer=page.getByRole('contentinfo');
    await expect(footer).toHaveCSS('background-color','rgb(48, 68, 4)');
@@ -873,6 +874,26 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(footer.locator('.foot-wave')).toBeVisible();
      await expect(footer.locator('.foot-wave')).toHaveCSS('animation-name','footer-wave-float');
      await expect(footer.locator('.wordmark')).toBeVisible();
+   }
+   if(width>=601) {
+     const columns=footer.locator('.foot-grid h5');
+     await expect(columns).toHaveText(['Explore','Games','Help','minglos']);
+     const startRows=await columns.evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().top)));
+     expect(new Set(startRows).size).toBe(1);
+     const links=footer.locator('.foot-grid a');
+     for(const link of await links.all()){
+       await link.scrollIntoViewIfNeeded();
+       expect(await link.evaluate(anchor=>{
+         const text=anchor.firstChild;
+         if(!text || text.nodeType!==Node.TEXT_NODE) return true;
+         const range=document.createRange();
+         range.setStart(text,0);
+         range.setEnd(text,Math.min(2,text.length));
+         const r=range.getBoundingClientRect();
+         return anchor.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+       }),await link.innerText()).toBe(true);
+     }
+     await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
    }
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
    await charm.scrollIntoViewIfNeeded();
@@ -884,13 +905,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(x).toBeGreaterThan(w*.53);
    expect(bottom).toBeLessThan(legalTop);
    expect(animation).toContain('drift');
-   await charm.click();
+   const points=await charm.evaluate(button=>{
+     const r=button.getBoundingClientRect(), x=r.x+r.width/2;
+     return {
+       ropeHitsButton:document.elementFromPoint(x,r.y+r.height*.08)===button,
+       lemonHitsButton:document.elementFromPoint(x,r.y+r.height*.84)===button,
+       x,y:r.y+r.height*.84,
+     };
+   });
+   expect(points.ropeHitsButton).toBe(false);
+   expect(points.lemonHitsButton).toBe(true);
+   await page.mouse.click(points.x,points.y);
    await expect(charm).toHaveCSS('outline-style','none');
    await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
    await page.emulateMedia({reducedMotion:'reduce'});
-   await charm.click();
+   await page.mouse.click(points.x,points.y);
    expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);

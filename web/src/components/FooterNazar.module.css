@@ -57,6 +57,8 @@
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
+  /* Exclude the rope and give the lower hanging leaves and lemon a generous target. */
+  clip-path: polygon(42% 20%, 65% 20%, 84% 35%, 78% 42%, 100% 47%, 96% 58%, 87% 66%, 75% 82%, 65% 95%, 56% 100%, 42% 100%, 30% 92%, 16% 78%, 16% 60%, 0 52%, 0 43%, 33% 37%);
 }
 .art { display: block; object-fit: contain; object-position: top center; filter: drop-shadow(0 16px 16px #17210665); }
 .charm:focus-visible { outline: none; }
@@ -64,7 +66,7 @@
   filter: drop-shadow(0 0 4px #f9ff6e) drop-shadow(0 12px 14px #17210665);
 }
 @media (forced-colors: active) {
-  .charm:focus-visible { outline: 2px solid Highlight; outline-offset: 4px; }
+  .nazar:has(.charm:focus-visible) .pendulum::after { outline: 2px solid Highlight; outline-offset: 4px; }
 }
 .reaction {
   position: absolute;
@@ -88,3 +90,19 @@
   .reaction { bottom: -1.65rem; font-size: .67rem; }
 }
 @media (prefers-reduced-motion: reduce) { .pendulum { animation: none; } }
+
+.footLinks a {
+  position: relative;
+  z-index: 2;
+}
+@media (min-width: 601px) {
+  .linkArea { padding-inline-end: 0; }
+  .footLinks a {
+    width: fit-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .linkArea .footLinks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+}
