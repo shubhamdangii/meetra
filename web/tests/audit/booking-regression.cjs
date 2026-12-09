@@ -230,7 +230,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const {page,state} = f;
    for (const id of [901,902]) state.plans.push({...state.plans[3],id,plan_ref:`memory-${id}`,title:`Plan ${id}`});
    await page.goto(base + '/');
-   await page.getByRole('button',{name:'Pause plan carousel'}).click();
+   await expect(page.getByRole('button',{name:'Pause plan carousel'})).toHaveCount(0);
    const fan = page.getByRole('region',{name:'Upcoming plans'});
    const front = fan.locator('.front .deck-hit');
    await expect(front).toHaveAttribute('href',/memory-804$/);
@@ -836,15 +836,83 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    }
  });
- await check('Playful public paths at 390px: hero, mood, empty Explore, optional booking note, footer and 404', async () => {
+ for (const width of [320,390,430]) await check(`phone home keeps photos, spacing, carousel and charm tidy at ${width}px`,async()=>{
+   const f=await fixture({width,touch:true}),{page:p,state:s}=f;
+   await p.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+   await p.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
+   const dates={starts_on:'2026-12-12',starts_at:'2026-12-12T13:00:00Z',ends_at:'2026-12-12T15:00:00Z'};
+   Object.assign(s.plans[3],dates,{category:'games'});
+   s.plans.push({...s.plans[3],id:902,plan_ref:'memory-902',title:'Garden Walk',category:width===430?'trips':'outing'});
+   await p.route('**/rpc/featured_reviews',r=>r.fulfill({json:[
+     {first_name:'Asha',comment:'I felt welcome even though I came solo.',rating:5,plan_ref:'memory-804',event_title:'Boards & Chai',created_at:'2026-12-08T12:00:00Z'}
+   ]}));
+   await p.goto(base+'/');
+   if(process.env.EXPLORE_WEBKIT) await p.waitForLoadState('networkidle');
+   const hero=p.locator('.swap-art');
+   await expect(hero.locator('figure')).toHaveCount(4);
+   await expect.poll(()=>hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
+   expect(await hero.evaluate(el=>{
+     const tiles=[...el.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());
+     return tiles[0].top===tiles[1].top && tiles[2].top===tiles[3].top
+       && tiles[0].right<=tiles[1].left && tiles[0].bottom<=tiles[2].top;
+   })).toBe(true);
+   for(const caption of await hero.locator('figcaption').all()) await expect(caption).toBeVisible();
+   await expect(hero.locator('.pol-quip').first()).toBeHidden();
+   await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
+   await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
+   await expect(p.getByRole('button',{name:/(Play|Pause) plan carousel/})).toHaveCount(0);
+   const active=p.locator('.deck-info h3');
+   const first=await active.innerText();
+   await p.getByRole('button',{name:'Next plan',exact:true}).tap();
+   await expect(active).not.toHaveText(first);
+   await p.getByRole('button',{name:'Previous plan',exact:true}).tap();
+   await expect(active).toHaveText(first);
+   await expect(p.locator('.overheard .oh-card')).toBeVisible();
+   const aboveReviews=width===430?'.trip-banner':'.price-rows .pr-col:last-child';
+   for(const selector of [aboveReviews,'.overheard .oh-card']){
+     await p.locator(selector).scrollIntoViewIfNeeded();
+     await expect.poll(()=>p.locator(selector).evaluate(el=>getComputedStyle(el.closest('.reveal')??el).transform)).toBe('none');
+   }
+   const spacing=await p.evaluate(aboveReviews=>{
+     const box=s=>document.querySelector(s).getBoundingClientRect();
+     const steps=document.querySelector('#how');
+     const stepsTop=steps.getBoundingClientRect().top+parseFloat(getComputedStyle(steps).paddingTop);
+     return [box('.overheard .sec-head').top-box(aboveReviews).bottom,
+       stepsTop-box('.overheard .oh-card').bottom];
+   },aboveReviews);
+   expect(spacing[0]).toBeGreaterThanOrEqual(16);
+   expect(spacing[0]).toBeLessThanOrEqual(40);
+   expect(spacing[1]).toBeGreaterThanOrEqual(16);
+   expect(spacing[1]).toBeLessThanOrEqual(65);
+   const charm=p.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   await charm.scrollIntoViewIfNeeded();
+   const charmSize=await charm.boundingBox();
+   await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
+   const message=p.getByText('Nazar utar di. Ab plan bana lo.',{exact:true});
+   await expect(message).toBeVisible();
+   const charmBox=await charm.boundingBox(),messageBox=await message.boundingBox();
+   expect(messageBox.y-charmBox.y-charmBox.height).toBeGreaterThanOrEqual(0);
+   expect(messageBox.y-charmBox.y-charmBox.height).toBeLessThanOrEqual(12);
+   expect(messageBox.x+messageBox.width).toBeLessThanOrEqual(width);
+   expect(await charm.evaluate(el=>{
+     const rope=getComputedStyle(el.parentElement.firstElementChild,'::before');
+     return parseFloat(rope.height);
+   })).toBeLessThanOrEqual(16);
+   if(process.env.COMPACT_CAPTURE){
+     await hero.scrollIntoViewIfNeeded();
+     await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-hero-${width}.png`,animations:'disabled'});
+     await message.scrollIntoViewIfNeeded();
+     await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-charm-${width}.png`,animations:'disabled'});
+   }
+   await close(f);
+ });
+ await check('Playful public paths at 390px: hero, empty Explore, optional booking note, footer and 404', async () => {
    const f = await fixture({width:390,touch:true});
    const {page,state} = f;
    state.plans[3].category = 'games';
    await page.goto(base+'/');
    await expect(page.getByRole('link',{name:'Find Boards & Chai'})).toHaveAttribute('href','/event/?id=memory-804');
-   const moods = page.getByRole('navigation',{name:'Find a plan by mood'}).filter({visible:true});
-   await moods.getByRole('link',{name:'Kuch competitive'}).tap();
-   await expect(page).toHaveURL(/cat=games/);
+   await expect(page.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await page.goto(base+'/events/?q=no-results-for-this-test');
    await expect(page.getByText('Itni specific choice toh rishtedaar bhi nahi rakhte.')).toBeVisible();
    await expect(page.getByRole('link',{name:'See this weekend',exact:true})).toHaveAttribute('href','/events/?when=weekend');
@@ -882,8 +950,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(new Set(startRows).size).toBe(1);
      const links=footer.locator('.foot-grid a');
      for(const link of await links.all()){
-       await link.scrollIntoViewIfNeeded();
-       expect(await link.evaluate(anchor=>{
+       await expect.poll(()=>link.evaluate(anchor=>{
+         anchor.scrollIntoView({block:'center',behavior:'instant'});
          const text=anchor.firstChild;
          if(!text || text.nodeType!==Node.TEXT_NODE) return true;
          const range=document.createRange();
@@ -891,7 +959,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
          range.setEnd(text,Math.min(2,text.length));
          const r=range.getBoundingClientRect();
          return anchor.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-       }),await link.innerText()).toBe(true);
+       }),{message:await link.innerText()}).toBe(true);
      }
      await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
    }
@@ -909,7 +977,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(emailLayout).toEqual({lines:1,fits:true});
    if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
-   await charm.scrollIntoViewIfNeeded();
+   await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
       return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
@@ -918,23 +986,28 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(x).toBeGreaterThan(w*.53);
    expect(bottom).toBeLessThan(legalTop);
    expect(animation).toContain('drift');
-   const points=await charm.evaluate(button=>{
-     const r=button.getBoundingClientRect(), x=r.x+r.width/2;
+   const hitTarget=async()=>charm.evaluate(button=>{
+     const r=button.getBoundingClientRect(),x=r.x+r.width/2;
      return {
        ropeHitsButton:document.elementFromPoint(x,r.y+r.height*.08)===button,
        lemonHitsButton:document.elementFromPoint(x,r.y+r.height*.84)===button,
-       x,y:r.y+r.height*.84,
      };
    });
-   expect(points.ropeHitsButton).toBe(false);
-   expect(points.lemonHitsButton).toBe(true);
-   await page.mouse.click(points.x,points.y);
+   await expect.poll(async()=>{
+     await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
+     return hitTarget();
+   }).toEqual({ropeHitsButton:false,lemonHitsButton:true});
+   const clickLemon=async()=>{
+     const box=await charm.boundingBox();
+     await charm.click({position:{x:box.width/2,y:box.height*.84}});
+   };
+   await clickLemon();
    await expect(charm).toHaveCSS('outline-style','none');
    await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
    await page.emulateMedia({reducedMotion:'reduce'});
-   await page.mouse.click(points.x,points.y);
+   await clickLemon();
    expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);

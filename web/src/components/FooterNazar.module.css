@@ -85,9 +85,23 @@
 }
 @media (max-width: 600px) {
   .footer { --nazar-width: clamp(5.45rem, 31vw, 8rem); --nazar-gutter: 1.05rem; }
-  .nazar { inset-block: 0 7rem; right: 1.3rem; }
+  .nazar {
+    --nazar-art-height: calc(var(--nazar-width) * 1.64);
+    --nazar-string: .75rem;
+    inset-block: .8rem auto;
+    right: var(--nazar-gutter);
+    height: calc(var(--nazar-art-height) + var(--nazar-string));
+  }
   .pendulum { --tap-angle: 4.5deg; }
-  .reaction { bottom: -1.65rem; font-size: .67rem; }
+  .pendulum::before { bottom: var(--nazar-art-height); }
+  .charm, .art { height: var(--nazar-art-height); }
+  .reaction {
+    top: calc(100% + .3rem);
+    bottom: auto;
+    inset-inline: 0;
+    font-size: .72rem;
+    line-height: 1.35;
+  }
 }
 @media (prefers-reduced-motion: reduce) { .pendulum { animation: none; } }
 

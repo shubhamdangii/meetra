@@ -92,3 +92,51 @@
   .swap-hero .hero-ctas .swap-link{padding-inline:2px;font-size:14px;white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){.swap-hero .pol{animation:none!important;translate:none}.swap-motion-toggle{display:none}}
+
+@media (max-width: 600px) {
+  .swap-hero .swap-art {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+    width:min(100%,400px);
+    height:auto;
+    margin-top:8px;
+  }
+  .swap-hero .swap-art .pol {
+    position:relative;
+    inset:auto;
+    z-index:auto;
+    width:auto;
+    min-width:0;
+    padding:5px;
+    border:1px solid var(--bd);
+    border-radius:14px;
+    box-shadow:0 4px 12px rgba(48,68,4,.1);
+    rotate:none;
+    translate:none;
+    transform:none;
+    animation:none;
+  }
+  .swap-hero .pol-event-link {display:block;border-radius:9px}
+  .swap-hero .pol img {aspect-ratio:4/3;border-radius:9px}
+  .swap-hero .pol figcaption {
+    position:static;
+    max-width:none;
+    padding:7px 2px 3px;
+    background:transparent;
+    color:var(--ink);
+    box-shadow:none;
+    transform:none;
+    font:700 13px/1.25 var(--display);
+    text-align:center;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .swap-hero .pol-quip,.swap-hero .swap-string,.swap-hero .swap-sticker,
+  .landing-below .mood-links,.landing-below .deck-navigation>.pill{display:none}
+  .landing-below .price-rows{padding-bottom:12px}
+  .landing-below .trip-sec{padding-block:16px}
+  .landing-below .overheard{padding-block:16px 10px}
+  .landing-below .overheard .gallery-track{padding-bottom:6px}
+  .landing-below #how{padding-top:14px}
+}

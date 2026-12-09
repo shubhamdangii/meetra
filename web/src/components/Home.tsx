@@ -498,9 +498,18 @@ function useEventPhaseClock(events: MeetEvent[]) {
   }, [events]);
   return now;
 }
+const PHONE_DECK_QUERY = "(max-width: 600px)";
+const isPhoneDeck = () => window.matchMedia(PHONE_DECK_QUERY).matches;
+function subscribePhoneDeck(update: () => void) {
+  const media = window.matchMedia(PHONE_DECK_QUERY);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
+}
+
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 export function Deck() {
   const reduceMotion = useReducedMotion();
+  const phoneDeck = useSyncExternalStore(subscribePhoneDeck, isPhoneDeck, () => false);
   const { catalogError, customLoaded } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
@@ -595,12 +604,12 @@ export function Deck() {
     return () => { observer.disconnect(); setDeckVisible(false); };
   }, [n, ready, customLoaded]);
   useEffect(() => {
-    if (reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
+    if (phoneDeck || reduceMotion || deckPaused || deckHover || deckFocus || !deckVisible || n < 2) return;
     const timer = window.setInterval(() => {
       if (!document.hidden && !pointerStart.current) setFront((current) => (current + 1) % n);
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [front, n, reduceMotion, deckPaused, deckHover, deckFocus, deckVisible]);
+  }, [front, n, phoneDeck, reduceMotion, deckPaused, deckHover, deckFocus, deckVisible]);
   useEffect(() => {
     const fan = fanRef.current;
     if (!fan || !n) return;
@@ -721,7 +730,7 @@ export function Deck() {
               <div className="flow-dots" aria-label="Plans">{hand.map((e, k) => <button key={e.id} type="button"
                 aria-label={`Plan ${k + 1}: ${short(e.title)}`} aria-current={k === front % n || undefined}
                 className={k === front % n ? "on" : ""} onClick={() => { setFront(k); buzz(); }} />)}</div>
-              {!reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
+              {!phoneDeck && !reduceMotion && <button className="pill" type="button" aria-label={deckPaused ? "Play plan carousel" : "Pause plan carousel"}
                 onClick={() => setDeckPaused((paused) => !paused)}>{deckPaused ? "▶" : "Ⅱ"}</button>}
             </div>}
             {cur && (
