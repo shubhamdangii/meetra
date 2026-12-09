@@ -851,12 +851,27 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const hero=p.locator('.swap-art');
    await expect(hero.locator('figure')).toHaveCount(4);
    await expect.poll(()=>hero.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
+   await expect(hero.locator('.swap-string')).toBeVisible();
+   const cards=await hero.locator('figure').all();
+   for(const card of cards){
+     await expect(card).toHaveCSS('animation-name','hero-hang');
+     await expect(card.locator('figcaption')).toBeVisible();
+   }
+   await p.emulateMedia({reducedMotion:'reduce'});
+   for(const card of cards) await expect(card).toHaveCSS('animation-name','none');
    expect(await hero.evaluate(el=>{
-     const tiles=[...el.querySelectorAll('figure')].map(x=>x.getBoundingClientRect());
-     return tiles[0].top===tiles[1].top && tiles[2].top===tiles[3].top
-       && tiles[0].right<=tiles[1].left && tiles[0].bottom<=tiles[2].top;
+     const art=el.getBoundingClientRect();
+     const figures=[...el.querySelectorAll('figure')];
+     const [top,left,right,bottom]=figures.map(x=>x.getBoundingClientRect());
+     return top.bottom<=Math.min(left.top,right.top)
+       && left.right<=right.left && Math.max(left.bottom,right.bottom)<=bottom.top
+       && figures.every(card=>{
+         const rect=card.getBoundingClientRect(),label=card.querySelector('figcaption');
+         return rect.left>=art.left && rect.right<=art.right
+           && getComputedStyle(card).rotate!=='none' && label.scrollWidth<=label.clientWidth;
+       });
    })).toBe(true);
-   for(const caption of await hero.locator('figcaption').all()) await expect(caption).toBeVisible();
+   await p.emulateMedia({reducedMotion:'no-preference'});
    await expect(hero.locator('.pol-quip').first()).toBeHidden();
    await expect(p.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await expect(p.locator('.deck-navigation .flow-dots button')).toHaveCount(2);
