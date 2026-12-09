@@ -27,9 +27,8 @@ jobs:
           mkdir -p /tmp/isolated-mfa
           cd /tmp/isolated-mfa
           supabase init
-          sed -i '/^\[auth.mfa.totp\]/,/^\[/ s/^enroll_enabled = false/enroll_enabled = true/' supabase/config.toml
-          sed -i '/^\[auth.mfa.totp\]/,/^\[/ s/^verify_enabled = false/verify_enabled = true/' supabase/config.toml
-          grep -A 3 '^\[auth.mfa.totp\]' supabase/config.toml
+          sed -i '/"totp": {/,/}/ s/"enroll_enabled": false/"enroll_enabled": true/; /"totp": {/,/}/ s/"verify_enabled": false/"verify_enabled": true/' supabase/config.jsonc
+          grep -A 3 '"totp": {' supabase/config.jsonc
           supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
           supabase status -o env > /tmp/isolated-mfa.env
       - name: Auth HTTP regression
