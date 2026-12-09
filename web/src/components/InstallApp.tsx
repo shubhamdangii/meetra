@@ -2,6 +2,7 @@
 // "Add minglos to your home screen": registers the service worker, catches Chrome's install prompt,
 // and shows iPhone users how to do it from Safari's share menu.
 import { AnimatePresence, motion } from "framer-motion";
+import tone from "./PopupTone.module.css";
 import { useEffect, useState } from "react";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -50,7 +51,7 @@ function useInstall() {
 
 function IosSteps({ onClose }: { onClose: () => void }) {
   return (
-    <motion.div className="ios-steps" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} role="dialog" aria-label="How to add minglos to your home screen">
+    <motion.div className={`ios-steps ${tone.green} ${tone.surface}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} role="dialog" aria-label="How to add minglos to your home screen">
       <b>Add minglos to your Home Screen</b>
       <ol><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button <span aria-hidden="true">⬆️</span></li><li>Choose <b>Add to Home Screen</b></li></ol>
       <button type="button" className="btn btn-ink btn-sm" onClick={onClose}>Got it</button>
@@ -86,7 +87,7 @@ export function InstallBanner() {
   return (
     <AnimatePresence>
       {show && (
-        <motion.div className="install-banner" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
+        <motion.div className={`install-banner ${tone.green} ${tone.surface}`} initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
           {steps ? <IosSteps onClose={hide} /> : <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${BASE}/icons/icon-192.png`} alt="" width={44} height={44} />

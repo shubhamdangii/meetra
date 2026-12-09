@@ -5,8 +5,10 @@ import { useEffect, useId, useRef } from "react";
 import { eventUrl, type MeetEvent } from "@/lib/events";
 import { rupees } from "@/lib/razorpay";
 import styles from "./PlanReactionCard.module.css";
+import tone from "./PopupTone.module.css";
 
 export type PlanReaction =
+  | { kind: "nazar" }
   | { kind: "saved"; undo: () => void }
   | { kind: "cancelled"; nextPlan?: MeetEvent }
   | { kind: "checkout"; amount: number | null };
@@ -30,7 +32,9 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
     };
   }, []);
 
-  const copy = reaction.kind === "saved"
+  const copy = reaction.kind === "nazar"
+    ? { label: "Nazar check", title: "Nazar utar di. Ab plan bana lo.", detail: "Ab bhi ghar pe baithe toh nimbu bhi judge karega. 🍋" }
+    : reaction.kind === "saved"
     ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
     : reaction.kind === "cancelled"
       ? { label: "Booking cancelled", title: "Isliye toh abhi tak single ho 😏", detail: "Your booking is cancelled. You can find it under History in Your plans." }
@@ -46,7 +50,7 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
           <span className={styles.brand}>minglos</span>
           <button ref={closeButton} type="button" className={styles.close} aria-label="Close card" onClick={onClose}>×</button>
         </header>
-        <div className={styles.body}>
+        <div className={`${styles.body} ${tone.surface} ${reaction.kind === "nazar" ? tone.green : tone.red}`}>
           <span className={styles.stamp}>{copy.label}</span>
           <h2 id={titleId}>{copy.title}</h2>
           {reaction.kind === "checkout" && reaction.amount !== null && (
@@ -60,6 +64,7 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
               <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>
             </> : <>
               <button type="button" className={styles.primary} onClick={onClose}>Got it</button>
+              {reaction.kind === "nazar" && <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>}
               {reaction.kind === "cancelled" && <Link className={styles.secondary} href={reaction.nextPlan ? eventUrl(reaction.nextPlan) : "/events/?booking=open"} onClick={onClose}>{reaction.nextPlan ? "See next plan" : "Find another plan"}</Link>}
               {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
             </>}

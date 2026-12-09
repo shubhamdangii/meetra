@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { usePushToggle } from "./Notifications";
 import { lockScroll } from "@/lib/scrollLock";
+import tone from "./PopupTone.module.css";
 
 export function NotificationOptIn() {
   const auth = useAuth();
@@ -65,7 +66,7 @@ export function NotificationOptIn() {
 
   return <AnimatePresence>
     {open && <motion.div className="notify-opt-bg" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closePrompt}>
-      <motion.section className="notify-opt" ref={dialog} tabIndex={-1} onKeyDown={e => { if (e.key !== "Tab") return; const buttons = dialog.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"); if (!buttons?.length) return; const first=buttons[0], last=buttons[buttons.length-1]; if (e.shiftKey && (document.activeElement===first || document.activeElement===dialog.current)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); first.focus(); } }} role="dialog" aria-modal="true" aria-labelledby="notify-opt-title" onClick={(e) => e.stopPropagation()}
+      <motion.section className={`notify-opt ${tone.green} ${tone.surface}`} ref={dialog} tabIndex={-1} onKeyDown={e => { if (e.key !== "Tab") return; const buttons = dialog.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"); if (!buttons?.length) return; const first=buttons[0], last=buttons[buttons.length-1]; if (e.shiftKey && (document.activeElement===first || document.activeElement===dialog.current)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); first.focus(); } }} role="dialog" aria-modal="true" aria-labelledby="notify-opt-title" onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: 20, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: .98 }} transition={{ duration: .2 }}>
         <button type="button" className="notify-opt-x" aria-label="Close" onClick={closePrompt}>×</button>
         <span className="notify-opt-mark" aria-hidden="true">✳</span>

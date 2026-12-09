@@ -100,9 +100,9 @@
     align-items:start;
     justify-items:center;
     gap:14px 0;
-    width:min(100%,340px);
+    width:min(100%,320px);
     height:auto;
-    margin:14px auto 8px;
+    margin:12px auto 6px;
     padding-block:8px 6px;
     overflow:visible;
   }
@@ -136,7 +136,7 @@
     opacity:.6;
   }
   .swap-hero .pol-event-link {display:block;border-radius:9px}
-  .swap-hero .pol img {aspect-ratio:4/3;border-radius:9px}
+  .swap-hero .pol img {aspect-ratio:16/9;border-radius:9px}
   .swap-hero .pol figcaption {
     position:static;
     width:fit-content;
