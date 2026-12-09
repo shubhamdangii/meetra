@@ -866,8 +866,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f = await fixture({width,touch:width<700,logged:false});
    const {page} = f;
    await page.emulateMedia({reducedMotion:'no-preference'});
-   await page.goto(base+'/safety/');
+   await page.goto(base+'/');
    const footer=page.getByRole('contentinfo');
+   await expect(footer).toHaveCSS('background-color','rgb(48, 68, 4)');
+   if (width >= 1024) {
+     await expect(footer.locator('.foot-wave')).toBeVisible();
+     await expect(footer.locator('.foot-wave')).toHaveCSS('animation-name','footer-wave-float');
+     await expect(footer.locator('.wordmark')).toBeVisible();
+   }
    const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
    await charm.scrollIntoViewIfNeeded();
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
@@ -879,6 +885,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(bottom).toBeLessThan(legalTop);
    expect(animation).toContain('drift');
    await charm.click();
+   await expect(charm).toHaveCSS('outline-style','none');
    await expect(footer.getByRole('status')).toHaveText('Nazar utar di. Ab plan bana lo.');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await footer.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});

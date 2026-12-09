@@ -59,7 +59,13 @@
   touch-action: manipulation;
 }
 .art { display: block; object-fit: contain; object-position: top center; filter: drop-shadow(0 16px 16px #17210665); }
-.charm:focus-visible { outline: 2px solid #f9ff6e; outline-offset: 4px; }
+.charm:focus-visible { outline: none; }
+.nazar:has(.charm:focus-visible) .art {
+  filter: drop-shadow(0 0 4px #f9ff6e) drop-shadow(0 12px 14px #17210665);
+}
+@media (forced-colors: active) {
+  .charm:focus-visible { outline: 2px solid Highlight; outline-offset: 4px; }
+}
 .reaction {
   position: absolute;
   bottom: -1.75rem;

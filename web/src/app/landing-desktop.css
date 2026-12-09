@@ -86,14 +86,6 @@
   .landing-below .laptop-final h2 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.2; margin: 0; color: #fff; }
   .landing-below :is(a,button,select):focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
   .landing-below .laptop-final a:focus-visible { outline-color: white; }
-  /* Only the homepage footer. Preserve all support/legal links, compact styling. */
-  #main:has(.landing-below) + .site-footer { margin-top: 0; padding: 36px 0 22px; background: #fffdf7; color: var(--ink); border-top: 1px solid #d6d8c7; }
-  #main:has(.landing-below) + .site-footer .foot-wave,
-  #main:has(.landing-below) + .site-footer .wordmark { display: none; }
-  #main:has(.landing-below) + .site-footer .foot-grid { gap: 20px; }
-  #main:has(.landing-below) + .site-footer :is(.logo,.foot-grid h5,.foot-grid a,.foot-grid p,.foot-soon,.foot-bottom,.foot-bottom a) { color: var(--olive); }
-  #main:has(.landing-below) + .site-footer .foot-bottom { border-color: #d6d8c7; }
-  #main:has(.landing-below) + .site-footer .foot-grid>div:first-child p { white-space: normal; }
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
   .landing-below .laptop-event-card { transition: none; }
