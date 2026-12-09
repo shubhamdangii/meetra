@@ -27,3 +27,15 @@
 .card-place{font-size:12px;color:var(--muted)}
 .deck-info .event-card-line{display:block;-webkit-line-clamp:unset}
 .deck-info p{min-height:0}
+
+.card-event-status{align-self:flex-start;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink-2);font-size:11px;font-weight:750}
+.card.card-closed .poster,.card.card-closed .poster img.photo{filter:none;opacity:1}
+.card.card-closed:hover{transform:none}
+
+.event-card-heading{display:flex;align-items:baseline;gap:6px;min-width:0}
+.event-card-heading .when{white-space:nowrap;flex:none}
+.event-card-heading h3{flex:1}
+.explore .x-grid .card-body{padding-right:10px}
+.explore .x-grid .card:not(.card-closed){padding-bottom:50px}
+.explore .x-grid .card .save-btn{left:8px;right:auto;top:auto;bottom:4px}
+.card-event-status.is-live{background:#e6f7ff;color:#235b73}

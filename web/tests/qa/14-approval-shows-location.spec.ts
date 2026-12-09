@@ -41,6 +41,7 @@ test.describe("member on an event page", () => {
   test.use({ storageState: stateFile("user") });
   test("no 'log in' advice while logged in", async ({ page }) => {
     await page.goto("event/?id=" + (await planRef("QA_Free open event"))); await settle(page, 4000);
-    await expect(page.locator(".priority")).not.toContainText(/log in|logging in/i);
+    await expect(page.locator("#book")).toContainText("Booking as");
+    await expect(page.locator("#book").getByRole("button", { name: /sign in|log in/i })).toHaveCount(0);
   });
 });

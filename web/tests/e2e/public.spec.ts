@@ -64,7 +64,7 @@ test("point 11 · photo strip section doesn't touch the sections around it", asy
 test("points 3/12/13 · a past date shows 'ended', no request button, and offers the next date (QA site)", async ({ page }) => {
   test.skip(!QA_SITE, "needs the QA_Past event from the QA seed");
   await page.goto(`event/?id=${await qaPlanRef("QA_Past event")}`); await settle(page);
-  await expect(page.locator(".status-card.s-closed")).toContainText(/ended/i);
+  await expect(page.locator(".event-phase-pill.ended")).toHaveText("Ended");
   await expect(page.locator("#book button[type=submit]")).toHaveCount(0);
   await expect(page.locator(".status-card a", { hasText: /Next date/ })).toBeVisible();
   // the link opens a different (future) date, which takes requests
@@ -77,15 +77,11 @@ test("points 3/12/13 · a past date shows 'ended', no request button, and offers
 test("point 12 · lists mark events whose booking has closed (QA site)", async ({ page }) => {
   test.skip(!QA_SITE, "needs the QA_Booking closed event from the QA seed");
   await page.goto("events/"); await settle(page);
-  const states = await page.evaluate(() => [...document.querySelectorAll(".card")].map((c) => ({ title: c.querySelector("h3, .card-title, b")?.textContent ?? "", closed: c.classList.contains("card-closed"), badge: !!c.querySelector(".closed-badge"), text: c.querySelector(".card-stats")?.textContent ?? "" })));
-  expect(states.length).toBeGreaterThan(0);
-  for (const s of states) {
-    expect(s.closed).toBe(s.badge);                                   // greyed <=> badge
-    if (s.closed) expect(s.text).toMatch(/closed|ended/i); else expect(s.text).toMatch(/seats left|Full/);
-  }
-  // and the seeded cases really are marked the right way
-  expect(states.filter((s) => s.closed).length, "QA_Booking closed should be shown as closed").toBeGreaterThanOrEqual(1);
-  expect(states.filter((s) => !s.closed).length, "open QA events should not be shown as closed").toBeGreaterThanOrEqual(1);
+  const cards = page.locator("article.card");
+  const closed = cards.filter({ hasText: /booking closed/i });
+  await expect(closed.first().locator(".card-event-status")).toHaveText(/booking closed/i);
+  await expect(closed.first().locator(".card-stats")).toHaveCount(0);
+  await expect(cards.locator(".card-stats").first()).toBeVisible();
 });
 
 test("point 6 · map zooms with double-tap and pinch, and pans (QA site)", async ({ page }, info) => {

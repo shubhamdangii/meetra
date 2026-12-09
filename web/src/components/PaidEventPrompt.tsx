@@ -28,7 +28,7 @@ export default function PaidEventPrompt({ eventId, price, priceLabel, eligible }
       <button className={styles.close} type="button" onClick={() => setVisible(false)} aria-label="Dismiss booking suggestion">×</button>
       <p className={styles.price}>{price} <span>{priceLabel}</span></p>
       <h2 id="paid-event-prompt-title">Kya pata yahan apne type ke log mil jaayein. 👀</h2>
-      <p className={styles.copy}>School-college mein fees toh kaafi di. Yahaan ek achha plan try karke dekho. Vibe sahi lage toh seat request karo. Pay only after approval.</p>
+      <p className={styles.copy}>Seat request free hai. Pay only after approval.</p>
       <div className={styles.actions}>
         <a className="btn btn-sun btn-sm" href="#book" onClick={() => {
           setVisible(false);
