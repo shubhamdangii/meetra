@@ -398,8 +398,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await confirmed.getByText('Booking details',{exact:true}).click();await expect(confirmed.locator('.drop')).toBeVisible();await confirmed.getByText('Booking details',{exact:true}).click();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'upcoming-'+width+'.png'),fullPage:false});}
-   await nav.getByRole('button',{name:'Past 1'}).click();
-   const past=p.getByRole('region',{name:'Past bookings'});
+   await nav.getByRole('button',{name:'History 1'}).click();
+   const past=p.getByRole('region',{name:'Past and cancelled bookings'});
    await expect(past.getByText('Event ended',{exact:true})).toBeVisible();await expect(past.locator('a[href*="/ticket/"]')).toHaveCount(0);
    await expect(past.getByRole('link',{name:/Community chat.*Read-only/})).toBeVisible();
    await expect(past.getByRole('radio',{name:'5 stars',exact:true})).toBeVisible();
@@ -424,6 +424,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
  await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);await close(f)});
+ await check('cancelled guest booking remains in History with no pass or payment actions', async () => {
+   const f = await fixture({width:320});
+   const {page, state} = f;
+   state.bookings = [{...booking(), status:'approved'}];
+   await page.goto(base + '/saved/');
+   await page.getByRole('button', {name:"I can't make it"}).click();
+   await page.getByRole('button', {name:'Yes, cancel'}).click();
+   const cancelled = page.getByRole('region', {name:'Cancelled bookings'});
+   await expect(cancelled).toContainText('Boards & Chai');
+   await expect(cancelled).toContainText('This booking no longer holds a seat.');
+   await expect(cancelled.getByRole('link', {name:/pass|chat/i})).toHaveCount(0);
+   await page.reload();
+   await expect(cancelled).toBeVisible();
+   await expect(page.getByRole('button', {name:'Upcoming 0'})).toBeVisible();
+   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+   await close(f);
+ });
  await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});

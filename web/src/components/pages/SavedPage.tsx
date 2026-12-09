@@ -39,13 +39,14 @@ export default function SavedPage() {
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
     ? rows.filter((r) => r.status !== "cancelled").map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
+  const cancelled = (rows ?? []).filter(r => r.status === "cancelled");
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
   const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && bookingState(e, now) === "open");
   const coming = live.filter(({ e }) => !actionNeeded.some(x => x.e.id === e.id));
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
-  const tab = chosenTab ?? (live.length ? "upcoming" : past.length ? "past" : "upcoming");
+  const tab = chosenTab ?? (live.length ? "upcoming" : past.length || cancelled.length ? "past" : "upcoming");
   const loading = !loadError && (!ready || (auth.session && !rows && auth.enabled));
   const find = <Link className="btn btn-sun btn-sm" href="/events/" style={{ marginTop: 16 }}>Find a plan →</Link>;
 
@@ -60,7 +61,7 @@ export default function SavedPage() {
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
-    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); toast("Cancelled ✓ We've let the host know"); buzz();
+    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); toast("Booking cancelled. Check History for the record."); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
@@ -73,7 +74,7 @@ export default function SavedPage() {
       </section>
       {isHost && <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>}
       <nav className="yp-tabs" aria-label="Your plans sections">
-        {([["upcoming", "Upcoming", live.length], ["past", "Past", past.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
+        {([["upcoming", "Upcoming", live.length], ["past", "History", past.length + cancelled.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{count}</span></button>)}
       </nav>
       {loadError && <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
@@ -87,11 +88,26 @@ export default function SavedPage() {
           {nextPass && <details className="yp-details yp-invite"><summary>Invite friends to your next plan</summary><InviteBox e={nextPass.e} /></details>}
         </>}
       </section>
-      <section hidden={tab !== "past"} aria-label="Past bookings">
+      <section hidden={tab !== "past"} aria-label="Past and cancelled bookings">
         <div className="yp-section-head"><h2>Past plans</h2><span>{past.length} event{past.length !== 1 ? "s" : ""}</span></div>
         {loading ? <div className="skeleton" style={{minHeight:140}} /> : !loadError && (past.length ? <div className="plan-list past">{past.map(({ e, r }, i) => r?.status === "attended"
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
-          : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : <Empty title="No past plans yet">Your completed plans and reviews will appear here.<div>{find}</div></Empty>)}
+          : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title="No past plans yet">Your completed plans and reviews will appear here.<div>{find}</div></Empty>)}
+        {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Cancelled bookings">
+          <div className="yp-section-head"><h2>Cancelled bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
+          <div className="plan-list past">{cancelled.map(r => {
+            const event = byId(r.plan_ref);
+            const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
+              : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
+            return <article key={r.id} className="plan-row is-past">
+              {event ? <PlanHeader e={event} label="Cancelled" tone="neutral" /> : <div className="plan-txt">
+                <b>Booking #{r.id}</b><span className="plan-status yp-neutral">Cancelled</span>
+              </div>}
+              {refund && <p className="paid-tag">{refund}</p>}
+              <p className="plan-note">This booking no longer holds a seat.</p>
+            </article>;
+          })}</div>
+        </section>}
       </section>
       <section hidden={tab !== "saved"} aria-label="Saved events">
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>

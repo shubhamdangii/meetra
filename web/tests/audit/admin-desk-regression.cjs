@@ -39,6 +39,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
+   else if(op==='admin_booking_email_status')data=(state.bookingEmails ?? []).filter(email=>body.p_request_ids.includes(email.request_id));
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
    else if(op==='admin_hosts')data=[];
@@ -415,6 +416,21 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
    await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
+   await close(f);
+ });
+ await check('Email status appears in the Seat Requests row and details without implying Inbox delivery', async () => {
+   const f=await fixture({width:390,initial:'/admin/?tab=requests'}), {page,state}=f;
+   state.bookingEmails=[{request_id:91,kind:'requested',state:'sent',state_changed_at:null}];
+   await page.reload();
+   const booking=page.getByRole('button',{name:/Review request for Test Guest.*email Sent/});
+   await expect(booking).toBeVisible();
+   await expect(booking).toContainText('Email · Sent');
+   await booking.click();
+   const details=page.getByRole('dialog',{name:'Request details'});
+   await expect(details.getByText('Sent · Request received')).toBeVisible();
+   await expect(details.getByText('Status time wasn’t recorded.')).toBeVisible();
+   await expect(details.getByText('Gmail accepted the email. Inbox placement is unknown.')).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
    await close(f);
  });
  await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
