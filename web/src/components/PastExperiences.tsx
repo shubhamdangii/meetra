@@ -1,17 +1,80 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cityName, eventUrl, typePhotos } from "@/lib/events";
 import { useApp } from "./AppProvider";
 import { MemoryImage, useHostedMemories, type DiaryRow } from "./Diary";
 import { Lightbox } from "./Photos";
 import styles from "./past-experiences.module.css";
+import type { FlexController } from "./vendor/reactbits/FlexCarousel";
+
+const FlexCarousel = dynamic(() => import("./vendor/reactbits/FlexCarousel"), { ssr: false });
 
 const previewSize = 4;
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
 });
+
+function photoLabel(row: DiaryRow) {
+  return row.photoSource === "album" ? `Photo from ${row.title}` : `Minglos ${row.event_type || row.title} series photo`;
+}
+
+function openLabel(row: DiaryRow) {
+  return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : "View meetup series photos";
+}
+
+function EventCarousel({ rows, city, fallback, openSeries }: {
+  rows: DiaryRow[]; city: string; fallback: ReactNode; openSeries: (row: DiaryRow) => void;
+}) {
+  const [allowMotion, setAllowMotion] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(0);
+  const controller = useRef<FlexController | null>(null);
+  const slides = useMemo(() => rows.filter(row => row.cover), [rows]);
+  const items = useMemo(() => slides.map(row => ({
+    src: row.cover, alt: photoLabel(row), title: row.title, subtitle: dateFormat.format(new Date(row.starts_at)),
+  })), [slides]);
+  const current = slides[active] ?? slides[0];
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      setAllowMotion(!query.matches);
+      if (query.matches) setReady(false);
+    };
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  if (items.length < 2 || !allowMotion) return fallback;
+  return <>
+    <div className={styles.carouselStage} data-flex-ready={ready}>
+      <div className={styles.carouselCanvas} inert={!ready} aria-hidden={!ready}>
+        <FlexCarousel items={items} preset="liquid" intro="rise" fit="landscape" cardHeight={.64}
+          gap={14} radius={15} captions={false} focusOnClick captureWheel={false}
+          ariaLabel={`Past event photos in ${cityName(city)}`} controllerRef={controller}
+          onChange={setActive} onReadyChange={setReady} />
+      </div>
+      {!ready && fallback}
+    </div>
+    {ready && current && <div className={styles.carouselControls}>
+      <button type="button" aria-label="Previous experience" onClick={() => controller.current?.stepBy(-1)}>←</button>
+      <div className={styles.selectedExperience}>
+        <strong>{current.title}</strong>
+        <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
+        {current.photoSource === "album"
+          ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}>{openLabel(current)} →</Link>
+          : <button type="button" className={styles.seriesLink}
+              aria-label={`View meetup series photos for ${current.title}, ${dateFormat.format(new Date(current.starts_at))}`}
+              onClick={() => openSeries(current)}>{openLabel(current)} →</button>}
+      </div>
+      <button type="button" aria-label="Next experience" onClick={() => controller.current?.stepBy(1)}>→</button>
+    </div>}
+  </>;
+}
 
 function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
   const [expanded, setExpanded] = useState(false);
@@ -27,38 +90,42 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
   const others = rows.filter(row => !preview.includes(row));
   const ordered = [...preview, ...others];
   const visible = expanded ? ordered : ordered.slice(0, previewSize);
+  function openSeries(row: DiaryRow) {
+    const photos = typePhotos(row.event_type || row.title);
+    setSeries([row.cover, ...photos.filter(src => src !== row.cover)]);
+    setOpenPhoto(0);
+  }
+
+  const cards = <div className={expanded ? styles.grid : styles.strip}>
+    {visible.map(row => {
+      const hasAlbum = row.photoSource === "album";
+      const date = new Date(row.starts_at);
+      const content = <>
+        {row.cover && <div className={styles.picture}><MemoryImage src={row.cover}
+          alt={photoLabel(row)} loading="lazy" decoding="async" /></div>}
+        <div className={styles.caption}>
+          <time dateTime={row.starts_at}>{dateFormat.format(date)}</time>
+          <strong>{row.title}</strong>
+          <span>{hasAlbum ? openLabel(row) : row.cover ? "Meetup series photo" : row.area}</span>
+        </div>
+      </>;
+      if (hasAlbum) return <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{content}</Link>;
+      if (row.cover) return <button type="button" key={row.plan_ref} className={styles.card}
+        aria-label={`View meetup series photos for ${row.title}, ${dateFormat.format(date)}`}
+        onClick={() => openSeries(row)}>{content}</button>;
+      return byId(row.plan_ref)
+        ? <Link key={row.plan_ref} className={styles.card} href={eventUrl(row.plan_ref)}>{content}</Link>
+        : <article key={row.plan_ref} className={styles.card}>{content}</article>;
+    })}
+  </div>;
+  const needsList = rows.length > previewSize || (preview.length > 1 && preview.length < rows.length);
   return <section className={styles.group} aria-label={cityName(city)}>
     <h3>{cityName(city)}</h3>
     {rows.length === 0 ? <p className="muted">No past experiences in this archive yet.</p> : <>
-      <div className={styles.grid} id={`recaps-${city}`}>
-        {visible.map(row => {
-          const hasAlbum = row.photoSource === "album";
-          const date = new Date(row.starts_at);
-          const content = <>
-            {row.cover && <div className={styles.picture}><MemoryImage src={row.cover}
-              alt={hasAlbum ? `Photo from ${row.title}` : `Minglos ${row.event_type || row.title} series photo`}
-              loading="lazy" decoding="async" /></div>}
-            <div className={styles.caption}>
-              <time dateTime={row.starts_at}>{dateFormat.format(date)}</time>
-              <strong>{row.title}</strong>
-              <span>{hasAlbum ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}`
-                : row.cover ? "Meetup series photo" : row.area}</span>
-            </div>
-          </>;
-          if (hasAlbum) return <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{content}</Link>;
-          if (row.cover) return <button type="button" key={row.plan_ref} className={styles.card}
-            aria-label={`View meetup series photos for ${row.title}, ${dateFormat.format(date)}`}
-            onClick={() => {
-              const photos = typePhotos(row.event_type || row.title);
-              setSeries([row.cover, ...photos.filter(src => src !== row.cover)]);
-              setOpenPhoto(0);
-            }}>{content}</button>;
-          return byId(row.plan_ref)
-            ? <Link key={row.plan_ref} className={styles.card} href={eventUrl(row.plan_ref)}>{content}</Link>
-            : <article key={row.plan_ref} className={styles.card}>{content}</article>;
-        })}
+      <div id={`recaps-${city}`}>
+        {expanded ? cards : <EventCarousel rows={visible} city={city} fallback={cards} openSeries={openSeries} />}
       </div>
-      {rows.length > previewSize && <button type="button" className="btn btn-white"
+      {needsList && <button type="button" className="btn btn-white"
         aria-expanded={expanded} aria-controls={`recaps-${city}`} onClick={() => setExpanded(!expanded)}>
         {expanded ? "Show fewer" : `Show all ${rows.length} experiences`}
       </button>}

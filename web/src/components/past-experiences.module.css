@@ -30,3 +30,67 @@ button.card { cursor: pointer; }
   .archive .picture { aspect-ratio: 16 / 10; }
   .archive .caption { padding: .8rem; }
 }
+
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(18rem, 82%);
+  gap: .75rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  padding: 3px 3px .75rem;
+  margin-bottom: .55rem;
+}
+.strip .card { scroll-snap-align: start; }
+.strip .card:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+
+.carouselStage {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: clamp(15rem, 30vw, 23rem);
+  border-radius: 1rem;
+}
+.carouselCanvas { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.carouselStage[data-flex-ready="true"] .carouselCanvas { opacity: 1; pointer-events: auto; }
+.carouselControls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  max-width: 36rem;
+  margin: 0 auto 1rem;
+  color: var(--ink);
+}
+.carouselControls > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 100%;
+  border: 1px solid var(--bd);
+  background: var(--paper);
+  color: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.selectedExperience { display: grid; justify-items: center; gap: .22rem; min-width: 0; text-align: center; }
+.selectedExperience strong { line-height: 1.2; overflow-wrap: anywhere; }
+.selectedExperience time { font-size: .84rem; color: var(--ink-2); }
+.selectedExperience :is(a,.seriesLink) {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  border: 0;
+  padding: .22rem;
+  background: transparent;
+  color: var(--olive);
+  font: inherit;
+  font-size: .89rem;
+  font-weight: 760;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

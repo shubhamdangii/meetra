@@ -11,7 +11,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false}={}){
+ async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false,flex=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,bookingStatus:'attended',bookingPaid:true,bookingRefund:null,bookingPlan:'memory-801',permissionReads:0,canEdit:false};
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
@@ -19,7 +19,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.photos=[{id:1,plan_ref:'memory-801',url:'/qa-images/p1.svg',taken_at:new Date(now-2*86400000).toISOString(),caption:'First hello'},{id:2,plan_ref:'memory-801',url:'/qa-images/p2.svg',taken_at:new Date(now-2*86400000+600000).toISOString(),caption:'Games together'}];
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
-  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:flex?'no-preference':'reduce',hasTouch:flex&&width<600,serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
@@ -75,7 +75,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Been there, together.'})).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Past experiences.',level:1})).toBeVisible();
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -125,6 +125,35 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    });
  }
+ if (process.env.PAST_FLEX_WEBGL) await check('homepage Flex Carousel uses event photos, expands and changes city', async () => {
+   const f = await fixture({flex:true});
+   const { page, state } = f;
+   state.plans[1] = {...state.plans[1], title:'Sketch Walk', event_type:'Sketch Walk'};
+   state.plans.push({...state.plans[0],id:909,plan_ref:'memories-bhilwara-909',title:'Bhilwara meetup',city_slug:'bhilwara'});
+   await page.goto(base+'/#past-experiences');
+   const archive=page.getByRole('region',{name:'Past experiences.'});
+   const jaipur=archive.getByRole('region',{name:'Jaipur'});
+   const carousel=jaipur.getByRole('region',{name:'Past event photos in Jaipur'});
+   await expect(carousel.locator('canvas')).toBeVisible({timeout:20000});
+   await expect(jaipur.locator('[data-flex-ready="true"]')).toBeVisible({timeout:20000});
+   await jaipur.getByRole('button',{name:'Next experience'}).click();
+   await expect(jaipur.locator('strong')).toHaveText('Sketch Walk');
+   await carousel.press('ArrowLeft');
+   await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
+   const box=await carousel.boundingBox();
+   const y=box.y+box.height/2;
+   await page.touchscreen.tap(box.x+box.width/2,y);
+   await expect(carousel).toHaveAttribute('data-expanded','true');
+   await carousel.press('Escape');
+   await expect(carousel).toHaveAttribute('data-expanded','false');
+   await expect(jaipur.getByRole('link',{name:/View album/})).toHaveAttribute('href','/past/?diary=memory-801');
+   if(process.env.GALLERY_SCREENSHOT_DIR) await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,'past-flex-390.png')});
+   await archive.getByRole('button',{name:'Bhilwara',exact:true}).click();
+   await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
+   await expect(archive.getByRole('region',{name:'Bhilwara'})).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
  await check('homepage archive starts in the visitor’s saved navbar city', async () => {
    const f = await fixture();
    await f.page.evaluate(() => localStorage.setItem('mt-city', JSON.stringify('bhilwara')));
