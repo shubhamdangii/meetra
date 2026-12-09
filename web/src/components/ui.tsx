@@ -146,28 +146,31 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const st = bookingState(e, clock);
   const phase = eventPhase(e, clock);
   const live = phase === "live";
+  const ended = phase === "ended";
+  const animated = !compact && !ended;
   const tilt = useTilt(6);
   return (
-    <motion.article className={`card${phase === "ended" ? " card-closed" : ""}${live ? " card-live" : ""}`} style={compact ? undefined : { ...tilt.style, ["--gx" as string]: tilt.glareX }} {...(compact ? {} : tilt.handlers)}
-      initial={compact ? false : { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 }} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+    <motion.article className={`card${ended ? " card-closed" : ""}${live ? " card-live" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+      initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
-      whileHover={compact ? undefined : { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" }} whileTap={compact ? undefined : { scale: 0.97 }}>
+      whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
       <span className="glare" aria-hidden="true" />
       <Poster e={e} />
-      {live ? <span className="live-badge"><i aria-hidden="true" />Live · booking closed</span> : st !== "open" && <span className="closed-badge">{phase === "ended" ? "Ended" : "Booking closed"}</span>}
-      <SaveButton id={e.id} />
+      {!ended && <SaveButton id={e.id} />}
       <div className="card-body">
-        {extra}
-        <div className="when">{e.time}</div>
-        <h3 className="event-card-line" title={e.title}>{e.title}</h3>
+        {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
+        <div className="event-card-heading">
+          <span className="when">{e.time}</span>
+          <h3 className="event-card-line" title={e.title}>{e.title}</h3>
+        </div>
         <div className="event-card-line card-place" title={place}>{place}</div>
-        <span className="event-audience">{e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : "Everyone"} · 18+</span>
+        {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host to be announced" : hostLine(e)}</CardDetail>
         <div className="card-foot">
           <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></CardDetail>
           {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
-        </div>
+        </div></>}
       </div>
       <Link className="card-link" href={eventUrl(e)} aria-label={e.title}>{compact && <span className="x-card-action" aria-hidden="true">View details →</span>}</Link>
     </motion.article>

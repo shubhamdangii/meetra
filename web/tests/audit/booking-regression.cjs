@@ -72,6 +72,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
    else if(op==='plan_reviews')data=state.notes;
    else if(op==='plan_review_summary')data=state.summary;
+   else if(op==='public_host')data=state.hostProfile ?? null;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
    else if(op==='plan_requests'){
@@ -403,7 +404,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const title='An Extremely Long Board Games & Chai Night With Friends';
    const place='Corner Café by the Long Named Shopping Centre in Sargasan';
    s.cities=[{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},{slug:'jaipur',name:'Jaipur',is_live:true}];
-   Object.assign(s.plans[3],{title,area:place,city_slug:'ahmedabad',tags:['Board Games']});
+   const description='Chai and board games in a small group. Meet people and try the games your host will bring. Bonus round: keep the conversation going over another cup.';
+   Object.assign(s.plans[3],{title,area:place,city_slug:'ahmedabad',tags:['Board Games'],blurb:description});
    await p.goto(base+'/events/');
    const cityButton=p.getByRole('button',{name:/Choose city|Ahmedabad|Jaipur/}).first();
    await cityButton.click();
@@ -421,6 +423,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(await line.evaluate(el=>{const css=getComputedStyle(el);return el.clientWidth<=el.parentElement.clientWidth && (css.webkitLineClamp==='2' || css.textOverflow==='ellipsis');})).toBe(true);
    }
    await expect(card.getByText('Board Games',{exact:true})).toHaveCount(0);
+   await expect(card.getByText(/Everyone|18\+/)).toHaveCount(0);
+   await expect(card.locator('.event-card-heading > .when')).toHaveText('5 PM');
+   await expect(card.locator('.event-card-heading > h3')).toHaveText(title);
+   const badge=await card.locator('.dbadge').boundingBox();
+   const save=await card.locator('.save-btn').boundingBox();
+   expect(save.y).toBeGreaterThanOrEqual(badge.y+badge.height);
    if(process.env.COMPACT_CAPTURE) await p.getByText('Showing Ahmedabad/Gandhinagar',{exact:false}).waitFor({state:'hidden'});
    if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-cards-${width}.png`,animations:'disabled'});
    await card.getByRole('link',{name:title,exact:true}).click();
@@ -429,10 +437,73 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.locator('#book')).toContainText('booking fee · extras may apply');
    await expect(p.locator('#book')).not.toContainText(place);
    await expect(p.getByText('Only an approximate area is shown.',{exact:false})).toBeVisible();
+   expect((await p.locator('#event-intro').textContent()).length).toBeLessThanOrEqual(96);
+   await p.getByRole('button',{name:'Read more',exact:true}).click();
+   await expect(p.locator('#event-intro')).toHaveText(description);
+   await expect(p.locator('#book .priority')).toHaveCount(0);
+   await expect(p.locator('#book')).not.toContainText(/Everyone|18\+/);
+   await expect(p.getByText('Apni entry choose karo',{exact:true})).toHaveCount(0);
    await expect(p.getByRole('button',{name:/Sign in to continue|Request a seat/}).first()).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-detail-${width}.png`,animations:'disabled'});
    expect(s.writes).toHaveLength(0);
+   await close(f);
+ });
+ for(const width of [390,1366]) await check(`ended meetup stays out of booking recommendations at ${width}px`,async()=>{
+   const f=await fixture({width,touch:width<600}),{page:p,state:s}=f;
+   await p.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
+   const ended={
+     ...s.plans[3],id:951,plan_ref:'x951-jaipur-20261209',title:'Morning Sketch Meetup',
+     starts_on:'2026-12-09',starts_at:'2026-12-09T02:00:00Z',ends_at:'2026-12-09T04:00:00Z',host_id:17,
+     booking_closes_at:'2026-12-09T01:00:00Z',price:200,price_type:'reservation',
+   };
+   const later={starts_on:'2026-12-13',starts_at:'2026-12-13T14:00:00Z',ends_at:'2026-12-13T16:00:00Z',booking_closes_at:'2026-12-13T13:00:00Z'};
+   Object.assign(s.plans[3],later);
+   const upcoming={...s.plans[3],id:952,plan_ref:'x952-jaipur-20261213',title:'Lakeside Sketch Meetup'};
+   s.plans.push(ended,upcoming);
+   await p.reload();
+   const recommendations=p.getByRole('heading',{name:'More plans to try'}).locator('..').locator('..');
+   await expect(recommendations.getByRole('link',{name:'Lakeside Sketch Meetup',exact:true})).toHaveCount(1);
+   await expect(recommendations.getByRole('link',{name:'Morning Sketch Meetup',exact:true})).toHaveCount(0);
+   s.hostProfile={id:17,name:'Riya',city:'jaipur',bio:'',gallery:[],reviews:[],events:[]};
+   if(process.env.EXPLORE_WEBKIT) await p.waitForLoadState('networkidle');
+   await p.goto(base+'/host-profile/?id=17');
+   const endedCard=p.locator('article.card').filter({has:p.getByRole('link',{name:ended.title,exact:true})});
+   await expect(endedCard.getByText('Ended',{exact:true})).toBeVisible();
+   await expect(endedCard.getByText(ended.area,{exact:true})).toBeVisible();
+   await expect(endedCard.getByRole('button',{name:'Save',exact:true})).toHaveCount(0);
+   await expect(endedCard.locator('.card-foot')).toHaveCount(0);
+   if(process.env.EXPLORE_WEBKIT) await p.waitForLoadState('networkidle');
+   await endedCard.getByRole('link',{name:ended.title,exact:true}).click();
+   await expect(p.getByRole('heading',{name:ended.title,exact:true})).toBeVisible();
+   await expect(p.locator('#book .book-top')).toHaveCount(0);
+   await expect(p.locator('.mobile-book')).toHaveCount(0);
+   await expect(p.locator('#book button[type=submit]')).toHaveCount(0);
+   await expect(p.getByRole('link',{name:/See what.s on/})).toBeVisible();
+   s.bookings=[{id:99,plan_ref:ended.plan_ref,status:'approved',party_size:1,paid_at:'2026-12-08T12:00:00Z',paid_amount:20000}];
+   s.rooms=[{plan_ref:ended.plan_ref,title:ended.title,can_send:true,unread:0}];
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await expect(p.locator('#book')).toContainText('Booking history');
+   await expect(p.locator('#book')).toContainText('Paid');
+   await expect(p.locator('#book a[href*="/ticket/"]')).toHaveCount(0);
+   await expect(p.locator('#book').getByRole('link',{name:/Community chat/})).toBeVisible();
+   expect(s.writes).toHaveLength(0);
+   await close(f);
+ });
+ await check('next date advances when booking closes while the page stays open',async()=>{
+   const f=await fixture({width:1366}),{page:p,state:s}=f;
+   await p.clock.install({time:new Date('2026-12-09T12:00:00Z')});
+   const dates=[
+     ['x961-jaipur-20261208','2026-12-08','2026-12-08T14:00:00Z','2026-12-08T16:00:00Z'],
+     ['x962-jaipur-20261209','2026-12-09','2026-12-09T13:02:00Z','2026-12-09T15:00:00Z'],
+     ['x963-jaipur-20261210','2026-12-10','2026-12-10T14:00:00Z','2026-12-10T16:00:00Z'],
+   ];
+   s.plans=dates.map(([plan_ref,starts_on,starts_at,ends_at],i)=>({...s.plans[3],id:961+i,plan_ref,starts_on,starts_at,ends_at}));
+   await p.goto(base+'/event/?id='+dates[0][0]);
+   const next=p.locator('#book').getByRole('link',{name:/Next date:/});
+   await expect(next).toHaveAttribute('href','/event/?id='+dates[1][0]);
+   await p.clock.fastForward(130000);
+   await expect(next).toHaveAttribute('href','/event/?id='+dates[2][0]);
    await close(f);
  });
  await check('event location refreshes after approval and cancellation',async()=>{
@@ -476,7 +547,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.goto(base+'/events/?q=chai%20boards');
    await expect(p.getByText("6 more dates",{exact:true})).toBeVisible();
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
-   const alternatives=p.getByRole('region',{name:'More dates',exact:true});
+   const alternatives=p.getByRole('region',{name:'Choose another date',exact:true});
    await expect(alternatives.getByRole('link')).toHaveCount(4);
    await alternatives.getByText('Show 2 more dates').click();
    await expect(alternatives.locator('details a')).toHaveCount(2);
@@ -548,10 +619,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('seat icebreaker stays stable and saves the matching question and optional answer',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    const question=p.locator('label[for="ice"]');
-   await expect(question).toHaveText(/(chai.*board-game rule|board-game piece).*optional/i);
-   const prompt=(await question.innerText()).replace(/\s*\(optional\)$/,'');
+   await expect(question).toHaveText(/chai.*board-game rule|board-game piece/i);
+   const prompt=(await question.textContent()).trim();
    await p.reload();
-   await expect(question).toHaveText(prompt+' (optional)');
+   await expect(question).toHaveText(prompt);
+   await p.getByText('Add a note (optional)',{exact:true}).click();
    await p.locator('#ice').fill('The dice get one dramatic encore.');
    await request(p).click();
    await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: The dice get one dramatic encore.');
@@ -563,7 +635,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.reload();
    await expect(request(p)).toHaveText(/Request a seat/);
    const question=p.locator('label[for="ice"]');
-   const prompt=(await question.innerText()).replace(/\s*\(optional\)$/,'');
+   const prompt=(await question.textContent()).trim();
+   await p.getByText('Add a note (optional)',{exact:true}).click();
    await p.locator('#ice').fill('Nobody can flip the board.');
    await request(p).click();
    await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: Nobody can flip the board.');
@@ -703,7 +776,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const elapsed = await page.evaluate(()=>performance.now()-performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
    expect(elapsed).toBeGreaterThanOrEqual(2800);
    await expect(prompt).toContainText('₹249');
-   await expect(prompt).toContainText('School-college mein fees toh kaafi di.');
+   await expect(prompt).toContainText('Seat request free hai. Pay only after approval.');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    const bounds = await prompt.boundingBox();
    expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -741,6 +814,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.locator('#book')).toBeVisible();
      if (reason === 'in-progress') {
        await expect(page.getByText(/Booking as Asha/)).toBeVisible();
+       await page.getByText('Add a note (optional)',{exact:true}).tap();
        await page.locator('#ice').tap();
        await page.locator('#ice').fill('Already looking at booking.');
      }
@@ -750,7 +824,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    }
  });
- await check('Playful public paths at 390px: hero, mood, empty Explore, entry pick, footer and 404', async () => {
+ await check('Playful public paths at 390px: hero, mood, empty Explore, optional booking note, footer and 404', async () => {
    const f = await fixture({width:390,touch:true});
    const {page,state} = f;
    state.plans[3].category = 'games';
@@ -763,8 +837,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByText('Itni specific choice toh rishtedaar bhi nahi rakhte.')).toBeVisible();
    await expect(page.getByRole('link',{name:'See this weekend',exact:true})).toHaveAttribute('href','/events/?when=weekend');
    await page.goto(base+'/event/?id=memory-804');
-   const entry = page.getByRole('group',{name:'Apni entry choose karo'});
-   await entry.getByRole('button',{name:'Main chai team se hoon'}).tap();
+   await expect(page.getByText('Apni entry choose karo',{exact:true})).toHaveCount(0);
+   await expect(page.locator('#ice')).toBeHidden();
+   await page.getByText('Add a note (optional)',{exact:true}).tap();
+   await page.locator('#ice').fill('Main chai team se hoon');
    await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
    await page.getByRole('button',{name:'Swing the nimbu-mirchi'}).tap();
    await expect(page.getByText('Nazar utar di. Ab plan bana lo.')).toBeVisible();

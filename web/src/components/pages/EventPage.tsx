@@ -42,7 +42,8 @@ const MOBILE_STATUS: Record<string, string> = { pending: "⏳ Requested", approv
 // real events (added by hosts or the team) have keys like x123; title matching is for them only, never for sample plans
 const isReal = (x: { key: string }) => /^x\d+$/.test(x.key);
 const normTitle = (t: string) => t.split(" · ")[0].trim().toLowerCase();
-const sameTitle = (a: string, b: string) => normTitle(a) === normTitle(b);
+const samePlan = (a: MeetEvent, b: MeetEvent) =>
+  a.city === b.city && (a.key === b.key || (isReal(a) && isReal(b) && normTitle(a.title) === normTitle(b.title)));
 
 export default function EventPage() {
   const id = useSearchParams().get("id");
@@ -67,8 +68,6 @@ function EventDetails() {
     if (!e || !customLoaded || window.location.hash !== "#more-dates-heading") return;
     document.getElementById("more-dates-heading")?.scrollIntoView({ block: "start" });
   }, [e, customLoaded]);
-  // the next date of the same plan: same sample key, or same title in the same city for real events (each date is its own event: its own requests and statuses)
-  const nextDate = useMemo(() => (e ? upcoming.filter((x) => x.city === e.city && x.id !== e.id && x.date > e.date && (x.key === e.key || (isReal(x) && isReal(e) && sameTitle(x.title, e.title))) && bookingState(x) === "open").sort((a, b) => a.date.getTime() - b.date.getTime())[0] : undefined), [e, upcoming]);
 
   const uploads = useTypeUploads();
   const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
@@ -91,12 +90,15 @@ function EventDetails() {
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (!e) return;
-    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e)].map(date => date.getTime())
-      .filter((at) => at > clock).sort((a, b) => a - b)[0];
+    const nearbyDeadlines = upcoming
+      .filter(plan => plan.city === e.city && (plan.day <= e.day + 7 || samePlan(e, plan)) && bookingState(plan, clock) === "open")
+      .map(bookingClosesAt);
+    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines]
+      .map(date => date.getTime()).filter(at => at > clock).sort((a, b) => a - b)[0];
     if (!next) return;
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
     return () => window.clearTimeout(timer);
-  }, [e, clock]);
+  }, [e, clock, upcoming]);
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
@@ -152,23 +154,22 @@ function EventDetails() {
   const state = bookingState(e, clock);
   const phase = eventPhase(e, clock);
   const closed = state !== "open";
-  const closedTitle = phase === "live" ? "This event is live" : phase === "ended" ? "This event has ended" : "Registration closed";
-  const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : phase === "ended" ? "This event is over, so it no longer takes requests." : "This event is no longer accepting requests.";
+  const ended = phase === "ended";
+  const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
+  const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
-  const moreDates = upcoming.filter((x) => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
+  const moreDates = upcoming.filter(x => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
     .sort((a, b) => +startsAt(a) - +startsAt(b));
+  const nextDate = upcoming.filter(x => x.id !== e.id && x.date > e.date && samePlan(e, x) && bookingState(x, clock) === "open")
+    .sort((a, b) => +startsAt(a) - +startsAt(b))[0];
   const otherSeries = new Map<string, MeetEvent>();
   for (const plan of upcoming) {
-    if (plan.city !== e.city || plan.day > e.day + 7) continue;
+    if (plan.city !== e.city || plan.day > e.day + 7 || bookingState(plan, clock) !== "open") continue;
     const key = eventSeriesKey(plan);
     if (key !== series && !otherSeries.has(key)) otherSeries.set(key, plan);
     if (otherSeries.size === 4) break;
   }
   const others = [...otherSeries.values()];
-  const entryLines = e.cat === "sports" ? ["Main pace banaunga", "Main playlist launga", "Main breakfast ke liye aa raha hoon"]
-    : e.cat === "art" ? ["Main artist hoon", "Main details pe jaunga", "Mera version abstract hoga"]
-    : e.cat === "games" ? ["Rules samjha do", "Main bluff karunga", "Main chai team se hoon"]
-    : ["Host se hello bolunga", "Pehle vibe dekhunga", "Main conversation shuru karunga"];
   const paid = e.priceType !== "free" && e.price > 0;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
@@ -185,9 +186,10 @@ function EventDetails() {
     finally { bookingLock.current = false; setBusy(false); }
   }
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
-  const score = auth.me?.profile_score;
   const due = (size: number) => rupees(e.price * size * 100);
-  const audience = e.audience === "women" ? "Women only · 18+" : e.audience === "men" ? "Men only · 18+" : "Everyone · 18+";
+  const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
+  const seatsLabel = !closed ? (full ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
+  const bookingSummary = [audience, seatsLabel].filter(Boolean).join(" · ");
   const endDay = endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
   const overnight = startsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) !== endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
   const endLabel = e.end ? ` – ${overnight ? endDay + " " : ""}${e.end}` : "";
@@ -328,10 +330,10 @@ function EventDetails() {
             </ol>
           </details>}
 
-          <details className={styles.disclosure} id="going">
+          {!ended && <details className={styles.disclosure} id="going">
             <summary>Who&apos;s coming</summary>
             <WhoComing planRef={e.id} />
-          </details>
+          </details>}
 
           {!hostTba(e) && <details className={styles.disclosure} id="host">
             <summary>Host profile and reviews</summary>
@@ -352,41 +354,44 @@ function EventDetails() {
             </details>
           </section>
 
-          <details className={styles.disclosure} id="before">
+          {!ended && <details className={styles.disclosure} id="before">
             <summary>Before you go</summary>
-            <p>Arrive 10 minutes early. If you can’t make it, cancel through Your Plans. If Minglos cancels, you get a full refund.</p>
+            <p>Meetups are for ages 18 and up. Arrive 10 minutes early. If you can’t make it, cancel through Your Plans. If Minglos cancels, you get a full refund.</p>
             <Link href="/safety/">Help &amp; safety</Link>
-          </details>
+          </details>}
         </div>
 
         <aside className="book" id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
-          <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{priceLabel(e)}</small><small>{audience}{!closed && <> · {full ? "Waitlist open" : `${left} of ${e.seats} seats left`}</>}</small></div></div>
+          {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
           <div className="book-body">
             {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
 
-            {full && !closed && !showStatus && <p className="plan-note">Is table ki chairs khatam. {nextDate && <Link href={eventUrl(nextDate)}>See next available date →</Link>}</p>}
+            {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
             <AnimatePresence mode="wait">
               {bookingError ? <div key="booking-error" role="alert">Couldn’t check your booking. <button type="button" onClick={loadMine}>Retry</button></div> : waText ? (
                 <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
               ) : !showStatus && closed ? (
                 <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                   <div className="st-ic">{state === "ended" ? "🏁" : "🔒"}</div>
-                  <b>{closedTitle}</b>
-                  <p>{closedText}</p>
+                  {ended ? <p>{nextDate ? "Try the next date for this meetup." : "Find another meetup on Explore."}</p> : <><b>{closedTitle}</b><p>{closedText}</p></>}
                   {nextDate ? <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Next date: {fmtDay(nextDate.date)} →</Link> : <Link className="btn btn-white btn-sm" href="/events/">See what&apos;s on →</Link>}
                 </motion.div>
               ) : showStatus ? (
                 <motion.div key="status" className={`status-card s-${myReq!.status}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
                   <motion.div className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.div>
-                  <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : needsPay ? "Seat held" : statusText(myReq!.status)[1]}</b>
-                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : needsPay ? "Pay to unlock your door pass." : statusText(myReq!.status)[2]}</p>
+                  <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
+                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? "Pay to unlock your door pass." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
                   {myReq!.status === "pending" && !lapsed && <p className="plan-note">Abhi “dekhte hain” stage pe hai.</p>}
-                  {needsPay && closed && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
+                  {needsPay && closed && !ended && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
                   {needsPay && !closed && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
-                  {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
+                  {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
+                    <Link className="btn btn-white btn-sm" href="/saved/">Your Plans →</Link>
+                    {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <CommunityChatLink planRef={e.id} />}
+                  </div>}
+                  {!ended && !needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
                     <a className="linkish" href="#where">View meeting details</a>
                     <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /><CommunityChatLink planRef={e.id} /></div>
                   </>}
@@ -394,30 +399,22 @@ function EventDetails() {
                 </motion.div>
               ) : (
                 <motion.form id="booking-form" key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  {auth.enabled && !auth.session && <p>Sign in to request a seat.</p>}
-                  {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-                  {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">{iceQuestion} <span>(optional)</span></label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} placeholder="A line or two is plenty" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
-                  <div className="entry-picks" role="group" aria-label="Apni entry choose karo"><small>Apni entry choose karo (optional)</small>{entryLines.map(line =>
-                    <button type="button" key={line} className="pill" aria-pressed={ice === line} onClick={() => setIce(ice === line ? "" : line)}>{line}</button>)}</div>
-                  <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
-                  {moreDates.length > 0 && <p><a href="#more-dates-heading" className="linkish">Choose another date ({moreDates.length} available)</a></p>}
-                  {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} No payment is collected until your request is approved.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
+                  {auth.enabled ? (auth.me && <p className={styles.bookingIdentity}>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
+                  {(!auth.enabled || auth.session) && <>
+                    <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label>
+                    <details className={styles.optionalNote}>
+                      <summary>Add a note (optional)</summary>
+                      <div className="field"><label htmlFor="ice">{iceQuestion}</label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                    </details>
+                  </>}
+                  {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
                   <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
-                  {auth.enabled && (
-                    <div className="priority">
-                      <b>Seats go to the most complete profiles first.</b>
-                      {score == null ? (auth.session ? null : <span>Log in and fill in your profile to move up the list.</span>) : <>
-                        <span>Your profile score: <span className="score-pill">{score}/100</span></span>
-                        {score < 100 ? <Link href="/profile/">Complete your profile →</Link> : <span>Top priority ✓</span>}
-                      </>}
-                    </div>
-                  )}
-                  {(!auth.enabled || auth.session) && <p className="fine">{!auth.enabled
+                  {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                     ? "Contact the team to request a seat. Pay only after confirmation."
-                    : paid && !full ? "Request for free. Pay only after approval."
                     : paid ? "Pay only if a seat opens and you’re approved."
                     : "Check Your plans for confirmation after the team reviews your request."}</p>}
+                  {moreDates.length > 0 && <a href="#more-dates-heading" className={`linkish ${styles.otherDates}`}>Choose another date ({moreDates.length})</a>}
                 </motion.form>
               )}
             </AnimatePresence>
@@ -437,7 +434,7 @@ function EventDetails() {
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>
+      {!ended && <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
       <PaidEventPrompt key={e.id} eventId={e.id} price={priceShort(e)} priceLabel={priceLabel(e)}
         eligible={paid && !closed && !full && !showStatus && !busy && !bookingError && !waText && !bookingEngaged
           && auth.ready && (!auth.session || checkedBooking === e.id) && (!auth.client || counts !== null)} />
@@ -505,12 +502,15 @@ function RealHost({ id, planRef }: { id: number; planRef: string }) {
 
 function EventIntro({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
-  if (!text?.trim()) return null;
-  const long = text.length > 165;
-  const preview = text.slice(0, 155).replace(/\s+\S*$/, "").trimEnd();
+  const clean = text?.trim();
+  if (!clean) return null;
+  const oneLine = clean.replace(/\s+/g, " ");
+  const long = oneLine.length > 95;
+  const opening = oneLine.slice(0, 92);
+  const preview = opening.replace(/\s+\S*$/, "").trimEnd() || opening;
   return (
     <div className={styles.intro}>
-      <p id="event-intro">{long && !expanded ? preview + "…" : text}</p>
+      <p id="event-intro">{long && !expanded ? preview + "…" : clean}</p>
       {long && <button type="button" aria-expanded={expanded} aria-controls="event-intro" onClick={() => setExpanded(value => !value)}>
         {expanded ? "Show less" : "Read more"}
       </button>}
