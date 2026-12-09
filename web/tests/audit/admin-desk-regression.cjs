@@ -288,7 +288,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(dialog.getByText('Event preview · not public')).toBeVisible();
    await dialog.getByRole('button',{name:'Send to the team →'}).click();
    await expect(dialog.getByRole('alert')).toContainText('Area');
-   await dialog.getByRole('button',{name:'Close',exact:true}).click();
+   await dialog.getByLabel('Close',{exact:true}).click();
    await expect(p.getByText('Discard unsaved changes?')).toBeVisible();
    await p.getByRole('button',{name:'Discard changes',exact:true}).click();
    await p.getByRole('button',{name:'Create an event',exact:false}).click();
@@ -299,7 +299,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.reload();
    await p.getByRole('button',{name:'Resume',exact:true}).click();
    await expect(dialog.getByLabel('Title *',{exact:true})).toHaveValue('Unfinished local event');
-   await dialog.getByRole('button',{name:'Close',exact:true}).click();
+   await dialog.getByLabel('Close',{exact:true}).click();
    await p.getByRole('button',{name:'Discard changes',exact:true}).click();
    await p.getByRole('button',{name:'Help',exact:true}).click();
    await p.getByLabel('Describe your request').fill('Move the venue');
