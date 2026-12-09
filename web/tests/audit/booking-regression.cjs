@@ -591,13 +591,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const saved=p.getByRole('region',{name:'Saved events'});await expect(saved.getByRole('link',{name:'View event →'})).toBeVisible();
    if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'saved-'+width+'.png'),fullPage:false});}
    await saved.getByRole('button',{name:'Remove Coffee Rave from saved'}).click();
-   const emptyCard=p.getByRole('dialog',{name:'Plan save karne aaye the, sab uda gaye?'});
+   const emptyCard=p.getByRole('complementary',{name:'Saved event removed'});
    await expect(emptyCard).toBeVisible();
-   await expect(emptyCard.getByRole('button',{name:'Close card'})).toBeFocused();
-   await expect(p.locator('.toast')).toHaveCount(0);
+   await expect(p.getByRole('dialog')).toHaveCount(0);
    const cardBox=await emptyCard.boundingBox();
-   expect(cardBox.width).toBeGreaterThanOrEqual(Math.min(300,width-24));
-   expect(cardBox.height).toBeGreaterThan(230);
+   expect(cardBox.width).toBeLessThanOrEqual(width-16);
+   expect(cardBox.height).toBeLessThan(140);
    if(process.env.REACTION_SHOTS && width===390) await emptyCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'saved-card.png'),animations:'disabled'});
    await emptyCard.getByRole('button',{name:'Undo',exact:true}).click();
    await expect(saved.getByRole('button',{name:'Remove Coffee Rave from saved'})).toBeVisible();

@@ -64,20 +64,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null); const [minScore, setMinScore] = useState("");
 
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
-  useEffect(() => {
-    setAbout(new Map());
-    if (!auth.client || !rows?.length) return;
-    let active = true;
-    const client = auth.client;
-    void (async () => {
-      const pr = await client.from("plan_requests").select("id,user_id").in("id", rows.map(r => r.request_id).slice(0, 500));
-      const uids = [...new Set(((pr.data ?? []) as { id: number; user_id: string }[]).map(x => x.user_id))];
-      const us = uids.length ? await client.from("users").select("id,three_words,prompt_a").in("id", uids) : { data: [] };
-      const byU = new Map(((us.data ?? []) as { id: string; three_words: string[]; prompt_a: string | null }[]).map(u => [u.id, u]));
-      if (active) setAbout(new Map(((pr.data ?? []) as { id: number; user_id: string }[]).flatMap(x => { const u = byU.get(x.user_id); return u ? [[x.id, u] as const] : []; })));
-    })().catch(() => {});
-    return () => { active = false; };
-  }, [auth.client, rows]);
+
 
   const evOf = useCallback((r: R): MeetEvent | undefined => byId(r.plan_ref), [byId]);
   const hostOf = useCallback((r: R) => { const e = evOf(r); return e ? hostNames(e) : "-"; }, [evOf]);
@@ -124,6 +111,22 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const count = (s: string) => matching.filter((r) => !r.expired && (!s || r.status === s)).length;
   const review = reviewId == null ? undefined : scoped.find(r => r.request_id === reviewId);
   const emailIds = [...new Set([...pg.items, ...expiredPg.items, ...(review ? [review] : [])].map(r => r.request_id))];
+  const aboutIdsKey = JSON.stringify([...emailIds].sort((a,b)=>a-b));
+  useEffect(() => {
+    setAbout(new Map());
+    const ids = JSON.parse(aboutIdsKey) as number[];
+    if (!auth.client || !ids.length) return;
+    let active = true;
+    const client = auth.client;
+    void (async () => {
+      const pr = await client.from("plan_requests").select("id,user_id").in("id", ids);
+      const uids = [...new Set(((pr.data ?? []) as { id: number; user_id: string }[]).map(x => x.user_id))];
+      const us = uids.length ? await client.from("users").select("id,three_words,prompt_a").in("id", uids) : { data: [] };
+      const byU = new Map(((us.data ?? []) as { id: string; three_words: string[]; prompt_a: string | null }[]).map(u => [u.id, u]));
+      if (active) setAbout(new Map(((pr.data ?? []) as { id: number; user_id: string }[]).flatMap(x => { const u = byU.get(x.user_id); return u ? [[x.id, u] as const] : []; })));
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [auth.client, auth.me?.id, aboutIdsKey]);
   const emailQuery = useRpc<EmailStatus[]>("admin_booking_email_status", { p_request_ids: emailIds }, emailIds.length > 0);
   const refreshEmail = emailQuery.reload;
   useEffect(() => {

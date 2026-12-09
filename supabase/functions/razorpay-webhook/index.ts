@@ -25,7 +25,7 @@ async function log(action: string, entity: string, id: string, summary: string, 
 
 // deno-lint-ignore no-explicit-any
 async function onPayment(event: string, p: any) {
-  const { data: pay } = await admin.from("payments").select("id, status, rzp_payment_id").eq("rzp_order_id", String(p.order_id ?? "")).maybeSingle();
+  const { data: pay } = must(await admin.from("payments").select("id, status, rzp_payment_id").eq("rzp_order_id", String(p.order_id ?? "")).maybeSingle());
   if (!pay) return;   // not one of our orders
   const extra = { method: cut(p.method, 40), rzp_email: cut(p.email, 200), rzp_contact: cut(p.contact, 40) };
   if (event === "payment.captured") {
@@ -59,7 +59,7 @@ async function onRefund(event: string, r: any) {
     // made outside the dashboard (e.g. in the Razorpay dashboard): record it once it is final, so balances stay right
     // (refund.created is skipped: an open admin refund on the same payment would block a second "processing" row)
     if (next === "processing") return;
-    const { data: pay } = await admin.from("payments").select("id").eq("rzp_payment_id", String(r.payment_id ?? "")).maybeSingle();
+    const { data: pay } = must(await admin.from("payments").select("id").eq("rzp_payment_id", String(r.payment_id ?? "")).maybeSingle());
     if (!pay) return;
     const { data: ins, error } = await admin.from("refunds").insert({
       payment_id: pay.id, amount: Number(r.amount), reason: "Made in the Razorpay dashboard", source: "razorpay",
@@ -67,7 +67,7 @@ async function onRefund(event: string, r: any) {
       processed_at: next === "processed" ? new Date().toISOString() : null,
     }).select("id, status, amount, payment_id").single();
     if (error?.code === "23505") return;   // recorded already (same Razorpay refund id)
-    if (error) { await log("error", "refund", String(r.id), `Razorpay refund ${r.id} could not be recorded: ${error.message}`, { refund: r }); return; }
+    if (error) throw new Error(error.message);
     await log(next, "refund", String(ins.id), `Refund #${ins.id} (${rs(r.amount)}) made in the Razorpay dashboard: ${next}`, { rzp_refund_id: r.id });
     return;
   }

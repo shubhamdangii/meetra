@@ -52,6 +52,10 @@ await db.exec("reset role; insert into community_messages(plan_ref,sender_id,sen
 await login(1);
 await check('read-only event retains full historical message',async()=>assert.equal(await scalar("select body from community_messages where plan_ref='old'"),'historical message'));
 await check('old event and exact expiry read-only',async()=>{for(const ref of ['old','boundary']){assert.equal((await room(ref)).can_send,false);await assert.rejects(send(ref,'late'),/read-only/)}});
+await db.exec("reset role; update custom_plans set ends_at=now()+interval '1 day' where plan_ref='old'");await login(1);
+await check('reschedule updates chat expiry and preserves history',async()=>{assert.equal((await room('old')).can_send,true);assert.equal(await scalar("select body from community_messages where plan_ref='old'"),'historical message')});
+await db.exec("reset role; update custom_plans set ends_at=now()-interval '8 days' where plan_ref='old'");await login(1);
+await check('moving event end back restores read-only status',async()=>{assert.equal((await room('old')).can_send,false);await assert.rejects(send('old','late'),/read-only/)});
 await check('cancelled event denied',async()=>assert.equal(await room('cancelled'),null));
 await check('empty and oversized text denied',async()=>{await assert.rejects(send('paid','   '),/characters/);await assert.rejects(send('paid','x'.repeat(2001)),/characters/)});
 await check('rate limit',async()=>{for(let i=0;i<4;i++)await send('paid','message '+i);await assert.rejects(send('paid','too fast'),/slow down/)});
