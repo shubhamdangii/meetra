@@ -251,7 +251,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const current = page.locator('#deck .deck-info h3');
    await expect(current).toHaveText('Boards & Chai');
    await expect(page.locator('#deck').getByRole('button', {name:/sound on|sound off/i})).toHaveCount(0);
-   await page.mouse.wheel(260, 3);
+   await page.mouse.wheel(35, 3);
    await expect(current).not.toHaveText('Boards & Chai');
    await carousel.press('Home');
    await expect(current).toHaveText('Boards & Chai');
