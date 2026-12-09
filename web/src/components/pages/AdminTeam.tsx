@@ -16,6 +16,9 @@ import { type MeetEvent, eventUrl, relDay } from "@/lib/events";
 
 /* ======================= Door check-in ======================= */
 type G = { request_id: number; display_name: string; full_name: string | null; avatar_url: string | null; phone: string | null; status: string; party_size: number };
+type AttendanceGuest = Pick<G, "request_id" | "display_name" | "full_name" | "party_size"> & {
+  response: "going" | "no_reply" | "cancelled";
+};
 type Hit = { kind: "ok" | "again" | "bad"; title: string; sub?: string; avatar?: string | null };
 
 /** Door: scan any pass (the database works out which plan it belongs to); tap a plan chip for its guest list. */
@@ -27,6 +30,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const [plan, setPlan] = useState(sorted[0]?.id ?? "");
   const [lists, setLists] = useState<Record<string, G[]>>({});
   const [listErrors,setListErrors] = useState<Record<string,boolean>>({});
+  const [attendance, setAttendance] = useState<Record<string, AttendanceGuest[] | null>>({});
   const [sure, setSure] = useState<Record<string, Set<number>>>({});
   const [scan, setScan] = useState(false);
   const [focusScan,setFocusScan]=useState(false);
@@ -43,9 +47,17 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
     if (requests.current.get(ref) !== sequence) return;
     setListErrors(l=>({...l,[ref]:!!error}));
     if(error)return;
-    setLists((l) => ({ ...l, [ref]: (data as G[]).filter((g) => g.status === "approved" || g.status === "attended") }));
-    const rc = await auth.client.rpc("plan_reconfirmed", { p_plan_ref: ref });
-    if (!rc.error && requests.current.get(ref) === sequence) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
+    const [rc, pilot] = await Promise.all([
+      auth.client.rpc("plan_reconfirmed", { p_plan_ref: ref }),
+      auth.client.rpc("plan_attendance_pilot", { p_plan_ref: ref }),
+    ]);
+    if (requests.current.get(ref) !== sequence) return;
+    const responses = Array.isArray(pilot.data) ? pilot.data as AttendanceGuest[] : null;
+    const cancelled = new Set(responses?.filter(row => row.response === "cancelled").map(row => row.request_id));
+    setLists((l) => ({ ...l, [ref]: (data as G[]).filter((g) =>
+      (g.status === "approved" || g.status === "attended") && !cancelled.has(g.request_id)) }));
+    if (!rc.error) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
+    setAttendance((s) => ({ ...s, [ref]: responses }));
   }, [auth.client, guestsFn]);
   const loadAll = useCallback(() => { sorted.forEach((p) => loadOne(p.id)); }, [sorted, loadOne]);
   useEffect(() => { loadAll(); }, [loadAll]);
@@ -96,6 +108,11 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
     if (row && el) row.scrollTo({ left: el.offsetLeft - row.offsetLeft - 16, behavior: "smooth" });
   }, [plan]);
   const guests = lists[plan] ?? null;
+  const responses = attendance[plan];
+  const responseByRequest = new Map(responses?.map((row) => [row.request_id, row.response]));
+  const cancelled = responses?.filter((row) => row.response === "cancelled") ?? [];
+  const responseSeats = (response: AttendanceGuest["response"]) =>
+    responses?.reduce((total, row) => total + (row.response === response ? row.party_size : 0), 0) ?? 0;
   const tally = (ref: string) => { const g = lists[ref] ?? []; return [g.filter((x) => x.status === "attended").reduce((s, x) => s + x.party_size, 0), g.reduce((s, x) => s + x.party_size, 0)]; };
   const [inCount, total] = tally(plan);
   const sel = plans.find((p) => p.id === plan);
@@ -109,7 +126,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
   const [gq, setGq] = useState("");   // find a guest by name or pass number
   useEffect(() => { if (dayF === null && days.length) setDayF(days.includes(0) ? 0 : days[0]); }, [days, dayF]);
   const inView = sorted.filter((p) => (cityF === "all" || p.city === cityF) && (dayF === null || p.day === dayF));
-  const isEmpty = (ref: string) => !!lists[ref] && tally(ref)[1] === 0;
+  const isEmpty = (ref: string) => !!lists[ref] && tally(ref)[1] === 0 && !attendance[ref]?.length;
   const emptyN = inView.filter((p) => isEmpty(p.id)).length;
   const shown = (showEmpty ? inView : inView.filter((p) => !isEmpty(p.id))).sort((a, b) => tally(b.id)[1] - tally(a.id)[1]);
   const shownKey = shown.map((p) => p.id).join(",");
@@ -192,6 +209,13 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             <b>{inCount}</b><span>of {total} in</span><small>{total - inCount ? `${total - inCount} to go` : "Everyone's in 🎉"}</small>
             <i><motion.em animate={{ width: `${(inCount / total) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></i>
           </div>}
+          {responses && <p aria-label="Attendance responses by seat">
+            {responseSeats("going")} I’m in · {responseSeats("no_reply")} No reply · {responseSeats("cancelled")} Cancelled
+          </p>}
+          {!!cancelled.length && <details>
+            <summary>Cancelled bookings</summary>
+            <ul>{cancelled.map((row) => <li key={row.request_id}>{row.full_name || row.display_name} · #{row.request_id} · {row.party_size} {row.party_size === 1 ? "seat" : "seats"}</li>)}</ul>
+          </details>}
         </div>}
         {(sel && shown.some((p) => p.id === sel.id)) && !!guests?.length && <div className="v3-door-filter"><input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" /><select className="select" aria-label="Check-in status" value={guestStatus} onChange={e=>setGuestStatus(e.target.value)}><option value="all">All guests</option><option value="waiting">Not checked in</option><option value="in">Checked in</option></select></div>}
         {(sel && shown.some((p) => p.id === sel.id)) && <div className="ci-list">
@@ -201,7 +225,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
               <div key={g.request_id} className={`ci-row ${inn ? "in" : ""}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {g.avatar_url ? <img src={g.avatar_url} alt="" /> : <span className="ph">{(g.display_name || "?")[0]}</span>}
-                <span className="ci-name"><b>{g.full_name || g.display_name}{g.party_size > 1 ? " +1" : ""}</b><small>#{String(g.request_id).padStart(5, "0")}{g.phone ? ` · ${g.phone}` : ""}{sure[plan]?.has(g.request_id) ? " · ✅ said I'm in" : ""}</small></span>
+                <span className="ci-name"><b>{g.full_name || g.display_name}{g.party_size > 1 ? " +1" : ""}</b><small>#{String(g.request_id).padStart(5, "0")}{g.phone ? ` · ${g.phone}` : ""}{responseByRequest.get(g.request_id) === "no_reply" ? " · No reply" : responseByRequest.get(g.request_id) === "going" && !inn ? " · I’m in" : sure[plan]?.has(g.request_id) ? " · ✅ said I'm in" : ""}</small></span>
                 {inn ? <button className="pill on" onClick={() => checkIn(g.request_id, true, plan)} title="Undo">✓ In</button>
                   : <button className="pill" onClick={() => checkIn(g.request_id, false, plan)}>Check in</button>}
               </div>
