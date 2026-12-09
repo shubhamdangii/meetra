@@ -1,4 +1,5 @@
 .slip {
+  --unroll-duration: 620ms;
   --card-size: min(16.5rem, calc(100vw - 1.5rem), calc(100dvh - 1.5rem));
   position: fixed;
   inset: 0;
@@ -16,30 +17,53 @@
   color: var(--olive-2);
   border-radius: 1.15rem;
   box-shadow: 0 12px 45px #22330644;
-  transform-origin: center;
+  isolation: isolate;
 }
 .slip[open] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  animation: arrive .38s cubic-bezier(.2,.76,.25,1) both;
+  animation: unroll var(--unroll-duration) cubic-bezier(.2,.7,.25,1) both;
 }
-.slip::backdrop { background: #171b0a75; }
-@keyframes arrive {
-  from { transform: scale(.88); opacity: 0; }
-  70% { transform: scale(1.025); opacity: 1; }
-  to { transform: scale(1); opacity: 1; }
+.slip::backdrop {
+  background: #171b0a75;
+  animation: dim-in .25s ease-out both;
 }
-.kicker { color: inherit; font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 5.1rem .5rem 0; min-height: 1.25rem; }
+.slip[open]::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 1.15rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, #ffffff82 40%, #22300346 75%, transparent);
+  animation: roll-edge var(--unroll-duration) cubic-bezier(.2,.7,.25,1) both;
+}
+@keyframes unroll {
+  0% { clip-path: inset(1% 4% 92% round .65rem); opacity: .6; }
+  42% { clip-path: inset(0 1% 47% round .9rem); opacity: 1; }
+  78% { clip-path: inset(0 0 3% round 1.15rem); }
+  100% { clip-path: inset(0 round 1.15rem); }
+}
+@keyframes roll-edge {
+  0% { top: 2%; opacity: .9; }
+  42% { top: 46%; opacity: 1; }
+  78% { top: 91%; opacity: .65; }
+  100% { top: calc(100% - 1.15rem); opacity: 0; visibility: hidden; }
+}
+@keyframes dim-in { from { opacity: 0; } to { opacity: 1; } }
+.kicker { color: inherit; font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 3.25rem .5rem 0; min-height: 1.25rem; }
 .slip h2 { color: inherit; font-size: 1.4rem; line-height: 1.08; margin: .3rem 0 .45rem; }
 .slip .introTitle { font-size: 1.75rem; text-wrap: balance; margin: auto 0 1rem; }
-.iconButton, .action { min-height: 44px; cursor: pointer; color: inherit; font: inherit; }
-.controls { position: absolute; top: .32rem; right: .35rem; display: flex; }
-.iconButton { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; border: 0; border-radius: 50%; font-size: 1.5rem; }
-.iconButton:hover { background: #2230031a; }
+.close, .action { min-height: 44px; cursor: pointer; color: inherit; font: inherit; }
+.close { position: absolute; top: .32rem; right: .35rem; display: grid; place-items: center; width: 44px; padding: 0; background: transparent; border: 0; border-radius: 50%; font-size: 1.5rem; }
+.close:hover { background: #2230031a; }
 .action { padding: .5rem .8rem; border: 0; border-radius: 999px; background: var(--olive-2); color: var(--sun); font-weight: 800; }
 .plans { align-self: stretch; overflow: auto; list-style: none; margin: 0; padding: 0; }
 .plans li + li { border-top: 1px solid #22300336; }
 .plans a { display: grid; gap: .15rem; min-height: 44px; padding: .35rem 0; color: inherit; font-weight: 750; }
 .plans small { color: var(--olive); font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { .slip[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .slip[open], .slip::backdrop { animation: none; }
+  .slip[open]::after { display: none; }
+}
