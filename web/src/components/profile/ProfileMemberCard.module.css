@@ -70,7 +70,26 @@
 @keyframes drift { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @media (max-width: 560px) {
   .section { grid-template-columns: 1fr; }
-  .info { padding: 14px 14px 4px; }
-  .stage { height: 344px; }
+  .info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 14px 14px 4px;
+  }
+  .info h2 { margin: 0; }
+  .info p { grid-column: 1 / -1; margin: .3rem 0 .4rem; }
+  .info button { grid-column: 2; grid-row: 1; padding-inline: .85rem; white-space: nowrap; }
+  .info .hint { margin-top: 0; }
+  .stage { height: 369px; }
+  .fallback { width: min(12.3rem, 83%); padding-top: 57px; }
+  .fallback::before { height: 62px; }
+  .card {
+    min-height: 269px;
+    background: linear-gradient(#f3ff25 0 61px, #fff9e9 61px);
+  }
+  .card[data-back="true"] { background: #304404; }
+  .portrait { width: 100px; height: 100px; }
+
 }
 @media (prefers-reduced-motion: reduce) { .fallback { animation: none; } }

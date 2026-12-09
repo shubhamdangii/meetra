@@ -10,6 +10,7 @@ declare const Lanyard: ComponentType<{
   strapLength: number;
   breeze: number;
   damping: number;
+  intro: boolean;
   flipped: boolean;
   onFlip: (flipped: boolean) => void;
   onReadyChange: (ready: boolean) => void;
