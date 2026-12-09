@@ -54,10 +54,11 @@
 @keyframes dim-in { from { opacity: 0; } to { opacity: 1; } }
 .kicker { color: inherit; font: 750 .72rem/1.25 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .075em; margin: 0 3.25rem .5rem 0; min-height: 1.25rem; }
 .slip h2 { color: inherit; font-size: 1.4rem; line-height: 1.08; margin: .3rem 0 .45rem; }
+.slip h2:focus { outline: none; }
 .slip .introTitle { font-size: 1.75rem; text-wrap: balance; margin: auto 0 1rem; }
 .close, .action { min-height: 44px; cursor: pointer; color: inherit; font: inherit; }
-.close { position: absolute; top: .32rem; right: .35rem; display: grid; place-items: center; width: 44px; padding: 0; background: transparent; border: 0; border-radius: 50%; font-size: 1.5rem; }
-.close:hover { background: #2230031a; }
+.close { position: absolute; top: .32rem; right: .35rem; display: grid; place-items: center; width: 44px; padding: 0; background: transparent; border: 0; border-radius: .25rem; font-size: 1.5rem; line-height: 1; }
+.close:focus-visible { outline: 2px solid currentColor; outline-offset: -7px; }
 .action { padding: .5rem .8rem; border: 0; border-radius: 999px; background: var(--olive-2); color: var(--sun); font-weight: 800; }
 .plans { align-self: stretch; overflow: auto; list-style: none; margin: 0; padding: 0; }
 .plans li + li { border-top: 1px solid #22300336; }

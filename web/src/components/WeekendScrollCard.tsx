@@ -45,7 +45,6 @@ export default function WeekendScrollCard() {
   const [open, setOpen] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const opened = useRef(false);
@@ -141,7 +140,7 @@ export default function WeekendScrollCard() {
       playedSound.current = true;
       playPopupSound(audio.current, node);
     }
-    closeButton.current?.focus({ preventScroll: true });
+    heading.current?.focus({ preventScroll: true });
     return () => {
       node.close();
       unlock();
@@ -150,7 +149,7 @@ export default function WeekendScrollCard() {
   }, [open, hasPlans]);
 
   useEffect(() => {
-    if (showPlans) heading.current?.focus();
+    if (showPlans) heading.current?.focus({ preventScroll: true });
   }, [showPlans]);
 
   if (!open || !plans.length) return null;
@@ -167,7 +166,7 @@ export default function WeekendScrollCard() {
             event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false);
       }}
     >
-      <button ref={closeButton} className={styles.close} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
+      <button className={styles.close} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
       <p className={styles.kicker}>Sunday loading…</p>
       {showPlans ? <>
         <h2 id={titleId} ref={heading} tabIndex={-1}>Pick your next plan</h2>
@@ -175,7 +174,7 @@ export default function WeekendScrollCard() {
           {plans.map(event => <li key={event.id}><Link href={eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
-        <h2 id={titleId} className={styles.introTitle}>Scroll hi karoge toh Sunday aa jayega.</h2>
+        <h2 id={titleId} ref={heading} className={styles.introTitle} tabIndex={-1}>Scroll hi karoge toh Sunday aa jayega.</h2>
         <button type="button" className={styles.action} onClick={() => setShowPlans(true)}>Show me {plans.length === 1 ? "a plan" : plans.length + " plans"} <span aria-hidden="true">↗</span></button>
       </>}
     </dialog>
