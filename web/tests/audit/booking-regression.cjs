@@ -875,6 +875,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const hero=p.getByRole('region',{name:'Featured meetups'});
    const fan=hero.locator('.backstage-fan');
    await expect(fan.getByRole('button')).toHaveCount(4);
+   const arc=await fan.getByRole('button').evaluateAll(cards=>cards.map(card=>{
+     const rect=card.getBoundingClientRect();
+     return rect.top+rect.height/2;
+   }));
+   expect(Math.max(arc[0],arc[3])).toBeLessThan(Math.min(arc[1],arc[2]));
    await expect.poll(()=>fan.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth>0))).toBe(true);
    const cover=fan.getByRole('button',{name:'Preview Boards & Chai'});
    if(process.env.BACKSTAGE_CAPTURE && width===390){
