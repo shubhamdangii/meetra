@@ -169,7 +169,7 @@ function EventDetails() {
     } catch (err) { setRequestError((err as Error).message); }
     finally { bookingLock.current = false; setBusy(false); }
   }
-  const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "No booking fee. Food, drinks or venue/activity charges may be separate unless listed as included.";
+  const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "₹0 booking fee only. Activity, venue, food and drink costs are not included unless explicitly listed. The estimated total is not specified; check the details before requesting a seat.";
   const score = auth.me?.profile_score;
   const due = (size: number) => rupees(e.price * size * 100);
   const audience = e.audience === "women" ? "Women only · 18+" : e.audience === "men" ? "Men only · 18+" : "Everyone · 18+";
@@ -333,7 +333,7 @@ function EventDetails() {
 
           <section className="ev-sec" id="host">
             <h2>Your <span className="serif" style={{ color: "var(--violet)" }}>host</span></h2>
-            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Host will be assigned soon</h3><p className="muted">The team has not confirmed a host yet. Check this page before attending for the latest host and venue details.</p></div></div>
+            {hostTba(e) ? <div className="host-row"><div className="av" style={{ background: "#25302A" }}>?</div><div><span className="eyebrow">{CONFIG.brand} host</span><h3>Host will be assigned soon</h3><p className="muted">Host assignment is pending. A seat request is not a confirmation that a host or venue has been arranged. Check Your plans and this page for confirmed details before attending.</p></div></div>
             : e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
               <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
                 <HostAv h={h} />
@@ -356,7 +356,7 @@ function EventDetails() {
         <aside className="book" id="book">
           <div className="book-top"><div className="amt">{priceShort(e)}</div><small>{priceLabel(e)}{e.priceType !== "free" && e.price > 0 ? " · refunded if you don't get a seat" : ""}</small></div>
           <div className="book-body">
-            {!closed && !showStatus && !bookingError && !waText && <div className="booking-start"><p>{payNote}</p><a className="btn btn-sun btn-block" href="#booking-form">{bookingCta} →</a><small>Request first · confirmation appears in Your plans.</small></div>}
+            {!closed && !showStatus && !bookingError && !waText && <div className="booking-start"><p>{payNote}</p>{hostTba(e) && <p role="status"><b>Host assignment pending.</b> Check the confirmed host and meeting details before attending.</p>}<a className="btn btn-sun btn-block" href="#booking-form">{bookingCta} →</a><small>Request first · confirmation appears in Your plans.</small></div>}
             <ul className="facts">
               <li><span className="ic">📅</span><div><small>Date</small><b>{fmtDay(e.date)}</b></div></li>
               <li><span className="ic">⏰</span><div><small>Time</small><b>{e.time}{endLabel}</b></div></li>
@@ -401,6 +401,7 @@ function EventDetails() {
                   {auth.enabled ? (auth.me && <p>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
                   {(!auth.enabled || auth.session) && <><div className="field"><label htmlFor="ice">Icebreaker (optional) — what do you enjoy talking about?</label><textarea id="ice" maxLength={300} placeholder="Football, old Hindi songs, startups, cats…" value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                   <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label></>}
+                  {e.priceType === "free" && <p><b>Booking fee: ₹0.</b> Activity/venue expenses are separate unless stated. Expected total: not specified.</p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} The team reviews your request after payment.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
                   <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? (paid && !full ? "Opening payment…" : "Sending…") : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : paid ? `Pay ${due(friend ? 2 : 1)} & request a seat` : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
