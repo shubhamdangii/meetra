@@ -774,7 +774,7 @@ export function Deck() {
                     <span className="deck-shade" aria-hidden="true" />
                     <span className="deck-pip"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>
                     {rel === 0 && <span className="deck-pip deck-pip-b" aria-hidden="true"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>}
-                    <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : e.priceType === "free" ? "Free" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
+                    <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : e.priceType === "free" ? "₹0 booking fee" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
@@ -995,7 +995,7 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
     <Link href={eventUrl(e)} className="pr-row">
       <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
-      <span className="pr-price">{soldOut ? "Waitlist" : priceShort(e)}</span>
+      <span className="pr-price">{soldOut ? "Waitlist" : e.priceType === "free" ? "₹0 booking fee" : priceShort(e)}</span>
     </Link>
   );
 }
@@ -1040,7 +1040,7 @@ export function TripBanner() {
           <span className="trip-txt">
             <small>{relDay(e.date, today)} · {e.time} · {e.area}</small>
             <b>{short(e.title)}</b>
-            <span className="trip-cta">{priceShort(e)} · See the plan <Arrow /></span>
+            <span className="trip-cta">{e.priceType === "free" ? "₹0 booking fee" : priceShort(e)} · See the plan <Arrow /></span>
           </span>
         </Link>
       </Reveal>

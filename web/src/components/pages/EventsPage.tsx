@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, endsAt, eventPhase, startsAt, bookingState, eventSeriesKey } from "@/lib/events";
+import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { PlansMap } from "../Home";
 
@@ -49,11 +49,7 @@ export default function EventsPage() {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const base = useMemo(() => upcoming.filter(inCity).filter(e => {
-    if (+endsAt(e) > now) return true;
-    // Keep today's completed plans visible with an Ended badge until the local day rolls over.
-    return eventPhase(e, now) === "ended" && startsAt(e).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) === new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  }), [upcoming, inCity, now]);
+  const base = useMemo(() => upcoming.filter(inCity).filter(e => isExploreEvent(e, now)), [upcoming, inCity, now]);
   const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const openOnly = params.get("booking") === "open";
   const canRequest = (e: MeetEvent) => bookingState(e, now) === "open";

@@ -269,12 +269,13 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
 
 
+  const needsHost = (ev.data ?? []).filter(e => e.status === "approved" && e.display_status === "active" && !e.host_id && extras.get(e.id)?.is_active !== false && new Date(e.ends_at).getTime() > Date.now());
   const list = useMemo(() => (ev.data ?? []).filter((e) => (!city || e.city_slug === city) && (!host || String(e.host_id ?? "team") === host)
-    && (st === "all" || e.display_status === st) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase())))
+    && (st === "all" || (st === "active" ? e.display_status === "active" && extras.get(e.id)?.is_active !== false : e.display_status === st)) && (!qq || (e.title + " " + e.area + " " + (e.host_name ?? "")).toLowerCase().includes(qq.toLowerCase())))
     // date order: upcoming first (nearest on top), then past events (newest first)
     .sort((a, b) => { const now = Date.now(), pa = new Date(a.ends_at).getTime() < now, pb = new Date(b.ends_at).getTime() < now;
-      return pa !== pb ? (pa ? 1 : -1) : (pa ? -1 : 1) * a.starts_at.localeCompare(b.starts_at); }), [ev.data, city, host, st, qq]);
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, (ev.data ?? []).filter((e) => f === "all" || e.display_status === f).length])), [ev.data]);
+      return pa !== pb ? (pa ? 1 : -1) : (pa ? -1 : 1) * a.starts_at.localeCompare(b.starts_at); }), [ev.data, city, host, st, qq, extras]);
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, (ev.data ?? []).filter((e) => f === "all" || (f === "active" ? e.display_status === "active" && extras.get(e.id)?.is_active !== false : e.display_status === f)).length])), [ev.data, extras]);
   const refresh = () => { ev.reload(); hs.reload(); reloadCustom?.(); };
   const refreshRef = useRef(refresh); refreshRef.current = refresh;
   useEffect(() => {
@@ -358,6 +359,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
       {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
+      {needsHost.length > 0 && <div className="adm-note" role="status"><b>{needsHost.length} upcoming/live events need a host.</b> Assign an approved host and confirm the venue and activity costs before attendance. <button className="btn btn-white btn-sm" onClick={() => {setView("list");setCity("");setHost("team");setSt("active");setQ("");}}>Review unassigned events</button></div>}
+      {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}
       {view === "cards" ? <>
         <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
           onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
@@ -382,7 +385,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
             return (
               <tr key={e.id}>
                 <td><button className="adm-link" onClick={() => setOpen(e)}>{e.emoji} {e.title}</button>{e.pending_req && <><br /><button className="adm-link small" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req}</button></>}</td>
-                <td>{cityName(e.city_slug)}<br /><small className="muted">{e.host_name ?? "Host TBA"}</small></td>
+                <td>{cityName(e.city_slug)}<br /><small className={e.host_id ? "muted" : "form-msg err"}>{e.host_name ?? "Host assignment pending"}</small></td>
                 <td style={{ whiteSpace: "nowrap" }}>{fmtDT(e.starts_at)}<br /><small className="muted">to {fmtDT(e.ends_at)}</small></td>
                 <td><Chip s={withX(e).is_active === false && e.display_status === "active" ? "inactive" : e.display_status} /></td>
                 <td style={{ minWidth: 110 }}><div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div><small><b>{e.confirmed}/{e.seats}</b> · {e.pending} pending</small></div></td>
@@ -397,6 +400,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       <Modal open={!!openNow} onClose={() => setOpen(null)} wide title={openNow ? openNow.title : ""}>
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
           <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
+                {!e.host_id && e.status==="approved" && <p className="adm-note" role="status"><b>Host assignment required.</b> Edit this event to choose a host. Verify the venue matches the activity and make any separate activity charges clear in the description.</p>}
+                {e.status==="approved" && <p className="adm-note">Venue review: {e.area}. Confirm this is the actual meeting area for {e.title}. {e.price_type==="free" ? "₹0 is the booking fee only; add confirmed activity charges or an estimated total to the description." : "Check inclusions and any additional venue charges."}</p>}
                 <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
                   <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
                   <span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span></div>

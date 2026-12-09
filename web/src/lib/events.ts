@@ -162,7 +162,7 @@ export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba")
 export const isDiscoveryEvent = (e: Pick<MeetEvent, "title">) => !/^QA\s+TEST\s+ONLY\b/i.test(e.title.trim());
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
-export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host will be assigned soon" : `Hosted by ${hostNames(e)}`);
+export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host assignment pending" : `Hosted by ${hostNames(e)}`);
 const RUN_COVERS = Array.from({ length: 8 }, (_, i) => `/images/run-club/editorial-${i + 1}.webp`);
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {
@@ -214,9 +214,9 @@ export function runningCover(e: MeetEvent): string | null {
   return imgSrc(RUN_COVERS[order[((day % order.length) + order.length) % order.length]]);
 }
 export const priceShort = (e: MeetEvent) =>
-  e.priceType === "free" ? "Free" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
+  e.priceType === "free" ? "₹0" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>
-  ({ free: "no booking fee", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
+  ({ free: "booking fee · extras may apply", reservation: "seat reservation", "per person": "per person", estimate: "estimated total" })[e.priceType];
 export const catOf = (id: string) => CATEGORIES.find((c: any) => c.id === id) || (id === "other" ? { id: "other", label: "Something new", icon: "✦" } : CATEGORIES[0]);
 export const eventSeriesKey = (e: MeetEvent) =>
   JSON.stringify([e.title, e.city, e.area, e.audience, e.price, e.priceType]);
@@ -230,7 +230,7 @@ export function whatsappLink(text: string) {
 
 /** Price filter shared by Home and Explore: Free · ₹99 · more than ₹99 */
 export type PriceBand = "all" | "free" | "99" | "more";
-export const PRICE_BANDS: [PriceBand, string][] = [["all", "Any price"], ["free", "Free"], ["99", "₹99"], ["more", "Above ₹99"]];
+export const PRICE_BANDS: [PriceBand, string][] = [["all", "Any price"], ["free", "No booking fee"], ["99", "₹99"], ["more", "Above ₹99"]];
 export const priceOk = (e: MeetEvent, b: string) =>
   b === "all" || (b === "free" ? e.priceType === "free" || e.price === 0 : b === "99" ? e.priceType !== "free" && e.price > 0 && e.price <= 99 : e.priceType !== "free" && e.price > 99);
 
@@ -247,6 +247,8 @@ export const endsAt = (e: MeetEvent) => {
 /** The event's real-time phase. Booking stops one hour before start, while the event stays live until end. */
 export const eventPhase = (e: MeetEvent, now = Date.now()): "upcoming" | "live" | "ended" =>
   now < startsAt(e).getTime() ? "upcoming" : now < endsAt(e).getTime() ? "live" : "ended";
+/** Explore is for upcoming and ongoing meetups, not past events. */
+export const isExploreEvent = (e: MeetEvent, now: number) => Number(endsAt(e)) > now;
 /** All events use the same booking cutoff: one hour before the scheduled start. */
 export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
 /** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
