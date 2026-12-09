@@ -734,7 +734,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const frame=await slip.boundingBox();
    expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
    expect(frame.width).toBeLessThan(270);
-   const closeBox=await slip.getByRole('button',{name:'Dismiss plan suggestions'}).boundingBox();
+   const closePopup=slip.getByRole('button',{name:'Dismiss plan suggestions'});
+   await expect(slip.getByRole('heading',{name:/Scroll hi karoge/})).toBeFocused();
+   await expect(closePopup).toHaveCSS('outline-style','none');
+   await page.keyboard.press('Shift+Tab');
+   await expect(closePopup).toBeFocused();
+   await expect(closePopup).toHaveCSS('outline-style','solid');
+   await slip.getByRole('heading',{name:/Scroll hi karoge/}).focus();
+   const closeBox=await closePopup.boundingBox();
    expect(Math.abs(frame.x+frame.width/2-width/2)).toBeLessThan(3);
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
    expect(closeBox.x).toBeGreaterThan(frame.x+frame.width/2);
