@@ -10,7 +10,18 @@
 .heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.046em; }
 .heading :global(.meta) { gap: 6px; font-size: 13px; font-weight: 500; }
 .headingAvatars { display: inline-flex; flex-shrink: 0; }
-.headingAvatars :global(.av) { width: 28px; height: 28px; font-size: 12px; border: 2px solid var(--paper); }
+.headingAvatars :global(.av) {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  font-size: 12px;
+}
 .headingAvatars :global(.av) + :global(.av) { margin-inline-start: -8px; }
 .facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; color: var(--ink-2); font-size: 15px; font-weight: 600; }
 .facts > div { gap: 7px; }

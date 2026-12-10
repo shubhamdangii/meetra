@@ -866,6 +866,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const hostAvatar=p.locator('.ev-head img[alt="Riya"]');
      await expect(hostAvatar).toHaveAttribute('src',s.hostPhoto);
      await expect.poll(()=>hostAvatar.evaluate(image=>image.naturalWidth)).toBeGreaterThan(0);
+     const avatarSize=()=>hostAvatar.evaluate(image=>[image.offsetWidth,image.offsetHeight,image.parentElement.offsetWidth,image.parentElement.offsetHeight]);
      for(const width of [1366,1800]){
        await p.setViewportSize({width,height:768});
        const layout=await p.evaluate(()=>{
@@ -879,13 +880,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        expect(layout).toMatchObject({aligned:true,widerBooking:true,aboveFold:true});
        expect(layout.left).toBeLessThanOrEqual(width===1366?48:175);
        expect(Math.abs(layout.left-layout.right)).toBeLessThanOrEqual(1);
+       await expect.poll(avatarSize).toEqual([24,24,28,28]);
      }
      await p.getByRole('checkbox',{name:/bringing a friend/}).check();
      await expect(p.getByRole('textbox',{name:'Full name'})).toBeVisible();
      await expect(p.getByRole('textbox',{name:'Mobile number'})).toBeVisible();
      await p.setViewportSize({width:390,height:844});
      await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.ev-hero').getBoundingClientRect().top)).toBeLessThan(0);
-     await expect(hostAvatar).toBeVisible();
+     await expect.poll(avatarSize).toEqual([24,24,28,28]);
    } finally { await close(f); }
  });
 
