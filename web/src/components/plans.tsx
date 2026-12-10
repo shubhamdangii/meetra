@@ -75,7 +75,7 @@ export const hasDoorPass = (e: { price: number; priceType: string } | undefined,
 
 /** Friendly words for every status, upcoming and past. */
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {
-  pending: { label: "Requested ⏳", tone: "#FFF2C7", past: "Not picked this time" },
+  pending: { label: "On waitlist · Awaiting approval", tone: "#FFF2C7", past: "Not picked this time" },
   waitlisted: { label: "On the waitlist 🕒", tone: "#FFE9A8", past: "Not picked this time" },
   approved: { label: "You're in ✅", tone: "#C9F5E4", past: "Not checked in" },
   declined: { label: "Not this time", tone: "#FFE3EC", past: "Not picked this time" },
