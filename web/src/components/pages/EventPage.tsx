@@ -18,7 +18,7 @@ import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, ci
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
-import { eventAlbumPhotos } from "@/lib/eventAlbums";
+import { eventAlbumPhotos, eventPageMedia } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
 import { areaPoint } from "@/lib/geo";
@@ -154,8 +154,9 @@ function EventDetails() {
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
+  const media = eventPageMedia(e.id);
   const recap = eventAlbumPhotos(e.id);
-  const gallery = recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : [];
+  const gallery = media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
@@ -321,12 +322,19 @@ function EventDetails() {
 
       <div className={`ev-layout ${styles.layout}`}>
         <div>
-          {(e.day >= 0 || pastPhoto) && <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} badge={false} /></motion.div>}
+          {media ? (
+            <div className="ev-hero" style={{ maxWidth: 560, marginInline: "auto" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} style={{ display: "block", width: "100%", height: "auto" }} />
+            </div>
+          ) : (e.day >= 0 || pastPhoto) && (
+            <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} badge={false} /></motion.div>
+          )}
           <EventIntro key={e.id} text={e.blurb} />
           {gallery.length > 1 && (
             <details className={styles.disclosure} id="photos">
-              <summary>{recap.length ? "Event photos" : "Photos from past meetups"}</summary>
-              <PhotoStrip photos={gallery.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
+              <summary>{media?.pastLabel ?? (recap.length ? "Event photos" : "Photos from past meetups")}</summary>
+              <PhotoStrip photos={gallery.map((src) => ({ src }))} label={media?.pastLabel ?? `Photos from ${e.title}`} />
             </details>
           )}
 

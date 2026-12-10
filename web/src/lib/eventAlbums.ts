@@ -6,3 +6,13 @@ const albumPhotos: Record<string, string[]> = {
 };
 
 export const eventAlbumPhotos = (planRef: string) => albumPhotos[planRef] ?? [];
+
+/** Artwork and earlier meetup photos shown on the event page only. */
+export function eventPageMedia(planRef: string) {
+  if (planRef !== "x1125-bhilwara-20261213") return null;
+  return {
+    poster: `${base}/images/event-posters/yeh-shaam-mastani-bhilwara.webp`,
+    pastPhotos: eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF),
+    pastLabel: "Past meetup photos · Gouransh Live, Bhilwara",
+  };
+}
