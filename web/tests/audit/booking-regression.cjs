@@ -939,6 +939,28 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(s.writes[0]).toMatchObject({party_size:2,companion_name:'Test Friend',companion_phone:'+919876543210'});
    await close(f);
  });
+ await check('booking status stays compact after joining on desktop and mobile',async()=>{
+   const f=await fixture({width:1366}),{page:p,state:s}=f;
+   try {
+     await p.locator('#ice').fill('I’m looking forward to meeting everyone.');
+     await request(p).click();
+     const card=p.locator('#book .status-card');
+     const cancel=card.getByRole('button',{name:'Cancel my request',exact:true});
+     await expect(card).toContainText('Awaiting team approval');
+     await expect(cancel).toBeVisible();
+     const metrics=()=>card.evaluate(element=>({height:element.offsetHeight, cancelBottom:element.querySelector('button').getBoundingClientRect().bottom}));
+     const desktop=await metrics();
+     expect(desktop.height).toBeLessThanOrEqual(155);
+     expect(desktop.cancelBottom).toBeLessThan(768);
+     s.bookings[0].status='waitlisted';
+     s.count=12;
+     await p.setViewportSize({width:390,height:844});
+     await p.reload();
+     await expect(card).toContainText('Waitlist position #2');
+     await expect(cancel).toBeVisible();
+     expect((await metrics()).height).toBeLessThanOrEqual(175);
+   } finally { await close(f); }
+ });
  await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
  await check('hostless event accepts free requests but blocks payment until verified',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('Free seat request');await expect(request(p)).toBeVisible();await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.writes.length).toBe(1);await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.reload();await expect(p.locator('#book')).toContainText('Payment is currently unavailable');await expect(p.getByRole('button',{name:'Pay & confirm my seat →'})).toHaveCount(0);expect(s.orders).toBe(0);await close(f)});
  await check('hostless live events discoverable on desktop; QA and inactive excluded',async()=>{const f=await fixture({width:1440}),{page:p,state:s}=f;s.plans[3].verificationPending=true;s.plans.push({...s.plans[3],id:900,plan_ref:'qa-900',title:'QA TEST ONLY fake'},{...s.plans[3],id:901,plan_ref:'inactive-901',title:'Inactive meetup',is_active:false});await p.goto(base+'/events/');await expect(p.getByText('Boards & Chai',{exact:true}).first()).toBeVisible();await expect(p.getByText('QA TEST ONLY fake',{exact:true})).toHaveCount(0);await expect(p.getByText('Inactive meetup',{exact:true})).toHaveCount(0);await p.goto(base+'/event/?id=qa-900');await expect(request(p)).toHaveCount(0);await close(f)});
