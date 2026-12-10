@@ -3658,3 +3658,6 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .hpe-cover-option img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;background:#596345}
 .hpe-cover-option span{padding:5px;font-size:11px;font-weight:600;line-height:1.3;color:#27243a}
 .hpe-cover-option i{position:absolute;right:5px;top:5px;background:#56663e;color:#fff;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal}
+
+/* Keep notification setup guidance visible next to the device setting. */
+.notify-settings .notify-feedback{display:block;margin-top:8px;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
