@@ -112,7 +112,7 @@ export function usePastPhoto(city: string | null | undefined) {
   return { diaries, photoFor };
 }
 
-/** Completed, host-run events with an actual uploaded event or diary photo. */
+/** Completed, assigned-host events; keep historical host assignment even if the host is now inactive. */
 export function useHostedMemories(city: string | null | undefined, fullArchive = false) {
   const catalog = useDiaryCatalog(city, fullArchive);
   const diaries = catalog.rows;
@@ -131,7 +131,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       const pageSize = 100;
       do {
         let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type")
-          .eq("status", "approved").is("deleted_at", null).lt("ends_at", cutoff)
+          .eq("status", "approved").is("deleted_at", null).not("host_id", "is", null).lt("ends_at", cutoff)
           .order("starts_at", { ascending: false }).order("plan_ref")
           .range(collected.length, collected.length + pageSize - 1);
         if (fullArchive) query = query.eq("is_active", true);
@@ -152,7 +152,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
-      if (p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
+      if (p.host_id == null || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);
       const diaryCover = diary && diary.photos > 0 && realMemoryPhoto(diary.cover) ? diary.cover : null;
@@ -227,7 +227,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
         const cover = realMemoryPhoto(diary?.cover) ? diary!.cover : realMemoryPhoto(plan.image_url) ? plan.image_url : "";
         setMeta({ ...(diary ?? { plan_ref: plan.plan_ref, title: plan.title, city_slug: plan.city_slug, category: plan.category,
           starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, host_id: plan.host_id, event_type: plan.event_type });
-        setValidMemory(plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) < new Date());
+        setValidMemory(plan.host_id != null && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) <= new Date());
       } else { setMeta(null); setValidMemory(false); }
       const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => Number.isInteger(Number(r.rating)) && Number(r.rating) >= 1 && Number(r.rating) <= 5);
       const summary = summaryResult.data as { avg_rating: number | string | null; rating_count: number; review_count: number } | null;
@@ -250,7 +250,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
   if (loadError) return <section className="diary" role="alert"><p>{loadError}</p><button className="btn btn-white" onClick={load}>Retry</button></section>;
   if (!ps || validMemory === null) return <div className="skeleton" style={{ minHeight: 320 }} />;
   const album = eventAlbumPhotos(planRef);
-  if (!validMemory || !meta || (!ps.length && !meta.cover && !album.length)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with shared photos.</p></section>;
+  if (!validMemory || !meta || (!ps.length && !meta.cover && !album.length)) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for completed, approved meetups with an assigned host and shared photos.</p></section>;
   const ev = byId(planRef);
   const next = upcoming.find(e => e.city === meta.city_slug && bookingState(e) === "open" && ((meta.event_type && e.eventType === meta.event_type) || e.title === meta.title));
   // a new moment starts after a 20-minute gap

@@ -15,7 +15,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,bookingStatus:'attended',bookingPaid:true,bookingRefund:null,bookingPlan:'memory-801',permissionReads:0,canEdit:false};
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
-  state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
+  state.plans=[plan(801,-2*86400000,17),plan(802,-3*86400000,17),{...plan(803,-4*86400000,17),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000,17),image_url:'/images/events/Boards/cover.webp'},{...plan(899,-5*86400000),title:'Unhosted meetup'}];
   state.photos=[{id:1,plan_ref:'memory-801',url:'/qa-images/p1.svg',taken_at:new Date(now-2*86400000).toISOString(),caption:'First hello'},{id:2,plan_ref:'memory-801',url:'/qa-images/p2.svg',taken_at:new Date(now-2*86400000+600000).toISOString(),caption:'Games together'}];
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
@@ -44,6 +44,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const ref=url.searchParams.get('plan_ref');data=ref?.startsWith('eq.')?state.plans.filter(p=>p.plan_ref===ref.slice(3)):ref?.startsWith('in.(')?state.plans.filter(p=>ref.slice(4,-1).split(',').map(v=>v.replace(/^"|"$/g,'')).includes(p.plan_ref)):state.plans;
      if(url.searchParams.has('city_slug')) data=data.filter(p=>'eq.'+p.city_slug===url.searchParams.get('city_slug'));
      if(url.searchParams.get('is_active')==='eq.true') data=data.filter(p=>p.is_active);
+     if(url.searchParams.get('host_id')==='not.is.null') data=data.filter(p=>p.host_id != null);
      if(url.searchParams.has('offset')) {
        const start = Number(url.searchParams.get('offset'));
        data = data.slice(start, start + Number(url.searchParams.get('limit')));
@@ -111,6 +112,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(archive.getByText('Gouransh Is Live')).toHaveCount(0);
      await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
      await expect(jaipur.locator('time')).toHaveCount(108);
+     await expect(archive.getByText('Unhosted meetup',{exact:true})).toHaveCount(0);
      await jaipur.getByRole('button', {name:'Show fewer'}).click();
      expect(await archive.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
      if (process.env.GALLERY_SCREENSHOT_DIR) {
@@ -298,11 +300,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(archive.locator('time')).toHaveCount(1);
    await close(f);
  });
- await check('past list includes host-less completed memories and excludes future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await close(f)});
- await check('host-less diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByText('Host details will be added soon',{exact:true})).toBeVisible();await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
+ await check('past list includes only assigned-host completed memories and excludes hostless, future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-899"]')).toHaveCount(0);await close(f)});
+ await check('host assignment controls archive eligibility on both home and Past Nights',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   const plan=s.plans.find(x=>x.plan_ref==='memory-899');
+   await expect(p.locator('.diary-card')).toHaveCount(2);
+   await p.goto(base+'/#past-experiences');
+   const archive=p.getByRole('region',{name:'Past experiences.'});
+   await archive.getByRole('button',{name:'Show all 3 experiences'}).click();
+   await expect(archive.getByText('Unhosted meetup',{exact:true})).toHaveCount(0);
+   plan.host_id=17;
+   await p.goto(base+'/past/');
+   await expect(p.locator('.diary-card[href*="memory-899"]')).toBeVisible();
+   await p.goto(base+'/#past-experiences');
+   await archive.getByRole('button',{name:'Show all 4 experiences'}).click();
+   await expect(archive.getByText('Unhosted meetup',{exact:true})).toBeVisible();
+   plan.host_id=null;
+   await p.goto(base+'/past/?diary=memory-899');
+   await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible();
+   await close(f);
+ });
+ await check('hosted diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
  await check('memory errors show Retry instead of a fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.memoryFail=true;await p.reload();await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();s.memoryFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.diary-card')).toHaveCount(2);await close(f)});
- await check('future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
+ await check('hostless, future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804','memory-899']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
  await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('host-less upcoming event remains bookable with an honest host placeholder',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/event/?id=memory-804');await expect(p.locator('.host-tba')).toContainText('Host not confirmed yet');await expect(p.locator('#book')).toBeVisible();await expect(p.locator('#book')).not.toContainText('Host required');await close(f)});
  for (const width of [390,1366]) await check('Explore uses navbar city only at '+width+'px',async()=>{
