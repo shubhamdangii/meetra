@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useInView } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
@@ -30,8 +30,20 @@ const WaIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06301A" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" /></svg>
 );
 
+const desktopLoginQuery = "(min-width: 900px) and (any-pointer: fine)";
+
+function subscribeDesktopLogin(onChange: () => void) {
+  const media = window.matchMedia(desktopLoginQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+const isDesktopLogin = () => window.matchMedia(desktopLoginQuery).matches;
+const mobileLoginSnapshot = () => false;
+
 export default function LoginPage() {
   const auth = useAuth();
+  const desktop = useSyncExternalStore(subscribeDesktopLogin, isDesktopLogin, mobileLoginSnapshot);
   const router = useRouter();
   const params = useSearchParams();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
@@ -162,7 +174,8 @@ export default function LoginPage() {
 
   return (
     <div className="wrap">
-      <div className="auth-wrap">
+      <div className="auth-wrap login-layout">
+        {desktop && <div className="login-desktop-note"><LoginTypingNote /></div>}
         <motion.div className="auth-card" initial={{ opacity: 0, y: 24, rotate: -1 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
           {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
@@ -188,7 +201,7 @@ export default function LoginPage() {
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
                 <p>Log in to request seats. New here? Google creates your account in one tap, or sign up with email.</p>
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                {auth.enabled && <><div className="or">or use email</div><EmailBox /></>}
+                {auth.enabled && <><div className="or">or use email</div><EmailBox showTypingNote={!desktop} /></>}
                 {CONFIG.loginWithGoogle && showWa && <div className="or">or</div>}
                 {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
@@ -209,7 +222,7 @@ export default function LoginPage() {
               </motion.section>
             )}
           </AnimatePresence>
-          <p className="fine" style={{ marginTop: 20 }}>By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
+          <p className="fine login-legal">By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
         </motion.div>
       </div>
     </div>
@@ -311,7 +324,7 @@ function LoginTypingNote() {
 
 /* ---------- email + password: log in, sign up, forgot password ---------- */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
-function EmailBox() {
+function EmailBox({ showTypingNote }: { showTypingNote: boolean }) {
   const auth = useAuth();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [show, setShow] = useState(false); const [adult, setAdult] = useState(false);
@@ -358,12 +371,12 @@ function EmailBox() {
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>
-      <p style={{ marginTop: 10, fontSize: 14 }}>
+      <p className="login-email-actions">
         {mode === "login" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button>}
         {mode === "forgot" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button>}
       </p>
       {note && <p className={`form-msg ${note.ok ? "ok" : "err"}`} role="status">{note.t}</p>}
-      {mode === "login" && <LoginTypingNote />}
+      {mode === "login" && showTypingNote && <LoginTypingNote />}
     </form>
   );
 }
