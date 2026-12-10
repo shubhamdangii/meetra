@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { bookingState, cityName, EVENT_TYPES, eventUrl, ideaRef, priceLabel, priceShort, relDay, TEMPLATE_TYPE, typeImages } from "@/lib/events";
+import { bookingState, cityName, EVENT_TYPES, eventUrl, ideaRef, hasFreeBooking, bookingPriceLabel, bookingPriceText, relDay, TEMPLATE_TYPE, typeImages } from "@/lib/events";
 import { TEMPLATES } from "@/lib/data";
 import { store } from "@/lib/store";
 import styles from "./SwipePage.module.css";
 
 type Direction = "right" | "left";
-type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; type: string };
+type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
 const memoryIds = new Map<string, string>();
@@ -56,14 +56,14 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
         <div className={styles.photo}>
           {plan.image && !imageFailed ? <img src={plan.image} onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
-          <div className={styles.photoChips}><span>{plan.href ? "Upcoming plan" : "Idea, make it happen"}</span><span>📍 {plan.city}</span></div>
+          <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Idea, make it happen"}</span><span>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
         </div>
         <div className={styles.body}>
           <p className={styles.meta}>{plan.time}</p>
           <h2>{plan.title}</h2>
           <p className={styles.summary}>{plan.description}</p>
-          <p className={styles.where}><span>{plan.place}</span><span>{plan.price}</span></p>
+          <p className={styles.where}><span>{plan.place}</span><span className={plan.freeBooking ? "free-swipe-price" : undefined}>{plan.price}</span></p>
           <div className={styles.cardButtons}><button onClick={flip} disabled={busy}>The Plan <span aria-hidden="true">↻</span></button><Link href="/host/?new=1" aria-disabled={busy} onClick={e => { if (busy) { e.preventDefault(); return; } create(); }}>Create This <span aria-hidden="true">＋</span></Link></div>
         </div>
       </div>
@@ -71,7 +71,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
         <div className={styles.backHeader}><span className={styles.eyebrow}>The plan</span><button onClick={flip} disabled={busy}>← Back</button></div>
         <div className={styles.details} data-scroll><h2>{plan.title}</h2><p>{plan.description}</p><h3>How it unfolds</h3>
           {plan.steps.length ? <ol>{plan.steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p>The host will confirm the schedule when this idea becomes a dated plan.</p>}
-          <dl><dt>Per person</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd><dt>Interested</dt><dd>{votes} {votes === 1 ? "person" : "people"}</dd></dl>
+          <dl><dt>{plan.freeBooking ? "Booking fee" : "Per person"}</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd><dt>Interested</dt><dd>{votes} {votes === 1 ? "person" : "people"}</dd></dl>
           <div className={styles.tags}>{plan.tags.map(t => <span key={t}>{t}</span>)}</div>
           {plan.href && <Link className={styles.eventLink} href={plan.href}>View event & booking details ↗</Link>}
         </div><p className={styles.dragHint}>Swipe this footer to vote, or use the buttons below</p>
@@ -191,7 +191,7 @@ function SwipeSession() {
     if (!city) return [];
     const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
     const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
-    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${priceShort(e)} · ${priceLabel(e)}`, place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
+    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${bookingPriceText(e)} · ${bookingPriceLabel(e)}`, freeBooking: hasFreeBooking(e), place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
       ...(city === "all" ? [] : EVENT_TYPES.filter(t => !types.has(t))).sort().map(type => {
         const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
         return { id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,

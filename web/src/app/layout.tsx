@@ -62,6 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href={`${BASE}/your-plans.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/free-booking.css?v=1`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>

@@ -14,7 +14,7 @@ import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, Wha
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
-import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
@@ -214,6 +214,7 @@ function EventDetails() {
   }
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
+  const freeBooking = hasFreeBooking(e);
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
@@ -332,7 +333,7 @@ function EventDetails() {
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : "Request a seat";
+    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : freeBooking ? "Request a free seat" : "Request a seat";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -403,12 +404,12 @@ function EventDetails() {
   );
   const booking = (
     <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
-      {!ended && <div className={`book-top ${styles.priceBand}`}>
-        <div><div className="amt">{priceShort(e)}</div>
-          {desktop && <small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>}
+      {!ended && <div className={`book-top ${styles.priceBand}${freeBooking ? " free-booking-band" : ""}`}>
+        <div><div className="amt">{bookingPriceText(e)}</div>
+          {desktop && <small>{myReq?.paid_at ? "Current event fee" : bookingPriceLabel(e)}</small>}
         </div>
         <div>
-          {!desktop && <small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>}
+          {!desktop && <small>{myReq?.paid_at ? "Current event fee" : bookingPriceLabel(e)}</small>}
           {bookingSummary && <small>{bookingSummary}</small>}
           {desktop && bookingDeadline && <small>{bookingDeadline}</small>}
         </div>
@@ -463,7 +464,7 @@ function EventDetails() {
               {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation requires both a host and confirmed meeting details.</p>}
               {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."
                 : paid ? "Pay only if a seat opens and you’re approved."
@@ -567,7 +568,7 @@ function EventDetails() {
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{priceShort(e)}</b> <small className="muted">{priceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bookingPriceText(e)}</b> <small className="muted">{bookingPriceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
       <PaidEventPrompt key={e.id} eventId={e.id} price={priceShort(e)} priceLabel={priceLabel(e)}
         eligible={paid && !closed && !full && !showStatus && !busy && !bookingError && !waText && !bookingEngaged
           && auth.ready && (!auth.session || checkedBooking === e.id) && (!auth.client || counts !== null)} />

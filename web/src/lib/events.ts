@@ -216,6 +216,10 @@ export function runningCover(e: MeetEvent): string | null {
   const order = [0, 5, 2, 7, 1, 4, 6, 3];
   return imgSrc(RUN_COVERS[order[((day % order.length) + order.length) % order.length]]);
 }
+/** Same zero-fee rule as booking checkout and the price filter. Extras are not included. */
+export const hasFreeBooking = (e: Pick<MeetEvent, "priceType" | "price">) => e.priceType === "free" || e.price === 0;
+export const bookingPriceText = (e: MeetEvent) => hasFreeBooking(e) ? "FREE · ₹0" : priceShort(e);
+export const bookingPriceLabel = (e: MeetEvent) => hasFreeBooking(e) ? "No booking fee · extras may apply" : priceLabel(e);
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "₹0" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>
@@ -235,7 +239,7 @@ export function whatsappLink(text: string) {
 export type PriceBand = "all" | "free" | "99" | "more";
 export const PRICE_BANDS: [PriceBand, string][] = [["all", "Any price"], ["free", "No booking fee"], ["99", "₹99"], ["more", "Above ₹99"]];
 export const priceOk = (e: MeetEvent, b: string) =>
-  b === "all" || (b === "free" ? e.priceType === "free" || e.price === 0 : b === "99" ? e.priceType !== "free" && e.price > 0 && e.price <= 99 : e.priceType !== "free" && e.price > 99);
+  b === "all" || (b === "free" ? hasFreeBooking(e) : b === "99" ? e.priceType !== "free" && e.price > 0 && e.price <= 99 : e.priceType !== "free" && e.price > 99);
 
 /* ---------- plan times (used by Your plans, the door pass and calendar files) ---------- */
 const indianTime = (day: Date, minutes: number) => new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes - 330));
