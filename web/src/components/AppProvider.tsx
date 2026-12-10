@@ -205,7 +205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
-  const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(e => e.completedVerified === true) }), [data]);
+  const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
   const perWeek = useMemo(() => weekCounts(data.all.filter(isDiscoveryEvent), today), [data, today]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again

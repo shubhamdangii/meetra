@@ -161,8 +161,8 @@ export const relDay = (d: Date, today: Date) => {
 export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
 /** Explicit QA-only titles are excluded from customer discovery, not booking history or admin. */
-export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) =>
-  e.key.startsWith("x") && !/(^\s*(QA(\s|$)|TEST(\s|$)|DEMO(\s|$)|DUMMY(\s|$))|\sQA\s*[—–-]|QA\s+TEST\s+ONLY)/i.test(e.title);
+export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)|DEMO(\s|$)|DUMMY(\s|$))|\sQA\s*[—–-]|QA\s+TEST\s+ONLY)/i.test(title);
+export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.startsWith("x") && isPublicEventTitle(e.title);
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host to be announced" : `Hosted by ${hostNames(e)}`);
