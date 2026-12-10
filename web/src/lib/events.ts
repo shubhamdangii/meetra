@@ -134,7 +134,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
     const id = customPlanId(c);
     all.push({
       id, key: `x${c.id}`, city: c.city_slug, date: d, day: diff(d), title: c.title, cat: c.category,
-      time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_name || "tba"],
+      time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_id && c.host_name ? c.host_name : "tba"],
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
@@ -161,10 +161,11 @@ export const relDay = (d: Date, today: Date) => {
 export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
 /** Explicit QA-only titles are excluded from customer discovery, not booking history or admin. */
-export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "verified">) => e.verified === true;
+export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)|DEMO(\s|$)|DUMMY(\s|$))|\sQA\s*[—–-]|QA\s+TEST\s+ONLY)/i.test(title);
+export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.startsWith("x") && isPublicEventTitle(e.title);
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
-export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host assignment pending" : `Hosted by ${hostNames(e)}`);
+export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host to be announced" : `Hosted by ${hostNames(e)}`);
 const RUN_COVERS = Array.from({ length: 8 }, (_, i) => `/images/run-club/editorial-${i + 1}.webp`);
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {
@@ -255,7 +256,7 @@ export const isExploreEvent = (e: MeetEvent, now: number) => Number(endsAt(e)) >
 export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
 /** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
-  now >= startsAt(e).getTime() ? "ended" : e.verified !== true || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
+  now >= startsAt(e).getTime() ? "ended" : !isDiscoveryEvent(e) || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
 /** The exact spot is shared 2 hours before the start (8 pm the night before for morning plans). */
 export const addressDropAt = (e: MeetEvent) => {
   const s = startsAt(e);

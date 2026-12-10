@@ -49,6 +49,20 @@ await db.exec("begin; update public.custom_plans set status='approved' where id=
 assert.equal((await flags()).x6.ready,true);
 await db.exec("update public.custom_plans set is_active=false where id=6; update public.event_locations set meeting_point=null where plan_id=6");
 await assert.rejects(db.exec("update public.custom_plans set is_active=true where id=6"),/Cannot publish/);
+await db.exec(fs.readFileSync(path.resolve(__dirname,'../../../supabase/migrations/20261210060000_host_optional_discovery.sql'),'utf8'));
+await db.exec("insert into public.plan_requests values(5,'x2','pending',null); update public.plan_requests set status='pending' where id=1");
+await assert.rejects(db.exec("update public.plan_requests set status='approved' where id=5"),/Verify host/);
+await assert.rejects(db.exec("insert into public.payments values(3,'x2','created')"),/new checkout is unavailable/);
+await assert.rejects(db.exec("insert into public.plan_requests values(6,'x3','pending',null)"),/not accepting public requests/);
+await assert.rejects(db.exec("insert into public.plan_requests values(6,'bogus','pending',null)"),/not accepting public requests/);
+await db.exec("update public.custom_plans set is_active=true,host_id=null where id=6; insert into public.plan_requests values(6,'x6','pending',null)");
+assert.equal((await flags()).x6.ready,false);
+await db.exec("update public.custom_plans set is_active=false where id=6");
+await assert.rejects(db.exec("insert into public.plan_requests values(7,'x6','pending',null)"),/not accepting public requests/);
+await db.exec("update public.custom_plans set status='draft' where id=3");
+await assert.rejects(db.exec("update public.custom_plans set status='approved' where id=3"),/Cannot publish a QA/);
+await db.exec("update public.custom_plans set host_id=1 where id=2; update public.plan_requests set status='approved' where id=5; insert into public.payments values(3,'x2','created')");
+console.log('PASS hostless publication, free requests, QA/inactive/fake rejection, strict approval and payment, assignment recovery');
 console.log('PASS discovery, QA exclusion, host/account revocation, venue completeness, attendance evidence, no fake refs, request/approval blocking, preserved booking transitions and transactional publishing');
 }finally{await db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

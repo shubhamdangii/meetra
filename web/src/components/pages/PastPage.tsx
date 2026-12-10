@@ -14,19 +14,19 @@ export default function PastPage() {
 
 function PastList() {
   const { city } = useApp();
-  const { rows: memories, loading, error, reload } = useHostedMemories(city);
+  const { rows: memories, loading, error, reload } = useHostedMemories(city, true);
   return (
     <div className="wrap">
       <section className="page-hero">
         <span className="eyebrow">Past nights</span>
         <h1>Past <span className="serif">experiences.</span></h1>
-        <p>From the first awkward hello to the group photo at the end. A look inside the plans that already happened.</p>
+        <p>Browse previous meetup listings and shared memories. Photos and guest feedback appear when available.</p>
       </section>
       <section className="past-memories">
-        <div className="group-head"><h3>📸 Real meetup memories</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
+        <div className="group-head"><h3>Past meetup archive</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : memories?.length
           ? <DiaryCards rows={memories} />
-          : <Empty title="No hosted memories yet.">Once a hosted meetup has photos, its memory will appear here.</Empty>}
+          : <Empty title="No past events yet.">Past approved meetup listings will appear here.</Empty>}
       </section>
       <div className="past-host-invite"><span className="eyebrow">Make the next memory</span><h2>Want to host one too?</h2><p>Bring an idea. We’ll help you bring people together.</p><Link className="btn btn-ink" href="/host/">Host a meetup →</Link></div>
     </div>

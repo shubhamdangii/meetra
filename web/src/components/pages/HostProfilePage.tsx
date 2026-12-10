@@ -9,7 +9,7 @@ import { HostPhoto } from "../Home";
 import { PhotoStrip } from "../Photos";
 import { EventCard, Reveal } from "../ui";
 import { getSupabase } from "@/lib/supabase";
-import { cityName } from "@/lib/events";
+import { cityName, isDiscoveryEvent } from "@/lib/events";
 import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
 
@@ -37,10 +37,10 @@ export default function HostProfilePage() {
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>
   );
 
-  const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0 && e.verified === true);
+  const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0 && isDiscoveryEvent(e));
   const count = p.reviews.length;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, p.reviews.filter((r) => r.rating === s).length] as const);
-  const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && x.completedVerified));
+  const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && isDiscoveryEvent(x)));
 
   const hosted = past.length;
   const cityLabel = cityName(p.city);

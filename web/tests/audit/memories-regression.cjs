@@ -110,9 +110,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(jaipur.locator('time')).toHaveCount(1);
      await expect(archive.getByRole('button',{name:'All cities',exact:true})).toHaveCount(0);
      await expect(archive.getByText('Gouransh Is Live')).toHaveCount(0);
-     await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
-     await expect(jaipur.locator('time')).toHaveCount(108);
-     await expect(archive.getByText('Unhosted meetup',{exact:true})).toHaveCount(0);
+     await jaipur.getByRole('button', {name:'Show all 109 experiences'}).click();
+     await expect(jaipur.locator('time')).toHaveCount(109);
+     await expect(archive.getByText('Unhosted meetup',{exact:true})).toBeVisible();
      await jaipur.getByRole('button', {name:'Show fewer'}).click();
      expect(await archive.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
      if (process.env.GALLERY_SCREENSHOT_DIR) {
@@ -300,30 +300,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(archive.locator('time')).toHaveCount(1);
    await close(f);
  });
- await check('past list includes only assigned-host completed memories and excludes hostless, future, declined and cover art',async()=>{const f=await fixture(),p=f.page;await expect(p.locator('.diary-card')).toHaveCount(2);await expect(p.locator('.diary-card[href*="memory-801"]')).toBeVisible();await expect(p.locator('.diary-card[href*="memory-804"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-803"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-805"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="memory-899"]')).toHaveCount(0);await close(f)});
- await check('host assignment controls archive eligibility on both home and Past Nights',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
-   const plan=s.plans.find(x=>x.plan_ref==='memory-899');
-   await expect(p.locator('.diary-card')).toHaveCount(2);
-   await p.goto(base+'/#past-experiences');
-   const archive=p.getByRole('region',{name:'Past experiences.'});
-   await archive.getByRole('button',{name:'Show all 3 experiences'}).click();
-   await expect(archive.getByText('Unhosted meetup',{exact:true})).toHaveCount(0);
-   plan.host_id=17;
-   await p.goto(base+'/past/');
-   await expect(p.locator('.diary-card[href*="memory-899"]')).toBeVisible();
-   await p.goto(base+'/#past-experiences');
-   await archive.getByRole('button',{name:'Show all 4 experiences'}).click();
-   await expect(archive.getByText('Unhosted meetup',{exact:true})).toBeVisible();
-   plan.host_id=null;
-   await p.goto(base+'/past/?diary=memory-899');
-   await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible();
-   await close(f);
- });
+ await check('past archive includes hostless and photo-less listings but excludes future, declined and QA events',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans.push({...s.plans[0],id:999,plan_ref:'qa-999',title:'QA TEST ONLY internal'});await p.reload();await expect(p.locator('.diary-card')).toHaveCount(4);for(const id of ['801','802','805','899']) await expect(p.locator('.diary-card[href*="memory-'+id+'"]')).toBeVisible();for(const id of ['803','804']) await expect(p.locator('.diary-card[href*="memory-'+id+'"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="qa-999"]')).toHaveCount(0);await p.goto(base+'/past/?diary=memory-899');await expect(p.getByRole('heading',{name:'Unhosted meetup',exact:true})).toBeVisible();await expect(p.getByText('No event photos have been shared yet.')).toBeVisible();await p.goto(base+'/#past-experiences');const archive=p.getByRole('region',{name:'Past experiences.'});await expect(archive.getByRole('button',{name:/Unhosted meetup,/})).toBeVisible();await close(f)});
  await check('hosted diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href','/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href','/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('button',{name:'Open photo',exact:true}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
- await check('memory errors show Retry instead of a fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.memoryFail=true;await p.reload();await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();s.memoryFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.diary-card')).toHaveCount(2);await close(f)});
- await check('hostless, future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804','memory-899']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
+ await check('memory errors show Retry instead of a fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.memoryFail=true;await p.reload();await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();s.memoryFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.diary-card')).toHaveCount(4);await close(f)});
+ await check('future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
  await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href','/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
  await check('host-less upcoming event remains bookable with an honest host placeholder',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/event/?id=memory-804');await expect(p.locator('.host-tba')).toContainText('Host not confirmed yet');await expect(p.locator('#book')).toBeVisible();await expect(p.locator('#book')).not.toContainText('Host required');await close(f)});
  for (const width of [390,1366]) await check('Explore uses navbar city only at '+width+'px',async()=>{

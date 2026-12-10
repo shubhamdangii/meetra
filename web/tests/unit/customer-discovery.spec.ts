@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { isDiscoveryEvent, isExploreEvent, priceLabel, priceShort, type MeetEvent } from "../../src/lib/events";
 
-test("only explicit QA TEST ONLY titles are hidden from discovery", () => {
-  for (const title of ["QA TEST ONLY · Android push notification", " qa test only: internal"]) {
-    expect(isDiscoveryEvent({ title })).toBe(false);
+test("QA/test titles and sample templates are hidden from discovery", () => {
+  for (const title of ["QA TEST ONLY · Android push notification", " qa test only: internal", "QA Testing workshop", "DEMO meetup", "Bhilwara QA — Android test"]) {
+    expect(isDiscoveryEvent({ title, key: "x123" })).toBe(false);
   }
-  for (const title of ["Board Games & Chai", "QA_Test fixture", "QA Testing workshop"]) {
-    expect(isDiscoveryEvent({ title })).toBe(true);
+  for (const title of ["Board Games & Chai", "QA_Test fixture"]) {
+    expect(isDiscoveryEvent({ title, key: "x123" })).toBe(true);
   }
+  expect(isDiscoveryEvent({ title: "Board Games", key: "template" })).toBe(false);
 });
 test("free event pricing describes the booking fee, not the whole experience", () => {
   expect(priceLabel({ priceType: "free" } as MeetEvent)).toBe("booking fee · extras may apply");

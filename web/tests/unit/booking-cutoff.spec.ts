@@ -3,7 +3,7 @@ import { bookingClosesAt, bookingState, type MeetEvent } from "../../src/lib/eve
 
 test("seat requests close one hour before an event, regardless of a later saved deadline", () => {
   const start = Date.parse("2026-12-06T12:00:00.000Z");
-  const event = {
+  const event = { key: "x123", title: "Real meetup", verified: false,
     startInstant: new Date(start).toISOString(),
     endInstant: new Date(start + 2 * 60 * 60 * 1000).toISOString(),
     bookingClosesAt: new Date(start).toISOString(),

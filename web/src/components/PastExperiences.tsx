@@ -18,11 +18,11 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
 });
 
 function photoLabel(row: DiaryRow) {
-  return row.photoSource === "album" ? `Photo from ${row.title}` : `Minglos ${row.event_type || row.title} series photo`;
+  return row.photoSource === "listing" ? `Event cover · ${row.title}` : row.photoSource === "album" ? `Photo from ${row.title}` : `Minglos ${row.event_type || row.title} series photo`;
 }
 
 function openLabel(row: DiaryRow) {
-  return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : "View meetup series photos";
+  return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : row.photoSource === "listing" ? "View past listing" : "View meetup series photos";
 }
 
 function ExperienceControls({ current, openSeries, onStep, canStep = true }: {
@@ -33,7 +33,7 @@ function ExperienceControls({ current, openSeries, onStep, canStep = true }: {
     <div className={styles.selectedExperience}>
       <strong aria-live="polite">{current.title}</strong>
       <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
-      {current.photoSource === "album"
+      {current.photoSource !== "series"
         ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}
             aria-label={`${openLabel(current)} · ${current.title}`}>{openLabel(current)} →</Link>
         : <button type="button" className={styles.seriesLink}
@@ -274,10 +274,10 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
         <div className={styles.caption}>
           <time dateTime={row.starts_at}>{dateFormat.format(date)}</time>
           <strong>{row.title}</strong>
-          <span>{hasAlbum ? openLabel(row) : row.cover ? "Meetup series photo" : row.area}</span>
+          <span>{hasAlbum ? openLabel(row) : row.photoSource === "series" ? "Meetup series photo" : "Past listing"}</span>
         </div>
       </>;
-      if (hasAlbum) return <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{content}</Link>;
+      if (row.photoSource !== "series") return <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{content}</Link>;
       if (row.cover) return <button type="button" key={row.plan_ref} className={styles.card}
         aria-label={`View meetup series photos for ${row.title}, ${dateFormat.format(date)}`}
         onClick={() => openSeries(row)}>{content}</button>;
