@@ -852,6 +852,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    f.state.bookingsFail=false;await f.page.getByRole('button',{name:'Retry',exact:true}).click();
    await expect(f.page.getByText('No upcoming plans')).toBeVisible();await close(f);
  });
+ await check('desktop event poster and booking card match before and after adding a guest',async()=>{
+   const f=await fixture({width:1366,verified:true});
+   try {
+     const {page:p,state:s}=f;
+     s.plans[3]={...s.plans[3],plan_ref:'x1125-bhilwara-20261213',title:'Yeh Shaam Mastani · Sunday Jamming Session',city_slug:'bhilwara',host_id:17};
+     await p.goto(base+'/event/?id=x1125-bhilwara-20261213');
+     const poster=p.getByRole('img',{name:/Yeh Shaam Mastani.*event poster/});
+     const card=p.locator('#book');
+     await expect(poster).toBeVisible();
+     await expect(p.locator('#ice')).toBeVisible();
+     const sizes=()=>p.evaluate(()=>{
+       const poster=document.querySelector('.ev-hero').getBoundingClientRect();
+       const card=document.querySelector('#book');
+       const bookingColumn=card.parentElement.getBoundingClientRect();
+       return [poster.width-card.getBoundingClientRect().width,poster.height-bookingColumn.height,poster.top-bookingColumn.top];
+     });
+     await expect.poll(sizes).toEqual([0,0,0]);
+     await p.getByRole('checkbox',{name:/bringing a friend/}).check();
+     await expect(p.getByRole('textbox',{name:'Full name'})).toBeVisible();
+     await expect(p.getByRole('textbox',{name:'Mobile number'})).toBeVisible();
+     await expect.poll(sizes).toEqual([0,0,0]);
+     await p.setViewportSize({width:390,height:844});
+     await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.ev-hero').getBoundingClientRect().top)).toBeLessThan(0);
+   } finally { await close(f); }
+ });
+
  await check('seat icebreaker stays stable and saves the matching question and requires an answer',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    const question=p.locator('label[for="ice"]');
