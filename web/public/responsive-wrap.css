@@ -1,0 +1,79 @@
+/* Responsive rhythm: no isolated filter/action chips and no awkward short text tails.
+   Intentional one-line/truncated metadata, long-form text and modal geometry are unchanged. */
+h1,h2,h3,h4,h5,h6,.h2,.hero-sub,.x-hero>p,.yp-heading p,
+.laptop-event-body>p:not(.landing-seat-count),.laptop-category-card p,
+.plan-txt b,.creator-section-heading>p,.admin-v2-description,.trend-txt>p,
+.host-wizard-question>p,.x-empty>b,.laptop-empty>b { text-wrap:balance; }
+p,blockquote,figcaption,dd { text-wrap:pretty; }
+.event-card-line,.fit1 { text-wrap:nowrap; }
+
+/* The real number of categories sets the columns. Rows stay close in size
+   instead of leaving one chip by itself; no category is hidden. */
+@media (min-width:1024px) {
+  .landing-below .laptop-search-panel .laptop-filters {
+    display:grid; grid-template-columns:repeat(var(--filter-columns, 4),minmax(0,1fr));
+    gap:8px; align-items:stretch; min-width:0;
+  }
+  .landing-below .laptop-search-panel .laptop-filters > :is(button,a) {
+    min-width:0; min-height:44px; padding:8px 10px; white-space:normal;
+    text-wrap:balance; text-align:center; line-height:1.25; overflow-wrap:anywhere;
+  }
+}
+
+/* Scrollable discovery strips never spill onto a second row.
+   Keep native scrollbar and keyboard focus; date filter dialog is untouched. */
+.explore .x-quick-dates.x-category-quick,.ps-cats,.deck-tabs {
+  flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden;
+  justify-content:safe center; max-width:100%; min-width:0;
+  scrollbar-width:thin; scrollbar-color:var(--bd) transparent;
+  padding-block:4px 6px; overscroll-behavior-inline:contain;
+}
+.explore .x-quick-dates.x-category-quick {justify-content:flex-start}
+.explore .x-quick-dates.x-category-quick::-webkit-scrollbar,
+.ps-cats::-webkit-scrollbar,.deck-tabs::-webkit-scrollbar {display:block;height:4px}
+.explore .x-quick-dates.x-category-quick::-webkit-scrollbar-thumb,
+.ps-cats::-webkit-scrollbar-thumb,.deck-tabs::-webkit-scrollbar-thumb {background:var(--bd);border-radius:999px}
+.deck-tabs>.pill {flex:none;white-space:nowrap}
+.explore .x-quick-dates:not(.x-category-quick) .x-quick-date {text-wrap:balance}
+
+/* Predictable action layouts: equal columns, with a full-width primary
+   action when exactly three actions appear on the compact booking card. */
+.your-plans .yp-actions:not(:empty),.your-plans .plan-btns:not(:empty) {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+}
+.your-plans :is(.yp-actions,.plan-btns)>:only-child {grid-column:1/-1}
+.your-plans :is(.yp-actions,.plan-btns):has(>:nth-child(3):last-child)>:first-child {grid-column:1/-1}
+.your-plans :is(.yp-actions,.plan-btns)>.btn {
+  min-width:0; width:100%; white-space:normal; text-wrap:balance; overflow-wrap:anywhere;
+  line-height:1.25; text-align:center;
+}
+.hd-actions,.hd-head-btns {
+  flex-wrap:nowrap; min-width:0;
+}
+.hd-actions>.btn,.hd-head-btns>.btn {
+  flex:1 1 0; min-width:0; white-space:normal; text-wrap:balance;
+  overflow-wrap:anywhere; text-align:center; line-height:1.25;
+}
+@media(max-width:600px) {
+  .hd-actions {flex-direction:column}
+  .hd-actions>.btn {flex:0 0 auto;width:100%}
+  .hd-head-btns:has(>:nth-child(3):last-child) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .hd-head-btns:has(>:nth-child(3):last-child)>:last-child {grid-column:1/-1}
+}
+.admin-v2 .admin-host-switch {margin-top:10px;white-space:normal;text-wrap:balance;max-width:100%;text-align:center}
+
+/* Role dashboards: fixed four-step groups form 4 or 2+2, never 3+1.
+   Variable-length admin status tabs remain a scrollable single row. */
+.hs-tabs[aria-label],.hs-wizard[aria-label] {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+}
+.hs-tabs>button,.hs-wizard>button {min-width:0;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+@media(max-width:600px) {
+  .hs-tabs[aria-label],.hs-wizard[aria-label] {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.admin-v2 .ops-tabs.ops-tabs,.admin-v2 .v3-tabs.v3-tabs {
+  display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  min-width:0;max-width:100%;padding-block:4px;scrollbar-width:thin;
+  scrollbar-color:var(--bd) transparent;overscroll-behavior-inline:contain;
+}
+.admin-v2 :is(.ops-tabs,.v3-tabs)>button {flex:0 0 auto;white-space:nowrap}

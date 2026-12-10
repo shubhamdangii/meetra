@@ -1019,7 +1019,7 @@ function DesktopDiscovery() {
         <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
         <Link className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
       </form>
-      <div className="laptop-filters" role="group" aria-label="Meetup categories">
+      <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
         <Link className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}

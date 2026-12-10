@@ -195,6 +195,7 @@ function AccountSlot() {
             <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
             <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
             <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
+            {isHost && <Link href="/host/" role="menuitem" className={path.startsWith("/host/") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Host desk</span></Link>}
             {isHost && <Link href="/host/?new=1" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Add a plan</span></Link>}
             {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             <div className="acct-divider" />
@@ -306,7 +307,7 @@ function MobileMenu() {
   const items = [
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
-    isHost ? ["＋", "Add a plan", "Propose your next event", "/host/?new=1"] : hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host desk", "Your events", "/host/"],
+    ...(isHost ? [["🎙️", "Host desk", "Manage your events", "/host/"], ["＋", "Add a plan", "Propose your next event", "/host/?new=1"]] : [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host desk", "Your events", "/host/"]]),
     ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
   ];
   return (

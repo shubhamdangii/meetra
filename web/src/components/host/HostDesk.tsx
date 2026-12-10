@@ -248,6 +248,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         <div className="hd-head-btns">
           <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>✏️ Edit profile</button>
           <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
+          {auth.team && <Link className="btn btn-white btn-sm" href="/admin/">Admin desk →</Link>}
         </div>
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
