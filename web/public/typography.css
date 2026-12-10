@@ -1,0 +1,20 @@
+/* Minglos hybrid typography — loaded after the existing responsive styles.
+   Brand and landing hero retain their approved Plus Jakarta Sans styling. */
+:root {
+  --brand: var(--font-brand), "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif;
+  --display: var(--font-display), "Manrope", "Helvetica Neue", Arial, sans-serif;
+  --body: var(--font-body), "Inter", "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--font-display), "Manrope", Arial, sans-serif;
+}
+h1,h2,h3,h4,h5,h6,.h2{font-family:var(--display)}
+h1,.hero h1,.page-hero h1,h2,.sec-head h2,.h2{font-weight:700}
+h1:not(.swap-h1),.page-hero h1,h2,.sec-head h2,.h2{letter-spacing:-.035em}
+.swap-hero{--display:var(--brand);--body:var(--brand);--serif:var(--brand);font-family:var(--brand)}
+.swap-hero h1{font-weight:800}
+.logo,.brand-wordmark,.wordmark{font-family:var(--brand)}
+.btn{font-weight:600}
+.swap-hero .btn{font-weight:700}
+.card h3,.card h3.fit1{line-height:1.25;letter-spacing:-.02em}
+.book-top .amt{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums}
+.field label{font-weight:600}
+.book .fine{font-size:13px;line-height:1.5}
