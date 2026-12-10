@@ -19,6 +19,8 @@ import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
+import { DEFAULT_TRENDING_GAME, trendingGame, trendingCover } from "@/lib/trending-games";
+import { getSupabase } from "@/lib/supabase";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
 
@@ -1216,23 +1218,44 @@ export function BeenThere() {
 // Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
 const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
 export function TrendingSanta() {
-  const cover = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/secret-santa.webp`;
+  const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
+  useEffect(() => {
+    let active = true, version = 0;
+    const sb = getSupabase();
+    if (!sb) return;
+    const load = async () => {
+      const current = ++version;
+      try {
+        const { data, error } = await sb.rpc("homepage_trending_game");
+        if (active && current === version && !error && trendingGame(data)) setFeatured(data as string);
+      } catch { /* keep current banner during an outage */ }
+    };
+    void load();
+    const timer = window.setInterval(load, 60000);
+    const visible = () => { if (!document.hidden) void load(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+  }, []);
+  const game = trendingGame(featured)!;
+  const isSanta = game.id === DEFAULT_TRENDING_GAME;
+  const cover = trendingCover(game.id);
+  const gameHref = `/game/?id=${game.id}`;
   return (
     <section className="wrap trend-sec" aria-labelledby="trend-h">
       <Reveal className="trend">
-        <span className="trend-snow" aria-hidden="true">
+        {isSanta && <span className="trend-snow" aria-hidden="true">
           {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
-        </span>
+        </span>}
         <div className="trend-txt">
           <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <h2 id="trend-h">Secret Santa 🎅</h2>
-          <p>Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends.</p>
+          <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
+          <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
           <div className="trend-ctas">
-            <Link className="btn btn-sun btn-arrow" href="/game/?id=secret-santa">Play Now <span className="btn-ic"><Arrow /></span></Link>
-            <Link className="trend-link" href="/santa/">Play online with friends</Link>
+            <Link className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
+            <Link className="trend-link" href={isSanta ? "/santa/" : `/play/?game=${game.id}`}>Play online with friends</Link>
           </div>
         </div>
-        <Link href="/game/?id=secret-santa" className="trend-art" aria-label="Open Secret Santa">
+        <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={cover} alt="" loading="lazy" />
         </Link>

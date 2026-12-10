@@ -110,6 +110,78 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ for(const width of [390,1366]) await check('trending homepage controls manual and automatic mode at '+width,async()=>{
+   const f=await fixture({width,initial:'/'}),p=f.page;
+   let saved={mode:'manual',manual_game:'secret-santa',effective_game:'secret-santa',revision:0,updated_at:new Date().toISOString(),rankings:[{game_id:'undercover',play_count:7},{game_id:'trivia',play_count:3}]};
+   let writes=0,fail=false,readFail=false;
+   await p.route('**/rest/v1/rpc/admin_homepage_trending',r=>r.fulfill({status:readFail?503:200,json:readFail?{message:'Unavailable'}:saved}));
+   await p.route('**/rest/v1/rpc/admin_set_homepage_trending',async r=>{
+     const b=r.request().postDataJSON();writes++;
+     if(fail)return r.fulfill({status:500,json:{message:'Save unavailable'}});
+     expect(b.p_revision).toBe(saved.revision);
+     saved={...saved,mode:b.p_mode,manual_game:b.p_game,effective_game:b.p_mode==='manual'?b.p_game:saved.rankings[0].game_id,revision:saved.revision+1};
+     await new Promise(resolve=>setTimeout(resolve,100));
+     return r.fulfill({json:saved});
+   });
+   await p.route('**/rest/v1/rpc/homepage_trending_game',r=>r.fulfill({json:saved.effective_game}));
+   await p.reload();
+   await expect(p.locator('#trend-h')).toContainText('Secret Santa');
+   await expect(p.locator('.trend-snow')).toHaveCount(1);
+   await p.goto(base+'/admin/?tab=trending-games');
+   await expect(p.getByRole('heading',{name:'Trending games',exact:true})).toBeVisible();
+   await expect(p.getByText('Live: Secret Santa')).toBeVisible();
+   await expect(p.getByRole('radio',{name:'Manual'})).toBeChecked();
+   await p.getByRole('combobox',{name:/Featured game/}).selectOption('trivia');
+   await expect(p.getByRole('article',{name:'Featured game preview'})).toContainText('Trivia');
+   await expect(p.getByText('Live: Secret Santa')).toBeVisible();
+   fail=true;
+   await p.getByRole('button',{name:'Save settings'}).click();
+   await expect(p.getByText(/Save unavailable/)).toBeVisible();
+   await expect(p.getByRole('button',{name:'Save settings'})).toBeEnabled();
+   fail=false;
+   await p.getByRole('button',{name:'Save settings'}).dblclick();
+   await expect(p.getByText(/Live: .*Trivia/)).toBeVisible();
+   expect(writes).toBe(2);
+   await p.reload();
+   await expect(p.getByRole('combobox',{name:/Featured game/})).toHaveValue('trivia');
+   await p.goto(base+'/');
+   await expect(p.locator('#trend-h')).toContainText('Trivia');
+   await expect(p.locator('.trend-art img')).toHaveAttribute('src','/images/games/trivia.webp');
+   await expect(p.locator('.trend-snow')).toHaveCount(0);
+   await p.goto(base+'/admin/?tab=trending-games');
+   await p.getByRole('radio',{name:'Automatic'}).check();
+   await expect(p.getByRole('article',{name:'Featured game preview'})).toContainText('Undercover');
+   await p.getByRole('button',{name:'Save settings'}).click();
+   await expect(p.getByText('Live: Undercover')).toBeVisible();
+   await p.goto(base+'/');
+   await expect(p.locator('#trend-h')).toHaveText('Undercover');
+   await expect(p.locator('.trend-art img')).toHaveAttribute('src','/images/games/undercover.webp');
+   saved={...saved,effective_game:'trivia'};
+   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await expect(p.locator('#trend-h')).toContainText('Trivia');
+   await p.goto(base+'/admin/?tab=trending-games');
+   await expect(p.getByRole('radio',{name:'Automatic'})).toBeChecked();
+   readFail=true;
+   await p.getByRole('button',{name:'Refresh',exact:true}).click();
+   await expect(p.getByRole('alert').filter({hasText:'Couldn’t load trending settings'})).toBeVisible();
+   readFail=false;
+   await p.getByRole('button',{name:'Retry',exact:true}).click();
+   await expect(p.getByRole('radio',{name:'Automatic'})).toBeChecked();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ await check('trending admin unavailable to city admins and members',async()=>{
+   const f=await fixture({role:'city',initial:'/admin/?tab=trending-games'}),p=f.page;
+   await expect(p.getByRole('heading',{name:'Seat requests',exact:true})).toBeVisible();
+   await expect(p.getByRole('button',{name:'Trending games',exact:true})).toHaveCount(0);
+   await close(f);
+   const m=await fixture({role:'member',initial:'/'});
+   await m.page.goto(base+'/admin/?tab=trending-games');
+   await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();
+   await expect(m.page.getByRole('button',{name:'Save settings'})).toHaveCount(0);
+   await close(m);
+ });
+
 
  for(const width of [320,768,1366]) await check('large admin history paging and old approval notification at '+width,async()=>{
    const f=await fixture({width}),p=f.page,s=f.state;
