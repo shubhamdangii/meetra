@@ -70,3 +70,44 @@
 .companion :global(.field) { min-width: 0; margin-bottom: 0; }
 @media (max-width: 380px) { .companion { grid-template-columns: minmax(0, 1fr); } }
 .otherDates { display: inline-block; margin-top: 8px; font-size: 13px; }
+
+.desktopPage:global(.wrap) { max-width: 1168px; padding-inline: 28px; }
+.desktopHero { display: grid; grid-template-columns: minmax(0, clamp(255px, 48vh, 374px)) minmax(0, 1fr); gap: clamp(22px, 3.5vw, 48px); align-items: start; }
+.desktopHero[data-has-poster="false"] { grid-template-columns: minmax(0, 680px); }
+.desktopPoster, .desktopBooking { min-width: 0; }
+.desktopPoster :global(.ev-hero) { border-radius: 18px; box-shadow: var(--sh); }
+.desktopPoster :global(.poster) { aspect-ratio: 4/5; max-height: none; }
+.desktopPoster .portraitPoster { max-width: none; }
+.desktopBooking .heading:global(.ev-head) { margin: 0 0 16px; }
+.desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(36px, 4.3vw, 61px); line-height: 1.04; text-wrap: pretty; letter-spacing: -.055em; }
+.subtitle { margin: 5px 0 10px; color: var(--ink-2); font-size: 17px; font-weight: 650; }
+.desktopBooking .facts { gap: 6px 14px; }
+.desktopBooking .bookingCard:global(.book) { position: static; max-height: none; overflow: visible; border-radius: 18px; box-shadow: var(--sh); }
+.desktopBooking .priceBand:global(.book-top) { justify-content: space-between; background: var(--cream); border-radius: 17px 17px 0 0; padding: 10px 16px; }
+.desktopBooking .priceBand :global(.amt) { font-size: 21px; letter-spacing: -.025em; }
+.desktopBooking .priceBand > div:last-child { text-align: right; }
+.desktopBooking .bookingCard :global(.book-body) { padding: 12px 16px 14px; }
+.desktopBooking .icebreaker textarea { min-height: 48px; }
+.desktopBooking :global(.check) { margin-bottom: 9px; }
+.detailLinks { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 12px 2px 0; font-size: 14px; font-weight: 700; }
+.detailLinks a { text-underline-offset: 4px; }
+.detailGrid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+.desktopHero + .detailGrid { margin-top: 32px; padding-top: 23px; border-top: 1px solid var(--bd); }
+.desktop .detailCard { min-width: 0; padding: 20px; background: var(--paper); border: 1px solid var(--bd); border-radius: 16px; }
+.desktop .detailCard h2, .desktopPhotos h2 { margin-bottom: 8px; font-size: 25px; line-height: 1.2; letter-spacing: -.035em; }
+.desktop .intro { margin: 0 0 10px; font-size: 15px; }
+.desktop :global(.timeline) { margin: 4px 0 8px; padding: 0; list-style: none; }
+.desktop :global(.timeline) li { min-height: 0; padding: 7px 0; border-bottom: 1px solid var(--bd); }
+.desktop :global(.timeline) li::before, .desktop :global(.timeline) li::after { display: none; }
+.desktop :global(.timeline) b { font-size: 14px; }
+.desktop .disclosure:last-child { border-bottom: 0; padding-bottom: 0; }
+.desktopPhotos { min-width: 0; margin-top: 24px; }
+.desktopPhotos > p { color: var(--ink-2); margin-bottom: 8px; font-size: 14px; }
+.desktopPhotos :global(.gallery) { margin-inline: 0; }
+.desktopPhotos :global(.gallery-track) { gap: 10px; padding: 5px 2px 12px; scroll-padding: 2px; }
+.desktopPhotos :global(.gallery-foot) { padding-inline: 2px; }
+.desktopPhotos :global(.polaroid) { flex: 0 0 calc((100% - 30px) / 4); width: auto; min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 12px; transform: none !important; }
+.desktopPhotos :global(.polaroid img) { aspect-ratio: 16/9; }
+.faq { border-top: 1px solid var(--bd); }
+.faq summary { padding: 8px 0; font-weight: 700; cursor: pointer; }
+.faq p { padding-bottom: 10px; color: var(--ink-2); }
