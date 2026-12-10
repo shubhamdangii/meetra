@@ -97,6 +97,7 @@ async function catalogue() {
       if(!hostIds.has(event.host_id)) { event.host_id=null;event.host_name=null; }
       await insert('custom_plans',ef,event,'id',true);
     }
+    await q('set constraints all immediate');
     await q('alter table public.custom_plans enable trigger custom_plans_rules');
     for(const table of ['host_profiles','custom_plans']) await q(`select setval(pg_get_serial_sequence('public.${table}','id'),greatest(coalesce((select max(id) from public.${table}),1),1))`);
     await q("insert into staging_provisioning.applied(name) values('public-catalogue-v1')");
