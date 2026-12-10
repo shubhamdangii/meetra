@@ -76,7 +76,7 @@ export function mapsEmbed(u: string): string | null {
   return null;
 }
 
-export type EventLocation = { maps_url: string | null; address?: string | null; allowed: boolean; has_address?: boolean } | null;
+export type EventLocation = { maps_url: string | null; address?: string | null; meeting_point?: string | null; allowed: boolean; has_address?: boolean } | null;
 /** The exact spot, only returned by the server for confirmed (and paid) guests, the host and the team. */
 export function useEventLocation(client: SupabaseClient | null | undefined, planRef: string | null, enabled = true) {
   const [loc, setLoc] = useState<EventLocation | undefined>(undefined);

@@ -24,8 +24,8 @@ export default function GoranshLiveDiary() {
         <h1>Goransh <em>Live.</em></h1>
       </header>
       <div className={styles.pages}>
-        {!chapters.some(chapter => chapter.clip) && <p className={styles.pending}>Event clips coming soon.</p>}
-        {chapters.map(({ title, clip }, index) => (
+        {!chapters.some(chapter => chapter.clip) && <p className={styles.pending}>Event clips haven’t been published yet. Check back for the event diary.</p>}
+        {chapters.filter(chapter => !!chapter.clip).map(({ title, clip }, index) => (
           <section className={styles.chapter} key={title} aria-labelledby={`goransh-${index}`}>
             <h2 id={`goransh-${index}`}><span aria-hidden="true">0{index + 1}</span>{title}</h2>
             {clip && <video controls playsInline preload="metadata" poster={clip.poster} src={clip.src} aria-label={title}><track kind="captions" src={clip.captions} srcLang="en" label="English" /></video>}

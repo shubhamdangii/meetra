@@ -90,12 +90,17 @@ const LEAD_STATUS: Record<string, [string, string]> = {
 /** Enquiries sent from this device (or while logged in), with their current status. */
 function MyEnquiries({ tick }: { tick: number }) {
   const [rows, setRows] = useState<{ id: number; company: string; kind: string; status: string; created_at: string; updated_at: string }[] | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    let alive = true;
     let codes: string[] = [];
     try { codes = JSON.parse(localStorage.getItem(CODES_KEY) || "[]"); } catch { /* ignore */ }
     const sb = getSupabase(); if (!sb) return;
-    sb.rpc("my_partner_enquiries", { p_codes: codes }).then(({ data, error }) => setRows(error ? [] : ((data as typeof rows) ?? [])));
-  }, [tick]);
+    sb.rpc("my_partner_enquiries", { p_codes: codes }).then(({ data, error }) => { if (!alive) return; setError(!!error); if (!error) setRows((data as typeof rows) ?? []); }, () => { if (alive) setError(true); });
+    return () => { alive = false; };
+  }, [tick, retry]);
+  if (error) return <p role="alert">Couldn’t load your enquiries. <button className="linkish" onClick={() => setRetry(n => n+1)}>Retry</button></p>;
   if (!rows || !rows.length) return null;
   return (
     <div className="my-leads">

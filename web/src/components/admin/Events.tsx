@@ -191,9 +191,9 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       {adminUX && <h4 className="span2 event-form-section">Location</h4>}
       <div className="field"><label>Area *</label><input aria-label="Area *" value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
       <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} />
-        <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Only confirmed guests who have paid see it, in Your plans."}</small></div>
-      <div className="field"><label>Landmark <span className="hint">everyone sees it</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
-      <div className="field"><label>Meeting point <span className="hint">everyone sees it</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
+        <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Confirmed, paid (or free) guests see it at the scheduled venue release time."}</small></div>
+      <div className="field"><label>Landmark <span className="hint">public area only, not the exact venue</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
+      <div className="field"><label>Meeting point <span className="hint">private until venue release</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
       {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
       <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
@@ -304,7 +304,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       const before = formToPayload(eventToForm(edit.ev)) as Record<string, unknown>;
       const diff = Object.fromEntries(Object.entries(payload).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]) && !(k.endsWith("_at") && v && before[k] && new Date(v as string).getTime() === new Date(before[k] as string).getTime())));
       if (!Object.keys(diff).length) { setBusy(false); return setErr("Nothing changed yet."); }
-      const note = await ask("Save change", "Why this change? (optional, for the Activity log)", { ok: "Save, live now" });
+      const note = await ask("Save change", ("price" in diff || "price_type" in diff) ? "Price change: existing paid bookings retain their payment amount. Review unpaid requests and refund implications before saving. Add a note (optional)." : "Why this change? (optional, for the Activity log)", { ok: "Save, live now" });
       if (note === null) return setBusy(false);
       const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "update", p_target: edit.ev.id, p_payload: diff, p_note: note }, "Saved ✓ Live now");
       setBusy(false); if (!no) return;

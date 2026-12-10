@@ -11,7 +11,7 @@ test("only explicit QA TEST ONLY titles are hidden from discovery", () => {
 });
 test("free event pricing describes the booking fee, not the whole experience", () => {
   expect(priceLabel({ priceType: "free" } as MeetEvent)).toBe("booking fee · extras may apply");
-  expect(priceLabel({ priceType: "reservation" } as MeetEvent)).toBe("seat reservation");
+  expect(priceLabel({ priceType: "reservation" } as MeetEvent)).toBe("booking fee");
 });
 
 test("free booking price is zero rather than implying all activity costs are included", () => {

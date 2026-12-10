@@ -3,6 +3,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
+import { cancellationNotice } from "@/lib/booking-cancellation";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
@@ -59,7 +60,7 @@ export default function SavedPage() {
     try {
     const e = byId(r.plan_ref);
     const ok = await confirm({ title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e?.title ?? "This plan"}${r.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ". You can request again later if seats are left."}` });
+      body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType)}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
@@ -78,7 +79,7 @@ export default function SavedPage() {
       {isHost && <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>}
       <nav className="yp-tabs" aria-label="Your plans sections">
         {([["upcoming", "Upcoming", live.length], ["past", "History", past.length + cancelled.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
-          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{count}</span></button>)}
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{loading && key !== "saved" ? "…" : count}</span></button>)}
       </nav>
       {loadError && <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
       <section hidden={tab !== "upcoming"} aria-label="Upcoming plans">
@@ -221,7 +222,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {!past && confirmed && <div className="plan-acts">
         <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>View pass →</Link><CommunityChatLink planRef={e.id} /></div>
         {r?.status === "approved" && <><div className="plan-btns"><CalendarButton e={e} /><ImIn r={r} e={e} /></div><details className="yp-details"><summary>Booking details</summary>
-          <p className="yp-host">{hostLine(e)}</p><ExactLocation planRef={e.id} compact />
+          <p className="yp-host">{hostLine(e)}</p>{dropped && <ExactLocation key={e.id} planRef={e.id} compact />}
           <span className="drop">{dropped ? "📍 Check event details for the exact spot" : `📍 Host shares the final details by ${fmtWhen(drop)}`}</span>
         </details></>}
       </div>}

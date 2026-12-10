@@ -2,14 +2,14 @@
 // /merch/: minglos merch, Drop 01. Pick a piece, colour and size, and join the drop (interest only, nothing to pay today).
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { burstFrom } from "../fx";
 import { Modal } from "../admin/shared";
 import { DROP_FAQ, MERCH, MERCH_CATS, type MerchItem, merchById } from "@/lib/merch";
 
-type Mine = { item: string; colour: string; size: string };
+type Mine = { item: string; colour: string; size: string; contact_ok: boolean; fulfilment_status: string };
 const GENDERS = [["women", "Women"], ["men", "Men"], ["all", "All"]] as const;
 
 function MerchRender({ m, side, colour, alt }: { m: MerchItem; side: "cover" | "back"; colour?: string; alt: string }) {
@@ -39,14 +39,30 @@ export default function MerchPage() {
   const [onlyMine, setOnlyMine] = useState(false);
   const [back, setBack] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<MerchItem | null>(null);
-  const [mine, setMine] = useState<Mine[]>([]);
-
+  const owner = auth.me?.id;
+  const [result, setResult] = useState<{ owner: string; rows: Mine[]; error: boolean } | null>(null);
+  const mine = result && result.owner === owner ? result.rows : [];
+  const failed = !!result && result.owner === owner && result.error;
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const sequence = useRef(0);
   const loadMine = useCallback(async () => {
-    if (!auth.client || !auth.me) { setMine([]); return; }
-    const { data } = await auth.client.from("merch_interest").select("item,colour,size").eq("user_id", auth.me.id);
-    setMine((data as Mine[]) ?? []);
-  }, [auth.client, auth.me]);
-  useEffect(() => { loadMine(); }, [loadMine]);
+    const seq = ++sequence.current;
+    if (!auth.client || !owner) { setResult(null); return; }
+    try {
+      const { data, error } = await auth.client.from("merch_interest").select("item,colour,size,contact_ok,fulfilment_status").eq("user_id", owner);
+      if (seq !== sequence.current) return;
+      setResult(prev => ({owner, rows: error ? prev?.owner === owner ? prev.rows : [] : (data as Mine[]) ?? [], error: !!error}));
+    } catch { if (seq === sequence.current) setResult(prev => ({owner, rows: prev?.owner === owner ? prev.rows : [], error:true})); }
+  }, [auth.client, owner]);
+  useEffect(() => { loadMine(); return () => { ++sequence.current; }; }, [loadMine]);
+  useEffect(() => { setOpen(null); }, [owner]);
+  async function changeDrop(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true);
+    try { await action(); } catch { toast("Couldn’t confirm the change. Refresh and retry."); }
+    finally { lock.current = false; setBusy(false); }
+  }
 
   const list = useMemo(() => MERCH.filter((m) =>
     (gender === "all" || m.gender === gender || m.gender === "unisex") && (cat === "all" || m.cat === cat) && (!onlyMine || mine.some((x) => x.item === m.id))), [gender, cat, onlyMine, mine]);
@@ -73,7 +89,9 @@ export default function MerchPage() {
         <button type="button" className={`mx-mine ${onlyMine ? "on" : ""}`} onClick={() => setOnlyMine((x) => !x)} aria-pressed={onlyMine}>My drops <b>{mine.length}</b></button>
       </div>
 
-      {!list.length ? <div className="mx-empty"><span aria-hidden="true">🧺</span><b>{onlyMine ? "You haven't joined a drop yet." : "Nothing here yet."}</b>{onlyMine && <button className="linkish" onClick={() => setOnlyMine(false)}>See all pieces</button>}</div> : (
+      {failed && <p role="alert">Couldn’t load your drops. <button className="linkish" onClick={loadMine}>Retry</button></p>}
+      {onlyMine && owner && !result && <p role="status">Loading your drops…</p>}
+      {onlyMine && (failed || (owner && !result)) ? null : !list.length ? <div className="mx-empty"><span aria-hidden="true">🧺</span><b>{onlyMine ? "You haven't joined a drop yet." : "Nothing here yet."}</b>{onlyMine && <button className="linkish" onClick={() => setOnlyMine(false)}>See all pieces</button>}</div> : (
         <motion.div className="mx-grid" layout>
           <AnimatePresence mode="popLayout">
             {list.map((m, i) => {
@@ -111,25 +129,27 @@ export default function MerchPage() {
       </section>
 
       <Modal open={!!open} onClose={() => setOpen(null)} wide title={open ? open.name : ""}>
-        {open && <Piece m={open} mine={mine.find((x) => x.item === open.id)} onOpen={(id) => setOpen(merchById(id) ?? null)}
-          onJoin={async (colour, size, btn) => {
+        {open && <Piece key={open.id} m={open} busy={busy || !!failed} mine={mine.find((x) => x.item === open.id)} onOpen={(id) => setOpen(merchById(id) ?? null)}
+          onJoin={(colour, size, contact, btn) => changeDrop(async () => {
             if (!auth.requireLogin("/merch/")) return;
-            const { error } = await auth.client!.rpc("join_merch_drop", { p_item: open.id, p_colour: colour, p_size: size });
+            const { error } = await auth.client!.rpc("join_merch_drop", { p_item: open.id, p_colour: colour, p_size: size, p_contact_ok: contact });
             if (error) return toast("⚠️ " + error.message);
-            burstFrom(btn, ["🧺", "✨", "💜"], 12); toast(`You're in the drop ✓ We'll WhatsApp you when ${open.name} is ready`); loadMine();
-          }}
-          onLeave={async () => {
+            burstFrom(btn, ["🧺", "✨", "💜"], 12); toast("You’re in the drop ✓"); await loadMine();
+          })}
+          onLeave={() => changeDrop(async () => {
             if (!(await confirm({ title: `Leave the drop for ${open.name}?`, body: "You can join again any time while the drop is open.", ok: "Leave" }))) return;
             const { error } = await auth.client!.rpc("leave_merch_drop", { p_item: open.id });
             if (error) return toast("⚠️ " + error.message);
-            toast("Removed from your drops"); loadMine();
-          }} />}
+            toast("Removed from your drops"); await loadMine();
+          })} />}
       </Modal>
     </div>
   );
 }
 
-function Piece({ m, mine, onJoin, onLeave, onOpen }: { m: MerchItem; mine?: Mine; onJoin: (colour: string, size: string, btn: HTMLElement) => void; onLeave: () => void; onOpen: (id: string) => void }) {
+function Piece({ m, mine, busy, onJoin, onLeave, onOpen }: { m: MerchItem; mine?: Mine; busy: boolean; onJoin: (colour: string, size: string, contact: boolean, btn: HTMLElement) => void; onLeave: () => void; onOpen: (id: string) => void }) {
+  const [contact, setContact] = useState(!!mine?.contact_ok);
+  const locked = !!mine && !["interested","contacted"].includes(mine.fulfilment_status);
   const [colour, setColour] = useState(mine?.colour ?? m.colours[0].name);
   const [size, setSize] = useState(mine?.size ?? (m.sizes.length === 1 ? m.sizes[0] : ""));
   useEffect(() => { setColour(mine?.colour ?? m.colours[0].name); setSize(mine?.size ?? (m.sizes.length === 1 ? m.sizes[0] : "")); }, [m.id, mine]);
@@ -173,11 +193,14 @@ function Piece({ m, mine, onJoin, onLeave, onOpen }: { m: MerchItem; mine?: Mine
           <button key={s} type="button" role="radio" aria-checked={size === s} className={size === s ? "on" : ""} onClick={() => setSize(s)}>{s}</button>
         ))}</div>
       </div>
+      {mine && <p className="fine">Status: {mine.fulfilment_status.replaceAll("_", " ")}</p>}
+      <label className="check"><input type="checkbox" checked={contact} disabled={locked || busy} onChange={e => setContact(e.target.checked)} /> Allow the team to contact me on WhatsApp about this drop.</label>
+      {locked && <p className="fine">This drop is being fulfilled. Contact support for changes.</p>}
       <div className="mx-cta">
-        <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" disabled={!size} onClick={(e) => onJoin(colour, size, e.currentTarget)}>
-          {!size ? "Pick a size" : mine ? (mine.colour === colour && mine.size === size ? "✓ You're in the drop" : "Update my drop") : "Join the drop"}
+        <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" disabled={!size || busy || locked} onClick={(e) => onJoin(colour, size, contact, e.currentTarget)}>
+          {!size ? "Pick a size" : mine ? (mine.colour === colour && mine.size === size && mine.contact_ok === contact ? "✓ You're in the drop" : "Update my drop") : "Join the drop"}
         </motion.button>
-        {mine && <button type="button" className="linkish" onClick={onLeave}>Leave this drop</button>}
+        {mine && <button type="button" className="linkish" disabled={busy || locked} onClick={onLeave}>Leave this drop</button>}
       </div>
       {DROP_FAQ.slice(0, 1).concat(DROP_FAQ.slice(2)).map(([q, a]) => <details key={q} className="acc"><summary>{q}</summary><div className="acc-body">{a}</div></details>)}
       {pairs.length > 0 && <div className="mx-pairs"><span className="mx-lbl">Wear it with</span>

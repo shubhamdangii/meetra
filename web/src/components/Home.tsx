@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, eventPhase, eventSeriesKey, priceOk, priceShort, priceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, priceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -165,28 +165,27 @@ function PriceDrop({ value, onChange, counts, ready }: { value: string; onChange
 /* ---------- map view: plans grouped by area ---------- */
 export function PlansMap({ list }: { list: MeetEvent[] }) {
   const [sel, setSel] = useState<string | null>(null);
-  const soon = list.filter((e) => e.day <= 13);
   const groups = new Map<string, MeetEvent[]>();
-  soon.forEach((e) => { const k = `${e.city}|${e.area}`; groups.set(k, [...(groups.get(k) ?? []), e]); });
-  const all = [...groups.entries()].map(([k, es]) => { const p = areaPoint(es[0].area, es[0].city); return { id: k, lat: p.lat, lon: p.lon, label: `${es[0].area}: ${es.length} plans`, emoji: es[0].emoji, count: es.length, es }; });
-  const fallbackCenter: [number, number] = all.length ? [all.reduce((n, p) => n + p.lat, 0) / all.length, all.reduce((n, p) => n + p.lon, 0) / all.length] : [0, 0];
-  const center = cityCenterFor(list[0]?.city) ?? fallbackCenter;
-  const near = all.filter((p) => kmBetween([p.lat, p.lon], center) < 30);
-  const far = all.length - near.length;
-  const picked = all.find((p) => p.id === sel);
+  list.forEach((e) => { const k = `${e.city}|${e.area}`; groups.set(k, [...(groups.get(k) ?? []), e]); });
+  const all = [...groups.entries()].map(([id, es]) => ({ id, ...areaPoint(es[0].area, es[0].city), label: es[0].area, count: es.length, es }));
+  const center = cityCenterFor(list[0]?.city);
+  // Never invent coordinates for an unknown area. Keep every area selectable below the map.
+  const near = all.filter(p => p.exact && center && kmBetween([p.lat, p.lon], center) < 30);
+  const mapped = near.reduce((n,p) => n+p.count,0);
+  const picked = all.find(p => p.id === sel);
+  const pins = near.map(p => ({ ...p, label: `${p.label}: ${p.count} dates` }));
   return (
     <motion.div className="pmap" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-      {near.length ? <AreaMap center={center} pins={near} fit height={380} onPin={(p) => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">No plans on the map for these filters.</div>}
-      <p className="fine" style={{ marginTop: 8 }}>Approximate areas only. Exact spots go to confirmed guests.{far ? ` Plus ${far} trip${far > 1 ? "s" : ""} outside the city.` : ""}</p>
-      <AnimatePresence mode="wait">
-        {picked && (
-          <motion.div key={picked.id} className="pmap-list" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <div className="group-head"><h3 style={{ fontSize: 20 }}>📍 {picked.es[0].area}</h3><span>{picked.es.length} plan{picked.es.length > 1 ? "s" : ""} · next 2 weeks</span></div>
-            <div className="grid">{picked.es.slice(0, 4).map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {!picked && near.length > 0 && <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>Tap a pin to see what&apos;s on there.</p>}
+      {center && near.length ? <AreaMap center={center} pins={pins} fit height={380} onPin={p => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">Area coordinates aren't available for these plans. Choose an area below.</div>}
+      <p className="fine" style={{ marginTop: 8 }}>{mapped} of {list.length} dates mapped. Approximate areas only. All dates, including unmapped areas and trips, are available below.</p>
+      <div role="group" aria-label="Event areas" style={{display:"flex", flexWrap:"wrap", gap:8, margin:"12px 0"}}>
+        {all.map(p => <button key={p.id} type="button" className={`btn btn-sm ${sel === p.id ? "btn-ink" : "btn-white"}`} aria-pressed={sel === p.id} onClick={() => setSel(p.id)}>{p.label} ({p.count})</button>)}
+      </div>
+      {picked && <div className="pmap-list" key={picked.id}>
+        <div className="group-head"><h3 style={{ fontSize: 20 }}>📍 {picked.label}</h3><span>{picked.count} date{picked.count !== 1 ? "s" : ""}</span></div>
+        <div className="grid">{picked.es.map((e,i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+      </div>}
+      {!picked && all.length > 0 && <p className="muted">Select an area to see its dates.</p>}
     </motion.div>
   );
 }
@@ -922,7 +921,10 @@ export function HostBandPhoto() {
 /* ---------- search + kinds of plans: sticks under the header while you scroll ---------- */
 const QUICK_CATS = ["food", "games", "sports", "night", "outing", "trips", "art", "music"];
 export function PlanSearch() {
-  const { list } = useCityPlans();
+  const { list: cityPlans } = useCityPlans();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const list = cityPlans.filter(e => isExploreEvent(e, now));
   const router = useRouter();
   const [q, setQ] = useState("");
   const counts = useMemo(() => { const m: Record<string, number> = {}; for (const e of list) m[e.cat] = (m[e.cat] ?? 0) + 1; return m; }, [list]);

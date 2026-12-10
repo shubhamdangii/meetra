@@ -6,6 +6,7 @@ import PaidEventPrompt from "../PaidEventPrompt";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import styles from "./EventPage.module.css";
 import { useSearchParams } from "next/navigation";
+import { cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
@@ -105,11 +106,17 @@ function EventDetails() {
     io.observe(el); return () => io.disconnect();
   }, [e?.id, ready]);
 
-  // Real numbers + my request, when login is on.
+  // Don't display guessed availability or allow a request until live counts have loaded.
+  const [countsError, setCountsError] = useState(false);
+  const [countRevision, setCountRevision] = useState(0);
   useEffect(() => {
     if (!e || !auth.client) return;
-    auth.client.rpc("plan_counts", { p_refs: [e.id] }).then(({ data }) => setCounts(data?.[0] ?? null));
-  }, [e, auth.client]);
+    let alive = true;
+    auth.client.rpc("plan_counts", { p_refs: [e.id] }).then(({ data, error }) => {
+      if (alive) { setCounts(data?.[0] ?? null); setCountsError(!!error || !data?.[0]); }
+    }, () => { if (alive) setCountsError(true); });
+    return () => { alive = false; };
+  }, [e, auth.client, countRevision]);
   const [bookingError, setBookingError] = useState(false);
   const generation = useRef(0);
   const loadMine = useCallback(() => {
@@ -150,6 +157,8 @@ function EventDetails() {
   const gallery = recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
+  const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
+  const retryBooking = () => { setCountsError(false); setCountRevision(n => n+1); loadMine(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
   const phase = eventPhase(e, clock);
@@ -188,7 +197,7 @@ function EventDetails() {
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
   const due = (size: number) => rupees(e.price * size * 100);
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
-  const seatsLabel = !closed ? (full ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
+  const seatsLabel = !closed && (!auth.client || counts) ? (full ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
   const bookingSummary = [audience, seatsLabel].filter(Boolean).join(" · ");
   const endDay = endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
   const overnight = startsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) !== endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
@@ -201,7 +210,7 @@ function EventDetails() {
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!e || bookingLock.current || cancelLock.current) return;
+    if (!e || bookingLoading || countsError || bookingError || bookingLock.current || cancelLock.current) return;
     bookingLock.current = true;
     try {
     setRequestError("");
@@ -255,7 +264,7 @@ function EventDetails() {
     setCancelling(true);
     try {
     const ok = await confirm({ title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e.title} · ${fmtDay(e.date)}${myReq.status === "approved" ? ". Your seat goes to the next person on the waiting list." : ""}${myReq.paid_at ? (myReq.status === "approved" && e.priceType === "reservation" ? " Your confirmed reservation is non-refundable." : myReq.status === "pending" || myReq.status === "waitlisted" ? " Cancelling before confirmation starts an automatic refund. Check Your plans for updates." : " Cancelling a confirmed booking does not start an automatic refund.") : ""}` });
+      body: `${e.title} · ${fmtDay(e.date)}.${cancellationNotice(myReq, e.priceType)}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id).eq("status", myReq.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
@@ -275,7 +284,7 @@ function EventDetails() {
   const showStatus = myReq && myReq.status !== "cancelled";
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
-  const bookingCta = showStatus
+  const bookingCta = bookingError || countsError ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? "Pay to confirm" : MOBILE_STATUS[myReq.status] ?? "View request"
     : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : "Request a seat";
 
@@ -362,13 +371,13 @@ function EventDetails() {
         </div>
 
         <aside className="book" id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
-          {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
+          {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
           <div className="book-body">
             {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
 
             {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
             <AnimatePresence mode="wait">
-              {bookingError ? <div key="booking-error" role="alert">Couldn’t check your booking. <button type="button" onClick={loadMine}>Retry</button></div> : waText ? (
+              {(bookingError || countsError) ? <div key="booking-error" role="alert">Couldn’t check your booking or availability. <button type="button" onClick={retryBooking}>Retry</button></div> : bookingLoading ? <div key="booking-loading" role="status" aria-live="polite">Checking your booking and seat availability…</div> : waText ? (
                 <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
               ) : !showStatus && closed ? (
                 <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -407,6 +416,7 @@ function EventDetails() {
                       <div className="field"><label htmlFor="ice">{iceQuestion}</label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                     </details>
                   </>}
+                  {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation depends on host availability.</p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
                   <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
@@ -448,15 +458,16 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
   const meet = useMeetingInfo(auth.client, ref);
   const loc = useEventLocation(auth.client, ref, !!ref && !!auth.session);
   const areaMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.area}, ${city}`)}`;
-  const exactPin = loc?.allowed ? loc.maps_url : null;
+  const exactPin = loc?.allowed && !spotTiming ? loc.maps_url : null;
+  const canShowVenue = !!loc?.allowed && !spotTiming;
   return <>
     <div className={styles.location}>
-      {loc?.allowed ? (
-        loc.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
+      {canShowVenue ? (
+        loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
       ) : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
-      {loc?.allowed && (loc.address || loc.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
-      {meet?.meeting_point && <p><b>Meeting point</b> · {meet.meeting_point}</p>}
+      {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
+      {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}
     </div>
     <a className="linkish" href={exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{exactPin ? "Open the venue in Google Maps ↗" : "Explore the area in Google Maps ↗"}</a>
   </>;

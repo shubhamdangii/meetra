@@ -244,7 +244,7 @@ function SwipeSession() {
         setRevision(v=>v+1);
       } else if(addedSave) toggleSave(id);
       setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
-      setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe gestures determine the ranking." : "Passed. No vote added.");
+      setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe right or use Vote to count towards the ranking." : "Passed. No vote added.");
     } catch { if (!alive.current) return; setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
   }
@@ -292,7 +292,7 @@ function SwipeSession() {
       <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>×<small>Pass</small></button>
       <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>♡<small>Save & next</small></button>
     </div>
-    <p className={styles.actionNote}>Buttons save or pass. Only right-swipe gestures add ranking votes.</p>
+    <p className={styles.actionNote}>Save or pass with the buttons. To cast a ranking vote, swipe right or use <button type="button" className="linkish" disabled={!top || busy || !loaded} onClick={() => top && decide(top.id, "right", "gesture")}>Vote for this meetup</button>.</p>
     <p role="status" className={styles.status}>{message || "Interest only. Swiping never books a seat."}</p>
     </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
@@ -303,7 +303,7 @@ function SwipeSession() {
       {rankReady&&!ranked.length&&<p className={styles.noVotes}>No swipe votes yet. Your next right swipe could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
         <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} alt="" loading="lazy"/>}
-        <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small></div>
+        <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small></div>
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>
     </section>
