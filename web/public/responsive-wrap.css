@@ -77,3 +77,28 @@ p,blockquote,figcaption,dd { text-wrap:pretty; }
   scrollbar-color:var(--bd) transparent;overscroll-behavior-inline:contain;
 }
 .admin-v2 :is(.ops-tabs,.v3-tabs)>button {flex:0 0 auto;white-space:nowrap}
+
+/* Four-card hero: illustrative placeholders have an unmistakable local availability label. */
+.swap-hero .pol-preview-media {position:relative;display:block;border-radius:inherit}
+.swap-hero .pol-soon-label {position:absolute;top:4px;left:4px;max-width:calc(100% - 8px);
+  padding:3px 5px;border-radius:999px;background:var(--olive);color:#fff;font-family:var(--body);
+  font-size:clamp(9px,1.1vw,12px);font-weight:700;line-height:1.15;white-space:nowrap}
+.swap-hero .pol-preview-emoji {display:grid;place-items:center;aspect-ratio:7/6;
+  border-radius:10px;background:var(--sage);font-size:clamp(28px,5vw,56px)}
+@media(max-width:600px){.swap-hero .pol-preview-emoji{aspect-ratio:7/5}}
+
+/* Match the existing Minglos pill system: every Explore date/category filter
+   uses the same outline, selected neon, and radius. No special-sized free chip. */
+.explore .x-quick-dates > button.x-quick-date {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 13px;border:1px solid var(--bd);
+  border-radius:999px;background:transparent;color:var(--olive);
+  font-size:13px;font-weight:700;line-height:1.2;text-align:center;
+}
+.explore .x-quick-dates > button.x-quick-date[aria-pressed=true] {
+  background:var(--neon);border-color:var(--neon);color:var(--ink);
+}
+.explore .x-quick-dates > button.x-quick-date:hover{border-color:var(--olive)}
+.explore .x-quick-dates > button.x-quick-date:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+.explore .x-quick-dates:not(.x-category-quick)>button.x-quick-date{padding-inline:5px;white-space:normal;text-wrap:balance}
+.explore .x-quick-dates.x-category-quick>button.x-quick-date{white-space:nowrap;flex:none}
