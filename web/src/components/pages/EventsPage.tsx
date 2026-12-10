@@ -9,6 +9,8 @@ import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../u
 import { CATEGORIES } from "@/lib/data";
 import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
+import { useTribes } from "../CommunityDiscovery";
+import { isSoloEvent, tribeScore } from "@/lib/tribes";
 import { PlansMap } from "../Home";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
@@ -16,6 +18,8 @@ const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 export default function EventsPage() {
   const { ready, catalogError, customLoaded, upcoming, inCity, today } = useApp();
   const params = useSearchParams();
+  const prefs = useTribes();
+  const solo = params.get("solo") === "1", tribe = params.get("tribe") === "1";
   const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
   useEffect(() => { setQuery(new URLSearchParams(window.location.search).get("q") ?? ""); }, [params]);
@@ -54,7 +58,7 @@ export default function EventsPage() {
   const openOnly = params.get("booking") === "open";
   const canRequest = (e: MeetEvent) => bookingState(e, now) === "open";
   const matching = base.filter(e => sortOk(e, { ...sort, cat: "all" }) && priceFits(e) &&
-    (!openOnly || canRequest(e)) &&
+    (!openOnly || canRequest(e)) && (!solo || isSoloEvent(e)) && (!tribe || !prefs.items.length || tribeScore(e.cat,isSoloEvent(e),prefs.items)>0) &&
     terms.every((term) => `${e.title} ${e.area} ${hostNames(e)} ${e.cat}`.toLowerCase().includes(term)));
   const inRange = matching.filter(e => whenOk(e) && (!date || fmtDay(e.date) === date));
   const list = inRange.filter(e => cat === "all" || e.cat === cat);
@@ -116,6 +120,8 @@ export default function EventsPage() {
   };
   const active: [string, () => void][] = [];
   if (cat !== "all") active.push([CATEGORIES.find((item: { id: string }) => item.id === cat)?.label ?? cat, () => setParam("cat", "")]);
+  if (solo) active.push(["Come Alone Club", () => setParam("solo", "")]);
+  if (tribe) active.push(["My tribe", () => setParam("tribe", "")]);
   if (openOnly) active.push(["Taking requests", () => setParam("booking", "")]);
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);
@@ -199,11 +205,14 @@ export default function EventsPage() {
       </div>
 
       <div className="x-quick-dates x-category-quick" role="group" aria-label="Quick category filters">
+        <button type="button" className={`x-quick-date${solo ? " on" : ""}`} aria-pressed={solo} onClick={() => setParam("solo", solo ? "" : "1")}>Come Alone Club</button>
+        <button type="button" className={`x-quick-date${tribe ? " on" : ""}`} aria-pressed={tribe} onClick={() => setParam("tribe", tribe ? "" : "1")}>My tribe</button>
         <button type="button" className={`x-quick-date free-quick-filter${price === "free" ? " on" : ""}`} aria-pressed={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>Free booking</button>
         {(CATEGORIES as {id: string; label: string}[]).filter((c,i) => i < 5 || c.id === cat).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
         <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>More categories</button>
         <button type="button" className={`x-quick-date${openOnly ? " on" : ""}`} aria-pressed={openOnly} onClick={() => setParam("booking", openOnly ? "" : "open")}>Taking requests</button>
       </div>
+      {tribe && !prefs.items.length && <p role="status">{prefs.busy ? "Loading your interests…" : prefs.error || "Choose interests to personalise these plans."} <Link href="/profile/#my-tribe">Find My Tribe →</Link></p>}
       <div className="x-results">
         <span role="status">{ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">

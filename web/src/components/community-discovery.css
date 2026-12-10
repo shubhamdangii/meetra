@@ -1,0 +1,13 @@
+.community-discovery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-block:28px}
+.community-card,.tribe-panel{border-radius:24px;padding:clamp(20px,3vw,36px);border:1px solid #dcded2}
+.community-card h2,.tribe-panel h2{font-size:clamp(24px,3vw,36px);margin:8px 0;line-height:1.08}
+.community-card p,.tribe-panel p{line-height:1.6;margin:0 0 16px}
+.solo-club{background:#e9eddd;color:#29372a}.tribe-club{background:#30263d;color:#fff}
+.tribe-club .eyebrow{color:#e6cbff}.tribe-club .btn-white{color:#30263d}
+.tribe-panel{background:#f6f7ee;margin-block:20px;scroll-margin-top:100px}
+.tribe-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.tribe-options button{border:1px solid #c8cabb;background:#fff;border-radius:999px;padding:11px 15px;color:#31392e;cursor:pointer;font-weight:600}
+.tribe-options button[aria-pressed=true]{background:#435638;color:white;border-color:#435638}
+.tribe-options button:disabled{opacity:.65}
+.solo-event-label{display:inline-block;background:#e8efd9;border-radius:8px;color:#344c24;font-weight:700;padding:4px 8px;font-size:11px}
+@media(max-width:620px){.community-discovery{grid-template-columns:1fr;gap:12px}.community-card,.tribe-panel{border-radius:18px;padding:20px}}

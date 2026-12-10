@@ -14,6 +14,7 @@ import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone } from "@/lib/profile-validation";
 import "../profile-account.css";
+import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { usePushToggle } from "../Notifications";
 
 type Form = {
@@ -343,6 +344,7 @@ function ProfileForm() {
         </details>
       )}
       <h2 className="pf-settings-heading">Account settings</h2>
+      <TribeSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
           <p className="muted">Turn on device alerts for booking and plan updates. In-app notifications are always available.</p>
@@ -361,6 +363,7 @@ function ProfileForm() {
           : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unknown"} onClick={async () => { await push.enable(); }}>{push.busy ? "Enabling…" : "Enable"}</button>}
       </section>}
 
+      {auth.session && <SavedAlertPreference />}
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>

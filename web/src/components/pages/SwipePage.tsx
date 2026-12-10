@@ -7,10 +7,13 @@ import { useAuth } from "../AuthProvider";
 import { bookingState, cityName, EVENT_TYPES, eventUrl, ideaRef, hasFreeBooking, bookingPriceLabel, bookingPriceText, relDay, TEMPLATE_TYPE, typeImages } from "@/lib/events";
 import { TEMPLATES } from "@/lib/data";
 import { store } from "@/lib/store";
+import { useTribes } from "../CommunityDiscovery";
+import { tribeScore, isSoloEvent } from "@/lib/tribes";
+import { DEMAND_TARGET } from "@/lib/tribes";
 import styles from "./SwipePage.module.css";
 
 type Direction = "right" | "left";
-type Plan = { id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
+type Plan = { category?:string; id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
 const memoryIds = new Map<string, string>();
@@ -148,6 +151,7 @@ function SwipeSession() {
   const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded, catalogError } = useApp();
   const auth = useAuth();
   const scope = auth.session?.user.id ?? "visitor";
+  const prefs=useTribes();
   const key = `minglos-discover-choices-v2-${scope}`;
   const [tab, setTab] = useState<"swipe" | "idea">("swipe");
   const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -191,10 +195,10 @@ function SwipeSession() {
     if (!city) return [];
     const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
     const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
-    return [...events.map(e => ({ id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${bookingPriceText(e)} · ${bookingPriceLabel(e)}`, freeBooking: hasFreeBooking(e), place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
+    return [...events.map(e => ({ category:e.cat, id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${bookingPriceText(e)} · ${bookingPriceLabel(e)}`, freeBooking: hasFreeBooking(e), place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
       ...(city === "all" ? [] : EVENT_TYPES.filter(t => !types.has(t))).sort().map(type => {
         const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
-        return { id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
+        return { category:template?.cat, id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
           description: template?.blurb ?? `Bring people together for ${type.toLowerCase()}. Swipe right if you want this plan in your city.`,
           steps: template?.steps ?? [], price: "Price to be confirmed", place: cityName(city), city: cityName(city), time: "Date to be announced", tags: ["Event idea"], type };
       })];
@@ -224,7 +228,7 @@ function SwipeSession() {
     document.addEventListener("visibilitychange",refresh);
     return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
   }, [refs,revision,auth.client]);
-  const remaining = plans.filter(p => !choices[p.id]);
+  const remaining = plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items));
   const top = remaining[0];
   const topId = useRef(top?.id); topId.current=top?.id;
   function remember(id: string, choice?: Choice) {
@@ -304,7 +308,7 @@ function SwipeSession() {
       {rankReady&&!ranked.length&&<p className={styles.noVotes}>No swipe votes yet. Your next right swipe could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
         <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} alt="" loading="lazy"/>}
-        <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small></div>
+        <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small>{!plan.href && <small>{row.positive_votes>=DEMAND_TARGET?"Planning target reached · team review":`${row.positive_votes}/${DEMAND_TARGET} planning target`}</small>}</div>
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>
     </section>

@@ -15,7 +15,7 @@ import tone from "./PopupTone.module.css";
 const NEAR_KM = 80;
 const negativeNotice = /couldn|could not|can[’']?t|unable|⚠|error|fail|cancel(?:led|ed|lation)|declined|denied|invalid|not saved|try again/i;
 
-export type ConfirmOpts = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string };
+export type ConfirmOpts = { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string; reason?: (v: string | null) => void };
 type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
@@ -86,8 +86,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastRed = toastMsg ? negativeNotice.test(toastMsg) : false;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [ask, setAsk] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
-  const confirmFn = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => setAsk({ ...o, resolve })), []);
-  const answer = (v: boolean) => { ask?.resolve(v); setAsk(null); };
+  const [reason,setReason]=useState("");
+  const confirmFn = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => {setReason("");setAsk({ ...o, resolve });}), []);
+  const answer = (v: boolean) => { if(v) ask?.reason?.(reason||null); ask?.resolve(v); setAsk(null); };
   useEffect(() => {
     if (!ask) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { ask.resolve(false); setAsk(null); } };
@@ -313,6 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               <motion.span className="cfm-ic" aria-hidden="true" initial={{ scale: 0.3, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 12, delay: 0.08 }}>{ask.icon ?? (ask.danger ? "⚠️" : "🤔")}</motion.span>
               <h3 id="cfm-t">{ask.title}</h3>
               {ask.body && <p style={{color:"var(--popup-muted)"}}>{ask.body}</p>}
+              {ask.reason && <label className="field" style={{textAlign:"left"}}>Reason (optional)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Prefer not to say</option><option value="schedule">Schedule changed</option><option value="personal">Personal reasons</option><option value="transport">Travel or transport</option><option value="changed_mind">Changed my mind</option><option value="other">Other</option></select></label>}
               <div className="cfm-btns">
                 <button type="button" className="btn btn-white" onClick={() => answer(false)} autoFocus>{ask.cancel ?? "Go back"}</button>
                 <button type="button" className={`btn ${ask.danger ? "btn-danger" : "btn-ink"}`} onClick={() => answer(true)}>{ask.ok ?? "Yes"}</button>

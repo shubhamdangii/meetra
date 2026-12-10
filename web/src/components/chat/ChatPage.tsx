@@ -49,6 +49,9 @@ function Inbox({ client }: { client: SupabaseClient }) {
 
 function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: string; uid: string }) {
   const [room, setRoom] = useState<Room | null>(null);
+  const [blocks,setBlocks]=useState<string[]>([]);
+  const [blockBusy,setBlockBusy]=useState(false);
+  useEffect(()=>{let live=true;client.rpc("my_community_blocks").then(({data,error})=>{if(live&&!error&&Array.isArray(data))setBlocks(data);});return()=>{live=false};},[client]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [state, setState] = useState<"loading" | "ok" | "denied" | "error">("loading");
   const [draft, setDraft] = useState("");
@@ -132,6 +135,11 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
   };
   if (state === "loading") return <p role="status">Loading group…</p>;
   if (state !== "ok" || !room) return <section className={styles.shell}><h1>Community chat</h1><p role="alert">{state === "denied" ? "This group is only available to confirmed event members and its host." : "Could not load the chat."}</p><button className="btn btn-white" onClick={refresh}>Retry</button></section>;
+  async function toggleBlock(id:string){
+    if(blockBusy)return;setBlockBusy(true);setNotice("");
+    try{const {data,error}=await client.rpc("set_community_block",{p_ref:planRef,p_member:id,p_block:!blocks.includes(id)});if(error)throw error;setBlocks(prev=>data===true?[...prev,id]:prev.filter(x=>x!==id));if(data===true)setMessages(prev=>prev.filter(m=>m.sender_id!==id));await refresh();setNotice(data===true?"Messages from this member are hidden for you.":"Member unblocked.");}
+    catch{setNotice("Could not update blocking. Please retry.");}finally{setBlockBusy(false);}
+  }
   const writable = room.can_send && now < Date.parse(room.closes_at);
   const send = async () => {
     if (busy || !writable || !draft.trim()) return;
@@ -154,14 +162,14 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
   };
   return <section className={`${styles.shell} ${styles.roomShell}`}>
     <h1>{room.title}</h1><p><Link href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
-    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}</li>)}</ul></details>
+    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}{m.user_id!==uid&&<button className="linkish" disabled={blockBusy} onClick={()=>void toggleBlock(m.user_id)}>{blocks.includes(m.user_id)?"Unblock":"Block messages"}</button>}</li>)}</ul></details><p><Link href="/safety/">Safety &amp; support</Link> · Blocking hides messages from that person for you; it does not remove them from the group.</p>
     <div className={styles.log} ref={log} role="log" aria-label="Event chat messages" onScroll={() => {
       const el = log.current;
       if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 100 && messages.length && !document.hidden) markRead(messages[messages.length - 1].id);
     }}>
       {more && <button className="btn btn-white btn-sm" disabled={olderBusy} onClick={loadOlder}>{olderBusy ? "Loading…" : "Load earlier messages"}</button>}
       {!messages.length && <p>No messages yet. Say hello!</p>}
-      {messages.map(m => <article className={styles.message} data-own={m.sender_id === uid} key={m.id}>
+      {messages.filter(m=>!m.sender_id||!blocks.includes(m.sender_id)).map(m => <article className={styles.message} data-own={m.sender_id === uid} key={m.id}>
         <div className={styles.sender}>{m.sender_avatar && <img src={m.sender_avatar} alt="" width={24} height={24} loading="lazy" referrerPolicy="no-referrer" />}<b>{m.sender_id === uid ? "You" : m.sender_name}</b><time dateTime={m.created_at}>{date(m.created_at)}</time></div>
         <p>{m.body}</p>{m.sender_id !== uid && <details className={styles.messageActions}><summary aria-label="Message actions">⋯</summary><button className="linkish" onClick={() => { setReport(m.id); setReason(""); requestAnimationFrame(() => document.getElementById("chat-report")?.scrollIntoView({block:"nearest"})); }}>Report</button></details>}
       </article>)}

@@ -138,7 +138,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), photoUrl: imgSrc(c.image_url), image: imgSrc(c.image_url) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(c.image_url), image: imgSrc(c.image_url) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });

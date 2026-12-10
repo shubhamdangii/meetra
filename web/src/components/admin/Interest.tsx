@@ -1,6 +1,7 @@
 "use client";
 // Interest: how many people swiped ♥ / ✕ on each plan, how many asked for a seat, how full it is.
 // Sort + search + 10 per page; on phones each plan is a labelled card.
+import { DEMAND_TARGET } from "@/lib/tribes";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -90,7 +91,7 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
         <h3 style={{ margin: "4px 0 8px", fontSize: 16 }}>✨ Event ideas people want (no date yet)</h3>
         <div className="tbl-wrap"><table className="adm-tbl">
           <thead><tr><th>Event type</th><th>City</th><th>♥ Interested</th><th>✕ Skipped</th></tr></thead>
-          <tbody>{ideaPg.items.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
+          <tbody>{ideaPg.items.map(({ x, i }) => <tr key={x.plan_ref}><td>{i!.type}{x.interested>=DEMAND_TARGET&&<small style={{display:"block",color:"#346225"}}>Planning suggestion · {x.interested} votes</small>}</td><td>{cityName(i!.city)}</td><td className={`num ${x.interested >= 10 ? "hot" : ""}`}>{x.interested}</td><td className="num">{x.skipped}</td></tr>)}</tbody>
         </table></div><Pager pg={ideaPg}/>
       </div>}</>}
       {view==="plans" && <>{s.error ? <LoadError label="interest counts" retry={s.reload} /> : !s.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !rows.length ? <Empty>No plans match.</Empty> : (
