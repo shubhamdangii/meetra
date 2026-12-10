@@ -53,10 +53,11 @@ export default function HostProfilePage() {
   };
   return (
     <div className="hp2">
-      <section className="hp2-cover" style={cover ? { backgroundImage: `linear-gradient(180deg,rgba(22,18,43,.15),rgba(22,18,43,.65)),url(${cover})` } : undefined} aria-hidden="true">
-        <span className="hp2-orb a" /><span className="hp2-orb b" />
-      </section>
       <div className="wrap">
+        <section className="hp2-cover" aria-hidden="true">
+          <img className="hp-cover-backdrop" src={cover} alt="" />
+          <img className="hp-cover-image" src={cover} alt="" />
+        </section>
         <section className="hp2-head">
           <motion.div className="hp2-photo" initial={{ scale: 0.85, opacity: 0, y: 16 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
             <HostPhoto h={p} className="hp2-av" />
