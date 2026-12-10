@@ -10,11 +10,12 @@ import { PhotoStrip } from "../Photos";
 import { EventCard, Reveal } from "../ui";
 import { getSupabase } from "@/lib/supabase";
 import { cityName, isDiscoveryEvent } from "@/lib/events";
+import { resolveHostCover } from "@/lib/host-covers";
 import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
 
 type Profile = {
-  id: number; name: string; city: string; bio: string; photo_url: string | null; gallery: string[]; avg_rating: number | null;
+  id: number; name: string; city: string; bio: string; photo_url: string | null; gallery: string[]; cover_preset?: number | null; avg_rating: number | null;
   reviews: { rating: number; comment: string; first_name: string; event: string | null; at: string }[];
   events: { plan_ref: string; title: string; starts_at: string; emoji: string; upcoming: boolean; status: string; avg_rating: number | null; reviews: number }[];
 };
@@ -44,7 +45,7 @@ export default function HostProfilePage() {
 
   const hosted = past.length;
   const cityLabel = cityName(p.city);
-  const cover = p.gallery[0] ?? null;
+  const cover = resolveHostCover(p.cover_preset, p.gallery);
   const avg = count ? Number(p.avg_rating) : null;
   const share = async () => {
     const url = window.location.href;
