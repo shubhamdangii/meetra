@@ -18,6 +18,7 @@ import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
+import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
 import { DEFAULT_TRENDING_GAME, trendingGame, trendingCover } from "@/lib/trending-games";
 import { getSupabase } from "@/lib/supabase";
@@ -443,26 +444,47 @@ const FIRST_SWAP_MS = 1000;
 const FLIP_DURATION_MS = 280;
 const SWAP_INTERVAL_MS = 3800;
 
+// These are existing illustrated event-type covers, not published events or bookings.
+const HERO_PREVIEWS = [
+  "Boards & Chai", "Acoustic Jam", "Pottery & Chai", "Run & Coffee", "Street Food Walk",
+  "Book Swap", "Cake Painting", "Heritage Walk", "Karaoke Chaos", "Supper Club",
+].map(type => ({ type, image: typeImages(type)[0] })).filter(p => !!p.image);
+
 function HangingHeroCards() {
-  const { list } = useCityPlans();
+  const { list, today } = useCityPlans();
+  const { city, cities } = useApp();
+  const now = useEventPhaseClock(list);
   const start = useRef<{x:number;y:number} | null>(null);
+  const liveCity = city === "all" || cities.some(c => c.slug === city && c.is_live);
+  // A city's selection stays stable for the day. Never make a sample/past/non-local plan bookable.
+  const cards = useMemo(() => selectHeroCards(
+    liveCity ? nextBookableDates(list, new Map(), now) : [], HERO_PREVIEWS,
+    city + ":" + today.toISOString().slice(0, 10), e => e.id, p => p.type, e => e.eventType,
+  ), [list, liveCity, now, city, today]);
+  const hasLive = cards.some(card => card.kind === "event");
   return <div className="swap-art" aria-label="Featured meetup cards">
     <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
-    {nextBookableDates(list, new Map(), Date.now()).slice(0, 4).map((event, index) => <figure key={event.id} className={`pol pol-${index}`}>
-      <Link className="pol-event-link" href={eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
-        onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-        {event.image ? <img src={event.image} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span aria-hidden="true">{event.emoji}</span>}
-        <span className="pol-quip">{event.area}</span>
-      </Link>
-      <figcaption>{event.title}</figcaption>
-    </figure>)}
-    {!list.some(e => bookingState(e) === "open") && <span className="swap-sticker">New meetups<br />coming soon</span>}
-    {list.some(e => bookingState(e) === "open") && <span className="swap-sticker">Hosted<br />meetups</span>}
+    {cards.map((card, index) => {
+      if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
+        <div className="pol-preview-media"><img src={card.item.image} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
+        <figcaption>{card.item.type}</figcaption>
+      </figure>;
+      const event = card.item;
+      const image = coverOf(event);
+      return <figure key={event.id} className={`pol pol-${index}`}>
+        <Link className="pol-event-link" href={eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+          onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
+          {image ? <img src={image} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
+          <span className="pol-quip">{event.area}</span>
+        </Link>
+        <figcaption>{event.title}</figcaption>
+      </figure>;
+    })}
+    <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-
 export function SwapHero() {
   return <section className="swap-hero ux-v3-hero">
     <div className="wrap swap-grid">
@@ -1019,7 +1041,7 @@ function DesktopDiscovery() {
         <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
         <Link className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
       </form>
-      <div className="laptop-filters" role="group" aria-label="Meetup categories">
+      <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
         <Link className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
