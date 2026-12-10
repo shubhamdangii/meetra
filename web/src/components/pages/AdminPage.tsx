@@ -260,7 +260,7 @@ function AdminWorkspace() {
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
         : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
-        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
+        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} onCapacity={isMain ? ref => { const id=Number(ref.match(/^x(\d+)/)?.[1]); if(id)openEvent(id); else setTab("events"); } : undefined} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
       </section>
     </div>
   );

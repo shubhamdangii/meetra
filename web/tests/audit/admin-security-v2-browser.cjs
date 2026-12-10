@@ -63,13 +63,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
-   else if(op==='admin_approve_seat_request'){
+   else if(op==='seat_review_availability')data=[{capacity:12,available_seats:state.availableSeats??12,review_open:true}];
+   else if(op==='review_event_seat_request'||op==='admin_approve_seat_request'){
      state.updates.push(body);
      await new Promise(r=>setTimeout(r,300));
      const seat=state.seats.find(row=>row.request_id===body.p_id && row.plan_ref===body.p_ref);
      if(state.updateFail){status=500;data={message:'Unavailable'};}
      else if(!seat || seat.status!==body.p_expected_status || seat.party_size!==body.p_party_size){data={outcome:'stale',available_seats:null};}
-     else{seat.status=seat.party_size>(state.availableSeats??12)?'waitlisted':'approved';data={outcome:seat.status,available_seats:state.availableSeats??12};}
+     else if(body.p_decision==='keep'){data={outcome:'kept',available_seats:state.availableSeats??12};}
+     else{seat.status=body.p_decision==='declined'?'declined':seat.party_size>(state.availableSeats??12)?'waitlisted':'approved';data={outcome:seat.status,available_seats:state.availableSeats??12};}
    }
    else if(op==='plan_requests'&&req.method()==='PATCH'){state.updates.push(body);await new Promise(r=>setTimeout(r,300));status=state.updateFail?500:200;const matches=url.searchParams.get('status')==='eq.'+state.seats[0].status&&url.searchParams.get('party_size')==='eq.'+state.seats[0].party_size;if(!state.updateFail&&matches)state.seats[0].status=body.status;data=state.updateFail?{message:'Unavailable'}:matches?[{id:91}]:[];}
    else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:'memory-801',status:'attended',party_size:1,checked_in_at:new Date(now-2*86400000).toISOString(),created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:new Date(now-3*86400000).toISOString()}];

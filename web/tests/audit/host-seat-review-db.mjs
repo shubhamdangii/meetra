@@ -45,6 +45,7 @@ try{
  await db.exec(queue.slice(queue.indexOf("create or replace function private.rebalance_waitlist"),queue.indexOf("create or replace function private.expired_request_lock")));
  await db.exec(await migration("20261208090000_event_seat_capacity"));
  await db.exec(await migration("20261210200000_host_seat_review"));
+ await db.exec(await migration("20261210230000_full_event_review"));
  await db.exec("create trigger plan_request_rules before insert or update on plan_requests for each row execute function private.plan_request_rules()");
  for(const id of [hostA,hostB,admin,member,member2]){await sql("insert into users(id,auth_id,display_name) values($1,$1,$2)",[id,id.slice(0,1)]);await sql("insert into auth.users values($1,now())",[id]);}
  await sql("insert into host_profiles values(1,$1,'active',null),(2,$2,'active',null)",[hostA,hostB]);
@@ -68,9 +69,22 @@ try{
  assert.equal((await sql("select count(*)::int n from admin_notifications where user_id=$1 and kind='team_seat_review'",[admin])).rows[0].n,3);
  assert.equal(await act(hostA,a,"event-a","pending","approved"),"approved");
  assert.equal(await act(hostA,b,"event-a","waitlisted","approved"),"waitlisted");
+ const review=(user,id,ref,status,party,decision,reason=null)=>as(user,()=>sql("select * from review_event_seat_request($1,$2,$3,$4,$5,$6)",[id,ref,status,party,decision,reason]).then(r=>r.rows[0].outcome));
+ const availability=(user,ref)=>as(user,()=>sql("select * from seat_review_availability($1)",[ref]).then(r=>r.rows[0]));
+ assert.equal((await availability(hostA,"event-a")).available_seats,0);
+ await assert.rejects(availability(hostB,"event-a"),{code:"42501"});
+ await assert.rejects(review(hostB,b,"event-a","waitlisted",1,"keep"),{code:"42501"});
+ const before=(await sql("select status,decided_at,created_at from plan_requests where id=$1",[b])).rows[0];
+ assert.equal(await review(hostA,b,"event-a","waitlisted",1,"keep"),"kept");
+ assert.equal(await review(admin,b,"event-a","waitlisted",1,"keep"),"kept");
+ assert.deepEqual((await sql("select status,decided_at,created_at from plan_requests where id=$1",[b])).rows[0],before);
+ assert.equal(await review(admin,b,"event-a","waitlisted",1,"approved"),"waitlisted");
+ await assert.rejects(review(hostA,b,"event-a","waitlisted",1,"declined"),{code:"22023"});
+
  assert.equal(await act(hostA,a,"event-a","pending","declined"),"stale");
  assert.equal((await as(admin,()=>sql("select * from admin_approve_seat_request($1,'event-a','pending',1)",[a]))).rows[0].outcome,"stale");
- assert.equal(await act(hostA,b,"event-a","waitlisted","declined"),"declined");
+ assert.equal(await review(hostA,b,"event-a","waitlisted",1,"declined","other"),"declined");
+ assert.equal((await sql("select count(*)::int n from test_audit where action='decline_reason' and entity_id=$1",[String(b)])).rows[0].n,1);
  assert.equal((await sql("select count(*)::int n from test_audit where actor=$1 and action in ('approved','declined')",[hostA])).rows[0].n,2);
  await sql("update plan_requests set paid_at=now(),refund_status='pending' where id=$1",[a]);
  const waitingTransfer=await req(hostA,"event-a");
@@ -93,6 +107,24 @@ try{
  assert.equal(await act(hostB,reassignedRequest,"event-a","pending","declined"),"stale");
  const own=await req(hostB,"event-a");
  assert.equal(await act(hostB,own,"event-a","pending","approved"),"stale");
+
+ await db.exec("insert into custom_plans(plan_ref,city_slug,host_id,seats,status,starts_at,booking_closes_at) values('event-c','test-city',2,1,'approved',now()+interval '1 day',now()+interval '23 hours')");
+ const big=(await sql("insert into plan_requests(user_id,plan_ref,party_size) values($1,'event-c',2) returning id",[member])).rows[0].id;
+ const small=await req(member2,"event-c");
+ assert.equal(await review(hostB,big,"event-c","waitlisted",2,"keep"),"kept");
+ assert.equal(await review(admin,small,"event-c","waitlisted",1,"approved"),"waitlisted");
+ await db.exec("update custom_plans set seats=2 where plan_ref='event-c'");
+ assert.equal((await sql("select status from plan_requests where id=$1",[big])).rows[0].status,"pending");
+ assert.equal(await review(hostB,big,"event-c","pending",2,"approved"),"approved");
+ assert.equal(await review(admin,small,"event-c","waitlisted",1,"keep"),"kept");
+ await sql("update plan_requests set status='cancelled' where id=$1",[big]);
+ assert.equal((await sql("select status from plan_requests where id=$1",[small])).rows[0].status,"pending");
+ await db.exec("update custom_plans set booking_closes_at=now()-interval '1 minute' where plan_ref='event-c'");
+ assert.equal((await availability(hostB,"event-c")).review_open,false);
+ assert.equal(await review(hostB,small,"event-c","pending",1,"approved"),"closed");
+ await assert.rejects(as(admin,()=>sql("update plan_requests set status='approved' where id=$1",[small])),{code:"23514"});
+ assert.equal((await sql("select private.expire_requests() as n")).rows[0].n,1);
+ assert.equal((await sql("select status from plan_requests where id=$1",[small])).rows[0].status,"declined");
  await sql("update users set is_banned=true where id=$1",[hostB]);
  await assert.rejects(list(hostB,"event-a"),{code:"42501"});
  await sql("update users set is_banned=false where id=$1",[hostB]);

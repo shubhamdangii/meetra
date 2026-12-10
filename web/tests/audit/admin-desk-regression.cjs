@@ -80,13 +80,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
-   else if(op==='admin_approve_seat_request'){
+   else if(op==='seat_review_availability')data=[{capacity:12,available_seats:state.availableSeats??12,review_open:true}];
+   else if(op==='review_event_seat_request'||op==='admin_approve_seat_request'){
      state.updates.push(body);
      await new Promise(r=>setTimeout(r,300));
      const seat=state.seats.find(row=>row.request_id===body.p_id && row.plan_ref===body.p_ref);
      if(state.updateFail){status=500;data={message:'Unavailable'};}
      else if(!seat || seat.status!==body.p_expected_status || seat.party_size!==body.p_party_size){data={outcome:'stale',available_seats:null};}
-     else{seat.status=seat.party_size>(state.availableSeats??12)?'waitlisted':'approved';data={outcome:seat.status,available_seats:state.availableSeats??12};}
+     else if(body.p_decision==='keep'){data={outcome:'kept',available_seats:state.availableSeats??12};}
+     else{seat.status=body.p_decision==='declined'?'declined':seat.party_size>(state.availableSeats??12)?'waitlisted':'approved';data={outcome:seat.status,available_seats:state.availableSeats??12};}
    }
    else if(op==='plan_requests'&&req.method()==='PATCH'){state.updates.push(body);await new Promise(r=>setTimeout(r,300));status=state.updateFail?500:200;const matches=url.searchParams.get('status')==='eq.'+state.seats[0].status&&url.searchParams.get('party_size')==='eq.'+state.seats[0].party_size;if(!state.updateFail&&matches)state.seats[0].status=body.status;data=state.updateFail?{message:'Unavailable'}:matches?[{id:91}]:[];}
    else if(op==='plan_requests')data=[{id:1,user_id:uid[i],plan_ref:'memory-801',status:'attended',party_size:1,checked_in_at:new Date(now-2*86400000).toISOString(),created_at:new Date(now-3*86400000).toISOString(),decided_at:null,paid_at:new Date(now-3*86400000).toISOString()}];
@@ -464,8 +466,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.route('**/rpc/host_my_events',r=>r.fulfill({json:[ev,...drafts,hidden]}));
    await p.route('**/rpc/event_extras',r=>r.fulfill({json:(r.request().postDataJSON().p_ids||[]).map(id=>({id,is_active:id!==806,event_type:'Boards & Chai',image_url:'/qa-images/p1.svg',maps_url:null,address:null,landmark:null,meeting_point:null}))}));
    await p.route('**/rpc/plan_attendance_pilot',r=>r.fulfill({json:null}));
+   await p.route('**/rpc/seat_review_availability',r=>r.fulfill({json:{capacity:12,available_seats:9,review_open:true}}));
    await p.route('**/rpc/host_seat_requests',r=>r.fulfill({status:guestFail?503:200,json:guestFail?{message:'Offline'}:guestRequests}));
-   await p.route('**/rpc/host_review_seat_request',r=>{const b=r.request().postDataJSON();assertHostDecision(b);guestRequests=guestRequests.map(g=>g.request_id===b.p_id?{...g,status:b.p_decision,can_review:false}:g);return r.fulfill({json:{outcome:b.p_decision,available_seats:8}});});
+   await p.route('**/rpc/review_event_seat_request',r=>{const b=r.request().postDataJSON();assertHostDecision(b);guestRequests=guestRequests.map(g=>g.request_id===b.p_id?{...g,status:b.p_decision,can_review:false}:g);return r.fulfill({json:{outcome:b.p_decision,available_seats:8}});});
    function assertHostDecision(b){if(b.p_id!==14||b.p_ref!==ev.plan_ref||b.p_expected_status!=='pending'||b.p_party_size!==1||b.p_decision!=='approved')throw Error('Invalid host decision');}
    await p.route('**/rpc/host_support_list',r=>r.fulfill({json:tickets}));
    await p.route('**/rpc/host_create_support',r=>{writes.push(r.request().postDataJSON());tickets=[{id:42,kind:'Event change',message:'Move the venue',status:'open',created_at:new Date().toISOString()}];return r.fulfill({json:42});});
@@ -549,11 +552,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
  await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
- await check('admin sees remaining seats when the group stays waitlisted',async()=>{
+ await check('admin retains waitlist without approval when group does not fit',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    Object.assign(s.seats[0],{status:'waitlisted',party_size:2});s.availableSeats=1;
-   await p.reload();await p.getByRole('button',{name:'Approve',exact:true}).click();
-   await expect(p.getByText('1 seat available · 2 requested. On the waiting list.')).toBeVisible();
+   await p.reload();
+   await p.getByRole('button',{name:/^Waitlist/}).click();
+   await p.getByRole('button',{name:/Review request for Test Guest/}).click();
+   await expect(p.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
+   await p.getByRole('button',{name:'Keep on waitlist',exact:true}).click();
+   await expect(p.getByText(/Kept on the waiting list/)).toBeVisible();
    expect(s.seats[0].status).toBe('waitlisted');await close(f);
  });
  await check('a guest cancellation or party size change wins over a stale approval',async()=>{
@@ -562,7 +569,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(p.locator('.rq-id')).toContainText('Test Guest');
      Object.assign(s.seats[0],change);
      await p.getByRole('button',{name:'Approve',exact:true}).click();
-     await expect(p.getByText(/Request status, party size or access changed/)).toBeVisible();
+     await expect(p.getByText(/Request changed. Review the refreshed list/)).toBeVisible();
      expect(s.seats[0].status).toBe(change.status??'pending');
      await close(f);
    }
