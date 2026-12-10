@@ -659,6 +659,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
    s.bookings[0].status='approved';
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   // Approval alone must not reveal venue details before the release window.
+   await expect(location.getByText(/Exact details are scheduled/)).toBeVisible();
+   await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
+   await p.clock.setFixedTime(new Date(new Date(s.plans[3].starts_at).getTime()-90*60*1000));
+   await p.reload();
    await expect(location.getByText('Private rehearsal address',{exact:true})).toBeVisible();
    await expect(location.getByText(/Explore the area in Google Maps/)).toHaveCount(0);
    s.bookings[0].status='cancelled';
