@@ -65,6 +65,17 @@
   .ornament { width: clamp(56px, 17vw, 74px); }
 }
 
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+  .heading {
+    position: relative;
+    grid-template-columns: minmax(0, max-content);
+    padding-inline-end: var(--hero-santa-space);
+  }
+  .hanger { position: absolute; inset: 0 0 auto auto; padding-top: 38px; }
+  .hanger::before { width: 3px; height: 42px; background: #996435; }
+  .ornament { width: var(--hero-santa-width); }
+}
+
 @media (forced-colors: active) {
   .ornament:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
