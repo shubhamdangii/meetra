@@ -111,3 +111,6 @@ No production impact is asserted. Do not grant broad permissions or bypass RLS.
 
 ## Release recommendation
 Hold promotion to main until both confirmed staging gaps are fixed and re-tested; then run the blocked sandbox/device/MFA checks and full remaining UI scenarios. No production deployment requested or performed.
+
+## Remediation — 2026-12-10
+Both STG-01 and STG-02 fixed by additive migration `20261211000000_santa_swipe_api_parity.sql`. [Live targeted staging tests](https://github.com/shubhamdangii/meetra-staging/actions/runs/48616590362) passed: room reads before/after reveal, outsider/anonymous denial, early media and direct pair write denial, post-reveal media metadata permissions, and swipe right/left/undo, account/device deduplication, counts and guest claim. Production preflight confirmed exact matching Swipe function bodies, RLS, table/sequence privileges and index already present. [PR #157](https://github.com/shubhamdangii/meetra/pull/157) merged the migration and isolated regression test into main; no production database rewrite or test fixture promotion was needed. The earlier external integration/MFA and full UI verification limits remain.
