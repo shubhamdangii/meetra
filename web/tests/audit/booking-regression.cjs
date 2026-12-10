@@ -137,7 +137,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
            && cards.every(card=>parseFloat(getComputedStyle(card,'::before').height)>=20);
        });
        expect(diamond).toBe(true);
-       const santa=hero.getByRole('button',{name:'Tap Santa'});
+       const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
        expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
        expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('73px');
@@ -175,16 +175,28 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await page.clock.install();
      await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
      await page.goto(base+'/');
-     const santa=page.getByRole('button',{name:'Tap Santa'});
+     const santa=page.getByRole('button',{name:'Open Santa’s Christmas card'});
      const hanger=page.locator('[data-santa-state]');
      const tap=()=>touch ? santa.tap() : santa.click();
      await expect(santa).toBeVisible();
      expect(await hanger.evaluate(el=>getComputedStyle(el,'::before').height)).toBe(touch?'43px':'73px');
      await tap();
-     await tap();
+     const card=page.getByRole('dialog').filter({hasText:'Santa’s surprise'});
+     const again=card.getByRole('button',{name:'Tap Santa again'});
+     await expect(card.getByText('Merry Christmas')).toBeVisible();
+     await expect(card).not.toContainText('Ek aur tap kiya toh main gir jaaunga');
+     if (touch) {
+       await again.tap();
+     } else {
+       await card.getByRole('button',{name:'Close card'}).click();
+       await tap();
+     }
+     await expect(card.getByRole('heading')).toContainText('Ek aur tap kiya toh main gir jaaunga');
      await expect(hanger).toHaveAttribute('data-santa-state','hanging');
-     await tap();
+     await again.click();
+     await expect(card).toHaveCount(0);
      await expect(hanger).toHaveAttribute('data-santa-state','falling');
+     await expect(page.getByText('Ab main ja raha hoon. Paanch minute mein milte hain!')).toBeVisible();
      await expect(hanger).toHaveAttribute('data-santa-state','hidden');
      await expect(santa).toBeHidden();
      await page.reload();
@@ -194,7 +206,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await page.clock.fastForward(60*1000);
      await expect(santa).toBeVisible();
      await tap();
-     await expect(hanger).toHaveAttribute('data-santa-state','hanging');
+     await expect(card.getByText('Merry Christmas')).toBeVisible();
+     await expect(card).not.toContainText('Ek aur tap kiya toh main gir jaaunga');
      await close(f);
    });
  }
