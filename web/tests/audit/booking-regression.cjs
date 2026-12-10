@@ -140,7 +140,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
        expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
-       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('73px');
+       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('116px');
        await hero.locator('.swap-art').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
        const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
          const range=document.createRange();
@@ -179,7 +179,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const hanger=page.locator('[data-santa-state]');
      const tap=()=>touch ? santa.tap() : santa.click();
      await expect(santa).toBeVisible();
-     expect(await hanger.evaluate(el=>getComputedStyle(el,'::before').height)).toBe(touch?'43px':'73px');
+     expect(await hanger.evaluate(el=>getComputedStyle(el,'::before').height)).toBe(touch?'82px':'116px');
      await tap();
      const card=page.getByRole('dialog').filter({hasText:'Santa’s surprise'});
      const again=card.getByRole('button',{name:'Tap Santa again'});
@@ -189,12 +189,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        await again.tap();
      } else {
        await card.getByRole('button',{name:'Close card'}).click();
+       await expect(santa).toBeFocused();
        await tap();
      }
      await expect(card.getByRole('heading')).toContainText('Ek aur tap kiya toh main gir jaaunga');
      await expect(hanger).toHaveAttribute('data-santa-state','hanging');
      await again.click();
      await expect(card).toHaveCount(0);
+     await expect(page.getByRole('link',{name:'Explore meetups',exact:true}).first()).toBeFocused();
      await expect(hanger).toHaveAttribute('data-santa-state','falling');
      await expect(page.getByText('Ab main ja raha hoon. Paanch minute mein milte hain!')).toBeVisible();
      await expect(hanger).toHaveAttribute('data-santa-state','hidden');
