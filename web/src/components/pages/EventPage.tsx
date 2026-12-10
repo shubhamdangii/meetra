@@ -32,7 +32,7 @@ type EventHostProfile = { name: string; bio: string; photo_url: string | null };
 const STATUS = {
   pending: ["⏳", "You’re on the waitlist", "Awaiting team approval. Check Your plans and your email for updates, including Spam or Promotions."],
   approved: ["🎉", "You're in!", "Your door pass is ready. Show its QR code at the door."],
-  waitlisted: ["🕒", "You're on the waiting list", "We’ll review your request when a seat opens. Check Your plans and your email for updates, including Spam or Promotions."],
+  waitlisted: ["🕒", "You're on the waiting list", "We’ll review when a seat opens. Check Your plans and email, including Spam or Promotions."],
   declined: ["🙏", "Not this time", "This plan is full. Try another date. There's something on every day."],
   attended: ["✅", "You're checked in!", "Have the best time. We’ll remind you to rate your host after the event."],
 } as const;

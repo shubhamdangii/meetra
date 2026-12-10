@@ -78,7 +78,8 @@
 .bookingCard .bookingStatus:global(.status-card) { padding: 12px 16px; text-align: start; }
 .bookingStatusHeading { display: flex; align-items: center; gap: 8px; }
 .bookingStatusHeading :global(.st-ic) { flex-shrink: 0; margin: 0; font-size: 20px; }
-.bookingStatusHeading b { line-height: 1.25; }
+.bookingStatusHeading b { font-size: 17px; line-height: 1.25; }
+.bookingStatus > p { margin-block: 4px 6px; line-height: 1.4; }
 .bookingStatus > :global(.linkish) { display: inline-flex; align-items: center; min-height: 44px; }
 .cutoff { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
 .dates { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }
