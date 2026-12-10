@@ -137,10 +137,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
            && cards.every(card=>parseFloat(getComputedStyle(card,'::before').height)>=20);
        });
        expect(diamond).toBe(true);
-       const santa=hero.getByRole('button',{name:'Tap Santa'});
+       const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
        expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
-       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('73px');
+       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('42px');
        await hero.locator('.swap-art').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
        const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
          const range=document.createRange();
@@ -164,37 +164,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if (width <= 600) {
        expect(await page.locator('#ps-q').evaluate(el => el.getBoundingClientRect().top + scrollY)).toBeLessThan(835);
      }
-     await close(f);
-   });
- }
- for (const width of [390,1366]) {
-   await check(`Santa falls on the third tap and returns after five minutes at ${width}px`,async()=>{
-     const touch=width===390;
-     const f=await fixture({width,touch}),{page}=f;
-     await page.emulateMedia({reducedMotion:'no-preference'});
-     await page.clock.install();
-     await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
-     await page.goto(base+'/');
-     const santa=page.getByRole('button',{name:'Tap Santa'});
-     const hanger=page.locator('[data-santa-state]');
-     const tap=()=>touch ? santa.tap() : santa.click();
-     await expect(santa).toBeVisible();
-     expect(await hanger.evaluate(el=>getComputedStyle(el,'::before').height)).toBe(touch?'43px':'73px');
-     await tap();
-     await tap();
-     await expect(hanger).toHaveAttribute('data-santa-state','hanging');
-     await tap();
-     await expect(hanger).toHaveAttribute('data-santa-state','falling');
-     await expect(hanger).toHaveAttribute('data-santa-state','hidden');
-     await expect(santa).toBeHidden();
-     await page.reload();
-     await expect(hanger).toHaveAttribute('data-santa-state','hidden');
-     await page.clock.fastForward(4*60*1000);
-     await expect(santa).toBeHidden();
-     await page.clock.fastForward(60*1000);
-     await expect(santa).toBeVisible();
-     await tap();
-     await expect(hanger).toHaveAttribute('data-santa-state','hanging');
      await close(f);
    });
  }
@@ -659,6 +628,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
    s.bookings[0].status='approved';
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   // Approval alone must not reveal venue details before the release window.
+   await expect(location.getByText(/Exact details are scheduled/)).toBeVisible();
+   await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
+   await p.clock.setFixedTime(new Date(new Date(s.plans[3].starts_at).getTime()-90*60*1000));
+   await p.reload();
    await expect(location.getByText('Private rehearsal address',{exact:true})).toBeVisible();
    await expect(location.getByText(/Explore the area in Google Maps/)).toHaveCount(0);
    s.bookings[0].status='cancelled';
