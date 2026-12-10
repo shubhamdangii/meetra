@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { cityName, eventUrl, typePhotos } from "@/lib/events";
+import { cityName, typePhotos } from "@/lib/events";
+import { selectPastHighlights } from "@/lib/pastHighlights";
 import { useApp } from "./AppProvider";
 import { MemoryImage, useHostedMemories, type DiaryRow } from "./Diary";
 import { Lightbox } from "./Photos";
@@ -12,7 +13,6 @@ import type { FlexController } from "./vendor/reactbits/FlexCarousel";
 
 const FlexCarousel = dynamic(() => import("./vendor/reactbits/FlexCarousel"), { ssr: false });
 
-const previewSize = 4;
 const dateFormat = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
 });
@@ -32,7 +32,7 @@ function ExperienceControls({ current, openSeries, onStep, canStep = true }: {
     <button type="button" aria-label="Previous experience" disabled={!canStep} onClick={() => onStep(-1)}>←</button>
     <div className={styles.selectedExperience}>
       <strong aria-live="polite">{current.title}</strong>
-      <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
+      <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))} · {cityName(current.city_slug)}</time>
       {current.photoSource !== "series"
         ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}
             aria-label={`${openLabel(current)} · ${current.title}`}>{openLabel(current)} →</Link>
@@ -163,7 +163,7 @@ function NativeCarousel({ rows, city, openSeries, phone }: {
     return next;
   }
 
-  return <div data-experience-rail data-phone-carousel={phone || undefined} role="region" aria-roledescription="carousel" aria-label={`Past event photos in ${cityName(city)}`}>
+  return <div data-experience-rail data-phone-carousel={phone || undefined} role="region" aria-roledescription="carousel" aria-label={`Past event photos · ${cityName(city)} and across Minglos`}>
     <div className={styles.phoneScene} data-phone-lens={lensReady}>
       {lensSize && <div className={styles.phoneLens} inert aria-hidden="true">
         <FlexCarousel items={items} preset="liquid" intro="none" fit="landscape" cardHeight={lensSize.height}
@@ -182,7 +182,7 @@ function NativeCarousel({ rows, city, openSeries, phone }: {
           }
         }}>
         {rows.map((row, index) => <button type="button" key={row.plan_ref} className={styles.phoneSlide}
-          aria-label={`${row.title}, ${dateFormat.format(new Date(row.starts_at))}`}
+          aria-label={`${row.title}, ${cityName(row.city_slug)}, ${dateFormat.format(new Date(row.starts_at))}`}
           aria-current={index === active ? "true" : undefined} aria-expanded={index === expanded}
           onClick={() => { center(index); setOpen(expandedRef.current === index ? null : index); }}>
           <span className={styles.phoneFace}>
@@ -234,7 +234,7 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
       <div className={styles.carouselCanvas} inert={!ready} aria-hidden={!ready}>
         <FlexCarousel items={items} preset="liquid" intro="rise" fit="landscape" cardHeight={.64}
           gap={14} radius={15} captions={false} focusOnClick captureWheel={false}
-          ariaLabel={`Past event photos in ${cityName(city)}`} controllerRef={controller}
+          ariaLabel={`Past event photos · ${cityName(city)} and across Minglos`} controllerRef={controller}
           onChange={setActive} onReadyChange={setReady} />
       </div>
       {!ready && native}
@@ -245,68 +245,43 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
 }
 
 function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const { byId } = useApp();
   const [series, setSeries] = useState<string[]>([]);
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
-  const titles = new Set<string>();
-  const preview = rows.filter(row => {
-    if (!row.cover || titles.has(row.title)) return false;
-    titles.add(row.title);
-    return true;
-  }).slice(0, previewSize);
-  const others = rows.filter(row => !preview.includes(row));
-  const ordered = [...preview, ...others];
-  const visible = expanded ? ordered : ordered.slice(0, previewSize);
+  const visible = useMemo(() => selectPastHighlights(rows, city), [rows, city]);
+  const includesOtherCities = visible.some(row => row.city_slug !== city);
   function openSeries(row: DiaryRow) {
     const photos = typePhotos(row.event_type || row.title);
     setSeries([row.cover, ...photos.filter(src => src !== row.cover)]);
     setOpenPhoto(0);
   }
 
-  const cards = <div className={expanded ? styles.grid : styles.strip}>
-    {visible.map(row => {
-      const hasAlbum = row.photoSource === "album";
-      const date = new Date(row.starts_at);
-      const content = <>
-        {row.cover && <div className={styles.picture}><MemoryImage src={row.cover}
-          alt={photoLabel(row)} loading="lazy" decoding="async" /></div>}
-        <div className={styles.caption}>
-          <time dateTime={row.starts_at}>{dateFormat.format(date)}</time>
-          <strong>{row.title}</strong>
-          <span>{hasAlbum ? openLabel(row) : row.photoSource === "series" ? "Meetup series photo" : "Past listing"}</span>
-        </div>
-      </>;
-      if (row.photoSource !== "series") return <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{content}</Link>;
-      if (row.cover) return <button type="button" key={row.plan_ref} className={styles.card}
-        aria-label={`View meetup series photos for ${row.title}, ${dateFormat.format(date)}`}
-        onClick={() => openSeries(row)}>{content}</button>;
-      return byId(row.plan_ref)
-        ? <Link key={row.plan_ref} className={styles.card} href={eventUrl(row.plan_ref)}>{content}</Link>
-        : <article key={row.plan_ref} className={styles.card}>{content}</article>;
-    })}
-  </div>;
-  const needsList = rows.length > previewSize || (preview.length > 0 && preview.length < rows.length);
-  return <section className={styles.group} aria-label={cityName(city)}>
-    <h3>{cityName(city)}</h3>
-    {rows.length === 0 ? <p className="muted">No past experiences in this archive yet.</p> : <>
-      <div id={`recaps-${city}`}>
-        {expanded ? cards : <EventCarousel rows={visible} city={city} fallback={cards} openSeries={openSeries} />}
+  const cards = <div className={styles.strip}>
+    {visible.map(row => <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
+      <div className={styles.picture}><MemoryImage src={row.cover} alt={photoLabel(row)} loading="lazy" decoding="async" /></div>
+      <div className={styles.caption}>
+        <time dateTime={row.starts_at}>{dateFormat.format(new Date(row.starts_at))} · {cityName(row.city_slug)}</time>
+        <strong>{row.title}</strong><span>{openLabel(row)}</span>
       </div>
-      {needsList && <button type="button" className="btn btn-white"
-        aria-expanded={expanded} aria-controls={`recaps-${city}`} onClick={() => setExpanded(!expanded)}>
-        {expanded ? "Show fewer" : `Show all ${rows.length} experiences`}
-      </button>}
+    </Link>)}
+  </div>;
+  return <section className={styles.group} aria-label={`Past experiences: ${cityName(city)}`}>
+    <h3>{cityName(city)}</h3>
+    {includesOtherCities && <p className="muted">Featuring real past meetups from across Minglos while more local memories are added.</p>}
+    {visible.length === 0 ? <p className="muted">Past meetup photos will appear here when available.</p> : <>
+      <div id={`recaps-${city}`}>
+        <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} openSeries={openSeries} />
+      </div>
+      <Link href="/past/" className="btn btn-white">See all past experiences</Link>
     </>}
     <Lightbox photos={series.map(src => ({ src, caption: "Meetup series photo" }))} index={openPhoto} onIndex={setOpenPhoto} />
   </section>;
 }
 
 function CityArchive({ city }: { city: string }) {
-  const { rows, loading, error, reload } = useHostedMemories(city, true);
+  const { rows, loading, error, reload } = useHostedMemories("all", true);
   if (error) return <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>;
   if (loading) return <p role="status">Loading past experiences…</p>;
-  return <CityExperiences city={city} rows={(rows ?? []).filter(row => row.city_slug === city)} />;
+  return <CityExperiences city={city} rows={rows ?? []} />;
 }
 
 export default function PastExperiences() {

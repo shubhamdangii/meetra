@@ -12,7 +12,7 @@ export function eventPageMedia(planRef: string) {
   if (planRef !== "x1125-bhilwara-20261213") return null;
   return {
     poster: `${base}/images/event-posters/yeh-shaam-mastani.webp`,
-    pastPhotos: eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF),
-    pastLabel: "Past meetup photos · Gouransh Live, Bhilwara",
+    pastPhotos: Array.from({ length: 7 }, (_, i) => `${base}/images/recaps/shaam-mastani-past/${i + 1}.webp`),
+    pastLabel: "Past meetup photos · Bhilwara",
   };
 }

@@ -796,6 +796,7 @@ export function Deck() {
                   <h3 className="event-card-line" title={cur.title}>{cur.title}</h3>
                   <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}{circular && ` · ${hasFreeBooking(cur) ? "FREE BOOKING" : priceShort(cur)}`}</p>
                   <p>{relDay(cur.date, today)}, {cur.time} · {hostLine(cur)}</p>
+                  <LandingSeatCount event={cur} counts={counts} />
                 </motion.div>
               </AnimatePresence>
             )}
@@ -1034,6 +1035,12 @@ function DesktopDiscovery() {
   </section>;
 }
 
+function LandingSeatCount({ event, counts }: { event: MeetEvent; counts: ReadonlyMap<string, PlanCount> }) {
+  const confirmed = counts.get(event.id)?.approved_seats;
+  const remaining = confirmed === undefined ? undefined : Math.max(0, event.seats - confirmed);
+  return <p className="landing-seat-count" aria-live="polite">{confirmed === undefined ? "Checking seat availability…" : <><b>{confirmed} booked</b><span aria-hidden="true">·</span><b>{remaining} seats left</b><span>of {event.seats} total</span></>}</p>;
+}
+
 function DesktopPlanCarousel({ plans, today, city, counts }: {
   plans: MeetEvent[];
   today: Date;
@@ -1062,7 +1069,8 @@ function DesktopPlanCarousel({ plans, today, city, counts }: {
       <h3 className="event-card-line" title={event.title}>{event.title}</h3>
       <p className="event-card-line" title={place}>{place}</p>
       <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-      <p className={hasFreeBooking(event) ? "free-price" : undefined}><b>{bookingPriceText(event)}</b> <span>{bookingPriceLabel(event)}</span></p>
+      <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
+      <LandingSeatCount event={event} counts={counts} />
       <div className="laptop-plan-actions">
         {plans.length > 1 && <button className="btn btn-white btn-sm" type="button" aria-label="Previous plan" onClick={() => carousel.current?.stepBy(-1)}>←</button>}
         <Link href={eventUrl(event)} className="btn btn-sun btn-sm">{action} <Arrow /></Link>
