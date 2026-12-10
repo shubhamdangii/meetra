@@ -43,6 +43,11 @@ const MOBILE_STATUS: Record<string, string> = { pending: "⏳ Requested", approv
 // real events (added by hosts or the team) have keys like x123; title matching is for them only, never for sample plans
 const isReal = (x: { key: string }) => /^x\d+$/.test(x.key);
 const normTitle = (t: string) => t.split(" · ")[0].trim().toLowerCase();
+function companionMobile(value: string) {
+  const phone = value.trim().replace(/[\s()-]/g, "");
+  if (/^[6-9]\d{9}$/.test(phone)) return "+91" + phone;
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : null;
+}
 const samePlan = (a: MeetEvent, b: MeetEvent) =>
   a.city === b.city && (a.key === b.key || (isReal(a) && isReal(b) && normTitle(a.title) === normTitle(b.title)));
 
@@ -80,6 +85,8 @@ function EventDetails() {
   const [bookingEngaged, setBookingEngaged] = useState(false);
   const [pos, setPos] = useState<number | null>(null);
   const [name, setName] = useState(""); const [ice, setIce] = useState(""); const [friend, setFriend] = useState(false);
+  const [friendName, setFriendName] = useState("");
+  const [friendMobile, setFriendMobile] = useState("");
   const [requestError, setRequestError] = useState("");
   const [busy, setBusy] = useState(false);
   const bookingLock = useRef(false);
@@ -209,7 +216,10 @@ function EventDetails() {
   const spotTiming = venueReleased ? "" : ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.`;
   const locationAccess = JSON.stringify([myReq?.status, !!myReq?.paid_at, myReq?.refund_status, venueReleased]);
 
-  const iceQuestion = e ? seatIcebreaker(e) : "";
+  const iceQuestion = e.id === "x1125-bhilwara-20261213"
+    ? "If the mic came to you for 30 seconds, what would you sing?"
+    : seatIcebreaker(e);
+  const friendUnavailable = e.seats < 2 || left === 1;
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
@@ -217,11 +227,17 @@ function EventDetails() {
     bookingLock.current = true;
     try {
     setRequestError("");
-    if (left === 1 && friend) return toast("Only one seat remains. Uncheck the friend option to continue.");
+    if (friendUnavailable && friend) return setRequestError("Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
+    if (auth.enabled && !auth.requireLogin(`/event/?id=${e.id}`)) return;
+    const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
+    if (!icebreaker) return setRequestError("Answer the question before sending your request.");
+    const companionName = friend ? friendName.trim() : null;
+    const companionPhone = friend ? companionMobile(friendMobile) : null;
+    if (friend && !companionName) return setRequestError("Enter your friend’s full name.");
+    if (friend && !companionPhone) return setRequestError("Enter a valid mobile number for your friend.");
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
     if (auth.enabled) {
-      if (!auth.requireLogin(`/event/?id=${e.id}`)) return;
       if (!auth.client || !auth.me) return toast("Still loading your account. Try again in a second.");
       if (friend && !full) {
         setBusy(true);
@@ -231,15 +247,14 @@ function EventDetails() {
         setCounts(data[0]);
         if (e.seats - data[0].approved_seats < 2) return setRequestError("Two seats are no longer available. Change to one seat if available, or choose another date.");
       }
-      const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
       // Requests are free; approval is required before checkout.
       setBusy(true);
-      const row = { plan_ref: e.id, party_size: friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending" };
+      const row = { party_size: friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending", companion_name: companionName, companion_phone: companionPhone };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
       if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
       const res = myReq
-        ? await auth.client.from("plan_requests").update({ status: row.status, party_size: row.party_size, icebreaker: row.icebreaker }).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
-        : await auth.client.from("plan_requests").insert(row).select("id,status,party_size").single();
+        ? await auth.client.from("plan_requests").update(row).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
+        : await auth.client.from("plan_requests").insert({ ...row, plan_ref: e.id }).select("id,status,party_size").single();
       if (res.error?.code === "23505" || (!res.error && !res.data)) {
         loadMine();
         return toast("Your request already exists or changed in another tab. Status refreshed.");
@@ -253,7 +268,8 @@ function EventDetails() {
       return;
     }
     const what = full ? `a place on the waiting list${friend ? " (2 people)" : ""}` : friend ? "2 seats" : "a seat";
-    const msg = `Hi! I'd like ${what} at *${e.title}* on ${fmtDay(e.date)}, ${e.time} (${e.area}, ${city}).\n\nName: ${name}${ice ? `\nAsk me about: ${ice}` : ""}\n\nRef: ${e.id}`;
+    const companion = friend ? `\nFriend: ${companionName} · ${companionPhone}` : "";
+    const msg = `Hi! I'd like ${what} at *${e.title}* on ${fmtDay(e.date)}, ${e.time} (${e.area}, ${city}).\n\nName: ${name}${companion}\n\n${icebreaker}\n\nRef: ${e.id}`;
     addRequest({ id: e.id, name, friend, at: Date.now() });
     setWaText(msg);
     toast("Saved to Your plans ✓");
@@ -323,7 +339,7 @@ function EventDetails() {
       <div className={`ev-layout ${styles.layout}`}>
         <div>
           {media ? (
-            <div className="ev-hero" style={{ maxWidth: 560, marginInline: "auto" }}>
+            <div className={`ev-hero ${styles.portraitPoster}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} style={{ display: "block", width: "100%", height: "auto" }} />
             </div>
@@ -380,7 +396,7 @@ function EventDetails() {
           </details>}
         </div>
 
-        <aside className="book" id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
+        <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
           {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
           <div className="book-body">
             {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
@@ -419,13 +435,15 @@ function EventDetails() {
                 </motion.div>
               ) : (
                 <motion.form id="booking-form" key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  {auth.enabled ? (auth.me && <p className={styles.bookingIdentity}>Booking as {auth.me.display_name} · <Link href="/profile/">Edit profile</Link></p>) : <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
+                  {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
                   {(!auth.enabled || auth.session) && <>
-                    <label className="check"><input type="checkbox" disabled={left === 1 && !friend} checked={friend} onChange={(x) => setFriend(x.target.checked)} /> {left === 1 ? "Only one seat left" : "I’m bringing a friend"}</label>
-                    <details className={styles.optionalNote}>
-                      <summary>Add a note (optional)</summary>
-                      <div className="field"><label htmlFor="ice">{iceQuestion}</label><textarea id="ice" maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
-                    </details>
+                    <div className={`field ${styles.icebreaker}`}><label htmlFor="ice">{iceQuestion} <small>(required)</small></label><textarea id="ice" required rows={2} maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                    <label className="check"><input type="checkbox" disabled={friendUnavailable && !friend} checked={friend} onChange={(x) => { setFriend(x.target.checked); if (!x.target.checked) { setFriendName(""); setFriendMobile(""); } }} /> {friendUnavailable && !friend ? "Only one seat available for this request" : "I’m bringing a friend (+1)"}</label>
+                    {friend && <fieldset className={styles.companion}>
+                      <legend>Friend’s details</legend>
+                      <div className="field"><label htmlFor="friend-name">Full name</label><input id="friend-name" required maxLength={120} value={friendName} onChange={(x) => setFriendName(x.target.value)} /></div>
+                      <div className="field"><label htmlFor="friend-mobile">Mobile number</label><input id="friend-mobile" type="tel" required maxLength={24} placeholder="+91 or 10 digits" value={friendMobile} onChange={(x) => setFriendMobile(x.target.value)} /></div>
+                    </fieldset>}
                   </>}
                   {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation depends on host availability.</p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
