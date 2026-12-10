@@ -230,7 +230,7 @@ function statusWord(e: AdminEvent): StatusWord {
 export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
-  const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
+  const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast, adminById } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [view, setView] = useState<"cards" | "list">("cards"); const [newTick, setNewTick] = useState(0);
   const [city, setCity] = useState(""); const [host, setHost] = useState("");
   // opened from Manage cities with ?city=<slug>: start filtered to that city
@@ -413,10 +413,11 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
           <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
                 {!e.host_id && e.status==="approved" && <p className="adm-note" role="status"><b>Host assignment required.</b> Edit this event to choose a host. Verify the venue matches the activity and make any separate activity charges clear in the description.</p>}
+                {e.status==="approved" && new Date(e.ends_at).getTime() > Date.now() && <p className="adm-note"><b>Public listing verification:</b> Only active, linked hosts with complete venue, meeting point, description, itinerary and cover/type are eligible. Existing bookings remain available in the booking desk. Confirm the host is available before assigning.</p>}
                 {e.status==="approved" && <p className="adm-note">Venue review: {e.area}. Confirm this is the actual meeting area for {e.title}. {e.price_type==="free" ? "₹0 is the booking fee only; add confirmed activity charges or an estimated total to the description." : "Check inclusions and any additional venue charges."}</p>}
                 <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
                   <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
-                  <span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span></div>
+                  <span className={`ev-pill p-${statusWord(withX(e))}`}>{statusWord(withX(e)) === "live" && adminById(e.plan_ref)?.verified !== true ? "Verification pending" : STATUS_LABEL[statusWord(withX(e))]}</span></div>
                 <div className="adm-meta"><span>🗓 {fmtDT(e.starts_at)} to {fmtDT(e.ends_at)}</span><span>⏱ Booking closes {fmtDT(e.booking_closes_at)}</span>
                   <span>💸 ₹{e.price} {e.price_type}</span></div>
                 <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>

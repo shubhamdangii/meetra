@@ -42,7 +42,7 @@ async function main() {
         }
         const operation = url.pathname.split('/').pop();
         if (operation==='custom_plans') await new Promise(resolve=>setTimeout(resolve,3200));
-        const data = operation==='cities' ? [{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true}] : operation==='custom_plans' ? events : [];
+        const data = operation==='cities' ? [{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true}] : operation==='custom_plans' ? events : operation==='event_catalog_verification' ? events.map(e=>({plan_ref:e.plan_ref,ready:true,completed:false})) : [];
         return route.fulfill({json:data});
       });
       const page = await context.newPage();

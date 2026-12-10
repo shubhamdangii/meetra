@@ -127,6 +127,9 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!sb) { setPlans([]); return; }
     const cutoff = new Date().toISOString();
     async function loadPlans() {
+      const { data: verification, error: verificationError } = await sb!.rpc("event_catalog_verification");
+      if (verificationError) throw verificationError;
+      const completed = new Set((verification ?? []).filter((f: {completed:boolean}) => f.completed).map((f: {plan_ref:string}) => f.plan_ref));
       const collected: HostedPlanRow[] = [];
       const pageSize = 100;
       do {
@@ -142,7 +145,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
         collected.push(...(data ?? []));
         if (!fullArchive || (data?.length ?? 0) < pageSize) break;
       } while (active);
-      setPlans(collected);
+      setPlans(collected.filter(p => completed.has(p.plan_ref)));
     }
     void loadPlans().catch(() => { if (active) { setPlans([]); setError("Past events couldn’t load. Please retry."); } });
     return () => { active = false; };
@@ -159,8 +162,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       const albumCover = diaryCover ?? album[0];
       const series = fullArchive && !albumCover ? typePhotos(p.event_type || p.title).filter(realMemoryPhoto) : [];
       const seriesCover = series.length ? series[hash(p.plan_ref) % series.length] : null;
-      const listingCover = realMemoryPhoto(p.image_url) ? p.image_url : null;
-      const cover = albumCover ?? (fullArchive ? seriesCover : listingCover);
+      const cover = albumCover ?? (fullArchive ? seriesCover : null);
       if (!cover && !fullArchive) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
         starts_at: p.starts_at, area: p.area, photos: (diary?.photos ?? 0) + album.length, cover: cover ?? "",
@@ -213,9 +215,10 @@ export function DiaryView({ planRef }: { planRef: string }) {
       sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,image_url,event_type").eq("plan_ref", planRef).maybeSingle(),
       sb.rpc("plan_reviews", { p_plan_ref: planRef }),
       sb.rpc("plan_review_summary", { p_plan_ref: planRef }),
-    ]).then(async ([photoResult, diaryResult, planResult, reviewResult, summaryResult]) => {
+      sb.rpc("event_catalog_verification"),
+    ]).then(async ([photoResult, diaryResult, planResult, reviewResult, summaryResult, verificationResult]) => {
       if (!active) return;
-      for (const result of [photoResult, diaryResult, planResult, reviewResult, summaryResult]) if (result.error) throw result.error;
+      for (const result of [photoResult, diaryResult, planResult, reviewResult, summaryResult, verificationResult]) if (result.error) throw result.error;
       const photoRows = ((photoResult.data as P[]) ?? []).filter(p => realMemoryPhoto(p.url));
       const diary = ((diaryResult.data as DiaryRow[]) ?? []).find((d) => d.plan_ref === planRef) ?? null;
       const plan = planResult.data as (HostedPlanRow & { status: string; deleted_at: string | null }) | null;
@@ -224,10 +227,10 @@ export function DiaryView({ planRef }: { planRef: string }) {
       setHostName((hostResult?.data as { name?: string } | null)?.name ?? null);
       setPs(photoRows);
       if (plan) {
-        const cover = realMemoryPhoto(diary?.cover) ? diary!.cover : realMemoryPhoto(plan.image_url) ? plan.image_url : "";
+        const cover = realMemoryPhoto(diary?.cover) ? diary!.cover : eventAlbumPhotos(planRef)[0] ?? "";
         setMeta({ ...(diary ?? { plan_ref: plan.plan_ref, title: plan.title, city_slug: plan.city_slug, category: plan.category,
           starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, host_id: plan.host_id, event_type: plan.event_type });
-        setValidMemory(plan.host_id != null && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) <= new Date());
+        setValidMemory(plan.host_id != null && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) <= new Date() && (verificationResult.data ?? []).some((f: {plan_ref:string;completed:boolean}) => f.plan_ref === planRef && f.completed));
       } else { setMeta(null); setValidMemory(false); }
       const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => Number.isInteger(Number(r.rating)) && Number(r.rating) >= 1 && Number(r.rating) <= 5);
       const summary = summaryResult.data as { avg_rating: number | string | null; rating_count: number; review_count: number } | null;

@@ -44,6 +44,20 @@ type Ctx = {
 const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error("useApp outside AppProvider"); return c; };
 
+async function loadEventCatalogue(from: string) {
+  const sb = getSupabase()!;
+  const [plans, flags] = await Promise.all([
+    sb.from("custom_plans").select("*").gte("starts_on", from),
+    sb.rpc("event_catalog_verification"),
+  ]);
+  const byRef = new Map<string, { ready: boolean; completed: boolean }>(
+    (Array.isArray(flags.data) && !flags.error ? flags.data : []).map(f => [f.plan_ref, f])
+  );
+  return { data: plans.data?.map(p => ({ ...p, verified: byRef.get(p.plan_ref)?.ready === true,
+    completedVerified: byRef.get(p.plan_ref)?.completed === true })) as CustomPlan[] | undefined,
+    error: plans.error || flags.error };
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { ready: authReady, session, me } = useAuth();
   const path = usePathname();
@@ -127,10 +141,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     if (!sb) { setPlanError(true); setCustomLoaded(true); }
-    else sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => {
+    else loadEventCatalogue(from).then(({ data, error }) => {
       if (!alive) return;
       setPlanError(!!error);
-      if (data?.length) setCustom(data as CustomPlan[]);
+      if (data) setCustom(data);
       setCustomLoaded(true);
     }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
     return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
@@ -191,7 +205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
-  const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
+  const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(e => e.completedVerified === true) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
   const perWeek = useMemo(() => weekCounts(data.all.filter(isDiscoveryEvent), today), [data, today]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
@@ -201,7 +215,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
-      sb.from("custom_plans").select("*").gte("starts_on", from).then(({ data, error }) => { setPlanError(!!error); if (!error && data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
+      loadEventCatalogue(from).then(({ data, error }) => { setPlanError(!!error); if (data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
     };
     const t = setInterval(refresh, 2 * 60_000);
     document.addEventListener("visibilitychange", refresh);
@@ -259,7 +273,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addRequest: (r) => setRequests((l) => { const next = [r, ...l.filter((x) => x.id !== r.id)]; return next; }),
     toast,
     confirm: confirmFn,
-    reloadCustom: () => { const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10); getSupabase()?.from("custom_plans").select("*").gte("starts_on", from).then(({ data }) => setCustom((data as CustomPlan[]) ?? [])); },
+    reloadCustom: () => { const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10); if (getSupabase()) void loadEventCatalogue(from).then(({ data, error }) => { setPlanError(!!error); if (data) setCustom(data); }); },
   };
 
   return (

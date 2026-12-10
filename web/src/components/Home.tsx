@@ -435,14 +435,6 @@ function onePerKind(list: MeetEvent[], max: number) {
 }
 
 /* ---------- home hero ---------- */
-const heroCovers = [
-  { title: "Boards & Chai", file: "boards-and-chai", quip: "Game face on. Chai first." },
-  { title: "Cake Painting", file: "cake-painting", quip: "Abstract cake bhi art hai." },
-  { title: "Book Swap", file: "book-swap", quip: "Books ka swap, plot twist free." },
-  { title: "Pottery & Chai", file: "pottery-and-chai", quip: "Haath gande, mood achha." },
-];
-const heroImageBase = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/landing/";
-
 const SWAP_INTRO = [
   { from: "netflix again", to: "a table of new friends", href: "/events/" },
   { from: "doomscrolling", to: "board games and chai", href: "/events/?cat=games" },
@@ -458,19 +450,16 @@ function HangingHeroCards() {
     <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
-    {heroCovers.map((photo, index) => <figure key={photo.title} className={`pol pol-${index}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <Link className="pol-event-link" href={(() => {
-        const event = list.find(event => (event.eventType === photo.title || event.title.toLowerCase().includes(photo.title.toLowerCase())) && bookingState(event) === "open");
-        return event ? eventUrl(event) : `/events/?q=${encodeURIComponent(photo.title)}`;
-      })()} aria-label={`Find ${photo.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+    {nextBookableDates(list, new Map(), Date.now()).slice(0, 4).map((event, index) => <figure key={event.id} className={`pol pol-${index}`}>
+      <Link className="pol-event-link" href={eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
         onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-        <img src={heroImageBase + photo.file + ".webp"} width={440} height={440} alt="" loading="eager" decoding="async" />
-        <span className="pol-quip">{photo.quip}</span>
+        {event.image ? <img src={event.image} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span aria-hidden="true">{event.emoji}</span>}
+        <span className="pol-quip">{event.area}</span>
       </Link>
-      <figcaption>{photo.title}</figcaption>
+      <figcaption>{event.title}</figcaption>
     </figure>)}
-    <span className="swap-sticker">Hosted<br />meetups</span>
+    {!list.some(e => bookingState(e) === "open") && <span className="swap-sticker">New meetups<br />coming soon</span>}
+    {list.some(e => bookingState(e) === "open") && <span className="swap-sticker">Hosted<br />meetups</span>}
   </div>;
 }
 

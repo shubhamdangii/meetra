@@ -45,6 +45,7 @@ export type MeetEvent = {
   seats: number; left: number; emoji: string; pal: number; pattern: string;
   blurb: string; steps: string[]; tags: string[]; image: string | null;
   startInstant?: string; endInstant?: string; hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
+  verified?: boolean; completedVerified?: boolean;
   photoUrl?: string | null;
   eventType?: string | null;                 // folder name in public/images/events
   audience: Audience;                        // who can come
@@ -86,6 +87,7 @@ export type CustomPlan = {
   id: number; city_slug: string; title: string; category: string; starts_on: string; time_label: string; end_label: string | null;
   area: string; price: number; price_type: MeetEvent["priceType"]; seats: number; emoji: string; blurb: string;
   steps: string[]; tags: string[]; host_name: string | null; status: string;
+  verified?: boolean; completedVerified?: boolean;
   plan_ref: string; host_id: number | null; category_other?: string | null; event_type?: string | null; image_url?: string | null; starts_at: string; ends_at: string; booking_closes_at: string; deleted_at: string | null; cancel_reason: string | null; is_active?: boolean; audience?: Audience; day_part?: "day" | "night" | null;
 };
 const PATTERNS = ["dots", "grid", "rings", "stripes", "sun", "waves"];
@@ -135,7 +137,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_name || "tba"],
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
-      steps: c.steps?.length ? c.steps : ["Your host starts with an easy game", "Settle in with the group", "Swap numbers only if you want to"],
+      steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
       tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])].slice(0, 3), photoUrl: imgSrc(c.image_url), image: imgSrc(c.image_url) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
@@ -159,7 +161,7 @@ export const relDay = (d: Date, today: Date) => {
 export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
 /** Explicit QA-only titles are excluded from customer discovery, not booking history or admin. */
-export const isDiscoveryEvent = (e: Pick<MeetEvent, "title">) => !/^QA\s+TEST\s+ONLY\b/i.test(e.title.trim());
+export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "verified">) => e.verified === true;
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host assignment pending" : `Hosted by ${hostNames(e)}`);
@@ -253,7 +255,7 @@ export const isExploreEvent = (e: MeetEvent, now: number) => Number(endsAt(e)) >
 export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
 /** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
-  now >= startsAt(e).getTime() ? "ended" : now >= bookingClosesAt(e).getTime() ? "closed" : "open";
+  now >= startsAt(e).getTime() ? "ended" : e.verified !== true || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
 /** The exact spot is shared 2 hours before the start (8 pm the night before for morning plans). */
 export const addressDropAt = (e: MeetEvent) => {
   const s = startsAt(e);

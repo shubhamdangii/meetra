@@ -1,0 +1,54 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{
+const {PGlite}=require(process.env.PGLITE_MODULE),db=new PGlite();
+try{
+await db.exec(`
+create role anon; create role authenticated; create schema private; create schema auth;
+create table auth.users(id uuid primary key);
+create table public.users(id uuid primary key, auth_id uuid, is_banned boolean default false);
+create table public.host_profiles(id bigint primary key,user_id uuid,city_slug text,status text,deleted_at timestamptz,account_reapproval_required boolean default false);
+create table public.custom_plans(id bigint primary key,plan_ref text unique,status text,is_active boolean,deleted_at timestamptz,city_slug text,title text,area text,blurb text,steps text[],image_url text,event_type text,host_id bigint,starts_at timestamptz,ends_at timestamptz);
+create table public.event_locations(plan_id bigint primary key,maps_url text,address text,meeting_point text);
+create table public.plan_requests(id bigint primary key,plan_ref text,status text,checked_in_at timestamptz);
+create table public.event_photos(plan_ref text);
+create table public.payments(id bigint primary key,plan_ref text,status text);
+create function private.valid_maps_url(text) returns boolean language sql immutable as $$select $1 like 'https://maps.google.com/%'$$;
+insert into auth.users values ('10000000-0000-4000-8000-000000000001');
+insert into public.users values ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001',false);
+insert into public.host_profiles values (1,'10000000-0000-4000-8000-000000000002','jaipur','active',null,false);
+insert into public.custom_plans select i,'x'||i,'approved',true,null,'jaipur',case when i=3 then 'Bhilwara QA — Android test' else 'Board games' end,'Cafe area','A complete real meetup description',array['Play together'],null,'Board games',case when i=2 then null else 1 end,now()+interval '2 days',case when i>=4 then now()-interval '1 day' else now()+interval '3 days' end from generate_series(1,5) i;
+insert into public.event_locations values (1,null,'Actual cafe','At entrance'),(2,null,'Actual cafe','At entrance'),(3,null,'Actual cafe','At entrance');
+insert into public.payments values (1,'x2','created');
+insert into public.plan_requests values (1,'x2','approved',null),(2,'x2','pending',null),(3,'x4','attended',now());
+`);
+await db.exec(fs.readFileSync(path.resolve(__dirname,'../../../supabase/migrations/20261210050000_event_authenticity.sql'),'utf8'));
+const query=async sql=>(await db.query(sql)).rows;
+const flags=async()=>Object.fromEntries((await query('select * from public.event_catalog_verification()')).map(r=>[r.plan_ref,r]));
+assert.equal((await flags()).x1.ready,true);
+assert.equal((await flags()).x2.ready,false);
+assert.equal((await flags()).x3.ready,false);
+assert.equal((await flags()).x4.completed,true);
+assert.equal((await flags()).x5.completed,false);
+await db.exec('set role anon');assert.equal((await flags()).x1.ready,true);
+await assert.rejects(db.exec('select private.event_test_title(\'test\')'));
+await db.exec('reset role');
+await assert.rejects(db.exec("insert into public.payments values (2,'x2','created')"),/new checkout is unavailable/);
+await db.exec("update public.payments set status='paid' where id=1; insert into public.payments values(2,'x1','created')");
+await assert.rejects(db.exec("insert into public.plan_requests values(4,'x2','pending',null)"),/verification is pending/);
+await assert.rejects(db.exec("insert into public.plan_requests values(4,'bogus-20261231','pending',null)"),/verification is pending/);
+await assert.rejects(db.exec("update public.plan_requests set status='approved' where id=2"),/Verify host/);
+await db.exec("update public.plan_requests set status='attended' where id=1; update public.plan_requests set status='approved' where id=1; update public.plan_requests set status='cancelled' where id=1");
+await assert.rejects(db.exec("update public.plan_requests set status='pending' where id=1"),/verification is pending/);
+await db.exec("insert into public.plan_requests values(4,'x1','pending',null); update public.plan_requests set status='approved' where id=4");
+await db.exec("update public.host_profiles set account_reapproval_required=true");assert.equal((await flags()).x1.ready,false);
+await db.exec("update public.host_profiles set account_reapproval_required=false; update public.event_locations set meeting_point=null where plan_id=1");assert.equal((await flags()).x1.ready,false);
+await db.exec("update public.event_locations set meeting_point='Entrance' where plan_id=1");
+await db.exec("insert into public.custom_plans select 6,'x6','draft',true,null,city_slug,title,area,blurb,steps,image_url,event_type,host_id,starts_at,ends_at from public.custom_plans where id=1");
+await assert.rejects(db.exec("update public.custom_plans set status='approved' where id=6"),/Cannot publish/);
+await db.exec("begin; update public.custom_plans set status='approved' where id=6; insert into public.event_locations values(6,null,'Real venue','Entrance'); commit");
+assert.equal((await flags()).x6.ready,true);
+await db.exec("update public.custom_plans set is_active=false where id=6; update public.event_locations set meeting_point=null where plan_id=6");
+await assert.rejects(db.exec("update public.custom_plans set is_active=true where id=6"),/Cannot publish/);
+console.log('PASS discovery, QA exclusion, host/account revocation, venue completeness, attendance evidence, no fake refs, request/approval blocking, preserved booking transitions and transactional publishing');
+}finally{await db.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

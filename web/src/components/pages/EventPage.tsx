@@ -166,8 +166,8 @@ function EventDetails() {
   const phase = eventPhase(e, clock);
   const closed = state !== "open";
   const ended = phase === "ended";
-  const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
-  const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
+  const closedTitle = e.verified !== true && phase === "upcoming" ? "Meetup verification pending" : phase === "live" ? "This event is live" : "Registration closed";
+  const closedText = e.verified !== true && phase === "upcoming" ? "New requests are paused until host and venue details are confirmed." : phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
   const moreDates = upcoming.filter(x => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
     .sort((a, b) => +startsAt(a) - +startsAt(b));
@@ -185,7 +185,7 @@ function EventDetails() {
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
-    if (closed) return toast("Payment closes one hour before the event.");
+    if (closed) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
       const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
@@ -394,7 +394,7 @@ function EventDetails() {
                   <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? "Pay to unlock your door pass." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
                   {myReq!.status === "pending" && !lapsed && <p className="plan-note">Abhi “dekhte hain” stage pe hai.</p>}
-                  {needsPay && closed && !ended && <p className="plan-note">The payment deadline has passed. Contact support about your seat.</p>}
+                  {needsPay && closed && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
                   {needsPay && !closed && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
