@@ -110,6 +110,68 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ for(const width of [320,390,768,1366]) await check('merchandise queue responsive filtering and saved status at '+width,async()=>{
+   const f=await fixture({width,initial:'/'}),p=f.page;
+   const rows=Array.from({length:55},(_,i)=>({id:i+1,item:i===1?'board-games-tote':'sunrise-trek-cap',colour:'Ink',size:'One size',member_name:'Member '+(i+1),phone:i<2?'+919000000001':null,contact_ok:i!==1,fulfilment_status:i===1?'contacted':'interested',created_at:new Date().toISOString(),total_count:55}));
+   let writes=0,fail=false,readFail=false;
+   await p.route('**/rest/v1/rpc/admin_merch_queue',r=>{const args=r.request().postDataJSON();return r.fulfill({status:readFail?503:200,json:readFail?{message:'Unavailable'}:rows.slice(args.p_offset,args.p_offset+args.p_limit)});});
+   await p.route('**/rest/v1/rpc/admin_merch_set_status',async r=>{const b=r.request().postDataJSON();writes++;if(fail)return r.fulfill({status:500,json:{message:'Save unavailable'}});rows.find(x=>x.id===b.p_id).fulfilment_status=b.p_status;await new Promise(resolve=>setTimeout(resolve,150));return r.fulfill({json:null});});
+   await p.goto(base+'/admin/?tab=merch');
+   await expect(p.getByRole('heading',{name:'Merchandise fulfilment'})).toBeVisible();
+   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(50);
+   await expect(p.getByRole('navigation',{name:'Merchandise pages'})).toContainText('1–50 of 55');
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await p.getByRole('searchbox',{name:'Search this page'}).fill('Member 2');
+   await p.getByRole('combobox',{name:'Product',exact:true}).selectOption('board-games-tote');
+   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(1);
+   await p.getByRole('button',{name:'Manage interest 2 for Member 2',exact:true}).click();
+   let dialog=p.getByRole('dialog',{name:'Manage merchandise interest'});
+   await expect(dialog.getByText('No contact permission. Do not contact this member.')).toBeVisible();
+   await expect(dialog.getByRole('link',{name:/WhatsApp/})).toHaveCount(0);
+   await dialog.getByRole('combobox',{name:'New fulfilment status'}).selectOption('confirmed');
+   expect(writes).toBe(0);
+   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+   await expect(dialog).toBeHidden();
+   expect(writes).toBe(0);
+   await p.getByRole('button',{name:'Clear filters',exact:true}).click();
+   await p.getByRole('button',{name:'Manage interest 1 for Member 1',exact:true}).click();
+   dialog=p.getByRole('dialog',{name:'Manage merchandise interest'});
+   await expect(dialog.getByRole('link',{name:'Open WhatsApp ↗'})).toHaveAttribute('href','https://wa.me/919000000001');
+   await dialog.getByRole('combobox',{name:'New fulfilment status'}).selectOption('payment_pending');
+   fail=true;
+   await dialog.getByRole('button',{name:'Save status'}).click();
+   await expect(dialog.getByRole('alert')).toContainText('Couldn’t confirm');
+   fail=false;
+   await dialog.getByRole('button',{name:'Save status'}).dblclick();
+   await expect(dialog).toBeHidden();
+   expect(writes).toBe(2);
+   await expect(p.getByRole('listitem').filter({has:p.getByRole('button',{name:'Manage interest 1 for Member 1',exact:true})})).toContainText('Payment pending');
+   await p.getByRole('button',{name:'Next',exact:true}).click();
+   await expect(p.getByRole('navigation',{name:'Merchandise pages'})).toContainText('51–55 of 55');
+   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(5);
+   await p.getByRole('searchbox',{name:'Search this page'}).fill('not a member');
+   await expect(p.getByText('No matching interests on this page')).toBeVisible();
+   await p.getByRole('button',{name:'Clear filters',exact:true}).first().click();
+   readFail=true;
+   await p.getByRole('button',{name:/Refresh/}).click();
+   await expect(p.getByRole('alert').filter({hasText:'Couldn’t load merchandise'})).toBeVisible();
+   readFail=false;
+   await p.getByRole('button',{name:'Retry',exact:true}).click();
+   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(5);
+   await close(f);
+ });
+ await check('merchandise admin not available to city admins and members',async()=>{
+   const f=await fixture({role:'city',initial:'/admin/?tab=merch'});
+   await expect(f.page.getByRole('heading',{name:'Merchandise fulfilment'})).toHaveCount(0);
+   await expect(f.page.getByRole('heading',{name:'Seat requests',exact:true})).toBeVisible();
+   await close(f);
+   const m=await fixture({role:'member',initial:'/'});
+   await m.page.goto(base+'/admin/?tab=merch');
+   await expect(m.page.getByText(/This page is for the .* team only/)).toBeVisible();
+   await expect(m.page.getByRole('heading',{name:'Merchandise fulfilment'})).toHaveCount(0);
+   await close(m);
+ });
+
  for(const width of [390,1366]) await check('trending homepage controls manual and automatic mode at '+width,async()=>{
    const f=await fixture({width,initial:'/'}),p=f.page;
    let saved={mode:'manual',manual_game:'secret-santa',effective_game:'secret-santa',revision:0,updated_at:new Date().toISOString(),rankings:[{game_id:'undercover',play_count:7},{game_id:'trivia',play_count:3}]};
