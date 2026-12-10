@@ -46,7 +46,7 @@ export default function SavedPage() {
   const cancelled = (rows ?? []).filter(r => r.status === "cancelled");
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
-  const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && bookingState(e, now) === "open");
+  const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
   const coming = live.filter(({ e }) => !actionNeeded.some(x => x.e.id === e.id));
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
@@ -188,16 +188,16 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const paymentLock = useRef(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
-  const paymentOpen = bookingState(e, now) === "open";
+  const paymentOpen = e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
-    : unpaid ? (paymentOpen ? "Payment required" : "Payment deadline passed")
+    : unpaid ? (paymentOpen ? "Payment required" : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Requested · Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r || paymentLock.current) return;
-    if (bookingState(e) !== "open") return toast("Payment closes one hour before the event.");
+    if (e.verified !== true || bookingState(e) !== "open") return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
     try {
       const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: r.id, price_hint: e.price });
@@ -213,7 +213,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       <PlanHeader e={e} label={label} tone={tone} />
-      {!past && unpaid && !paymentOpen && <p className="plan-note">Payment deadline passed. Contact support about your seat.</p>}
+      {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>

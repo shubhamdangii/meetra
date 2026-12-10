@@ -166,8 +166,8 @@ function EventDetails() {
   const phase = eventPhase(e, clock);
   const closed = state !== "open";
   const ended = phase === "ended";
-  const closedTitle = e.verified !== true && phase === "upcoming" ? "Meetup verification pending" : phase === "live" ? "This event is live" : "Registration closed";
-  const closedText = e.verified !== true && phase === "upcoming" ? "New requests are paused until host and venue details are confirmed." : phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
+  const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
+  const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
   const moreDates = upcoming.filter(x => x.id !== e.id && bookingState(x, clock) === "open" && eventSeriesKey(x) === series)
     .sort((a, b) => +startsAt(a) - +startsAt(b));
@@ -185,7 +185,7 @@ function EventDetails() {
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
-    if (closed) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
+    if (closed || e.verified !== true) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
       const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
@@ -287,7 +287,7 @@ function EventDetails() {
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
-    ? lapsed ? "Request closed" : needsPay ? "Pay to confirm" : MOBILE_STATUS[myReq.status] ?? "View request"
+    ? lapsed ? "Request closed" : needsPay ? e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
     : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : "Request a seat";
 
   return (
@@ -375,6 +375,7 @@ function EventDetails() {
         <aside className="book" id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
           {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
           <div className="book-body">
+            {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
             {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
 
             {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
@@ -391,11 +392,11 @@ function EventDetails() {
                 <motion.div key="status" className={`status-card s-${myReq!.status}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
                   <motion.div className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.div>
                   <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
-                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? "Pay to unlock your door pass." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+                  <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
                   {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
                   {myReq!.status === "pending" && !lapsed && <p className="plan-note">Abhi “dekhte hain” stage pe hai.</p>}
-                  {needsPay && closed && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
-                  {needsPay && !closed && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+                  {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
+                  {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                     <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
                   {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
                   {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
@@ -466,7 +467,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
     <div className={styles.location}>
       {canShowVenue ? (
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
-      ) : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
+      ) : e.verified !== true && !meet?.has_pin ? <p className="muted">Location to be confirmed. The team will share exact meeting details after confirmation.</p> : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
       {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
       {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}
