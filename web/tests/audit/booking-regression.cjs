@@ -1048,13 +1048,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(p.locator('.pass-name')).toContainText('+1');
      const layout=()=>p.evaluate(()=>{
        const box=selector=>document.querySelector(selector).getBoundingClientRect();
+       const pass=box('.pass'), facts=box('.ticket-facts'), invite=box('.invite');
+       const leftColumn=document.querySelector('.pass').parentElement.getBoundingClientRect();
        return {width:box('.ticket-wrap').width, sideBySide:box('.ticket-facts').left>box('.pass').right,
          stacked:box('.ticket-facts').top>box('.pass').bottom, qrWidth:box('.pass .qr').width,
-         qrHeight:box('.pass .qr').height, fits:document.documentElement.scrollWidth===innerWidth};
+         qrHeight:box('.pass .qr').height, fits:document.documentElement.scrollWidth===innerWidth,
+         aligned:Math.abs(pass.width-facts.width)<1 && Math.abs(pass.width-invite.width)<1 &&
+           Math.abs(leftColumn.top-facts.top)<1 && Math.abs(pass.bottom-invite.bottom)<1};
      });
-     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:230,qrHeight:230,fits:true});
+     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:230,qrHeight:230,fits:true,aligned:true});
      await expect(p.getByRole('link',{name:'Plan details',exact:true})).toBeVisible();
      await expect(p.getByRole('button',{name:/Invite friends/})).toBeVisible();
+     await p.reload();
+     await expect(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+     await expect(p.getByRole('region',{name:'Seat approved'})).toHaveCount(0);
+     await expect.poll(layout).toMatchObject({sideBySide:true,aligned:true});
+     await p.setViewportSize({width:960,height:768});
+     await expect.poll(layout).toMatchObject({sideBySide:true,aligned:true,fits:true});
      await p.setViewportSize({width:390,height:844});
      await expect.poll(layout).toMatchObject({width:390,sideBySide:false,stacked:true,qrWidth:230,qrHeight:230,fits:true});
    } finally { await close(f); }
