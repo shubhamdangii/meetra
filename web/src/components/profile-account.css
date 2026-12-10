@@ -113,7 +113,11 @@
 }
 
 @media (min-width:900px) and (hover:hover) and (pointer:fine) and (max-height:680px) {
+  .auth-wrap.login-layout{margin-top:9px}
   .login-layout .auth-card h1{font-size:32px}
+  .login-layout .auth-card section>p{margin-bottom:6px}
+  .login-layout .or{margin-block:3px 4px}
+  .login-layout .login-legal{margin-top:7px}
 }
 
 
@@ -130,4 +134,9 @@
 @keyframes login-card-accent {
   from {opacity:0;scale:.25 1}
   to {opacity:1;scale:1}
+}
+
+@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce) {
+  .login-layout .provider-google{transition:none}
+  .login-layout .provider-google:not(:disabled):hover{transform:none}
 }
