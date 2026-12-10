@@ -384,7 +384,7 @@ function EventDetails() {
   );
   const booking = (
     <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
-      {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{desktop && e.priceType === "free" ? "Free entry" : priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
+      {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
       <div className="book-body">
         {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
         {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
