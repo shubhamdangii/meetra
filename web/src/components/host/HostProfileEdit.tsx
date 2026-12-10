@@ -133,7 +133,9 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
         <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); void upload(fl); }} />
 
         <section className="hpe-cover-section" aria-label="Profile cover">
-          <div className="hpe-cover-preview" style={{ backgroundImage: `linear-gradient(180deg,rgba(22,18,43,.15),rgba(22,18,43,.65)),url(${resolveHostCover(coverPreset, host.gallery)})` }}>
+          <div className="hpe-cover-preview">
+            <img className="hp-cover-backdrop" src={resolveHostCover(coverPreset, host.gallery)} alt="" />
+            <img className="hp-cover-image" src={resolveHostCover(coverPreset, host.gallery)} alt="" />
             <span className="hpe-cover-avatar">{shown ? <img src={shown} alt="" /> : host.name[0]}</span>
           </div>
           <div className="hpe-cover-heading"><div><b>Cover photo</b><small>{HOST_COVERS.find(c => c.id === coverPreset)?.label ?? "Default cover"} · visible on your public profile</small></div>
