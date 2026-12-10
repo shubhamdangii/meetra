@@ -17,7 +17,7 @@ import { getSupabase } from "@/lib/supabase";
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "series" | "listing" };
 type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
-const DAY = (d: Date) => d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
 const realMemoryPhoto = (url?: string | null): url is string =>
   !!url && !/\/images\/(?:template-covers|run-club)\/|\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
 

@@ -47,7 +47,7 @@ export default function TicketPage() {
       {r?.status === "approved" && <SeatApprovedTicket key={r.id + ":" + e.id} requestId={r.id} eventId={e.id} />}
       <DoorPass e={e} name={name} reqId={r!.id} partySize={r!.party_size} used={r!.status === "attended"} />
       <div className="ticket-facts">
-        <p>{Date.now() >= drop.getTime() ? "📍 Check Plan details below for the exact spot." : <>📍 Exact spot arrives <b>{fmtWhen(drop)}</b>. Check Plan details below.</>}</p>
+        <p>{now >= drop.getTime() ? "📍 Check Plan details below for the exact spot." : <>📍 Exact spot arrives <b>{fmtWhen(drop)}</b>. Check Plan details below.</>}</p>
         <p>👋 Look for {CONFIG.brand}&apos;s host sign. Your host starts with a game, so nobody has to break the ice alone.</p>
         <div className="plan-btns"><CalendarButton e={e} /><Link className="btn btn-white btn-sm" href={eventUrl(e)}>Plan details</Link><Link className="btn btn-white btn-sm" href="/games/">🎲 Warm-up games</Link></div>
       </div>

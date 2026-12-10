@@ -82,7 +82,7 @@ export const MERCH: MerchItem[] = [
 export const merchById = (id: string) => MERCH.find((m) => m.id === id);
 
 export const DROP_FAQ: [string, string][] = [
-  ["How the drop works", "Pick your colour and size and join the drop. You pay nothing today. When your piece is ready, we message you on WhatsApp with your founding member price and a payment link. Pay, then pick it up at a plan or have it shipped."],
+  ["How the drop works", "Pick your colour and size and join the drop. You pay nothing today. When your piece is ready, we contact you on WhatsApp if you opt in and have provided a number, with your founding member price and payment details. Pay, then pick it up at a plan or have it shipped."],
   ["Size guide", "Tops and layers run true to size; boxy and oversized pieces are cut roomy on purpose, so size down for a closer fit. Not sure? Tell us your usual size when we message you and we'll help."],
   ["Delivery & pickup", "Pick up free at any minglos plan in Ahmedabad or Jaipur, or get it shipped anywhere in India. Shipping costs are shown before you pay."],
   ["Returns & exchanges", "Exchange the size within 7 days if it's unworn with tags on. Pieces from the first run are made in small batches, so returns are for size or faults only."],

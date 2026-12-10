@@ -347,11 +347,11 @@ function ProfileForm() {
           <p className="muted">Choose whether Minglos can send plan and seat updates to this device.</p>
           {push.state === "on" && <small className="notify-state on">On for this device</small>}
           {push.state === "off" && <small className="notify-state">Off for this device</small>}
-          {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Change site permissions in your browser to enable alerts.</small>}
+          {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Open the site settings beside your address bar, allow Notifications, then reload this page.</small>}
           {push.state === "unsupported" && <small className="notify-state">This browser or device does not support push alerts. On iPhone, open Minglos from the Home Screen if available.</small>}
         </div>
         {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
-          : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unsupported" || push.state === "unknown"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
+          : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unsupported" || push.state === "unknown" || push.state === "denied"} onClick={async () => { if (!await push.enable()) toast("Notifications could not be enabled. Check browser permissions and try again."); }}>Enable</button>}
       </section>}
 
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
