@@ -16,17 +16,19 @@
 .hanger {
   position: relative;
   display: block;
-  padding-top: 40px;
+  --cord-drop: 62px;
+  padding-top: var(--cord-drop);
 }
 
 .hanger::before {
   content: "";
   position: absolute;
-  top: -38px;
+  /* The hero clips the upper end so the rope starts at its top edge. */
+  bottom: calc(100% - var(--cord-drop) - 4px);
   left: 50%;
   translate: -50% 0;
   width: 3px;
-  height: 82px;
+  height: 100vh;
   background: repeating-linear-gradient(145deg,#704321 0 3px,#ac7541 3px 5px);
   border-radius: 2px;
   pointer-events: none;
@@ -74,8 +76,8 @@
     grid-template-columns: minmax(0, max-content);
     padding-inline-end: var(--hero-santa-space);
   }
-  .hanger { position: absolute; inset: -25px 0 auto auto; padding-top: 76px; }
-  .hanger::before { top: -36px; width: 4px; height: 116px; }
+  .hanger { --cord-drop: 110px; position: absolute; inset: -25px 0 auto auto; }
+  .hanger::before { width: 4px; }
   .ornament { width: var(--hero-santa-width); }
 }
 

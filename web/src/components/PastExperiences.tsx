@@ -25,26 +25,27 @@ function openLabel(row: DiaryRow) {
   return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : "View meetup series photos";
 }
 
-function ExperienceControls({ current, openSeries, onStep }: {
-  current: DiaryRow; openSeries: (row: DiaryRow) => void; onStep: (direction: number) => void;
+function ExperienceControls({ current, openSeries, onStep, canStep = true }: {
+  current: DiaryRow; openSeries: (row: DiaryRow) => void; onStep: (direction: number) => void; canStep?: boolean;
 }) {
   return <div className={styles.carouselControls}>
-    <button type="button" aria-label="Previous experience" onClick={() => onStep(-1)}>←</button>
+    <button type="button" aria-label="Previous experience" disabled={!canStep} onClick={() => onStep(-1)}>←</button>
     <div className={styles.selectedExperience}>
       <strong aria-live="polite">{current.title}</strong>
       <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))}</time>
       {current.photoSource === "album"
-        ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}>{openLabel(current)} →</Link>
+        ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}
+            aria-label={`${openLabel(current)} · ${current.title}`}>{openLabel(current)} →</Link>
         : <button type="button" className={styles.seriesLink}
             aria-label={`View meetup series photos for ${current.title}, ${dateFormat.format(new Date(current.starts_at))}`}
             onClick={() => openSeries(current)}>{openLabel(current)} →</button>}
     </div>
-    <button type="button" aria-label="Next experience" onClick={() => onStep(1)}>→</button>
+    <button type="button" aria-label="Next experience" disabled={!canStep} onClick={() => onStep(1)}>→</button>
   </div>;
 }
 
-function PhoneCarousel({ rows, city, openSeries }: {
-  rows: DiaryRow[]; city: string; openSeries: (row: DiaryRow) => void;
+function NativeCarousel({ rows, city, openSeries, phone }: {
+  rows: DiaryRow[]; city: string; openSeries: (row: DiaryRow) => void; phone: boolean;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const activeRef = useRef(0);
@@ -99,7 +100,7 @@ function PhoneCarousel({ rows, city, openSeries }: {
     const resize = () => {
       const first = rail.children[0];
       const second = rail.children[1];
-      if (preference.matches || !(first instanceof HTMLElement) || !(second instanceof HTMLElement) || !rail.clientHeight) {
+      if (!phone || preference.matches || !(first instanceof HTMLElement) || !(second instanceof HTMLElement) || !rail.clientHeight) {
         setLensSize(null);
         setLensReady(false);
       } else {
@@ -119,7 +120,7 @@ function PhoneCarousel({ rows, city, openSeries }: {
       if (drawFrame.current !== null) { cancelAnimationFrame(drawFrame.current); drawFrame.current = null; }
       if (scrollTimer.current !== null) clearTimeout(scrollTimer.current);
     };
-  }, []);
+  }, [phone]);
 
   function center(index: number) {
     const rail = track.current;
@@ -157,10 +158,12 @@ function PhoneCarousel({ rows, city, openSeries }: {
 
   function step(direction: number) {
     setOpen(null);
-    center((activeRef.current + direction + rows.length) % rows.length);
+    const next = (activeRef.current + direction + rows.length) % rows.length;
+    center(next);
+    return next;
   }
 
-  return <div data-phone-carousel role="region" aria-roledescription="carousel" aria-label={`Past event photos in ${cityName(city)}`}>
+  return <div data-experience-rail data-phone-carousel={phone || undefined} role="region" aria-roledescription="carousel" aria-label={`Past event photos in ${cityName(city)}`}>
     <div className={styles.phoneScene} data-phone-lens={lensReady}>
       {lensSize && <div className={styles.phoneLens} inert aria-hidden="true">
         <FlexCarousel items={items} preset="liquid" intro="none" fit="landscape" cardHeight={lensSize.height}
@@ -171,9 +174,11 @@ function PhoneCarousel({ rows, city, openSeries }: {
       <div ref={track} className={styles.phoneTrack} onScroll={trackScroll} data-expanded={expanded !== null}
         onKeyDown={event => {
           if (event.key === "Escape") setOpen(null);
-          if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          if (rows.length > 1 && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
             event.preventDefault();
-            step(event.key === "ArrowRight" ? 1 : -1);
+            const next = step(event.key === "ArrowRight" ? 1 : -1);
+            const slide = event.currentTarget.children[next];
+            if (slide instanceof HTMLElement) slide.focus({ preventScroll: true });
           }
         }}>
         {rows.map((row, index) => <button type="button" key={row.plan_ref} className={styles.phoneSlide}
@@ -186,7 +191,7 @@ function PhoneCarousel({ rows, city, openSeries }: {
         </button>)}
       </div>
     </div>
-    <ExperienceControls current={current} openSeries={openSeries} onStep={step} />
+    <ExperienceControls current={current} openSeries={openSeries} onStep={step} canStep={rows.length > 1} />
   </div>;
 }
 
@@ -221,9 +226,9 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
     };
   }, []);
 
-  if (items.length < 2) return fallback;
-  if (phone) return <PhoneCarousel rows={slides} city={city} openSeries={openSeries} />;
-  if (!allowMotion) return fallback;
+  if (!items.length) return fallback;
+  const native = <NativeCarousel rows={slides} city={city} openSeries={openSeries} phone={phone} />;
+  if (phone || !allowMotion || items.length === 1) return native;
   return <>
     <div className={styles.carouselStage} data-flex-ready={ready}>
       <div className={styles.carouselCanvas} inert={!ready} aria-hidden={!ready}>
@@ -232,7 +237,7 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
           ariaLabel={`Past event photos in ${cityName(city)}`} controllerRef={controller}
           onChange={setActive} onReadyChange={setReady} />
       </div>
-      {!ready && fallback}
+      {!ready && native}
     </div>
     {ready && current && <ExperienceControls current={current} openSeries={openSeries}
       onStep={direction => controller.current?.stepBy(direction)} />}
@@ -281,7 +286,7 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
         : <article key={row.plan_ref} className={styles.card}>{content}</article>;
     })}
   </div>;
-  const needsList = rows.length > previewSize || (preview.length > 1 && preview.length < rows.length);
+  const needsList = rows.length > previewSize || (preview.length > 0 && preview.length < rows.length);
   return <section className={styles.group} aria-label={cityName(city)}>
     <h3>{cityName(city)}</h3>
     {rows.length === 0 ? <p className="muted">No past experiences in this archive yet.</p> : <>
@@ -329,7 +334,6 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
       {cities.map(({slug}) => <button type="button" key={slug}
         aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>
-    {selected === "bhilwara" && <p><Link className="btn btn-white btn-sm" href="/past/goransh-live/">Goransh Live · Open diary →</Link></p>}
     {selected && nearby ? <CityArchive key={selected} city={selected} />
       : catalogError && !cities.length ? <div role="alert"><p>Cities couldn’t load.</p><button type="button" className="btn btn-white" onClick={() => void reloadCities()}>Retry</button></div>
       : <p role="status">{nearby && !cities.length ? "No city archive available yet." : "Loading past experiences…"}</p>}

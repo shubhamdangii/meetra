@@ -140,7 +140,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
        expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
-       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('116px');
+       expect(await santa.evaluate(el=>{
+         const hanger=el.parentElement;
+         const rope=getComputedStyle(hanger,'::before');
+         return hanger.getBoundingClientRect().bottom-parseFloat(rope.bottom)-parseFloat(rope.height)
+           < el.closest('.swap-hero').getBoundingClientRect().top;
+       })).toBe(true);
        await hero.locator('.swap-art').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
        const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
          const range=document.createRange();
@@ -179,7 +184,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const hanger=page.locator('[data-santa-state]');
      const tap=()=>touch ? santa.tap() : santa.click();
      await expect(santa).toBeVisible();
-     expect(await hanger.evaluate(el=>getComputedStyle(el,'::before').height)).toBe(touch?'82px':'116px');
+     const rope=await hanger.evaluate(el=>{
+       const hero=el.closest('.swap-hero').getBoundingClientRect();
+       const style=getComputedStyle(el,'::before');
+       const end=el.getBoundingClientRect().bottom-parseFloat(style.bottom);
+       return {startsAtHero:end-parseFloat(style.height)<=hero.top,visibleLength:end-hero.top};
+     });
+     expect(rope.startsAtHero).toBe(true);
+     expect(rope.visibleLength).toBeGreaterThanOrEqual(touch?105:145);
      await tap();
      const card=page.getByRole('dialog').filter({hasText:'Santa’s surprise'});
      const again=card.getByRole('button',{name:'Tap Santa again'});
@@ -983,10 +995,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByRole('heading',{name:'Coffee Rave',exact:true})).toBeVisible();
 
    await page.goto(base+'/past/');
-   await page.getByRole('link',{name:/Open diary/}).tap();
-   await expect(page.getByRole('heading',{name:'Goransh Live.'})).toBeVisible();
-   await expect(page.getByText('Event clips coming soon.')).toBeVisible();
-   await expect(page.getByRole('heading',{name:'One last song'})).toBeVisible();
+   await page.locator('a[href="/past/?diary=memory-801"]').tap();
+   await expect(page.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Open photo',exact:true})).toHaveCount(2);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(shots) await page.screenshot({path:path.join(shots,`05-diary-${width}.png`), animations:'disabled'});
    await pauseForDemo();
