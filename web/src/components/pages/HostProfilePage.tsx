@@ -41,7 +41,7 @@ export default function HostProfilePage() {
   const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0 && isDiscoveryEvent(e));
   const count = p.reviews.length;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, p.reviews.filter((r) => r.rating === s).length] as const);
-  const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && isDiscoveryEvent(x)));
+  const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && isDiscoveryEvent(x) && x.completedVerified === true));
 
   const hosted = past.length;
   const cityLabel = cityName(p.city);
@@ -79,7 +79,7 @@ export default function HostProfilePage() {
         <section className="hp2-stats" aria-label="Host stats">
           {([
             [avg ? avg.toFixed(1) : "New", avg ? `rating · ${count} review${count > 1 ? "s" : ""}` : "no reviews yet", "★"],
-            [String(hosted), hosted === 1 ? "plan hosted" : "plans hosted", "🎙️"],
+            [String(hosted), hosted === 1 ? "verified recent meetup" : "verified recent meetups", "🎙️"],
             [String(upcoming.length), "coming up", "📅"],
             [cityLabel, "home city", "📍"],
           ] as const).map(([v, l, ic], i) => (
@@ -111,7 +111,7 @@ export default function HostProfilePage() {
               <div className="hp2-sum">
                 <b>{avg!.toFixed(1)}</b>
                 <span className="st" aria-hidden="true">{"★".repeat(Math.round(avg!))}<i>{"★".repeat(5 - Math.round(avg!))}</i></span>
-                <small>{count} review{count > 1 ? "s" : ""} from checked-in guests</small>
+                <small>{count} review{count > 1 ? "s" : ""} from eligible guests</small>
                 <div className="hp-dist" aria-label="Rating breakdown">{dist.map(([st, n]) => (
                   <div key={st}><span>{st}★</span><div><motion.i initial={{ width: 0 }} whileInView={{ width: `${(n / count) * 100}%` }} viewport={{ once: true }} transition={{ duration: 0.6 }} /></div><small>{n}</small></div>
                 ))}</div>
@@ -124,7 +124,7 @@ export default function HostProfilePage() {
                 </li></Reveal>
               ))}</ul>
             </div>
-          ) : <div className="hp2-empty"><span aria-hidden="true">💬</span><b>No reviews yet.</b><p>Only guests who were checked in at a plan can leave a review.</p></div>}
+          ) : <div className="hp2-empty"><span aria-hidden="true">💬</span><b>No reviews yet.</b><p>Only eligible guests who booked or checked in at a plan can leave a review.</p></div>}
         </section>
 
         {past.length > 0 && (

@@ -151,7 +151,7 @@ export function InviteClaimer() {
     let code: string | null = null;
     try { code = localStorage.getItem("mt-ref"); } catch { /* ignore */ }
     if (!code) return;
-    auth.client.rpc("claim_invite", { p_code: code }).then(() => { try { localStorage.removeItem("mt-ref"); } catch { /* ignore */ } });
+    auth.client.rpc("claim_invite", { p_code: code }).then(({ error }) => { if (!error) { try { if(localStorage.getItem("mt-ref")===code)localStorage.removeItem("mt-ref"); } catch { /* ignore */ } } });
   }, [auth.client, auth.me]);
   return null;
 }

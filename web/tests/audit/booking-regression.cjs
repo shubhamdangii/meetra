@@ -18,7 +18,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
  async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
+  state.tribes=[[],[]];state.watch=[];state.savedAlerts=true;state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -93,6 +93,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     }else if(state.loadFail&&url.searchParams.get('select')?.includes('occupation')){status=500;data={message:'Load unavailable'}}else data=[state.users[i]];
    }
    else if(op==='user_private')data=[state.private[i]];
+   else if(op==='my_waitlist_offer')data=state.offer??null;
+   else if(op==='accept_waitlist_offer'){state.offer.accepted_at=new Date().toISOString();data=true;}
+   else if(op==='my_tribes')data=state.tribes[i];
+   else if(op==='save_my_tribes'){state.tribes[i]=body.p_tribes;data=state.tribes[i];}
+   else if(op==='my_saved_event_watches')data=state.watch;
+   else if(op==='set_saved_event_watch'){state.watch=body.p_enabled?[...new Set([...state.watch,body.p_ref])]:state.watch.filter(x=>x!==body.p_ref);data=body.p_enabled;}
+   else if(op==='my_saved_alert_preference')data=state.savedAlerts;
+   else if(op==='set_saved_alert_preference'){state.savedAlerts=body.p_enabled;data=state.savedAlerts;}
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
@@ -104,6 +112,44 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ await check("Community discovery: solo event excludes companions and filters actual events",async()=>{
+   const f=await fixture({width:390}),{page:p,state:s}=f;
+   s.plans[3].tags=["Hosted","Come Alone Club"];s.plans[3].title="Solo Board Games";
+   await p.reload();await expect(p.locator("#book input[type=checkbox]")).toBeDisabled();
+   await expect(p.getByText("Come Alone Club · one seat per booking")).toBeVisible();
+   await p.goto(base+"/events/?solo=1&booking=open");await expect(p.getByRole("heading",{name:"Solo Board Games"})).toBeVisible();
+   await expect(p.getByRole("button",{name:"Come Alone Club",exact:true})).toHaveAttribute("aria-pressed","true");
+   await close(f);
+ });
+ await check("Community discovery: profile preferences save, reload and filter Explore",async()=>{
+   const f=await fixture(),{page:p,state:s}=f;s.plans[3].category="food";s.plans[3].title="Foodie Dinner";
+   await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
+   await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
+   await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
+   await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
+   await close(f);
+ });
+ await check("Community discovery: full event seat alerts can be toggled",async()=>{
+   const f=await fixture(),{page:p,state:s}=f;s.count=12;await p.reload();
+   await p.getByRole("button",{name:"🔔 Notify when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
+   await p.reload();await p.getByRole("button",{name:"🔔 Stop seat alerts"}).click();await expect.poll(()=>s.watch).toEqual([]);
+   await close(f);
+ });
+ await check("Community discovery: waitlist invite confirms interest without booking approval",async()=>{
+   const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
+   s.offer={expires_at:new Date(Date.now()+3600000).toISOString(),accepted_at:null,expired_at:null};
+   await p.reload();await p.getByRole("button",{name:"I'm still interested"}).click();await expect(p.getByText("Interest confirmed · awaiting host/team approval.")).toBeVisible();
+   expect(s.bookings[0].status).toBe("pending");await close(f);
+ });
+ await check("Community discovery: cancellation sends selected reason atomically",async()=>{
+   const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
+   await p.reload();await p.getByRole("button",{name:"Cancel my request"}).click();
+   await p.getByLabel("Reason (optional)").selectOption("schedule");await p.getByRole("button",{name:"Yes, cancel"}).click();
+   await expect.poll(()=>s.bookings[0].status).toBe("cancelled");expect(s.bookings[0].cancellation_reason).toBe("schedule");
+   await close(f);
+ });
+
  for (const width of [320, 390, 600, 601, 820, 900, 1366]) {
    await check(`swap hero shows the city, event link and hanging cards at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });

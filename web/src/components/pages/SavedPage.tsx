@@ -1,4 +1,5 @@
 "use client";
+import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
@@ -59,10 +60,11 @@ export default function SavedPage() {
     cancelLock.current = true; setCancelling(true);
     try {
     const e = byId(r.plan_ref);
-    const ok = await confirm({ title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
+    let cancellationReason: string | null = null;
+    const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType)}` });
     if (!ok) return;
-    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", r.id).eq("status", r.status).select("id");
+    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
@@ -118,7 +120,7 @@ export default function SavedPage() {
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
         {!ready ? <div className="skeleton" style={{minHeight:140}} /> : saved.length ? <div className="plan-list">{saved.map(e => <article className="plan-row" key={e.id}>
           <PlanHeader e={e} label="Saved" tone="neutral" />
-          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link><button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id, saved.length === 1)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
+          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link>{bookingState(e,now)==="open"&&<SavedSeatWatch eventId={e.id}/>}<button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id, saved.length === 1)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
         </article>)}</div> : <Empty title="Nothing saved yet">Tap the ♡ on any plan to save it for later.<div>{find}</div></Empty>}
       </section>
     </div>
@@ -228,6 +230,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       </div>}
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Once a seat opens, our team will review your request. Please also check your Spam, Junk or Promotions folder for email updates.</p>}
+      {!past && r?.status==="pending" && <WaitlistOffer requestId={r.id}/>}
       {!past && r?.status === "pending" && <p className="plan-note">Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}

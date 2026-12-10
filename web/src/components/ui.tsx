@@ -129,6 +129,8 @@ function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> 
   return <Tag className={props.className}>{props.children}</Tag>;
 }
 
+import { isSoloEvent } from "@/lib/tribes";
+
 export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean }) {
   const { city } = useApp();
   const real = e.key.startsWith("x");
@@ -161,6 +163,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
       {!ended && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
+        {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
         <div className="event-card-heading">
           <span className="when">{e.time}</span>
           <h3 className="event-card-line" title={e.title}>{e.title}</h3>

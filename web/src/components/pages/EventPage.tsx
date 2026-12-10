@@ -6,6 +6,8 @@ import PaidEventPrompt from "../PaidEventPrompt";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import styles from "./EventPage.module.css";
 import { useSearchParams } from "next/navigation";
+import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
+import { isSoloEvent } from "@/lib/tribes";
 import { cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
@@ -247,7 +249,8 @@ function EventDetails() {
   const iceQuestion = e.id === "x1125-bhilwara-20261213"
     ? "If the mic came to you for 30 seconds, what would you sing?"
     : seatIcebreaker(e);
-  const friendUnavailable = e.seats < 2 || left === 1;
+  const soloOnly=isSoloEvent(e);
+  const friendUnavailable = soloOnly || e.seats < 2 || left === 1;
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
@@ -255,7 +258,7 @@ function EventDetails() {
     bookingLock.current = true;
     try {
     setRequestError("");
-    if (friendUnavailable && friend) return setRequestError("Only one seat is available. Uncheck the friend option to continue.");
+    if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
     if (auth.enabled && !auth.requireLogin(`/event/?id=${e.id}`)) return;
     const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
@@ -310,10 +313,11 @@ function EventDetails() {
     cancelLock.current = true;
     setCancelling(true);
     try {
-    const ok = await confirm({ title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
+    let cancellationReason: string | null = null;
+    const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
       body: `${e.title} · ${fmtDay(e.date)}.${cancellationNotice(myReq, e.priceType)}` });
     if (!ok) return;
-    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled" }).eq("id", myReq.id).eq("status", myReq.status).select("id");
+    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", myReq.id).eq("status", myReq.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
@@ -448,6 +452,7 @@ function EventDetails() {
                 <a className="linkish" href="#where">View meeting details</a>
                 <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /><CommunityChatLink planRef={e.id} /></div>
               </>}
+              {myReq?.status==="pending"&&!lapsed&&<WaitlistOffer requestId={myReq.id}/>}
               {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" disabled={cancelling} onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
             </motion.div>
           ) : (
@@ -455,7 +460,7 @@ function EventDetails() {
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
               {(!auth.enabled || auth.session) && <>
                 <div className={`field ${styles.icebreaker}`}><label htmlFor="ice">{iceQuestion} <small>(required)</small></label><textarea id="ice" required rows={2} placeholder={desktop ? "Your answer" : undefined} maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
-                <label className="check"><input type="checkbox" disabled={friendUnavailable && !friend} checked={friend} onChange={(x) => { setFriend(x.target.checked); if (!x.target.checked) { setFriendName(""); setFriendMobile(""); } }} /> {friendUnavailable && !friend ? "Only one seat available for this request" : "I’m bringing a friend (+1)"}</label>
+                <label className="check"><input type="checkbox" disabled={friendUnavailable && !friend} checked={friend} onChange={(x) => { setFriend(x.target.checked); if (!x.target.checked) { setFriendName(""); setFriendMobile(""); } }} /> {soloOnly ? "Come Alone Club · one seat per booking" : friendUnavailable && !friend ? "Only one seat available for this request" : "I’m bringing a friend (+1)"}</label>
                 {friend && <fieldset className={styles.companion}>
                   <legend>Friend’s details</legend>
                   <div className="field"><label htmlFor="friend-name">Full name</label><input id="friend-name" required maxLength={120} value={friendName} onChange={(x) => setFriendName(x.target.value)} /></div>
@@ -484,6 +489,7 @@ function EventDetails() {
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
           <SaveButton id={e.id} label />
+          {!closed && full && <SavedSeatWatch eventId={e.id} />}
           <button className="btn btn-white btn-sm" onClick={share} aria-label="Share">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share
           </button>

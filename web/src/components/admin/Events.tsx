@@ -210,7 +210,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
       <div className="field span2"><label>Description</label><textarea aria-label="Description" rows={3} maxLength={600} value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
       <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} /></div>
-      <div className="field span2"><label>Tags (comma separated, max 4)</label><input aria-label="Tags (comma separated, max 4)" value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Women only" /></div>
+      <div className="field span2"><label>Tags (comma separated, max 4)</label><input aria-label="Tags (comma separated, max 4)" value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Come Alone Club" /><label className="check"><input type="checkbox" checked={value.tags.split(",").some(t=>t.trim().toLowerCase()==="come alone club")} onChange={e=>{const others=value.tags.split(",").map(t=>t.trim()).filter(t=>t&&t.toLowerCase()!=="come alone club");set("tags",(e.target.checked?["Come Alone Club",...others.slice(0,3)]:others).join(", "));}}/> Come Alone Club (one seat per booking)</label></div>
       </div>
     </div>
   );
