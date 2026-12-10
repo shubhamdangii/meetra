@@ -366,7 +366,7 @@ function EventDetails() {
   const poster = media ? (
       <div className={`ev-hero ${styles.portraitPoster}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} style={{ display: "block", width: "100%", height: "auto" }} />
+        <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} />
       </div>
     ) : (e.day >= 0 || pastPhoto) && (
       <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} badge={false} /></motion.div>
@@ -424,7 +424,7 @@ function EventDetails() {
             <motion.form id="booking-form" key="form" onSubmit={request} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
               {(!auth.enabled || auth.session) && <>
-                <div className={`field ${styles.icebreaker}`}><label htmlFor="ice">{iceQuestion} <small>(required)</small></label><textarea id="ice" required rows={2} maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
+                <div className={`field ${styles.icebreaker}`}><label htmlFor="ice">{iceQuestion} <small>(required)</small></label><textarea id="ice" required rows={2} placeholder={desktop ? "Your answer" : undefined} maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
                 <label className="check"><input type="checkbox" disabled={friendUnavailable && !friend} checked={friend} onChange={(x) => { setFriend(x.target.checked); if (!x.target.checked) { setFriendName(""); setFriendMobile(""); } }} /> {friendUnavailable && !friend ? "Only one seat available for this request" : "I’m bringing a friend (+1)"}</label>
                 {friend && <fieldset className={styles.companion}>
                   <legend>Friend’s details</legend>
