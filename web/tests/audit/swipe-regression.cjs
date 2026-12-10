@@ -23,6 +23,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
    if(name==='me')data=[];
    if(name==='cities')data=[{name:'Ahmedabad',slug:'ahmedabad',is_live:true},{name:'Jaipur',slug:'jaipur',is_live:true}];
    if(name==='custom_plans')data=plans;
+   if(name==='event_catalog_verification')data=plans.map(p=>({plan_ref:p.plan_ref,ready:true,completed:false}));
    if(name==='my_discover_swipes')data=[...votes].filter(([,v])=>v).map(([plan_ref,direction])=>({plan_ref,direction}));
    if(name==='record_discover_swipe'){writes++;if(delay)await new Promise(r=>setTimeout(r,delay));if(fail)return route.fulfill({status:500,json:{message:'Test interruption'}});votes.set(body.p_plan_ref,body.p_direction)}
    if(name==='discover_swipe_counts'&&rankFail)return route.fulfill({status:500,json:{message:'Ranking unavailable'}});
@@ -36,7 +37,16 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
   assert.equal(await card.count(),1);assert.equal(await rank.locator('ol li').count(),5);
   assert.equal(await rank.locator('ol li img').count(),5);
   let r=await card.boundingBox();assert(r.height>r.width);assert(r.x>=0&&r.x+r.width<=width+1);
-  const controls=page.getByRole('button',{name:'Undo last choice'});const cb=await controls.boundingBox(),rb=await rank.boundingBox();assert(cb.y>=r.y+r.height);assert(rb.y>cb.y+cb.height);
+  const controls=page.getByRole('button',{name:'Undo last choice'});const cb=await controls.boundingBox(),rb=await rank.boundingBox();assert(cb.y>=r.y+r.height);if(width>=900){
+   assert(rb.x>=r.x+r.width+20,'desktop ranking should appear beside the card');
+   assert(rb.y<=r.y+10,'ranking should start near the top of the swipe card');
+   assert(rb.y+rb.height<=844,'all five ranks should fit in the initial viewport');
+   await page.setViewportSize({width:1024,height:768});
+   const compactCard=await card.boundingBox(),compactRank=await rank.boundingBox();
+   assert(compactRank.x>compactCard.x+compactCard.width && compactRank.y+compactRank.height<=768,'compact laptop should fit both card and top five');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow');
+   await page.setViewportSize({width,height:844});
+  }else assert(rb.y>cb.y+cb.height,'mobile ranking should stay below the controls');
   await page.screenshot({path:`/tmp/discover-front-${width}.png`});
   const title=await card.getAttribute('aria-label');await page.getByRole('button',{name:'The Plan'}).click();
   await page.getByRole('button',{name:'Back',exact:false}).waitFor();await page.waitForTimeout(450);assert.equal(writes,0);
@@ -49,6 +59,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
    else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y,{steps:14});await page.mouse.up()}}
   await drag(width===320?115:140);await page.getByRole('status').filter({hasText:'Right swipe saved'}).waitFor();await page.waitForTimeout(450);assert.equal(writes,1);assert.equal(choices.get(plans[0].plan_ref),'right');
   await rank.getByText(/ · 16 swipes$/).waitFor();
+  if(width>=900){const next=await rank.boundingBox(); assert(next.y>=0&&next.y<844&&next.x>r.x+r.width,"updated ranking remains beside the deck");}
   await page.reload();await card.waitFor();assert.notEqual(await card.getAttribute('aria-label'),title);assert.equal(writes,1);
   await drag(-115);await page.getByRole('status').filter({hasText:'Passed. No positive'}).waitFor();assert.equal(writes,2);
   await page.waitForTimeout(450);await controls.click();await page.waitForTimeout(450);assert.equal(writes,3);

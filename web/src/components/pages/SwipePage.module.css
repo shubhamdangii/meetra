@@ -140,3 +140,22 @@
   .idea{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){.actions button:active,.cardButtons>*:active{transform:none}.ghost,.tabs button{transition:none}}
+
+/* Desktop discovery: keep the city leaderboard in view while voting.
+   Below the breakpoint retain the original single-column mobile experience. */
+@media(min-width:900px){
+  .swipePage{max-width:1060px;padding:22px 32px 42px}
+  .swipePage .heading{max-width:760px}
+  .swipePage .tabs{max-width:440px}
+  .swipeLayout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:start}
+  .swipeLayout>div{min-width:0}
+  .swipeLayout .stage{height:clamp(440px,60svh,540px);overflow:clip;overflow-clip-margin:22px}
+  .swipeLayout .ranking{position:sticky;top:88px;margin-top:0;border:1px solid var(--bd);padding:18px;border-radius:26px;background:#fff;box-shadow:0 12px 32px #30440412;min-width:0}
+  .swipeLayout .rankHeading h2{font-size:30px;line-height:1.15}
+  .swipeLayout .rankNote{margin:6px 0 12px}
+  .swipeLayout .rankList{gap:8px}
+  .swipeLayout .rankList li{padding:8px 10px}
+  .swipeLayout .rankList img{width:44px;height:44px}
+  .swipeLayout .rankText>div:first-child{font-size:14px}
+  .swipeLayout .rankText small{font-size:11px}
+}
