@@ -8,6 +8,7 @@ import { useAuth } from "../AuthProvider";
 import { Modal } from "../admin/shared";
 import { PhotoCropper } from "../PhotoCropper";
 import { compressImage } from "@/lib/imageCompress";
+import { HOST_COVERS, hostCoverUrl, resolveHostCover } from "@/lib/host-covers";
 import type { MyHost } from "./HostDesk";
 
 type F = { name: string; bio: string; phone: string; email: string; instagram: string };
@@ -23,18 +24,20 @@ const friendly = (e: unknown) => { const m = (e as { message?: string })?.messag
 export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost; open: boolean; onClose: () => void; onSaved: (h: MyHost) => void }) {
   const auth = useAuth(); const { toast, confirm } = useApp();
   const [f, setF] = useState<F>(toForm(host));
+  const [coverPreset, setCoverPreset] = useState<number | null>(host.cover_preset ?? null);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [err, setErr] = useState<{ field: keyof F | "photo" | ""; text: string } | null>(null);
   const [busy, setBusy] = useState(false); const saving = useRef(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);   // the new photo, shown while it uploads
   const [stage, setStage] = useState<"" | "compress" | "upload" | "save" | "done">("");
-  useEffect(() => { if (open) { setF(toForm(host)); setErr(null); setStage(""); setPreview(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setF(toForm(host)); setCoverPreset(host.cover_preset ?? null); setCoverOpen(false); setErr(null); setStage(""); setPreview(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const set = (k: keyof F) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setErr(null); setF((x) => ({ ...x, [k]: e.target.value })); };
   // the saved values (not the half-typed form) are sent with a photo change, so the photo saves on its own
   const payload = (h: MyHost, photo: string | null, v: F = toForm(h)) => ({ name: v.name, bio: v.bio, photo_url: photo, phone: v.phone, email: v.email, instagram: v.instagram });
-  const rpcSave = async (p: ReturnType<typeof payload>) => {
+  const rpcSave = async (p: ReturnType<typeof payload> & { cover_preset?: number | null }) => {
     const { data, error } = await auth.client!.rpc("host_update_my_profile", { p });
     if (error) throw error;
     return data as MyHost;
@@ -92,7 +95,7 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
     if (v.instagram && v.instagram !== was.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(v.instagram)) return setErr({ field: "instagram", text: "Instagram usernames use letters, numbers, dots and underscores only." });
     saving.current = true; setBusy(true); setErr(null); setStage("");
     try {
-      const h = await rpcSave(payload(host, host.photo_url, v));
+      const h = await rpcSave({ ...payload(host, host.photo_url, v), cover_preset: coverPreset });
       onSaved(h); toast("Profile saved ✓ It's live now"); onClose();
     } catch (e) {
       const m = friendly(e);
@@ -128,6 +131,23 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
         {stage && <div className="hpe-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={stageText}>
           <div className="welcome-bar"><i style={{ width: `${pct}%` }} /></div><small>{stageText}</small></div>}
         <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); void upload(fl); }} />
+
+        <section className="hpe-cover-section" aria-label="Profile cover">
+          <div className="hpe-cover-preview" style={{ backgroundImage: `linear-gradient(180deg,rgba(22,18,43,.15),rgba(22,18,43,.65)),url(${resolveHostCover(coverPreset, host.gallery)})` }}>
+            <span className="hpe-cover-avatar">{shown ? <img src={shown} alt="" /> : host.name[0]}</span>
+          </div>
+          <div className="hpe-cover-heading"><div><b>Cover photo</b><small>{HOST_COVERS.find(c => c.id === coverPreset)?.label ?? "Default cover"} · visible on your public profile</small></div>
+            <button type="button" className="btn btn-white btn-sm" aria-expanded={coverOpen} aria-controls="hpe-cover-choices" disabled={busy} onClick={() => setCoverOpen(x => !x)}>{coverOpen ? "Done" : "Choose cover"}</button></div>
+          {coverOpen && <fieldset id="hpe-cover-choices" className="hpe-cover-choices" disabled={busy}>
+            <legend>Choose your vibe</legend>
+            <label className="hpe-cover-default"><input type="radio" name="host-cover" checked={coverPreset === null} onChange={() => setCoverPreset(null)} /> Use default cover</label>
+            <div className="hpe-cover-grid">{HOST_COVERS.map(c => <label key={c.id} className={`hpe-cover-option${coverPreset === c.id ? " selected" : ""}`}>
+              <input type="radio" name="host-cover" checked={coverPreset === c.id} onChange={() => setCoverPreset(c.id)} />
+              <img src={hostCoverUrl(c.id)!} alt="" loading="lazy" /><span>{c.label}</span>
+              {coverPreset === c.id && <i aria-hidden="true">✓</i>}
+            </label>)}</div>
+          </fieldset>}
+        </section>
 
         <div className="field"><label htmlFor="hpe-name">Display name</label>
           <input id="hpe-name" value={f.name} onChange={set("name")} maxLength={60} autoComplete="name" {...inv("name")} /></div>
