@@ -87,3 +87,7 @@
   .login-layout .form-msg:empty{min-height:0;margin:0}
   .login-layout :is(.login-email-actions:empty,.email-box .login-typing-note){display:none}
 }
+
+@media (min-width:900px) and (hover:hover) and (pointer:fine) and (max-height:680px) {
+  .login-layout .auth-card h1{font-size:32px}
+}
