@@ -21,7 +21,7 @@ import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib
 import { eventAlbumPhotos, eventPageMedia } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
-import { areaPoint } from "@/lib/geo";
+import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
 import { usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
@@ -326,7 +326,7 @@ function EventDetails() {
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
               <span>{fmtDay(e.date)} · {e.time}{endLabel}</span></div>
             <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-              <span>{[e.area, city].filter(Boolean).join(", ")}</span></div>
+              <span>{publicAreaLabel(e.area, city)}</span></div>
           </div>
           <div className="meta" style={{ marginTop: 8 }}>
             {hostTba(e) ? <span className="host-tba">🎙️ Host not confirmed yet</span> : <>
@@ -385,6 +385,7 @@ function EventDetails() {
             <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid} />
             <details className={styles.disclosure}>
               <summary>Area map</summary>
+              {!pt.exact && <p className="muted">Map shows the city centre only; use the area search above for the listed locality. Exact meeting spot is not shown.</p>}
               <AreaMap center={[pt.lat, pt.lon]} zoom={pt.exact ? 14 : 12} radius={pt.exact ? 650 : 2500} height={200} />
             </details>
           </section>
@@ -445,7 +446,7 @@ function EventDetails() {
                       <div className="field"><label htmlFor="friend-mobile">Mobile number</label><input id="friend-mobile" type="tel" required maxLength={24} placeholder="+91 or 10 digits" value={friendMobile} onChange={(x) => setFriendMobile(x.target.value)} /></div>
                     </fieldset>}
                   </>}
-                  {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation depends on host availability.</p>}
+                  {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation requires both a host and confirmed meeting details.</p>}
                   {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
                   {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
                   <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
@@ -486,7 +487,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
   const ref = e.key.startsWith("x") ? e.id : null;
   const meet = useMeetingInfo(auth.client, ref);
   const loc = useEventLocation(auth.client, ref, !!ref && !!auth.session);
-  const areaMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(areaPoint(e.area,e.city).areaName ? `${areaPoint(e.area,e.city).areaName}, ${city}` : city)}`;
+  const areaMaps = publicAreaMapsUrl(e.area, e.city, city);
   const exactPin = loc?.allowed && !spotTiming ? loc.maps_url : null;
   const canShowVenue = !!loc?.allowed && !spotTiming;
   return <>
