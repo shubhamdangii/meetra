@@ -219,6 +219,9 @@ function EventDetails() {
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
   const seatsLabel = !closed && (!auth.client || counts) ? (full ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
   const bookingSummary = [audience, seatsLabel].filter(Boolean).join(" · ");
+  const bookingDeadline = !closed && e.bookingClosesAt
+    ? `Requests close ${e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}`
+    : null;
   const endDay = endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
   const overnight = startsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) !== endsAt(e).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
   const endLabel = e.end ? ` – ${overnight ? endDay + " " : ""}${e.end}` : "";
@@ -357,7 +360,7 @@ function EventDetails() {
         </div>
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ Host not confirmed yet</span> : <>
-          <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>
+          {!desktop && <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>}
           hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
         </div>
       </div>
@@ -384,10 +387,19 @@ function EventDetails() {
   );
   const booking = (
     <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
-      {!ended && <div className={`book-top ${styles.priceBand}`}><div className="amt">{priceShort(e)}</div><div><small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>{bookingSummary && <small>{bookingSummary}</small>}</div></div>}
+      {!ended && <div className={`book-top ${styles.priceBand}`}>
+        <div><div className="amt">{priceShort(e)}</div>
+          {desktop && <small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>}
+        </div>
+        <div>
+          {!desktop && <small>{myReq?.paid_at ? "Current event fee" : priceLabel(e)}</small>}
+          {bookingSummary && <small>{bookingSummary}</small>}
+          {desktop && bookingDeadline && <small>{bookingDeadline}</small>}
+        </div>
+      </div>}
       <div className="book-body">
         {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
-        {!closed && e.bookingClosesAt && <p className={styles.cutoff}>Requests close {e.bookingClosesAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>}
+        {!desktop && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
         {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
         <AnimatePresence mode="wait">

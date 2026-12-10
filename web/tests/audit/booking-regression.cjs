@@ -852,7 +852,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    f.state.bookingsFail=false;await f.page.getByRole('button',{name:'Retry',exact:true}).click();
    await expect(f.page.getByText('No upcoming plans')).toBeVisible();await close(f);
  });
- await check('desktop event poster and booking card match before and after adding a guest',async()=>{
+ await check('desktop event uses available width and keeps the poster and booking action above the fold',async()=>{
    const f=await fixture({width:1366,verified:true});
    try {
      const {page:p,state:s}=f;
@@ -862,17 +862,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const card=p.locator('#book');
      await expect(poster).toBeVisible();
      await expect(p.locator('#ice')).toBeVisible();
-     const sizes=()=>p.evaluate(()=>{
-       const poster=document.querySelector('.ev-hero').getBoundingClientRect();
-       const card=document.querySelector('#book');
-       const bookingColumn=card.parentElement.getBoundingClientRect();
-       return [poster.width-card.getBoundingClientRect().width,poster.height-bookingColumn.height,poster.top-bookingColumn.top];
-     });
-     await expect.poll(sizes).toEqual([0,0,0]);
+     for(const width of [1366,1800]){
+       await p.setViewportSize({width,height:768});
+       const layout=await p.evaluate(()=>{
+         const poster=document.querySelector('.ev-hero').getBoundingClientRect();
+         const card=document.querySelector('#book');
+         const column=card.parentElement.getBoundingClientRect();
+         const submit=card.querySelector('button[type="submit"]').getBoundingClientRect();
+         return {left:poster.left,right:innerWidth-column.right,aligned:poster.top===column.top,
+           widerBooking:column.width>poster.width,aboveFold:Math.max(poster.bottom,submit.bottom)<=innerHeight};
+       });
+       expect(layout).toMatchObject({aligned:true,widerBooking:true,aboveFold:true});
+       expect(layout.left).toBeLessThanOrEqual(width===1366?48:175);
+       expect(Math.abs(layout.left-layout.right)).toBeLessThanOrEqual(1);
+     }
      await p.getByRole('checkbox',{name:/bringing a friend/}).check();
      await expect(p.getByRole('textbox',{name:'Full name'})).toBeVisible();
      await expect(p.getByRole('textbox',{name:'Mobile number'})).toBeVisible();
-     await expect.poll(sizes).toEqual([0,0,0]);
      await p.setViewportSize({width:390,height:844});
      await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.ev-hero').getBoundingClientRect().top)).toBeLessThan(0);
    } finally { await close(f); }
