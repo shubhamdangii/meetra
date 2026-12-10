@@ -172,11 +172,23 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
   // Never invent coordinates for an unknown area. Keep every area selectable below the map.
   const near = all.filter(p => p.exact && center && kmBetween([p.lat, p.lon], center) < 30);
   const mapped = near.reduce((n,p) => n+p.count,0);
-  const picked = all.find(p => p.id === sel);
-  const pins = near.map(p => ({ ...p, label: `${p.label}: ${p.count} dates` }));
+  // Aliases of the same locality share one marker, but every original area remains selectable.
+  const clusters = new Map<string, typeof all[number]>();
+  for (const p of near) {
+    const id = `map:${p.lat}:${p.lon}`;
+    const existing = clusters.get(id);
+    if (existing) {
+      existing.es.push(...p.es);
+      existing.count += p.count;
+    } else clusters.set(id, { ...p, id, label: p.areaName ?? p.label, es: [...p.es] });
+  }
+  const mapAreas = [...clusters.values()];
+  const picked = all.find(p => p.id === sel) ?? mapAreas.find(p => p.id === sel);
+  const pins = mapAreas.map(p => ({ ...p, label: `${p.label}: ${p.count} dates` }));
+  const mapCenter: [number, number] | null = pins.length === 1 ? [pins[0].lat, pins[0].lon] : center;
   return (
     <motion.div className="pmap" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-      {center && near.length ? <AreaMap center={center} pins={pins} fit height={380} onPin={p => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">Area coordinates aren't available for these plans. Choose an area below.</div>}
+      {mapCenter && pins.length ? <AreaMap center={mapCenter} pins={pins} fit height={380} onPin={p => { setSel(p.id); buzz(); }} selected={sel} /> : <div className="empty">Area coordinates aren't available for these plans. Choose an area below.</div>}
       <p className="fine" style={{ marginTop: 8 }}>{mapped} of {list.length} dates mapped. Approximate areas only. All dates, including unmapped areas and trips, are available below.</p>
       <div role="group" aria-label="Event areas" style={{display:"flex", flexWrap:"wrap", gap:8, margin:"12px 0"}}>
         {all.map(p => <button key={p.id} type="button" className={`btn btn-sm ${sel === p.id ? "btn-ink" : "btn-white"}`} aria-pressed={sel === p.id} onClick={() => setSel(p.id)}>{p.label} ({p.count})</button>)}

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { type MeetEvent, eventUrl, hostNames, relDay } from "@/lib/events";
+import { type MeetEvent, eventUrl, hostNames, hostTba, relDay } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
@@ -165,6 +165,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
       const client = auth.client;
       const stale = "Request status, party size or access changed. Review the refreshed list before trying again.";
       if (s === "approved") {
+        const event = evOf(r);
+        if (event?.key.startsWith("x") && hostTba(event)) return notify("Assign a verified host before confirming this seat.", true);
         const { data, error } = await client.rpc("admin_approve_seat_request", {
           p_id: r.request_id, p_ref: r.plan_ref, p_expected_status: r.status, p_party_size: r.party_size,
         }).single<{ outcome: string; available_seats: number | null }>();

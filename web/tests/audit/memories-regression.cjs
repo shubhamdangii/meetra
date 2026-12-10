@@ -280,11 +280,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f=await fixture({width}),{page:p,state:s}=f;
    s.plans.push({...s.plans[3],id:806,plan_ref:'memory-806',city_slug:'bhilwara',title:'Bhilwara meetup'});
    await p.evaluate(()=>localStorage.setItem('mt-city',JSON.stringify('jaipur')));
-   await p.goto(base+'/events/');await expect(p.locator('.x-hero')).toContainText('Jaipur');
+   await p.goto(base+'/events/');await expect(p.locator('.city-btn')).toHaveAccessibleName('Jaipur');
    await expect(p.locator('.x-city')).toHaveCount(0);
    await expect(p.getByText('Bhilwara meetup',{exact:true})).toHaveCount(0);
    await p.locator('.city-btn').click();await p.getByRole('dialog',{name:'Choose your city'}).getByRole('button',{name:/Bhilwara/}).click();
-   await expect(p.locator('.x-hero')).toContainText('Bhilwara');await expect(p.getByText('Bhilwara meetup',{exact:true})).toBeVisible();
+   await expect(p.locator('.city-btn')).toHaveAccessibleName('Bhilwara');await expect(p.getByText('Bhilwara meetup',{exact:true})).toBeVisible();
    await p.getByRole('button',{name:'Filters',exact:true}).click();await expect(p.getByRole('dialog',{name:'Filters'})).toBeVisible();
    await close(f);
  });

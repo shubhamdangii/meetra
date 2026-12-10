@@ -48,12 +48,12 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
    if(width<600){const c=await context.newCDPSession(page);await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/12,y}]});await page.waitForTimeout(16)}await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach()}
    else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y,{steps:14});await page.mouse.up()}}
   await drag(width===320?115:140);await page.getByRole('status').filter({hasText:'Right swipe saved'}).waitFor();await page.waitForTimeout(450);assert.equal(writes,1);assert.equal(choices.get(plans[0].plan_ref),'right');
-  await rank.getByText('16 swipes',{exact:true}).waitFor();
+  await rank.getByText(/ · 16 swipes$/).waitFor();
   await page.reload();await card.waitFor();assert.notEqual(await card.getAttribute('aria-label'),title);assert.equal(writes,1);
   await drag(-115);await page.getByRole('status').filter({hasText:'Passed. No positive'}).waitFor();assert.equal(writes,2);
   await page.waitForTimeout(450);await controls.click();await page.waitForTimeout(450);assert.equal(writes,3);
   fail=true;const before=await card.getAttribute('aria-label');await drag(115);await page.getByRole('status').filter({hasText:'Couldn’t save'}).waitFor();assert.equal(await card.getAttribute('aria-label'),before);fail=false;
-  extra=2;await rank.getByText('18 swipes',{exact:true}).waitFor({timeout:12000});
+  extra=2;await rank.getByText(/ · 18 swipes$/).waitFor({timeout:12000});
   await page.getByRole('link',{name:'Create This'}).click();await page.waitForURL('**/host/?new=1');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('minglos-discover-create')),plans[1].event_type);
   if(width===390){
@@ -67,7 +67,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
    let ideaCalls=0;await page.route('**/rest/v1/rpc/submit_plan_idea',async r=>{ideaCalls++;await new Promise(ok=>setTimeout(ok,300));await r.fulfill({json:null})});
    await page.getByRole('button',{name:'Sunrise trek and chai',exact:true}).click();await page.getByRole('button',{name:'Send my idea',exact:true}).dblclick();await page.getByRole('heading',{name:'Idea sent for Ahmedabad',exact:true}).waitFor();assert.equal(ideaCalls,1);
    await page.getByRole('button',{name:'Back to swiping',exact:true}).click();await card.waitFor();
-   delay=500;await drag(115);await page.getByRole('button',{name:'Ahmedabad',exact:true}).click();await page.getByRole('option',{name:'Jaipur',exact:false}).click();await page.waitForTimeout(800);delay=0;await card.waitFor();assert((await card.innerText()).includes('Jaipur'));assert.equal(await page.getByRole('status').filter({hasText:'Right swipe saved'}).count(),0);
+   delay=500;await drag(115);await page.getByRole('button',{name:'Ahmedabad',exact:true}).click();await page.getByRole('dialog',{name:'Choose your city'}).getByRole('button',{name:/Jaipur/}).click();await page.waitForTimeout(800);delay=0;await card.waitFor();assert((await card.innerText()).includes('Jaipur'));assert.equal(await page.getByRole('status').filter({hasText:'Right swipe saved'}).count(),0);
    const fake=(id)=>{const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:id,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'test-only',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id,aud:'authenticated',role:'authenticated',email:'swipe@example.invalid',user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}};
    const account=fake('10000000-0000-4000-8000-000000000001');
    await page.evaluate(s=>{localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));const c=new BroadcastChannel('sb-eqzwolwhecotwiphmjrd-auth-token');c.postMessage({event:'SIGNED_IN',session:s});c.close()},account);await page.waitForTimeout(500);await card.waitFor();

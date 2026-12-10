@@ -13,6 +13,8 @@ export const AREAS: Record<string, [number, number]> = {
   "Jagatpura": [26.823, 75.864], "Jal Mahal": [26.9535, 75.8462], "Jawahar Kala Kendra": [26.8936, 75.813], "Johari Bazaar": [26.9196, 75.827],
   "MI Road": [26.917, 75.81], "Malviya Nagar": [26.855, 75.815], "Mansarovar": [26.853, 75.766], "Nahargarh": [26.9373, 75.8155],
   "Raja Park": [26.899, 75.83], "Sanganer": [26.817, 75.786], "Sariska": [27.33, 76.43], "Tonk Road": [26.86, 75.802], "Vaishali Nagar": [26.911, 75.743],
+  // Gandhinagar: deliberately rounded public locality centres (not meeting venues).
+  "Gandhinagar": [23.22, 72.65], "Sargasan": [23.19, 72.62],
   // Ahmedabad
   "Adalaj": [23.1667, 72.58], "Bodakdev": [23.04, 72.51], "CG Road": [23.03, 72.56], "Kankaria": [23.006, 72.601], "Law Garden": [23.027, 72.56],
   "Manek Chowk": [23.024, 72.588], "Navrangpura": [23.037, 72.56], "Polo Forest": [23.98, 73.26], "Prahlad Nagar": [23.012, 72.51],
@@ -21,10 +23,11 @@ export const AREAS: Record<string, [number, number]> = {
 };
 
 /** Area → coordinates, falling back to the city centre. `exact` is false for the fallback. */
-export function areaPoint(area: string, city: string): { lat: number; lon: number; exact: boolean } {
-  const k = Object.keys(AREAS).find((a) => a.toLowerCase() === area.trim().toLowerCase());
+export function areaPoint(area: string, city: string): { lat: number; lon: number; exact: boolean; areaName?: string } {
+  const k = Object.keys(AREAS).find((a) => a.toLowerCase() === area.trim().toLowerCase())
+    ?? (city === "ahmedabad" && /\bsargasan\b/i.test(area) ? "Sargasan" : undefined);
   const p = k ? AREAS[k] : cityCenter(city) ?? [0, 0];
-  return { lat: p[0], lon: p[1], exact: !!k };
+  return { lat: p[0], lon: p[1], exact: !!k, areaName: k };
 }
 
 export const kmBetween = (a: [number, number], b: [number, number]) => {

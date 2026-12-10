@@ -286,7 +286,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const allPicked = pickable.length > 0 && chosen.length === pickable.length;
   useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const TABS: [Tab, string][] = admin ? [["live", "Live"], ["drafts", "Drafts"], ["over", "Past"]] : [["active", "Events"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
+  const TABS: [Tab, string][] = admin ? [["live", "Live"], ["drafts", "Drafts"], ["over", "Past"]] : [["active", "Events"], ["inactive", "Hidden"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
   const clearDate = () => { setDateF("any"); setDay(""); setFrom(""); setTo(""); };
   const clearFilters = () => { setSelecting(false); setSel(new Set()); setQ(""); setCity(lockCity ?? ""); setSort(SORT_ALL); clearDate(); setFocus(null); };
   const openTab = (t: Tab) => { setTab(t); setFocus(null); setSelecting(false); setSel(new Set()); if (t === "templates") clearDate(); };

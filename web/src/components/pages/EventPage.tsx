@@ -129,8 +129,9 @@ function EventDetails() {
     loadMine();
     if (auth.me?.display_name && auth.me.display_name !== "New member") setName((n) => n || auth.me!.display_name);
   }, [loadMine, auth.me]);
-  useLiveRefresh(loadMine, 60000);
-  useSeatStream(loadMine);
+  const refreshBooking = useCallback(() => { loadMine(); setCountRevision(n => n+1); }, [loadMine]);
+  useLiveRefresh(refreshBooking, 60000);
+  useSeatStream(refreshBooking);
   useEffect(() => {
     let active = true;
     setPos(null);
@@ -158,7 +159,8 @@ function EventDetails() {
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
-  const retryBooking = () => { setCountsError(false); setCountRevision(n => n+1); loadMine(); };
+  const accountUnavailable = auth.ready && !!auth.session && !auth.me;
+  const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
   const phase = eventPhase(e, clock);
@@ -284,7 +286,7 @@ function EventDetails() {
   const showStatus = myReq && myReq.status !== "cancelled";
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
-  const bookingCta = bookingError || countsError ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
+  const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? "Pay to confirm" : MOBILE_STATUS[myReq.status] ?? "View request"
     : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : "Request a seat";
 
@@ -377,7 +379,7 @@ function EventDetails() {
 
             {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
             <AnimatePresence mode="wait">
-              {(bookingError || countsError) ? <div key="booking-error" role="alert">Couldn’t check your booking or availability. <button type="button" onClick={retryBooking}>Retry</button></div> : bookingLoading ? <div key="booking-loading" role="status" aria-live="polite">Checking your booking and seat availability…</div> : waText ? (
+              {(bookingError || countsError || accountUnavailable) ? <div key="booking-error" role="alert">Couldn’t check your booking or availability. <button type="button" onClick={retryBooking}>Retry</button></div> : bookingLoading ? <div key="booking-loading" role="status" aria-live="polite">Checking your booking and seat availability…</div> : waText ? (
                 <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
               ) : !showStatus && closed ? (
                 <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -457,7 +459,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
   const ref = e.key.startsWith("x") ? e.id : null;
   const meet = useMeetingInfo(auth.client, ref);
   const loc = useEventLocation(auth.client, ref, !!ref && !!auth.session);
-  const areaMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.area}, ${city}`)}`;
+  const areaMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(areaPoint(e.area,e.city).areaName ? `${areaPoint(e.area,e.city).areaName}, ${city}` : city)}`;
   const exactPin = loc?.allowed && !spotTiming ? loc.maps_url : null;
   const canShowVenue = !!loc?.allowed && !spotTiming;
   return <>

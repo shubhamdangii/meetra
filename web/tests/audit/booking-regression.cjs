@@ -402,6 +402,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('button',{name:'Save',exact:true}).click();
    await expect(p.getByRole('button',{name:'Remove from saved',exact:true})).toBeVisible();
    await p.getByRole('button',{name:'Remove from saved',exact:true}).click();
+   await p.getByRole('button',{name:'Close card'}).click();
    await expect(p.getByRole('button',{name:'Save',exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
@@ -476,6 +477,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('button',{name:'Save',exact:true}).click();
    await expect(p.getByRole('button',{name:'Remove from saved',exact:true})).toBeVisible();
    await p.getByRole('button',{name:'Remove from saved',exact:true}).click();
+   await p.getByRole('button',{name:'Close card'}).click();
    await expect(p.getByRole('button',{name:'Save',exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await expect(p.locator('.x-filter-btn')).toHaveCSS('font-size','14px');
