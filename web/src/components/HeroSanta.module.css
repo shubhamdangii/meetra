@@ -16,18 +16,18 @@
 .hanger {
   position: relative;
   display: block;
-  padding-top: 32px;
+  padding-top: 40px;
 }
 
 .hanger::before {
   content: "";
   position: absolute;
-  top: -7px;
+  top: -38px;
   left: 50%;
   translate: -50% 0;
-  width: 2px;
-  height: 43px;
-  background: #a2723e;
+  width: 3px;
+  height: 82px;
+  background: repeating-linear-gradient(145deg,#704321 0 3px,#ac7541 3px 5px);
   border-radius: 2px;
   pointer-events: none;
   transform-origin: top;
@@ -74,8 +74,8 @@
     grid-template-columns: minmax(0, max-content);
     padding-inline-end: var(--hero-santa-space);
   }
-  .hanger { position: absolute; inset: -12px 0 auto auto; padding-top: 62px; }
-  .hanger::before { width: 3px; height: 73px; background: #996435; }
+  .hanger { position: absolute; inset: -25px 0 auto auto; padding-top: 76px; }
+  .hanger::before { top: -36px; width: 4px; height: 116px; }
   .ornament { width: var(--hero-santa-width); }
 }
 

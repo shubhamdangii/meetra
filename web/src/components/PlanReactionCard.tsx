@@ -13,7 +13,7 @@ export type PlanReaction =
   | { kind: "cancelled"; nextPlan?: MeetEvent }
   | { kind: "checkout"; amount: number | null }
   | { kind: "santa-left"; isHost: boolean }
-  | { kind: "santa"; title: string; detail: string };
+  | { kind: "santa"; title: string; detail: string; onTapAgain?: () => void };
 
 export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -63,7 +63,7 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
         </header>
         <div className={`${styles.body} ${tone.surface} ${reaction.kind === "nazar" ? tone.green : tone.red}${isChristmas ? ` ${styles.christmas}` : ""}`}>
           <span className={styles.stamp}>{copy.label}</span>
-          <h2 ref={heading} id={titleId} tabIndex={focusTitle ? -1 : undefined}>{copy.title}</h2>
+          <h2 ref={heading} id={titleId} aria-live={isChristmas ? "polite" : undefined} tabIndex={focusTitle ? -1 : undefined}>{copy.title}</h2>
           {reaction.kind === "checkout" && reaction.amount !== null && (
             <p className={styles.mainLine}>Hum toh bas {rupees(reaction.amount)} maang rahe the.</p>
           )}
@@ -79,6 +79,12 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
               {reaction.kind === "cancelled" && <Link className={styles.secondary} href={reaction.nextPlan ? eventUrl(reaction.nextPlan) : "/events/?booking=open"} onClick={onClose}>{reaction.nextPlan ? "See next plan" : "Find another plan"}</Link>}
               {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
             </>}
+          </div>}
+          {reaction.kind === "santa" && reaction.onTapAgain && <div className={styles.actions}>
+            <button type="button" className={styles.primary} onClick={() => {
+              onClose();
+              reaction.onTapAgain?.();
+            }}>Tap Santa again</button>
           </div>}
           {isChristmas ? <div className={styles.stars} aria-hidden="true">✦ ❋ ✦</div> : <div className={styles.barcode} aria-hidden="true" />}
         </div>
