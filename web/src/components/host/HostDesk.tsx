@@ -32,7 +32,7 @@ import "./host-studio.css";
 
 export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number;
   /** only the host themself gets these (for Edit profile) */
-  phone?: string | null; email?: string | null; instagram?: string | null };
+  cover_preset?: number | null; gallery?: string[]; phone?: string | null; email?: string | null; instagram?: string | null };
 type HE = {
   id: number; plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; ends_at: string; booking_closes_at: string;
   area: string; price: number; price_type: string; seats: number; emoji: string; blurb: string; steps: string[]; tags: string[];
