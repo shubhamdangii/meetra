@@ -1,0 +1,20 @@
+/* Price visibility only — paid cards and booking behaviour stay unchanged. */
+.free-card-badge{position:absolute;bottom:10px;left:10px;z-index:4;display:inline-flex;align-items:center;max-width:calc(100% - 20px);padding:6px 10px;border-radius:999px;background:var(--neon);color:var(--olive);font-size:11px;font-weight:800;letter-spacing:.035em;white-space:nowrap;box-shadow:0 3px 12px #30440426;pointer-events:none}
+.card .free-price,.laptop-event-body .free-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;padding:8px 10px;border-radius:10px;background:var(--sage);color:var(--olive);width:100%;min-width:0;white-space:normal}
+.card .free-price b,.laptop-event-body .free-price b{font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:nowrap}
+.card .free-price span,.laptop-event-body .free-price span{font-size:12px;line-height:1.3;white-space:normal}
+.card-free-booking .x-card-action{color:var(--olive);font-weight:800}
+.deck-card .deck-tag.free-deck-tag,.deck-card.front .deck-tag.free-deck-tag,.pr-price.free-row-price{background:var(--neon);color:var(--olive);font-weight:800}
+.explore .x-category-quick .free-quick-filter,.landing-below .laptop-filters .free-quick-filter{display:inline-flex;align-items:center;justify-content:center;background:var(--neon);color:var(--olive);border:1px solid var(--bd);padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;min-height:40px;flex:none}
+.explore .x-category-quick .free-quick-filter.on{background:var(--olive);color:white}
+.book .book-top.free-booking-band{background:var(--olive);color:white;gap:8px 12px}
+.book .free-booking-band .amt{color:var(--neon);font-size:clamp(23px,3vw,32px);line-height:1.2}
+.book .free-booking-band small{color:white}
+.free-mobile-book{gap:8px}
+.free-mobile-book>div{min-width:0;flex:1}
+.free-mobile-book b{display:block;color:var(--olive);font-size:18px;white-space:nowrap}
+.free-mobile-book small{display:block;font-size:11px;line-height:1.2}
+.free-mobile-book .btn{white-space:normal;text-align:center;max-width:55%;padding-inline:10px}
+.free-swipe-badge{background:var(--neon)!important;color:var(--olive)!important}
+.free-swipe-price{font-weight:700;color:var(--olive);white-space:normal!important;text-overflow:clip!important;overflow:visible!important}
+@media(max-width:380px){.free-card-badge{font-size:10px;padding:5px 8px;left:7px;bottom:7px}.free-mobile-book b{font-size:16px}.free-mobile-book .btn{font-size:12px}}

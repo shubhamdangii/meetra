@@ -199,6 +199,7 @@ export default function EventsPage() {
       </div>
 
       <div className="x-quick-dates x-category-quick" role="group" aria-label="Quick category filters">
+        <button type="button" className={`x-quick-date free-quick-filter${price === "free" ? " on" : ""}`} aria-pressed={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>Free booking</button>
         {(CATEGORIES as {id: string; label: string}[]).filter((c,i) => i < 5 || c.id === cat).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
         <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>More categories</button>
         <button type="button" className={`x-quick-date${openOnly ? " on" : ""}`} aria-pressed={openOnly} onClick={() => setParam("booking", openOnly ? "" : "open")}>Taking requests</button>

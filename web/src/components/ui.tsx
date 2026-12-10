@@ -6,7 +6,7 @@ import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, priceLabel, priceShort, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -29,7 +29,7 @@ const SOFT_POSTERS: [string, string][] = [
   ["#DFE4D5", "#C98F6E"], ["#E8DDC9", "#8E9C6E"], ["#EFE6DA", "#B9774F"], ["#D3D9C9", "#A8735C"],
   ["#F3D9CB", "#7E8C5A"], ["#E7EBDF", "#C08A66"], ["#EADFCC", "#6F7D52"], ["#E3E7DA", "#B07A60"],
 ];
-export function Poster({ e, title = false, badge = true, className = "" }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string }) {
+export function Poster({ e, title = false, badge = true, className = "", freeBooking = false }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string; freeBooking?: boolean }) {
   // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
   const [bg, ac] = SOFT_POSTERS[(e.pal >= 0 ? e.pal : 0) % SOFT_POSTERS.length] ?? palette(e.pal);
   const dark = false;
@@ -47,6 +47,7 @@ export function Poster({ e, title = false, badge = true, className = "" }: { e: 
       )}
       {title && !cover && <span className="ptitle">{e.title.split(" · ")[0]}</span>}
       {badge && <DateBadge date={e.date} />}
+      {freeBooking && <span className="free-card-badge">FREE BOOKING</span>}
     </div>
   );
 }
@@ -147,15 +148,16 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const phase = eventPhase(e, clock);
   const live = phase === "live";
   const ended = phase === "ended";
+  const free = hasFreeBooking(e);
   const animated = !compact && !ended;
   const tilt = useTilt(6);
   return (
-    <motion.article className={`card${ended ? " card-closed" : ""}${live ? " card-live" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+    <motion.article className={`card${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
       initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
       whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
       <span className="glare" aria-hidden="true" />
-      <Poster e={e} />
+      <Poster e={e} freeBooking={free && st === "open"} />
       {!ended && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
@@ -167,12 +169,12 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
         {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host to be announced" : hostLine(e)}</CardDetail>
         <div className="card-foot">
-          <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{priceShort(e)}</b><span>{priceLabel(e)}</span></CardDetail>
+          {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
           {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
         </div></>}
       </div>
-      <Link className="card-link" href={eventUrl(e)} aria-label={e.title}>{compact && <span className="x-card-action" aria-hidden="true">View details →</span>}</Link>
+      <Link className="card-link" href={eventUrl(e)} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );
 }

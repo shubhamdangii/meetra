@@ -10,7 +10,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, priceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -525,7 +525,7 @@ function PlanCarousel({ plans, controller, onChange, desktop = false }: {
   const router = useRouter();
   const sparse = plans.length < 5;
   return <CircularCarousel
-    items={plans.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), fallback: plan.emoji }))}
+    items={plans.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), subtitle: hasFreeBooking(plan) ? "FREE BOOKING" : undefined, fallback: plan.emoji }))}
     preset={sparse ? "orbit" : "cylinder"}
     intro="none"
     cardWidth={desktop ? 280 : 190}
@@ -774,7 +774,7 @@ export function Deck() {
                     <span className="deck-shade" aria-hidden="true" />
                     <span className="deck-pip"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>
                     {rel === 0 && <span className="deck-pip deck-pip-b" aria-hidden="true"><small>{DOW[e.date.getDay()].toUpperCase()}</small>{e.date.getDate()}</span>}
-                    <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : e.priceType === "free" ? "₹0 booking fee" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
+                    <span className={`deck-tag${phase === "live" ? " live" : phase === "ended" ? " ended" : hasFreeBooking(e) ? " free-deck-tag" : ""}`}>{phase === "live" ? "Live · booking closed" : phase === "ended" ? "Ended" : hasFreeBooking(e) ? "FREE BOOKING" : e.day === 0 ? "Today" : e.day === 1 ? "Tomorrow" : priceShort(e)}</span>
                     {rel !== 0 && <b className="deck-title">{short(e.title)}</b>}
                     {rel === 0
                       ? <Link className="deck-hit" href={eventUrl(e)} draggable={false} aria-label={`${e.title}, ${relDay(e.date, today)} ${e.time}`} />
@@ -794,7 +794,7 @@ export function Deck() {
               <AnimatePresence mode="wait">
                 <motion.div key={cur.id} className="deck-info" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
                   <h3 className="event-card-line" title={cur.title}>{cur.title}</h3>
-                  <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}{circular && ` · ${cur.priceType === "free" ? "₹0 booking fee" : priceShort(cur)}`}</p>
+                  <p className="event-card-line" title={cur.area}>{cur.area || cityName(cur.city)}{circular && ` · ${hasFreeBooking(cur) ? "FREE BOOKING" : priceShort(cur)}`}</p>
                   <p>{relDay(cur.date, today)}, {cur.time} · {hostLine(cur)}</p>
                 </motion.div>
               </AnimatePresence>
@@ -803,7 +803,7 @@ export function Deck() {
             <div className="deck-nav">
               <button type="button" className="deck-arrow" aria-label="Previous plan" disabled={n < 2} onClick={() => go(-1)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m11 18-6-6 6-6" /></svg></button>
               {cur && <Link className={`btn ${isSoldOut(cur, counts) ? "btn-white" : "btn-pink"}`} href={eventUrl(cur)}>
-                {isSoldOut(cur, counts) ? "Join the waitlist" : "Request a seat"}
+                {isSoldOut(cur, counts) ? "Join the waitlist" : hasFreeBooking(cur) ? "Request a free seat" : "Request a seat"}
               </Link>}
               <button type="button" className="deck-arrow" aria-label="Next plan" disabled={n < 2} onClick={() => go(1)}><Arrow /></button>
             </div>
@@ -1020,6 +1020,7 @@ function DesktopDiscovery() {
       </form>
       <div className="laptop-filters" role="group" aria-label="Meetup categories">
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
+        <Link className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
@@ -1044,7 +1045,7 @@ function DesktopPlanCarousel({ plans, today, city, counts }: {
   const event = plans[front] ?? plans[0];
   const eventCity = cityName(event.city);
   const place = city === "all" && event.area && event.area !== eventCity ? `${event.area} · ${eventCity}` : event.area || eventCity;
-  const action = isSoldOut(event, counts) ? "Join waitlist" : "View details";
+  const action = isSoldOut(event, counts) ? "Join waitlist" : hasFreeBooking(event) ? "Request a free seat" : "View details";
 
   return <div className="laptop-plan-carousel">
     {plans.length > 1 ? <>
@@ -1056,12 +1057,12 @@ function DesktopPlanCarousel({ plans, today, city, counts }: {
           className={index === front ? "on" : ""} aria-current={index === front || undefined}
           onClick={() => carousel.current?.focusIndex(index)} />)}
       </div>
-    </> : <Link href={eventUrl(event)} className="laptop-event-image" aria-label={event.title}><Poster e={event} badge={false} /></Link>}
+    </> : <Link href={eventUrl(event)} className="laptop-event-image" aria-label={event.title}><Poster e={event} badge={false} freeBooking={hasFreeBooking(event)} /></Link>}
     <div className="laptop-event-body">
       <h3 className="event-card-line" title={event.title}>{event.title}</h3>
       <p className="event-card-line" title={place}>{place}</p>
       <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-      <p><b>{priceShort(event)}</b> <span>{priceLabel(event)}</span></p>
+      <p className={hasFreeBooking(event) ? "free-price" : undefined}><b>{bookingPriceText(event)}</b> <span>{bookingPriceLabel(event)}</span></p>
       <div className="laptop-plan-actions">
         {plans.length > 1 && <button className="btn btn-white btn-sm" type="button" aria-label="Previous plan" onClick={() => carousel.current?.stepBy(-1)}>←</button>}
         <Link href={eventUrl(event)} className="btn btn-sun btn-sm">{action} <Arrow /></Link>
@@ -1128,7 +1129,7 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
     <Link href={eventUrl(e)} className="pr-row">
       <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
-      <span className="pr-price">{soldOut ? "Waitlist" : e.priceType === "free" ? "₹0 booking fee" : priceShort(e)}</span>
+      <span className={`pr-price${hasFreeBooking(e) && !soldOut ? " free-row-price" : ""}`}>{soldOut ? "Waitlist" : hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)}</span>
     </Link>
   );
 }
@@ -1151,7 +1152,7 @@ export function PriceRows() {
   );
   return (
     <section className="wrap sec price-rows">
-      {col("Free this week", "Free to book.", free, "/events/?price=free")}
+      {col("Free plans near you", "This week · no booking fee. Extras may apply.", free, "/events/?price=free")}
       {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99")}
     </section>
   );
@@ -1173,7 +1174,7 @@ export function TripBanner() {
           <span className="trip-txt">
             <small>{relDay(e.date, today)} · {e.time} · {e.area}</small>
             <b>{short(e.title)}</b>
-            <span className="trip-cta">{e.priceType === "free" ? "₹0 booking fee" : priceShort(e)} · See the plan <Arrow /></span>
+            <span className="trip-cta">{hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)} · See the plan <Arrow /></span>
           </span>
         </Link>
       </Reveal>
