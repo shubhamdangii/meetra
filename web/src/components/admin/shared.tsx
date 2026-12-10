@@ -2,7 +2,7 @@
 // Small building blocks shared by the admin desk.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
@@ -113,13 +113,13 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
     document.addEventListener("keydown",trap);
     return ()=>{if(modalNode) modalNode.dataset.open = "false";cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected && (!document.querySelector('.adm-modal[data-open="true"]') || prior.closest('.adm-modal[data-open="true"]')))prior.focus()};
   },[open,drawer,mounted]);
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
+    if (!open || !mounted) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop, .confirm-bg")) { const dialogs = document.querySelectorAll('.adm-modal[data-open="true"]'); if (dialogs[dialogs.length - 1] === drawerRef.current) onClose(); } };
     const unlock = lockScroll();
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); unlock(); };
-  }, [open, onClose]);
+  }, [open, mounted, onClose]);
   if (!mounted) return null;
   return createPortal(
     <AnimatePresence>

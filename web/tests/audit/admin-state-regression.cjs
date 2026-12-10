@@ -41,7 +41,7 @@ async function main(){
   const pay=read('Payments.tsx');start=pay.indexOf('  async function send()');body=compile(pay.slice(start,pay.indexOf('\n  return (',start)));
   for(const result of ['throw','unknown','success']){
     const sending={current:false};let busy=false,err=null,done=0;
-    const send=new Function('sending','problem','setErr','setBusy','call','pay','paise','reason','rs','onDone',body+';return send')(sending,null,v=>err=v,v=>busy=v,async()=>{if(result==='throw')throw Error('offline');return result==='success'?'req-id':undefined;},{id:1},100,'test',v=>v,()=>done++);
+    const send=new Function('client','sending','problem','setErr','setBusy','call','pay','paise','reason','rs','onDone',body+';return send')({rpc:async()=>({data:{unlocked:true,recent:true},error:null})},sending,null,v=>err=v,v=>busy=v,async()=>{if(result==='throw')throw Error('offline');return result==='success'?'req-id':undefined;},{id:1},100,'test',v=>v,()=>done++);
     await send();assert(!busy&&!sending.current);assert.equal(done,result==='success'?1:0);if(result!=='success')assert.match(err,/unconfirmed/);
   }
   console.log('PASS refund throw, unconfirmed response and success cleanup');
