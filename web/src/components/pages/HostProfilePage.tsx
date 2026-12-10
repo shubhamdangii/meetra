@@ -37,12 +37,12 @@ export default function HostProfilePage() {
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>
   );
 
-  const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0);
+  const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0 && e.verified === true);
   const count = p.reviews.length;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, p.reviews.filter((r) => r.rating === s).length] as const);
-  const past = p.events.filter((e) => !e.upcoming && e.status === "approved");
+  const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && x.completedVerified));
 
-  const hosted = p.events.filter((e) => e.status === "approved").length;
+  const hosted = past.length;
   const cityLabel = cityName(p.city);
   const cover = p.gallery[0] ?? null;
   const avg = count ? Number(p.avg_rating) : null;

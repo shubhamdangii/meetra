@@ -68,6 +68,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
    }
+   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.status==='approved'&&p.is_active!==false&&p.verificationPending!==true,completed:p.host_id!=null&&Date.parse(p.ends_at)<Date.now()}));
    else if(op==='photo_diaries')data=state.plans.map(p=>({...p,photos:p.plan_ref==='memory-801'?2:0,cover:p.image_url,first_at:p.starts_at,last_at:p.ends_at}));
    else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
    else if(op==='plan_reviews')data=state.notes;
@@ -849,7 +850,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(()=>s.verifies).toBe(1); expect(s.orders).toBe(1);
    await close(f);
  });
- await check('free host-less request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
+ await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
+ await check('unverified event cannot receive new requests and existing booking remains visible',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('Meetup verification pending');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);s.bookings=[booking()];await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await close(f)});
  await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);expect(s.writes.at(-1)?.icebreaker).toBeNull();await close(f)});
  await check('cancelled guest booking remains in History with no pass or payment actions', async () => {
    const f = await fixture({width:320});
