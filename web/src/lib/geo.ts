@@ -41,3 +41,16 @@ export const project = (lat: number, lon: number, z: number) => {
   const n = 256 * 2 ** z, s = Math.sin((lat * Math.PI) / 180);
   return { x: ((lon + 180) / 360) * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n };
 };
+
+/** Public area search uses the listed locality, never the private meeting point. */
+export function publicAreaLabel(area: string, cityLabel: string): string {
+  const label = area.trim();
+  if (!label) return cityLabel;
+  const cityParts = cityLabel.split("/").map(x => x.trim().toLowerCase()).filter(Boolean);
+  const words = label.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  return cityParts.some(part => words.includes(part)) ? label : [label, cityLabel].filter(Boolean).join(", ");
+}
+export function publicAreaMapsUrl(area: string, city: string, cityLabel: string): string {
+  const name = areaPoint(area, city).areaName ?? area;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(publicAreaLabel(name, cityLabel))}`;
+}
