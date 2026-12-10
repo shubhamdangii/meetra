@@ -956,7 +956,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      s.count=12;
      await p.setViewportSize({width:390,height:844});
      await p.reload();
-     await expect(card).toContainText(/#2 on the waiting list/);
+     await expect(card).toContainText('Waitlist position #2');
      await expect(cancel).toBeVisible();
      expect((await metrics()).height).toBeLessThanOrEqual(175);
    } finally { await close(f); }
