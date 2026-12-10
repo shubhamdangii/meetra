@@ -59,6 +59,7 @@ export function HeroSanta() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (taps.current < 3) {
+      if (!document.activeElement?.closest("dialog")) ornament.current?.focus({ preventScroll: true });
       if (!reduced) {
         tug.current = ornament.current?.animate?.(
           [{ translate: "0 0" }, { translate: "0 8px", offset: .45 }, { translate: "0 0" }],
@@ -84,6 +85,9 @@ export function HeroSanta() {
 
     taps.current = 0;
     toast("Ab main ja raha hoon. Paanch minute mein milte hain! 🎅");
+    requestAnimationFrame(() => {
+      ornament.current?.closest(".swap-hero")?.querySelector<HTMLElement>(".hero-ctas a")?.focus({ preventScroll: true });
+    });
     const until = Date.now() + (reduced ? 0 : fallDuration) + breakDuration;
     setFalling(!reduced);
     setHiddenUntil(until);
