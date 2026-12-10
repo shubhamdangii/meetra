@@ -1,0 +1,20 @@
+.columns,
+.column {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+}
+
+@media (min-width: 960px) {
+  .page:global(.ticket-wrap) {
+    max-width: 1120px;
+    padding-inline: clamp(24px, 3vw, 40px);
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(24px, 3vw, 36px);
+    align-items: start;
+  }
+}

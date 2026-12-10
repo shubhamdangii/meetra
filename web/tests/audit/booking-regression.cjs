@@ -1037,6 +1037,28 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
+ await check('door pass uses desktop space and keeps the mobile reading order',async()=>{
+   const f=await fixture({width:1366}),{page:p,state:s}=f;
+   try {
+     s.bookings=[{...booking(),status:'approved',party_size:2}];
+     await p.setViewportSize({width:1366,height:768});
+     await p.goto(base+'/ticket/?id=memory-804');
+     await expect(p.getByRole('region',{name:'Seat approved'})).toBeVisible();
+     await expect(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+     await expect(p.locator('.pass-name')).toContainText('+1');
+     const layout=()=>p.evaluate(()=>{
+       const box=selector=>document.querySelector(selector).getBoundingClientRect();
+       return {width:box('.ticket-wrap').width, sideBySide:box('.ticket-facts').left>box('.pass').right,
+         stacked:box('.ticket-facts').top>box('.pass').bottom, qrWidth:box('.pass .qr').width,
+         qrHeight:box('.pass .qr').height, fits:document.documentElement.scrollWidth===innerWidth};
+     });
+     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:230,qrHeight:230,fits:true});
+     await expect(p.getByRole('link',{name:'Plan details',exact:true})).toBeVisible();
+     await expect(p.getByRole('button',{name:/Invite friends/})).toBeVisible();
+     await p.setViewportSize({width:390,height:844});
+     await expect.poll(layout).toMatchObject({width:390,sideBySide:false,stacked:true,qrWidth:230,qrHeight:230,fits:true});
+   } finally { await close(f); }
+ });
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
  await check('checkout dismissal opens a red card with the provider amount and permits a later attempt',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
