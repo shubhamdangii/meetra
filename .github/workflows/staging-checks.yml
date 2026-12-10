@@ -1,0 +1,27 @@
+name: Staging checks
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [staging]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run qa:config
+      - run: npm run test:unit

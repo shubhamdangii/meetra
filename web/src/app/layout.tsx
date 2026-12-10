@@ -6,7 +6,7 @@ import { Footer, Header } from "@/components/Chrome";
 import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { NotificationsProvider } from "@/components/Notifications";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
   icons: { icon: [{ url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
   referrer: "strict-origin-when-cross-origin",
+  ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
 };
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
+        {IS_STAGING && <div role="status" style={{padding:"8px 16px",textAlign:"center",background:"#f9dc84",color:"#392500",fontWeight:700,fontSize:13}}>STAGING · Test environment — no live bookings or payments</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <AppProvider>
@@ -76,8 +78,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
             <Footer />
-            <PwaSetup />
-            <InstallBanner />
+            {!IS_STAGING && <PwaSetup />}
+            {!IS_STAGING && <InstallBanner />}
           </NotificationsProvider>
           </AppProvider>
         </AuthProvider>

@@ -12,7 +12,7 @@ export const creds = (r: Role | "admin2") => { const a = readEnv(path.join(ROOT,
 /** Flows that create an approval request notify every other main admin, which on the live project means real people. They are skipped on purpose. */
 export const NOTIFIES_REAL_ADMINS = "NOT TESTED on live: this flow notifies every other main admin (real people)";
 
-/** One Supabase project only (live). QA tests create and use QA_ data on it; see tests/seed/seed.mjs for the guard. */
+/** Separate staging Supabase project. QA tests create and use QA_ data on it; see tests/seed/seed.mjs for the guard. */
 export const test = base;
 export { expect };
 export type { Page, Locator };
@@ -29,11 +29,13 @@ export function collectErrors(page: Page) {
 }
 
 // ---------- helpers shared by the QA specs ----------
-/** The project URL and public anon key, read from web/src/lib/config.ts (public by design; no secret involved). */
+/** Explicit stage-only API credentials; never read the production fallback. */
 export const tenv = () => {
-  const src = fs.readFileSync(path.join(ROOT, "web/src/lib/config.ts"), "utf8");
-  const get = (k: string) => src.match(new RegExp(k + String.raw`:\s*(?:process\.env\.\w+\s*\|\|\s*)?"([^"]+)"`))![1];
-  return { TEST_SUPABASE_URL: get("supabaseUrl"), TEST_SUPABASE_ANON_KEY: get("supabaseAnonKey") };
+  const url = process.env.STAGING_SUPABASE_URL ?? "";
+  const key = process.env.STAGING_SUPABASE_ANON_KEY ?? "";
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/i.test(url) || url.includes("eqzwolwhecotwiphmjrd") || !key)
+    throw new Error("QA requires a separate staging Supabase project.");
+  return { TEST_SUPABASE_URL: url.replace(/\/$/,""), TEST_SUPABASE_ANON_KEY: key };
 };
 /** plan_ref (the id used in event page URLs) of a QA_ event, looked up through the public API. */
 export async function planRef(title: string): Promise<string> {

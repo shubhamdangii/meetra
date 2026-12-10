@@ -4,8 +4,10 @@
 // Run: npm run test:plan-ideas
 import fs from "node:fs"; import path from "node:path"; import pg from "pg"; import { randomUUID } from "node:crypto";
 
+import { guard, liveConfig } from "../seed/seed.mjs";
+guard(liveConfig().url);
 const root = path.resolve(import.meta.dirname, "../../..");
-const pw = fs.readFileSync(`${root}/.secrets/supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
+const pw = fs.readFileSync(`${root}/.secrets/staging-supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
 const u = new URL(fs.readFileSync(`${root}/supabase/.temp/pooler-url`, "utf8").trim());
 const c = new pg.Client({ host: u.hostname, port: +u.port, user: decodeURIComponent(u.username), password: pw, database: "postgres", ssl: { rejectUnauthorized: false } });
 

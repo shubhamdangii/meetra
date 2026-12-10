@@ -3,8 +3,10 @@
 // database inside ONE transaction that is always ROLLED BACK. Run: npm run test:host-profile
 import fs from "node:fs"; import path from "node:path"; import pg from "pg"; import { randomUUID } from "node:crypto";
 
+import { guard, liveConfig } from "../seed/seed.mjs";
+guard(liveConfig().url);
 const root = path.resolve(import.meta.dirname, "../../..");
-const pw = fs.readFileSync(`${root}/.secrets/supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
+const pw = fs.readFileSync(`${root}/.secrets/staging-supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
 const u = new URL(fs.readFileSync(`${root}/supabase/.temp/pooler-url`, "utf8").trim());
 const c = new pg.Client({ host: u.hostname, port: +u.port, user: decodeURIComponent(u.username), password: pw, database: "postgres", ssl: { rejectUnauthorized: false } });
 
@@ -24,7 +26,7 @@ async function as(who, sql, p = [], ip = null) {
   } catch (e) { await c.query("rollback to savepoint s"); await c.query("reset role"); await c.query("select set_config('request.jwt.claims', '', true)"); return { ok: false, err: e.message, rows: [] }; }
 }
 const VS = ["20261205070000_host_self_edit", "20261205080000_host_self_edit_fixes"];
-const BASE = "https://eqzwolwhecotwiphmjrd.supabase.co/storage/v1/object/public/host-media/";
+const BASE = liveConfig().url.replace(/\/$/,"") + "/storage/v1/object/public/host-media/";
 
 await c.connect();
 await c.query("begin");

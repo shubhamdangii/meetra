@@ -1,14 +1,7 @@
-// Seed / reset QA data on the LIVE Supabase project (the only project there is).
-//
-//   node tests/seed/seed.mjs                 reset QA data, then re-create it
-//   node tests/seed/seed.mjs --reset-only    just remove QA data
-//   node tests/seed/seed.mjs --dry-run       print what would be deleted and created, write NOTHING
-//
-// Everything this script creates or deletes is QA data: events and host profiles named QA_..., and accounts with
-// the emails qa-<name>@example.invalid. It refuses to run against any URL other than the project in src/lib/config.ts.
-// The only secret used is the database password in .secrets/supabase.env (raw password, or SUPABASE_DB_PASSWORD=...);
-// it is never printed. QA logins are written to .secrets/test-accounts.env (git-ignored), also never printed.
-// No service-role key is needed: QA accounts are created directly in the auth tables.
+// Seed/reset QA data on the separate STAGING Supabase project only.
+// Supply STAGING_SUPABASE_URL and STAGING_SUPABASE_ANON_KEY explicitly.
+// The staging project must be linked via supabase/.temp/pooler-url, and its
+// database password must be stored in .secrets/staging-supabase.env.
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -23,31 +16,31 @@ export const readEnv = (file) => Object.fromEntries(
   fs.readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.includes("=") && !l.startsWith("#"))
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]));
 
-/** The live project's public URL and anon key, read from web/src/lib/config.ts (both are public by design). */
+/** Explicit staging configuration; never read the production fallback. */
 export function liveConfig() {
-  const src = fs.readFileSync(path.join(root, "web/src/lib/config.ts"), "utf8");
-  const get = (k) => src.match(new RegExp(k + `:\\s*(?:process\\.env\\.\\w+\\s*\\|\\|\\s*)?"([^"]+)"`))?.[1];
-  return { url: get("supabaseUrl"), anonKey: get("supabaseAnonKey") };
+  return { url: process.env.STAGING_SUPABASE_URL, anonKey: process.env.STAGING_SUPABASE_ANON_KEY };
 }
 
-/** Refuses (exit 2) unless the target is exactly the live URL from config.ts. Runs BEFORE any connection. */
+/** Refuse live, missing, or mismatched project configuration before connecting. */
 export function guard(targetUrl) {
   const norm = (u) => String(u || "").trim().replace(/\/+$/, "").toLowerCase();
-  const { url: liveUrl } = liveConfig();
+  const { url: stageUrl } = liveConfig();
   const fail = (msg) => { console.error("REFUSED: " + msg); process.exit(2); };
-  if (!liveUrl) fail("could not read the project URL from web/src/lib/config.ts.");
-  if (norm(targetUrl) !== norm(liveUrl)) fail("the target URL is not the Meetra project in web/src/lib/config.ts. This script only works on that one project.");
-  const ref = new URL(liveUrl).host.split(".")[0];
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(norm(stageUrl)) || norm(stageUrl).includes("eqzwolwhecotwiphmjrd"))
+    fail("explicit non-production STAGING_SUPABASE_URL required.");
+  if (norm(targetUrl) !== norm(stageUrl)) fail("target must match the staging project.");
+  const ref = new URL(stageUrl).host.split(".")[0];
   const poolerFile = path.join(root, "supabase/.temp/pooler-url");
   if (!fs.existsSync(poolerFile)) fail("supabase/.temp/pooler-url is missing, so I cannot prove which database I would connect to.");
   const u = new URL(fs.readFileSync(poolerFile, "utf8").trim());
-  if (!decodeURIComponent(u.username).endsWith("." + ref)) fail("the database in supabase/.temp/pooler-url is not the project in config.ts.");
+  if (!decodeURIComponent(u.username).endsWith("." + ref)) fail("the database in supabase/.temp/pooler-url is not the staging project.");
   return ref;
 }
 
 export async function connectDb() {
+  guard(liveConfig().url);
   const { Client } = require("pg");
-  const raw = fs.readFileSync(path.join(root, ".secrets/supabase.env"), "utf8").trim();
+  const raw = fs.readFileSync(path.join(root, ".secrets/staging-supabase.env"), "utf8").trim();
   const password = raw.replace(/^SUPABASE_DB_PASSWORD=/, "");
   const u = new URL(fs.readFileSync(path.join(root, "supabase/.temp/pooler-url"), "utf8").trim());
   const c = new Client({ host: u.hostname, port: +u.port, user: decodeURIComponent(u.username), password, database: "postgres", ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 15000 });

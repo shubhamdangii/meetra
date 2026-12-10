@@ -1,11 +1,13 @@
 // Secret Santa online: permission and reveal-timing tests against the real database,
 // inside ONE transaction that is always ROLLED BACK (nothing is left on live).
 // Missing migrations are applied inside the same transaction first, so this file is also a dry run.
-// Run: npm run test:santa   (needs ../.secrets/supabase.env and ../supabase/.temp/pooler-url, both git-ignored)
+// Run: npm run test:santa   (needs ../.secrets/staging-supabase.env and ../supabase/.temp/pooler-url, both git-ignored)
 import fs from "node:fs"; import path from "node:path"; import pg from "pg";
 
+import { guard, liveConfig } from "../seed/seed.mjs";
+guard(liveConfig().url);
 const root = path.resolve(import.meta.dirname, "../../..");
-const pw = fs.readFileSync(`${root}/.secrets/supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
+const pw = fs.readFileSync(`${root}/.secrets/staging-supabase.env`, "utf8").trim().replace(/^SUPABASE_DB_PASSWORD=/, "");
 const u = new URL(fs.readFileSync(`${root}/supabase/.temp/pooler-url`, "utf8").trim());
 const c = new pg.Client({ host: u.hostname, port: +u.port, user: decodeURIComponent(u.username), password: pw, database: "postgres", ssl: { rejectUnauthorized: false } });
 
