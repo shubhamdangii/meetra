@@ -7,7 +7,7 @@
 .actions { gap: 6px; flex-shrink: 0; }
 .actions button { min-height: 40px; padding: 7px 12px; gap: 5px; font-size: 13px; }
 .heading:global(.ev-head) { margin-bottom: 16px; overflow-wrap: anywhere; }
-.heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.046em; }
+.heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.035em; }
 .heading :global(.meta) { gap: 6px; font-size: 13px; font-weight: 500; }
 .headingAvatars { display: inline-flex; flex-shrink: 0; }
 .headingAvatars :global(.av) {
@@ -23,7 +23,7 @@
   font-size: 12px;
 }
 .headingAvatars :global(.av) + :global(.av) { margin-inline-start: -8px; }
-.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; color: var(--ink-2); font-size: 15px; font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; color: var(--ink-2); font-size: 15px; font-weight: 500; }
 .facts > div { gap: 7px; }
 .facts svg { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .layout :global(.ev-hero) { border-radius: 20px; box-shadow: var(--sh); }
@@ -62,7 +62,7 @@
   .actions button { padding: 7px 9px; font-size: 12px; }
   .facts { flex-direction: column; font-size: 14px; gap: 4px; margin-top: 10px; }
   .layout :global(.ev-hero) :global(.poster) { aspect-ratio: 16/10; }
-  .intro { font-size: 15px; margin: 14px 0 8px; }
+  .intro { font-size: 16px; margin: 14px 0 8px; }
   .layout :global(.ev-sec) { padding: 20px 0; }
   .layout :global(.timeline) b { font-size: 15px; }
 }
@@ -100,9 +100,9 @@
 .desktopPoster :global(.poster) { aspect-ratio: 4/5; }
 .desktopPoster .portraitPoster { max-width: none; }
 .desktopBooking .heading:global(.ev-head) { margin: 0 0 12px; }
-.desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.3vw, 54px); line-height: 1.04; text-wrap: pretty; letter-spacing: -.055em; }
+.desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.3vw, 54px); line-height: 1.12; text-wrap: pretty; letter-spacing: -.035em; }
 .subtitle { margin: 5px 0 4px; color: var(--ink-2); font-size: 17px; font-weight: 650; }
-.desktopBooking .facts, .desktopBooking .heading :global(.meta) { display: inline-flex; vertical-align: middle; gap: 5px 12px; font-size: 13px; }
+.desktopBooking .facts, .desktopBooking .heading :global(.meta) { display: inline-flex; vertical-align: middle; gap: 5px 12px; font-size: 14px; }
 .desktopBooking .facts { margin-inline-end: 14px; }
 .desktopBooking .bookingCard:global(.book) { position: static; max-height: none; overflow: visible; border-radius: 18px; box-shadow: var(--sh); background: #fffef9; }
 .desktopBooking .priceBand:global(.book-top) { justify-content: space-between; background: #eff0db; border-radius: 17px 17px 0 0; padding: 8px 14px; }
@@ -119,7 +119,7 @@
 .desktopHero + .detailGrid { margin-top: 32px; padding-top: 23px; border-top: 1px solid var(--bd); }
 .desktop .detailCard { min-width: 0; padding: 20px; background: var(--paper); border: 1px solid var(--bd); border-radius: 16px; }
 .desktop .detailCard h2, .desktopPhotos h2 { margin-bottom: 8px; font-size: 25px; line-height: 1.2; letter-spacing: -.035em; }
-.desktop .intro { margin: 0 0 10px; font-size: 15px; }
+.desktop .intro { margin: 0 0 10px; font-size: 17px; line-height: 1.6; }
 .desktop :global(.timeline) { margin: 4px 0 8px; padding: 0; list-style: none; }
 .desktop :global(.timeline) li { min-height: 0; padding: 7px 0; border-bottom: 1px solid var(--bd); }
 .desktop :global(.timeline) li::before, .desktop :global(.timeline) li::after { display: none; }

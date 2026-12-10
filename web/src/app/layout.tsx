@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Plus_Jakarta_Sans } from "next/font/google";
+import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -10,8 +10,11 @@ import { CONFIG } from "@/lib/config";
 import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
-// Plus Jakarta Sans for everything, Caveat for sticker captions. Both free Google Fonts (SIL Open Font License).
-const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
+// Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
+// All four are SIL Open Font License fonts, served locally by Next.js.
+const brand = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], variable: "--font-brand", display: "swap" });
+const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap" });
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -50,7 +53,7 @@ const CSP = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${hand.variable}`}>
+    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
         <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261210-host-cover`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
@@ -58,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=17`} />
         <link rel="stylesheet" href={`${BASE}/your-plans.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=3`} />
+        <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>

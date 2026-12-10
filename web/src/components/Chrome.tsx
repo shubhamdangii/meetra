@@ -33,7 +33,7 @@ const LINKS = [
 export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const b = CONFIG.brand;
   return (
-    <Link className={className} href="/" aria-label={`${b} home`}>
+    <Link className={`${className} brand-wordmark`} href="/" aria-label={`${b} home`}>
       {animated ? <span aria-hidden="true" className={wordmark.brand}>
         {Array.from(b).map((letter, index) => (
           <span key={index} style={{ animationDelay: `${index * 55}ms` }}>{letter}</span>
