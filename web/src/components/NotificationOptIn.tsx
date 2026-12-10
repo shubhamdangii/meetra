@@ -36,7 +36,7 @@ export function NotificationOptIn() {
         let dismissed = false; try { dismissed = localStorage.getItem(`minglos-notify-dismissed:${uid}`) === "1"; } catch {}
         if (dismissed || checked.current === uid) return;
         const pushState = await push.refresh();
-        if (!live || pushState === "unsupported" || pushState === "denied" || pushState === "on") return;
+        if (!live || pushState === "unsupported" || pushState === "install" || pushState === "denied" || pushState === "error" || pushState === "on") return;
         const { data, error } = await auth.client!.rpc("member_notification_prompt_dismissed");
         if (!live || error) return;
         checked.current = uid;
@@ -73,7 +73,7 @@ export function NotificationOptIn() {
         <span className="eyebrow">A little Minglos nudge</span>
         <h2 id="notify-opt-title">Good plans shouldn’t get lost.</h2>
         <p>Get useful updates about your seats, plans and people joining you. You can switch alerts off anytime in Profile Settings.</p>
-        {message && <p className="notify-opt-error" role="status">{message}</p>}
+        {message && <p className="notify-opt-error" role="status">{push.message || message}</p>}
         <button type="button" className="btn btn-ink btn-block" disabled={busy || push.busy} onClick={enable}>{busy ? "Setting things up…" : "Enable notifications"}</button>
         <button type="button" className="notify-opt-later" onClick={closePrompt}>Maybe later</button>
       </motion.section>

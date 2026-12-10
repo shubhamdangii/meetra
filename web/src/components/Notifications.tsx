@@ -97,64 +97,100 @@ export function useNotifications() {
   return value;
 }
 
-export type PushState = "unknown" | "on" | "off" | "unsupported" | "denied";
+export type PushState = "unknown" | "on" | "off" | "unsupported" | "install" | "denied" | "error";
 let pushBusy = false;
 const pushChanged = () => window.dispatchEvent(new Event("minglos-push-change"));
 const PUSH_OWNER = "minglos-push-owner";
 const owner = () => { try { return localStorage.getItem(PUSH_OWNER); } catch { return null; } };
 const setOwner = (uid: string | null) => { try { uid ? localStorage.setItem(PUSH_OWNER, uid) : localStorage.removeItem(PUSH_OWNER); } catch {} };
+function supportState(): PushState | null {
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (ios && !standalone) return "install";
+  if (!window.isSecureContext || !("Notification" in window) || !("serviceWorker" in navigator)
+      || !("PushManager" in window) || !CONFIG.vapidPublicKey) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  return null;
+}
 export function usePushToggle() {
   const auth = useAuth(), uid = auth.me?.id;
   const active = useRef(uid); active.current = uid;
+  const generation = useRef(0);
   const [state, setState] = useState<PushState>("unknown"), [busy, setBusy] = useState(pushBusy);
+  const [message, setMessage] = useState("");
   const refresh = useCallback(async (): Promise<PushState> => {
+    const mine = ++generation.current;
+    const current = () => mine === generation.current && active.current === uid && !pushBusy;
+    const finish = (next: PushState) => { if (current()) setState(next); return next; };
     try {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || !CONFIG.vapidPublicKey) { setState("unsupported"); return "unsupported"; }
-      if (!uid) { setState("off"); return "off"; }
-      if (Notification.permission === "denied") { setState("denied"); return "denied"; }
-      const reg = await navigator.serviceWorker.getRegistration(`${BASE}/`), sub = await reg?.pushManager.getSubscription();
-      if (active.current !== uid) return "off";
-      // A browser permission is not account consent. Never silently transfer an old subscription.
-      if (sub && owner() !== uid && !pushBusy) { try { await sub.unsubscribe(); } catch {} }
-      const next = sub && owner() === uid ? "on" : "off"; setState(next); return next;
-    } catch { setState("off"); return "off"; }
-  }, [uid]);
+      const unsupported = supportState();
+      if (unsupported) return finish(unsupported);
+      if (!uid || !auth.client) return finish("off");
+      const reg = await navigator.serviceWorker.getRegistration(`${BASE}/`), sub = await reg?.pushManager?.getSubscription();
+      if (!current()) return "off";
+      if (sub && owner() !== uid) { try { await sub.unsubscribe(); } catch {} return finish("off"); }
+      if (!sub || Notification.permission !== "granted") return finish("off");
+      const { data, error } = await auth.client.rpc("my_push_sub_registered", { p_endpoint: sub.endpoint });
+      if (error) return finish("error");
+      return finish(data === true ? "on" : "off");
+    } catch { return finish("error"); }
+  }, [uid, auth.client]);
   useEffect(() => {
-    const sync = () => { setBusy(pushBusy); void refresh(); };
+    setMessage("");
+    const sync = () => { setBusy(pushBusy); if (!pushBusy) void refresh(); };
     sync(); window.addEventListener("minglos-push-change", sync); window.addEventListener("focus", sync);
-    return () => { window.removeEventListener("minglos-push-change", sync); window.removeEventListener("focus", sync); };
+    const visible = () => { if (!document.hidden) sync(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { ++generation.current; window.removeEventListener("minglos-push-change", sync); window.removeEventListener("focus", sync); document.removeEventListener("visibilitychange", visible); };
   }, [refresh]);
   const enable = useCallback(async () => {
     if (pushBusy || !uid || !auth.session || !auth.client) return false;
-    pushBusy = true; pushChanged();
-    let created: PushSubscription | null = null;
+    pushBusy = true; ++generation.current; pushChanged(); setMessage("");
+    let created: PushSubscription | null = null, stage = "permission";
     try {
-      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) || !CONFIG.vapidPublicKey) { setState("unsupported"); return false; }
-      // Keep requestPermission directly in the click handler's call stack (required by Safari).
+      const unsupported = supportState();
+      if (unsupported) { setState(unsupported); return false; }
+      // Request browser permission directly from a click: Safari requires a user gesture.
       const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); return false; }
+      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); setMessage(perm === "denied" ? "Notification permission is blocked. Allow it in your browser or device settings." : "Permission wasn't granted. Tap Enable again when you're ready."); return false; }
+      stage = "worker";
       let reg = await navigator.serviceWorker.getRegistration(`${BASE}/`);
-      if (!reg) reg = await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/` });
-      await Promise.race([navigator.serviceWorker.ready, new Promise((_, reject) => setTimeout(() => reject(new Error("Worker not ready")), 15000))]);
+      if (!reg) reg = await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/`, updateViaCache: "none" });
+      // Use the ready registration, not the installing worker returned by register().
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        reg = await Promise.race([navigator.serviceWorker.ready, new Promise<ServiceWorkerRegistration>((_, reject) => { timer = setTimeout(() => reject(new Error("Worker not ready")), 15000); })]);
+      } finally { if (timer) clearTimeout(timer); }
       if (active.current !== uid) return false;
+      stage = "subscribe";
       let sub = await reg.pushManager.getSubscription();
       if (sub && owner() !== uid) { if (!await sub.unsubscribe()) throw new Error("Old subscription could not close"); sub = null; }
       created = sub ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.vapidPublicKey) });
       const j = created.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
       if (!j.endpoint || !j.keys?.p256dh || !j.keys.auth || active.current !== uid) throw new Error("Incomplete subscription");
+      stage = "server";
       const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
       if (error || active.current !== uid) throw error || new Error("Account changed");
-      setOwner(uid); setState("on"); return true;
-    } catch { if (created) { try { await created.unsubscribe(); } catch {} } setOwner(null); if (active.current === uid) setState("off"); return false; }
-    finally { pushBusy = false; pushChanged(); }
+      setOwner(uid); setState("on"); setMessage(""); return true;
+    } catch {
+      if (created) { try { await created.unsubscribe(); } catch {} }
+      if (active.current === uid) {
+        setOwner(null); setState("off");
+        setMessage(stage === "worker" ? "The notification service couldn't start. Reload Minglos and try again."
+          : stage === "server" ? "The device couldn't be registered with Minglos. Check your connection and tap Enable again."
+          : stage === "subscribe" ? "The browser couldn't create a push subscription. Check site permissions and internet access, then retry."
+          : "The browser couldn't request permission. Open Minglos in Safari or Chrome and try again.");
+      }
+      return false;
+    } finally { pushBusy = false; pushChanged(); }
   }, [auth.client, auth.session, uid]);
   const disable = useCallback(async () => {
     if (pushBusy || !uid || !auth.client) return false;
-    pushBusy = true; pushChanged();
-    try { const ok = await disconnectDevicePush(auth.client); await refresh(); return ok; }
+    pushBusy = true; ++generation.current; setMessage(""); pushChanged();
+    try { return await disconnectDevicePush(auth.client); }
     finally { pushBusy = false; pushChanged(); }
-  }, [auth.client, uid, refresh]);
-  return { state, busy, enable, disable, refresh, syncExisting: refresh };
+  }, [auth.client, uid]);
+  return { state, busy, message, enable, disable, refresh, syncExisting: refresh };
 }
 
 const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
@@ -166,13 +202,14 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
   return (
     <Modal open={open} onClose={onClose} title="Notifications">
       <div className="nt">
-        {pushError && <p role="alert">{pushError}</p>}
+        {pushError && <p role="alert">{push.message || pushError}</p>}
         {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
-        {push.state === "off" && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={async () => { setPushError(""); if (!await push.enable()) setPushError("Couldn’t enable phone alerts. Check browser permissions and your connection, then retry."); }}>📲 Turn on phone alerts</button>}
+        {(push.state === "off" || push.state === "error") && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={async () => { setPushError(""); if (!await push.enable()) setPushError("Couldn’t enable phone alerts. Check browser permissions and your connection, then retry."); }}>📲 Turn on phone alerts</button>}
         {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
         {push.state === "on" && <button className="linkish" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) window.alert("Couldn’t turn off alerts. Please retry."); }}>Turn off on this device</button>}
         {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
-        {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>For phone alerts, add minglos to your home screen (☰ → Get the app) and open it from there.</p>}
+        {push.state === "install" && <p className="muted" style={{ fontSize: 13 }}>On iPhone or iPad, open Minglos in Safari → Share → Add to Home Screen. Launch the app and enable alerts in Profile.</p>}
+        {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>This browser does not support phone alerts. You can still receive updates here in Notifications.</p>}
         {n.list.length > 0 && <div style={{ display: "flex", justifyContent: "flex-end", gap: 14 }}>
           {n.unread > 0 && <button className="linkish" style={{ fontSize: 13 }} onClick={() => n.markRead(null)}>Mark all read</button>}
           <button className="linkish" style={{ fontSize: 13 }} onClick={() => { if (window.confirm("Clear all your notifications?")) n.clearAll(); }}>Clear notifications</button>
