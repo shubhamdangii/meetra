@@ -72,31 +72,32 @@
 @media (max-width: 380px) { .companion { grid-template-columns: minmax(0, 1fr); } }
 .otherDates { display: inline-block; margin-top: 8px; font-size: 13px; }
 
-.desktopPage:global(.wrap) { max-width: 1168px; padding-inline: 28px; }
+:global(body):has(.desktopPage) { background: #fbfaf3; }
+.desktopPage:global(.wrap) { max-width: 1560px; padding-inline: clamp(24px, 3vw, 48px); }
 .desktopHero {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 440px));
-  gap: clamp(20px, 3vw, 36px);
-  justify-content: center;
+  grid-template-columns: minmax(0, min(38%, clamp(290px, calc(80svh - 136px), 448px))) minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 48px);
+  align-items: start;
 }
 .desktopHero[data-has-poster="false"] { grid-template-columns: minmax(0, 680px); }
-.desktopPoster { position: relative; min-width: 0; min-height: 360px; }
-.desktopPoster:has(.portraitPoster)::before { content: ""; display: block; aspect-ratio: 4/5; }
-.desktopPoster :global(.ev-hero) { position: absolute; inset: 0; border-radius: 18px; box-shadow: var(--sh); }
-.desktopPoster :global(.poster) { height: 100%; aspect-ratio: auto; max-height: none; }
-.desktopPoster .portraitPoster { max-width: none; background: var(--cream); }
-.desktopPoster .portraitPoster > img { height: 100%; object-fit: contain; }
-.desktopBooking { min-width: 0; display: flex; flex-direction: column; }
+.desktopPoster, .desktopBooking { min-width: 0; }
+.desktopPoster :global(.ev-hero) { border-radius: 18px; box-shadow: var(--sh); }
+.desktopPoster :global(.poster) { aspect-ratio: 4/5; }
+.desktopPoster .portraitPoster { max-width: none; }
 .desktopBooking .heading:global(.ev-head) { margin: 0 0 12px; }
-.desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.4vw, 47px); line-height: 1.04; text-wrap: pretty; letter-spacing: -.055em; }
-.subtitle { margin: 5px 0 10px; color: var(--ink-2); font-size: 17px; font-weight: 650; }
-.desktopBooking .facts { gap: 6px 14px; }
-.desktopBooking .bookingCard:global(.book) { position: static; flex: 1; max-height: none; overflow: visible; border-radius: 18px; box-shadow: var(--sh); }
-.desktopBooking .priceBand:global(.book-top) { justify-content: space-between; background: var(--cream); border-radius: 17px 17px 0 0; padding: 8px 14px; }
+.desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.3vw, 54px); line-height: 1.04; text-wrap: pretty; letter-spacing: -.055em; }
+.subtitle { margin: 5px 0 4px; color: var(--ink-2); font-size: 17px; font-weight: 650; }
+.desktopBooking .facts, .desktopBooking .heading :global(.meta) { display: inline-flex; vertical-align: middle; gap: 5px 12px; font-size: 13px; }
+.desktopBooking .facts { margin-inline-end: 14px; }
+.desktopBooking .bookingCard:global(.book) { position: static; max-height: none; overflow: visible; border-radius: 18px; box-shadow: var(--sh); background: #fffef9; }
+.desktopBooking .priceBand:global(.book-top) { justify-content: space-between; background: #eff0db; border-radius: 17px 17px 0 0; padding: 8px 14px; }
 .desktopBooking .priceBand :global(.amt) { font-size: 21px; letter-spacing: -.025em; }
 .desktopBooking .priceBand > div:last-child { text-align: right; }
 .desktopBooking :global(.book-body) { padding: 12px 16px 14px; }
-.desktopBooking .icebreaker textarea { min-height: 48px; padding: 6px 10px; }
+.desktopBooking .icebreaker textarea { min-height: 48px; padding: 6px 10px; line-height: 1.3; }
+.desktopBooking .icebreaker { margin-bottom: 8px; }
+.desktopBooking .bookingCard button[type="submit"] { min-height: 42px; padding-block: 8px; border-radius: 10px; }
 .desktopBooking :global(.check) { margin-bottom: 9px; }
 .detailLinks { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 2px 0; font-size: 14px; font-weight: 700; }
 .detailLinks a { text-underline-offset: 4px; }
