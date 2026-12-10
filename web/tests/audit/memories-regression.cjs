@@ -39,7 +39,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
-   else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'udaipur',name:'Udaipur',is_live:false}];
+   else if(op==='cities')data=state.cities ?? [{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'udaipur',name:'Udaipur',is_live:false}];
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref');data=ref?.startsWith('eq.')?state.plans.filter(p=>p.plan_ref===ref.slice(3)):ref?.startsWith('in.(')?state.plans.filter(p=>ref.slice(4,-1).split(',').map(v=>v.replace(/^"|"$/g,'')).includes(p.plan_ref)):state.plans;
      if(url.searchParams.has('city_slug')) data=data.filter(p=>'eq.'+p.city_slug===url.searchParams.get('city_slug'));
@@ -89,13 +89,24 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      for (let i = 0; i < 105; i++) {
        state.plans.push({...original, id:1000+i, plan_ref:`historic-${i}`, title:`Board games ${i}`});
      }
+     state.cities=[
+       {slug:'jaipur',name:'Jaipur',is_live:true},
+       {slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},
+       {slug:'gurgaon',name:'Gurgaon',is_live:true},
+       {slug:'bhilwara',name:'Bhilwara',is_live:true},
+       {slug:'udaipur',name:'Udaipur',is_live:false},
+     ];
+     for (const city of ['ahmedabad','gurgaon']) {
+       state.plans.push({...original,city_slug:city,plan_ref:`boards-${city}`,title:'Boards & Chai'},
+         {...original,city_slug:city,plan_ref:`sketch-${city}`,title:'Sketch Walk',event_type:'Sketch Walk'});
+     }
      state.plans.push({...original, city_slug:'bhilwara', plan_ref:'x1022-bhilwara-20261206',
        title:'Gouransh Is Live', image_url:null});
      state.plans.push({...original, id:999, is_active:false, plan_ref:'hidden-meetup', title:'Hidden meetup'});
      await page.goto(base + '/#past-experiences');
      const archive = page.getByRole('region', {name:'Past experiences.'});
-     const jaipur = archive.getByRole('region', {name:'Jaipur'});
-     await expect(jaipur.locator('time')).toHaveCount(width < 821 ? 1 : 4);
+     const jaipur = archive.getByRole('region', {name:'Jaipur',exact:true});
+     await expect(jaipur.locator('time')).toHaveCount(1);
      await expect(archive.getByRole('button',{name:'All cities',exact:true})).toHaveCount(0);
      await expect(archive.getByText('Gouransh Is Live')).toHaveCount(0);
      await jaipur.getByRole('button', {name:'Show all 108 experiences'}).click();
@@ -105,7 +116,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if (process.env.GALLERY_SCREENSHOT_DIR) {
        await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR, `gallery-${width}.png`)});
      }
-     if (width <= 820 && !(await jaipur.getByRole('button',{name:/View meetup series photos/}).count()))
+     const currentAlbum = jaipur.getByRole('link', {name:/View album/});
+     if (await currentAlbum.count())
        await jaipur.getByRole('button',{name:'Next experience'}).click();
      await jaipur.getByRole('button',{name:/View meetup series photos/}).first().click();
      await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('Meetup series photo');
@@ -114,9 +126,21 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(archive.getByText('No past experiences in this archive yet.')).toBeVisible();
      await expect(archive.getByRole('heading',{name:'Meetup photos from across Minglos'})).toHaveCount(0);
      await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(0);
+     for (const city of ['Ahmedabad/Gandhinagar','Gurgaon']) {
+       await archive.getByRole('button',{name:city,exact:true}).click();
+       const rail=archive.getByRole('region',{name:`Past event photos in ${city}`});
+       await expect(rail.getByRole('button',{name:'Next experience'})).toBeEnabled();
+       await expect(rail.locator('time')).toHaveCount(1);
+       await rail.locator('button[aria-current=true]').press('ArrowRight');
+       await expect(rail.locator('button[aria-current=true]')).toBeFocused();
+     }
      await archive.getByRole('button',{name:'Bhilwara',exact:true}).click();
+     const bhilwara=archive.getByRole('region',{name:'Past event photos in Bhilwara'});
+     await expect(bhilwara.getByRole('button',{name:/^Gouransh Is Live,/})).toBeVisible();
+     await expect(bhilwara.locator('time')).toHaveCount(1);
+     await expect(archive.getByRole('link',{name:/Goransh Live · Open diary/})).toHaveCount(0);
      await expect(archive.getByRole('button',{name:/^View .+ series photos$/})).toHaveCount(0);
-     await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
+     await expect(archive.getByRole('region',{name:'Jaipur',exact:true})).toHaveCount(0);
      const album = archive.getByRole('link',{name:/Gouransh Is Live/});
      await expect(album).toContainText('8 photos');
      await album.click();
@@ -125,6 +149,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(strip).toHaveCount(8);
      await strip.first().click();
      await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('1 / 8');
+     if (width===1366) {
+       await page.goto(base+'/past/goransh-live/');
+       await expect(page.getByRole('heading',{name:'Gouransh Is Live',exact:true})).toBeVisible();
+       await expect(page.getByRole('button',{name:'Open photo',exact:true})).toHaveCount(8);
+     }
      await close(f);
    });
  }
@@ -135,7 +164,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    state.plans.push({...state.plans[0],id:909,plan_ref:'memories-bhilwara-909',title:'Bhilwara meetup',city_slug:'bhilwara'});
    await page.goto(base+'/#past-experiences');
    const archive=page.getByRole('region',{name:'Past experiences.'});
-   const jaipur=archive.getByRole('region',{name:'Jaipur'});
+   const jaipur=archive.getByRole('region',{name:'Jaipur',exact:true});
    const carousel=jaipur.getByRole('region',{name:'Past event photos in Jaipur'});
    await expect(carousel.locator('canvas')).toBeVisible({timeout:20000});
    await expect(jaipur.locator('[data-flex-ready="true"]')).toBeVisible({timeout:20000});
@@ -178,8 +207,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(jaipur.getByRole('link',{name:/View album/})).toHaveAttribute('href','/past/?diary=memory-801');
    if(process.env.GALLERY_SCREENSHOT_DIR) await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,'past-flex-390.png')});
    await archive.getByRole('button',{name:'Bhilwara',exact:true}).click();
-   await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
-   await expect(archive.getByRole('region',{name:'Bhilwara'})).toBeVisible();
+   await expect(archive.getByRole('region',{name:'Jaipur',exact:true})).toHaveCount(0);
+   await expect(archive.getByRole('region',{name:'Bhilwara',exact:true})).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
@@ -254,8 +283,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await f.page.goto(base + '/#past-experiences');
    const archive = f.page.getByRole('region', {name:'Past experiences.'});
    await expect(archive.getByRole('button',{name:'Bhilwara',exact:true})).toHaveAttribute('aria-pressed','true');
-   await expect(archive.getByRole('region',{name:'Bhilwara'})).toBeVisible();
-   await expect(archive.getByRole('region',{name:'Jaipur'})).toHaveCount(0);
+   await expect(archive.getByRole('region',{name:'Bhilwara',exact:true})).toBeVisible();
+   await expect(archive.getByRole('region',{name:'Jaipur',exact:true})).toHaveCount(0);
    await close(f);
  });
  await check('homepage archive retries failed requests', async () => {

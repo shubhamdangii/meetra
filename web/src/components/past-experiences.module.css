@@ -76,6 +76,7 @@ button.card { cursor: pointer; }
   font-size: 1.15rem;
   cursor: pointer;
 }
+.carouselControls > button:disabled { visibility: hidden; }
 .selectedExperience { display: grid; justify-items: center; gap: .22rem; min-width: 0; text-align: center; }
 .selectedExperience strong { line-height: 1.2; overflow-wrap: anywhere; }
 .selectedExperience time { font-size: .84rem; color: var(--ink-2); }
@@ -146,4 +147,10 @@ button.card { cursor: pointer; }
 .phoneFace :is(img, :global(.memory-photo-unavailable)) { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .phoneFace { transition: none; transform: none; }
+}
+
+
+@media (min-width: 821px) and (pointer: fine) {
+  .phoneScene { display: grid; align-items: center; min-height: clamp(15rem, 30vw, 23rem); }
+  .phoneTrack { --slide-width: min(28vw, 21rem); padding-block: 1.25rem; }
 }
