@@ -700,6 +700,39 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(location.getByText('Public venue landmark',{exact:false})).toBeVisible();
    await close(f);
  });
+ await check('desktop login keeps the note and all sign-in controls in the first viewport', async()=>{
+   const f=await fixture({logged:false,width:1024}),p=f.page;
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   const note=p.locator('.login-typing-note');
+   const card=p.locator('.auth-card');
+   const submit=p.getByRole('button',{name:'Log in →',exact:true});
+   for (const viewport of [{width:1024,height:600},{width:1366,height:600},{width:1366,height:768},{width:1920,height:900}]) {
+     await p.setViewportSize(viewport);
+     await p.goto(base+'/login/');
+     await expect(submit).toBeVisible();
+     await expect(card).toHaveCSS('transform','none');
+     await p.evaluate(()=>document.fonts.ready);
+     await expect(note).toHaveCount(1);
+     await expect(note).toBeVisible();
+     for (const control of [submit,card,p.getByRole('button',{name:'Forgot password?'}),card.getByRole('link',{name:'house rules'})]) {
+       const rect=await control.boundingBox();
+       expect(rect.y).toBeGreaterThanOrEqual(0);
+       expect(rect.y+rect.height).toBeLessThanOrEqual(viewport.height);
+     }
+     const n=await note.boundingBox(),c=await card.boundingBox();
+     expect(n.x+n.width).toBeLessThan(c.x);
+     expect(await note.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(30);
+     expect(await p.evaluate(()=>scrollY)).toBe(0);
+   }
+   await p.getByRole('tab',{name:'Sign up'}).click();
+   await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
+   await p.getByRole('tab',{name:'Log in'}).click();
+   await p.getByRole('button',{name:'Forgot password?'}).click();
+   await expect(p.getByRole('button',{name:/Send reset link/})).toBeVisible();
+   await p.getByRole('button',{name:/Back to log in/}).click();
+   await expect(submit).toBeVisible();
+   await close(f);
+ });
  await check('login note types with keyboard clicks after a gesture and respects reduced motion',async()=>{
    const f=await fixture({logged:false,width:390,touch:true}),p=f.page;
    await p.addInitScript(()=>{
