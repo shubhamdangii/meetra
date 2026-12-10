@@ -459,12 +459,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const ev={...f.state.plans[3],host_id:74,title:'Host board games',display_status:'active',confirmed:3,attended:1,pending:2,req_id:null,req_no:null,req_status:null,req_remark:null};
    const drafts=[{...ev,id:805,plan_ref:'draft-805',title:'Host draft',status:'draft',display_status:'draft',confirmed:0}];
    const hidden={...ev,id:806,plan_ref:'hidden-806',title:'Hidden host meetup'};
-   let guestFail=true,tickets=[],writes=[];
+   let guestFail=true,tickets=[],writes=[],guestRequests=[{request_id:12,full_name:'Confirmed Guest',display_name:'Guest',party_size:2,status:'approved'},{request_id:13,full_name:'Arrived Guest',display_name:'Arrived',party_size:1,status:'attended'},{request_id:14,display_name:'Pending Guest',party_size:1,status:'pending',can_review:true}];
    await p.route('**/rpc/my_host',r=>r.fulfill({json:host}));
    await p.route('**/rpc/host_my_events',r=>r.fulfill({json:[ev,...drafts,hidden]}));
    await p.route('**/rpc/event_extras',r=>r.fulfill({json:(r.request().postDataJSON().p_ids||[]).map(id=>({id,is_active:id!==806,event_type:'Boards & Chai',image_url:'/qa-images/p1.svg',maps_url:null,address:null,landmark:null,meeting_point:null}))}));
    await p.route('**/rpc/plan_attendance_pilot',r=>r.fulfill({json:null}));
-   await p.route('**/rpc/host_guest_list',r=>r.fulfill({status:guestFail?503:200,json:guestFail?{message:'Offline'}:[{request_id:12,full_name:'Confirmed Guest',display_name:'Guest',party_size:2,status:'approved'},{request_id:13,full_name:'Arrived Guest',display_name:'Arrived',party_size:1,status:'attended'}]}));
+   await p.route('**/rpc/host_seat_requests',r=>r.fulfill({status:guestFail?503:200,json:guestFail?{message:'Offline'}:guestRequests}));
+   await p.route('**/rpc/host_review_seat_request',r=>{const b=r.request().postDataJSON();assertHostDecision(b);guestRequests=guestRequests.map(g=>g.request_id===b.p_id?{...g,status:b.p_decision,can_review:false}:g);return r.fulfill({json:{outcome:b.p_decision,available_seats:8}});});
+   function assertHostDecision(b){if(b.p_id!==14||b.p_ref!==ev.plan_ref||b.p_expected_status!=='pending'||b.p_party_size!==1||b.p_decision!=='approved')throw Error('Invalid host decision');}
    await p.route('**/rpc/host_support_list',r=>r.fulfill({json:tickets}));
    await p.route('**/rpc/host_create_support',r=>{writes.push(r.request().postDataJSON());tickets=[{id:42,kind:'Event change',message:'Move the venue',status:'open',created_at:new Date().toISOString()}];return r.fulfill({json:42});});
    await p.reload();
@@ -490,6 +492,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    guestFail=false;
    await p.getByRole('button',{name:'Retry',exact:true}).click();
    await expect(p.getByText('Confirmed Guest',{exact:true})).toBeVisible();
+   await p.getByRole('button',{name:'Approve',exact:true}).click();
+   await expect(p.getByRole('status').filter({hasText:'Approved ✓'})).toBeVisible();
+   await expect(p.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
    await p.getByLabel('Guest status').selectOption('attended');
    await expect(p.getByText('Confirmed Guest',{exact:true})).toHaveCount(0);
    await expect(p.getByText('Arrived Guest',{exact:true})).toBeVisible();
@@ -637,6 +642,17 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
    await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
    await close(f);
+ });
+ await check('admin host reminder is sent once and cooldown is explained', async () => {
+   const f=await fixture({width:390}),p=f.page;let reminders=0;
+   await p.route('**/rpc/admin_remind_seat_host',r=>{expect(r.request().postDataJSON()).toEqual({p_ref:'memory-804'});return r.fulfill({json:++reminders===1?'sent':'cooldown'});});
+   await p.getByRole('button',{name:/Review request for Test Guest/}).click();
+   const dialog=p.getByRole('dialog',{name:'Request details'});
+   await dialog.getByRole('button',{name:'Notify host',exact:true}).click();
+   await expect(dialog.getByText('Host notified ✓')).toBeVisible();
+   await dialog.getByRole('button',{name:'Notify host',exact:true}).click();
+   await expect(dialog.getByText('A reminder was already sent in the last 30 minutes.')).toBeVisible();
+   expect(reminders).toBe(2);await close(f);
  });
  await check('Email status appears in the Seat Requests row and details without implying Inbox delivery', async () => {
    const f=await fixture({width:390,initial:'/admin/?tab=requests'}), {page,state}=f;

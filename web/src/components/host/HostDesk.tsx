@@ -108,9 +108,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     const { data, error } = await auth.client.rpc("host_my_events");
     if (version !== loadVersion.current) return;
     setLoadError(!!error);
-    if (error) return;
+    if (error) {setEvents([]);return;}
     setEvents((data ?? []) as HE[]);
-    } catch { if (version === loadVersion.current) setLoadError(true); }
+    } catch { if (version === loadVersion.current) {setLoadError(true);setEvents([]);} }
   }, [auth.client]);
   useEffect(() => {
     void load();
@@ -218,7 +218,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const upcoming = live.filter(e => new Date(e.ends_at).getTime() > now).sort((a,b) => a.starts_at.localeCompare(b.starts_at));
   const next = upcoming[0];
   const visibilityUnknown = (events ?? []).some(e => e.display_status === "visibility_unknown");
-  const guestEvents = (events ?? []).filter(e => e.status === "approved" && ["active","completed"].includes(e.display_status));
+  const guestEvents = (events ?? []).filter(e => e.status === "approved" || e.status === "cancelled");
   const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); setDoor(false); };
   const showDoor = (ref = "") => { setDoorRef(ref); setTab("overview"); setDoor(true); setTimeout(()=>document.querySelector(".hd-door")?.scrollIntoView({block:"start",behavior:"smooth"}),100); };
   const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); setDoor(false); };
@@ -272,7 +272,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         </motion.div>
       )}</AnimatePresence>
       {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} />}
-      {tab==="help" && <HostSupport events={guestEvents} selected={supportEvent} />}
+      {tab==="help" && <HostSupport events={guestEvents.filter(e=>e.status==="approved"&&["active","completed"].includes(e.display_status))} selected={supportEvent} />}
       <div hidden={tab!=="overview" && tab!=="events"}>
       <details className="hd-lib" open={libOpen} onToggle={(e) => setLibOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>📚 Event library: add any event with your own date</summary>
