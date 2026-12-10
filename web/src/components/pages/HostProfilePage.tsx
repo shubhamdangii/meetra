@@ -55,7 +55,6 @@ export default function HostProfilePage() {
     <div className="hp2">
       <div className="wrap">
         <section className="hp2-cover" aria-hidden="true">
-          <img className="hp-cover-backdrop" src={cover} alt="" />
           <img className="hp-cover-image" src={cover} alt="" />
         </section>
         <section className="hp2-head">
