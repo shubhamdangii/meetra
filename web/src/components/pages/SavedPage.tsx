@@ -192,8 +192,8 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
     : unpaid ? (paymentOpen ? "Payment required" : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
-    : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Requested · Awaiting approval" : st?.label;
-  const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" ? "amber" : confirmed ? "green" : "neutral";
+    : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "On waitlist · Awaiting approval" : st?.label;
+  const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r || paymentLock.current) return;
@@ -227,8 +227,8 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
         </details></>}
       </div>}
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
-      {!past && r?.status === "waitlisted" && <p className="plan-note">Check here for updates when a seat opens up.</p>}
-      {!past && r?.status === "pending" && <p className="plan-note">Abhi “dekhte hain” stage pe hai. This updates when the host or team responds.</p>}
+      {!past && r?.status === "waitlisted" && <p className="plan-note">Once a seat opens, our team will review your request. Please also check your Spam, Junk or Promotions folder for email updates.</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder.</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}

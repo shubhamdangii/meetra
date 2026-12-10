@@ -30,16 +30,16 @@ type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "decl
 type EventHostProfile = { name: string; bio: string; photo_url: string | null };
 
 const STATUS = {
-  pending: ["⏳", "Request sent", "The team is reviewing requests. Seats go to the most complete profiles first."],
+  pending: ["⏳", "You’re on the waitlist", "Our team is reviewing your request. Your seat is not confirmed yet. Once approved, check Your plans and your verified email for next steps."],
   approved: ["🎉", "You're in!", "Your door pass is ready. Show its QR code at the door."],
-  waitlisted: ["🕒", "You're on the waiting list", "If a seat opens up, the highest-priority person on the list gets it. Complete your profile to move up."],
+  waitlisted: ["🕒", "You're on the waiting list", "Other requests are ahead of yours or seats are currently full. If a seat opens, our team will review your request. Check Your plans and your verified email for updates."],
   declined: ["🙏", "Not this time", "This plan is full. Try another date. There's something on every day."],
   attended: ["✅", "You're checked in!", "Have the best time. We’ll remind you to rate your host after the event."],
 } as const;
 // any status we don't know yet shows a neutral card instead of crashing the page
 const statusText = (s: string) => (STATUS as Record<string, readonly [string, string, string]>)[s] ?? ["📌", "Your request", "Check Your plans for the latest status."];
 
-const MOBILE_STATUS: Record<string, string> = { pending: "⏳ Requested", approved: "✅ You're in", waitlisted: "🕒 On waiting list", declined: "Not this time", attended: "✅ Checked in" };
+const MOBILE_STATUS: Record<string, string> = { pending: "⏳ On waitlist", approved: "✅ You're in", waitlisted: "🕒 On waiting list", declined: "Not this time", attended: "✅ Checked in" };
 
 // real events (added by hosts or the team) have keys like x123; title matching is for them only, never for sample plans
 const isReal = (x: { key: string }) => /^x\d+$/.test(x.key);
@@ -292,7 +292,7 @@ function EventDetails() {
       generation.current++;
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
-      toast(full ? "Added to the waiting list ✓" : "Request sent ✓");
+      toast("You’re on the waitlist ✓");
       return;
     }
     const what = full ? `a place on the waiting list${friend ? " (2 people)" : ""}` : friend ? "2 seats" : "a seat";
@@ -434,7 +434,7 @@ function EventDetails() {
               <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {myReq!.status === "pending" && !lapsed && <p className="plan-note">Abhi “dekhte hain” stage pe hai.</p>}
+              {["pending", "waitlisted"].includes(myReq!.status) && !lapsed && <p className="plan-note"><b>{myReq!.status === "pending" ? "Awaiting team approval" : "Waiting for availability"}</b><br />Please also check your Spam, Junk or Promotions folder for our email updates.</p>}
               {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
               {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
