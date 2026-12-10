@@ -74,7 +74,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_reviews')data=state.notes;
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='public_host')data=state.hostProfile ?? null;
-   else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
+   else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:state.hostPhoto ?? null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
    else if(op==='plan_requests'){
     if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null}];data=state.bookings;}}
@@ -856,12 +856,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f=await fixture({width:1366,verified:true});
    try {
      const {page:p,state:s}=f;
-     s.plans[3]={...s.plans[3],plan_ref:'x1125-bhilwara-20261213',title:'Yeh Shaam Mastani · Sunday Jamming Session',city_slug:'bhilwara',host_id:17};
+     s.plans[3]={...s.plans[3],plan_ref:'x1125-bhilwara-20261213',title:'Yeh Shaam Mastani · Sunday Jamming Session',city_slug:'bhilwara',host_id:17,host_name:'Riya'};
+     s.hostPhoto='/qa-images/host-17.svg';
      await p.goto(base+'/event/?id=x1125-bhilwara-20261213');
      const poster=p.getByRole('img',{name:/Yeh Shaam Mastani.*event poster/});
      const card=p.locator('#book');
      await expect(poster).toBeVisible();
      await expect(p.locator('#ice')).toBeVisible();
+     const hostAvatar=p.locator('.ev-head img[alt="Riya"]');
+     await expect(hostAvatar).toHaveAttribute('src',s.hostPhoto);
+     await expect.poll(()=>hostAvatar.evaluate(image=>image.naturalWidth)).toBeGreaterThan(0);
      for(const width of [1366,1800]){
        await p.setViewportSize({width,height:768});
        const layout=await p.evaluate(()=>{
@@ -881,6 +885,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(p.getByRole('textbox',{name:'Mobile number'})).toBeVisible();
      await p.setViewportSize({width:390,height:844});
      await expect.poll(()=>card.evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.ev-hero').getBoundingClientRect().top)).toBeLessThan(0);
+     await expect(hostAvatar).toBeVisible();
    } finally { await close(f); }
  });
 

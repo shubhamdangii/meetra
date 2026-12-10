@@ -27,6 +27,7 @@ import { usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
+type EventHostProfile = { name: string; bio: string; photo_url: string | null };
 
 const STATUS = {
   pending: ["⏳", "Request sent", "The team is reviewing requests. Seats go to the most complete profiles first."],
@@ -80,6 +81,19 @@ function EventDetails() {
     const key = rawId.replace(/-\d{8}$/, "");
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
+  const hostId = e?.hostId;
+  const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
+  useEffect(() => {
+    if (!hostId || !auth.client) return;
+    let active = true;
+    Promise.resolve(auth.client.from("host_profiles").select("name,bio,photo_url").eq("id", hostId).maybeSingle())
+      .then(({ data, error }) => {
+        if (active) setHostLookup({ id: hostId, profile: error ? null : data });
+      })
+      .catch(() => { if (active) setHostLookup({ id: hostId, profile: null }); });
+    return () => { active = false; };
+  }, [auth.client, hostId]);
+  const currentHost = hostLookup?.id === hostId ? hostLookup : null;
   useEffect(() => {
     if (!e || !customLoaded || window.location.hash !== "#more-dates-heading") return;
     document.getElementById("more-dates-heading")?.scrollIntoView({ block: "start" });
@@ -340,7 +354,7 @@ function EventDetails() {
     </details>
   );
   const arrivalNote = "Meetups are for ages 18 and up. Arrive 10 minutes early.";
-  const hostDetails = !hostTba(e) && (e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} /> : hosts.map((h: any) => (
+  const hostDetails = !hostTba(e) && (e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} profile={currentHost?.profile ?? null} loading={!!auth.client && !currentHost} /> : hosts.map((h: any) => (
         <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
           <HostAv h={h} />
           <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3>{h.name} {e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</h3><p className="muted">{h.bio}</p></div>
@@ -360,7 +374,9 @@ function EventDetails() {
         </div>
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ Host not confirmed yet</span> : <>
-          {!desktop && <span className="faces" style={{ display: "inline-flex" }}>{hosts.map((h: any) => <span key={h.name} style={{ background: h.color, width: 28, height: 28, fontSize: 12 }}>{h.name[0]}</span>)}</span>}
+          <div className={styles.headingAvatars} aria-hidden="true">
+            {currentHost?.profile ? <HostAv h={{ ...currentHost.profile, color: "#D8C59D" }} /> : hosts.map(h => <HostAv key={h.name} h={h} />)}
+          </div>
           hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
         </div>
       </div>
@@ -583,23 +599,20 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
 /* Host of a real event (from the admin desk): photo, bio, rating out of 5 and what guests said. */
 const TAG_LABEL: Record<string, string> = { welcome: "made people feel welcome", flowing: "kept it flowing", safe: "felt safe", fun: "so much fun", organised: "well organised" };
 
-function RealHost({ id, planRef }: { id: number; planRef: string }) {
+function RealHost({ id, planRef, profile: h, loading }: { id: number; planRef: string; profile: EventHostProfile | null; loading: boolean }) {
   const auth = useAuth();
-  const [loaded, setLoaded] = useState(false);
-  const [h, setH] = useState<{ name: string; bio: string; photo_url: string | null } | null>(null);
   const [r, setR] = useState<{ avg_rating: number; reviews: number } | null>(null);
   const [rev, setRev] = useState<{ rating: number; comment: string; first_name: string }[]>([]);
   const [tags, setTags] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!auth.client) return;
-    let active = true; setLoaded(false);
-    Promise.resolve(auth.client.from("host_profiles").select("name,bio,photo_url").eq("id", id).maybeSingle()).then(({ data }) => { if (active) { setH(data as typeof h); setLoaded(true); } }).catch(() => { if (active) { setH(null); setLoaded(true); } });
+    let active = true;
     auth.client.rpc("host_ratings", { p_ids: [id] }).then(({ data }) => { if (active) setR((data as (typeof r)[])?.[0] ?? null); });
     auth.client.rpc("host_tag_counts", { p_host_id: id }).then(({ data }) => { if (active) setTags((data as Record<string, number>) ?? {}); });
     auth.client.rpc("plan_reviews", { p_plan_ref: planRef }).then(({ data }) => { if (active) setRev(((data as typeof rev) ?? []).filter((x) => x.comment && Number(x.rating)>=1 && Number(x.rating)<=5).slice(0, 4)); });
     return () => { active = false; };
   }, [auth.client, id, planRef]);
-  if (!loaded) return <div className="skeleton" style={{ minHeight: 90 }} />;
+  if (loading) return <div className="skeleton" style={{ minHeight: 90 }} />;
   if (!h) return <div className="host-row"><p>Host details will be added soon.</p></div>;
   return (
     <Reveal className="host-row host-row-link" style={{ marginBottom: 14 }}>
