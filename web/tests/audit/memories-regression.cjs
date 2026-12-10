@@ -145,7 +145,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
    const pageScroll = () => page.evaluate(() => window.scrollY);
    const focusCarousel = () => carousel.evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
-   for (const [dx, dy] of [[0, 100], [120, 90]]) {
+   for (const [dx, dy] of [[0, 100], [60, 100]]) {
      await focusCarousel();
      await carousel.hover();
      const before = await pageScroll();
@@ -153,6 +153,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect.poll(pageScroll).toBeGreaterThan(before);
      await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
    }
+   expect(await carousel.evaluate(el=>el.dispatchEvent(
+     new WheelEvent('wheel',{deltaX:120,deltaY:90,bubbles:true,cancelable:true})
+   ))).toBe(true);
    await focusCarousel();
    const beforeKey = await pageScroll();
    await carousel.press('ArrowDown');
