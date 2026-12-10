@@ -120,11 +120,60 @@ async function fixtures() {
     await q("insert into staging_provisioning.applied(name) values('qa-accounts-v1')");
   });
 }
+
+async function expandedFixtures() {
+  if ((await q("select 1 from staging_provisioning.applied where name='qa-accounts-v2'")).length) return;
+  await transaction(async()=>{
+    for (const [email,name,isHost] of [
+      ['qa-user2@example.invalid','Staging Member 2',false],
+      ['qa-user3@example.invalid','Staging Member 3',false],
+      ['qa-user4@example.invalid','Staging Member 4',false],
+      ['qa-host2@example.invalid','Staging Host 2',true],
+      ['qa-host3@example.invalid','Staging Host 3',true],
+    ]) {
+      const id=await account(email,name);
+      await q("update public.users set city_slug='ahmedabad',occupation='QA tester' where id=$1",[id]);
+      await q("update public.user_private set full_name=$2,date_of_birth='1995-01-01',gender='prefer_not_to_say',accepted_rules_at=now() where user_id=$1",[id,name]);
+      if (!isHost) continue;
+      await q("insert into public.host_profiles(name,city_slug,bio,user_id,status) select $2,'ahmedabad','Synthetic test host',$1,'active' where not exists (select 1 from public.host_profiles where user_id=$1)",[id,name]);
+      await q("insert into public.hosts(user_id,city_slug,headline,status,verified_at) values($1,'ahmedabad','Synthetic test host','active',now()) on conflict do nothing",[id]);
+      const title='Staging practice · '+name;
+      const event= (await q(`insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type)
+        select $2,'ahmedabad','games',(now()+interval '7 days')::date,'6 pm','Staging only',0,'free',2,'🎲','Synthetic practice event. No actual meetup. Use this for host isolation and seat approval.',array['Request a seat','Review requests','Test waitlist'],array['Staging'],'approved',h.id,now()+interval '7 days',now()+interval '7 days 2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games')
+        from public.host_profiles h where h.user_id=$1 and not exists(select 1 from public.custom_plans where title=$2) returning id`,[id,title]))[0];
+      if(event) await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address - not a real venue','Staging landmark','Practice check-in desk')",[event.id]);
+    }
+    await q("insert into staging_provisioning.applied(name) values('qa-accounts-v2')");
+  });
+}
+async function verifyQaAccounts() {
+  const expected=[
+    ...admins, 'qa-subadmin@example.invalid',
+    'qa-host@example.invalid','qa-host2@example.invalid','qa-host3@example.invalid',
+    'qa-user@example.invalid','qa-user2@example.invalid','qa-user3@example.invalid','qa-user4@example.invalid',
+  ];
+  const rows=await q(`select a.email, a.email_confirmed_at is not null as confirmed,
+    extensions.crypt($2,a.encrypted_password)=a.encrypted_password as password_ok,
+    exists(select 1 from public.main_admin_emails m where m.email=a.email) as main_admin,
+    exists(select 1 from public.host_profiles h where h.user_id=u.id and h.status='active' and h.deleted_at is null) as active_host,
+    exists(select 1 from public.city_admins c where c.user_id=u.id) as subadmin
+    from auth.users a join public.users u on u.auth_id=a.id where a.email=any($1::text[])`,[expected,qaPassword]);
+  if(rows.length!==expected.length) throw new Error('Missing QA accounts');
+  for(const r of rows) {
+    const role=admins.includes(r.email)?'admin':r.email.startsWith('qa-host')?'host':r.email.startsWith('qa-subadmin')?'subadmin':'member';
+    if(!r.confirmed||!r.password_ok||r.main_admin!==(role==='admin')||r.active_host!==(role==='host')||r.subadmin!==(role==='subadmin')) throw new Error('QA verification failed for '+r.email);
+    console.log('Verified',role,r.email);
+  }
+  console.log('Verified 2 main admins, 3 linked active hosts, 4 normal members and 1 existing subadmin.');
+}
+
 try {
   await db.connect();
   await q("select pg_advisory_lock(hashtext('minglos-staging-bootstrap'))");
   await migrate();
   await catalogue();
   await fixtures();
+  await expandedFixtures();
+  await verifyQaAccounts();
   console.log('Staging bootstrap complete. MFA enrollment and private event-location fixtures still require setup.');
 } finally { await db.end(); }
