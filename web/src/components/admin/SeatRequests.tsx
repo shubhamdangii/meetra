@@ -1,6 +1,6 @@
 "use client";
 // Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
-// The admin only approves or declines. The waiting list moves by itself, first in first out (database queue),
+// The assigned host or admin can approve or decline. The waiting list moves by itself, first in first out (database queue),
 // and requests still open when the event starts expire: they get their own section and can't be changed.
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -77,6 +77,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
   const requestQuery = useRpc<Result>("admin_seat_requests_page", { ...args, p_page: paging.page, p_expired_page: expiredPaging.page });
   const rows = requestQuery.data;
   const load = requestQuery.reload;
+  useEffect(() => { const timer = setInterval(() => { if (!actionLock.current && !document.hidden) void load(); }, 15000); return () => clearInterval(timer); }, [load]);
   const list = rows?.items ?? [], expired = rows?.expired_items ?? [];
   const total = rows?.total ?? 0, expiredTotal = rows?.expired_total ?? 0;
   const pg = serverPage(list, total, paging), expiredPg = serverPage(expired, expiredTotal, expiredPaging);
@@ -189,6 +190,17 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
 
   }
 
+  async function remindHost(r:R) {
+    if(actionLock.current || !auth.client)return;
+    actionLock.current=true;setUpdating(true);setFeedback(null);
+    try {
+      const {data,error}=await auth.client.rpc("admin_remind_seat_host",{p_ref:r.plan_ref});
+      const labels:Record<string,string>={sent:"Host notified ✓",cooldown:"A reminder was already sent in the last 30 minutes.",no_host:"No active host is assigned.",no_pending:"No outstanding requests.",unavailable:"Event is no longer available for review."};
+      setFeedback({text:error?error.message:labels[String(data)]??"Could not confirm reminder.",error:!!error||data!=="sent"});
+    }catch{setFeedback({text:"Could not confirm reminder. Please refresh.",error:true});}
+    finally{actionLock.current=false;setUpdating(false);load();}
+  }
+
   const reviewIcebreaker = review?.icebreaker ? readSeatIcebreaker(review.icebreaker) : null;
 
   return (
@@ -273,6 +285,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope }: {
           <div className="seat-v3-detail-footer">
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
             {review.expired ? <p className="muted">Expired when the event started. No changes allowed.</p> : ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <div className="rq-acts">
+              {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={() => setTo(review, "declined")}>Decline</button>}
               {review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading} onClick={() => setTo(review, "approved")}>Approve</button>}
             </div> : <p className="muted">No actions available for this request.</p>}

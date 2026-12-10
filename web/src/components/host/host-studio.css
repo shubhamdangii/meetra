@@ -29,3 +29,10 @@
 .hs-scan-focus{position:relative;background:var(--paper);padding:14px;border:2px solid var(--ink);border-radius:18px;min-height:60vh}
 .hs-scan-focus video{width:100%;max-height:56vh;object-fit:contain}
 .hs-scan-focus .ci-scan-btn{min-height:52px}
+
+/* Booking review rows keep decision controls readable on narrow screens. */
+.hs-guest-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.hs-guest-list li>span{text-align:right;max-width:150px;overflow-wrap:anywhere}
+.hs-guest-list li .hs-review-details{grid-column:1/-1}
+.hs-guest-list li .hs-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.hs-review-actions button{min-height:44px}
