@@ -89,7 +89,7 @@ try{
  }
  if(!Object.keys(roles).every(r=>a[r]))throw Error('Required accounts unavailable; dependent scenarios blocked');
  await q('begin');
- try{events.main=await createEvent('capacity','host1',1);events.other=await createEvent('isolation','host2',300);events.third=await createEvent('reassignment','host3',310);events.hostless=await createEvent('hostless',null,330);events.paid=await createEvent('paid','host3',320,100);await q('commit');}catch(e){await q('rollback');throw e}
+ try{events.main=await createEvent('capacity','host1',4);events.other=await createEvent('isolation','host2',400);events.third=await createEvent('reassignment','host3',410);events.hostless=await createEvent('hostless',null,430);events.paid=await createEvent('paid','host3',420,100);await q('commit');}catch(e){await q('rollback');throw e}
  const e=events.main,o=events.other,t=events.third;let r1,r2,r3,r4,rr,paid,token,chatId,code,santa;
  await check('Member 1 creates seat request',async()=>{r1=await request(a.user1,e);assert.equal(r1.status,'pending')});
  await check('Member 2 creates independent seat request',async()=>{r2=await request(a.user2,e);assert.equal(r2.status,'pending')});
