@@ -266,13 +266,14 @@ function SwipeSession() {
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <main className={styles.page}>
+  return <main className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
     <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{customLoaded && city ? `, ${weekCount(city)} this week` : ""}</span><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
       <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
     </div>
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
+    <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
     <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
     <p className={styles.intro}>Swipe right to make it wanted. Left to pass.</p>
     <div className={styles.stage} aria-busy={busy}>
@@ -307,5 +308,6 @@ function SwipeSession() {
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>
     </section>
+    </div>
   </main>;
 }
