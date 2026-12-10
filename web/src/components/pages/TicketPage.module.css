@@ -15,6 +15,30 @@
   .columns {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: clamp(24px, 3vw, 36px);
-    align-items: start;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .column > :last-child {
+    flex-grow: 1;
+  }
+
+  .column > :global(.pass),
+  .column > :global(.invite) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .column :global(.pass-qr) {
+    flex-grow: 1;
+    justify-content: center;
+  }
+
+  .column :global(.invite-btns) {
+    margin-top: auto;
+    padding-top: 14px;
   }
 }
