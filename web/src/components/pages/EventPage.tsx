@@ -30,9 +30,9 @@ type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "decl
 type EventHostProfile = { name: string; bio: string; photo_url: string | null };
 
 const STATUS = {
-  pending: ["⏳", "You’re on the waitlist", "Our team is reviewing your request. Your seat is not confirmed yet. Once approved, check Your plans and your verified email for next steps."],
+  pending: ["⏳", "You’re on the waitlist", "Awaiting team approval. Check Your plans and your email for updates, including Spam or Promotions."],
   approved: ["🎉", "You're in!", "Your door pass is ready. Show its QR code at the door."],
-  waitlisted: ["🕒", "You're on the waiting list", "Other requests are ahead of yours or seats are currently full. If a seat opens, our team will review your request. Check Your plans and your verified email for updates."],
+  waitlisted: ["🕒", "You're on the waiting list", "We’ll review your request when a seat opens. Check Your plans and your email for updates, including Spam or Promotions."],
   declined: ["🙏", "Not this time", "This plan is full. Try another date. There's something on every day."],
   attended: ["✅", "You're checked in!", "Have the best time. We’ll remind you to rate your host after the event."],
 } as const;
@@ -429,12 +429,13 @@ function EventDetails() {
               {nextDate ? <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Next date: {fmtDay(nextDate.date)} →</Link> : <Link className="btn btn-white btn-sm" href="/events/">See what&apos;s on →</Link>}
             </motion.div>
           ) : showStatus ? (
-            <motion.div key="status" className={`status-card s-${myReq!.status}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
-              <motion.div className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.div>
-              <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
+            <motion.div key="status" className={`status-card s-${myReq!.status} ${styles.bookingStatus}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
+              <div className={styles.bookingStatusHeading}>
+                <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
+                <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `You're #${pos} on the waiting list` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
+              </div>
               <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {["pending", "waitlisted"].includes(myReq!.status) && !lapsed && <p className="plan-note"><b>{myReq!.status === "pending" ? "Awaiting team approval" : "Waiting for availability"}</b><br />Please also check your Spam, Junk or Promotions folder for our email updates.</p>}
               {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
               {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
