@@ -143,6 +143,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(jaipur.locator('strong')).toHaveText('Sketch Walk');
    await carousel.press('ArrowLeft');
    await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
+   const pageScroll = () => page.evaluate(() => window.scrollY);
+   const focusCarousel = () => carousel.evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
+   await focusCarousel();
+   await carousel.hover();
+   const beforeWheel = await pageScroll();
+   await page.mouse.wheel(0, 100);
+   await expect.poll(pageScroll).toBeGreaterThan(beforeWheel);
+   await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
+   expect(await carousel.evaluate(el=>el.dispatchEvent(
+     new WheelEvent('wheel',{deltaX:120,deltaY:90,bubbles:true,cancelable:true})
+   ))).toBe(true);
+   await focusCarousel();
+   const beforeKey = await pageScroll();
+   await carousel.press('ArrowDown');
+   await expect.poll(pageScroll).toBeGreaterThan(beforeKey);
+   await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
+   await focusCarousel();
+   await carousel.hover();
+   const beforeHorizontal = await pageScroll();
+   expect(await carousel.evaluate(el=>[0,1].map(()=>el.dispatchEvent(
+     new WheelEvent('wheel',{deltaX:120,bubbles:true,cancelable:true})
+   )))).toEqual([false,false]);
+   await expect(jaipur.locator('strong')).toHaveText('Sketch Walk');
+   expect(await pageScroll()).toBe(beforeHorizontal);
+   await carousel.press('Home');
+   await expect(jaipur.locator('strong')).toHaveText('Boards & Chai');
    const box=await carousel.boundingBox();
    const y=box.y+box.height/2;
    await page.mouse.click(box.x+box.width/2,y);

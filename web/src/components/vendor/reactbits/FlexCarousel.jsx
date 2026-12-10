@@ -1131,7 +1131,8 @@ const FlexCarousel = ({
       }
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1;
       const horizontal = Math.abs(dx) > Math.abs(dy);
-      if (!horizontal && !s.captureWheel) return;
+      // Let the page handle vertical and diagonal scrolling in embedded galleries.
+      if (!s.captureWheel && Math.abs(dx) <= Math.abs(dy) * 2) return;
       e.preventDefault();
       skipIntro();
       interactedAt = performance.now();
@@ -1147,13 +1148,13 @@ const FlexCarousel = ({
       const s = settingsRef.current;
       if (!s) return;
       const m = metrics(s);
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         skipIntro();
         closeFocus();
         interactedAt = performance.now();
         step(m, 1);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         skipIntro();
         closeFocus();
