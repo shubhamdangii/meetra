@@ -130,6 +130,18 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if(width>600){
        await expect(hero.locator('.pol-quip').first()).toBeHidden();
        await page.evaluate(()=>document.fonts.ready);
+       const diamond=await hero.locator('.swap-art figure').evaluateAll(cards=>{
+         const [top,left,right,bottom]=cards.map(card=>({x:card.offsetLeft+card.offsetWidth/2,y:card.offsetTop}));
+         return top.y<left.y && left.y===right.y && right.y<bottom.y
+           && left.x<top.x && top.x<right.x && top.x===bottom.x
+           && cards.every(card=>parseFloat(getComputedStyle(card,'::before').height)>=20);
+       });
+       expect(diamond).toBe(true);
+       const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
+       await expect(santa).toBeVisible();
+       expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
+       expect(await santa.evaluate(el=>getComputedStyle(el.parentElement,'::before').height)).toBe('42px');
+       await hero.locator('.swap-art').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
        const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
          const range=document.createRange();
          range.selectNodeContents(el);
@@ -142,6 +154,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        expect(fit).toBe(true);
        const cta=hero.getByRole('link',{name:'Explore meetups'});
        expect(await cta.evaluate(el=>{
+         el.scrollIntoView({block:'center',behavior:'instant'});
          const box=el.getBoundingClientRect();
          return el.contains(document.elementFromPoint(box.x+box.width/2,box.bottom-3));
        })).toBe(true);
@@ -171,6 +184,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const current=discovery.locator('.laptop-event-body h3');
    await expect(ring).toHaveAttribute('data-ready','');
    await expect(ring.getByRole('group')).toHaveCount(4);
+   await expect(ring).toHaveCSS('height','404px');
+   await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile')).toHaveCSS('width','280px');
    await expect(discovery.getByText('booking fee · extras may apply')).toBeVisible();
    await expect(page.locator('.swap-hero .swap-art figure')).toHaveCount(4);
    await expect(page.locator('.laptop-final')).toBeVisible();

@@ -7,7 +7,7 @@
 .landing-below .laptop-categories { display: none; }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .landing-below { --landing-bg: #fbf7ee; --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 26px 0 32px; }
+  .landing-below { --landing-bg: #fbf7ee; --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 18px 0 32px; }
   .landing-below .wrap { width: min(1200px, calc(100% - 80px)); max-width: 1200px; margin-inline: auto; }
   .landing-below .laptop-discovery, .landing-below .laptop-categories { display: block; }
   .landing-below .laptop-discovery { scroll-margin-top: 100px; }
@@ -30,10 +30,11 @@
   .landing-below .laptop-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 28px 0 16px; }
   .landing-below .laptop-section-heading h2 { font-size: clamp(25px, 2.4vw, 34px); line-height: 1.2; letter-spacing: -.045em; margin: 0; }
   .landing-below .laptop-section-heading a { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #a71950; white-space: nowrap; min-height: 44px; }
+  .landing-below .laptop-discovery .laptop-section-heading { margin: 18px 0 6px; }
   .landing-below .laptop-event-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
   .landing-below .laptop-plan-carousel { text-align: center; min-width: 0; }
-  .landing-below .laptop-plan-ring { width: min(100%, 820px); height: 342px; margin-inline: auto; }
-  .landing-below .laptop-event-image { display: block; width: min(240px, 100%); aspect-ratio: .8; margin: 0 auto; overflow: hidden; border-radius: 16px; }
+  .landing-below .laptop-plan-ring { width: min(100%, 960px); height: 404px; margin-inline: auto; }
+  .landing-below .laptop-event-image { display: block; width: min(280px, 100%); aspect-ratio: .8; margin: 0 auto; overflow: hidden; border-radius: 16px; }
   .landing-below .laptop-event-image .poster { height: 100%; width: 100%; aspect-ratio: auto; }
   .landing-below .laptop-event-image img { width: 100%; height: 100%; object-fit: cover; }
   .landing-below .laptop-event-body { display: grid; gap: 4px; justify-items: center; padding-top: 10px; }

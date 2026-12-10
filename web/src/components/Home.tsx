@@ -526,7 +526,7 @@ function PlanCarousel({ plans, controller, onChange, desktop = false }: {
     items={plans.map(plan => ({ src: coverOf(plan) ?? "", title: short(plan.title), fallback: plan.emoji }))}
     preset={sparse ? "orbit" : "cylinder"}
     intro="none"
-    cardWidth={desktop ? 240 : 190}
+    cardWidth={desktop ? 280 : 190}
     aspectRatio={0.8}
     gap={sparse ? 10 : 4}
     curve={0.72}
