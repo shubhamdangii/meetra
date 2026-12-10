@@ -2,15 +2,17 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
  const {PGlite}=require(process.env.PGLITE_MODULE);const db=new PGlite();
- await db.exec(`create schema auth;create schema private;
+ await db.exec(`create role anon; create role authenticated; create schema auth;create schema private;
+ create table public.santa_games(id int);create table public.santa_players(id int);create table public.santa_pairs(id int);create table public.santa_media(id bigint generated always as identity);create table public.santa_votes(id int);create table public.santa_join_requests(id int);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
  create function private.current_user_id() returns uuid language sql stable as $$select auth.uid()$$;
  create table public.cities(slug text,is_live boolean);
  create table public.custom_plans(plan_ref text,status text,is_active boolean,deleted_at timestamptz);
- create table public.plan_interest(device_id uuid,plan_ref text,user_id uuid,reaction text,swipe_direction text,swiped_at timestamptz,primary key(device_id,plan_ref));
+ create table public.plan_interest(device_id uuid,plan_ref text,user_id uuid,reaction text,primary key(device_id,plan_ref));
  insert into public.cities values('ahmedabad',true);
  insert into public.custom_plans values('plan-test-ahmedabad','approved',true,null);`);
- await db.exec(fs.readFileSync(path.join(__dirname,'fixtures/discover-functions.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211000000_santa_swipe_api_parity.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211000000_santa_swipe_api_parity.sql'),'utf8'));
  const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002';
  const D1='20000000-0000-4000-8000-000000000001',D2='20000000-0000-4000-8000-000000000002',D3='20000000-0000-4000-8000-000000000003';
  const ref='plan-test-ahmedabad';let checks=0;
