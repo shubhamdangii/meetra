@@ -72,10 +72,34 @@
     font-size:clamp(30px,3.8vw,54px);font-weight:750;line-height:1.12;
     letter-spacing:-.04em;text-wrap:pretty;
   }
-  .login-layout .auth-card{grid-column:2;padding:clamp(12px,2.1vh,24px) clamp(18px,2.6vw,30px)}
+  .login-layout .auth-card{
+    grid-column:2;position:relative;isolation:isolate;
+    padding:clamp(12px,2.1vh,24px) clamp(18px,2.6vw,30px);
+    border-color:#b5bf96;
+    background:linear-gradient(155deg,#fbfce9 0%,#fff 44%);
+    box-shadow:0 22px 52px -24px #3044046e,0 7px 18px #30440412;
+  }
+  .login-layout .auth-card::before{
+    content:"";position:absolute;inset:12% -9px -10px;z-index:-1;pointer-events:none;
+    border-radius:inherit;box-shadow:0 10px 38px #cfdd6557;
+  }
+  .login-layout .auth-card::after{
+    content:"";position:absolute;top:0;inset-inline:20%;height:3px;pointer-events:none;
+    border-radius:0 0 99px 99px;
+    background:linear-gradient(90deg,transparent,#c4da37 26%,#e8f257 70%,transparent);
+  }
   .login-layout .auth-card h1{font-size:clamp(32px,3.2vw,42px);line-height:1.02;margin-bottom:7px}
   .login-layout .auth-card section>p{margin-bottom:10px;font-size:14px;line-height:1.4}
   .login-layout .provider{padding-block:9px;min-height:42px;margin-bottom:4px}
+  .login-layout .provider-google{
+    border-color:#85953c;background:#fffef9;color:var(--ink);font-weight:750;
+    box-shadow:0 2px 0 #d9e3a8,0 7px 16px #30440414;
+  }
+  .login-layout .provider-google:not(:disabled):hover{
+    transform:translateY(-2px);border-color:var(--olive);background:#f7fade;
+    box-shadow:0 4px 0 #d9e3a8,0 9px 20px #30440421;
+  }
+  .login-layout .provider-google:focus-visible{outline:2px solid var(--olive);outline-offset:3px}
   .login-layout .or{margin-block:4px 6px}
   .login-layout .auth-seg{margin-bottom:3px}
   .login-layout .auth-seg button{padding-block:6px}
@@ -89,5 +113,30 @@
 }
 
 @media (min-width:900px) and (hover:hover) and (pointer:fine) and (max-height:680px) {
+  .auth-wrap.login-layout{margin-top:9px}
   .login-layout .auth-card h1{font-size:32px}
+  .login-layout .auth-card section>p{margin-bottom:6px}
+  .login-layout .or{margin-block:3px 4px}
+  .login-layout .login-legal{margin-top:7px}
+}
+
+
+@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .login-layout .auth-card::before{animation:login-card-glow .8s ease-out both}
+  .login-layout .auth-card::after{animation:login-card-accent .56s .1s cubic-bezier(.2,.7,.25,1) both}
+}
+
+@keyframes login-card-glow {
+  from {opacity:0;scale:.94}
+  to {opacity:1;scale:1}
+}
+
+@keyframes login-card-accent {
+  from {opacity:0;scale:.25 1}
+  to {opacity:1;scale:1}
+}
+
+@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce) {
+  .login-layout .provider-google{transition:none}
+  .login-layout .provider-google:not(:disabled):hover{transform:none}
 }

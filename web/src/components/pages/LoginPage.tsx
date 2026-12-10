@@ -200,7 +200,7 @@ export default function LoginPage() {
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
                 <p>Log in to request seats. New here? Google creates your account in one tap, or sign up with email.</p>
-                {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
+                {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
                 {auth.enabled && <><div className="or">or use email</div><EmailBox showTypingNote={!desktop} /></>}
                 {CONFIG.loginWithGoogle && showWa && <div className="or">or</div>}
                 {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
