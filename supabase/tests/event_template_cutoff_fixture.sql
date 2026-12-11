@@ -8,7 +8,7 @@ create table public.hidden_templates(key text);
 create table public.event_locations(plan_id bigint,address text,maps_url text);
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create function private.ist_label(timestamptz) returns text language sql as $$ select 'time'::text $$;
-create function private.can_manage_plan(text) returns boolean language sql as $ select false $;
+create function private.can_manage_plan(text) returns boolean language sql as $$ select false $$;
 create function private.plan_started(text) returns boolean language sql as $$ select false $$;
 create function private.event_listable(public.custom_plans) returns boolean language sql as $$ select true $$;
 create function private.valid_maps_url(text) returns boolean language sql as $$ select $1 like 'https://maps.app.goo.gl/%' $$;
