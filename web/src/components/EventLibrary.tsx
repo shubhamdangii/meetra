@@ -14,6 +14,7 @@ import { SORT_ALL, SortBar, type SortF } from "./ui";
 import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, useAsk } from "./admin/shared";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
+import { GIFT_CITY_SLUGS, GIFT_SPORTS_TEMPLATES } from "@/lib/gift-sports";
 import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import "./admin/events-premium.css";
@@ -24,6 +25,7 @@ type Card = {
   id: string; kind: "example" | "event"; title: string; city: string; area: string; emoji: string; image: string | null;
   sub: string; status?: string; active: boolean; ev?: LibEvent; form: EventFormValue; templateKey?: string;
   cat: string; aud: string; part: "day" | "night";
+  limitedCities?: boolean;
   /** example plans: one card, one entry per city it runs in (area, price… can differ by city) */
   variants?: { city: string; area: string; form: EventFormValue }[];
 };
@@ -82,6 +84,28 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     cat: v0.form.category, aud: v0.form.audience, part: Number(v0.form.starts.slice(0, 2)) < 17 ? "day" : "night" });
   }
   return out;
+}
+/** Local sports templates are separate from the public discovery catalog. */
+function giftSportsCards(cityFilter: string | null, hidden: Set<string>): Card[] {
+  const cities = GIFT_CITY_SLUGS.filter(city => CONFIG.cities[city]?.live && (!cityFilter || city === cityFilter));
+  if (!cities.length) return [];
+  return GIFT_SPORTS_TEMPLATES.map(t => {
+    const variants = cities.map(city => {
+      const f = blankEvent(city);
+      Object.assign(f, {
+        title: t.title, category: t.category, area: t.area, address: t.address,
+        price: t.price, price_type: t.price_type, seats: String(t.seats), emoji: t.emoji,
+        blurb: t.blurb, steps: t.steps.join("\n"), tags: t.tags, event_type: t.eventType,
+        image_url: t.image, starts: t.time, ends: t.end, audience: "mixed",
+      });
+      return { city, area: t.area, form: f };
+    });
+    const v = variants[0];
+    return { id: "t:" + t.key, kind: "example", title: t.title, city: v.city, area: t.area,
+      emoji: t.emoji, image: BASE + t.image, templateKey: t.key, sub: "GIFT City · one-off sports plan",
+      active: !hidden.has(t.key), form: v.form, variants, limitedCities: true,
+      cat: "sports", aud: "mixed", part: Number(t.time.slice(0, 2)) < 17 ? "day" : "night" };
+  });
 }
 /** Every event type (a photo folder in public/images/events) that has no full example plan yet gets a simple card:
  *  name + photo, and "Add date" starts a new event of that type. Category is a best guess the admin can change. */
@@ -198,7 +222,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
 
   const all = useMemo(() => {
     const cf = lockCity ?? (city || null);
-    return [...(events ?? []).filter((e) => !cf || e.city_slug === cf).map(eventCard), ...exampleCards(cf, hiddenKeys), ...typeCards(cf, hiddenKeys)]
+    return [...(events ?? []).filter((e) => !cf || e.city_slug === cf).map(eventCard), ...exampleCards(cf, hiddenKeys), ...typeCards(cf, hiddenKeys), ...giftSportsCards(cf, hiddenKeys)]
       .sort((a, b) => (a.kind === "example" && b.kind === "example" ? a.title.localeCompare(b.title) : 0));
   }, [events, hiddenKeys, city, lockCity]);
   /** Active dates of every event with the same title in the same city, so each card can say "Active on 17 Jan, also 24 Jan". */
@@ -306,7 +330,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
 
   /** Add a date in another city: copy that city's version of the plan (area, price…), keep the date and time already picked. */
   function pickCity(c: string) {
-    if (!add || add.f.city_slug === c) return;
+    if (!add || add.f.city_slug === c || (add.card.limitedCities && !GIFT_CITY_SLUGS.some(city => city === c))) return;
     const v = add.card.variants?.find((x) => x.city === c);
     setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
   }
@@ -669,7 +693,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
           <p className="adm-note">Title, description, photo, price and seats are copied from this event. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
           <div className="adm-form lib-when">
             {admin && !lockCity && <div className="field span2"><span className="lib-lbl" id="lib-city-l">Which city? *</span>
-              <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live).map((c) => {
+              <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live && (!add.card.limitedCities || GIFT_CITY_SLUGS.some(city => city === c))).map((c) => {
                 const on = add.f.city_slug === c; const v = add.card.variants?.find((x) => x.city === c);
                 return <button key={c} type="button" role="radio" aria-checked={on} className={on ? "on" : ""} onClick={() => pickCity(c)}>
                   {on && <motion.span layoutId="lib-city-bg" className="bg" transition={spring} />}
