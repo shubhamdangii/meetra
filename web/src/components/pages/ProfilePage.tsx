@@ -14,6 +14,9 @@ import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone } from "@/lib/profile-validation";
 import "../profile-account.css";
+import { useHostIdentity } from "../host/useIsHost";
+import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
+import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { usePushToggle } from "../Notifications";
 
@@ -51,6 +54,8 @@ export default function ProfilePage() {
 
 function ProfileForm() {
   const auth = useAuth();
+  const host = useHostIdentity();
+  const hostHref = host ? ownHostProfileHref(host) : null;
   const push = usePushToggle();
   const [pushHelp, setPushHelp] = useState(false);
   const { toast, city, cities } = useApp();
@@ -230,6 +235,10 @@ function ProfileForm() {
   return (
     <div className="wrap profile-wrap pf pf-premium">
       <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
+      {hostHref && <section className="pf-host-shortcut" aria-label="Host workspace">
+        <div><span className="acct-host-label">✓ Verified Host</span><h2>Your Host Dashboard</h2><p>Manage your events and public host profile separately from your personal account.</p></div>
+        <div className="pf-host-actions"><Link className="btn btn-sun btn-sm" href={HOST_DASHBOARD}>Host Dashboard →</Link><Link className="btn btn-white btn-sm" href={hostHref}>My Host Profile</Link><Link className="btn btn-white btn-sm" href={HOST_CREATE}>Create an Event</Link></div>
+      </section>}
       {/* top: photo, name, edit. Tap the photo to change it */}
       <section className="pf-top">
         <button className="pf-av" id="profile-photo" type="button" aria-label="Change profile photo" disabled={uploading} onClick={() => photoInput.current?.click()}>

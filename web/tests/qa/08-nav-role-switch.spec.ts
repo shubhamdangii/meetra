@@ -65,12 +65,12 @@ test("logout then login as each role: the bottom bar is there and right every ti
 
 test("the menu items follow the role after each switch (all devices)", async ({ page }) => {
   await page.goto("login/"); await settle(page);
-  const want: Record<Role, RegExp> = { admin: /Admin desk/, subadmin: /City desk/, host: /Add a plan/, user: /My profile/ };
+  const want: Record<Role, RegExp> = { admin: /Admin desk/, subadmin: /City desk/, host: /Create an Event/, user: /My profile/ };
   for (const role of ROLES) {
     await typeLogin(page, role); await settle(page, 1500);
     await openAccountMenu(page);
     await expect(page.getByRole("menuitem", { name: want[role] }).first(), `${role} menu`).toBeVisible();
-    if (role === "user") await expect(page.getByRole("menuitem", { name: /Admin desk|City desk|Add a plan/ })).toHaveCount(0);
+    if (role === "user") await expect(page.getByRole("menuitem", { name: /Admin desk|City desk|Create an Event|Host Dashboard|My Host Profile/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await logoutNoReload(page); await settle(page, 600);
     await page.goto("login/"); await settle(page, 600);

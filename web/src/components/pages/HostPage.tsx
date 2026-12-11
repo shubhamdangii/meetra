@@ -3,7 +3,7 @@
 // (name, city, mobile, optional email / Instagram / reason). No event details are asked for.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { HostDesk, useMyHost } from "../host/HostDesk";
@@ -48,7 +48,7 @@ export function HostPage() {
   const host = useMyHost(rev);
   if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
   if (host === "error") return <HostLoadError label="host access" retry={() => setRev(r => r + 1)} />;
-  if (host && host.status === "active") return <HostDesk key={host.id} host={host} />;
+  if (host && host.status === "active") return <Suspense fallback={<div className="skeleton" style={{minHeight:320}} />}><HostDesk key={host.id} host={host} /></Suspense>
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
