@@ -13,8 +13,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  insert into public.custom_plans values('plan-test-ahmedabad','approved',true,null);`);
  await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211000000_santa_swipe_api_parity.sql'),'utf8'));
  await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211000000_santa_swipe_api_parity.sql'),'utf8'));
- await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211090000_discover_template_catalog.sql'),'utf8'));
- await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211090000_discover_template_catalog.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211130000_discover_template_catalog.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.join(__dirname,'../../../supabase/migrations/20261211130000_discover_template_catalog.sql'),'utf8'));
  const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002';
  const D1='20000000-0000-4000-8000-000000000001',D2='20000000-0000-4000-8000-000000000002',D3='20000000-0000-4000-8000-000000000003';
  const ref='plan-test-ahmedabad';let checks=0;
