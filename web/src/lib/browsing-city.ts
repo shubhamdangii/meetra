@@ -13,3 +13,11 @@ export function resolveBrowsingCity(cities: readonly CityChoice[], manual: unkno
 export function mayAutoLocate(cities: readonly CityChoice[], manual: unknown): boolean {
   return !isLiveBrowsingCity(cities, manual);
 }
+
+// Manual choices must be committed synchronously before the full homepage navigation.
+export function chooseBrowsingCity(cities: readonly CityChoice[], slug: unknown, remember: (city: string) => void, goHome: () => void): boolean {
+  if (!isLiveBrowsingCity(cities, slug)) return false;
+  remember(slug);
+  goHome();
+  return true;
+}

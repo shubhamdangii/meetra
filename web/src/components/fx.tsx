@@ -2,7 +2,8 @@
 // Motion toolkit: swipeable galleries, emoji bursts, 3D tilt, magnetic buttons, scroll progress.
 // Short, playful effects run for everyone. Heavy motion (3D tilt, magnetic pull, auto-scrolling)
 // is switched off when the visitor's phone/computer asks for reduced motion.
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { animate, motion, useInView, useMotionValue, useScroll, useSpring, useTransform } from "framer-motion";
+import { headingRevealState } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -68,12 +69,11 @@ export function Magnetic({ children, strength = 0.25 }: { children: React.ReactN
 
 /* ---------- headline that pops in word by word ---------- */
 export function WordReveal({ text, className, delay = 0 }: { text: string; className?: string; delay?: number }) {
-  const reduce = useReducedMotion();
   return (
     <span className={className}>
       {text.split(" ").map((w, i) => (
         <motion.span key={i} style={{ display: "inline-block", whiteSpace: "pre" }}
-          initial={reduce ? false : { opacity: 0, y: "0.6em", rotate: -4 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
+          initial={false} animate={{ opacity: 1, y: 0, rotate: 0 }}
           transition={{ type: "spring", stiffness: 260, damping: 18, delay: delay + i * 0.07 }}>
           {w}{" "}
         </motion.span>
@@ -174,12 +174,22 @@ export function ScrollFX() {
     let raf = 0;
     const reveal = () => {
       raf = 0;
-      const limit = window.innerHeight * 0.9;
+      const quiet = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches;
       document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])")
         // Only touch a heading once React has hydrated it: changing server HTML before that makes React
         // report a hydration mismatch (pages like Explore hydrate later than the layout). Not-yet-hydrated
         // headings are simply picked up by the next check (scroll or the half-second tick).
-        .forEach((el) => { if (isHydrated(el) && el.getBoundingClientRect().top < limit) el.setAttribute("data-fx", ""); });
+        .forEach((el) => {
+          if (!isHydrated(el)) return;
+          const top = el.getBoundingClientRect().top;
+          const state = headingRevealState(top, window.innerHeight, el.hasAttribute("data-fx-pending"), quiet);
+          if (state === "visible") {
+            el.setAttribute("data-fx", "");
+          } else if (state === "pending") {
+            // Only hide elements that were genuinely below the viewport, never newly visible headings.
+            el.setAttribute("data-fx-pending", "");
+          }
+        });
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(reveal); };
     reveal();

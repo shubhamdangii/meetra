@@ -5,6 +5,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
 import wordmark from "./Wordmark.module.css";
 import footerStyles from "./FooterNazar.module.css";
+import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -123,7 +124,7 @@ const MENU_ICON: Record<string, React.ReactNode> = {
 function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
 
 function CityPicker() {
-  const { city, setCity, toast, ready, cities, weekCount, customLoaded } = useApp();
+  const { city, setCity, ready, cities, weekCount, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
   const trigger = useRef<HTMLButtonElement>(null);
@@ -149,7 +150,7 @@ function CityPicker() {
             <div className="city-picker-list">
               {cities.filter((c) => c.is_live).sort((a, b) => Number(!!b.is_new) - Number(!!a.is_new)).map((c) => (
                 <button key={c.slug} type="button" aria-current={city === c.slug ? "true" : undefined} className={city === c.slug ? "on" : ""}
-                  onClick={() => { setCity(c.slug); setOpen(false); trigger.current?.focus(); toast(`📍 Showing ${c.name}`); }}>
+                  onClick={() => { setOpen(false); setCity(c.slug); }}>
                   {c.image_url ? <span className="city-card-image" style={{ backgroundImage: `linear-gradient(0deg,rgba(22,30,10,.5),transparent),url("${c.image_url.replace(/"/g, "")}")` }} /> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
                   <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span>{c.is_new && <span className="city-new">New</span>}</b>{customLoaded && <span className="city-week">{weekCount(c.slug)} this week</span>}<small>{c.description || "Good people, good plans."}</small></span>
                   <svg className="city-card-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN}/></svg>
@@ -165,8 +166,15 @@ function CityPicker() {
   );
 }
 
+function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | null }) {
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const initial = memberInitial(name);
+  if (photo && failedPhoto !== photo) return <img src={photo} alt="" decoding="async" onError={() => setFailedPhoto(photo)} />;
+  return initial || <span aria-hidden="true"><MenuIcon name="user" /></span>;
+}
+
 function AccountSlot() {
-  const { enabled, session, me, logout, team } = useAuth();
+  const { enabled, ready, session, me, logout, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
@@ -177,20 +185,21 @@ function AccountSlot() {
   const ref = useOutsideClose(open, () => setOpen(false));
   const path = usePathname() ?? "/";
   if (!enabled) return null;
+  if (!ready && !session) return <span className="avatar-btn account-pending" role="status" aria-label="Loading account" aria-busy="true"><MenuIcon name="user" /></span>;
   if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <motion.button whileTap={{ scale: 0.92 }} className={`avatar-btn ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Your account" onClick={() => setOpen((o) => !o)}>
+      <motion.button whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Your account" onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}
+        <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
       </motion.button>
       <AnimatePresence>
         {open && (
           <motion.div className="city-menu account-menu open" role="menu" {...menuMotion}>
             <div className="acct-head">
-              <span className="acct-avatar">{me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}</span>
+              <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
               <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
               <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
             </div>
@@ -238,7 +247,7 @@ function ProfileNudge() {
 }
 
 function TabBar({ active }: { active: string }) {
-  const { session, enabled } = useAuth();
+  const { session, enabled, ready } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
   const [typing, setTyping] = useState(false);
@@ -268,7 +277,7 @@ function TabBar({ active }: { active: string }) {
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
     { key: "saved", href: "/saved/", label: "Your plans", d: I.plans, big: true },
     { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
-    { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
+    { key: "me", href: session || !ready ? "/profile/" : "/login/", label: session || !ready ? "Account" : "Log in", d: I.me },
   ];
   // Keep login accessible in the same position as the signed-in account. Games remain in More.
   const guestTabs = [
@@ -294,9 +303,9 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} onClick={() => { buzz(); toTop(t.href); }}>
-            {on && <motion.i layoutId="tab-on" className="tab-bg" transition={{ type: "spring", stiffness: 480, damping: 34 }} />}
-            <motion.span key={String(on)} initial={on ? { scale: 0.5, y: 6 } : false} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14 }}><Icon d={t.d} /></motion.span>
+          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); toTop(t.href); }}>
+            {on && <i className="tab-bg" aria-hidden="true" />}
+            <span><Icon d={t.d} /></span>
             <b>{t.label}</b>
           </Link>
         );

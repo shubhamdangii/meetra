@@ -39,3 +39,18 @@
 .explore .x-grid .card:not(.card-closed){padding-bottom:50px}
 .explore .x-grid .card .save-btn{left:8px;right:auto;top:auto;bottom:4px}
 .card-event-status.is-live{background:#e6f7ff;color:#235b73}
+
+/* Stable account chrome: no fake initial while session/profile loads. */
+.site-header .avatar-btn.account-pending{background:var(--sage);color:var(--ink);box-shadow:none}
+.account-pending svg,.acct-avatar svg{width:19px;height:19px}
+.account-pending img{display:block}
+.acct-avatar:has(img){background:var(--sage)}
+/* Above-the-fold headings stay visible during hydration and route navigation.
+   Only desktop headings explicitly marked as below the viewport may reveal on scroll. */
+.fx-ready .h2:not([data-fx-pending]),.fx-ready .group-head:not([data-fx-pending]),.fx-ready .faq-big h2:not([data-fx-pending]),.fx-ready .cta-band h2:not([data-fx-pending]),.fx-ready .eyebrow:not([data-fx-pending]){opacity:1;transform:none}
+.fx-ready .h2:not([data-fx-pending]) .hl{background-size:100% 100%}
+.fx-ready .h2:not([data-fx-pending]) .serif,.fx-ready .h2:not([data-fx-pending]) .wavy .l,.fx-ready .faq-big h2:not([data-fx-pending]) .wavy .l,.fx-ready .cta-band h2:not([data-fx-pending]) .wavy .l{opacity:1;transform:none}
+@media(max-width:820px),(prefers-reduced-motion:reduce){
+ .fx-ready .h2,.fx-ready .group-head,.fx-ready .faq-big h2,.fx-ready .cta-band h2,.fx-ready .eyebrow,.fx-ready .h2 .serif,.fx-ready .wavy .l{opacity:1!important;transform:none!important;transition:none!important}
+ .fx-ready .h2 .hl{background-size:100% 100%!important;transition:none!important}
+}

@@ -6,8 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
-import { store } from "@/lib/store";
-import { BROWSING_CITY_KEY, isLiveBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
+import { absUrl, store } from "@/lib/store";
+import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
 import { useAuth } from "./AuthProvider";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
@@ -77,13 +77,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cities, setCities] = useState<City[]>([]);
   const city = resolveBrowsingCity(cities, manualCity, profileCity, browserCity);
   const selectCity = (slug: string) => {
-    if (!isLiveBrowsingCity(cities, slug)) return;
-    manualCityRef.current = slug;
-    setManualCity(slug);
-    setCityState(slug);
-    store.set(BROWSING_CITY_KEY, slug);
-    store.set("mt-city", slug);
-    setSoon(false);
+    chooseBrowsingCity(cities, slug, (chosen) => {
+      manualCityRef.current = chosen;
+      setManualCity(chosen);
+      setCityState(chosen);
+      store.set(BROWSING_CITY_KEY, chosen);
+      store.set("mt-city", chosen);
+      setSoon(false);
+    }, () => window.location.assign(absUrl("/")));
   };
   const [saved, setSaved] = useState<string[]>([]);
   const savedRef = useRef<string[]>([]);
