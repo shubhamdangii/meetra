@@ -22,7 +22,7 @@ begin
   if (tg_op = 'INSERT' or new.booking_closes_at is distinct from old.booking_closes_at
       or new.starts_at is distinct from old.starts_at or new.ends_at is distinct from old.ends_at
       or new.price_type is distinct from old.price_type or new.price is distinct from old.price)
-    and new.booking_closes_at > case when new.price_type = 'free' or new.price = 0 then new.ends_at else new.starts_at end then
+    and new.booking_closes_at > (case when new.price_type = 'free' or new.price = 0 then new.ends_at else new.starts_at end) then
     raise exception 'Booking deadline exceeds the allowed event window' using errcode='23514';
   end if;
   dates_changed := tg_op = 'INSERT'

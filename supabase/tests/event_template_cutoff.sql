@@ -23,3 +23,19 @@ begin
   raise exception 'Closed paid request accepted';
  exception when check_violation then null; end;
 end $$;
+
+-- Require complete publication even when no host is assigned.
+create constraint trigger verified_publication after insert or update on public.custom_plans deferrable initially deferred for each row execute function private.require_verified_publication();
+do $$
+declare ev_id bigint;
+begin
+ begin
+  insert into public.custom_plans(plan_ref,city_slug,title,area,price,price_type,seats,status,starts_at,ends_at) values ('xincomplete','delhi','Incomplete','Area',0,'free',8,'approved',now()+interval '2 hours',now()+interval '4 hours');
+  set constraints all immediate;
+  raise exception 'Incomplete publication accepted';
+ exception when check_violation then null; end;
+ set constraints all deferred;
+ insert into public.custom_plans(plan_ref,city_slug,title,area,price,price_type,seats,status,starts_at,ends_at,blurb,steps,image_url) values ('xcomplete','delhi','Complete','Area',0,'free',8,'approved',now()+interval '2 hours',now()+interval '4 hours','Friendly event description.',array['Meet','Play'],'/images/cover.webp') returning id into ev_id;
+ insert into public.event_locations(plan_id,address) values(ev_id,'Venue address');
+ set constraints all immediate;
+end $$;
