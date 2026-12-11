@@ -11,7 +11,7 @@ type CarouselItem = {
   fallback?: string;
   subtitle?: string;
   badge?: string;
-  tone?: "live" | "muted";
+  tone?: "live" | "color" | "muted";
 };
 
 declare const CircularCarousel: ComponentType<{

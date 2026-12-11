@@ -1,4 +1,4 @@
-import { eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
+import { DISCOVER_TYPES, eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
 
 export type LandingCard =
   | { id: string; kind: "event"; title: string; event: MeetEvent }
@@ -19,10 +19,18 @@ const ideas = [
   ["Stargazing Trip", "Stargazing Trip"],
 ] as const;
 
-const limit = 12;
+const minimumCards = 12;
+const maximumEvents = 15;
+
+export function landingCardTone(card: LandingCard, now: number): "live" | "color" | "muted" {
+  if (card.kind !== "event") return "muted";
+  const phase = eventPhase(card.event, now);
+  return phase === "live" ? "live" : phase === "upcoming" ? "color" : "muted";
+}
+
 export function landingCards(events: readonly MeetEvent[], now: number, fill: boolean): LandingCard[] {
   const order = { live: 0, upcoming: 1, ended: 2 } as const;
-  const ranked = events.filter(isDiscoveryEvent).sort((a, b) =>
+  const ranked = events.filter(event => isDiscoveryEvent(event) && eventPhase(event, now) !== "ended").sort((a, b) =>
     order[eventPhase(a, now)] - order[eventPhase(b, now)] || +startsAt(a) - +startsAt(b));
   const distinct = new Set<string>();
   const cards: LandingCard[] = [];
@@ -32,15 +40,22 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
       distinct.add(key);
       cards.push({ id: event.id, kind: "event", title: event.title, event });
     }
-    if (cards.length === limit) break;
+    if (cards.length === maximumEvents) break;
   }
-  if (!fill || cards.length === limit) return cards;
+  if (!fill || cards.length >= minimumCards) return cards;
   const shownTypes = new Set(ranked.flatMap(e => [e.eventType, e.title].filter(Boolean).map(t => t!.toLowerCase())));
-  const cityIdeas: LandingCard[] = ideas.filter(([title, type]) => !shownTypes.has(title.toLowerCase()) && !shownTypes.has(type.toLowerCase()))
-    .map(([title, type, image]) => ({ id: `idea:${type}`, kind: "idea", title, type, image }));
+  const ideasByType = new Map<string, LandingCard>();
+  for (const [title, type, image] of ideas) {
+    if (!shownTypes.has(type.toLowerCase())) ideasByType.set(type.toLowerCase(), { id: `idea:${type}`, kind: "idea", title, type, image });
+  }
+  for (const type of DISCOVER_TYPES) {
+    const key = type.toLowerCase();
+    if (!shownTypes.has(key) && !ideasByType.has(key)) ideasByType.set(key, { id: `idea:${type}`, kind: "idea", title: type, type });
+    if (ideasByType.size >= minimumCards) break;
+  }
   return [
     ...cards,
-    ...cityIdeas.slice(0, limit - cards.length - 1),
+    ...[...ideasByType.values()].slice(0, minimumCards - cards.length - 1),
     { id: "host", kind: "host", title: "Want to host?", type: "Life & Lunch", image: "boards-and-chai" },
   ];
 }

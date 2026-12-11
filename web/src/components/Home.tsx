@@ -20,7 +20,7 @@ import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
-import { landingCards, type LandingCard } from "@/lib/landing-carousel";
+import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-carousel";
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
@@ -524,7 +524,7 @@ function useEventPhaseClock(events: MeetEvent[]) {
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 
 function carouselBadge(card: LandingCard, now: number) {
-  if (card.kind !== "event") return card.kind === "host" ? "Want to host?" : "Plan idea";
+  if (card.kind !== "event") return card.kind === "host" ? "Want to host?" : "Coming soon";
   const phase = eventPhase(card.event, now);
   if (phase === "live") return bookingState(card.event, now) === "open" ? "Live · enroll now" : "Live · booking closed";
   return phase === "ended" ? "Ended" : "Upcoming";
@@ -563,7 +563,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
             item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? "",
           title: short(item.title),
           badge: carouselBadge(item, now),
-          tone: item.kind === "event" && eventPhase(item.event, now) === "live" ? "live" : "muted",
+          tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
         preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} aspectRatio={0.8}
@@ -613,7 +613,7 @@ export function Deck() {
   const { catalogError, customLoaded, city } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
-  const candidates = useMemo(() => list.filter(event => event.day < 30), [list]);
+  const candidates = list;
   const now = useEventPhaseClock(candidates);
   const dates = filterLandingEvents(candidates, today, now, "", "all", when, true);
   const cards = landingCards(dates, now, when === "all");
@@ -813,7 +813,7 @@ function DesktopDiscovery() {
   const [category, setCategory] = useState("all");
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
-  const filtered = filterLandingEvents(list.filter(event => event.day < 30), today, now, query, category, when, true);
+  const filtered = filterLandingEvents(list, today, now, query, category, when, true);
   const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all");
   const counts = useLandingCarouselCounts(cards, now);
   const params = new URLSearchParams();
