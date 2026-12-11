@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { landingCards, landingCardTone } from "../../src/lib/landing-carousel";
-import type { MeetEvent } from "../../src/lib/events";
+import { weekCounts, type MeetEvent } from "../../src/lib/events";
 
 const now = Date.parse("2026-12-12T12:00:00Z");
 const hour = 3600000;
@@ -43,4 +43,20 @@ test("busy cities can show fifteen real events without filler", () => {
   const cards = landingCards(events, now, true);
   expect(cards).toHaveLength(15);
   expect(cards.every(card => card.kind === "event" && landingCardTone(card, now) !== "muted")).toBe(true);
+});
+
+
+test("different published dates in the same series remain separate carousel cards", () => {
+  const events = Array.from({ length: 12 }, (_, i) => sample(i, "Boards & Chai", now + i * hour, now + (i + 1) * hour));
+  expect(landingCards(events, now, true).filter(c => c.kind === "event")).toHaveLength(12);
+});
+test("city picker excludes ended, sample and QA events and preserves other cities", () => {
+  const today = new Date(2026, 11, 12);
+  const ended = { ...sample(1, "2 AM Deep Talks", now - 15 * hour, now - 12 * hour), date: new Date(2026, 11, 11) };
+  const next = { ...sample(2, "Real meetup", now + hour, now + 2 * hour), date: today, city: "bhilwara" };
+  const qa = { ...sample(3, "QA TEST ONLY", now + hour, now + 2 * hour), date: today };
+  const template = { ...sample(4, "Sample idea", now + hour, now + 2 * hour), date: today, key: "sample" };
+  expect(weekCounts([ended, next, qa, template], today, now)).toEqual({ bhilwara: 1 });
+  expect(weekCounts([ended, next], today, now + 2 * hour)).toEqual({});
+  expect(weekCounts([next], today, now + hour)).toEqual({ bhilwara: 1 });
 });

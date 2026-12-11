@@ -567,6 +567,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
         preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} aspectRatio={0.8}
+        minCardWidth={desktop || sparse ? 0 : 160} visibleLimit={sparse ? 0 : 7}
         gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas"

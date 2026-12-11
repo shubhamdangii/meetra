@@ -1,4 +1,4 @@
-import { DISCOVER_TYPES, eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
+import { DISCOVER_TYPES, eventPhase, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
 
 export type LandingCard =
   | { id: string; kind: "event"; title: string; event: MeetEvent }
@@ -35,7 +35,8 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
   const distinct = new Set<string>();
   const cards: LandingCard[] = [];
   for (const event of ranked) {
-    const key = eventSeriesKey(event);
+    // Every distinct published date is a real card, even when two dates share a title.
+    const key = event.id;
     if (!distinct.has(key)) {
       distinct.add(key);
       cards.push({ id: event.id, kind: "event", title: event.title, event });
