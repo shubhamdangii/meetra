@@ -12,6 +12,8 @@ import { getSupabase } from "@/lib/supabase";
 import { cityName, isDiscoveryEvent } from "@/lib/events";
 import { resolveHostCover } from "@/lib/host-covers";
 import { CONFIG } from "@/lib/config";
+import { useHostIdentity } from "../host/useIsHost";
+import { HOST_DASHBOARD, HOST_EDIT } from "@/lib/hostNavigation";
 import { useSeoHead } from "@/lib/useSeoHead";
 
 type Profile = {
@@ -22,6 +24,8 @@ type Profile = {
 
 export default function HostProfilePage() {
   const id = Number(useSearchParams().get("id"));
+  const host = useHostIdentity();
+  const isOwn = host?.status === "active" && host.id === id;
   const { all, ready } = useApp();
   const [p, setP] = useState<Profile | null | undefined>(undefined);
   useEffect(() => {
@@ -70,7 +74,8 @@ export default function HostProfilePage() {
             <h1>{p.name}</h1>
             <p className="hp2-verified">Verified host · checked by the {CONFIG.brand} team</p>
           </div>
-          <div className="hp2-cta">
+          <div className={isOwn ? "hp2-cta hp2-own-cta" : "hp2-cta"}>
+            {isOwn && <><Link className="btn btn-sun btn-sm" href={HOST_EDIT}>Edit host profile</Link><Link className="btn btn-white btn-sm" href={HOST_DASHBOARD}>Host Dashboard</Link></>}
             {upcoming.length > 0 && <a className="btn btn-sun btn-sm" href="#plans">See plans</a>}
             <button type="button" className="btn btn-white btn-sm" onClick={share}>Share ↗</button>
           </div>

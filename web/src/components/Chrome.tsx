@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
-import { NotHost, useHostStatus, useIsHost } from "./host/useIsHost";
+import { NotHost, useHostIdentity, useHostStatus } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
 import { setupLeft, useAuth } from "./AuthProvider";
@@ -19,6 +19,8 @@ import { CONFIG } from "@/lib/config";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
 import { buzz } from "./fx";
+import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
+import "./host/host-navigation.css";
 
 const LINKS = [
   { key: "events", href: "/events/", label: "Explore", icon: "🔍" },
@@ -116,6 +118,7 @@ const MENU_ICON: Record<string, React.ReactNode> = {
   discover: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4m-1.8-7.2-2.1 4.5-4.5 2.1 2.1-4.5z"/></>,
   logout: <><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
+  dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
 };
 function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
 
@@ -168,7 +171,9 @@ function AccountSlot() {
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
   const [sheet, setSheet] = useState(false);
-  const isHost = useIsHost();
+  const host = useHostIdentity();
+  const hostProfileHref = host ? ownHostProfileHref(host) : null;
+  const isHost = host?.status === "active";
   const ref = useOutsideClose(open, () => setOpen(false));
   const path = usePathname() ?? "/";
   if (!enabled) return null;
@@ -189,13 +194,19 @@ function AccountSlot() {
               <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
               <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
             </div>
+            {isHost && <div className="acct-host-section" role="group" aria-label="Host workspace">
+              <div className="acct-host-label"><span aria-hidden="true">✓</span> Verified Host</div>
+              <Link className="acct-host-main" href={HOST_DASHBOARD} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="dashboard"/><span><b>Host Dashboard</b><small>Manage events, guests &amp; QR posters</small></span><i aria-hidden="true">›</i></Link>
+              {hostProfileHref && <Link href={hostProfileHref} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My Host Profile</span><i aria-hidden="true">›</i></Link>}
+              <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
+            </div>}
+            {isHost && <div className="acct-section-label">Personal account</div>}
             <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
             <div className="acct-divider" />
-            <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My profile</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
+            <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
             <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
             <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
             <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-            {isHost && <Link href="/host/?new=1" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Add a plan</span></Link>}
             {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             <div className="acct-divider" />
             <button role="menuitem" className="acct-logout" onClick={async () => { setOpen(false); await logout(); toast("Logged out ✓ See you soon"); }}><MenuIcon name="logout"/><span>Log out</span></button>
@@ -297,16 +308,18 @@ function TabBar({ active }: { active: string }) {
 /** Phone menu (☰): everything that isn't in the tab bar. */
 function MobileMenu() {
   const [open, setOpen] = useState(false);
-  const hostSt = useHostStatus(); const isHost = hostSt === "active";
+  const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
+  const hostProfileHref = host ? ownHostProfileHref(host) : null;
   const [mounted, setMounted] = useState(false);
   const path = usePathname();
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setOpen(false); }, [path]);
   useEffect(() => { if (!open) return; return lockScroll(); }, [open]);
   const items = [
+    ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
-    isHost ? ["＋", "Add a plan", "Propose your next event", "/host/?new=1"] : hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host desk", "Your events", "/host/"],
+    ...(!isHost && hostSt !== undefined ? [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host Dashboard", "Your host status", "/host/"]] : []),
     ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
   ];
   return (
@@ -321,7 +334,7 @@ function MobileMenu() {
               <span className="sheet-grab" aria-hidden="true" />
               {items.map(([em, t, sub, href], i) => (
                 <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i + 0.08 }}>
-                  <Link href={href} className="sheet-item"><span>{em}</span><b>{t}<small>{sub}</small></b><i>→</i></Link>
+                  <Link href={href} className="sheet-item" onClick={() => setOpen(false)}><span>{em}</span><b>{t}<small>{sub}</small></b><i>→</i></Link>
                 </motion.div>
               ))}
               <InstallMenuItem />
@@ -350,9 +363,9 @@ export function Header() {
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
-              <Link key={l.key} href={l.href} className={active === l.key ? "active" : ""} style={{ position: "relative" }}>
+              <Link key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host desk" : l.label}</span>
+                <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
             ))}
             <MoreMenu active={active} />
