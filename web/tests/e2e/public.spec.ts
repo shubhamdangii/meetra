@@ -134,15 +134,12 @@ test("point 9 · partner form validates empty input", async ({ page }) => {
   await expect(page.locator(".form-msg.err")).toBeVisible();
 });
 
-test("point 14 · swipe deck has every open plan (same count as Explore minus closed ones) (QA site)", async ({ page }) => {
-  test.skip(!QA_SITE, "needs the QA events");
-  await page.goto("events/"); await settle(page);
-  const total = Number((await page.locator(".ex-bar span.muted").first().textContent())?.match(/(\d+) plan/)?.[1]);
-  const closed = await page.locator(".card.card-closed").count();   // only today's plans can be closed
-  expect(total).toBeGreaterThanOrEqual(8);   // the QA seed has at least 8 upcoming Ahmedabad events (was 30+ sample plans)
+test("point 14 · Discover shows exactly 81 ideas, independent of dated Explore events (QA site)", async ({ page }) => {
+  test.skip(!QA_SITE, "needs the QA cities");
   await page.goto("swipe/"); await settle(page);
-  const deck = Number((await page.getByText(/^\d+ of \d+$/).first().textContent())?.split(" of ")[1]);
-  expect(deck).toBe(total - closed);
+  await expect(page.getByText(/^\d+\/81$/).first()).toBeVisible();
+  await expect(page.getByText("Date to be announced").first()).toBeVisible();
+  await expect(page.getByText("Upcoming plan", { exact: true })).toHaveCount(0);
 });
 
 test("point 15 · every game has a retro cover that loads", async ({ page }) => {
