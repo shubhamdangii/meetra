@@ -188,13 +188,28 @@ export function usePlanCounts(refs: readonly string[], refreshMs = 60_000) {
   return countCache as ReadonlyMap<string, PlanCount>;
 }
 export function useAttendees(planRef: string | null) {
-  const [a, setA] = useState<Attendees | null>(null);
-  const load = useCallback(() => {
-    const sb = getSupabase(); if (!sb || !planRef) { setA(null); return; }
-    sb.rpc("plan_attendees", { p_plan_ref: planRef }).then(({ data, error }) => setA(error ? null : (data as Attendees)));
-  }, [planRef]);
-  useEffect(() => { load(); }, [load]);
-  return { attendees: a, reload: load };
+  const [snapshot, setSnapshot] = useState<{ ref: string | null; attendees: Attendees | null; error: boolean } | null>(null);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const sb = getSupabase(); if (!sb || !planRef) return;
+    let active = true, running = false;
+    async function load() {
+      if (running || document.hidden) return;
+      running = true;
+      try {
+        const { data, error } = await sb!.rpc("plan_attendees", { p_plan_ref: planRef });
+        if (active) setSnapshot({ref:planRef, attendees:error ? null : data as Attendees, error:!!error});
+      } catch { if(active) setSnapshot({ref:planRef,attendees:null,error:true}); }
+      finally { running=false; }
+    }
+    void load();
+    const timer=setInterval(load,30_000);
+    window.addEventListener("focus",load);
+    document.addEventListener("visibilitychange",load);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",load);};
+  },[planRef,revision]);
+  const current=snapshot?.ref===planRef?snapshot:null;
+  return { attendees:current?.attendees??null, error:current?.error??false, reload:()=>setRevision(v=>v+1) };
 }
 
 /** Public meeting details of a live event: landmark + meeting point (anyone can see), and whether a private pin/address exists. */
