@@ -5,7 +5,7 @@ import { useApp } from "../AppProvider";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { fmtDT } from "../admin/shared";
 
-type Event = { id: number; plan_ref: string; title: string; starts_at: string; confirmed: number; attended: number; pending: number; seats: number };
+type Event = { id: number; plan_ref: string; title: string; starts_at: string; ends_at: string; status: string; confirmed: number; attended: number; pending: number; seats: number };
 type Guest = { request_id: number; display_name: string; full_name: string | null; status: string; party_size: number; response?: "going" | "no_reply" | "cancelled"; can_review?: boolean; expired?: boolean; paid?: boolean; refund_status?: string | null; icebreaker?: string | null; decided_at?: string | null };
 const responseLabels = { going: "I’m in", no_reply: "No reply", cancelled: "Cancelled" };
 export function HostGuests({ events, selected, onSelect, onCapacity }: { events: Event[]; selected: string; onSelect: (ref: string)=>void; onCapacity: (ref: string)=>void }) {
@@ -19,11 +19,13 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
   const [result,setResult]=useState<{ref:string; uid?:string; rows:Guest[] | null; error:boolean; pilot?:boolean; availability?:SeatReviewAvailability}>();
   const [declineId,setDeclineId]=useState<number|null>(null);
   const [reason,setReason]=useState("");
+  const [cancelId,setCancelId]=useState<number|null>(null);
+  const [cancelNote,setCancelNote]=useState("");
   const [retry,setRetry]=useState(0);
   const [q,setQ]=useState("");
   const [status,setStatus]=useState("all");
   const [limit,setLimit]=useState(20);
-  useEffect(()=>{setQ("");setStatus("all");setLimit(20);setDeclineId(null);setReason("");},[ref]);
+  useEffect(()=>{setQ("");setStatus("all");setLimit(20);setDeclineId(null);setReason("");setCancelId(null);setCancelNote("");},[ref]);
   useEffect(()=>setLimit(20),[q,status]);
   useEffect(()=>{
     if(!client || !ref)return;
@@ -52,6 +54,20 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
   const filtered=(rows??[]).filter(g=>(status==="all" || status===g.response || status===g.status
     || (status==="attended" && g.status==="attended")
     || (status==="waiting" && g.status==="approved")) && ((g.full_name??g.display_name)+" #"+g.request_id+" #"+String(g.request_id).padStart(5,"0")).toLowerCase().includes(q.toLowerCase().trim()));
+  const canCancel = (g:Guest) => g.status==="approved" && !!event && event.status==="approved" && Date.parse(event.ends_at)>Date.now();
+  async function cancelBooking(g:Guest) {
+    const note=cancelNote.trim();
+    if(!client || !ref || actionLock.current || !canCancel(g) || !note || note.length>500)return;
+    actionLock.current=true;setBusy(true);setFeedback(null);
+    try {
+      if(!(await confirm({title:"Cancel confirmed booking?",body:"The guest will lose access to their pass and receive your note. Their seats will be released. If paid, the Minglos team will review the refund.",danger:true,ok:"Cancel booking"})))return;
+      const {data,error}=await client.rpc("host_cancel_approved_booking",{p_id:g.request_id,p_ref:ref,p_party_size:g.party_size,p_note:note});
+      if(error || data!=="cancelled") {setFeedback({ref,text:error?.message??"Cancellation could not be confirmed. Refresh and try again."});return;}
+      setFeedback({ref,text:"Booking cancelled. The guest has been notified and seats released."});
+      setCancelId(null);setCancelNote("");
+    } catch {setFeedback({ref,text:"Could not confirm the cancellation. Refresh before retrying."});}
+    finally{actionLock.current=false;setBusy(false);setRetry(n=>n+1);}
+  }
   async function decide(g:Guest, decision:"approved"|"declined"|"keep") {
     if(!client || !ref || actionLock.current || !g.can_review || !current?.availability?.review_open || (decision==="approved"&&!canApproveSeat(g.status,g.party_size,current.availability)) || (decision==="declined"&&!reason))return;
     actionLock.current=true;setBusy(true);setFeedback(null);
@@ -63,7 +79,7 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
     }catch{setFeedback({ref,text:"Could not confirm the change. Refresh before retrying."});}
     finally{actionLock.current=false;setBusy(false);setRetry(n=>n+1);}
   }
-  return <section className="hs-guests"><h3>Guest management</h3><p>Review booking requests and attendance for your assigned events. You and the Minglos team can both approve or decline.</p>
+  return <section className="hs-guests"><h3>Guest management</h3><p>Review booking requests and attendance for your assigned events. You and the Minglos team can both approve or decline. You can also cancel an approved booking before the event ends, provided the guest has not checked in.</p>
     {!event ? <p>No approved events yet. Your guest list will appear here.</p> : <>
       <label>Choose an event<select value={ref} onChange={e=>onSelect(e.target.value)}>{events.map(e=><option key={e.id} value={e.plan_ref}>{e.title} · {fmtDT(e.starts_at)}</option>)}</select></label>
       <div className="hs-stats"><div><strong>{confirmed??"—"}/{current?.availability?.capacity??event.seats}</strong><small>Confirmed seats</small></div><div><strong>{attended??"—"}</strong><small>Checked in</small></div><div><strong>{rows?.filter(g=>g.status==="pending").length??"—"}</strong><small>Pending requests</small></div><div><strong>{rows?.filter(g=>g.status==="waitlisted").length??"—"}</strong><small>Waitlisted</small></div></div>
@@ -77,7 +93,14 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
         {g.status==="waitlisted" ? <button className="btn btn-ink btn-sm" disabled={busy} onClick={()=>decide(g,"keep")}>Keep on waitlist</button> : <button className="btn btn-ink btn-sm" disabled={busy||!canApproveSeat(g.status,g.party_size,current.availability)} onClick={()=>decide(g,"approved")}>Approve</button>}
         <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setDeclineId(g.request_id);setReason("");}}>Decline</button></div>
         {g.status==="waitlisted"&&<small>Waiting for enough seats and earlier requests. No action needed.</small>}
-        {declineId===g.request_id&&<div><label>Decline reason (internal)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={busy||!reason} onClick={()=>decide(g,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>setDeclineId(null)}>Cancel</button></div>}</>}</div></li>)}</ul>}
+        {declineId===g.request_id&&<div><label>Decline reason (internal)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={busy||!reason} onClick={()=>decide(g,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>setDeclineId(null)}>Cancel</button></div>}</>}{canCancel(g)&&<div className="hs-review-actions" style={{flexWrap:"wrap"}}>
+        {cancelId!==g.request_id ? <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setCancelId(g.request_id);setCancelNote("");setDeclineId(null);}}>Cancel booking</button> : <div style={{width:"100%",minWidth:0}}>
+          <label htmlFor={`cancel-note-${g.request_id}`}>Reason for cancellation (shared with guest)</label>
+          <textarea id={`cancel-note-${g.request_id}`} rows={3} maxLength={500} disabled={busy} value={cancelNote} onChange={e=>setCancelNote(e.target.value)} placeholder="Explain why the booking is being cancelled." style={{width:"100%",boxSizing:"border-box",resize:"vertical"}} />
+          <small>{cancelNote.length}/500 characters</small>
+          <div className="hs-review-actions"><button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setCancelId(null);setCancelNote("");}}>Keep booking</button><button className="btn btn-ink btn-sm" disabled={busy||!cancelNote.trim()} onClick={()=>cancelBooking(g)}>Confirm cancellation</button></div>
+        </div>}
+      </div>}</div></li>)}</ul>}
       {filtered.length>limit&&<button className="btn btn-white" onClick={()=>setLimit(n=>n+20)}>Show more guests</button>}
     </>}
   </section>;
