@@ -1,4 +1,6 @@
 "use client";
+import { eventUrl } from "@/lib/events";
+import { isPublicEventId } from "@/lib/public-event-path";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -12,9 +14,14 @@ export default function NotFound() {
     // repair common broken links: missing trailing slash, doubled base path, missing base path
     let p = pathname.replace(new RegExp(`^(${BASE})+`), BASE);
     if (BASE && !p.startsWith(BASE + "/")) p = BASE + (p.startsWith("/") ? p : "/" + p);
-    const seg = p.slice(BASE.length).split("/").filter(Boolean)[0] ?? "";
-    if (ROUTES.includes(seg) && !p.endsWith("/")) p += "/";
-    if (p !== pathname && ROUTES.includes(seg)) { window.location.replace(p + search + hash); return; }
+    const [seg, id, ...rest] = p.slice(BASE.length).split("/").filter(Boolean);
+    // Old indexed links can fall out of the build. The existing event route still handles their IDs.
+    if (seg === "e" && id && !rest.length && isPublicEventId(id)) {
+      window.location.replace(BASE + eventUrl(id) + hash);
+      return;
+    }
+    if (seg && ROUTES.includes(seg) && !p.endsWith("/")) p += "/";
+    if (p !== pathname && seg && ROUTES.includes(seg)) { window.location.replace(p + search + hash); return; }
     setPath(pathname + search);
   }, []);
   return (

@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { jsonLd } from "./seo";
 
-export function useSeoHead(o: { title: string; data?: unknown } | null) {
+export function useSeoHead(o: { title: string; data?: unknown; canonical?: string } | null) {
   const key = o ? JSON.stringify(o) : "";
   useEffect(() => {
     if (!o) return;
@@ -20,13 +20,20 @@ export function useSeoHead(o: { title: string; data?: unknown } | null) {
     };
     apply();
     watch.observe(document.head, { subtree: true, childList: true, characterData: true });
+    let canonical: HTMLLinkElement | null = null;
+    if (o.canonical && !document.head.querySelector('link[rel="canonical"]')) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      canonical.href = o.canonical;
+      document.head.appendChild(canonical);
+    }
     let s: HTMLScriptElement | null = null;
     if (o.data) {
       s = document.createElement("script"); s.type = "application/ld+json"; s.text = jsonLd(o.data);
       document.head.appendChild(s);
     }
     return () => {
-      watch.disconnect(); s?.remove();
+      watch.disconnect(); s?.remove(); canonical?.remove();
       if (document.title === o.title) document.title = nextTitle;
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps

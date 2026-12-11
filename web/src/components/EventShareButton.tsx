@@ -1,5 +1,7 @@
 "use client";
 
+import { usePublicEventPath } from "./PublicEventLinks";
+import { CONFIG } from "@/lib/config";
 import { useRef, useState } from "react";
 import styles from "./EventShareButton.module.css";
 import { eventShareContent, copyShareText, shareEventText, whatsappShareLink } from "@/lib/event-sharing";
@@ -9,7 +11,8 @@ export default function EventShareButton({ event }: { event: MeetEvent }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState<"text" | "link">("text");
-  const { url, text } = eventShareContent(event);
+  const publicPath = usePublicEventPath(event.id);
+  const { url, text } = eventShareContent(event, CONFIG.siteUrl, publicPath);
   async function copy(value: string, kind: "text" | "link") {
     setManual(kind);
     setStatus(await copyShareText(value) ? (kind === "link" ? "Event link copied." : "Event details and link copied.") : "Clipboard unavailable. Select and copy the text below.");

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { PublicEventLinks } from "@/components/PublicEventLinks";
+import { getPublicEventSeo } from "@/lib/event-seo.server";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -51,7 +53,8 @@ const CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const indexedIds = (await getPublicEventSeo()).map(event => event.id);
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
@@ -69,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
+          <PublicEventLinks ids={indexedIds}>
           <AppProvider>
           <NotificationsProvider>
             <ScrollProgress />
@@ -81,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <InstallBanner />
           </NotificationsProvider>
           </AppProvider>
+          </PublicEventLinks>
         </AuthProvider>
       </body>
     </html>

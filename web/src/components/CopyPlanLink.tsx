@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { copyShareText, publicEventLink } from "@/lib/event-sharing";
+import { copyShareText } from "@/lib/event-sharing";
+import { CONFIG } from "@/lib/config";
+import { usePublicEventPath } from "./PublicEventLinks";
 
 export default function CopyPlanLink({ planRef }: { planRef: string }) {
   const [status, setStatus] = useState("");
-  const url = publicEventLink(planRef);
+  const url = CONFIG.siteUrl + usePublicEventPath(planRef);
   const [manual, setManual] = useState(false);
   return <>
     <button type="button" onClick={async () => {

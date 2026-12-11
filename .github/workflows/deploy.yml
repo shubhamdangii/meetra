@@ -4,6 +4,8 @@ name: Deploy site
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 */4 * * *" # Refresh the public event snapshots independently of code changes.
   workflow_dispatch:
 
 # Least privilege: read the code, write only to Pages.

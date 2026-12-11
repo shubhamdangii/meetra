@@ -87,7 +87,7 @@ const Icon = ({ d }: { d: React.ReactNode }) => <svg viewBox="0 0 24 24" width="
 function activeKey(path: string) {
   const p = path.replace(/\/+$/, "/");
   if (p === "/" ) return "home";
-  if (p.startsWith("/event")) return "events";
+  if (p.startsWith("/event") || p.startsWith("/e/") || p.startsWith("/meetups/")) return "events";
   if (p.startsWith("/ticket")) return "saved";
   if (p.startsWith("/profile") || p.startsWith("/login") || p.startsWith("/admin")) return "me";
   if (p.startsWith("/game")) return "games";

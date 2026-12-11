@@ -1,23 +1,26 @@
 import { CONFIG } from "./config";
-import { bookingPriceText, bookingPriceLabel, cityName, eventUrl, fmtDay, type MeetEvent } from "./events";
+import { bookingPriceText, bookingPriceLabel, cityName, endsAt, eventUrl, fmtDay, type MeetEvent } from "./events";
 import { publicAreaLabel } from "./geo";
 
 /** Canonical public address, not the current page (which may contain a return URL or private parameters). */
 export const publicEventLink = (event: MeetEvent | string, siteUrl = CONFIG.siteUrl) =>
   siteUrl.replace(/\/+$/, "") + eventUrl(event);
 
-export function eventShareContent(event: MeetEvent, siteUrl = CONFIG.siteUrl) {
-  const url = publicEventLink(event, siteUrl);
+export function eventShareContent(event: MeetEvent, siteUrl = CONFIG.siteUrl, path = eventUrl(event)) {
+  const url = siteUrl.replace(/\/+$/, "") + path;
   const title = event.title;
   const price = bookingPriceText(event);
   const label = bookingPriceLabel(event);
+  const blurb = event.blurb?.trim().replace(/\s+/g, " ");
+  const intro = blurb && blurb.length > 145 ? blurb.slice(0, 145).replace(/\s+\S*$/, "") + "…" : blurb;
   const text = [
     title,
     `📅 ${fmtDay(event.date)} ${event.date.getFullYear()} · ${event.time}${event.end ? " – " + event.end : ""}`,
     `📍 ${publicAreaLabel(event.area, cityName(event.city))}`,
     `🎟️ ${price} · ${label}`,
+    ...(intro ? ["", intro] : []),
     "",
-    "View meetup & request a seat:",
+    endsAt(event).getTime() <= Date.now() ? "View past meetup:" : "View meetup:",
     url,
   ].join("\n");
   return { title, url, text };

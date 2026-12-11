@@ -1,4 +1,5 @@
 "use client";
+import { usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
@@ -64,18 +65,17 @@ function subscribeDesktopEvent(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export default function EventPage() {
-  const id = useSearchParams().get("id");
+export default function EventPage({ eventId, initialSummary }: { eventId?: string; initialSummary?: React.ReactNode }) {
+  const params = useSearchParams();
+  const id = eventId ?? params.get("id") ?? "";
   const auth = useAuth();
-  return <EventDetails key={JSON.stringify([id, auth.me?.id])} />;
+  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} />;
 }
 
-function EventDetails() {
+function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode }) {
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
-  const params = useSearchParams();
   const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
-  const rawId = params.get("id") ?? "";
 
   // Old link to a past date? Show the next date of the same plan.
   const e = useMemo(() => {
@@ -84,6 +84,7 @@ function EventDetails() {
     const key = rawId.replace(/-\d{8}$/, "");
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
+  const publicPath = usePublicEventPath(e?.id ?? rawId);
   const hostId = e?.hostId;
   const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
   useEffect(() => {
@@ -106,7 +107,8 @@ function EventDetails() {
   const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
-  useSeoHead(e ? eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left) : null);
+  useSeoHead(e && !indexed ? { ...eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left),
+    canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
   const [bookingEngaged, setBookingEngaged] = useState(false);
@@ -175,7 +177,7 @@ function EventDetails() {
 
   // real events (x…) come from the database: wait for them before saying "not found"
   if (!e && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  if (!ready || (!e && !!rawId && !customLoaded)) return <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
+  if (!ready || (!e && !!rawId && !customLoaded)) return initialSummary ?? <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
