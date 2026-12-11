@@ -16,7 +16,7 @@ import { DiaryUploader } from "../Diary";
 import { EventLibrary } from "../EventLibrary";
 import type { AdminEvent } from "../admin/Events";
 import { usePlanCount } from "@/lib/eventMedia";
-import { hostEventDisplayStatus } from "@/lib/hostEvents";
+import { hostEventDisplayStatus, sortHostEvents } from "@/lib/hostEvents";
 import { cityName } from "@/lib/events";
 
 function WaitCount({ planRef }: { planRef: string }) {
@@ -81,7 +81,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [door, setDoor] = useState(false);
   const [doorRef, setDoorRef] = useState("");
-  const [tab, setTab] = useState<"overview" | "events" | "guests" | "help">("overview");
+  const [tab, setTab] = useState<"overview" | "events" | "templates" | "guests" | "help">("overview");
   const [guestRef, setGuestRef] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -95,8 +95,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   useEffect(() => { if (!dirty || !form) return; const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [dirty, form]);
   useEffect(() => setLimit(10), [filter, query, order]);
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
-  const [libOpen, setLibOpen] = useState(false); const [newTick, setNewTick] = useState(0);
-  const pickOrCreate = () => { setTab("events"); setLibOpen(true); setNewTick((n) => n + 1); };
+  const [newTick, setNewTick] = useState(0);
+  const pickOrCreate = () => { setTab("templates"); setDoor(false); setNewTick((n) => n + 1); };
+  const showMyEvents = () => { setTab("events"); setDoor(false); setFilter("all"); setQuery(""); setLimit(10); };
 
   const [loadError, setLoadError] = useState(false);
   const saveLock = useRef(false);
@@ -162,7 +163,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     if (p && !send) {
       const key = String(form.id ?? "new");
       if (localDrafts[key] && resumedDraft.current !== key && !(await confirm({ title: "Replace saved device draft?", body: "The latest version will replace your earlier unfinished draft on this device.", ok: "Save latest", cancel: "Keep editing" }))) return;
-      if (writeDrafts({ ...localDrafts, [key]: { ...form, rep } })) { setDirty(false); setForm(null); toast("Unfinished draft saved on this device. Resume it from My events."); }
+      if (writeDrafts({ ...localDrafts, [key]: { ...form, rep } })) { setDirty(false); setForm(null); showMyEvents(); toast("Unfinished draft saved on this device. Resume it from My events."); }
       else setErr("Couldn’t save on this device. Keep editing or complete the required fields.");
       return;
     }
@@ -185,8 +186,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         ok++;
       }
       setBusy(false);
-      if (created && ok < dates.length) { toast(`${ok} dates completed. Check My events for saved drafts before retrying.`); if (resumedDraft.current === String(form.id ?? "new")) clearDraft(form.id); setForm(null); setRep({ days: [], weeks: 4 }); await load(); return; }
-      if (ok) { burstFrom(btn, ["🎉", "✨", "🙌"], 14); toast(`${ok} of ${dates.length} dates ${send ? "sent to the team" : "saved as drafts"} ✓`); if (resumedDraft.current === String(form.id ?? "new")) clearDraft(form.id); setForm(null); setRep({ days: [], weeks: 4 }); load(); }
+      if (created && ok < dates.length) { toast(`${ok} dates completed. Check My events for saved drafts before retrying.`); if (resumedDraft.current === String(form.id ?? "new")) clearDraft(form.id); setForm(null); showMyEvents(); setRep({ days: [], weeks: 4 }); await load(); return; }
+      if (ok) { burstFrom(btn, ["🎉", "✨", "🙌"], 14); toast(`${ok} of ${dates.length} dates ${send ? "sent to the team" : "saved as drafts"} ✓`); if (resumedDraft.current === String(form.id ?? "new")) clearDraft(form.id); setForm(null); showMyEvents(); setRep({ days: [], weeks: 4 }); load(); }
       return;
     }
     const id = await call<number>("host_save_event_draft", { p_id: form.id, p_payload: formToPayload(form.f) });
@@ -197,7 +198,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       if (no) { burstFrom(btn, ["🎉", "✨", "🙌"], 14); toast(`Sent to the team ✓ (${no}) You'll see their answer here`); }
     } else if (id) toast("Draft saved ✓ (not public yet)");
     setBusy(false);
-    if (id) { setForm(null); load(); }
+    if (id) { setForm(null); if (!form.id || tab === "templates") showMyEvents(); load(); }
     } catch { setErr("Couldn’t save. Please retry."); } finally { saveLock.current = false; setBusy(false); }
   }
   async function send(e: HE) {
@@ -224,17 +225,17 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const showDoor = (ref = "") => { setDoorRef(ref); setTab("overview"); setDoor(true); setTimeout(()=>document.querySelector(".hd-door")?.scrollIntoView({block:"start",behavior:"smooth"}),100); };
   const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); setDoor(false); };
   const duplicate = (e: HE) => void editEvent(e, true);
-  const visible = (events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))).sort((a,b) => order === "recent" ? b.starts_at.localeCompare(a.starts_at) : a.starts_at.localeCompare(b.starts_at));
-  const displayed = (tab==="overview" ? (events??[]).filter(e=>e.status==="draft"||e.status==="pending"||e.display_status==="active").sort((a,b)=>a.starts_at.localeCompare(b.starts_at)) : visible).slice(0,limit);
+  const visible = sortHostEvents((events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter || (filter === "inactive" && e.display_status === "hidden")) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))), order === "recent");
+  const displayed = (tab==="overview" ? sortHostEvents((events??[]).filter(e=>e.status==="draft"||e.status==="pending"||e.display_status==="active")) : visible).slice(0,limit);
   const doorPlans = useMemo(() => all.filter((x) => x.hostId === host.id && x.day >= -1 && x.day <= 1), [all, host.id]);
   useEffect(() => { reloadCustom(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups: [string, HE[]][] = [
+    ["Upcoming / live", displayed.filter(e => e.display_status === "active")],
     ["Needs your attention", displayed.filter((e) => e.status === "draft")],
     ["Waiting for the team", displayed.filter((e) => e.status === "pending")],
-    ["Live", displayed.filter(e => e.display_status === "active")],
+    ["Visibility not confirmed", displayed.filter(e=>e.display_status==="visibility_unknown")],
     ["Past & cancelled", displayed.filter((e) => ["completed", "cancelled"].includes(e.display_status))],
     ["Hidden", displayed.filter(e=>e.display_status==="inactive" || e.display_status==="hidden")],
-    ["Visibility not confirmed", displayed.filter(e=>e.display_status==="visibility_unknown")],
   ];
 
   return (
@@ -254,7 +255,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
-      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","guests","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t} onClick={() => { setTab(t); if(t!=="overview") setDoor(false); }}>{({overview:"Overview",events:"My events",guests:"Guests",help:"Help"})[t]}</button>)}</nav>
+      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","guests","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t} onClick={() => { setTab(t); if(t!=="overview") setDoor(false); }}>{({overview:"Overview",events:"My events",templates:"Templates",guests:"Guests",help:"Help"})[t]}</button>)}</nav>
       {tab === "overview" && <>
         <div className="hs-stats">{[
           ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
@@ -263,9 +264,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
         {next && <article className="hs-next"><span className="eyebrow">Your next event</span><h3>{next.title}</h3><p>{fmtDT(next.starts_at)} · {next.area}</p><progress aria-label="Seats confirmed" value={Math.min(next.confirmed,next.seats)} max={Math.max(1,next.seats)}/><p>{next.confirmed} of {next.seats} confirmed · {next.pending} new requests</p><div className="hs-row"><button className="btn btn-ink btn-sm" onClick={()=>showGuests(next.plan_ref)}>View guests</button><Link className="btn btn-white btn-sm" href={`/event/?id=${next.plan_ref}`}>Live page</Link></div></article>}
       </>}
-      {(tab==="overview" || tab==="events") && <div className="hd-actions">
+      {tab==="overview" && <div className="hd-actions">
         <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={()=>openForm(null,blankEvent(host.city_slug))}>＋ Create an event</motion.button>
-        <button className="btn btn-white" onClick={()=>{setTab("events");setLibOpen(true);setTimeout(()=>document.querySelector(".hd-lib")?.scrollIntoView({block:"start",behavior:"smooth"}),100);}}>Browse event templates</button>
+        <button className="btn btn-white" onClick={()=>{setTab("templates");setDoor(false);}}>Browse event templates</button>
         {doorPlans.length > 0 && <button className="btn btn-ink" onClick={() => door ? setDoor(false) : showDoor()}>{door ? "Hide door" : "📷 Door check-in"}</button>}
       </div>}
       <AnimatePresence>{tab==="overview" && door && doorPlans.length > 0 && (
@@ -275,26 +276,31 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       )}</AnimatePresence>
       {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onCapacity={showSupport} />}
       {tab==="help" && <HostSupport events={guestEvents.filter(e=>e.status==="approved"&&["active","completed"].includes(e.display_status))} selected={supportEvent} />}
-      <div hidden={tab!=="overview" && tab!=="events"}>
-      <details className="hd-lib" open={libOpen} onToggle={(e) => setLibOpen((e.currentTarget as HTMLDetailsElement).open)}>
-        <summary>📚 Event library: add any event with your own date</summary>
-        <EventLibrary mode="host" city={host.city_slug} onChange={load} newTick={newTick}
+      <div hidden={tab!=="templates"}>
+      <section className="hd-lib" aria-label="Event templates">
+        <EventLibrary mode="host" city={host.city_slug} onChange={load} onHostCreated={showMyEvents} newTick={newTick}
           onCreateNew={() => openForm(null, blankEvent(host.city_slug))}
           onCustomize={(f,r)=>{openForm(null,f);setRep(r);setDirty(true);}}
           events={(events ?? []).map((e) => ({ ...e, ...(extras.get(e.id) ?? {}), host_id: host.id, host_name: host.name, waitlisted: 0, pending_req: e.req_status === "pending" ? e.req_no : null, cancel_reason: null, created_by_name: null, updated_at: e.starts_at }) as unknown as AdminEvent)} />
-      </details>
+      </section>
       </div>
-      {(tab==="overview" || tab==="events") && Object.entries(localDrafts).length > 0 && <section className="hs-preview"><h3>Unfinished drafts on this device</h3><p>These are saved in this browser for your signed-in account, not submitted to the team. Complete the required fields to save them online.</p>{Object.entries(localDrafts).map(([key,d]) => <div key={key} className="hs-row"><strong>{d.f.title || "Untitled event"}</strong><button className="btn btn-white btn-sm" onClick={() => { if (d.id !== null && !events?.some(e => e.id===d.id && e.status==="draft")) { toast("This online draft is no longer editable. Start a new event instead."); return; } openForm(d.id,d.f); resumedDraft.current = key; setRep(d.rep); }}>Resume</button><button className="btn btn-white btn-sm" onClick={async()=>{ if(await confirm({title:"Remove device draft?",body:"Only this saved unfinished version will be removed.",ok:"Remove",cancel:"Keep"}))clearDraft(d.id); }}>Remove</button></div>)}</section>}
-      {tab==="events" && <div className="hs-event-filters"><h3>My events</h3><div className="hs-row"><input aria-label="Search my events" placeholder="Search events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="My event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div></div>}
+      {tab==="events" && <section className="hs-event-filters" aria-label="My events controls">
+        <div className="hs-events-head"><div><h3>My events</h3><p className="muted">Manage your events, guests and registration posters.</p></div><button className="btn btn-sun" onClick={()=>openForm(null,blankEvent(host.city_slug))}>＋ Create an event</button></div>
+        <div className="hs-event-counts" aria-label="Event counts">{[
+          ["active","Upcoming / live",live.length],["pending","Pending",(events??[]).filter(e=>e.status==="pending").length],["draft","Drafts",(events??[]).filter(e=>e.status==="draft").length],
+        ].map(([value,label,count])=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>{setFilter(filter===value?"all":String(value));setQuery("");}}><strong>{events&&!loadError&&(value!=="active"||!visibilityUnknown)?count:"—"}</strong><small>{label}</small></button>)}</div>
+        <div className="hs-row"><input aria-label="Search my events" placeholder="Search your events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="My event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"],["visibility_unknown","Visibility unconfirmed"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div>
+        {Object.keys(localDrafts).length>0&&<button type="button" className="pill hs-device-link" onClick={()=>document.getElementById("host-device-drafts")?.scrollIntoView({block:"start",behavior:"smooth"})}>Resume saved device drafts ({Object.keys(localDrafts).length})</button>}
+      </section>}
       {(tab==="overview" || tab==="events") && <>
       {tab==="overview" && <button className="btn btn-white btn-sm" onClick={()=>setTab("events")}>View all events →</button>}
-      <ol className="hd-how">
+      {tab==="overview" && !events?.length && <ol className="hd-how">
         <li><b>1</b>Propose an event</li><li><b>2</b>The team checks it</li><li><b>3</b>It goes live everywhere</li>
-      </ol>
+      </ol>}
 
       {loadError ? <div role="alert">Couldn’t load your events. <button className="pill" onClick={load}>Retry</button></div> : !events ? <div className="skeleton" style={{ minHeight: 160 }} /> : !events.length ? (
         <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team reviews your proposal before publishing.</p></div>
-      ) : !displayed.length ? <p role="status">{tab==="overview"?"No upcoming events or drafts. View all events for past plans.":"No matching events. Try another filter."}</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
+      ) : !displayed.length ? <p role="status">{tab==="overview"?"No upcoming events or drafts. View all events for past plans.":"No matching events. Try another filter or search."}</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
         <div key={title} className="hd-group">
           <h3>{title} <small>{list.length}</small></h3>
           {list.map((e) => {
@@ -318,7 +324,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                     <button className="ok" onClick={() => send(e)}>{rejected ? "Send again" : "Send to the team"}</button>
                     <button onClick={() => discard(e)}>Delete</button></>}
                   {e.status === "pending" && <button onClick={() => withdraw(e)}>Withdraw</button>}
-                  {[ "active", "completed" ].includes(e.display_status) && <button onClick={() => showGuests(e.plan_ref)}>Guests</button>}
+                  {[ "active", "completed" ].includes(e.display_status) && <button className="hs-primary-action" onClick={() => showGuests(e.plan_ref)}>Manage guests</button>}
                   {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
                   <button onClick={() => duplicate(e)}>Duplicate</button>
                   {e.display_status === "active" && <><Link href={`/event/?id=${e.plan_ref}`}>View live page</Link><CopyPlanLink planRef={e.plan_ref} /></>}
@@ -335,6 +341,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       ))}
       {tab==="events" && visible.length > limit && <button className="btn btn-white" onClick={()=>setLimit(n=>n+10)}>Show more events ({visible.length-limit} remaining)</button>}
       </>}
+      {(tab==="overview" || tab==="events") && Object.entries(localDrafts).length > 0 && <section className="hs-preview" id="host-device-drafts"><h3>Unfinished drafts on this device</h3><p>These are saved in this browser for your signed-in account, not submitted to the team. Complete the required fields to save them online.</p>{Object.entries(localDrafts).map(([key,d]) => <div key={key} className="hs-row"><strong>{d.f.title || "Untitled event"}</strong><button className="btn btn-white btn-sm" onClick={() => { if (d.id !== null && !events?.some(e => e.id===d.id && e.status==="draft")) { toast("This online draft is no longer editable. Start a new event instead."); return; } openForm(d.id,d.f); resumedDraft.current = key; setRep(d.rep); }}>Resume</button><button className="btn btn-white btn-sm" onClick={async()=>{ if(await confirm({title:"Remove device draft?",body:"Only this saved unfinished version will be removed.",ok:"Remove",cancel:"Keep"}))clearDraft(d.id); }}>Remove</button></div>)}</section>}
 
       <Modal open={!!form} onClose={() => void closeForm()} wide drawer title={form?.id ? "Edit your event" : "Propose an event"}>
         {form && <>

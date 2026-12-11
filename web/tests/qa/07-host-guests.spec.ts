@@ -63,3 +63,26 @@ test.describe("host cannot read another host's guests or private data", () => {
     expect(await att.json()).toEqual([]);
   });
 });
+
+test.describe("host workspace navigation", () => {
+  test.use({ storageState: stateFile("host") });
+  test("My events prioritizes the event list and keeps templates in a separate tab", async ({ page }) => {
+    await page.goto("host/");
+    const nav = page.getByRole("navigation", { name: "Host workspace" });
+    await nav.getByRole("button", {name:"My events", exact:true}).click();
+    await expect(page.getByRole("heading", {name:"My events", exact:true})).toBeVisible();
+    await expect(page.locator(".hd-lib")).toBeHidden();
+    const search = page.getByRole("textbox",{name:"Search my events"});
+    await search.fill("QA_Full event");
+    await expect(page.locator(".hd-ev").filter({hasText:"QA_Full event"})).toBeVisible();
+    await expect(page.locator(".hd-ev").filter({hasText:"QA_Other host event"})).toHaveCount(0);
+    await nav.getByRole("button",{name:"Templates",exact:true}).click();
+    await expect(page.locator(".hd-lib")).toBeVisible();
+    await expect(search).toBeHidden();
+    await nav.getByRole("button",{name:"My events",exact:true}).click();
+    await expect(search).toHaveValue("QA_Full event");
+    await expect(page.locator(".hd-lib")).toBeHidden();
+    await expect(page.locator(".hd-ev").filter({hasText:"QA_Full event"})).toBeVisible();
+    await expect(page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).resolves.toBe(true);
+  });
+});
