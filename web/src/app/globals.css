@@ -3661,3 +3661,7 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 
 /* Keep notification setup guidance visible next to the device setting. */
 .notify-settings .notify-feedback{display:block;margin-top:8px;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+
+/* Event share options: scroll on small screens and stay inside the viewport. */
+.event-share-dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: 0; border-radius: 20px; background: #fff; color: #252b1c; box-sizing: border-box; box-shadow: 0 20px 80px #0003; }
+.event-share-dialog::backdrop { background: #18200c88; }
