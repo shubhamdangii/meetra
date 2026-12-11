@@ -1,16 +1,30 @@
 // A quiet two-note UI tick. Created on the first carousel interaction, so nothing is downloaded.
 let audio: AudioContext | undefined;
 let last = -Infinity;
+let pending = -Infinity;
 
 export function primeCarouselSound() {
   try {
+    // On touch browsers the drag can move the card before touchend unlocks audio.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     audio ??= new AudioContext();
-    if (audio.state === "suspended") void audio.resume().catch(() => {});
+    const flush = () => {
+      const recent = performance.now() - pending <= 700;
+      pending = -Infinity;
+      if (recent) playCarouselTick();
+    };
+    if (audio.state === "running") flush();
+    else void audio.resume().then(flush).catch(() => {});
   } catch { /* Browser audio support is optional. */ }
 }
 
 export function playCarouselTick() {
-  if (!audio || audio.state !== "running" || document.hidden) return;
+  if (document.hidden) return;
+  if (!audio || audio.state !== "running") {
+    pending = performance.now();
+    return;
+  }
+  pending = -Infinity;
   const now = audio.currentTime;
   if (now - last < 0.07) return;
   last = now;
