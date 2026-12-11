@@ -4,32 +4,31 @@
 import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
-import { AttendeeProfiles } from "./AttendeeProfiles";
+import "./attendee-avatars.css";
 import { EVENT_TYPES, eventCoverChoices, imgSrc, isRunningCoverType } from "@/lib/events";
 import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
-export function Faces({ a, max = 8, size = 34 }: { a: Attendees; max?: number; size?: number }) {
-  const shown = a.photos.slice(0, max);
-  const more = Math.max(0, a.count - shown.length);
+export function Faces({ a, size = 34 }: { a: Attendees; size?: number }) {
   return (
-    <div className="faces-row" style={{ ["--fs" as string]: `${size}px` }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {shown.map((p, i) => <img key={p + i} src={p} alt="" loading="lazy" referrerPolicy="no-referrer" />)}
-      {more > 0 && <span className="more">+{more}</span>}
+    <div className="faces-row" role="img" aria-label={`Profile photos of ${a.photos.length} confirmed guests`} style={{ ["--fs" as string]: `${size}px` }}>
+      {a.photos.map((p, i) => <span key={i} className="guest-face">
+        {p ? <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}} /> : null}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg>
+      </span>)}
     </div>
   );
 }
 
-/** Public count only; opted-in member cards are separately authorised by the server. */
-export function WhoComing({ planRef, compact = false, showDirectory = false, viewerConfirmed = false }: { planRef: string; seats?: number; compact?: boolean; showDirectory?: boolean; viewerConfirmed?: boolean }) {
+/** All confirmed guest avatars, no names, detail cards or overflow count. */
+export function WhoComing({ planRef, compact = false }: { planRef: string; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
-  if (compact) return attendees.count > 0 ? <div className="who-compact"><small><b>{attendees.count}</b> going</small></div> : null;
+  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces a={attendees} size={26}/><small><b>{attendees.count}</b> going</small></div> : null;
   return <div className="who-coming">
-    {attendees.count > 0 ? <p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
-    {showDirectory && <AttendeeProfiles planRef={planRef} viewerConfirmed={viewerConfirmed}/>}
+    {attendees.count > 0 ? <><Faces a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
+    <small className="muted">Only profile photos are shown, never names.</small>
   </div>;
 }
 

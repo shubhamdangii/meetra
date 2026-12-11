@@ -90,7 +90,7 @@ export function useEventLocation(client: SupabaseClient | null | undefined, plan
 }
 
 /* ---------- who's coming ---------- */
-export type Attendees = { count: number; photos: string[]; people?: number; solo?: number; first_timers?: number; returning?: number; verified?: number };
+export type Attendees = { count: number; photos: (string | null)[]; people?: number; solo?: number; first_timers?: number; returning?: number; verified?: number };
 /** "most are coming solo · 3 first-timers · 2 have been before · 1 verified" (no names, ever). */
 export function crowdLine(a: Attendees): string {
   const p = a.people ?? 0; if (!p) return "";

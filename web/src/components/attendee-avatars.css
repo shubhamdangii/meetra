@@ -1,0 +1,4 @@
+.faces-row .guest-face{width:var(--fs,34px);height:var(--fs,34px);border-radius:50%;border:2px solid #fff;margin-left:-8px;background:#eee;box-shadow:0 1px 0 var(--ink);display:grid;place-items:center;position:relative;overflow:hidden;color:#566552;flex-shrink:0}
+.faces-row .guest-face img{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;box-shadow:none;border-radius:0;object-fit:cover;z-index:1}
+.faces-row .guest-face img[hidden]{display:none}
+.faces-row .guest-face svg{width:60%;height:60%}
