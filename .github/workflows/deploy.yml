@@ -52,7 +52,7 @@ jobs:
             test -s "out/$page.html"
           done
           test -d out/_next/static
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/out
 
