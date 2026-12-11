@@ -10,8 +10,8 @@ import { useAuth } from "./AuthProvider";
 import { burstFrom, buzz } from "./fx";
 import { noteInvite } from "./xp";
 import { CONFIG } from "@/lib/config";
-import { type MeetEvent, cityName, downloadCalendar, eventUrl, fmtDay } from "@/lib/events";
-import { absUrl } from "@/lib/store";
+import { type MeetEvent, cityName, downloadCalendar, fmtDay } from "@/lib/events";
+import { eventShareContent, copyShareText, shareEventText, whatsappShareLink } from "@/lib/event-sharing";
 
 export type ReqStatus = "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended";
 export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
@@ -126,16 +126,18 @@ export function CalendarButton({ e, className = "btn btn-white btn-sm" }: { e: M
 
 export function InviteBox({ e }: { e?: MeetEvent }) {
   const { toast } = useApp();
-  const url = absUrl(e ? eventUrl(e) : "/");
-  const text = e ? `I'm going to ${e.title} on ${fmtDay(e.date)}. Come with me? ${url}` : `Come to a ${CONFIG.brand} plan with me: ${url}`;
-  const copy = async (el: Element) => {
+  const [manual, setManual] = useState("");
+  const { url, text } = e ? eventShareContent(e) : { url: CONFIG.siteUrl, text: `Come to a ${CONFIG.brand} plan with me:\n${CONFIG.siteUrl}` };
+  const copy = async (el: Element, value: string, details = false) => {
     noteInvite();
-    try { await navigator.clipboard.writeText(url); toast("Link copied"); burstFrom(el, ["🔗", "✨"], 6); } catch { toast("Copy the link from your address bar"); }
+    if (await copyShareText(value)) { setManual(""); toast(details ? "Event details and link copied" : "Link copied"); burstFrom(el, ["🔗", "✨"], 6); }
+    else { setManual(value); toast("Select and copy the text below"); }
   };
-  const share = async (el: Element) => {
+  const share = async () => {
     noteInvite();
-    try { if (navigator.share) { await navigator.share({ title: e?.title ?? CONFIG.brand, text, url }); return; } } catch (err) { if ((err as Error)?.name === "AbortError") return; }
-    copy(el);
+    const result = await shareEventText(text);
+    if (result === "copied") { setManual(""); toast("Event details and link copied"); }
+    if (result === "manual") { setManual(text); toast("Select and copy the text below"); }
   };
   return (
     <div className="invite">
@@ -143,10 +145,12 @@ export function InviteBox({ e }: { e?: MeetEvent }) {
       <h3>Plans are better <span className="serif">with your people.</span></h3>
       <p>Friends who join with your link sit at the same table when there&apos;s space.</p>
       <div className="invite-btns">
-        <button className="btn btn-sun" onClick={(ev) => share(ev.currentTarget)}>Invite friends ↗</button>
-        <a className="btn btn-white" onClick={noteInvite} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <button className="btn btn-white" onClick={(ev) => copy(ev.currentTarget)}>Copy link</button>
+        <button className="btn btn-sun" onClick={share}>Invite friends ↗</button>
+        <a className="btn btn-white" onClick={noteInvite} href={whatsappShareLink(text)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <button className="btn btn-white" onClick={(ev) => copy(ev.currentTarget, url)}>Copy link</button>
+        <button className="btn btn-white" onClick={(ev) => copy(ev.currentTarget, text, true)}>Copy details</button>
       </div>
+      {manual && <textarea aria-label="Copy share text manually" readOnly value={manual} onFocus={ev => ev.currentTarget.select()} rows={5} style={{ width: "100%", color: "#222", background: "#fff" }} />}
     </div>
   );
 }
