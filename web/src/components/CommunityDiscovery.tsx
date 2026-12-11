@@ -35,7 +35,7 @@ function TribeForm(){
  }
  return <section className="tribe-panel" id="my-tribe" aria-labelledby="tribe-title">
    <span className="eyebrow">Make it yours</span><h2 id="tribe-title">Find My Tribe</h2>
-   <p>Choose the things you enjoy. We'll prioritise matching plans in Explore and Discover. Your choices stay private.</p>
+   <p>Choose the things you enjoy. We'll prioritise matching plans in Explore and Discover. Your choices stay private unless you opt in to share your event profile with confirmed guests.</p>
    {!auth.session?<button className="btn btn-sun" onClick={()=>auth.requireLogin("/profile/#my-tribe")}>Sign in to choose interests</button>:<>
    <div className="tribe-options">{TRIBES.map(t=><button key={t.id} type="button" aria-pressed={selected.includes(t.id)} disabled={prefs.busy||saving||!!prefs.error} onClick={()=>{setNotice("");setDraft(selected.includes(t.id)?selected.filter(x=>x!==t.id):[...selected,t.id]);}}>{t.icon} {t.name}</button>)}</div>
    {prefs.error&&<p role="alert">{prefs.error} <button className="linkish" onClick={()=>location.reload()}>Retry</button></p>}

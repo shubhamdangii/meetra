@@ -17,6 +17,7 @@ import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "../host/host-navigation.css";
+import { AttendeePrivacySettings } from "../AttendeeProfiles";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { usePushToggle } from "../Notifications";
 
@@ -113,7 +114,7 @@ function ProfileForm() {
   useEffect(() => {
     if (!loaded || !auth.session) return;
     const scroll = () => {
-      if (window.location.hash === "#my-tribe") document.getElementById("my-tribe")?.scrollIntoView({ block: "start" });
+      if (["#my-tribe", "#attendee-privacy"].includes(window.location.hash)) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
     };
     const frame = requestAnimationFrame(scroll);
     window.addEventListener("hashchange", scroll);
@@ -365,6 +366,7 @@ function ProfileForm() {
       )}
       <h2 className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
+      <AttendeePrivacySettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
           <p className="muted">Turn on device alerts for booking and plan updates. In-app notifications are always available.</p>

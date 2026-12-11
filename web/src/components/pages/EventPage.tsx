@@ -348,9 +348,9 @@ function EventDetails() {
     </ol>
   );
   const whoComing = !ended && (
-    <details className={styles.disclosure} id="going">
+    <details className={styles.disclosure} id="going" open>
       <summary>Who&apos;s coming</summary>
-      <WhoComing planRef={e.id} />
+      <WhoComing planRef={e.id} showDirectory viewerConfirmed={!!myReq && (myReq.status === "approved" || myReq.status === "attended") && !needsPay} />
     </details>
   );
   const arrivalNote = "Meetups are for ages 18 and up. Arrive 10 minutes early.";

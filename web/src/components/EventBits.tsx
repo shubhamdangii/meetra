@@ -4,8 +4,9 @@
 import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
+import { AttendeeProfiles } from "./AttendeeProfiles";
 import { EVENT_TYPES, eventCoverChoices, imgSrc, isRunningCoverType } from "@/lib/events";
-import { MAX_PHOTO_MB, crowdLine, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
+import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
 export function Faces({ a, max = 8, size = 34 }: { a: Attendees; max?: number; size?: number }) {
@@ -20,21 +21,16 @@ export function Faces({ a, max = 8, size = 34 }: { a: Attendees; max?: number; s
   );
 }
 
-/** "12 going" + their profile photos. No names, no other details. */
-export function WhoComing({ planRef, seats, compact = false }: { planRef: string; seats?: number; compact?: boolean }) {
-  const { attendees } = useAttendees(planRef);
+/** Public count only; opted-in member cards are separately authorised by the server. */
+export function WhoComing({ planRef, compact = false, showDirectory = false, viewerConfirmed = false }: { planRef: string; seats?: number; compact?: boolean; showDirectory?: boolean; viewerConfirmed?: boolean }) {
+  const { attendees, error, reload } = useAttendees(planRef);
+  if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
-  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces a={attendees} max={5} size={26} /><small><b>{attendees.count}</b> going</small></div> : null;
-  return (
-    <div className="who-coming">
-      {attendees.count > 0 ? <>
-        <Faces a={attendees} max={10} />
-        <p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b>{seats ? <small> · {Math.max(0, seats - attendees.count)} seats left</small> : null}</p>
-        {crowdLine(attendees) && <p className="crowd-line">{crowdLine(attendees)}</p>}
-      </> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
-      <small className="muted">Only profile photos are shown, never names.</small>
-    </div>
-  );
+  if (compact) return attendees.count > 0 ? <div className="who-compact"><small><b>{attendees.count}</b> going</small></div> : null;
+  return <div className="who-coming">
+    {attendees.count > 0 ? <p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
+    {showDirectory && <AttendeeProfiles planRef={planRef} viewerConfirmed={viewerConfirmed}/>}
+  </div>;
 }
 
 /* ---------- exact location (server decides who sees it) ---------- */
