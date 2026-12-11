@@ -1,7 +1,7 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
-import { sportCoverOptions } from "./gift-sports";
+import { GIFT_SPORTS, sportCoverOptions } from "./gift-sports";
 import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
@@ -11,6 +11,8 @@ type Manifest = { events: Record<string, string[]>; templateCovers: Record<strin
 const M = manifest as unknown as Manifest;
 /** Every folder in public/images/events is an event type, named exactly like the folder. */
 export const EVENT_TYPES: string[] = Object.keys(M.events);
+/** Discover uses the reusable type catalogue, never dated event instances. */
+export const DISCOVER_TYPES: string[] = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])];
 /** Site path of an image in an event-type folder (stored in the database as this path). */
 export const typeImagePath = (type: string, file: string) => `/images/events/${encodeURIComponent(type)}/${encodeURIComponent(file)}`;
 /** Images in public/images/events/<type>/ (cover.* first), as usable URLs. */
@@ -33,7 +35,7 @@ export const ideaRef = (type: string, city: string) => `idea-${typeSlug(type)}-$
 /** "idea-uno-chaos-ahmedabad" → { type: "UNO Chaos", city: "ahmedabad" } (null for normal plans) */
 export const ideaFromRef = (ref: string): { type: string; city: string } | null => {
   if (!ref.startsWith("idea-")) return null;
-  for (const t of EVENT_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
+  for (const t of DISCOVER_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
   return null;
 };
 /** Cover art and photos for an example plan (by its key), from its event-type folder. */
