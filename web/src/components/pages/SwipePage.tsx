@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { bookingState, cityName, EVENT_TYPES, eventUrl, ideaRef, hasFreeBooking, bookingPriceLabel, bookingPriceText, relDay, TEMPLATE_TYPE, typeImages } from "@/lib/events";
-import { TEMPLATES } from "@/lib/data";
+import { cityName } from "@/lib/events";
+import { discoverPlans } from "@/lib/discover-catalog";
 import { store } from "@/lib/store";
 import { useTribes } from "../CommunityDiscovery";
 import { tribeScore, isSoloEvent } from "@/lib/tribes";
@@ -148,7 +148,7 @@ export default function SwipePage() {
 }
 
 function SwipeSession() {
-  const { ready, upcoming, inCity, today, city, isSaved, toggleSave, toast, weekCount, customLoaded, catalogError } = useApp();
+  const { ready, city, isSaved, toggleSave, toast, customLoaded, catalogError } = useApp();
   const auth = useAuth();
   const scope = auth.session?.user.id ?? "visitor";
   const prefs=useTribes();
@@ -191,18 +191,7 @@ function SwipeSession() {
   }, [key, scope, auth.client]);
   useEffect(() => { setHistory([]); setMessage(""); }, [city]);
 
-  const plans = useMemo<Plan[]>(() => {
-    if (!city) return [];
-    const events = upcoming.filter(inCity).filter(e => bookingState(e) === "open");
-    const types = new Set(events.flatMap(e => [e.eventType ?? "", e.title]));
-    return [...events.map(e => ({ category:e.cat, id: e.id, title: e.title, image: e.image, description: e.blurb, steps: e.steps, price: `${bookingPriceText(e)} · ${bookingPriceLabel(e)}`, freeBooking: hasFreeBooking(e), place: `${e.area ? e.area + ", " : ""}${cityName(e.city)}`, city: cityName(e.city), time: `${relDay(e.date,today)} · ${e.time}`, tags: e.tags, href: eventUrl(e), type: e.eventType || e.title })),
-      ...(city === "all" ? [] : EVENT_TYPES.filter(t => !types.has(t))).sort().map(type => {
-        const template = TEMPLATES.find((t: { key: string }) => TEMPLATE_TYPE[t.key] === type);
-        return { category:template?.cat, id: ideaRef(type,city), title: type, image: typeImages(type)[0] ?? null,
-          description: template?.blurb ?? `Bring people together for ${type.toLowerCase()}. Swipe right if you want this plan in your city.`,
-          steps: template?.steps ?? [], price: "Price to be confirmed", place: cityName(city), city: cityName(city), time: "Date to be announced", tags: ["Event idea"], type };
-      })];
-  }, [upcoming,inCity,city,today]);
+  const plans = useMemo<Plan[]>(() => discoverPlans(city), [city]);
   const refsKey = plans.map(p => p.id).join("|");
   const refs = useMemo(() => (refsKey ? refsKey.split("|") : []), [refsKey]);
   useEffect(() => {
@@ -271,7 +260,7 @@ function SwipeSession() {
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   return <main className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
-    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{customLoaded && city ? `, ${weekCount(city)} this week` : ""}</span><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{city ? ` · ${plans.length} event ideas` : ""}</span><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
       <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
@@ -279,7 +268,7 @@ function SwipeSession() {
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
     <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
-    <p className={styles.intro}>Swipe right to make it wanted. Left to pass.</p>
+    <p className={styles.intro}>Discover event ideas for your city. Swipe right to vote, left to pass. Book scheduled events in Explore.</p>
     <div className={styles.stage} aria-busy={busy}>
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
         {p.image ? <img src={p.image} alt="" draggable={false} /> : null}</div>)}

@@ -7,6 +7,11 @@ on:
       - 'web/src/components/EventLibrary.tsx'
       - 'web/src/components/admin/Events.tsx'
       - 'web/src/lib/events.ts'
+      - 'web/src/lib/discover-catalog.ts'
+      - 'web/src/components/pages/SwipePage.tsx'
+      - 'supabase/migrations/20261211130000_discover_template_catalog.sql'
+      - 'supabase/tests/discover_template_catalog.sql'
+      - 'web/tests/unit/discover-catalog.spec.ts'
       - 'supabase/migrations/20261211110000_event_template_defaults.sql'
 permissions:
   contents: read
@@ -25,6 +30,7 @@ jobs:
           node-version: 22
       - run: npm ci --no-fund --no-audit
       - run: node scripts/gift-sport-covers.mjs && node scripts/images-manifest.mjs && node --test tests/gift-sports.test.mjs
+      - run: npm run test:unit -- discover-catalog.spec.ts
       - run: npm run typecheck
       - run: npm run build
         env:
@@ -54,3 +60,9 @@ jobs:
           PGPASSWORD: isolated_test_only
         run: |
           psql -h localhost -U postgres -d template_test -v ON_ERROR_STOP=1 -f supabase/tests/event_template_cutoff_fixture.sql -f supabase/migrations/20261211110000_event_template_defaults.sql -f supabase/tests/event_template_cutoff.sql
+      - name: Verify Discover votes in disposable PostgreSQL
+        env:
+          PGPASSWORD: isolated_test_only
+        run: |
+          createdb -h localhost -U postgres discover_test
+          psql -h localhost -U postgres -d discover_test -v ON_ERROR_STOP=1 -f supabase/tests/discover_template_catalog.sql
