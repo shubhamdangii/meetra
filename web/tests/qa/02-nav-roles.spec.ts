@@ -1,10 +1,10 @@
 import { test, expect, settle, stateFile, openAccountMenu, logout, loginAs, isMobile, type Role } from "./fixtures";
 
 const expectMenu: Record<Role, { has: RegExp[]; not: RegExp[] }> = {
-  admin: { has: [/Admin desk/, /Notifications/, /Log out/], not: [/City desk/, /Add a plan/] },
-  subadmin: { has: [/City desk/, /Notifications/, /Log out/], not: [/Admin desk/, /Add a plan/] },
-  host: { has: [/Add a plan/, /Notifications/, /Log out/], not: [/Admin desk/, /City desk/] },
-  user: { has: [/Notifications/, /Log out/, /Your plans/], not: [/Admin desk/, /City desk/, /Add a plan/] },
+  admin: { has: [/Admin desk/, /Notifications/, /Log out/], not: [/City desk/, /Create an Event/, /Host Dashboard/, /My Host Profile/] },
+  subadmin: { has: [/City desk/, /Notifications/, /Log out/], not: [/Admin desk/, /Create an Event/, /Host Dashboard/, /My Host Profile/] },
+  host: { has: [/Host Dashboard/, /My Host Profile/, /Create an Event/, /My personal profile/, /Notifications/, /Log out/], not: [/Admin desk/, /City desk/] },
+  user: { has: [/Notifications/, /Log out/, /Your plans/], not: [/Admin desk/, /City desk/, /Create an Event/, /Host Dashboard/, /My Host Profile/] },
 };
 
 for (const role of Object.keys(expectMenu) as Role[]) {
@@ -44,7 +44,7 @@ test.describe("logout, then log in as a different role", () => {
 
     await loginAs(page, "user"); await settle(page);
     await openAccountMenu(page);
-    await expect(page.getByRole("menuitem", { name: /Admin desk|City desk|Add a plan/ })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: /Admin desk|City desk|Create an Event|Host Dashboard|My Host Profile/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     if (isMobile(info)) await expect(page.getByRole("navigation", { name: "Main (mobile)" }).getByRole("link", { name: "Account" })).toBeVisible();
     await page.goto("saved/"); await settle(page);
@@ -59,7 +59,33 @@ test.describe("logout, then log in as a different role", () => {
     await logout(page);
     await loginAs(page, "host"); await settle(page);
     await openAccountMenu(page);
-    await expect(page.getByRole("menuitem", { name: /Add a plan/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Create an Event/ })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Admin desk|City desk/ })).toHaveCount(0);
+  });
+});
+
+test.describe("host shortcuts", () => {
+  test.use({ storageState: stateFile("host") });
+  test("host dashboard opens directly, host profile is owned, create shortcut works on the same page", async ({page})=>{
+    await page.goto("events/");
+    await openAccountMenu(page);
+    const menu=page.getByRole("menu").last();
+    await expect(menu.getByRole("menuitem",{name:/Host Dashboard/})).toBeVisible();
+    await expect(menu.getByRole("menuitem").first()).toHaveText(/Host Dashboard/);
+    await menu.getByRole("menuitem",{name:/Host Dashboard/}).click();
+    const nav=page.getByRole("navigation",{name:"Host workspace"});
+    await expect(nav.getByRole("button",{name:"Overview"})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await openAccountMenu(page);
+    await page.getByRole("menuitem",{name:"Create an Event"}).click();
+    await expect(nav.getByRole("button",{name:"Templates"})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByText("Create from scratch")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await openAccountMenu(page);
+    await page.getByRole("menuitem",{name:"My Host Profile"}).click();
+    await expect(page).toHaveURL(/\/host-profile\/\?id=\d+/);
+    await expect(page.getByRole("link",{name:"Edit host profile"})).toBeVisible();
+    await page.getByRole("link",{name:"Edit host profile"}).click();
+    await expect(page.getByRole("dialog",{name:"Edit your host profile"})).toBeVisible();
   });
 });

@@ -1,0 +1,19 @@
+/* Host shortcuts are deliberately before the personal account items. */
+.account-menu .acct-host-section{display:grid;gap:3px;padding:7px 5px 5px;background:#fbfaf2;border:1px solid #ebe3c5;border-radius:15px;margin:0 0 9px}
+.account-menu .acct-host-label,.acct-host-label{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:11px;letter-spacing:.04em;color:#385628}
+.account-menu .acct-host-label{margin:1px 8px 4px}
+.account-menu a.acct-host-main{background:#fff0ba;color:#292b1e;padding:10px;min-height:54px;gap:9px;transform:none}
+.account-menu a.acct-host-main:hover,.account-menu a.acct-host-main:focus-visible{background:#ffe69a}
+.account-menu a.acct-host-main .acct-icon{color:#343c27;width:21px;height:21px}
+.acct-host-main>span{min-width:0;display:grid;gap:2px}
+.acct-host-main b{font-size:14px;line-height:1.2}
+.acct-host-main small{font-size:10.5px;font-weight:500;color:#6d6041;line-height:1.25}
+.acct-host-section i{font-style:normal;color:#69735c;font-size:19px;line-height:1}
+.acct-section-label{padding:2px 12px 4px;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.075em}
+.pf-host-shortcut{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff8dc;border:1px solid #eadba7;padding:16px;border-radius:20px;margin:0 0 15px}
+.pf-host-shortcut h2{font-size:21px;margin:4px 0}
+.pf-host-shortcut p{font-size:13px;color:var(--muted);margin:0}
+.pf-host-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:560px){.pf-host-actions{width:100%}.pf-host-actions .btn{flex:1 1 auto;min-height:44px}.account-menu .acct-host-main small{font-size:10px}}
+.hp2-cta.hp2-own-cta{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:560px){.hp2-cta.hp2-own-cta{justify-content:flex-start;width:100%}}

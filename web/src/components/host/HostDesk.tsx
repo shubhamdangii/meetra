@@ -4,6 +4,8 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { hostEntryAction } from "@/lib/hostNavigation";
 import CopyPlanLink from "../CopyPlanLink";
 import RegistrationPoster from "../RegistrationPoster";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -139,14 +141,18 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     try { const f = await fetchForm(e); if (f) openForm(copy ? null : e.id, copy ? { ...f, starts: "", ends: "", closes: "", maps_url: "", address: "", landmark: "", meeting_point: "" } : f); }
     finally { editorLock.current = false; }
   };
-  // "＋ Add a plan" from the menus lands here with ?new=1
+  // Consume host menu deep links even when the desk is already mounted.
+  const entry = useSearchParams();
   useEffect(() => {
     const u = new URL(window.location.href);
-    if (u.searchParams.get("new") === "1") {
-      pickOrCreate();
-      u.searchParams.delete("new"); window.history.replaceState(null, "", u.toString());
-    }
-  }, [host.city_slug]);
+    const action = hostEntryAction(u.searchParams);
+    if (!action) return;
+    if (action === "create") pickOrCreate();
+    else if (action === "profile") { setTab("overview"); setDoor(false); setEditOpen(true); }
+    else { setTab("overview"); setDoor(false); }
+    for (const key of ["new", "profile", "dashboard"]) u.searchParams.delete(key);
+    window.history.replaceState(null, "", u.toString());
+  }, [entry, host.city_slug]);
 
   const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T | undefined> => {
     try {
@@ -248,7 +254,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           <p className="muted">{cityName(host.city_slug)} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
         </div>
         <div className="hd-head-btns">
-          <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>✏️ Edit profile</button>
+          <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>✏️ Edit host profile</button>
           <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
           {auth.team && <Link className="btn btn-white btn-sm" href="/admin/">Admin desk →</Link>}
         </div>

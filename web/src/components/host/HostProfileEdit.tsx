@@ -111,7 +111,7 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
   const pct = { "": 0, compress: 25, upload: 60, save: 85, done: 100 }[stage];
   const stageText = { "": "", compress: "Getting your photo ready…", upload: "Uploading…", save: "Saving…", done: "Photo saved ✓" }[stage];
   return (
-    <Modal open={open} onClose={() => { if (!busy) onClose(); }} title="Edit your profile">
+    <Modal open={open} onClose={() => { if (!busy) onClose(); }} title="Edit your host profile">
       <form className="hpe" onSubmit={save} noValidate>
         <div className={`hpe-photo${bad("photo") ? " bad" : ""}`}>
           <button type="button" className="hpe-av" onClick={choose} disabled={busy} aria-label={shown ? "Change your photo" : "Add your photo"}>
