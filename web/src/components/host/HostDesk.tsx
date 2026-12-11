@@ -5,6 +5,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import CopyPlanLink from "../CopyPlanLink";
+import RegistrationPoster from "../RegistrationPoster";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
@@ -326,6 +327,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
                   {doorPlans.some(p=>p.id===e.plan_ref) && <button onClick={() => showDoor(e.plan_ref)}>📷 Door</button>}
                 </div>
+                <RegistrationPoster key={e.plan_ref} event={{ ...e, audience: extras.get(e.id)?.audience }} />
               </motion.article>
             );
           })}
