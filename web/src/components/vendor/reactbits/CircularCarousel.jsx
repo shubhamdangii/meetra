@@ -4,6 +4,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 
 // React Bits Circular Carousel. See /licenses/react-bits.txt.
 import './CircularCarousel.css';
+import { carouselFit, carouselCardVisible } from './carousel-viewport.mjs';
 
 const photo = id => `https://images.unsplash.com/${id}?w=900&q=80&auto=format&fit=max&sat=-100`;
 
@@ -182,6 +183,8 @@ const CircularCarousel = ({
   preset = 'cylinder',
   intro = 'rise',
   cardWidth = 220,
+  minCardWidth = 0,
+  visibleLimit = 0,
   aspectRatio = 1,
   gap = 25,
   curve,
@@ -303,6 +306,8 @@ const CircularCarousel = ({
     perspective: layout.inward ? radius : (perspective ?? layout.perspective),
     cardW,
     cardH,
+    minCardWidth,
+    visibleLimit,
     intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
     autoplay: reduced ? 'off' : autoplay,
     speed,
@@ -449,7 +454,7 @@ const CircularCarousel = ({
       }
       const spanX = Math.max(maxX - minX, 1);
       const spanY = Math.max(maxY - minY, 1);
-      const fit = Math.min(1, width / spanX, height / spanY);
+      const fit = carouselFit(width, height, spanX, spanY, s.cardW, s.minCardWidth);
       state.fit = fit;
       state.shift = -((minY + maxY) / 2) * fit - room / 2;
       state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
@@ -591,7 +596,7 @@ const CircularCarousel = ({
 
         const world = wrap(base + angle);
         const facing = Math.cos(world * TO_RAD);
-        if (s.layout.inward) card.style.visibility = Math.abs(world) > 86 ? 'hidden' : '';
+        card.style.visibility = (s.layout.inward ? Math.abs(world) > 86 : !carouselCardVisible(world, s.step, s.visibleLimit)) ? 'hidden' : '';
         const fade = s.depthFade * Math.pow((1 - facing) / 2, 1.25);
         card.style.setProperty('--cc-depth', fade.toFixed(3));
       }
@@ -689,7 +694,7 @@ const CircularCarousel = ({
   useLayoutEffect(() => {
     measureRef.current();
     wakeRef.current();
-  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count]);
+  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count, minCardWidth, visibleLimit]);
 
   useEffect(() => {
     wakeRef.current();

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
-import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
+import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent, endsAt } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { absUrl, store } from "@/lib/store";
 import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
@@ -219,7 +219,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
-  const perWeek = useMemo(() => weekCounts(data.all.filter(isDiscoveryEvent), today), [data, today]);
+  // Update the count exactly when a meetup ends, even if the database rows are unchanged.
+  const [weekClock, setWeekClock] = useState(Date.now);
+  useEffect(() => {
+    let timer: number | undefined;
+    const schedule = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      const now = Date.now();
+      setWeekClock(now);
+      const next = data.all.filter(isDiscoveryEvent).map(e => endsAt(e).getTime())
+        .filter(at => at > now).sort((a, b) => a - b)[0];
+      if (next !== undefined) timer = window.setTimeout(schedule, Math.min(2147483647, Math.max(50, next - now + 80)));
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") schedule(); };
+    schedule();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { if (timer !== undefined) window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [data]);
+  const perWeek = useMemo(() => weekCounts(data.all, today, Math.max(weekClock, Date.now())), [data, today, weekClock]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
   useEffect(() => {
     if (!ready) return;

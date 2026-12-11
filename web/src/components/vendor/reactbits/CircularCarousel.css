@@ -290,3 +290,8 @@
 .landing-carousel .deck-nav {
   margin-top: 8px;
 }
+
+/* Preserve readable status text when the mobile 3D rail is scaled. */
+@media (max-width: 900px) {
+  .deck-circular .circular-carousel__status { font-size: 14px; padding: 6px 8px; }
+}
