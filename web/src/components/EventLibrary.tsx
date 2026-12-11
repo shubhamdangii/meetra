@@ -160,10 +160,10 @@ function EventPages({ page, total, change, position, busy }: { page: number; tot
   </nav>;
 }
 
-export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, onCustomize, newTick = 0 }: {
+export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts = [], city: lockCity, onChange, goApprovals, onEdit, onCreateNew, onOpen, onCustomize, onHostCreated, newTick = 0 }: {
   dashboardScope?: DashboardEventScope; clearScope?: () => void;
   mode: "admin" | "host"; events: LibEvent[] | null; hosts?: AdminHost[]; city?: string; onChange?: () => void;
-  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onCustomize?: (f: EventFormValue, repeat: Repeat) => void; onOpen?: (e: LibEvent) => void; newTick?: number;
+  goApprovals?: (req?: string) => void; onEdit?: (e: LibEvent, mode: "draft" | "change") => void; onCreateNew?: () => void; onCustomize?: (f: EventFormValue, repeat: Repeat) => void; onOpen?: (e: LibEvent) => void; onHostCreated?: () => void; newTick?: number;
 }) {
   const auth = useAuth(); const { toast, confirm, hiddenKeys, reloadHidden, reloadCustom } = useApp();
   const { ask, ui } = useAsk();
@@ -345,7 +345,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     setBusy(false);
     burstFrom(btn, ["🎉", "✨", "📅"], 12);
     toast(sent.length > 1 ? `${sent.length} dates sent ✓ (${sent[0]}…${sent[sent.length - 1]})` : `${sent[0]} ${admin ? "is live now ✓" : "sent ✓ The team checks it"}`);
-    setAdd(null); onChange?.();
+    setAdd(null); onChange?.(); if (!admin) onHostCreated?.();
     } catch { setErr("Could not finish saving. Check My events for drafts before retrying."); onChange?.(); } finally { sending.current = false; setBusy(false); }
   }
 
