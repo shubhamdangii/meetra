@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { CONFIG } from "./config";
-import { bookingPriceText, bookingPriceLabel, buildEvents, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
+import { bookingPriceText, bookingPriceLabel, buildEvents, customPlanId, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
 import { publicAreaLabel } from "./geo";
 import { indexedEventPath, isPublicEventId, readableEventSegment } from "./public-event-path";
 import { OPEN_GRAPH, TWITTER, pageMeta } from "./seo";
@@ -27,13 +27,20 @@ export async function readPublicRows<T>(resource: string, params?: URLSearchPara
   }
 }
 
+export const getEventSlugs = cache(async () => {
+  const rows = await readPublicRows<{ plan_id: number; slug: string }>("event_public_links", new URLSearchParams({
+    select: "plan_id,slug", order: "plan_id.asc",
+  }));
+  return new Map(rows.map(row => [row.plan_id, row.slug]));
+});
+
 export const getPublicEventSeo = cache(async () => {
   // Standard local and test builds do not depend on the production catalogue.
   if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
   const today = startOfToday();
   const since = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 35);
   const from = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-  const [plans, cities, verification] = await Promise.all([
+  const [plans, cities, verification, slugs] = await Promise.all([
     readPublicRows<PublishedPlan>("custom_plans", new URLSearchParams({
       select: "id,plan_ref,title,city_slug,category,starts_on,time_label,end_label,starts_at,ends_at,area,price,price_type,status,is_active,deleted_at,blurb,event_type,image_url,updated_at",
       status: "eq.approved", deleted_at: "is.null", is_active: "eq.true", starts_on: `gte.${from}`, order: "id.asc",
@@ -41,10 +48,11 @@ export const getPublicEventSeo = cache(async () => {
     readPublicRows<CityRow>("cities", new URLSearchParams({ select: "slug,name", is_live: "eq.true", order: "slug.asc" })),
     // Read the same public verification flags the live event page uses.
     readPublicRows<Verification>("rpc/event_catalog_verification", new URLSearchParams({ order: "plan_ref.asc" })),
+    getEventSlugs(),
   ]);
+  const plansByRef = new Map(plans.map(plan => [customPlanId(plan), plan]));
   const cityNames = new Map(cities.map(city => [city.slug, city.name]));
   const flags = new Map(verification.map(row => [row.plan_ref, row]));
-  const updated = new Map(plans.map(plan => [plan.plan_ref, plan.updated_at]));
   const { all } = buildEvents(today, plans, new Set(), [...cityNames.keys()]);
   const now = Date.now();
   return all.flatMap(event => {
@@ -66,12 +74,15 @@ export const getPublicEventSeo = cache(async () => {
     const about = (event.blurb || `A Minglos meetup in ${city} for people coming solo.`).replace(/\s+/g, " ").trim();
     const limit = Math.max(55, 175 - detail.length);
     const excerpt = about.length > limit ? `${about.slice(0, limit - 1).replace(/\s+\S*$/, "")}…` : about;
-    const segment = readableEventSegment(event.title, event.id);
+    const plan = plansByRef.get(event.id);
+    const segment = plan && slugs.get(plan.id);
+    if (!segment || !isPublicEventId(segment)) return [];
+    const legacySegment = readableEventSegment(event.title, event.id);
     const path = indexedEventPath(segment);
     const image = publicSeoImage(runningCover(event) || event.image);
     return [{
       id: event.id, name: event.title, city, citySlug: event.city, area, start: start.toISOString(), end: end.toISOString(),
-      detail, description: `${excerpt} ${detail}.`, about, path, segment, image, ended, lastModified: updated.get(event.id) ?? null,
+      detail, description: `${excerpt} ${detail}.`, about, path, segment, legacySegment, image, ended, lastModified: plan?.updated_at ?? null,
       verified: !!verified?.ready, price: event.priceType === "free" ? 0 : event.price, estimated: event.priceType === "estimate",
     }];
   });
@@ -92,7 +103,7 @@ export function publicSeoImage(image: string | null) {
 export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[number];
 
 export function publicEventMetadata(event: PublicEventSeo) {
-  const shareImage = `${CONFIG.siteUrl}${indexedEventPath(event.id)}share.jpg`;
+  const shareImage = `${CONFIG.siteUrl}${event.path}share.jpg`;
   const meta = pageMeta({ title: `${event.name} · ${event.city}`, description: event.description, path: event.path });
   return {
     ...meta,

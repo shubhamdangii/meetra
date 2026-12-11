@@ -1,6 +1,7 @@
 "use client";
 import { eventUrl } from "@/lib/events";
 import { eventIdFromSegment, isPublicEventId } from "@/lib/public-event-path";
+import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -18,8 +19,22 @@ export default function NotFound() {
     // Old indexed links can fall out of the build. The existing event route still handles their IDs.
     const eventId = id ? eventIdFromSegment(id) : "";
     if (seg === "e" && id && !rest.length && isPublicEventId(eventId)) {
-      window.location.replace(BASE + eventUrl(eventId) + hash);
-      return;
+      if (id.includes("--") || /^x[0-9]+-/.test(id)) {
+        window.location.replace(BASE + eventUrl(eventId) + hash);
+        return;
+      }
+      // A dated page can leave the sitemap before the booking and memory links expire.
+      const sb = getSupabase();
+      if (sb) {
+        let active = true;
+        void sb.from("event_public_links").select("plan:custom_plans(plan_ref)").eq("slug", id).maybeSingle()
+          .then(({ data }) => {
+            const plan = data?.plan as { plan_ref: string | null } | null | undefined;
+            if (active && plan?.plan_ref) window.location.replace(BASE + eventUrl(plan.plan_ref) + hash);
+            else if (active) setPath(pathname + search);
+          }, () => { if (active) setPath(pathname + search); });
+        return () => { active = false; };
+      }
     }
     if (seg && ROUTES.includes(seg) && !p.endsWith("/")) p += "/";
     if (p !== pathname && seg && ROUTES.includes(seg)) { window.location.replace(p + search + hash); return; }

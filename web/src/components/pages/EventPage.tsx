@@ -84,8 +84,17 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     const key = rawId.replace(/-\d{8}$/, "");
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
-  const publicPath = usePublicEventPath(e?.id ?? rawId);
+  const publicPath = usePublicEventPath(rawId);
   const { hosts: hostPaths } = usePublicContentPaths();
+  useEffect(() => {
+    if (!rawId || !publicPath.startsWith("/e/") || location.pathname === publicPath) return;
+    const target = new URL(publicPath, location.origin);
+    const params = new URLSearchParams(location.search);
+    params.delete("id");
+    target.search = params.toString();
+    target.hash = location.hash;
+    location.replace(target.href);
+  }, [rawId, publicPath]);
   const hostId = e?.hostId;
   const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
   useEffect(() => {
@@ -264,7 +273,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     setRequestError("");
     if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
-    if (auth.enabled && !auth.requireLogin(`/event/?id=${e.id}`)) return;
+    if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
     if (!icebreaker) return setRequestError("Answer the question before sending your request.");
     const companionName = friend ? friendName.trim() : null;
