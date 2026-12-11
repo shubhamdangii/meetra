@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import CopyPlanLink from "../CopyPlanLink";
+import RegistrationPoster from "../RegistrationPoster";
 import { customPlanId } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
@@ -434,6 +435,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                     <button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
                 </div>
                 <p className="ev-detail-label">Site and activity</p>
+                {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
                 <div className="acts">
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
