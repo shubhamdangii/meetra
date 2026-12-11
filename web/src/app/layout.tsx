@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/favicon.ico`, sizes: "any" }, { url: `${BASE}/favicon.svg`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
   referrer: "strict-origin-when-cross-origin",
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
