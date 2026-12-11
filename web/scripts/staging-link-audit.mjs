@@ -2,7 +2,7 @@
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const origin='https://xzpujadspyhrtassekkd.supabase.co';
-const base='https://shubhamdangii.github.io/meetra-staging/';
+const base=process.env.STAGING_LINK_AUDIT_LOCAL==='1' ? 'http://localhost:3100/meetra-staging/' : 'https://shubhamdangii.github.io/meetra-staging/';
 const password=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==origin || !password) throw Error('Isolated staging credentials required');
 const browser=await chromium.launch();
