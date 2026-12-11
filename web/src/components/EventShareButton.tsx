@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import styles from "./EventShareButton.module.css";
 import { eventShareContent, copyShareText, shareEventText, whatsappShareLink } from "@/lib/event-sharing";
 import type { MeetEvent } from "@/lib/events";
 
@@ -24,7 +25,7 @@ export default function EventShareButton({ event }: { event: MeetEvent }) {
     <button type="button" className="btn btn-white btn-sm" aria-label="Share" aria-haspopup="dialog" onClick={() => { setManual("text"); setStatus(""); dialog.current?.showModal(); }}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share
     </button>
-    <dialog ref={dialog} aria-label="Share event" className="event-share-dialog" onClick={e => { if (e.target === dialog.current) dialog.current?.close(); }}>
+    <dialog ref={dialog} aria-label="Share event" className={styles.dialog} onClick={e => { if (e.target === dialog.current) dialog.current?.close(); }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <h3 style={{ margin: 0 }}>Share this event</h3>
         <button type="button" className="btn btn-white btn-sm" aria-label="Close share dialog" onClick={() => dialog.current?.close()}>✕</button>
