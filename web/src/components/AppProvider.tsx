@@ -7,6 +7,7 @@ import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { store } from "@/lib/store";
+import { BROWSING_CITY_KEY, isLiveBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
 import { useAuth } from "./AuthProvider";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
@@ -71,12 +72,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [customLoaded, setCustomLoaded] = useState(false);
   const [today, setToday] = useState(() => new Date(0));
   const [browserCity, setCityState] = useState(CONFIG.defaultCity);
-  const [cityOverride, setCityOverride] = useState<string | null>(null);
+  const [manualCity, setManualCity] = useState<string | null>(null);
+  const manualCityRef = useRef<string | null>(null);
   const [cities, setCities] = useState<City[]>([]);
-  const liveProfileCity = cities.some(c => c.slug === profileCity && c.is_live) ? profileCity : "";
-  const liveOverride = cities.some(c => c.slug === cityOverride && c.is_live) ? cityOverride : null;
-  const city = liveProfileCity ? liveOverride ?? liveProfileCity : browserCity;
-  useEffect(() => { setCityOverride(null); }, [accountId, profileCity]);
+  const city = resolveBrowsingCity(cities, manualCity, profileCity, browserCity);
+  const selectCity = (slug: string) => {
+    if (!isLiveBrowsingCity(cities, slug)) return;
+    manualCityRef.current = slug;
+    setManualCity(slug);
+    setCityState(slug);
+    store.set(BROWSING_CITY_KEY, slug);
+    store.set("mt-city", slug);
+    setSoon(false);
+  };
   const [saved, setSaved] = useState<string[]>([]);
   const savedRef = useRef<string[]>([]);
   const [planReaction, setPlanReaction] = useState<PlanReaction | null>(null);
@@ -130,6 +138,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     savedRef.current = store.get<string[]>("mt-saved", []);
     setSaved(savedRef.current);
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
+    manualCityRef.current = store.get<string | null>(BROWSING_CITY_KEY, null);
+    setManualCity(manualCityRef.current);
     setReady(true);
     const selectedCity = (loadedCities: City[]) => {
       if (!alive) return;
@@ -158,11 +168,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [reloadCities]);
 
   useEffect(() => {
-    if (!mayPromptForLocation || !ready || !cities.length || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
+    if (!mayPromptForLocation || !ready || !cities.length || !mayAutoLocate(cities, manualCityRef.current) || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
     let cancelled = false;
     store.set("mt-geo", "asked");
     navigator.geolocation.getCurrentPosition((pos) => {
-      if (cancelled) return;
+      if (cancelled || !mayAutoLocate(cities, manualCityRef.current)) return;
       const { latitude: la, longitude: lo } = pos.coords;
       const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
       const near = cities.filter((c) => c.is_live && c.latitude != null && c.longitude != null).map((c) => [c.slug, km(la, lo, c.latitude!, c.longitude!)] as const).sort((x, y) => x[1] - y[1])[0];
@@ -248,11 +258,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     weekCount: (slug) => perWeek[slug] ?? 0,
     adminAll: adminData, adminById: (id) => adminIndex.get(id),
     city,
-    setCity: (c) => {
-      if (!cities.some(x => x.slug === c && x.is_live)) return;
-      if (liveProfileCity) setCityOverride(c);
-      else { setCityState(c); store.set("mt-city", c); }
-    },
+    setCity: selectCity,
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
@@ -286,7 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             <h2>minglos is coming to your city soon</h2>
             <p>Right now we host meetups in:</p>
             <ul>{Object.entries(CONFIG.cities).filter(([, c]) => c.live).map(([k, c]) => (
-              <li key={k}><button type="button" className="btn btn-white btn-sm" onClick={() => { setCityState(k); store.set("mt-city", k); setSoon(false); }}>📍 {c.name}</button></li>))}</ul>
+              <li key={k}><button type="button" className="btn btn-white btn-sm" onClick={() => selectCity(k)}>📍 {c.name}</button></li>))}</ul>
             <p className="muted">Pick one to look around, or follow us on Instagram to hear first when we launch near you.</p>
             <a className="btn btn-sun btn-sm" href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Follow on Instagram</a>
           </div>
