@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import "./attendee-avatars.css";
+import { GIFT_SPORTS } from "@/lib/gift-sports";
 import { EVENT_TYPES, eventCoverChoices, imgSrc, isRunningCoverType } from "@/lib/events";
 import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
 
@@ -58,7 +59,8 @@ export function EventTypePicker({ type, title, category, image, onChange, search
   const choices = eventCoverChoices(running ? "Run Club" : type, category);
   const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
   if (image && !running && !options.some((option) => option.src === image)) options.push({ src: image, label: "Current saved image" });
-  const known = !type || EVENT_TYPES.includes(type);
+  const availableTypes = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])].sort((a,b) => a.localeCompare(b));
+  const known = !type || availableTypes.includes(type);
   // "Other": the admin/host writes their own event type (photos uploaded for it are saved under that name)
   const [otherOpen, setOtherOpen] = useState(false);
   const other = otherOpen || !known;
@@ -86,7 +88,7 @@ export function EventTypePicker({ type, title, category, image, onChange, search
         onChange({ event_type: t, image_url: "" });
       }}>
         <option value="__none">Choose an event type…</option>
-        {EVENT_TYPES.filter(t => !searchable || t === type || t.toLowerCase().includes(typeSearch.trim().toLowerCase())).map((t) => <option key={t} value={t}>{t}</option>)}
+        {availableTypes.filter(t => !searchable || t === type || t.toLowerCase().includes(typeSearch.trim().toLowerCase())).map((t) => <option key={t} value={t}>{t}</option>)}
         <option value="__other">✦ Other (write your own)</option>
       </select>
       {other && <input aria-label="Your event type" value={type} maxLength={60} placeholder="e.g. Chess Café, Poetry Picnic" autoFocus={otherOpen && !type}

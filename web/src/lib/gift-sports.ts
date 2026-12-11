@@ -1,4 +1,4 @@
-// Reusable GIFT City templates only; never turned into dated public events automatically.
+// Reusable sports templates; never turned into dated public events automatically.
 export const GIFT_CITY_AREA = "GIFT City";
 export const GIFT_CITY_ADDRESS = "GIFT City, Gandhinagar, Gujarat";
 export const GIFT_CITY_SLUGS = ["ahmedabad", "gandhinagar"] as const;
@@ -31,9 +31,15 @@ export const GIFT_SPORTS = [
 ] as const;
 
 export const GIFT_SPORTS_TEMPLATES = GIFT_SPORTS.map(s => ({
-  ...s, key: "gift-sports-" + s.key, title: s.title + " · GIFT City",
+  ...s, key: "gift-sports-" + s.key, title: s.title,
   image: "/images/gift-sports/" + s.key + ".webp",
   blurb: s.blurb + " Court and equipment charges, if any, are separate; exact venue and arrangements will be confirmed before the event.",
   price: "0", price_type: "free" as const, category: "sports" as const, area: GIFT_CITY_AREA, address: GIFT_CITY_ADDRESS,
-  tags: "Beginner-friendly, GIFT City",
+  tags: "Beginner-friendly, Sports, Come solo",
 }));
+
+/** All eight covers for each sport: original plus seven distinct editorial illustrations. */
+export function sportCoverOptions(type: string): { src: string; label: string }[] {
+  const s = GIFT_SPORTS.find(s => s.eventType === type);
+  return s ? [{src: "/images/gift-sports/" + s.key + ".webp", label: s.eventType + " · Original"}, ...Array.from({length: 7}, (_,i) => ({src: "/images/gift-sports/" + s.key + "-" + (i+2) + ".webp", label: s.eventType + " · Cover " + (i+2)}))] : [];
+}

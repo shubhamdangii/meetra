@@ -1,6 +1,7 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
+import { sportCoverOptions } from "./gift-sports";
 import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
@@ -192,6 +193,8 @@ const COVER_GROUPS: Record<string, string[]> = {
 };
 
 export function eventCoverChoices(type: string, category: string): { src: string; label: string }[] {
+  const sports = sportCoverOptions(type);
+  if (sports.length) return sports;
   if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
   const slug = typeSlug(type);
   const illustrations = M.templateCovers[slug];
