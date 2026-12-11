@@ -1,19 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { absUrl } from "@/lib/store";
-import { eventUrl } from "@/lib/events";
+import { copyShareText, publicEventLink } from "@/lib/event-sharing";
 
 export default function CopyPlanLink({ planRef }: { planRef: string }) {
   const [status, setStatus] = useState("");
-  const url = eventUrl(planRef);
+  const url = publicEventLink(planRef);
+  const [manual, setManual] = useState(false);
   return <>
     <button type="button" onClick={async () => {
-      try {
-        await navigator.clipboard.writeText(absUrl(url));
-        setStatus("Link copied. Ab group chat mein bhejo.");
-      } catch { setStatus("Clipboard unavailable. Open the event page to share its link."); }
+      const copied = await copyShareText(url);
+      setManual(!copied);
+      setStatus(copied ? "Link copied. Ab group chat mein bhejo." : "Clipboard unavailable. Select and copy the link below.");
     }}>Copy event link</button>
     {status && <small role="status">{status}</small>}
+    {manual && <input aria-label="Event link" readOnly value={url} onFocus={e => e.currentTarget.select()} />}
   </>;
 }

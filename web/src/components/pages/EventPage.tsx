@@ -1,4 +1,5 @@
 "use client";
+import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -326,12 +327,6 @@ function EventDetails() {
     finally { cancelLock.current = false; setCancelling(false); }
   }
 
-  const share = async () => {
-    const data = { title: e.title, text: `Ye plan karein? Main seriously pooch raha hoon. ${e.title} · ${fmtDay(e.date)}, ${e.time}`, url: location.href };
-    try { if (navigator.share) { await navigator.share(data); return; } } catch (err) { if ((err as Error)?.name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(data.url); toast("Link copied. Group chat ko kaam pe lagao."); } catch { toast("Copy the link from your address bar"); }
-  };
-
   const showStatus = myReq && myReq.status !== "cancelled";
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
@@ -490,9 +485,7 @@ function EventDetails() {
         <div className={styles.actions}>
           <SaveButton id={e.id} label />
           {!closed && full && <SavedSeatWatch eventId={e.id} />}
-          <button className="btn btn-white btn-sm" onClick={share} aria-label="Share">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share
-          </button>
+          <EventShareButton event={e} />
         </div>
       </div>
       {desktop ? (

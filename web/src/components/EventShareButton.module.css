@@ -1,0 +1,16 @@
+.dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #252b1c;
+  box-sizing: border-box;
+  box-shadow: 0 20px 80px #0003;
+  margin: auto;
+  position: fixed;
+  inset: 0;
+}
+.dialog::backdrop { background: #18200c88; }
