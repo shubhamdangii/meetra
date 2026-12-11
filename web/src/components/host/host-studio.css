@@ -36,3 +36,25 @@
 .hs-guest-list li .hs-review-details{grid-column:1/-1}
 .hs-guest-list li .hs-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .hs-review-actions button{min-height:44px}
+
+/* Events are the workspace; templates are a separate optional destination. */
+.hs-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.hs-tabs button{min-width:0}
+.hs-events-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hs-events-head h3{font-size:23px;margin:0}
+.hs-events-head p{font-size:13px;margin:3px 0 0}
+.hs-event-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hs-event-counts button{display:grid;gap:2px;text-align:left;min-width:0;border:1px solid var(--bd);border-radius:12px;background:var(--paper);color:var(--ink);padding:9px 12px;cursor:pointer;font:inherit}
+.hs-event-counts button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.hs-event-counts strong{font-size:21px;line-height:1.2}
+.hs-event-counts small{font-size:12px;color:var(--muted)}
+.hs-device-link{justify-self:start}
+#host-device-drafts{scroll-margin-top:90px;margin-top:16px}
+.hd .acts .hs-primary-action{background:var(--ink);color:white}
+@media(max-width:600px){
+  .hs-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+  .hs-tabs button{font-size:13px;padding:8px 4px}
+  .hs-events-head .btn{width:100%}
+  .hs-event-counts button{padding:8px}
+  .hs-event-counts small{font-size:11px}
+}
