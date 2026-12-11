@@ -30,8 +30,12 @@ async function login(page,role) {
   await page.locator('#pw').fill(password);
   await page.getByRole('button',{name:/^Log in/}).last().click();
   await expect(page).not.toHaveURL(/\/login\/?(?:[?#]|$)/,{timeout:30000});
-  const skip=page.getByRole('button',{name:/skip for now/i});
-  if(await skip.isVisible()) await skip.click();
+  if(new URL(page.url()).searchParams.get('welcome')==='1') {
+    const skip=page.getByRole('button',{name:/skip for now/i});
+    await expect(skip).toBeVisible({timeout:25000});
+    await skip.click();
+    await expect(page).not.toHaveURL(/welcome=1/,{timeout:25000});
+  }
 }
 async function menu(page,name) {
   await page.getByRole('button',{name:'Your account'}).first().click();
