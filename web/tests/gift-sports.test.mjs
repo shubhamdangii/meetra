@@ -46,3 +46,10 @@ test("eight cover choices per sport, distinct WebP images",()=>{
  for(const {src} of covers){const b=fs.readFileSync(new URL("../public"+src,import.meta.url));assert.equal(b.toString("ascii",8,12),"WEBP");}}
 });
 test("hidden sport keys preserved",()=>assert.equal(make().giftSportsCards(null,new Set(["gift-sports-padel"])).find(c=>c.templateKey==="gift-sports-padel").active,false));
+
+test("every template defaults to zero booking fee in every city",()=>{
+ const {exampleCards,typeCards,giftSportsCards}=make();
+ const cards=[...exampleCards(null,new Set()),...typeCards(null,new Set()),...giftSportsCards(null,new Set())];
+ assert.ok(cards.length>=81);
+ for(const card of cards)for(const {form} of card.variants){assert.equal(form.price,"0",card.title);assert.equal(form.price_type,"free",card.title);}
+});

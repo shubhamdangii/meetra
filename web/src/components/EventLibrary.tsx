@@ -80,7 +80,7 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     img0 ??= img;
     const f = blankEvent(city);
     Object.assign(f, {
-      title: ov.title || (fixed && t.key === "photo-walk" ? `${t.title} · ${ov.area}` : t.title), category: catOk(t.cat), area: ov.area ?? "", price: String(ov.price ?? t.price ?? 0), price_type: t.priceType,
+      title: ov.title || (fixed && t.key === "photo-walk" ? `${t.title} · ${ov.area}` : t.title), category: catOk(t.cat), area: ov.area ?? "", price: "0", price_type: "free",
       seats: String(ov.seats || t.seats || 12), emoji: ov.emoji || t.emoji || "✨", blurb: ov.blurb || t.blurb || "", steps: (t.steps ?? []).join("\n"),
       tags: [...(t.tags ?? []), "Come solo"].join(", "), event_type: TEMPLATE_TYPE[t.key] ?? "", image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "",
       starts: to24(ov.time || t.time), ends: to24(ov.end || t.end), audience: (t.tags ?? []).includes("Girls only") ? "women" : "mixed",
@@ -109,7 +109,7 @@ function giftSportsCards(cityFilter: string | null, hidden: Set<string>): Card[]
       const gift = GIFT_CITY_SLUGS.some(s => s === city);
       Object.assign(f, {
         title: t.title, category: t.category, area: gift ? GIFT_CITY_AREA : "", address: gift ? GIFT_CITY_ADDRESS : "",
-        price: t.price, price_type: t.price_type, seats: String(t.seats), emoji: t.emoji,
+        price: "0", price_type: "free", seats: String(t.seats), emoji: t.emoji,
         blurb: t.blurb, steps: t.steps.join("\n"), tags: t.tags, event_type: t.eventType,
         image_url: t.image, starts: t.time, ends: t.end, audience: "mixed",
       });
@@ -144,7 +144,7 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     const variants = cities.map((city) => {
       const f = blankEvent(city);
       const content = TYPE_CONTENT[t];
-      Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), other: catOk(TYPE_CAT[t] ?? "other")==="other" ? "Recreation" : "", event_type: t, starts: "19:00", ends: "21:00", emoji: "✨",
+      Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), other: catOk(TYPE_CAT[t] ?? "other")==="other" ? "Recreation" : "", price: "0", price_type: "free", event_type: t, starts: "19:00", ends: "21:00", emoji: "✨",
         blurb: content?.blurb ?? "", steps: content?.steps.join("\n") ?? "", tags: content?.tags ?? "",
         image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "" });
       return { city, area: "", form: f };
@@ -349,7 +349,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   function pickCity(c: string) {
     if (!add || add.f.city_slug === c || (add.card.limitedCities && !add.card.variants?.some(v => v.city === c))) return;
     const v = add.card.variants?.find((x) => x.city === c);
-    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
+    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, price: add.f.price, price_type: add.f.price_type, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
   }
   function openAdd(card: Card) {
     const want = lockCity ?? (city || null);
@@ -731,10 +731,13 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
             <div className="field"><label htmlFor="lib-area">Area *</label><input id="lib-area" value={add.f.area} maxLength={60} readOnly={add.card.limitedCities} onChange={(e) => setF({ area: e.target.value })} /></div>
             <div className="field"><label htmlFor="lib-maps">Exact location (Google Maps link)</label><input id="lib-maps" type="url" inputMode="url" value={add.f.maps_url} placeholder="https://maps.app.goo.gl/…" onChange={(e) => setF({ maps_url: e.target.value })} />
               {add.f.maps_url.trim() && !isMapsUrl(add.f.maps_url) && <small className="muted">⚠️ {MAPS_HINT}</small>}</div>
+            <div className="field"><label htmlFor="lib-price-type">Price type</label><select id="lib-price-type" value={add.f.price_type} onChange={(e) => setF({ price_type: e.target.value, ...(e.target.value === "free" ? { price: "0" } : {}) })}>
+              {[["free", "Free booking"], ["reservation", "Seat reservation"], ["per person", "Per person"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+            {add.f.price_type !== "free" && <div className="field"><label htmlFor="lib-price">Price ₹</label><input id="lib-price" type="number" inputMode="numeric" min={0} max={100000} value={add.f.price} onChange={(e) => setF({ price: e.target.value })} /></div>}
             {admin && <div className="field span2"><label htmlFor="lib-host">Host</label><select id="lib-host" value={add.f.host_id} onChange={(e) => setF({ host_id: e.target.value })}>
               <option value="">Not decided yet (shows &quot;Host announced soon&quot;)</option>{addHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>}
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "Free" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings close one hour before the start</p>
+          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "₹0 booking fee (activity expenses may be separate)" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings close one hour before the start</p>
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setAdd(null)}>Close</button>
