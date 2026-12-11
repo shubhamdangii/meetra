@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico`, sizes: "any" }, { url: `${BASE}/favicon.svg`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
   referrer: "strict-origin-when-cross-origin",
   manifest: `${BASE}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
@@ -72,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/free-booking.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/responsive-wrap.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/brand.css?v=1`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>

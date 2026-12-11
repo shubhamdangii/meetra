@@ -182,6 +182,8 @@ const CircularCarousel = ({
   preset = 'cylinder',
   intro = 'rise',
   cardWidth = 220,
+  minCardWidth = 0,
+  visibleWindow = 0,
   aspectRatio = 1,
   gap = 25,
   curve,
@@ -303,6 +305,8 @@ const CircularCarousel = ({
     perspective: layout.inward ? radius : (perspective ?? layout.perspective),
     cardW,
     cardH,
+    minCardWidth,
+    visibleWindow,
     intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
     autoplay: reduced ? 'off' : autoplay,
     speed,
@@ -449,9 +453,12 @@ const CircularCarousel = ({
       }
       const spanX = Math.max(maxX - minX, 1);
       const spanY = Math.max(maxY - minY, 1);
-      const fit = Math.min(1, width / spanX, height / spanY);
+      // Landing on narrow screens: crop the outer ring instead of shrinking every card.
+      const wholeRingFit = Math.min(1, width / spanX, height / spanY);
+      const minimumFit = Math.min(1, s.minCardWidth / s.cardW, width / s.cardW, height / s.cardH);
+      const fit = s.visibleWindow > 0 ? minimumFit || wholeRingFit : Math.max(wholeRingFit, minimumFit);
       state.fit = fit;
-      state.shift = -((minY + maxY) / 2) * fit - room / 2;
+      state.shift = s.visibleWindow > 0 ? -room / 2 : -((minY + maxY) / 2) * fit - room / 2;
       state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
       stage.style.perspective = `${P}px`;
       stage.style.transform = `translate3d(0, ${state.shift}px, 0) scale(${fit})`;
@@ -560,7 +567,10 @@ const CircularCarousel = ({
       const angle = state.angle + spinOffset;
       const R = s.radius * swell;
 
-      if (s.axis === 'x') {
+      if (s.visibleWindow > 0) {
+        camera.style.transform = 'none';
+        ring.style.transform = 'none';
+      } else if (s.axis === 'x') {
         camera.style.transform = `translate3d(0, 0, ${-R}px) rotateY(${s.tilt + state.yaw}deg) rotateX(${state.pitch}deg)`;
         ring.style.transform = `rotateX(${-angle}deg)`;
       } else if (s.layout.inward) {
@@ -577,8 +587,17 @@ const CircularCarousel = ({
         const base = index * s.step;
         const mod = introCard(elapsed, base);
         const r = R * mod.radius;
+        const world = wrap(base + angle);
         let transform;
-        if (s.axis === 'x') {
+        if (s.visibleWindow > 0) {
+          // Mobile coverflow: the focused cover stays unobstructed, with two
+          // progressively tucked previews to each side. All ring items remain swipeable.
+          const offset = world / s.step;
+          const distance = Math.abs(offset);
+          const x = Math.sign(offset) * s.cardW * (0.46 * Math.min(distance, 1) + 0.33 * Math.max(0, distance - 1));
+          const scale = Math.max(0.60, 1 - distance * 0.22);
+          transform = `translate3d(${x}px, ${distance * 3}px, ${-distance * 115}px) rotateY(${-offset * 20}deg) scale(${scale})`;
+        } else if (s.axis === 'x') {
           transform = `rotateX(${-base}deg) translateZ(${r}px)`;
         } else if (s.layout.inward) {
           transform = `rotateY(${base}deg) translateZ(${-r}px)`;
@@ -589,9 +608,8 @@ const CircularCarousel = ({
         if (mod.lift) transform += s.axis === 'x' ? ` translateX(${mod.lift}px)` : ` translateY(${mod.lift}px)`;
         card.style.transform = transform;
 
-        const world = wrap(base + angle);
         const facing = Math.cos(world * TO_RAD);
-        if (s.layout.inward) card.style.visibility = Math.abs(world) > 86 ? 'hidden' : '';
+        card.style.visibility = (s.layout.inward && Math.abs(world) > 86) || (s.visibleWindow > 0 && Math.abs(world) > s.visibleWindow * s.step) ? 'hidden' : '';
         const fade = s.depthFade * Math.pow((1 - facing) / 2, 1.25);
         card.style.setProperty('--cc-depth', fade.toFixed(3));
       }
@@ -689,7 +707,7 @@ const CircularCarousel = ({
   useLayoutEffect(() => {
     measureRef.current();
     wakeRef.current();
-  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count]);
+  }, [radius, cardW, cardH, minCardWidth, visibleWindow, tiltValue, perspective, preset, captions, count]);
 
   useEffect(() => {
     wakeRef.current();
@@ -952,7 +970,7 @@ const CircularCarousel = ({
                   aria-label={`${item.title || item.alt || `Image ${index + 1}`}${item.badge ? `, ${item.badge}` : ""}, ${index + 1} of ${count}`}
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index))}
-                  {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
+                  {layout.backfaces && !visibleWindow && tiles.map(tile => renderTile(item, tile, true, index))}
                   {item.badge && <span aria-hidden="true" className="circular-carousel__status"
                     style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>

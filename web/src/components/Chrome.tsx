@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
-import wordmark from "./Wordmark.module.css";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
@@ -33,18 +32,16 @@ const LINKS = [
   { key: "host", href: "/host/", label: "Host", icon: "✨" },
 ];
 
-/** The minglos wordmark. */
-export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
-  const b = CONFIG.brand;
-  return (
-    <Link className={`${className} brand-wordmark`} href="/" aria-label={`${b} home`}>
-      {animated ? <span aria-hidden="true" className={wordmark.brand}>
-        {Array.from(b).map((letter, index) => (
-          <span key={index} style={{ animationDelay: `${index * 55}ms` }}>{letter}</span>
-        ))}
-      </span> : b}
-    </Link>
-  );
+/** Approved Minglos brand assets, preserving the compact header proportions. */
+export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
+  const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
+  return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+    <picture>
+      {!onDark && <source media="(max-width: 600px)" srcSet={`${base}/compact.webp`} />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`${base}/${onDark ? "primary-olive" : "wordmark"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+    </picture>
+  </Link>;
 }
 
 const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
@@ -452,14 +449,14 @@ export function Footer() {
       <div className="wrap">
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div><Logo /><p>{CONFIG.tagline}</p></div>
+          <div><Logo onDark /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link>{explore}</div>
           <div><h5>Games</h5>{games}</div>
           <div><h5>Help</h5><Link href="/safety/">Help &amp; safety</Link>{help}<Link href="/safety/#contact">Contact support</Link></div>
           <div><h5>{CONFIG.brand}</h5>{brand}</div>
         </div>
         <div className={`foot-mobile ${footerStyles.footLinks}`}>
-          <Logo />
+          <Logo onDark />
           <nav className="foot-essential" aria-label="Meetups and support">
             <Link href="/events/">Find a meetup</Link><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#contact">Contact support</Link>
           </nav>

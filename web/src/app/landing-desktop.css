@@ -86,3 +86,32 @@
   .landing-below :is(a,button,select):focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
   .landing-below .laptop-final a:focus-visible { outline-color: white; }
 }
+
+/* Compact phone layout: five-card arc, readable host profiles, no empty space before the footer. */
+@media (max-width: 900px) {
+  .landing-below #deck .deck-circular { height: clamp(224px, 70vw, 278px); margin-block: 3px 0; }
+  .landing-below #deck .deck-circular .circular-carousel { overflow: hidden; }
+  .landing-below #deck .deck-circular.deck-sparse { height: clamp(210px, 64vw, 270px); }
+  .landing-below #deck .landing-carousel-dots { margin: 4px 0 2px; gap: 5px; }
+  .landing-below #deck .deck-info { min-height: 0; margin-top: 4px; }
+  .landing-below #deck .deck-nav { margin-top: 8px; }
+  .landing-below #how { padding-bottom: 20px; }
+  .landing-below .hosts-band { padding: 20px 16px 16px; border-radius: 22px; }
+  .landing-below .hosts-band .sec-head { margin-bottom: 14px; gap: 10px; }
+  .landing-below .hosts-band .sec-head .h2 { font-size: clamp(25px, 7.4vw, 34px); margin: 4px 0; }
+  .landing-below .hosts-band .sec-head p { font-size: 14px; line-height: 1.4; margin: 5px 0 0; }
+  .landing-below .hosts-band .sec-head .btn { min-height: 44px; padding: 10px 16px; }
+  .landing-below .hosts-band .gallery { margin: 0; }
+  .landing-below .hosts-band .gallery-track { padding: 2px 0 8px; gap: 10px; scroll-padding-inline: 0; mask-image: none; -webkit-mask-image: none; }
+  .landing-below .hosts-band .host-gallery-item { flex: 0 0 calc((100% - 10px) / 2); width: calc((100% - 10px) / 2); min-width: 0; }
+  .landing-below .hosts-band .host-gallery-item .host { background: #fffdf7; color: #304404; border-radius: 15px; padding: 10px 8px; min-height: 100%; }
+  .landing-below .hosts-band .host-gallery-item .host .av { width: min(100%, 108px); height: auto; aspect-ratio: 1; border-radius: 13px; border: 0; margin: 0 auto 7px; }
+  .landing-below .hosts-band .host-gallery-item .host b, .landing-below .hosts-band .host-gallery-item .host small { color: #304404; white-space: normal; overflow-wrap: anywhere; }
+  .landing-below .hosts-band .host-gallery-item .host b { font-size: 15px; line-height: 1.2; }
+  .landing-below .hosts-band .host-gallery-item .host small { font-size: 12px; line-height: 1.3; }
+  .landing-below .hosts-band .gallery-foot { padding: 0; }
+  .landing-below .hosts-band .gallery:has(.gallery-track.at-start.at-end) .gallery-foot { display: none; }
+  .landing-below .home-past-experiences { padding-block: 22px 12px; }
+  #main:has(.landing-below) { padding-bottom: 0; }
+  #main:has(.landing-below) + .site-footer { margin-top: 12px; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}

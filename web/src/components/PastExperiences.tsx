@@ -303,7 +303,7 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
     observer.observe(section.current);
     return () => observer.disconnect();
   }, []);
-  return <section ref={section} className={`wrap sec ${styles.archive}`} aria-labelledby="past-experiences" >
+  return <section ref={section} className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
     <div className={styles.filters} role="group" aria-label="Filter past experiences by city">
       {cities.map(({slug}) => <button type="button" key={slug}
