@@ -33,3 +33,11 @@ export function safeReturnPath(value: string | null | undefined, fallback = "/ev
     return u.origin === "https://minglos.invalid" && !/^\/login\/?$/i.test(u.pathname) ? value : fallback;
   } catch { return fallback; }
 }
+
+/** Preserve query and section anchors when returning from login; remove only the deployed base path. */
+export function loginReturnPath(location: Pick<Location, "pathname" | "search" | "hash">, basePath = "", fallback = "/events/") {
+  const base = basePath.replace(/\/$/, "");
+  const pathname = base && (location.pathname === base || location.pathname.startsWith(base + "/"))
+    ? location.pathname.slice(base.length) || "/" : location.pathname;
+  return safeReturnPath(pathname + location.search + location.hash, fallback);
+}

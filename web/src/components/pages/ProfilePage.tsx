@@ -12,7 +12,7 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
-import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone } from "@/lib/profile-validation";
+import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone, loginReturnPath } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
@@ -84,7 +84,7 @@ function ProfileForm() {
 
   useEffect(() => {
     if (!auth.enabled || !auth.ready) return;
-    if (!auth.session) { if (auth.loggingOut) return; auth.rememberNext("/profile/"); router.replace("/login/"); return; }
+    if (!auth.session) { if (auth.loggingOut) return; auth.rememberNext(loginReturnPath(window.location, process.env.NEXT_PUBLIC_BASE_PATH, "/profile/")); router.replace("/login/"); return; }
     if (!me || !auth.client || loaded) return;
     let cancelled = false;
     (async () => {
@@ -108,6 +108,17 @@ function ProfileForm() {
     })();
     return () => { cancelled = true; };
   }, [auth.enabled, auth.ready, auth.session, me, auth.client, auth.loggingOut, loaded, city, router]);
+  // The profile is rendered only after the account data loads. Native anchor scrolling
+  // may have already run before the target exists (including after login).
+  useEffect(() => {
+    if (!loaded || !auth.session) return;
+    const scroll = () => {
+      if (window.location.hash === "#my-tribe") document.getElementById("my-tribe")?.scrollIntoView({ block: "start" });
+    };
+    const frame = requestAnimationFrame(scroll);
+    window.addEventListener("hashchange", scroll);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
+  }, [loaded, auth.session?.user.id]);
   useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
