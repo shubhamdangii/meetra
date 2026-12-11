@@ -18,6 +18,7 @@ create table public.plan_requests(id bigint generated always as identity primary
 create table private.member_tribes(user_id uuid primary key,tribes text[]);
 `+read('20261121000000_meetra_schema.sql').match(/create or replace function private\.current_user_id\(\)[\s\S]*?\$\$;/)[0]+read('20261210050000_event_authenticity.sql').match(/create function private\.event_test_title[\s\S]*?\$\$;/)[0]+read('20261210060000_host_optional_discovery.sql').match(/create function private\.event_listable[\s\S]*?\$\$;/)[0]);
 await db.exec(read('20261211020000_event_attendee_visibility.sql'));
+await db.exec(read('20261211030000_event_attendee_photo_cards.sql'));
 for(let n=1;n<=14;n++) await db.query('insert into users values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id(n),'Guest'+n+' Surname','https://example.invalid/photo.png','Bio','Designer',['kind','fun','creative'],n===10,'private@example.invalid','9999999999',n===12?'admin':n===13?'host':'member']);
 await db.exec(`insert into custom_plans values
 ('paid','Board games','approved',true,null,now()+interval '1 day',100,'reservation'),
@@ -45,4 +46,19 @@ await login(9);await check('free confirmed allowed, expired and cancelled denied
 await login(2);await toggle(false);await login(1);await check('withdraw consent immediately',async()=>assert.equal((await directory('paid')).guests.length,0));
 await login(2);await toggle(true);await db.exec("reset role; update plan_requests set status='cancelled' where user_id='"+id(2)+"' and plan_ref='paid'");await login(1);await check('cancel removes card and count',async()=>{assert.equal((await directory('paid')).guests.length,0);assert.equal((await scalar("select public.plan_attendees('paid')")).count,1)});
 await login(2);await check('cancelled viewer loses access',async()=>assert.equal((await directory('paid')).eligible,false));
+// Restore the synthetic confirmed guest and test the new projection independently.
+await db.exec("reset role; update plan_requests set status='attended' where user_id='"+id(2)+"' and plan_ref='paid'");
+const cards=ref=>scalar('select public.event_attendee_cards($1)',[ref]);
+const photoOnly={avatar_url:'https://example.invalid/photo.png',details_visible:false};
+await login(2);await toggle(false);await login(1);
+await check('OFF: only avatar and visibility flag returned; no self card',async()=>assert.deepEqual(await cards('paid'),{eligible:true,guests:[photoOnly]}));
+await login(2);await toggle(true);await login(1);
+await check('ON: photo and approved limited fields, no contact details',async()=>assert.deepEqual((await cards('paid')).guests,[{...photoOnly,details_visible:true,first_name:'Guest2',bio:'Bio',occupation:'Designer',three_words:['kind','fun','creative'],interests:['creative'],attended_count:1,coming_solo:false}]));
+await login(0);await check('anonymous cannot get photo cards',async()=>assert.rejects(cards('paid'),/permission denied/));
+for(const [n,label] of [[3,'unpaid'],[4,'pending'],[5,'waitlisted'],[6,'declined'],[7,'cancelled'],[8,'refunded'],[9,'other event'],[10,'banned'],[11,'refund pending'],[12,'nonattending admin'],[13,'nonattending host'],[14,'refund failed']]){
+ await login(n);await check('photo cards '+label+' denied',async()=>assert.deepEqual(await cards('paid'),{eligible:false,guests:[]}));
+}
+await login(2);await toggle(false);await login(1);await check('ON to OFF strips all details immediately',async()=>assert.deepEqual((await cards('paid')).guests,[photoOnly]));
+await db.exec("reset role; update users set avatar_url=null where id='"+id(2)+"'");await login(1);await check('no photo yields generic fallback without identity',async()=>assert.deepEqual((await cards('paid')).guests,[{avatar_url:null,details_visible:false}]));
+await db.exec("reset role; update plan_requests set status='cancelled' where user_id='"+id(2)+"' and plan_ref='paid'");await login(1);await check('cancellation removes photo card',async()=>assert.deepEqual((await cards('paid')).guests,[]));
 console.log(checks+' scenarios passed');await db.close();
