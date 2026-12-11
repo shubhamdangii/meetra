@@ -150,7 +150,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
   const seen = new Set<string>();
   const list = all.filter((e) => (e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
   list.sort((a, b) => a.date.getTime() - b.date.getTime() || mins(a.time) - mins(b.time));
-  return { all: list, upcoming: list.filter((e) => e.day >= 0), past: list.filter((e) => e.day < 0).reverse() };
+  return { all: list, upcoming: list.filter((e) => e.day >= 0 || endsAt(e).getTime() > Date.now()), past: list.filter((e) => e.day < 0 && endsAt(e).getTime() <= Date.now()).reverse() };
 }
 
 /* ---------- formatting ---------- */
@@ -254,16 +254,16 @@ export const endsAt = (e: MeetEvent) => {
   const end = indianTime(e.date, mins(e.end));
   return end <= start ? new Date(+end + 86400000) : end;
 };
-/** The event's real-time phase. Booking stops one hour before start, while the event stays live until end. */
+/** The event's real-time phase. Booking and event phases are independent. */
 export const eventPhase = (e: MeetEvent, now = Date.now()): "upcoming" | "live" | "ended" =>
   now < startsAt(e).getTime() ? "upcoming" : now < endsAt(e).getTime() ? "live" : "ended";
 /** Explore is for upcoming and ongoing meetups, not past events. */
 export const isExploreEvent = (e: MeetEvent, now: number) => Number(endsAt(e)) > now;
-/** All events use the same booking cutoff: one hour before the scheduled start. */
-export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
-/** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
+/** Use the stored booking cutoff, preserving previously published events. */
+export const bookingClosesAt = (e: MeetEvent) => e.bookingClosesAt ?? (hasFreeBooking(e) ? endsAt(e) : new Date(startsAt(e).getTime() - 2 * 3600e3));
+/** "open" → can request · "closed" → registration closed, event not ended · "ended" → the event has finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
-  now >= startsAt(e).getTime() ? "ended" : !isDiscoveryEvent(e) || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
+  now >= endsAt(e).getTime() ? "ended" : !isDiscoveryEvent(e) || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
 /** The exact spot is shared 2 hours before the start (8 pm the night before for morning plans). */
 export const addressDropAt = (e: MeetEvent) => {
   const s = startsAt(e);

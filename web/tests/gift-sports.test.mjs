@@ -8,7 +8,7 @@ import { TYPE_CONTENT } from "../src/lib/type-content.ts";
 const read=p=>fs.readFileSync(new URL(p,import.meta.url),"utf8");
 const library=read("../src/components/EventLibrary.tsx"), ev=read("../src/components/admin/Events.tsx"), events=read("../src/lib/events.ts");
 const M=JSON.parse(read("../src/lib/image-manifest.json"));
-const source=library.slice(library.indexOf("function exampleCards"),library.indexOf("function eventCard"));
+const source=library.slice(library.indexOf("function templateDetails"),library.indexOf("function eventCard"));
 const blank=ev.slice(ev.indexOf("export const blankEvent"),ev.indexOf("export const eventToForm"));
 const map=events.slice(events.indexOf("export const TEMPLATE_TYPE"),events.indexOf("/** Discover:"));
 const to24=library.slice(library.indexOf("const to24"),library.indexOf("const pad"));
@@ -24,7 +24,7 @@ const make=()=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUG
 test("eight sports work in every live city, GIFT address stays local",()=>{
  const {giftSportsCards}=make(), cards=giftSportsCards(null,new Set());
  assert.equal(cards.length,8);assert.equal(new Set(cards.map(c=>c.id)).size,8);
- for(const card of cards){assert.deepEqual(card.variants.map(v=>v.city),["ahmedabad","gandhinagar","jaipur","delhi"]); for(const {city,form:f} of card.variants){assert.equal(f.area,GIFT_CITY_SLUGS.includes(city)?GIFT_CITY_AREA:"");assert.equal(f.address,GIFT_CITY_SLUGS.includes(city)?GIFT_CITY_ADDRESS:"");assert.equal(f.price,"0");assert.equal(f.price_type,"free");assert.ok(f.blurb&&f.steps&&f.tags);}}
+ for(const card of cards){assert.deepEqual(card.variants.map(v=>v.city),["ahmedabad","gandhinagar","jaipur","delhi"]); for(const {city,form:f} of card.variants){assert.equal(f.area,GIFT_CITY_SLUGS.includes(city)?GIFT_CITY_AREA:"");assert.equal(f.address,"");assert.equal(f.price,"0");assert.equal(f.price_type,"free");assert.ok(f.blurb&&f.steps&&f.tags);}}
  assert.equal(giftSportsCards("delhi",new Set()).length,8);assert.equal(giftSportsCards("mumbai",new Set()).length,0);
 });
 test("named landmarks remain tied to original city and generic plans can be selected everywhere",()=>{
@@ -51,5 +51,34 @@ test("every template defaults to zero booking fee in every city",()=>{
  const {exampleCards,typeCards,giftSportsCards}=make();
  const cards=[...exampleCards(null,new Set()),...typeCards(null,new Set()),...giftSportsCards(null,new Set())];
  assert.ok(cards.length>=81);
- for(const card of cards)for(const {form} of card.variants){assert.equal(form.price,"0",card.title);assert.equal(form.price_type,"free",card.title);}
+ for(const card of cards)for(const {form} of card.variants){assert.equal(form.price,"0",card.title);assert.equal(form.price_type,"free",card.title);assert.equal(form.seats,"8",card.title);assert.equal(form.starts,"");assert.equal(form.ends,"");assert.ok(form.image_url,card.title);assert.ok(form.blurb.length>=20,card.title);assert.ok(form.steps.trim(),card.title);assert.match(form.blurb,/separate/i,card.title);}
+});
+
+// Exercise actual form logic independent of React and database.
+const formSource=ev.slice(ev.indexOf("export const blankEvent"),ev.indexOf("/** Who can come"));
+const formFns=Function("CONFIG","toLocalInput","fromLocalInput","istMs","isMapsUrl",stripTypeScriptTypes(formSource.replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"transform"})+"\nreturn {blankEvent,formToPayload,validateEvent,defaultBookingClose};")({defaultCity:"ahmedabad"},v=>v??"",v=>v?new Date(v+":00+05:30").toISOString():"",v=>v?Date.parse(v+":00+05:30"):NaN,v=>v.startsWith("https://maps.app.goo.gl/"));
+test("manual schedule, capacity and new deadline defaults",()=>{
+ const {blankEvent,formToPayload,validateEvent}=formFns;
+ const f={...blankEvent(),title:"Test sports",area:"Gift City",address:"Court address",starts:"2030-01-01T18:00",ends:"2030-01-01T20:00",blurb:"Meet the group and play friendly games.",steps:"Meet\\nPlay",image_url:"/images/sport.webp"};
+ assert.equal(validateEvent(f,{publish:true}),null);
+ assert.equal(formToPayload(f).booking_closes_at,"2030-01-01T14:30:00.000Z");
+ assert.equal(formToPayload({...f,price:"200",price_type:"reservation"}).booking_closes_at,"2030-01-01T10:30:00.000Z");
+ assert.equal(formToPayload({...f,closes:"2030-01-01T17:00"}).booking_closes_at,"2030-01-01T11:30:00.000Z");
+ assert.equal(formToPayload({...f,seats:"37"}).seats,37);
+ for(const missing of ["address","image_url","steps","blurb","starts","ends"]) assert.ok(validateEvent({...f,[missing]:""},{publish:true}),missing);
+ assert.ok(validateEvent({...f,seats:"3.5"},{publish:true}));
+ assert.ok(validateEvent({...f,price:"200",price_type:"reservation",closes:"2030-01-01T19:00"},{publish:true}));
+});
+
+const bookingSource=events.slice(events.indexOf("export const startsAt"),events.indexOf("/** The exact spot"));
+const bookingFns=Function("hasFreeBooking","isDiscoveryEvent",stripTypeScriptTypes(bookingSource.replaceAll("export const ","const "),{mode:"transform"})+"\nreturn {bookingState,bookingClosesAt};")(e=>e.priceType==="free"||e.price===0,e=>e.key.startsWith("x"));
+test("free events remain bookable during event, paid and old events keep their stored cutoff",()=>{
+ const {bookingState,bookingClosesAt}=bookingFns;
+ const e={key:"x1",priceType:"free",price:0,startInstant:"2030-01-01T12:00:00Z",endInstant:"2030-01-01T14:00:00Z"};
+ assert.equal(bookingState(e,Date.parse("2030-01-01T13:59:59Z")),"open");
+ assert.equal(bookingState(e,Date.parse(e.endInstant)),"ended");
+ const paid={...e,priceType:"reservation",price:100};
+ assert.equal(bookingClosesAt(paid).toISOString(),"2030-01-01T10:00:00.000Z");
+ assert.equal(bookingState(paid,Date.parse("2030-01-01T10:00:00Z")),"closed");
+ assert.equal(bookingState({...e,bookingClosesAt:new Date("2030-01-01T11:00:00Z")},Date.parse("2030-01-01T11:00:00Z")),"closed");
 });

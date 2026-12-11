@@ -165,7 +165,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   async function save(send: boolean, ev: React.MouseEvent<HTMLButtonElement>) {
     if (!form || saveLock.current) return;
     const was = form.id ? (events ?? []).find((x) => x.id === form.id) : undefined;
-    const p = validateEvent(form.f, { original: was ? formOf(was) : undefined });
+    const p = validateEvent(form.f, { original: was ? formOf(was) : undefined, publish: send });
     if (p && !send) {
       const key = String(form.id ?? "new");
       if (localDrafts[key] && resumedDraft.current !== key && !(await confirm({ title: "Replace saved device draft?", body: "The latest version will replace your earlier unfinished draft on this device.", ok: "Save latest", cancel: "Keep editing" }))) return;
@@ -182,7 +182,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     const dates = form.id ? [form.f] : expandRepeat(form.f, rep);
     if(dates.length>40){setErr("Choose at most 40 dates.");setStep(1);return;}
     if (dates.length > 1) {
-      for (const g of dates) { const q = validateEvent(g); if (q) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${q}`); } }
+      for (const g of dates) { const q = validateEvent(g, { publish: send }); if (q) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${q}`); } }
       let ok = 0, created = 0;
       for (const g of dates) {
         const did = await call<number>("host_save_event_draft", { p_id: null, p_payload: formToPayload(g) });
@@ -209,7 +209,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   }
   async function send(e: HE) {
     if(sendingCards.current.has(e.id))return; sendingCards.current.add(e.id);
-    try { const f = await fetchForm(e); if (!f) return; const p = validateEvent(f); if (p) { openForm(e.id, f); setErr(p); return; } const no = await call<string>("host_submit_event", { p_id: e.id, p_note: null });
+    try { const f = await fetchForm(e); if (!f) return; const p = validateEvent(f, { publish: true }); if (p) { openForm(e.id, f); setErr(p); return; } const no = await call<string>("host_submit_event", { p_id: e.id, p_note: null });
     if (no) { toast(`Sent to the team ✓ (${no})`); await load(); } } finally { sendingCards.current.delete(e.id); }
   }
   async function withdraw(e: HE) {

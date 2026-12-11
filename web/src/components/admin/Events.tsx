@@ -43,7 +43,7 @@ export type EventFormValue = {
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
 };
 export const blankEvent = (city = CONFIG.defaultCity): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
-  price: "99", price_type: "reservation", seats: "12", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
+  price: "0", price_type: "free", seats: "8", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
 export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): EventFormValue => ({
   title: String(e.title ?? ""), city_slug: String(e.city_slug ?? CONFIG.defaultCity), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
@@ -55,31 +55,45 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
 export const formToPayload = (f: EventFormValue) => ({
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
-  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.starts ? new Date(new Date(fromLocalInput(f.starts)).getTime() - 60 * 60 * 1000).toISOString() : null,
-  area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 12, emoji: f.emoji.trim() || "✨",
+  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : defaultBookingClose(f),
+  area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 8, emoji: f.emoji.trim() || "✨",
   blurb: f.blurb.trim(), steps: f.steps.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6),
   tags: f.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4),
   event_type: f.event_type.trim() || null, image_url: f.image_url.trim() || null, maps_url: f.maps_url.trim() || null,
   address: f.address.trim() || null, landmark: f.landmark.trim() || null, meeting_point: f.meeting_point.trim() || null, audience: f.audience || "mixed", day_part: f.day_part || null,
 });
 
+export function defaultBookingClose(f: Pick<EventFormValue, "starts" | "ends" | "price_type" | "price">): string | null {
+  if (f.price_type === "free" || Number(f.price) === 0) return Number.isFinite(istMs(f.ends)) ? fromLocalInput(f.ends) : null;
+  return Number.isFinite(istMs(f.starts)) ? new Date(istMs(f.starts) - 2 * 3600e3).toISOString() : null;
+}
+
 /** Same date rules as the database, so mistakes show up before saving. */
 /** original: the saved event when editing. Then "already past" is only checked for the times that were changed,
  *  so an event whose bookings already closed can still get a new area, seats and so on (like the database allows). */
-export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolean; original?: EventFormValue } = {}): string | null {
+export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolean; original?: EventFormValue; publish?: boolean } = {}): string | null {
   if (f.title.trim().length < 3) return "Title kam se kam 3 letters ka likhiye.";
   if (f.category === "other" && f.other.trim().length < 2) return "Apni category likhiye (jaise: Poetry).";
   if (f.area.trim().length < 2) return "Area likhiye (jaise: Prahlad Nagar).";
   if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location me Google Maps ka link daaliye (google.com/maps ya maps.app.goo.gl), ya box khali chhod dijiye.";
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.starts)) return "Start date aur time chuniye.";   // also catches a cleared date ("T20:00")
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.ends)) return "End date aur time chuniye.";
-  // Booking always closes one hour before the start.
+  if (opts.publish) {
+    if (!f.maps_url.trim() && f.address.trim().length < 3) return "Exact location: add the venue address or Google Maps link.";
+    if (f.blurb.trim().length < 20) return "Description must contain at least 20 characters.";
+    if (!f.steps.trim()) return "Add the event itinerary.";
+    if (!f.image_url.trim()) return "Select a cover image before publishing.";
+  }
   const s = istMs(f.starts), e = istMs(f.ends);
   const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends;
   if (!opts.allowPastStart && startMoved && s <= Date.now()) return "Start time beet chuka hai. Aage ki date ya time chuniye.";
   if (e <= s) return "End time start ke baad hona chahiye. End time aage kijiye.";
   if (e - s > 7 * 864e5) return "Event 7 din se lamba nahi ho sakta. End date pehle kijiye.";
-  const seats = Number(f.seats); if (!(seats >= 2 && seats <= 500)) return "Seats 2 se 500 ke beech rakhiye.";
+  const cutoff = f.closes ? istMs(f.closes) : Date.parse(defaultBookingClose(f) ?? "");
+  const maxClose = f.price_type === "free" || Number(f.price) === 0 ? e : s;
+  if (!Number.isFinite(cutoff) || cutoff > maxClose) return "Booking closes must be at or before the allowed deadline.";
+  if ((!o || o.closes !== f.closes || startMoved) && cutoff <= Date.now() && opts.publish) return "Booking closes must be in the future.";
+  const seats = Number(f.seats); if (!(Number.isInteger(seats) && seats >= 2 && seats <= 500)) return "Seats 2 se 500 ke beech rakhiye.";
   const price = Number(f.price); if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return "Price 0 se 1,00,000 ke beech rakhiye.";
   return null;
 }
@@ -88,7 +102,7 @@ export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolea
 export function AudiencePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="field"><label>Who can come</label>
-      <div className="aud-pick" role="radiogroup" aria-label="Who can come">{([["mixed", "👫 Mixed"], ["women", "👩 Girls only"], ["men", "👨 Boys only"]] as const).map(([k, l]) => (
+      <div className="aud-pick" role="radiogroup" aria-label="Who can come">{([["mixed", "👫 Everyone"], ["women", "👩 Girls only"], ["men", "👨 Boys only"]] as const).map(([k, l]) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>))}</div>
     </div>
   );
@@ -128,12 +142,12 @@ export function expandRepeat(f: EventFormValue, r: Repeat): EventFormValue[] {
   if (!f.starts) return [f];
   const st = f.starts.slice(11, 16), en = (f.ends || f.starts).slice(11, 16), first = f.starts.slice(0, 10);
   const firstEndDay = (f.ends || f.starts).slice(0, 10);
-  const nextDayEnd = firstEndDay > first;
+  const dayOffset = Math.round((Date.parse(firstEndDay) - Date.parse(first)) / 864e5);
   const p = (n: number) => String(n).padStart(2, "0");
   return repeatDates(first, r).map((ymd) => {
     if (ymd === first) return f;
-    const e = new Date(`${ymd}T${en}`); if (nextDayEnd) e.setDate(e.getDate() + 1);
-    return { ...f, starts: `${ymd}T${st}`, ends: `${e.getFullYear()}-${p(e.getMonth() + 1)}-${p(e.getDate())}T${en}`, closes: "" };
+    const e = new Date(`${ymd}T${en}`); e.setDate(e.getDate() + dayOffset);
+    return { ...f, starts: `${ymd}T${st}`, ends: `${e.getFullYear()}-${p(e.getMonth() + 1)}-${p(e.getDate())}T${en}`, closes: f.closes ? toLocalInput(new Date(istMs(f.closes) + (Date.parse(ymd) - Date.parse(first))).toISOString()) : "" };
   });
 }
 
@@ -172,7 +186,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
-  const closesAt = value.starts ? toLocalInput(new Date(istMs(value.starts) - 60 * 60 * 1000).toISOString()) : "";
+  const closesAt = value.closes || toLocalInput(defaultBookingClose(value));
   const cats = CATEGORIES as { id: string; label: string; icon: string }[];
   return (
     <div className="adm-form admin-event-form">
@@ -197,19 +211,19 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       <div className="field"><label>Meeting point <span className="hint">private until venue release</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
       {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
-      <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
-      <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
-      <div className="field"><label>Booking closes (1 hour before)</label><input aria-label="Booking closes (1 hour before)" type="datetime-local" value={closesAt} readOnly aria-readonly="true" />
-        <small className="muted">Bookings close automatically one hour before the event starts (IST).</small></div>
+      <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
+      <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => onChange({ ...value, ends: e.target.value, closes: "" })} /></div>
+      <div className="field"><label>Booking closes (IST)</label><input aria-label="Booking closes (IST)" type="datetime-local" value={closesAt} onChange={(e) => set("closes", e.target.value)} />
+        <small className="muted">Default: free until event ends; paid 2 hours before start. Editable.</small><button type="button" className="adm-link" onClick={() => set("closes", "")}>Use default deadline</button></div>
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section">Seats and price</h4>}
       <div className="field"><label>Seats *</label><input aria-label="Seats *" type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
-      <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
+      <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => set("price", e.target.value)} /></div>}
+      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} /></div>}
       {adminUX && <h4 className="span2 event-form-section">Event description</h4>}
       <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
-      <div className="field span2"><label>Description</label><textarea aria-label="Description" rows={3} maxLength={600} value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
+      <div className="field span2"><label>Description, requirements and expenses *</label><textarea aria-label="Description" rows={3} maxLength={600} placeholder="Activity, equipment, expenses if applicable, and age restriction only if needed." value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
       <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} /></div>
       <div className="field span2"><label>Tags (comma separated, max 4)</label><input aria-label="Tags (comma separated, max 4)" value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Come Alone Club" /><label className="check"><input type="checkbox" checked={value.tags.split(",").some(t=>t.trim().toLowerCase()==="come alone club")} onChange={e=>{const others=value.tags.split(",").map(t=>t.trim()).filter(t=>t&&t.toLowerCase()!=="come alone club");set("tags",(e.target.checked?["Come Alone Club",...others.slice(0,3)]:others).join(", "));}}/> Come Alone Club (one seat per booking)</label></div>
       </div>
@@ -265,7 +279,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       if (!detail) throw new Error("Missing event details");
       const full = { ...e, ...detail };
       const f = eventToForm(full);
-      const problem = mode === "publish" ? validateEvent(f) : null;
+      const problem = mode === "publish" ? validateEvent(f, { publish: true }) : null;
       setErr(problem); setPublishNote(""); setOpen(null);
       setEdit({ mode: problem ? "draft" : mode, ev: full, f });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
@@ -298,7 +312,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
-    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event)/.test(problem) ? 1 : 2); return setErr(problem); }
+    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category|Select a cover)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event|Booking closes)/.test(problem) ? 1 : 2); return setErr(problem); }
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
     if (edit.mode === "change" && edit.ev) {
@@ -314,7 +328,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     // a new event repeated on several days (alarm-style): one draft per date, each published
     const more = edit.mode === "new" ? expandRepeat(edit.f, rep).slice(1) : [];
     if (more.length) {
-      for (const g of more) { const p = validateEvent(g); if (p) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${p}`); } }
+      for (const g of more) { const p = validateEvent(g, { publish: submitAfter }); if (p) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${p}`); } }
       const note = submitAfter ? await ask(`Publish ${more.length + 1} dates`, "Note (optional, for the Activity log)", { ok: "Publish" }) : "";
       if (note === null) return setBusy(false);
       let sent = 0;
