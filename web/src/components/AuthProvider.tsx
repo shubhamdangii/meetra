@@ -4,7 +4,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { disconnectDevicePush } from "@/lib/push-device";
-import { safeReturnPath } from "@/lib/profile-validation";
+import { loginReturnPath, safeReturnPath } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
 
 export type Me = {
@@ -153,7 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     requireLogin: (next) => {
       if (!loginEnabled) return true;
       if (session) return true;
-      rememberNext(next ?? window.location.pathname.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", "") + window.location.search);
+      rememberNext(next ?? loginReturnPath(window.location, process.env.NEXT_PUBLIC_BASE_PATH));
       router.push("/login/");
       return false;
     },
