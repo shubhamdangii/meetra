@@ -9,6 +9,9 @@ type CarouselItem = {
   src: string;
   title: string;
   fallback?: string;
+  subtitle?: string;
+  badge?: string;
+  tone?: "live" | "muted";
 };
 
 declare const CircularCarousel: ComponentType<{
@@ -25,6 +28,7 @@ declare const CircularCarousel: ComponentType<{
   parallax: number;
   stretch: number;
   cornerRadius: number;
+  preloadCards?: number;
   fadeColor: string;
   controllerRef: Ref<CarouselController>;
   ariaLabel: string;

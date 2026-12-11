@@ -205,6 +205,7 @@ const CircularCarousel = ({
   captions = false,
   onChange,
   onItemClick,
+  preloadCards = 16,
   controllerRef,
   ariaLabel = 'Image carousel',
   className = '',
@@ -345,7 +346,7 @@ const CircularCarousel = ({
       setLeaving(null);
       setList(next);
     }
-    const sources = next.slice(0, 16).map(item => item.src);
+    const sources = next.slice(0, preloadCards).map(item => item.src);
     const load = src =>
       !src ? Promise.resolve() : new Promise(resolve => {
         const image = new Image();
@@ -380,7 +381,7 @@ const CircularCarousel = ({
     return () => {
       cancelled = true;
     };
-  }, [sourcesKey]);
+  }, [sourcesKey, preloadCards]);
 
   useEffect(() => {
     if (!leaving) return undefined;
@@ -840,7 +841,8 @@ const CircularCarousel = ({
     event.preventDefault();
   };
 
-  const current = list[active] || list[0];
+  const itemAt = (item, index) => incoming[index]?.src === item.src ? incoming[index] : item;
+  const current = itemAt(list[active] || list[0], active);
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
 
   const renderTile = (item, tile, back, index) => {
@@ -881,6 +883,7 @@ const CircularCarousel = ({
             alt=""
             draggable={false}
             decoding="async"
+            loading={index < preloadCards ? undefined : "lazy"}
             style={photoStyle}
           /> : <span className="circular-carousel__fallback" style={photoStyle}>{item.fallback}</span>}
           {gone && (
@@ -933,7 +936,9 @@ const CircularCarousel = ({
         <div ref={stageRef} className="circular-carousel__stage">
           <div ref={cameraRef} className="circular-carousel__camera">
             <div ref={ringRef} className="circular-carousel__ring">
-              {list.map((item, index) => (
+              {list.map((loaded, index) => {
+                const item = itemAt(loaded, index);
+                return (
                 <div
                   key={index}
                   ref={element => {
@@ -941,14 +946,18 @@ const CircularCarousel = ({
                   }}
                   className="circular-carousel__card"
                   data-cc-index={index}
+                  data-tone={item.tone}
                   role="group"
                   aria-roledescription="slide"
-                  aria-label={`${item.title || item.alt || `Image ${index + 1}`}, ${index + 1} of ${count}`}
+                  aria-label={`${item.title || item.alt || `Image ${index + 1}`}${item.badge ? `, ${item.badge}` : ""}, ${index + 1} of ${count}`}
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
+                  {item.badge && <span aria-hidden="true" className="circular-carousel__status"
+                    style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

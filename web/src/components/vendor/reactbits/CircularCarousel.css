@@ -246,3 +246,47 @@
   background: var(--soft, #f0f1e5);
   font-size: 2.4rem;
 }
+
+.circular-carousel__card[data-tone='muted'] .circular-carousel__photo,
+.circular-carousel__card[data-tone='muted'] .circular-carousel__fallback {
+  filter: grayscale(1);
+}
+
+.circular-carousel__status {
+  position: absolute;
+  transform: translateZ(2px);
+  backface-visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #fff;
+  color: #252821;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.circular-carousel__card[data-tone='live'] .circular-carousel__status {
+  background: #dcf0ff;
+  color: #154369;
+}
+
+.landing-carousel .landing-carousel-dots {
+  flex-wrap: wrap;
+  padding-inline: 10px;
+}
+
+.landing-carousel .deck-info {
+  min-height: 116px;
+  margin-top: 12px;
+}
+
+.landing-carousel .deck-info p {
+  min-height: 0;
+  margin-top: 4px;
+}
+
+.landing-carousel .deck-nav {
+  margin-top: 8px;
+}

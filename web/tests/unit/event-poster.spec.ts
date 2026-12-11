@@ -14,7 +14,9 @@ test("only approved, visible, still bookable events can be promoted", () => {
     expect(canCreateRegistrationPoster({...event,...changes},now)).toBe(false);
   }
   expect(canCreateRegistrationPoster(event,Date.parse(event.booking_closes_at))).toBe(false);
-  expect(canCreateRegistrationPoster({...event,booking_closes_at:event.starts_at},Date.parse(event.booking_closes_at))).toBe(false);
+  const freeDuringEvent = {...event, booking_closes_at:event.ends_at};
+  expect(canCreateRegistrationPoster(freeDuringEvent, Date.parse(event.starts_at))).toBe(true);
+  expect(canCreateRegistrationPoster(freeDuringEvent, Date.parse(event.ends_at))).toBe(false);
 });
 test("A4 HD poster and standalone vector QR independently decode to the exact public event", async () => {
   const poster = registrationPoster(event, "https://minglos.in");

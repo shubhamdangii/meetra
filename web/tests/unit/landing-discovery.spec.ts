@@ -14,7 +14,7 @@ const events = [
   event("run", 1, "Run Club", "sports"),
   event("chai", 3, "Boards & Chai", "games"),
   event("dinner", 4, "Introverts Dinner", "food"),
-  event("closed", 0, "Closed plan", "food", now + 30 * 60000),
+  { ...event("closed", 0, "Closed plan", "food", now + 30 * 60000), price: 500, priceType: "per person" } as MeetEvent,
   event("next", 8, "Next week run", "sports"),
 ];
 
@@ -26,4 +26,10 @@ test("laptop filters exclude closed bookings and combine search, categories and 
   expect(ids("", "all", "weekend")).toEqual(["chai","dinner"]);
   expect(ids("", "sports", "next")).toEqual(["next"]);
   expect(ids("not found", "all", "all")).toEqual([]);
+});
+
+
+test("the carousel can include real plans whose bookings closed without changing the Explore filter", () => {
+  expect(filterLandingEvents(events, today, now, "", "all", "today", true).map(e => e.id)).toEqual(["closed"]);
+  expect(filterLandingEvents(events, today, now, "", "all", "today").map(e => e.id)).toEqual([]);
 });
