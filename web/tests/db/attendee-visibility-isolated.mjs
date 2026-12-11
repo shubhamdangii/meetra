@@ -61,4 +61,25 @@ for(const [n,label] of [[3,'unpaid'],[4,'pending'],[5,'waitlisted'],[6,'declined
 await login(2);await toggle(false);await login(1);await check('ON to OFF strips all details immediately',async()=>assert.deepEqual((await cards('paid')).guests,[photoOnly]));
 await db.exec("reset role; update users set avatar_url=null where id='"+id(2)+"'");await login(1);await check('no photo yields generic fallback without identity',async()=>assert.deepEqual((await cards('paid')).guests,[{avatar_url:null,details_visible:false}]));
 await db.exec("reset role; update plan_requests set status='cancelled' where user_id='"+id(2)+"' and plan_ref='paid'");await login(1);await check('cancellation removes photo card',async()=>assert.deepEqual((await cards('paid')).guests,[]));
+// Final rollback migration restores photos only for all eligible guests.
+await db.exec("reset role");
+await db.exec(read('20261211040000_restore_attendee_avatars.sql'));
+for(let n=20;n<51;n++){
+ await db.query('insert into users values($1,$1,$2,$3,$4,$5,$6,false,$7,$8,$9)',[id(n),'Guest '+n,n===20?null:'https://example.invalid/photo'+n+'.png','Private bio','Private job',['private'],'private@example.invalid','9999999999','member']);
+ await db.query("insert into plan_requests(plan_ref,user_id,status,party_size,paid_at) values('paid',$1,'approved',1,now())",[id(n)]);
+}
+await login(0);
+await check('public all 32 guest avatars, beyond old 24 limit, placeholder for no photo',async()=>{
+ const result=await scalar("select public.plan_attendees('paid')");
+ assert.deepEqual(Object.keys(result).sort(),['count','photos']);
+ assert.equal(result.count,32);assert.equal(result.photos.length,32);assert.equal(result.photos.filter(p=>p===null).length,1);
+ assert.ok(result.photos.every(p=>p===null||p.startsWith('https://')));
+ assert.equal((await scalar("select public.plan_attendees('cancelled')")).count,0);
+});
+await login(1);
+await check('retired detail and privacy RPCs inaccessible even by confirmed guests',async()=>{
+ await assert.rejects(directory('paid'),/permission denied/);await assert.rejects(cards('paid'),/permission denied/);
+ await assert.rejects(pref(),/permission denied/);await assert.rejects(toggle(true),/permission denied/);
+});
+await db.exec('reset role');await check('retirement preserves preferences table',async()=>assert.ok(Number(await scalar('select count(*) from private.attendee_visibility'))>0));
 console.log(checks+' scenarios passed');await db.close();
