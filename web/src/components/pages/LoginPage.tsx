@@ -198,6 +198,8 @@ export default function LoginPage() {
               </motion.section>
             ) : !wa ? (
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
                 <p>Log in to request seats. New here? Google creates your account in one tap, or sign up with email.</p>
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}

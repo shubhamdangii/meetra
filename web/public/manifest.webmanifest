@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#FFF7EC",
-  "theme_color": "#16122B",
+  "theme_color": "#304404",
   "categories": ["social", "lifestyle", "events"],
   "icons": [
     { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

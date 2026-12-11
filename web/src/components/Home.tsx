@@ -559,15 +559,15 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
       <CircularCarousel
         items={cards.map(item => ({
-          src: item.kind === "event" ? coverOf(item.event) ?? "" :
+          src: item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
             item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? "",
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} minCardWidth={desktop ? 0 : 150} aspectRatio={0.8}
-        gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
+        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 210} minCardWidth={desktop ? 0 : 196} visibleWindow={desktop ? 0 : 2.45} aspectRatio={0.8}
+        gap={sparse ? 10 : desktop ? 4 : -65} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas"
         onChange={index => {
@@ -589,7 +589,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
         <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
         <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
         {open && <LandingSeatCount event={event} counts={counts} />}
-      </> : <p>{card.kind === "host" ? "Bring a meetup idea to your city." : "An idea for a future meetup. No date announced."}</p>}
+      </> : <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>}
     </div>
     <div className={desktop ? "laptop-plan-actions" : "deck-nav"}>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Previous plan" disabled={cards.length < 2}

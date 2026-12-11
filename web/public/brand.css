@@ -1,0 +1,9 @@
+/* Supplied brand kit; image dimensions prevent navbar layout shift. */
+.brand-wordmark picture{display:flex;align-items:center;justify-content:center}
+.brand-wordmark img{display:block;width:108px;height:44px;object-fit:contain}
+.brand-wordmark.brand-footer img{width:min(160px,100%);height:auto;aspect-ratio:1200/950;object-fit:contain}
+.site-footer .brand-footer{display:inline-flex;max-width:100%}
+.brand-auth-mark{display:block;width:130px;height:auto;max-width:100%;margin:0 auto 12px;object-fit:contain}
+.brand-loading{min-height:220px;display:grid;place-content:center;justify-items:center;gap:12px;color:var(--olive);font-size:14px}
+@media(max-width:600px){.site-header .brand-wordmark img{width:clamp(73px,24vw,100px);height:47px}.site-footer .brand-footer img{width:128px}.brand-auth-mark{width:112px}}
+@media(prefers-reduced-motion:no-preference){.brand-animated img{animation:brand-enter .35s ease-out both}@keyframes brand-enter{from{transform:scale(.92);opacity:.6}to{transform:none;opacity:1}}}

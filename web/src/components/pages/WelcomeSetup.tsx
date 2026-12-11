@@ -122,11 +122,13 @@ export function WelcomeSetup() {
       <button type="button" className="btn btn-ink btn-block" onClick={() => window.location.reload()}>Reload</button>
       <button type="button" className="linkish welcome-skip" onClick={() => router.replace("/events/")}>Go to Explore</button>
     </div></section>);
-  if (!auth.ready || !loaded) return <div className="wrap"><div className="skeleton" style={{ minHeight: 420, margin: "28px auto", maxWidth: 520 }} /></div>;
+  if (!auth.ready || !loaded) return <div className="wrap"><div className="brand-loading" role="status">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/characters.webp`} alt="" width={122} height={53} /><span>Loading your profile…</span></div></div>;
   const bad = (k: keyof F | "photo") => err?.field === k || undefined;
   return (
     <section className="wrap welcome">
       <motion.form className="welcome-card" onSubmit={save} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
         <span className="eyebrow">Welcome to Minglos</span>
         <h1>Complete your profile</h1>
         <p className="welcome-sub">Takes a minute. Hosts see this when you ask for a seat.</p>
