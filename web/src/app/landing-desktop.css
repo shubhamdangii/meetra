@@ -87,9 +87,9 @@
   .landing-below .laptop-final a:focus-visible { outline-color: white; }
 }
 
-/* Compact phone layout: five-card arc, readable host profiles, no empty space before the footer. */
+/* Compact phone layout: larger circular carousel, readable host profiles, no empty space before the footer. */
 @media (max-width: 900px) {
-  .landing-below #deck .deck-circular { height: clamp(224px, 70vw, 278px); margin-block: 3px 0; }
+  .landing-below #deck .deck-circular { height: clamp(180px, 52vw, 244px); margin-block: 3px 0; width: min(calc(100% + 24px), calc(100vw - 8px)); max-width: none; left: 50%; transform: translateX(-50%); margin-inline: 0; }
   .landing-below #deck .deck-circular .circular-carousel { overflow: hidden; }
   .landing-below #deck .deck-circular.deck-sparse { height: clamp(210px, 64vw, 270px); }
   .landing-below #deck .landing-carousel-dots { margin: 4px 0 2px; gap: 5px; }
