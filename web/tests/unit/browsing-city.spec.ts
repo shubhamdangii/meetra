@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { resolveBrowsingCity, mayAutoLocate } from "../../src/lib/browsing-city";
+import { resolveBrowsingCity, mayAutoLocate, chooseBrowsingCity } from "../../src/lib/browsing-city";
 const cities = [
   {slug:"ahmedabad",is_live:true}, {slug:"bhilwara",is_live:true},
   {slug:"delhi",is_live:true}, {slug:"paused",is_live:false},
@@ -19,4 +19,21 @@ test("paused or invalid cities never become browsing city",()=>{
   expect(resolveBrowsingCity(cities,123,"","paused")).toBe("ahmedabad");
   expect(resolveBrowsingCity([], "bhilwara","ahmedabad","delhi")).toBe("");
   expect(mayAutoLocate(cities,"paused")).toBe(true);
+});
+
+test("explicit selection saves the city before full homepage navigation",()=>{
+  const calls: string[] = [];
+  let saved = "bhilwara";
+  expect(chooseBrowsingCity(cities,"ahmedabad",slug=>{saved=slug;calls.push("save:"+slug);},()=>{
+    calls.push("home:"+saved);
+  })).toBe(true);
+  expect(calls).toEqual(["save:ahmedabad","home:ahmedabad"]);
+  expect(resolveBrowsingCity(cities,saved,"bhilwara","bhilwara")).toBe("ahmedabad");
+});
+test("invalid and paused cities do not save or navigate",()=>{
+  const calls: string[] = [];
+  for(const slug of ["paused","unknown",null]){
+    expect(chooseBrowsingCity(cities,slug,c=>calls.push(c),()=>calls.push("home"))).toBe(false);
+  }
+  expect(calls).toEqual([]);
 });
