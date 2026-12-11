@@ -27,7 +27,7 @@ type Ctx = {
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
   byId: (id: string) => MeetEvent | undefined;
-  /** Published events in a city this week (Monday to Sunday). */
+  /** Published, upcoming or live events in a city this week (Monday to Sunday). */
   weekCount: (citySlug: string) => number;
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
@@ -219,7 +219,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
-  const perWeek = useMemo(() => weekCounts(data.all.filter(isDiscoveryEvent), today), [data, today]);
+  const [weekClock, setWeekClock] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    const refresh = () => setWeekClock(Date.now());
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [ready]);
+  const perWeek = useMemo(() => weekCounts(data.all, today, weekClock || Date.now()), [data, today, weekClock]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
   useEffect(() => {
     if (!ready) return;

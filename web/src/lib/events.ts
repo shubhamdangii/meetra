@@ -70,13 +70,13 @@ const indiaDay = (instant: Date) => {
 };
 export const startOfToday = () => indiaDay(new Date());
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-/** Real events per city in the week of `today`, Monday to Sunday. Only published events reach this list
- *  (approved, active, not cancelled or deleted, in a live city), so the counts follow them automatically. */
-export function weekCounts(events: MeetEvent[], today: Date): Record<string, number> {
+/** Published, still available-to-view events per city for the current calendar week (Monday to Sunday).
+ * Exclude ended meetups so city counts match the discovery experience. */
+export function weekCounts(events: MeetEvent[], today: Date, now = Date.now()): Record<string, number> {
   const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
   const nextMonday = addDays(monday, 7);
   const out: Record<string, number> = {};
-  for (const e of events) if (e.date >= monday && e.date < nextMonday) out[e.city] = (out[e.city] ?? 0) + 1;
+  for (const e of events) if (isDiscoveryEvent(e) && e.date >= monday && e.date < nextMonday && isExploreEvent(e, now)) out[e.city] = (out[e.city] ?? 0) + 1;
   return out;
 }
 const ymd = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;

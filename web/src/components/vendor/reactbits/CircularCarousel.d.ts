@@ -19,6 +19,7 @@ declare const CircularCarousel: ComponentType<{
   preset: "cylinder" | "orbit";
   intro: "none";
   cardWidth: number;
+  minCardWidth?: number;
   aspectRatio: number;
   gap: number;
   curve: number;
