@@ -85,7 +85,7 @@ export function EventTypePicker({ type, title, category, image, onChange, search
         if (e.target.value === "__other") { setOtherOpen(true); onChange({ event_type: "", image_url: "" }); return; }
         setOtherOpen(false);
         const t = e.target.value === "__none" ? "" : e.target.value;
-        onChange({ event_type: t, image_url: "" });
+        onChange({ event_type: t, image_url: eventCoverChoices(t, category)[0]?.src ?? "" });
       }}>
         <option value="__none">Choose an event type…</option>
         {availableTypes.filter(t => !searchable || t === type || t.toLowerCase().includes(typeSearch.trim().toLowerCase())).map((t) => <option key={t} value={t}>{t}</option>)}

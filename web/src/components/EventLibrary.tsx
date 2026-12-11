@@ -9,13 +9,13 @@ import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { EventTypePicker } from "./EventBits";
 import { burstFrom } from "./fx";
-import { type AdminEvent, type AdminHost, type EventFormValue, type Repeat, AudiencePick, DayPartPick, EventHistory, RepeatPick, blankEvent, eventToForm, formToPayload, repeatDates, validateEvent } from "./admin/Events";
+import { type AdminEvent, type AdminHost, type EventFormValue, type Repeat, AudiencePick, DayPartPick, EventHistory, RepeatPick, blankEvent, eventToForm, formToPayload, defaultBookingClose, repeatDates, validateEvent } from "./admin/Events";
 import { SORT_ALL, SortBar, type SortF } from "./ui";
-import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, useAsk } from "./admin/shared";
+import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, istMs, useAsk } from "./admin/shared";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
 import { TYPE_CONTENT } from "@/lib/type-content";
-import { GIFT_CITY_SLUGS, GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA, GIFT_CITY_ADDRESS } from "@/lib/gift-sports";
+import { GIFT_CITY_SLUGS, GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA } from "@/lib/gift-sports";
 import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import "./admin/events-premium.css";
@@ -60,6 +60,12 @@ const spring = { type: "spring", stiffness: 420, damping: 32 } as const;
 const cats = (CATEGORIES as { id: string; label: string; icon: string }[]).filter((c) => c.id !== "all");
 const catOk = (c: string) => (cats.some((x) => x.id === c) ? c : "other");
 
+function templateDetails(blurb: string, category: string, title: string): string {
+  const t = title.toLowerCase();
+  const gear = /pickleball|padel|tennis|badminton/.test(t) ? "Wear court shoes; check racket or paddle rental with the venue." : /cricket|football|basketball|turf/.test(t) ? "Wear sports shoes and bring water; confirm shared equipment." : /run|walk|cycling|trek|trip|climb/.test(t) ? "Wear suitable shoes and bring water; check route and gear requirements." : /paint|craft|pottery|sketch|origami|candle/.test(t) ? "Confirm materials with the venue; wear clothes suitable for the activity." : /book|reading/.test(t) ? "Bring a book if relevant." : /music|karaoke|open mic|jam/.test(t) ? "Bring your instrument if you plan to play; confirm equipment." : category === "sports" || category === "fitness" ? "Bring water and suitable activewear; confirm equipment." : "";
+  const clean = blurb.replace(/Paddles provided\.|One drink included\.|All materials included\.|Tastings included\.|Lunch included\./gi, "").replace(/with court and shuttles sorted/gi, "with court and shuttle arrangements to be confirmed").trim();
+  return [clean, gear, category === "sports" || category === "fitness" ? "All skill levels welcome." : "", /separate/i.test(clean) ? "" : "Any venue, food or activity charges are payable separately if applicable."].filter(Boolean).join(" ");
+}
 function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   const out: Card[] = [];
   // Named local routes/destinations must never be copied to another city.
@@ -81,9 +87,9 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     const f = blankEvent(city);
     Object.assign(f, {
       title: ov.title || (fixed && t.key === "photo-walk" ? `${t.title} · ${ov.area}` : t.title), category: catOk(t.cat), area: ov.area ?? "", price: "0", price_type: "free",
-      seats: String(ov.seats || t.seats || 12), emoji: ov.emoji || t.emoji || "✨", blurb: ov.blurb || t.blurb || "", steps: (t.steps ?? []).join("\n"),
+      seats: "8", emoji: ov.emoji || t.emoji || "✨", blurb: templateDetails(ov.blurb || t.blurb || "", t.cat, ov.title || t.title), steps: (t.steps ?? []).join("\n"),
       tags: [...(t.tags ?? []), "Come solo"].join(", "), event_type: TEMPLATE_TYPE[t.key] ?? "", image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "",
-      starts: to24(ov.time || t.time), ends: to24(ov.end || t.end), audience: (t.tags ?? []).includes("Girls only") ? "women" : "mixed",
+      starts: "", ends: "", audience: t.key === "women-brunch" ? "women" : "mixed",
     });
     variants.push({ city, area: f.area, form: f });
   }
@@ -93,7 +99,7 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     const key = fixed ? `${t.key}:${v0.city}` : t.key;
     out.push({ id: `t:${key}`, kind: "example", title: v0.form.title, city: v0.city, area: v0.area, emoji: v0.form.emoji, image: img0, templateKey: key,
       sub: fixed ? "Local experience · fixed city" : t.days ? "Example plan · repeats weekly" : "Example plan · one-off", active: !hidden.has(t.key) && !hidden.has(key), form: v0.form, variants: group, limitedCities: fixed,
-      cat: v0.form.category, aud: v0.form.audience, part: Number(v0.form.starts.slice(0, 2)) < 17 ? "day" : "night" });
+      cat: v0.form.category, aud: v0.form.audience, part: Number(to24(t.time).slice(0, 2)) < 17 ? "day" : "night" });
   }
   }
   }
@@ -108,10 +114,10 @@ function giftSportsCards(cityFilter: string | null, hidden: Set<string>): Card[]
       const f = blankEvent(city);
       const gift = GIFT_CITY_SLUGS.some(s => s === city);
       Object.assign(f, {
-        title: t.title, category: t.category, area: gift ? GIFT_CITY_AREA : "", address: gift ? GIFT_CITY_ADDRESS : "",
-        price: "0", price_type: "free", seats: String(t.seats), emoji: t.emoji,
-        blurb: t.blurb, steps: t.steps.join("\n"), tags: t.tags, event_type: t.eventType,
-        image_url: t.image, starts: t.time, ends: t.end, audience: "mixed",
+        title: t.title, category: t.category, area: gift ? GIFT_CITY_AREA : "", address: "",
+        price: "0", price_type: "free", seats: "8", emoji: t.emoji,
+        blurb: templateDetails(t.blurb, t.category, t.title), steps: t.steps.join("\n"), tags: t.tags, event_type: t.eventType,
+        image_url: t.image, starts: "", ends: "", audience: "mixed",
       });
       return { city, area: f.area, form: f };
     });
@@ -144,8 +150,8 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
     const variants = cities.map((city) => {
       const f = blankEvent(city);
       const content = TYPE_CONTENT[t];
-      Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), other: catOk(TYPE_CAT[t] ?? "other")==="other" ? "Recreation" : "", price: "0", price_type: "free", event_type: t, starts: "19:00", ends: "21:00", emoji: "✨",
-        blurb: content?.blurb ?? "", steps: content?.steps.join("\n") ?? "", tags: content?.tags ?? "",
+      Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), other: catOk(TYPE_CAT[t] ?? "other")==="other" ? "Recreation" : "", price: "0", price_type: "free", event_type: t, starts: "", ends: "", emoji: "✨",
+        blurb: templateDetails(content?.blurb ?? "", TYPE_CAT[t] ?? "", t), steps: content?.steps.join("\n") ?? "", tags: content?.tags ?? "",
         image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "" });
       return { city, area: "", form: f };
     });
@@ -349,26 +355,26 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   function pickCity(c: string) {
     if (!add || add.f.city_slug === c || (add.card.limitedCities && !add.card.variants?.some(v => v.city === c))) return;
     const v = add.card.variants?.find((x) => x.city === c);
-    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, price: add.f.price, price_type: add.f.price_type, starts: add.f.starts, ends: add.f.ends, closes: "", city_slug: c, host_id: "", maps_url: "" } : { ...add.f, city_slug: c, host_id: "" } });
+    setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, price: add.f.price, price_type: add.f.price_type, starts: add.f.starts, ends: add.f.ends, closes: add.f.closes, city_slug: c, host_id: "", maps_url: "", address: v.form.address, meeting_point: "", landmark: "", seats: add.f.seats, audience: add.f.audience, blurb: add.f.blurb, steps: add.f.steps } : { ...add.f, city_slug: c, host_id: "", maps_url: "", address: "", area: "", meeting_point: "", landmark: "" } });
   }
   function openAdd(card: Card) {
     const want = lockCity ?? (city || null);
     const f = { ...((want && card.variants?.find((v) => v.city === want)?.form) || card.form) };
-    const startT = (f.starts || "").slice(-5) || "19:00", endT = (f.ends || "").slice(-5) || "21:00";
-    const date = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+    const date = "";
     setErr(""); setChooser(false);
-    setAdd({ card, date, rep: { days: [], weeks: 4 }, f: { ...f, city_slug: lockCity ?? f.city_slug ?? card.city, starts: `${date}T${startT}`, ends: `${date}T${endT}`, closes: "", host_id: admin ? f.host_id : "", maps_url: f.maps_url ?? "" } });
+    setAdd({ card, date, rep: { days: [], weeks: 4 }, f: { ...f, city_slug: lockCity ?? f.city_slug ?? card.city, starts: "", ends: "", closes: "", host_id: admin ? f.host_id : "", maps_url: f.maps_url ?? "" } });
   }
   const setF = (patch: Partial<EventFormValue>) => add && setAdd({ ...add, f: { ...add.f, ...patch } });
-  const setWhen = (date: string, st: string, en: string) => add && setAdd({ ...add, date, f: { ...add.f, starts: `${date}T${st}`, ends: `${date}T${en}`, closes: "" } });
+  const setWhen = (date: string, st: string, en: string) => add && setAdd({ ...add, date, f: { ...add.f, starts: st ? `${date}T${st}` : "", ends: en ? `${date}T${en}` : "", closes: "" } });
 
   async function create(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!add || !auth.client) return;
     if (add.card.limitedCities && !add.card.variants?.some(v => v.city === add.f.city_slug && v.area === add.f.area)) return setErr("This local experience is tied to its original city and area.");
     const st = add.f.starts.slice(-5), en = add.f.ends.slice(-5);
-    const dates = repeatDates(add.date, add.rep).map((ymd) => ({ ...add.f, starts: `${ymd}T${st}`, ends: en <= st ? nextDay(`${ymd}T${en}`) : `${ymd}T${en}`, closes: "" }));
+    if (!add.date || !st || !en || st === en) return setErr("Choose the date and distinct start/end times.");
+    const dates = repeatDates(add.date, add.rep).map((ymd) => ({ ...add.f, starts: `${ymd}T${st}`, ends: en < st ? nextDay(`${ymd}T${en}`) : `${ymd}T${en}`, closes: add.f.closes ? toLocalInput(new Date(istMs(add.f.closes) + Date.parse(ymd) - Date.parse(add.date)).toISOString()) : "" }));
     if (dates.length > 40) return setErr("That's more than 40 dates. Pick fewer days or weeks.");
-    for (const d of dates) { const p = validateEvent(d); if (p) return setErr(p); }
+    for (const d of dates) { const p = validateEvent(d, { publish: true }); if (p) return setErr(p); }
     if (sending.current) return;
     sending.current = true;
     try {
@@ -708,7 +714,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
 
       <Modal open={!!add} onClose={() => {if(!busy)setAdd(null);}} title={add ? `Add a date: ${add.card.title}` : ""}>
         {add && <>
-          <p className="adm-note">Title, description, photo, price and seats are copied from this event. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
+          <p className="adm-note">Review the details and choose the date, time, venue and capacity. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
           <div className="adm-form lib-when">
             {admin && !lockCity && <div className="field span2"><span className="lib-lbl" id="lib-city-l">Which city? *</span>
               <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live && (!add.card.limitedCities || add.card.variants?.some(v => v.city === c))).map((c) => {
@@ -731,17 +737,23 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
             <div className="field"><label htmlFor="lib-area">Area *</label><input id="lib-area" value={add.f.area} maxLength={60} readOnly={add.card.limitedCities} onChange={(e) => setF({ area: e.target.value })} /></div>
             <div className="field"><label htmlFor="lib-maps">Exact location (Google Maps link)</label><input id="lib-maps" type="url" inputMode="url" value={add.f.maps_url} placeholder="https://maps.app.goo.gl/…" onChange={(e) => setF({ maps_url: e.target.value })} />
               {add.f.maps_url.trim() && !isMapsUrl(add.f.maps_url) && <small className="muted">⚠️ {MAPS_HINT}</small>}</div>
-            <div className="field"><label htmlFor="lib-price-type">Price type</label><select id="lib-price-type" value={add.f.price_type} onChange={(e) => setF({ price_type: e.target.value, ...(e.target.value === "free" ? { price: "0" } : {}) })}>
+            <div className="field"><label htmlFor="lib-address">Exact venue address</label><input id="lib-address" value={add.f.address} onChange={e=>setF({address:e.target.value})} placeholder="Venue name and street" /></div>
+            <div className="field"><label htmlFor="lib-meeting">Meeting point</label><input id="lib-meeting" value={add.f.meeting_point} onChange={e=>setF({meeting_point:e.target.value})} /></div>
+            <div className="field"><label htmlFor="lib-seats">Seats *</label><input id="lib-seats" type="number" min={2} max={500} value={add.f.seats} onChange={e=>setF({seats:e.target.value})} /></div>
+            <div className="field"><label htmlFor="lib-close">Booking closes (IST)</label><input id="lib-close" type="datetime-local" value={add.f.closes || (add.date && startT && endT ? toLocalInput(defaultBookingClose({...add.f, ends: endT < startT ? nextDay(`${add.date}T${endT}`) : `${add.date}T${endT}`})) : "")} onChange={e=>setF({closes:e.target.value})}/><button type="button" className="adm-link" onClick={()=>setF({closes:""})}>Use default deadline</button></div>
+            <div className="field span2"><label htmlFor="lib-description">Description, requirements, expenses and optional age *</label><textarea id="lib-description" rows={4} maxLength={600} value={add.f.blurb} onChange={e=>setF({blurb:e.target.value})}/></div>
+            <div className="field span2"><label htmlFor="lib-steps">Itinerary *</label><textarea id="lib-steps" rows={3} value={add.f.steps} onChange={e=>setF({steps:e.target.value})}/></div>
+            <div className="field"><label htmlFor="lib-price-type">Price type</label><select id="lib-price-type" value={add.f.price_type} onChange={(e) => setF({ price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
               {[["free", "Free booking"], ["reservation", "Seat reservation"], ["per person", "Per person"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-            {add.f.price_type !== "free" && <div className="field"><label htmlFor="lib-price">Price ₹</label><input id="lib-price" type="number" inputMode="numeric" min={0} max={100000} value={add.f.price} onChange={(e) => setF({ price: e.target.value })} /></div>}
+            {add.f.price_type !== "free" && <div className="field"><label htmlFor="lib-price">Price ₹</label><input id="lib-price" type="number" inputMode="numeric" min={0} max={100000} value={add.f.price} onChange={(e) => setF({ price: e.target.value, closes: "" })} /></div>}
             {admin && <div className="field span2"><label htmlFor="lib-host">Host</label><select id="lib-host" value={add.f.host_id} onChange={(e) => setF({ host_id: e.target.value })}>
               <option value="">Not decided yet (shows &quot;Host announced soon&quot;)</option>{addHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>}
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "₹0 booking fee (activity expenses may be separate)" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · bookings close one hour before the start</p>
+          <p className="muted" style={{ fontSize: 13 }}>{add.f.price_type === "free" ? "₹0 booking fee (activity expenses may be separate)" : `₹${add.f.price} ${add.f.price_type}`} · {add.f.seats} seats · free bookings close at end; paid default 2 hours before start</p>
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end">
             <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setAdd(null)}>Close</button>
-            {!admin && onCustomize && <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{onCustomize({...add.f,ends:endT<=startT?nextDay(`${add.date}T${endT}`):add.f.ends},add.rep);setAdd(null);}}>Customize & preview</button>}
+            {!admin && onCustomize && <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{onCustomize({...add.f,ends:add.date && startT && endT && endT<startT?nextDay(`${add.date}T${endT}`):add.f.ends},add.rep);setAdd(null);}}>Customize & preview</button>}
             <button className="btn btn-ink btn-sm" disabled={busy} onClick={create}>{busy ? "Sending…" : `${repeatDates(add.date, add.rep).length > 1 ? `Add ${repeatDates(add.date, add.rep).length} dates` : "Add"}${admin ? ", live now" : " & send to the team"}`}</button>
           </div>
         </>}
