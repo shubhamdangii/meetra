@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { burst, burstFrom, buzz } from "../fx";
 import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
+import { gamePath } from "@/lib/public-pages";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { GameSession, useGameState, clearGameRound } from "@/lib/game-session";
 import { GAME_GUIDES } from "@/lib/game-guides";
@@ -39,13 +40,21 @@ function recordGamePlay(gameId: string) {
   void Promise.resolve(getSupabase()?.rpc("record_game_play", { p_game_id: gameId, p_session_id: session.id })).catch(() => {});
 }
 
-export default function GamePage() {
+export default function GamePage({ gameId }: { gameId?: string }) {
+  return gameId ? <GameContent id={gameId} /> : <LegacyGame />;
+}
+
+function LegacyGame() {
   const id = useSearchParams().get("id") ?? "";
+  return <GameContent id={id} legacy />;
+}
+
+function GameContent({ id, legacy = false }: { id: string; legacy?: boolean }) {
   const deck = DECKS.find((d) => d.id === id);
   const party = PARTY.find((p) => p.id === id);
   // tab title for this game ("Two Truths & a Lie · Games · minglos")
   const gameName = deck?.name ?? party?.name;
-  useSeoHead(gameName ? { title: `${gameName} · Games · ${CONFIG.brand}` } : null);
+  useSeoHead(gameName && legacy ? { title: `${gameName} · Games · ${CONFIG.brand}`, canonical: CONFIG.siteUrl + gamePath(id) } : null);
   if (!deck && !party) return (
     <section className="wrap page-hero"><h1>That game <span className="serif">rolled away.</span></h1><p>Pick another one.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/games/">All games →</Link></div></section>

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
+import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
+import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { getPublicEventSeo } from "@/lib/event-seo.server";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -54,7 +56,10 @@ const CSP = [
 ].join("; ");
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const indexedIds = (await getPublicEventSeo()).map(event => event.id);
+  const [events, hosts, memories] = await Promise.all([getPublicEventSeo(), getPublicHosts(), getPublicMemories()]);
+  const eventPaths = Object.fromEntries(events.map(event => [event.id, event.path]));
+  const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
+  const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
@@ -72,7 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
-          <PublicEventLinks ids={indexedIds}>
+          <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
           <AppProvider>
           <NotificationsProvider>
             <ScrollProgress />

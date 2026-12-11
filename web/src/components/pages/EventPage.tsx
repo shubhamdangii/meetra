@@ -1,5 +1,5 @@
 "use client";
-import { usePublicEventPath } from "../PublicEventLinks";
+import { usePublicContentPaths, usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
@@ -85,6 +85,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
   const publicPath = usePublicEventPath(e?.id ?? rawId);
+  const { hosts: hostPaths } = usePublicContentPaths();
   const hostId = e?.hostId;
   const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
   useEffect(() => {
@@ -379,7 +380,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
           <div className={styles.headingAvatars} aria-hidden="true">
             {currentHost?.profile ? <HostAv h={{ ...currentHost.profile, color: "#D8C59D" }} /> : hosts.map(h => <HostAv key={h.name} h={h} />)}
           </div>
-          hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
+          hosted by {e.hostId ? <Link href={hostPaths[e.hostId] ?? `/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
         </div>
       </div>
     </div>

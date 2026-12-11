@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/seo";
+import { sectionMetadata } from "@/lib/content-seo.server";
 import { Reveal } from "@/components/ui";
 
-export const metadata: Metadata = pageMeta({ title: "How it works", description: "How minglos meetups work, how we keep them safe, and the small print.", path: "/about/" });
+export const metadata: Metadata = sectionMetadata("about");
 
 const Acc = ({ q, children, open = false }: { q: string; children: React.ReactNode; open?: boolean }) => (
   <details className="acc" open={open}><summary>{q}</summary><div className="acc-body">{children}</div></details>

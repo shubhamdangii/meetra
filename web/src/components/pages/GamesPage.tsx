@@ -2,6 +2,7 @@
 // /games/ - the hub: card decks up top, party games below.
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { gamePath } from "@/lib/public-pages";
 import { useEffect, useMemo, useState } from "react";
 import { DECKS, PARTY } from "@/lib/games";
 import { CONFIG } from "@/lib/config";
@@ -57,7 +58,7 @@ export default function GamesPage() {
         <div className="trending-game-list">
           {trending.map((game, i) => (
             <motion.div key={game.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-              <Link href={`/game/?id=${game.id}`} prefetch={false} className={`trending-game-row${i === 0 ? " top" : ""}`}>
+              <Link href={gamePath(game.id)} prefetch={false} className={`trending-game-row${i === 0 ? " top" : ""}`}>
                 <span className="trending-rank">{String(i + 1).padStart(2, "0")}</span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={gameCover(game.id, 144)} alt="" loading="lazy" decoding="async" />
@@ -75,7 +76,7 @@ export default function GamesPage() {
         <div className="deck-grid">
           {DECKS.map((d) => (
             <div key={d.id}>
-              <Link href={`/game/?id=${d.id}`} prefetch={false} className="deck-tile">
+              <Link href={gamePath(d.id)} prefetch={false} className="deck-tile">
                 <motion.div className="deck-face" style={{ background: d.color }} whileHover={{ rotate: -2, y: -4 }} whileTap={{ scale: 0.95, rotate: 2 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img className="game-cover" src={gameCover(d.id, 360)} srcSet={`${gameCover(d.id, 360)} 360w, ${gameCover(d.id, 540)} 540w`}
@@ -96,7 +97,7 @@ export default function GamesPage() {
         <div className="party-list">
           {PARTY.map((p) => (
             <div key={p.id}>
-              <Link href={`/game/?id=${p.id}`} prefetch={false} className="party-row">
+              <Link href={gamePath(p.id)} prefetch={false} className="party-row">
                 <motion.span className="party-ic party-cover" whileHover={{ rotate: -6, scale: 1.06 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={gameCover(p.id, 144)} alt="" loading="lazy" decoding="async" /></motion.span>
                 <span className="party-txt"><b>{p.name}</b><span>{p.line}</span><small>{p.players}</small></span>
                 <span className="party-go" aria-hidden="true">→</span>

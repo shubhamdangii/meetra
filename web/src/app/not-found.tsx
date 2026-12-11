@@ -1,11 +1,11 @@
 "use client";
 import { eventUrl } from "@/lib/events";
-import { isPublicEventId } from "@/lib/public-event-path";
+import { eventIdFromSegment, isPublicEventId } from "@/lib/public-event-path";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners"];
+const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners", "hosts", "merch", "meetups"];
 
 export default function NotFound() {
   const [path, setPath] = useState("");
@@ -16,8 +16,9 @@ export default function NotFound() {
     if (BASE && !p.startsWith(BASE + "/")) p = BASE + (p.startsWith("/") ? p : "/" + p);
     const [seg, id, ...rest] = p.slice(BASE.length).split("/").filter(Boolean);
     // Old indexed links can fall out of the build. The existing event route still handles their IDs.
-    if (seg === "e" && id && !rest.length && isPublicEventId(id)) {
-      window.location.replace(BASE + eventUrl(id) + hash);
+    const eventId = id ? eventIdFromSegment(id) : "";
+    if (seg === "e" && id && !rest.length && isPublicEventId(eventId)) {
+      window.location.replace(BASE + eventUrl(eventId) + hash);
       return;
     }
     if (seg && ROUTES.includes(seg) && !p.endsWith("/")) p += "/";

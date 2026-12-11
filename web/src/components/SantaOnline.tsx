@@ -32,7 +32,7 @@ export default function SantaOnline() {
         <div className="santa-card">
           <p>Your recipient stays private from other players until the reveal. The host can see every pair.</p>
           <Link className="btn btn-sun" href="/login/" onClick={() => auth.rememberNext(back)}>Log in to continue</Link>
-          <p className="fine">Just want one phone for everyone? <Link href="/game/?id=secret-santa" style={{ textDecoration: "underline" }}>Play the one-phone version</Link>.</p>
+          <p className="fine">Just want one phone for everyone? <Link href="/games/secret-santa/" style={{ textDecoration: "underline" }}>Play the one-phone version</Link>.</p>
         </div>
       </div>
     );

@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
+import { gamePath } from "@/lib/public-pages";
 import wordmark from "./Wordmark.module.css";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
@@ -436,8 +437,8 @@ function FooterNazar() {
 }
 
 export function Footer() {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></>;
-  const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
+  const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link><Link href="/hosts/">Meet the hosts</Link></>;
+  const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={gamePath(id)}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
   const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
   const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <Link className="foot-soon" href="/safety/#contact">WhatsApp community <small>announcing soon</small></Link>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;

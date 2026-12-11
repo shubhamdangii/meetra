@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
-import { pageMeta } from "@/lib/seo";
+import { sectionMetadata } from "@/lib/content-seo.server";
 import { Suspense } from "react";
 import EventsPage from "@/components/pages/EventsPage";
 
-export const metadata: Metadata = pageMeta({ title: "Explore meetups", description: "Every hosted meetup this month in Ahmedabad, Jaipur and Bhilwara. Filter by day, category and city.", path: "/events/" });
+export const metadata: Metadata = sectionMetadata("explore");
 
 export default async function Page() {
   const cities = await getPublicMeetupCities();

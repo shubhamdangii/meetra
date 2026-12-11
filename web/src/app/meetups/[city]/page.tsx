@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
+import { shareImagePath } from "@/lib/public-pages";
 import { pageMeta } from "@/lib/seo";
 
 type Props = { params: Promise<{ city: string }> };
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMeta({
     title: `Upcoming meetups in ${listing.name}`,
     description: `Find upcoming Minglos meetups in ${listing.name}. See dates, local areas and prices for plans you can come to solo.`,
-    path: `/meetups/${listing.slug}/`,
+    path: `/meetups/${listing.slug}/`, image: shareImagePath(`city-${listing.slug}`),
   });
 }
 

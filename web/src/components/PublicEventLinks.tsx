@@ -2,14 +2,21 @@
 
 import { createContext, useContext } from "react";
 import { eventUrl } from "@/lib/events";
-import { indexedEventPath } from "@/lib/public-event-path";
 
-const IndexedEvents = createContext<readonly string[]>([]);
+type PublicLinks = {
+  events: Record<string, string>;
+  hosts: Record<number, string>;
+  memories: Record<string, string>;
+};
 
-export function PublicEventLinks({ ids, children }: { ids: readonly string[]; children: React.ReactNode }) {
-  return <IndexedEvents.Provider value={ids}>{children}</IndexedEvents.Provider>;
+const PublicContentPaths = createContext<PublicLinks>({ events: {}, hosts: {}, memories: {} });
+
+export function PublicEventLinks({ children, ...links }: PublicLinks & { children: React.ReactNode }) {
+  return <PublicContentPaths.Provider value={links}>{children}</PublicContentPaths.Provider>;
 }
 
+export const usePublicContentPaths = () => useContext(PublicContentPaths);
+
 export function usePublicEventPath(id: string) {
-  return useContext(IndexedEvents).includes(id) ? indexedEventPath(id) : eventUrl(id);
+  return usePublicContentPaths().events[id] ?? eventUrl(id);
 }

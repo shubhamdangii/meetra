@@ -2,6 +2,8 @@
 // Interactive parts of the home page.
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import Link from "next/link";
+import { gamePath } from "@/lib/public-pages";
+import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type Ref, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
@@ -280,6 +282,7 @@ export function ExplorePreview() {
 }
 
 export function Hosts() {
+  const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
   const { data: list, loaded } = usePublicHosts(city, 10);
   if (!loaded) return <div className="skeleton" style={{ minHeight: 220, opacity: 0.25 }} />;
@@ -289,7 +292,7 @@ export function Hosts() {
       {list.map((h, i) => (
         <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
           transition={{ delay: Math.min(i, 5) * 0.07, duration: 0.5, ease }} whileHover={{ y: -6, rotate: -2 }}>
-          <Link href={`/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
+          <Link href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
             {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
@@ -1259,7 +1262,7 @@ export function TrendingSanta() {
   const game = trendingGame(featured)!;
   const isSanta = game.id === DEFAULT_TRENDING_GAME;
   const cover = trendingCover(game.id);
-  const gameHref = `/game/?id=${game.id}`;
+  const gameHref = gamePath(game.id);
   return (
     <section className="wrap trend-sec" aria-labelledby="trend-h">
       <Reveal className="trend">

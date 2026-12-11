@@ -14,6 +14,7 @@ import { resolveHostCover } from "@/lib/host-covers";
 import { CONFIG } from "@/lib/config";
 import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_EDIT } from "@/lib/hostNavigation";
+import { usePublicContentPaths } from "../PublicEventLinks";
 import { useSeoHead } from "@/lib/useSeoHead";
 
 type Profile = {
@@ -22,8 +23,17 @@ type Profile = {
   events: { plan_ref: string; title: string; starts_at: string; emoji: string; upcoming: boolean; status: string; avg_rating: number | null; reviews: number }[];
 };
 
-export default function HostProfilePage() {
+export default function HostProfilePage({ hostId, initialSummary }: { hostId?: number; initialSummary?: React.ReactNode }) {
+  return hostId ? <HostProfile id={hostId} initialSummary={initialSummary} /> : <LegacyHostProfile />;
+}
+
+function LegacyHostProfile() {
   const id = Number(useSearchParams().get("id"));
+  return <HostProfile key={id} id={id} legacy />;
+}
+
+function HostProfile({ id, legacy = false, initialSummary }: { id: number; legacy?: boolean; initialSummary?: React.ReactNode }) {
+  const { hosts } = usePublicContentPaths();
   const host = useHostIdentity();
   const isOwn = host?.status === "active" && host.id === id;
   const { all, ready } = useApp();
@@ -34,9 +44,9 @@ export default function HostProfilePage() {
     sb.rpc("public_host", { p_id: id }).then(({ data, error }) => setP(error ? null : ((data as Profile) ?? null)));
   }, [id]);
   // tab title for this host ("Meera · Host in Jaipur · minglos")
-  useSeoHead(p ? { title: `${p.name} · Host in ${cityName(p.city)} · ${CONFIG.brand}` } : null);
+  useSeoHead(p && legacy ? { title: `${p.name} · Host in ${cityName(p.city)} · ${CONFIG.brand}`, canonical: hosts[id] ? CONFIG.siteUrl + hosts[id] : undefined } : null);
 
-  if (p === undefined || !ready) return <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 380 }} /></div>;
+  if (p === undefined || !ready) return initialSummary ?? <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 380 }} /></div>;
   if (!p) return (
     <section className="wrap page-hero"><h1>This host <span className="serif">isn&apos;t here.</span></h1><p>They may have stepped back from hosting for now.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>
@@ -52,7 +62,7 @@ export default function HostProfilePage() {
   const cover = resolveHostCover(p.cover_preset, p.gallery);
   const avg = count ? Number(p.avg_rating) : null;
   const share = async () => {
-    const url = window.location.href;
+    const url = hosts[id] ? CONFIG.siteUrl + hosts[id] : window.location.href;
     try { if (navigator.share) await navigator.share({ title: `${p.name} on ${CONFIG.brand}`, url }); else { await navigator.clipboard.writeText(url); } } catch { /* cancelled */ }
   };
   return (
