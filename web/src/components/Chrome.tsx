@@ -36,11 +36,8 @@ const LINKS = [
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
   return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
-    <picture>
-      {!onDark && <source media="(max-width: 600px)" srcSet={`${base}/compact.webp`} />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`${base}/${onDark ? "primary-olive" : "wordmark"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
-    </picture>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={`${base}/${onDark ? "primary-olive" : "compact"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
   </Link>;
 }
 
