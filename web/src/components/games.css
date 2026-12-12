@@ -59,3 +59,15 @@
 .mg-sketch { display: block; width: 100%; height: auto; background: white; border: 2px dashed var(--bd); border-radius: 12px; touch-action: none; }
 .mg-sketch[hidden] { display: none; }
 @media(max-width:600px) { .mg-native-header { grid-template-columns: minmax(0,1fr); } }
+
+.mg-spot-intermission {
+  padding: 10px 12px;
+  background: var(--cream, #f4f5e9);
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+}
+.mg-compare .mg-object-grid { gap: clamp(2px, .5vw, 4px); }
+.mg-compare .mg-object-grid button { font-size: clamp(11px, 3.8vw, 37px); }
+@media (max-width: 480px) {
+  .mg-native-game .mg-spot-panel { padding-inline: 8px; }
+}

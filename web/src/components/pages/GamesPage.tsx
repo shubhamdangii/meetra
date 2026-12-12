@@ -1,6 +1,6 @@
 "use client";
-// /games/ - the hub: card decks up top, party games below.
-import { motion } from "framer-motion";
+
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +18,25 @@ const ALL_GAMES = [
 ];
 type GameTab = "all" | "party" | "solo" | "duo" | "group" | "trending";
 const gameTitle = (id:string) => ALL_GAMES.find(g=>g.id===id)?.name ?? EXTRA_GAMES.find(g=>g.id===id)?.name ?? id;
+
+function GameTile({ id, name, line, label, color }: { id: string; name: string; line: string; label: string; color?: string }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <Link href={gamePath(id)} prefetch={false} className="deck-tile">
+      <motion.div className="deck-face" style={{ backgroundColor: color }}
+        whileHover={reduceMotion ? undefined : { rotate: -2, y: -4 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.97 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="game-cover" src={gameCover(id, 360)}
+          srcSet={`${gameCover(id, 360)} 360w, ${gameCover(id, 540)} 540w`}
+          sizes="(max-width: 720px) 48vw, (max-width: 980px) 32vw, 225px" alt="" loading="lazy" decoding="async" />
+        <small className="deck-count">{label}</small>
+      </motion.div>
+      <span className="deck-name">{name}</span>
+      <span className="deck-for">{line}</span>
+    </Link>
+  );
+}
 
 export default function GamesPage() {
   const [tab, setTab] = useState<GameTab>("all");
@@ -64,18 +83,9 @@ export default function GamesPage() {
 
       {tab === "trending" && <section className="group trending-games" aria-labelledby="trending-games-title">
         <div className="group-head"><h3 id="trending-games-title"><Wavy text="Most played right now" /></h3><span>Top 5 · live play counts</span></div>
-        <div className="trending-game-list">
-          {trending.map((game, i) => (
-            <motion.div key={game.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-              <Link href={gamePath(game.id)} prefetch={false} className={`trending-game-row${i === 0 ? " top" : ""}`}>
-                <span className="trending-rank">{String(i + 1).padStart(2, "0")}</span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={gameCover(game.id, 144)} alt="" loading="lazy" decoding="async" />
-                <span className="trending-game-copy"><small>{game.kind}</small><b>{game.name}</b><span>{game.line}</span></span>
-                <span className="trending-play-count">{game.plays.toLocaleString("en-IN")}<small>plays</small></span>
-                <span className="trending-play-track"><i style={{ width: `${Math.max(6, trending[0]?.plays ? game.plays / trending[0].plays * 100 : 6)}%` }} /></span>
-              </Link>
-            </motion.div>
+        <div className="deck-grid">
+          {trending.map((game, index) => (
+            <GameTile key={game.id} {...game} label={`#${index + 1} · ${game.plays.toLocaleString("en-IN")} plays`} />
           ))}
         </div>
       </section>}
@@ -83,35 +93,18 @@ export default function GamesPage() {
       {showDecks && <div className="group">
         <div className="group-head"><h3><Wavy text="Card decks" /></h3><span>{DECKS.length} decks</span></div>
         <div className="deck-grid">
-          {DECKS.map((d) => (
-            <div key={d.id}>
-              <Link href={gamePath(d.id)} prefetch={false} className="deck-tile">
-                <motion.div className="deck-face" style={{ background: d.color }} whileHover={{ rotate: -2, y: -4 }} whileTap={{ scale: 0.95, rotate: 2 }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="game-cover" src={gameCover(d.id, 360)} srcSet={`${gameCover(d.id, 360)} 360w, ${gameCover(d.id, 540)} 540w`}
-                    sizes="(max-width: 720px) 48vw, (max-width: 980px) 32vw, 225px" alt="" loading="lazy" decoding="async" />
-                  <small className="deck-count">{d.cards.length} cards</small>
-                  <span className="deck-back" aria-hidden="true" style={{ background: d.color }} />
-                </motion.div>
-                <span className="deck-name">{d.name}</span>
-                <span className="deck-for">{d.for}</span>
-              </Link>
-            </div>
+          {DECKS.map((game) => (
+            <GameTile key={game.id} id={game.id} name={game.name} line={game.for} color={game.color}
+              label={`${game.cards.length} cards`} />
           ))}
         </div>
       </div>}
 
       {tab !== "trending" && !!visibleGames.length && <div className="group">
-        <div className="group-head"><h3><Wavy text={tab === "solo" ? "Solo games" : tab === "all" ? "Games" : "Party games"} /></h3><span>{visibleGames.length} games</span></div>
-        <div className="party-list">
-          {visibleGames.map((p) => (
-            <div key={p.id}>
-              <Link href={gamePath(p.id)} prefetch={false} className="party-row">
-                <motion.span className="party-ic party-cover" whileHover={{ rotate: -6, scale: 1.06 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={gameCover(p.id, 144)} alt="" loading="lazy" decoding="async" /></motion.span>
-                <span className="party-txt"><b>{p.name}</b><span>{p.line}</span><small>{p.players}</small></span>
-                <span className="party-go" aria-hidden="true">→</span>
-              </Link>
-            </div>
+        <div className="group-head"><h3><Wavy text={tab === "solo" ? "Solo games" : tab === "duo" ? "Duo games" : tab === "all" ? "Games" : "Party games"} /></h3><span>{visibleGames.length} games</span></div>
+        <div className="deck-grid">
+          {visibleGames.map((game) => (
+            <GameTile key={game.id} {...game} label={game.players} />
           ))}
         </div>
       </div>}

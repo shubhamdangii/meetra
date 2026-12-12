@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { ExtraGame } from "@/lib/extra-games";
 import { sketchGuess, sketchTopics } from "@/lib/sketch-matcher";
 
@@ -24,13 +24,16 @@ export function ExtraGamePage({game}:{game:ExtraGame}) {
       <img alt="" src={image} width={540} height={360} />
       <div className="gm-head">
         <span className="eyebrow">{game.players}</span><h1>{game.name}</h1><p>{game.line}</p>
-        {game.id === "housie" && <Link className="btn btn-sun" href="/play/?game=housie">Play online with friends</Link>}
+        {game.id === "housie" && <>
+          <p>Free to play. Use digital tickets in an online room, or bring paper tickets and use the number caller.</p>
+          <Link className="btn btn-sun" href="/play/?game=housie">Play online with friends</Link>
+        </>}
         {!playing && <button className="btn btn-ink" type="button" onClick={()=>setPlaying(true)}>
           {game.id==="housie" ? "Open paper-ticket caller" : "Play now"}
         </button>}
       </div>
     </section>
-    {playing && <section className="panel og-panel" aria-label={`${game.name} game`}>
+    {playing && <section className={`panel og-panel${game.id === "spot-the-switch" ? " mg-spot-panel" : ""}`} aria-label={`${game.name} game`}>
       {game.id === "housie" && <PaperCaller />}
       {game.id === "spot-the-switch" && <SpotSwitch />}
       {game.id === "memory-match" && <MemoryMatch />}
@@ -60,40 +63,103 @@ function PaperCaller() {
 const objects = [
   ["🙂","🙁"],["🌕","🌗"],["☕","🥤"],["🍏","🍎"],["🐈","🐕"],["🎸","🎻"],["👟","🥾"],["🎈","🎀"],
   ["🌂","☂️"],["👓","🕶️"],["📗","📕"],["🚌","🚎"],["🥕","🌽"],["🚲","🛴"],["🍋","🍊"],["🎧","🎤"],
-  ["🌵","🪴"],["🫖","🧉"],["🍇","🫐"],["🎲","🧩"],
+  ["🌵","🪴"],["🫖","🧉"],["🍇","🫐"],["🎲","🧩"],["🍰","🧁"],["🐢","🐸"],["🎬","🎥"],["🥁","🎷"],
+  ["📷","📹"],["🦋","🐝"],["🍍","🥭"],["🚀","🛸"],["👑","🎩"],["🔑","🔒"],["⚽","🏀"],["🌷","🌻"],
+  ["🐙","🦑"],["🦊","🐺"],["🥐","🥨"],["❄️","💧"],
 ];
+const spotLevels = [{ size: 4, changes: 4 }, { size: 5, changes: 5 }, { size: 6, changes: 5 }];
+const roundSeconds = 60;
+const intermissionSeconds = 30;
+type SpotPhase = "ready" | "playing" | "intermission" | "timed-out" | "finished";
+
 function SpotSwitch() {
-  const [level,setLevel]=useState(0);
-  const [board,setBoard]=useState<string[][]>([]);
-  const [changed,setChanged]=useState<number[]>([]);
-  const [found,setFound]=useState<number[]>([]);
-  const [seconds,setSeconds]=useState(60);
-  const [end,setEnd]=useState(0);
-  const [miss,setMiss]=useState<number|null>(null);
-  const cleared=board.length>0&&found.length===changed.length;
-  const active=board.length>0&&!cleared&&seconds>0;
-  useEffect(()=>{
-    if(!active)return;
-    const timer=setInterval(()=>setSeconds(Math.max(0,Math.ceil((end-Date.now())/1000))),150);
-    return ()=>clearInterval(timer);
-  },[active,end]);
-  function start() {
-    const next=cleared?(level+1)%3:level;
-    setLevel(next);setBoard(shuffle(objects).slice(0,16));setChanged(shuffle(range(16)).slice(0,next===0?4:5));
-    setFound([]);setMiss(null);setSeconds(60);setEnd(Date.now()+60000);
+  const [level, setLevel] = useState(0);
+  const [board, setBoard] = useState<string[][]>([]);
+  const [changed, setChanged] = useState<number[]>([]);
+  const [found, setFound] = useState<number[]>([]);
+  const [phase, setPhase] = useState<SpotPhase>("ready");
+  const [seconds, setSeconds] = useState(roundSeconds);
+  const [deadline, setDeadline] = useState(0);
+  const [miss, setMiss] = useState<number | null>(null);
+  const { size, changes } = spotLevels[level];
+
+  const start = useCallback((next: number) => {
+    const { size, changes } = spotLevels[next];
+    const cells = size * size;
+    setLevel(next);
+    setBoard(shuffle(objects).slice(0, cells));
+    setChanged(shuffle(range(cells)).slice(0, changes));
+    setFound([]);
+    setMiss(null);
+    setSeconds(roundSeconds);
+    setDeadline(Date.now() + roundSeconds * 1000);
+    setPhase("playing");
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "playing" && phase !== "intermission") return;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSeconds(remaining);
+      if (remaining > 0) return;
+      if (phase === "intermission") start(level + 1);
+      else setPhase("timed-out");
+    };
+    const interval = window.setInterval(tick, 100);
+    return () => window.clearInterval(interval);
+  }, [deadline, level, phase, start]);
+
+  function pick(index: number) {
+    if (phase !== "playing" || Date.now() >= deadline || found.includes(index)) return;
+    if (!changed.includes(index)) {
+      setMiss(index);
+      return;
+    }
+    setMiss(null);
+    const nextFound = [...found, index];
+    setFound(nextFound);
+    if (nextFound.length !== changes) return;
+    if (level === spotLevels.length - 1) {
+      setPhase("finished");
+      return;
+    }
+    setSeconds(intermissionSeconds);
+    setDeadline(Date.now() + intermissionSeconds * 1000);
+    setPhase("intermission");
   }
+
   return <>
-    <div className="og-row"><strong>Level {level+1} of 3</strong><span className="pill" role="timer">{seconds}s</span>
-      <button className="btn btn-sun" disabled={active} onClick={start}>{cleared?(level===2?"Play again":"Next level"):board.length?"Retry level":"Start level"}</button></div>
-    <p>Tap the objects that changed. Compare 16 on each side.</p>
-    {!!board.length&&<div className="mg-compare">{["Left","Right"].map((side,s)=><section key={side}><h3>{side}</h3><div className="mg-object-grid">
-      {board.map((pair,i)=><button key={i} type="button" disabled={!active||found.includes(i)}
-        className={found.includes(i)?"matched":seconds===0&&changed.includes(i)?"missed":miss===i?"wrong":""}
-        aria-label={`${side} item ${i+1} ${pair[s&&changed.includes(i)?1:0]}`}
-        onClick={()=>{if(Date.now()>=end)return;setMiss(changed.includes(i)?null:i);if(changed.includes(i))setFound(previous=>previous.includes(i)?previous:[...previous,i]);}}>
-        {pair[s&&changed.includes(i)?1:0]}</button>)}
-    </div></section>)}</div>}
-    <p role="status">{cleared&&level===2?"All three levels cleared.":cleared?"Level cleared.":board.length?`${seconds===0?"Time’s up. ":""}${found.length} of ${changed.length} found.`:"Three levels, one minute each."}</p>
+    <div className="og-row">
+      <strong>Level {level + 1} of {spotLevels.length}</strong>
+      {phase === "playing" && <span className="pill" role="timer">{seconds}s</span>}
+      {phase === "ready" && <button className="btn btn-sun" onClick={() => start(0)}>Start level</button>}
+      {phase === "timed-out" && <button className="btn btn-sun" onClick={() => start(level)}>Retry level</button>}
+      {phase === "finished" && <button className="btn btn-sun" onClick={() => start(0)}>Play again</button>}
+    </div>
+    <p>Compare the two {size} × {size} boards and tap the {changes} objects that changed. You get one minute per level.</p>
+    {phase === "intermission" && <div className="og-row mg-spot-intermission">
+      <strong role="status">Level cleared! Level {level + 2} starts in</strong>
+      <span className="pill" role="timer">{seconds}s</span>
+      <button className="btn btn-sun" onClick={() => start(level + 1)}>Start now</button>
+    </div>}
+    {board.length > 0 && <div className="mg-compare">
+      {["Left", "Right"].map((side, sideIndex) => <section key={side}>
+        <h3>{side}</h3>
+        <div className="mg-object-grid" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
+          {board.map((pair, index) => {
+            const isChanged = changed.includes(index);
+            const isFound = found.includes(index);
+            const object = pair[sideIndex === 1 && isChanged ? 1 : 0];
+            return <button key={index} type="button" disabled={phase !== "playing" || isFound}
+              className={isFound ? "matched" : phase === "timed-out" && isChanged ? "missed" : miss === index ? "wrong" : ""}
+              aria-label={`${side} item ${index + 1} ${object}`} onClick={() => pick(index)}>{object}</button>;
+          })}
+        </div>
+      </section>)}
+    </div>}
+    {phase !== "ready" && phase !== "intermission" && <p role="status">
+      {phase === "finished" ? "All three levels cleared." : `${phase === "timed-out" ? "Time’s up. " : ""}${found.length} of ${changes} found.`}
+    </p>}
   </>;
 }
 
