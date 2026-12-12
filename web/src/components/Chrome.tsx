@@ -154,7 +154,7 @@ function CityPicker() {
           <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
             if (e.key === "Escape") { e.preventDefault(); close(); }
             if (e.key !== "Tab") return;
-            const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input, a[href]") ?? []);
+            const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []);
             const first = items[0], last = items[items.length - 1];
             if (!first || !last) return;
             if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last.focus(); }
@@ -181,7 +181,7 @@ function CityPicker() {
               })}
               {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
             </div>
-            <div className="mg-city-actions"><button className="mg-city-done" type="button" onClick={close}>Done</button><a className="mg-city-credits" href={base + "/images/cities/credits.html"} target="_blank" rel="noopener noreferrer">Image credits</a></div>
+            <button className="mg-city-done" type="button" onClick={close}>Done</button>
           </div>
         </div>, document.body
       )}

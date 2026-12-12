@@ -24,7 +24,6 @@
 .mg-city-label{min-width:0;display:flex;flex-direction:column;gap:3px}.mg-city-week{font-size:11px;line-height:1.1;color:#6e755c;font-weight:500}
 .mg-city-check{display:grid;place-items:center;background:#344509;color:#fff;width:19px;height:19px;font-size:12px;border-radius:50%;flex:none}
 .mg-city-empty{grid-column:1/-1;text-align:center;color:#6d735d;padding:14px 8px}
-.mg-city-actions{flex:none;display:grid;gap:4px}.mg-city-credits{justify-self:center;font-size:10px;color:#6e755c;text-decoration:underline}
 .mg-city-done{flex:none;display:block;width:100%;min-height:44px;border:0;border-radius:16px;background:#edff28;color:#344509;font-weight:750;font-size:16px;cursor:pointer}
 .mg-city-dialog button:focus-visible{outline:2px solid #344509;outline-offset:-3px}
 @media(max-width:560px){.mg-city-overlay{padding:calc(env(safe-area-inset-top,0px) + 12px) 10px calc(env(safe-area-inset-bottom,0px) + 12px)}.mg-city-dialog{gap:12px;padding:14px;border-radius:22px}.mg-city-heading h2{font-size:23px}.mg-city-list{gap:9px}}

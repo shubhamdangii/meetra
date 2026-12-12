@@ -8,16 +8,27 @@ const root=process.env.CITY_OUT || path.resolve(__dirname,"../../out");
  const config=process.env.CHROMIUM_MODULE?(await import(process.env.CHROMIUM_MODULE)).default:null;
  const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch(config?{executablePath:await config.executablePath(),args:config.args}:{});
  try{
- const cities=["Ahmedabad/Gandhinagar","Bhilwara","Jaipur","Delhi","Mumbai"].map((name,i)=>({slug:["ahmedabad","bhilwara","jaipur","delhi","mumbai"][i],name,is_live:true,is_new:i===4,image_url:"/images/landing/book-swap.webp",latitude:24,longitude:75}));
- for(const width of [320,390,430,1280]){
+ const cities=["Ahmedabad/Gandhinagar","Bhilwara","Delhi","Gurgaon","Jaipur","Mumbai","Udaipur"].map((name,i)=>({slug:["ahmedabad","bhilwara","delhi","gurgaon","jaipur","mumbai","udaipur"][i],name,is_live:i!==3&&i!==6,is_new:i===5,image_url:"/images/landing/book-swap.webp",latitude:24,longitude:75}));
+ for(const width of [320,390,430,768,1024,1280]){
   const ctx=await browser.newContext({...(width<800?(process.env.HOST_WEBKIT?devices["iPhone 13"]:devices["Pixel 7"]):{}),deviceScaleFactor:1,viewport:{width,height:width===320?568:844},serviceWorkers:"block",reducedMotion:"reduce"});
   await ctx.routeWebSocket("**/*",s=>s.close());
   await ctx.route("**/*",async route=>{const u=new URL(route.request().url());if(u.origin===base)return route.continue();return route.fulfill({json:u.pathname.endsWith("/cities")?cities:[]});});
   await ctx.addInitScript(()=>localStorage.setItem("mt-city",JSON.stringify("bhilwara")));
   const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));await page.goto(base+"/",{waitUntil:"domcontentloaded"});
   await expect(page.locator(".city-btn")).toHaveAccessibleName("Bhilwara",{timeout:20000});
+  const filters=page.getByRole("group",{name:"Filter past experiences by city"});await expect(filters.getByRole("button")).toHaveCount(7);
+  const metrics=await filters.evaluate(el=>({wrap:getComputedStyle(el).flexWrap,overflow:getComputedStyle(el).overflowX,client:el.clientWidth,scroll:el.scrollWidth,rows:new Set(Array.from(el.querySelectorAll("button")).map(b=>Math.round(b.getBoundingClientRect().top))).size}));
+  expect(metrics.wrap).toBe("nowrap");expect(metrics.overflow).toBe("auto");expect(metrics.rows).toBe(1);
+  if(width<768)expect(metrics.scroll).toBeGreaterThan(metrics.client);
+  await filters.getByRole("button",{name:"Udaipur",exact:true}).click();await expect(filters.getByRole("button",{name:"Udaipur",exact:true})).toHaveAttribute("aria-pressed","true");
+  if(process.env.CITY_SHOTS)await filters.screenshot({path:process.env.CITY_SHOTS+"/past-city-filters-"+width+".png"});
+  if(metrics.scroll>metrics.client)expect(await filters.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await filters.getByRole("button",{name:"Bhilwara",exact:true}).click();await expect(filters.getByRole("button",{name:"Bhilwara",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
   await page.locator(".city-btn").click();const dialog=page.getByRole("dialog",{name:"Choose your city"});
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link", {name:/image credits/i})).toHaveCount(0);
+  await expect(dialog.getByRole("button", {name:"Done",exact:true})).toBeVisible();
   const close=dialog.getByRole("button",{name:"Close city selector"});
   const closeBox=await close.boundingBox();
   const title=await dialog.locator("h2, .city-picker-head > b").boundingBox();
@@ -46,6 +57,12 @@ const root=process.env.CITY_OUT || path.resolve(__dirname,"../../out");
   if(process.env.CITY_SHOTS&&width===390)await page.screenshot({path:process.env.CITY_SHOTS+"/city-selector-long-name.png"});
   await dialog.getByRole("button",{name:"Close city selector"}).click();await expect(dialog).toHaveCount(0);
   await page.locator(".city-btn").click();await expect(dialog).toBeVisible();await page.locator(".mg-city-overlay").click({position:{x:2,y:2}});await expect(dialog).toHaveCount(0);expect(errors).toEqual([]);
+  if(width===390){
+   await page.goto(base+"/about/#terms");
+   await page.getByText("Third-party content licenses",{exact:true}).click();
+   const licenses=page.getByRole("link",{name:"Source and license information"});await expect(licenses).toBeVisible();await expect(licenses).toHaveAttribute("href","/images/cities/credits.html");
+   const response=await page.request.get(base+"/images/cities/credits.html");expect(response.ok()).toBe(true);expect(await response.text()).toContain("Thomas Fuhrmann");
+  }
   console.log("PASS",width,"equal cards, long city name, search and selection",boxes[0].w,boxes[0].h);
   await ctx.close();
  }
