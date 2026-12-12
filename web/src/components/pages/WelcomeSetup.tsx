@@ -7,14 +7,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { skipSetup, useAuth } from "../AuthProvider";
+import { CONTACT_PATH, contactComplete, skipSetup, useAuth } from "../AuthProvider";
 import { PhotoCropper } from "../PhotoCropper";
 import ProfilePage from "./ProfilePage";
 import { compressImage } from "@/lib/imageCompress";
+import { whatsappContact } from "@/lib/profile-validation";
 
 /** /profile/ shows the full profile; /profile/?welcome=1 the short first-login setup. */
 export function ProfileEntry() {
   const params = useSearchParams();
+  if (params.get("contact") === "1") return <ContactDetails booking={params.get("booking") === "1"} returnProfile={params.get("from") === "profile"} />;
   return params.get("welcome") === "1" ? <WelcomeSetup /> : <ProfilePage />;
 }
 
@@ -104,8 +106,9 @@ export function WelcomeSetup() {
       if (r2.error) throw r2.error;
       if (!r2.data?.length) throw new Error("Your profile isn't ready yet. Reload the page and try again.");
       await auth.client.rpc("refresh_my_profile");
-      await auth.refreshMe();
+      const member = await auth.refreshMe();
       toast("Profile saved ✓ Welcome to Minglos!");
+      if (!contactComplete(member)) { router.replace(CONTACT_PATH); return; }
       finish();
     } catch (e) {
       const m = (e as Error).message || "";
@@ -113,7 +116,7 @@ export function WelcomeSetup() {
     } finally { saving.current = false; setBusy(false); }
   }
 
-  function skip() { if (me) skipSetup(me.id); finish(); }
+  function skip() { if (me && !contactComplete(me)) { router.replace(CONTACT_PATH); return; } if (me) skipSetup(me.id); finish(); }
 
   if (loadFailed && !loaded) return (
     <section className="wrap welcome"><div className="welcome-card">
@@ -150,7 +153,7 @@ export function WelcomeSetup() {
 
         <div className="field"><label htmlFor="w-name">Full name</label>
           <input id="w-name" value={f.name} onChange={set("name")} autoComplete="name" maxLength={60} aria-invalid={bad("name")} placeholder="Your full name" /></div>
-        <div className="field"><label htmlFor="w-phone">Mobile number</label>
+        <div className="field"><label htmlFor="w-phone">WhatsApp number</label>
           <div className="phone-row"><span>+91</span><input id="w-phone" inputMode="numeric" maxLength={17} autoComplete="tel-national" value={f.phone} readOnly={phoneLocked}
             onChange={set("phone")} aria-invalid={bad("phone")} placeholder="98765 43210" /></div>
           {phoneLocked && <small className="hint">Verified ✓</small>}</div>
@@ -169,4 +172,63 @@ export function WelcomeSetup() {
       </motion.form>
     </section>
   );
+}
+
+/** A focused contact-only form. No photo, name or other profile fields are modified here. */
+function ContactDetails({ booking, returnProfile }: { booking: boolean; returnProfile: boolean }) {
+  const auth = useAuth(); const router = useRouter();
+  const { toast } = useApp();
+  const [phone, setPhone] = useState(""); const [email, setEmail] = useState("");
+  const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(""); const saving = useRef(false);
+  const uid = auth.me?.id;
+  const phoneReadOnly = !!auth.me?.phone_verified && !!auth.me?.setup?.phone;
+  useEffect(() => {
+    if (!auth.ready) return;
+    if (!auth.session) { auth.rememberNext(CONTACT_PATH); router.replace("/login/"); return; }
+    if (!auth.client || !uid) { setError("Could not load your account. Reload and try again."); return; }
+    let active = true;
+    setLoaded(false); setError("");
+    void auth.client.from("user_private").select("phone,email").eq("user_id", uid).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) { setError("Could not load your contact details. Reload and try again."); return; }
+      setPhone(whatsappContact(data.phone)?.slice(3) ?? "");
+      setEmail(data.email || auth.session?.user.email || ""); setLoaded(true);
+    });
+    return () => { active = false; };
+  }, [auth.ready, auth.session?.user.id, auth.client, uid, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!uid || !auth.client || !loaded || saving.current) return;
+    const value = whatsappContact(phone);
+    if (!value) { setError("Enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8 or 9."); return; }
+    saving.current = true; setBusy(true); setError("");
+    try {
+      if (!auth.me?.email_verified) {
+        const current = await auth.refreshMe();
+        if (!current?.email_verified) throw new Error("Verify your email using your sign-in confirmation link, then sign in again.");
+      }
+      if (!phoneReadOnly) {
+        const result = await auth.client.from("user_private").update({ phone: value }).eq("user_id", uid).select("user_id").maybeSingle();
+        if (result.error || !result.data) throw result.error || new Error("Could not save your WhatsApp number. Try again.");
+      }
+      const current = await auth.refreshMe();
+      if (!contactComplete(current)) throw new Error("Could not confirm your contact details. Please retry.");
+      toast("Contact details saved ✓");
+      router.replace(returnProfile ? "/profile/" : booking ? auth.takeNext("/events/") : await auth.routeAfterLogin("/events/"));
+    } catch (err) { setError((err as Error).message || "Could not save your contact details."); }
+    finally { saving.current = false; setBusy(false); }
+  }
+  return <section className="wrap welcome"><form className="welcome-card" onSubmit={save} noValidate>
+    <span className="eyebrow">One quick step</span><h1>Contact details</h1>
+    <p className="welcome-sub">Add your WhatsApp number for booking confirmations, meetup reminders and important updates. Your contact details stay private.</p>
+    {loaded ? <>
+      <div className="field"><label htmlFor="contact-email">Email {auth.me?.email_verified ? <span className="vtag yes">✓ Verified</span> : <span className="vtag no">Verification required</span>}</label><input id="contact-email" type="email" value={email} readOnly /></div>
+      <div className="field"><label htmlFor="contact-whatsapp">WhatsApp number <span className="hint">Required</span></label><div className="phone-row"><span>+91</span><input autoComplete="tel-national" id="contact-whatsapp" type="tel" inputMode="tel" maxLength={20} placeholder="98765 43210" value={phone} readOnly={phoneReadOnly} onChange={e => { setPhone(e.target.value); setError(""); }} /></div><small className="hint">No OTP required. Enter the number you actually use on WhatsApp.</small></div>
+      {!auth.me?.email_verified && <p className="welcome-sub">Verify your email via your existing sign-in confirmation. You can retry here after verification.</p>}
+      <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
+    </> : <p role="status">Loading your contact details…</p>}
+    {error && <p role="alert" className="welcome-err">{error}</p>}
+    {!loaded && error && <button type="button" className="btn btn-white" onClick={() => location.reload()}>Retry</button>}
+  </form></section>;
 }

@@ -41,3 +41,10 @@ export function loginReturnPath(location: Pick<Location, "pathname" | "search" |
     ? location.pathname.slice(base.length) || "/" : location.pathname;
   return safeReturnPath(pathname + location.search + location.hash, fallback);
 }
+
+/** Validate without truncating: only an Indian 10-digit mobile, optionally prefixed by +91/91/0. */
+export function whatsappContact(value: string | null | undefined): string | null {
+  const clean = (value ?? "").trim().replace(/[\s-]/g, "");
+  const national = clean.replace(/^(?:\+91|0091|91(?=\d{10}$)|0)/, "");
+  return /^[6-9]\d{9}$/.test(national) ? "+91" + national : null;
+}
