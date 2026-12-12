@@ -7,7 +7,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { type MeetEvent, eventUrl, hostNames, hostTba, relDay } from "@/lib/events";
+import { hasDoorPass } from "../plans";
+import { type MeetEvent, endsAt, eventUrl, fmtWhen, hostNames, hostTba, relDay, startsAt } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
@@ -19,6 +20,33 @@ type R = {
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
   phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number;
 };
+function guestWhatsAppNumber(phone: string | null) {
+  const compact = phone?.replace(/[\s()-]/g, "") ?? "";
+  return /^(?:\+?91|0)?([6-9]\d{9})$/.exec(compact)?.[1] ?? null;
+}
+
+function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | undefined }) {
+  if (!event || request.expired || request.status !== "approved" || endsAt(event).getTime() <= Date.now()) return null;
+  const phone = guestWhatsAppNumber(request.phone);
+  const pass = new URL("/ticket/", CONFIG.siteUrl);
+  pass.searchParams.set("id", request.plan_ref);
+  const details = `${event.title}\n${fmtWhen(startsAt(event))} IST\n\nOpen your pass (log in with your booking account):\n${pass.href}\n\nMinglos`;
+  const link = (intro: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(`${intro}\n\n${details}`)}`;
+  const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
+  return <section className="seat-v3-detail-section">
+    <h3>Guest WhatsApp</h3>
+    {!available ? <p className="muted">WhatsApp drafts are available once the guest has a confirmed pass.</p>
+      : !phone ? <p className="muted">No valid WhatsApp number on this booking.</p>
+      : <>
+        <p>Opens a draft in WhatsApp. Review the recipient and tap Send.</p>
+        <div className="rq-acts" style={{ flexWrap: "wrap" }}>
+          <a className="btn btn-ink btn-sm" href={link("Your seat is confirmed for:")} target="_blank" rel="noopener noreferrer">Send approval on WhatsApp</a>
+          <a className="btn btn-white btn-sm" href={link("Reminder: Your Minglos meetup is coming up.")} target="_blank" rel="noopener noreferrer">Send reminder on WhatsApp</a>
+        </div>
+      </>}
+  </section>;
+}
+
 const EMAIL_STATES = {
   pending: "Queued", sending: "Sending", sent: "Sent", skipped: "Skipped",
   failed: "Failed", uncertain: "Delivery uncertain",
@@ -59,6 +87,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const [declining,setDeclining]=useState(false);
   const [reason,setReason]=useState("");
   const [reviewId, setReviewId] = useState<number | null>(null);
+  const [approvedDraft, setApprovedDraft] = useState<R | null>(null);
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement | null>(null);
   const listHead = useRef<HTMLDivElement | null>(null);
@@ -90,7 +119,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const hosts = [...new Set(adminAll.filter(e => !cities || cities.includes(e.city)).map(hostNames))].sort();
   const sel = event ? byId(event) : undefined;
   const count = (s: string) => s ? rows?.counts[s] ?? 0 : rows?.all_count ?? 0;
-  const review = reviewId == null ? undefined : [...list, ...expired].find(r => r.request_id === reviewId);
+  const listedReview = reviewId == null ? undefined : [...list, ...expired].find(r => r.request_id === reviewId);
+  const review = approvedDraft?.request_id === reviewId && (!listedReview || listedReview.status === "pending")
+    ? approvedDraft : listedReview;
 
   const [about, setAbout] = useState<Map<number, { three_words: string[]; prompt_a: string | null }>>(new Map());
   useEffect(() => {
@@ -131,8 +162,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const availability = capacity.data?.[0];
   const refreshCapacity=capacity.reload;
   useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden)void refreshCapacity();},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity]);
-  const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
-  const closeReview = () => { if (actionLock.current) return; setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
+  const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setApprovedDraft(null); setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
+  const closeReview = () => { if (actionLock.current) return; setApprovedDraft(null); setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
   useEffect(() => {
     if (reviewId == null) return;
     const timer = window.setTimeout(() => reviewHeading.current?.focus(), 80);
@@ -177,6 +208,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       if (s==="declined" && !(await confirm({title:`Decline ${r.full_name || r.display_name}?`,body:"They get a 'Not this time' notification for this plan.",danger:true,ok:"Decline"}))) return;
       const {data,error}=await auth.client.rpc("review_event_seat_request", {p_id:r.request_id,p_ref:r.plan_ref,p_expected_status:r.status,p_party_size:r.party_size,p_decision:s,p_reason:s==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
       if(error)return notify("Couldn't update: "+error.message,true);
+      if (data?.outcome === "approved") setApprovedDraft({ ...r, status: "approved" });
+      else if (data?.outcome === "declined") setApprovedDraft(null);
       notify(seatReviewMessage(data?.outcome), !["approved","declined","waitlisted","kept"].includes(data?.outcome??""));
       setDeclining(false);setReason("");
     } catch { notify("Couldn’t confirm the change. Refresh the request status before retrying.", true); }
@@ -261,6 +294,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
+            <BookingWhatsApp request={review} event={evOf(review)} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
