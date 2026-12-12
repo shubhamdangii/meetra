@@ -329,18 +329,37 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
 
       <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","guests","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t} onClick={() => { setTab(t); if(t!=="overview") setDoor(false); }}>{({overview:"Overview",events:"My events",templates:"Templates",guests:"Guests",help:"Help"})[t]}</button>)}</nav>
       {tab === "overview" && <>
-        <div className="hs-stats">{[
-          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
-        ].map(([label,value]) => <div key={label}><strong>{events && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
-        {next && <article className="hs-next"><span className="eyebrow">Your next event</span><h3>{next.title}</h3><p>{fmtDT(next.starts_at)} · {next.area}</p><progress aria-label="Seats confirmed" value={Math.min(next.confirmed,next.seats)} max={Math.max(1,next.seats)}/><p>{next.confirmed} of {next.seats} confirmed · {next.pending} new requests</p><div className="hs-row"><button className="btn btn-ink btn-sm" onClick={()=>showGuests(next.plan_ref)}>View guests</button><Link className="btn btn-white btn-sm" href={`/event/?id=${next.plan_ref}`}>Live page</Link></div></article>}
+        <div className="hs-overview-grid">
+          {!events ? <div className="skeleton hs-next-placeholder" aria-label="Loading next event" /> : next ? (
+            <article className="hs-next">
+              <span className="eyebrow">Your next event</span>
+              <h3>{next.title}</h3>
+              <p className="hs-next-meta">{fmtDT(next.starts_at)} · {next.area}</p>
+              <div className="hs-next-capacity">
+                <p><strong>{next.confirmed} of {next.seats}</strong> confirmed · {next.pending} new request{next.pending === 1 ? "" : "s"}</p>
+                <progress aria-label="Seats confirmed" value={Math.min(next.confirmed, next.seats)} max={Math.max(1, next.seats)} />
+              </div>
+              <div className="hs-row">
+                <button className="btn btn-sun btn-sm" onClick={() => showGuests(next.plan_ref)}>View guests</button>
+                <Link className="btn hs-live-link btn-sm" href={`/event/?id=${next.plan_ref}`}>Live page ↗</Link>
+              </div>
+            </article>
+          ) : !loadError && !visibilityUnknown ? (
+            <div className="hs-next-empty"><h3>No upcoming events</h3><p>See your drafts and past meetups in My events.</p><button className="btn btn-white btn-sm" onClick={() => setTab("events")}>Open My events</button></div>
+          ) : null}
+          <section className="hs-quick-actions hd-actions" aria-label="Host actions">
+            <h3>Host actions</h3>
+            {doorPlans.length > 0 && <button className="btn btn-ink" aria-expanded={door} onClick={() => door ? setDoor(false) : showDoor(next && doorPlans.some(plan => plan.id === next.plan_ref && plan.day === 0) ? next.plan_ref : undefined)}>{door ? "Hide door check-in" : "📷 Door check-in"}</button>}
+            <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={openCreate}>＋ Create an event</motion.button>
+            <button className="btn btn-white" onClick={() => showTemplates()}>Browse event templates</button>
+          </section>
+        </div>
+        <div className="hs-stats hs-overview-stats">{[
+          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
+        ].map(([label,value]) => <div key={label}><strong>{events && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
       </>}
-      {tab==="overview" && <div className="hd-actions">
-        <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={openCreate}>＋ Create an event</motion.button>
-        <button className="btn btn-white" onClick={()=>{setTab("templates");setDoor(false);}}>Browse event templates</button>
-        {doorPlans.length > 0 && <button className="btn btn-ink" onClick={() => door ? setDoor(false) : showDoor()}>{door ? "Hide door" : "📷 Door check-in"}</button>}
-      </div>}
       <AnimatePresence>{tab==="overview" && door && doorPlans.length > 0 && (
         <motion.div className="hd-door" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <AdminCheckIn key={doorRef} plans={doorRef ? doorPlans.filter(p=>p.id===doorRef) : doorPlans} guestsFn="host_guest_list" />

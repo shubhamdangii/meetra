@@ -69,3 +69,63 @@
 .hs-copy-events small { display: block; }
 .hs-copy-events li .btn, .hs-review-line .btn { flex-shrink: 0; }
 .hs-review-line p { margin: 4px 0 0; }
+
+.hd .hs-tabs[aria-label] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.hs-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.hs-overview-grid .hs-next,
+.hs-next-empty,
+.hd .hs-quick-actions {
+  margin: 0;
+  padding: clamp(16px, 2.6vw, 28px);
+  border-radius: 20px;
+}
+
+.hs-overview-grid .hs-next {
+  background: #304404;
+  border-color: #304404;
+  color: #fffef5;
+  gap: 8px;
+}
+
+.hs-next .eyebrow { color: var(--sun); }
+.hs-next h3 { color: inherit; font-size: clamp(22px, 2.8vw, 34px); line-height: 1.12; }
+.hs-next-meta { color: #e4ebd5; }
+.hs-next-capacity { display: grid; gap: 5px; margin: 5px 0; }
+.hs-next-capacity p { font-size: 14px; color: #e4ebd5; }
+.hs-next-capacity strong { color: #fffef5; }
+.hs-next-capacity progress { height: 8px; accent-color: var(--sun); }
+.hs-next .hs-live-link { color: #fffef5; border-color: #b6c49e; white-space: normal; }
+.hs-next .hs-live-link:hover { background: #426014; }
+.hs-next-placeholder { min-height: 180px; }
+.hs-next-empty, .hd .hs-quick-actions { border: 1px solid var(--bd); background: var(--paper); }
+.hs-next-empty { display: grid; gap: 8px; justify-items: start; align-content: center; }
+.hd .hs-quick-actions { display: grid; align-content: start; gap: 8px; }
+.hs-quick-actions h3 { font-size: 18px; margin: 0 0 4px; }
+.hs-quick-actions .btn { width: 100%; white-space: normal; }
+.hs-overview-stats { margin-top: 14px; }
+
+@media (min-width: 800px) {
+  .hs-overview-grid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+  .hs-overview-grid > :only-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .hd .hs-tabs[aria-label] { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-block: 12px; }
+  .hd .hs-tabs button { grid-column: span 2; }
+  .hd .hs-tabs button:nth-child(n + 4) { grid-column: span 3; }
+  .hd .hd-head { padding: 12px; gap: 8px 10px; }
+  .hd .hd-av { width: 48px; height: 48px; flex: 0 0 48px; }
+  .hd .hd-head .grow { flex: 1 1 calc(100% - 65px); }
+  .hd .hd-head h2 { font-size: 21px; }
+  .hd .hd-head .muted { font-size: 13px; }
+  .hd .hd-head-btns { gap: 6px; }
+  .hd .hd-head-btns .btn { white-space: normal; min-height: 40px; padding: 5px 10px; }
+}
