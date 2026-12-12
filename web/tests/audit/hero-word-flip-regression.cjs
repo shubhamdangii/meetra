@@ -32,7 +32,7 @@ async function main() {
     }));
 
     for (const width of (process.env.WIDTHS||"320,390,430,768,1024,1366").split(",").map(Number)) {
-      const context = await browser.newContext({...(process.env.WEBKIT_EXECUTABLE && width<800 ? devices[width===768?"iPad (gen 7)":width<=375?"iPhone SE (3rd gen)":"iPhone 13"] : {}),viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:"block",deviceScaleFactor:1});
+      const context = await browser.newContext({...(process.env.WEBKIT_EXECUTABLE && width<800 ? devices[width===768?"iPad (gen 7)":width<=375?"iPhone SE (3rd gen)":"iPhone 13"] : {}),viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:"block",deviceScaleFactor:1,...(process.env.SWAP_VIDEO_DIR && width===390 ? {recordVideo:{dir:process.env.SWAP_VIDEO_DIR,size:{width:390,height:900}}}: {})});
       await context.routeWebSocket("**/*", socket=>socket.close());
       await context.route("**/*", async route=>{
         const url=new URL(route.request().url());
@@ -55,11 +55,12 @@ async function main() {
         const [swap,forWord]=[...el.querySelectorAll(".swap-fixed")].map(e=>e.getBoundingClientRect());
         const ornament=el.parentElement.querySelector("button")?.getBoundingClientRect();
         const intersects=(a,b)=>a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
-        const overlap=intersects(swap,from)||intersects(forWord,to)||intersects(from,to)||intersects(from,ornament)||intersects(to,ornament);
+        const overlaps=[intersects(swap,from),intersects(forWord,to),intersects(from,to),intersects(from,ornament),intersects(to,ornament)]; const overlap=overlaps.some(Boolean);
         const words=[...el.querySelectorAll(".swap-word-enter")];
         const flipping=words.some(w=>w.getAnimations().some(a=>a.playState==="running")&&getComputedStyle(w).transform!=="none");
         const wordCounts=words.map(w=>w.textContent.trim().split(/\s+/).length);
-        return {wordCounts,flipping,overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
+        const rows=[...el.children];const twoLines = rows.length===2 && Math.abs(swap.top-from.top)<swap.height*.8 && Math.abs(forWord.top-to.top)<forWord.height*.8 && forWord.top>swap.top && rows.every(r=>r.lastElementChild.getBoundingClientRect().right<=r.getBoundingClientRect().right+1);
+        return {boxes:{swap:swap.toJSON(),from:from.toJSON(),forWord:forWord.toJSON(),to:to.toJSON(),ornament:ornament?.toJSON()},overlaps,twoLines,wordCounts,flipping,overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
       });
       let previous=(await snapshot()).text, changed=[];
       for(let i=0;i<85&&changed.length<3;i++){
@@ -78,19 +79,23 @@ async function main() {
         expect(changed[i].time-changed[i-1].time).toBeLessThanOrEqual(2550);
       }
       for(const s of changed){
+        if(s.overlap) console.log("OVERLAP",JSON.stringify(s.boxes),s.overlaps);
+        expect(s.twoLines).toBe(true);
         expect(s.fixed).toEqual([["swap","none"],["for","none"]]);
         expect(s.wordCounts.every(n=>n<=3)).toBe(true);expect(s.visible).toBe(1);expect(s.overlap).toBeFalsy();expect(s.headingTransform).toBe("none");
         expect(s.overflow).toBeLessThanOrEqual(width+1);
         if(width<800)expect(s.gap).toBeLessThanOrEqual(30);
       }
       await page.waitForTimeout(450);
+      const settled=await snapshot();expect(settled.twoLines).toBe(true);expect(settled.overlap).toBeFalsy();
       if(process.env.SWAP_SHOTS)await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-"+width+".png"});
       await expect(headline.locator("a")).toHaveCount(0);
       await expect(hero.getByRole("button",{name:/headline animation/i})).toHaveCount(0);
       await page.emulateMedia({reducedMotion:"reduce"});
-      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-name","none");
+      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
       const still=(await snapshot()).text;
-      await expect.poll(async()=>(await snapshot()).text,{timeout:4500,intervals:[100]}).not.toBe(still);
+      await expect.poll(async()=>(await snapshot()).text,{timeout:4500,intervals:[60]}).not.toBe(still);
+      await expect.poll(async()=>(await snapshot()).flipping,{timeout:2500,intervals:[30]}).toBe(true);
       expect(errors).toEqual([]);console.log("PASS",width,"2-second flip, single phrase, compact gap, no controls, reduced motion");await context.close();
     }
     for(const count of [0,1]){
@@ -120,7 +125,7 @@ async function main() {
     await expect(initialHero.getByRole("button",{name:/headline animation/i})).toHaveCount(0);
     const initial=await initialTitle.innerText();
     await expect.poll(()=>initialTitle.innerText(),{timeout:6000,intervals:[100]}).not.toBe(initial);
-    await expect(initialHero.locator(".swap-word-enter").first()).toHaveCSS("animation-name","none");
+    await expect(initialHero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
     console.log("PASS Reduce Motion enabled before first load, no animation controls");await reduceAtLoad.close();
     const noScripts=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844},serviceWorkers:"block"});
     const staticPage=await noScripts.newPage();await staticPage.goto(base+"/",{waitUntil:"domcontentloaded"});
