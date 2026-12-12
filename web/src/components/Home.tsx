@@ -299,8 +299,8 @@ export function Hosts() {
           <Link href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
-            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
+            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
           </Link>
         </motion.div>
       ))}
