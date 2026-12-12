@@ -360,9 +360,11 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   function openAdd(card: Card) {
     const want = lockCity ?? (city || null);
     const f = { ...((want && card.variants?.find((v) => v.city === want)?.form) || card.form) };
-    const date = "";
+    const form = { ...f, city_slug: lockCity ?? f.city_slug ?? card.city, starts: "", ends: "", closes: "", host_id: admin ? f.host_id : "", maps_url: f.maps_url ?? "" };
+    const repeat = { days: [], weeks: 4 };
     setErr(""); setChooser(false);
-    setAdd({ card, date, rep: { days: [], weeks: 4 }, f: { ...f, city_slug: lockCity ?? f.city_slug ?? card.city, starts: "", ends: "", closes: "", host_id: admin ? f.host_id : "", maps_url: f.maps_url ?? "" } });
+    if (!admin && onCustomize) { onCustomize(form, repeat); return; }
+    setAdd({ card, date: "", rep: repeat, f: form });
   }
   const setF = (patch: Partial<EventFormValue>) => add && setAdd({ ...add, f: { ...add.f, ...patch } });
   const setWhen = (date: string, st: string, en: string) => add && setAdd({ ...add, date, f: { ...add.f, starts: st ? `${date}T${st}` : "", ends: en ? `${date}T${en}` : "", closes: "" } });
@@ -632,7 +634,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   {e?.pending_req && <button className="lib-pending" onClick={() => goApprovals?.(e.pending_req!)}><span className="dot" aria-hidden="true" />{e.pending_req} still waiting (old request)</button>}
                 </div>
                 <div className="lib-acts">
-                  {c.active && <motion.button whileTap={{ scale: 0.95 }} className="lib-add" onClick={() => openAdd(c)}><span className="pl" aria-hidden="true">+</span>Add date</motion.button>}
+                  {c.active && <motion.button whileTap={{ scale: 0.95 }} className="lib-add" onClick={() => openAdd(c)}><span className="pl" aria-hidden="true">+</span>{admin ? "Add date" : "Use template"}</motion.button>}
                   {canTools && <div className="lib-tools">
                     <motion.button whileTap={{ scale: 0.92 }} onClick={() => openQuick(e!, "time")} aria-label={`Reschedule ${c.title}`}><span aria-hidden="true">🗓</span><span>Reschedule</span></motion.button>
                     <motion.button whileTap={{ scale: 0.92 }} onClick={() => openQuick(e!, "place")} aria-label={`Change location of ${c.title}`}><span aria-hidden="true">📍</span><span>Location</span></motion.button>
