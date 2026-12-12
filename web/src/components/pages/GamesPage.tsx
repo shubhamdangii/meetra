@@ -5,7 +5,7 @@ import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { useEffect, useMemo, useState } from "react";
 import { DECKS, PARTY } from "@/lib/games";
-import { CONFIG } from "@/lib/config";
+import { EXTRA_GAMES } from "@/lib/extra-games";
 import { getSupabase } from "@/lib/supabase";
 import { LiveGameDirectory } from "../LiveGameDirectory";
 import "../games.css";
@@ -16,15 +16,8 @@ const ALL_GAMES = [
   ...DECKS.map((game) => ({ id: game.id, name: game.name, line: game.for, kind: "Deck" })),
   ...PARTY.map((game) => ({ id: game.id, name: game.name, line: game.line, kind: "Party game" })),
 ];
-type GameTab = "all" | "solo" | "duo" | "group" | "trending";
-const lab = [
-  {name:"Housie",line:"One live caller for digital and paper tickets.",href:"/play/?game=housie",style:"housie",mark:"90",mode:"group"},
-  {name:"Spot the Switch",line:"Find what changed across two boards of 16 objects.",href:"/playlab/index.html?game=spot",style:"spot",mark:"16",mode:"solo"},
-  {name:"Memory Match",line:"Find eight pairs on a shuffled board.",href:"/playlab/index.html?game=memory",style:"memory",mark:"08",mode:"solo"},
-  {name:"Word Scramble",line:"Unmix the letters before you peek at the hint.",href:"/playlab/index.html?game=word",style:"word",mark:"Aa",mode:"solo"},
-  {name:"Humans vs Sketch Bot",line:"Pass-and-play drawing for four or five people.",href:"/playlab/index.html?game=draw",style:"draw",mark:"✎",mode:"group"},
-];
-const gameTitle = (id:string) => id==="housie" ? "Housie" : ALL_GAMES.find(g=>g.id===id)?.name ?? id;
+type GameTab = "all" | "party" | "solo" | "duo" | "group" | "trending";
+const gameTitle = (id:string) => ALL_GAMES.find(g=>g.id===id)?.name ?? EXTRA_GAMES.find(g=>g.id===id)?.name ?? id;
 
 export default function GamesPage() {
   const [tab, setTab] = useState<GameTab>("all");
@@ -45,9 +38,11 @@ export default function GamesPage() {
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [tab]);
   const showDecks = tab === "all" || tab === "duo" || tab === "group";
-  const showParty = showDecks;
-  const visibleLab = lab.filter(game => tab === "all" || tab === game.mode);
-  const visibleParty = PARTY.filter(game => tab !== "duo" || game.min === 2);
+  const visibleParty = tab === "solo" ? [] : PARTY.filter(game => tab !== "duo" || game.min === 2);
+  const visibleExtra = EXTRA_GAMES.filter(game =>
+    tab === "all" || ((tab === "party" || tab === "group") && game.mode === "group")
+      || (tab === "duo" && game.id === "housie") || tab === game.mode);
+  const visibleGames = [...visibleParty, ...visibleExtra];
   return (
     <div className="wrap">
       <section className="page-hero games-hero">
@@ -58,21 +53,13 @@ export default function GamesPage() {
       </section>
 
       <nav className="game-filter-tabs" aria-label="Filter games" role="tablist">
-        {([ ["all", "All games"], ["solo", "Solo"], ["duo", "Duo"], ["group", "Group"], ["trending", "Trending games"] ] as [GameTab, string][]).map(([id, label]) => (
+        {([ ["all", "All Games"], ["party", "Party Games"], ["trending", "Trending"], ["solo", "Solo"], ["duo", "Duo"], ["group", "Groups"] ] as [GameTab, string][]).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`pill ${tab === id ? "on" : ""}${id === "trending" ? " trending-game-tab" : ""}`} onClick={() => setTab(id)}>
             {label}{id === "trending" && <i aria-hidden="true" />}
           </button>
         ))}
       </nav>
 
-      {!!visibleLab.length && <section className="group" aria-label="Featured games">
-        <div className="group-head"><h3>Featured games</h3></div>
-        <div className="mg-games-features">{visibleLab.map(game => {
-          const contents = <><span className={`mg-game-cover ${game.style}`} aria-hidden="true">{game.mark}</span><span className="mg-feature-label"><b>{game.name}</b><small>{game.line}</small></span></>;
-          return game.href.startsWith("/playlab/") ? <a key={game.name} href={(process.env.NEXT_PUBLIC_BASE_PATH??"")+game.href}>{contents}</a>
-            : <Link key={game.name} href={game.href}>{contents}</Link>;
-        })}</div>
-      </section>}
       {(tab === "all" || tab === "duo" || tab === "group") && <LiveGameDirectory title={gameTitle} />}
 
       {tab === "trending" && <section className="group trending-games" aria-labelledby="trending-games-title">
@@ -114,10 +101,10 @@ export default function GamesPage() {
         </div>
       </div>}
 
-      {showParty && <div className="group">
-        <div className="group-head"><h3><Wavy text="Party games" /></h3><span>{visibleParty.length} games</span></div>
+      {tab !== "trending" && !!visibleGames.length && <div className="group">
+        <div className="group-head"><h3><Wavy text={tab === "solo" ? "Solo games" : tab === "all" ? "Games" : "Party games"} /></h3><span>{visibleGames.length} games</span></div>
         <div className="party-list">
-          {visibleParty.map((p) => (
+          {visibleGames.map((p) => (
             <div key={p.id}>
               <Link href={gamePath(p.id)} prefetch={false} className="party-row">
                 <motion.span className="party-ic party-cover" whileHover={{ rotate: -6, scale: 1.06 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={gameCover(p.id, 144)} alt="" loading="lazy" decoding="async" /></motion.span>

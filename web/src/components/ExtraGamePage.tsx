@@ -1,0 +1,195 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { ExtraGame } from "@/lib/extra-games";
+import { sketchGuess, sketchTopics } from "@/lib/sketch-matcher";
+
+const range = (n: number) => Array.from({length:n},(_,i)=>i);
+function shuffle<T>(items: readonly T[]) {
+  const result = [...items];
+  for (let i=result.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [result[i],result[j]]=[result[j],result[i]];
+  }
+  return result;
+}
+
+export function ExtraGamePage({game}:{game:ExtraGame}) {
+  const [playing,setPlaying]=useState(false);
+  const image=(process.env.NEXT_PUBLIC_BASE_PATH ?? "")+`/images/games/thumbnails/${game.id}-540.webp`;
+  return <div className="wrap game-wrap mg-native-game">
+    <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
+    <section className="mg-native-header">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img alt="" src={image} width={540} height={360} />
+      <div className="gm-head">
+        <span className="eyebrow">{game.players}</span><h1>{game.name}</h1><p>{game.line}</p>
+        {game.id === "housie" && <Link className="btn btn-sun" href="/play/?game=housie">Play online with friends</Link>}
+        {!playing && <button className="btn btn-ink" type="button" onClick={()=>setPlaying(true)}>
+          {game.id==="housie" ? "Open paper-ticket caller" : "Play now"}
+        </button>}
+      </div>
+    </section>
+    {playing && <section className="panel og-panel" aria-label={`${game.name} game`}>
+      {game.id === "housie" && <PaperCaller />}
+      {game.id === "spot-the-switch" && <SpotSwitch />}
+      {game.id === "memory-match" && <MemoryMatch />}
+      {game.id === "word-scramble" && <WordScramble />}
+      {game.id === "sketch-bot" && <SketchBot />}
+    </section>}
+  </div>;
+}
+
+function PaperCaller() {
+  const [deck,setDeck]=useState<number[]>([]);
+  const [count,setCount]=useState(0);
+  const start=()=>{setDeck(shuffle(range(90).map(i=>i+1)));setCount(0);};
+  useEffect(start,[]);
+  const called=deck.slice(0,count);
+  return <div className="mg-housie">
+    <p>Give each player a paper ticket. Use the board to verify that their claimed numbers were called.</p>
+    <div className="mg-housie-top"><div><span className="eyebrow">Current number</span><strong aria-live="polite">{called.at(-1)??"—"}</strong></div>
+      <div><b>{count} of 90 called</b><div className="og-row">
+        <button className="btn btn-sun" disabled={count>=deck.length} onClick={()=>setCount(n=>Math.min(n+1,deck.length))}>Call next number</button>
+        <button className="btn btn-white" onClick={()=>{if(!count||confirm("Start a new draw?"))start();}}>Reset draw</button>
+      </div></div></div>
+    <div className="mg-number-grid" aria-label="Called numbers">{range(90).map(i=><span key={i} className={called.includes(i+1)?"called":""}>{i+1}</span>)}</div>
+  </div>;
+}
+
+const objects = [
+  ["🙂","🙁"],["🌕","🌗"],["☕","🥤"],["🍏","🍎"],["🐈","🐕"],["🎸","🎻"],["👟","🥾"],["🎈","🎀"],
+  ["🌂","☂️"],["👓","🕶️"],["📗","📕"],["🚌","🚎"],["🥕","🌽"],["🚲","🛴"],["🍋","🍊"],["🎧","🎤"],
+  ["🌵","🪴"],["🫖","🧉"],["🍇","🫐"],["🎲","🧩"],
+];
+function SpotSwitch() {
+  const [level,setLevel]=useState(0);
+  const [board,setBoard]=useState<string[][]>([]);
+  const [changed,setChanged]=useState<number[]>([]);
+  const [found,setFound]=useState<number[]>([]);
+  const [seconds,setSeconds]=useState(60);
+  const [end,setEnd]=useState(0);
+  const [miss,setMiss]=useState<number|null>(null);
+  const cleared=board.length>0&&found.length===changed.length;
+  const active=board.length>0&&!cleared&&seconds>0;
+  useEffect(()=>{
+    if(!active)return;
+    const timer=setInterval(()=>setSeconds(Math.max(0,Math.ceil((end-Date.now())/1000))),150);
+    return ()=>clearInterval(timer);
+  },[active,end]);
+  function start() {
+    const next=cleared?(level+1)%3:level;
+    setLevel(next);setBoard(shuffle(objects).slice(0,16));setChanged(shuffle(range(16)).slice(0,next===0?4:5));
+    setFound([]);setMiss(null);setSeconds(60);setEnd(Date.now()+60000);
+  }
+  return <>
+    <div className="og-row"><strong>Level {level+1} of 3</strong><span className="pill" role="timer">{seconds}s</span>
+      <button className="btn btn-sun" disabled={active} onClick={start}>{cleared?(level===2?"Play again":"Next level"):board.length?"Retry level":"Start level"}</button></div>
+    <p>Tap the objects that changed. Compare 16 on each side.</p>
+    {!!board.length&&<div className="mg-compare">{["Left","Right"].map((side,s)=><section key={side}><h3>{side}</h3><div className="mg-object-grid">
+      {board.map((pair,i)=><button key={i} type="button" disabled={!active||found.includes(i)}
+        className={found.includes(i)?"matched":seconds===0&&changed.includes(i)?"missed":miss===i?"wrong":""}
+        aria-label={`${side} item ${i+1} ${pair[s&&changed.includes(i)?1:0]}`}
+        onClick={()=>{if(Date.now()>=end)return;setMiss(changed.includes(i)?null:i);if(changed.includes(i))setFound(previous=>previous.includes(i)?previous:[...previous,i]);}}>
+        {pair[s&&changed.includes(i)?1:0]}</button>)}
+    </div></section>)}</div>}
+    <p role="status">{cleared&&level===2?"All three levels cleared.":cleared?"Level cleared.":board.length?`${seconds===0?"Time’s up. ":""}${found.length} of ${changed.length} found.`:"Three levels, one minute each."}</p>
+  </>;
+}
+
+const pairs=["🍓","🦊","🎈","🍋","🎧","⭐","🪴","🚲"];
+function MemoryMatch() {
+  const [cards,setCards]=useState<string[]>([]);
+  const [open,setOpen]=useState<number[]>([]);
+  const [found,setFound]=useState<number[]>([]);
+  const [moves,setMoves]=useState(0);
+  const reset=()=>{setCards(shuffle([...pairs,...pairs]));setOpen([]);setFound([]);setMoves(0);};
+  useEffect(reset,[]);
+  useEffect(()=>{
+    if(open.length!==2)return;
+    const timer=setTimeout(()=>setOpen([]),700);
+    return()=>clearTimeout(timer);
+  },[open]);
+  function reveal(i:number) {
+    if(open.length===2||open.includes(i))return;
+    if(!open.length){setOpen([i]);return;}
+    setMoves(m=>m+1);
+    if(cards[open[0]]===cards[i]){setFound(p=>[...p,open[0],i]);setOpen([]);}
+    else setOpen([open[0],i]);
+  }
+  return <><div className="og-row"><b>{moves} {moves===1?"move":"moves"}</b><button className="btn btn-white" onClick={reset}>Shuffle cards</button></div>
+    <div className="mg-object-grid mg-memory">{cards.map((card,i)=>{
+      const shown=open.includes(i)||found.includes(i);
+      return <button key={i} type="button" className={found.includes(i)?"matched":""} disabled={found.includes(i)}
+        aria-label={shown?`Card ${i+1}: ${card}`:`Reveal card ${i+1}`} onClick={()=>reveal(i)}>{shown?card:"?"}</button>;
+    })}</div><p role="status">{found.length===16?`All eight pairs in ${moves} moves!`:`${found.length/2} of 8 pairs found.`}</p></>;
+}
+
+const words=[["chai","A hot drink with masala"],["meetup","A plan to meet people"],["gulab","Hindi for rose"],
+  ["monsoon","The rainy season"],["weekend","Saturday and Sunday"],["jalebi","A spiral-shaped sweet"],["guitar","An instrument with strings"]];
+function scramble(word:string) {
+  const mixed=shuffle([...word]).join("");
+  return (mixed===word?word.slice(1)+word[0]:mixed).toUpperCase();
+}
+function WordScramble() {
+  const [index,setIndex]=useState(0),[letters,setLetters]=useState("AIHC"),[guess,setGuess]=useState(""),[result,setResult]=useState("");
+  const [word,hint]=words[index];
+  function next() {
+    const i=(index+1)%words.length;setIndex(i);setLetters(scramble(words[i][0]));setGuess("");setResult("");
+  }
+  return <><strong className="mg-scrambled">{letters}</strong><p>Hint · {hint}</p>
+    <form onSubmit={e=>{e.preventDefault();setResult(guess.trim().toLowerCase()===word?"Correct!":"Try a different order.");}}>
+      <label>Your word<input value={guess} onChange={e=>setGuess(e.target.value)} autoComplete="off" required /></label>
+      <div className="og-row"><button className="btn btn-sun">Check answer</button><button className="btn btn-white" type="button" onClick={next}>Next word</button></div>
+    </form><p role="status">{result}</p></>;
+}
+
+type Point = [number, number];
+function SketchBot() {
+  const [phase,setPhase]=useState<"ready"|"draw"|"guess"|"finished">("ready");
+  const [names,setNames]=useState<string[]>([]);
+  const [players,setPlayers]=useState(5);
+  const [round,setRound]=useState(0),[score,setScore]=useState({humans:0,bot:0});
+  const [guess,setGuess]=useState(""),[status,setStatus]=useState("");
+  const canvas=useRef<HTMLCanvasElement>(null),strokes=useRef<Point[][]>([]),line=useRef<Point[]|null>(null);
+  const answer=names[round];
+  function clear() {
+    strokes.current=[];line.current=null;
+    const c=canvas.current;c?.getContext("2d")?.clearRect(0,0,c.width,c.height);
+  }
+  function begin() {
+    if(!round||phase==="finished")setNames(shuffle(sketchTopics));
+    if(phase==="finished"){setRound(0);setScore({humans:0,bot:0});}
+    clear();setStatus("");setGuess("");setPhase("draw");
+  }
+  function paint(e:PointerEvent<HTMLCanvasElement>,start:boolean) {
+    if(phase!=="draw"||(!start&&!line.current))return;
+    const c=e.currentTarget, bounds=c.getBoundingClientRect(),ctx=c.getContext("2d");
+    if(!ctx)return;
+    const p:Point=[(e.clientX-bounds.x)*c.width/bounds.width,(e.clientY-bounds.y)*c.height/bounds.height];
+    if(start){c.setPointerCapture(e.pointerId);line.current=[p];strokes.current.push(line.current);return;}
+    const previous=line.current!.at(-1)!;
+    if(strokes.current.flat().length>=2500||Math.hypot(p[0]-previous[0],p[1]-previous[1])<2)return;
+    line.current!.push(p);ctx.lineWidth=5;ctx.lineCap="round";ctx.strokeStyle="#2b380e";
+    ctx.beginPath();ctx.moveTo(...previous);ctx.lineTo(...p);ctx.stroke();
+  }
+  function scoreRound() {
+    const bot=sketchGuess(strokes.current),human=guess.trim().toLowerCase().replace(/^(a|an|the) /,"");
+    setScore(s=>({humans:s.humans+Number(bot!==answer),bot:s.bot+Number(bot===answer)}));
+    setStatus(`It was ${answer?.toLowerCase()}. ${human===answer?.toLowerCase()?"Team guessed right.":"Team missed it."} Bot: ${bot?.toLowerCase()??"no guess"}.`);
+    setRound(round+1);setPhase(round+1>=players?"finished":"ready");
+  }
+  return <>
+    <p>Pass the phone to each drawer. The on-device sketch matcher scores a point if it gets the sketch right. Otherwise the humans score.</p>
+    <div className="og-row"><span className="pill">Humans {score.humans} · Bot {score.bot}</span><span>Round {Math.min(round+1,players)} of {players}</span></div>
+    {phase==="ready"&&round===0&&<label>Players<select value={players} onChange={e=>setPlayers(Number(e.target.value))}><option>4</option><option>5</option></select></label>}
+    {(phase==="ready"||phase==="finished")&&<button className="btn btn-sun" onClick={begin}>{phase==="finished"?"Play again":`Reveal prompt for player ${round+1}`}</button>}
+    {phase==="draw"&&<p><strong>Private prompt · Draw a {answer?.toLowerCase()}.</strong></p>}
+    <canvas hidden={phase!=="draw"&&phase!=="guess"} ref={canvas} className="mg-sketch" width={720} height={360} aria-label="Drawing surface"
+      onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onLostPointerCapture={()=>{line.current=null;}} />
+    {phase==="draw"&&<div className="og-row"><button className="btn btn-white" onClick={clear}>Clear</button><button className="btn btn-ink"
+      onClick={()=>{if(strokes.current.flat().length<5){setStatus("Add a few strokes first.");return;}setStatus("");setPhase("guess");}}>Pass to guessers</button></div>}
+    {phase==="guess"&&<form onSubmit={e=>{e.preventDefault();scoreRound();}}><label>Team guess<input required value={guess} onChange={e=>setGuess(e.target.value)} /></label><button className="btn btn-sun">Reveal result</button></form>}
+    <p role="status">{status} {phase==="finished"&&(score.humans===score.bot?"Tie game.":score.humans>score.bot?"Humans win.":"Bot wins.")}</p>
+  </>;
+}
