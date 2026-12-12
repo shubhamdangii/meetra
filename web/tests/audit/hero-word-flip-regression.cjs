@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
-const { chromium, expect } = require('@playwright/test');
+const { chromium, webkit, devices, expect } = require('@playwright/test');
 
 const root = process.env.CITY_OUT || path.resolve(__dirname, '../../out');
 const mime = {'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.webp':'image/webp','.woff2':'font/woff2'};
@@ -20,7 +20,7 @@ async function main() {
   let browser;
   try {
     const config = process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
-    browser = await chromium.launch(config ? {executablePath:await config.executablePath(),args:config.args} : {});
+    browser = process.env.WEBKIT_EXECUTABLE ? await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE,headless:true}) : await chromium.launch(config ? {executablePath:await config.executablePath(),args:config.args} : {});
     const start = new Date(Date.now() + 48 * 3600000);
     const events = [
       ['Board Games & Chai', 'games', 'Boards & Chai'], ['Cake Painting', 'art', 'Cake Painting'],
@@ -32,7 +32,7 @@ async function main() {
     }));
 
     for (const width of (process.env.WIDTHS||"320,390,430,768,1024,1366").split(",").map(Number)) {
-      const context = await browser.newContext({viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:"block",deviceScaleFactor:1});
+      const context = await browser.newContext({...(process.env.WEBKIT_EXECUTABLE && width<800 ? devices[width===768?"iPad (gen 7)":width<=375?"iPhone SE (3rd gen)":"iPhone 13"] : {}),viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:"block",deviceScaleFactor:1});
       await context.routeWebSocket("**/*", socket=>socket.close());
       await context.route("**/*", async route=>{
         const url=new URL(route.request().url());
@@ -56,7 +56,9 @@ async function main() {
         const ornament=el.parentElement.querySelector("button")?.getBoundingClientRect();
         const intersects=(a,b)=>a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
         const overlap=intersects(swap,from)||intersects(forWord,to)||intersects(from,to)||intersects(from,ornament)||intersects(to,ornament);
-        return {overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
+        const words=[...el.querySelectorAll(".swap-word-enter")];
+        const flipping=words.some(w=>w.getAnimations().some(a=>a.playState==="running")&&getComputedStyle(w).transform!=="none");
+        return {flipping,overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
       });
       let previous=(await snapshot()).text, changed=[];
       for(let i=0;i<85&&changed.length<3;i++){
@@ -66,6 +68,8 @@ async function main() {
       }
       console.log("TIMING",width,changed.map((s,i)=>({text:s.text,delta:i?s.time-changed[i-1].time:0,gap:s.gap})));
       expect(changed.length).toBe(3);
+      expect(changed.some(s=>s.flipping)).toBe(true);
+      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
       expect(changed.some(s=>s.text.includes("Board Games & Chai"))).toBe(true);
       expect(changed.some(s=>s.text.includes("Cake Painting"))).toBe(true);
       for(let i=1;i<changed.length;i++){
@@ -78,20 +82,39 @@ async function main() {
         expect(s.overflow).toBeLessThanOrEqual(width+1);
         if(width<800)expect(s.gap).toBeLessThanOrEqual(30);
       }
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(450);
       if(process.env.SWAP_SHOTS)await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-"+width+".png"});
       await hero.getByRole("button",{name:"Pause headline animation"}).click();
       const paused=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(paused);
       await hero.getByRole("button",{name:"Resume headline animation"}).click();
       await expect(hero.getByRole("button",{name:"Pause headline animation"})).toBeVisible();
       await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(paused);
-      await page.emulateMedia({reducedMotion:"reduce"});await page.reload({waitUntil:"domcontentloaded"});
-      await expect(hero.getByRole("button",{name:/headline animation/})).toBeHidden();
+      if(width===390) {
+        await page.keyboard.press("Tab");
+        await headline.locator("a").focus();
+        await expect.poll(()=>headline.locator("a").evaluate(el=>el.matches(":focus-visible"))).toBe(true);
+        const held=(await snapshot()).text;
+        await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(held);
+        await hero.getByRole("button",{name:"Pause headline animation"}).focus();
+        await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(held);
+      }
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await expect(hero.getByRole("button",{name:"Play headline animation"})).toBeVisible();
+      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-name","none");
       const still=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(still);
+      await hero.getByRole("button",{name:"Play headline animation"}).click();
+      await expect(hero.getByRole("button",{name:"Pause headline animation"})).toBeVisible();
+      await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(still);
+      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
+      await expect(hero.locator(".swap-word-enter").first()).not.toHaveCSS("animation-name","none");
+      if(process.env.SWAP_SHOTS && width===390) {
+        await page.waitForTimeout(450);
+        await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-reduced-motion-play-390.png"});
+      }
       expect(errors).toEqual([]);console.log("PASS",width,"2-second flip, single phrase, compact gap, pause, reduced motion");await context.close();
     }
     for(const count of [0,1]){
-      const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+      const context=await browser.newContext({...(process.env.WEBKIT_EXECUTABLE ? devices["iPhone 13"] : {}),viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
       await context.routeWebSocket("**/*",socket=>socket.close());
       await context.route("**/*",route=>{
         const url=new URL(route.request().url());if(url.origin===base)return route.continue();
@@ -109,6 +132,17 @@ async function main() {
       }
       console.log("PASS",count,"city events fallback");await context.close();
     }
+    const reduceAtLoad=await browser.newContext({...(process.env.WEBKIT_EXECUTABLE?devices["iPhone 13"]:{}),viewport:{width:390,height:844},reducedMotion:"reduce",serviceWorkers:"block"});
+    await reduceAtLoad.routeWebSocket("**/*",socket=>socket.close());
+    await reduceAtLoad.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.fulfill({json:[]}));
+    const reducePage=await reduceAtLoad.newPage();await reducePage.goto(base+"/",{waitUntil:"domcontentloaded"});
+    const initialHero=reducePage.locator(".swap-hero"), initialTitle=initialHero.locator("h1");
+    await expect(initialHero.getByRole("button",{name:"Play headline animation"})).toBeVisible();
+    const initial=await initialTitle.innerText();await reducePage.waitForTimeout(2250);expect(await initialTitle.innerText()).toBe(initial);
+    await initialHero.getByRole("button",{name:"Play headline animation"}).click();
+    await expect.poll(()=>initialTitle.innerText(),{timeout:6000,intervals:[100]}).not.toBe(initial);
+    await expect(initialHero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
+    console.log("PASS Reduce Motion enabled before first load, explicit Play");await reduceAtLoad.close();
     const noScripts=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844},serviceWorkers:"block"});
     const staticPage=await noScripts.newPage();await staticPage.goto(base+"/",{waitUntil:"domcontentloaded"});
     await expect(staticPage.locator(".swap-hero h1")).toContainText("a table of new friends.");
