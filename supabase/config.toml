@@ -338,3 +338,9 @@ verify_jwt = false   # only the database calls it, with the X-Push-Secret header
 
 [functions.razorpay-webhook]
 verify_jwt = false   # Razorpay calls it; protected by the X-Razorpay-Signature check instead
+
+[functions.booking-whatsapp-worker]
+verify_jwt = false   # scheduler hook, authenticated by a separate high-entropy shared secret
+
+[functions.booking-whatsapp-webhook]
+verify_jwt = false   # Meta callback, authenticated by signed request body

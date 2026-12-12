@@ -19,6 +19,7 @@ import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavig
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { usePushToggle } from "../Notifications";
+import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
 type Form = {
   displayName: string; city: string; occupation: string; bio: string; fullName: string; dob: string; gender: string;
@@ -383,6 +384,7 @@ function ProfileForm() {
           : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unknown"} onClick={async () => { await push.enable(); }}>{push.busy ? "Enabling…" : "Enable"}</button>}
       </section>}
 
+      {auth.session && <BookingWhatsAppSettings />}
       {auth.session && <SavedAlertPreference />}
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
