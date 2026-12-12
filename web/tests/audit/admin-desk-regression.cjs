@@ -596,9 +596,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
  await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
- await check('WhatsApp drafts on mobile follow the approved booking and link to the signed-in pass',async()=>{
-   const f=await fixture({width:390}),{page:p,state:s}=f;
+ await check('WhatsApp drafts on mobile follow the approved booking with current timing and venue release',async()=>{
+   const f=await fixture({width:390}),{page:p,state:s,ctx}=f;
    Object.assign(s.plans[3],{host_id:17,host_name:'Riya',price:0,price_type:'free'});
+   const venue='Domis Cafe, opposite Shivaji Park';
+   const maps='https://maps.app.goo.gl/test-minglos';
+   await p.route('**/rpc/my_event_location',r=>r.fulfill({json:{allowed:true,address:venue,maps_url:maps}}));
+   const opened=[];
+   await ctx.route('https://wa.me/**',r=>{opened.push(new URL(r.request().url()).searchParams.get('text'));return r.fulfill({body:'Isolated draft test'});});
    const phone=process.env.WA_TEST_PHONE||'+919876543210';
    Object.assign(s.seats[0],{phone});
    await p.reload();
@@ -608,15 +613,34 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(approval).toHaveCount(0);
    await p.getByRole('button',{name:'Approve',exact:true}).click();
    await expect(approval).toBeVisible();
-   for (const [action,prefix] of [[approval,'Your seat is confirmed'],[reminder,'Reminder:']]) {
+   for (const action of [approval,reminder]) {
      const draft=new URL(await action.getAttribute('href'));
      expect(draft.origin).toBe('https://wa.me');
      expect(draft.pathname).toBe('/'+phone.replace(/\D/g,''));
-     expect(draft.searchParams.get('text')).toContain(prefix);
      expect(draft.searchParams.get('text')).toContain('Boards & Chai');
-     expect(draft.searchParams.get('text')).toContain('https://minglos.in/ticket/?id=memory-804');
      expect(await action.getAttribute('rel')).toBe('noopener noreferrer');
    }
+   const initialApproval=new URL(await approval.getAttribute('href')).searchParams.get('text');
+   expect(initialApproval).toContain('Hey! 💚 Team Minglos here.');
+   expect(initialApproval).toContain('🎟️ Your Plans & Passes:\nhttps://minglos.in/saved/');
+   expect(initialApproval).not.toContain(venue);
+   expect(initialApproval).not.toContain(maps);
+
+   const start=Date.parse(s.plans[3].starts_at);
+   await p.clock.setFixedTime(start-134*60000);
+   await reminder.click();
+   await expect.poll(()=>opened.length).toBe(1);
+   expect(opened[0].split('\n')).toHaveLength(2);
+   expect(opened[0]).toContain('2 hours to go for Boards & Chai');
+
+   await p.clock.setFixedTime(start-105*60000);
+   await approval.click();
+   await expect.poll(()=>opened.length).toBe(2);
+   expect(opened[1]).toContain(venue);
+   expect(opened[1]).toContain(maps);
+   expect(opened[1]).toMatch(/– .+ IST/);
+   await p.clock.setFixedTime(new Date());
+
    expect(s.updates.length).toBe(1);
    await p.getByRole('dialog',{name:'Request details'}).getByRole('button',{name:'Close',exact:true}).click();
    await p.getByRole('button',{name:/^Approved/}).click();
