@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { DECKS, PARTY } from "./games";
+import { EXTRA_GAMES } from "./extra-games";
 import { MERCH } from "./merch";
 import { GOURANSH_LIVE_PLAN_REF, eventAlbumPhotos } from "./eventAlbums";
 import { getPublicMeetupCities, publicSeoImage, readPublicRows } from "./event-seo.server";
@@ -10,7 +11,8 @@ import { publicAreaLabel } from "./geo";
 import { pageMeta } from "./seo";
 
 export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: g.blurb, group: g.for })),
-  ...PARTY.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players }))];
+  ...PARTY.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players })),
+  ...EXTRA_GAMES.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players }))];
 export const gameSeo = (game: typeof gamePages[number]) => ({
   title: `Play ${game.name} · Free party game`, description: `${game.summary} Play with friends on Minglos. ${game.group}.`, path: gamePath(game.id),
   image: shareImagePath(`game-${game.id}`), alt: game.name,

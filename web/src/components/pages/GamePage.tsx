@@ -12,6 +12,8 @@ import { CONFIG } from "@/lib/config";
 import { gamePath } from "@/lib/public-pages";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { GameSession, useGameState, clearGameRound } from "@/lib/game-session";
+import { EXTRA_GAMES } from "@/lib/extra-games";
+import { ExtraGamePage } from "../ExtraGamePage";
 import { GAME_GUIDES } from "@/lib/game-guides";
 import { store } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
@@ -53,8 +55,10 @@ function GameContent({ id, legacy = false }: { id: string; legacy?: boolean }) {
   const deck = DECKS.find((d) => d.id === id);
   const party = PARTY.find((p) => p.id === id);
   // tab title for this game ("Two Truths & a Lie · Games · minglos")
-  const gameName = deck?.name ?? party?.name;
+  const extra = EXTRA_GAMES.find(game => game.id === id);
+  const gameName = deck?.name ?? party?.name ?? extra?.name;
   useSeoHead(gameName && legacy ? { title: `${gameName} · Games · ${CONFIG.brand}`, canonical: CONFIG.siteUrl + gamePath(id) } : null);
+  if (extra) return <ExtraGamePage key={id} game={extra} />;
   if (!deck && !party) return (
     <section className="wrap page-hero"><h1>That game <span className="serif">rolled away.</span></h1><p>Pick another one.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/games/">All games →</Link></div></section>
