@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minglos Playlab</title>
+<style>
+:root{--ink:#263807;--line:#dfe3d4;--paper:#fffef8;--bg:#f7f6ed;--lime:#efff43;--muted:#596546;--violet:#e5ddff;--peach:#ffd9c4}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}button,select,input{font:inherit;color:inherit}button,a,select{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:default;opacity:.5}a{color:inherit}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7052e2;outline-offset:3px}[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.03;letter-spacing:-.06em}.wrap{width:min(1190px,calc(100% - 48px));margin:auto}.top{background:var(--paper);border-bottom:1px solid var(--line)}.top .wrap{display:flex;align-items:center;gap:26px;min-height:70px}.logo{font-size:34px;font-weight:950;letter-spacing:-.105em;text-decoration:none}.top nav{display:flex;gap:16px;margin-left:auto;flex-wrap:wrap}.top nav a{text-decoration:none;font-weight:700;font-size:14px}.top nav a:hover{text-decoration:underline}.pill,.btn{border:1px solid var(--line);border-radius:999px;padding:10px 16px;background:var(--paper);font-weight:750;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:1.2}.btn.main{background:var(--lime);border-color:var(--ink);color:var(--ink);box-shadow:0 3px 0 #9da92d}.btn.dark{background:var(--ink);color:white;border-color:var(--ink)}.btn:active{transform:translateY(2px);box-shadow:none}.hero{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:34px;background:#263807;color:var(--paper);border-radius:32px;margin:25px 0 42px;min-height:350px;padding:clamp(24px,5vw,60px);overflow:hidden}.hero h1{font-size:clamp(50px,7.7vw,94px);font-weight:900;line-height:.88}.hero em{color:var(--lime);font-style:normal}.hero p{margin:19px 0;color:#eef1d9;max-width:440px}.kicker{font-weight:850;text-transform:uppercase;letter-spacing:.13em;font-size:13px}.hero .kicker{color:#e7edaf;display:block;margin-bottom:12px}.hero-art{display:grid;place-items:center;min-height:245px;position:relative;isolation:isolate}.hero-art::before{content:"";width:min(85%,270px);aspect-ratio:1;border:1px dashed #c6d47c;border-radius:50%;position:absolute;transform:rotate(-12deg)}.art{width:128px;height:143px;display:grid;place-items:center;position:absolute;border-radius:22px;border:2px solid #263807;box-shadow:0 9px 0 #172305;font-size:56px}.art.one{transform:translate(-72px,9px) rotate(-20deg);background:var(--peach)}.art.two{transform:translate(71px,10px) rotate(19deg);background:var(--violet)}.art.three{transform:translateY(-11px) rotate(-6deg);background:var(--lime);z-index:1;font-size:60px;font-weight:950;color:var(--ink);line-height:1}.art.three small{font-size:14px;letter-spacing:.14em;margin-top:-36px}.section{margin:36px 0 48px;scroll-margin-top:24px}.section h2{font-size:clamp(32px,5vw,53px);font-weight:900}.section>p{margin:9px 0 18px;color:var(--muted)}.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.tile{border:1px solid var(--line);border-radius:24px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;min-width:0}.tile .copy{padding:17px;display:flex;flex-direction:column;gap:9px;flex:1}.tile h3{font-size:27px;font-weight:850}.tile p{color:var(--muted)}.tile .btn{align-self:flex-start;margin-top:auto}.tile .visual{display:grid;place-items:center;height:145px;overflow:hidden;position:relative;font-size:64px}.visual.lime{background:#e9f3b2}.visual.violet{background:var(--violet)}.visual.peach{background:var(--peach)}.visual.pink{background:#ffddeb}.visual.blue{background:#d8eef7}.visual span{filter:drop-shadow(0 6px 0 #0001)}.categories{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.categories [aria-pressed=true],.modes [aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}.moments .visual{height:195px}.table{position:absolute;left:50%;top:21px;translate:-50%;width:148px;height:106px;border-radius:50%;background:#8e563b;border:5px solid #673b25;box-shadow:0 9px 0 #673b25;display:flex;justify-content:center;align-items:center;gap:7px;font-size:24px}.chair{position:absolute;top:135px;left:50%;translate:-50%;width:54px;height:45px;border-radius:12px 12px 22px 22px;background:#e89f44;border:3px solid #634322;box-shadow:0 4px 0 #634322;transition:transform .58s cubic-bezier(.2,1.4,.4,1)}.sat .chair{transform:translateY(-28px)}.extra{opacity:0;transform:translateY(15px);transition:opacity .3s .2s,transform .45s .2s}.sat .extra{opacity:1;transform:none}.slip{font-size:14px;font-weight:850;background:#fffbec;padding:9px 14px;border-radius:4px;position:absolute;transform:translateY(65px) rotate(-7deg) scaleY(.2);transform-origin:top;opacity:0;transition:.35s}.unfold .slip{transform:translateY(54px) rotate(-7deg) scaleY(1);opacity:1}.chat{display:flex;flex-direction:column;gap:8px;padding:14px;width:100%;font-size:14px}.bubble{max-width:86%;background:white;border-radius:15px 15px 15px 3px;padding:10px 13px}.bubble.reply{align-self:flex-end;background:#293b0b;color:white;border-radius:15px 15px 3px 15px;opacity:0;transform:translateY(8px);transition:.35s}.reading .reply{opacity:1;transform:none}.game{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:clamp(14px,3vw,28px);margin-top:18px;scroll-margin-top:12px}.game h2{margin-bottom:10px}.status{margin:10px 0;min-height:24px}.modes,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.modes{margin:12px 0 16px}.housie{display:grid;grid-template-columns:1fr 1.45fr;gap:20px}.board,.panel{background:#f3f4e6;border:1px solid var(--line);border-radius:20px;padding:16px;min-width:0}.board-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:8px}.board-grid span,.ticket>*{display:grid;place-items:center;border-radius:7px;min-height:28px;font-size:13px;font-weight:750;background:white;border:1px solid #dfe3d4}.board-grid .called{background:#425720;color:white}.board-grid .latest{background:var(--lime);color:var(--ink);border-color:var(--ink)}.ball{display:grid;place-items:center;border:1px solid #607231;border-radius:50%;width:88px;height:88px;background:var(--lime);font-size:46px;font-weight:900;margin:8px 0 12px}.ticket{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin:10px 0}.ticket button{padding:0;min-height:35px}.ticket button[aria-pressed=true]{background:var(--ink);color:white}.ticket button:disabled{opacity:.72}.ticket span{background:#e1e4d2}.row label{font-weight:700}.field{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:white;min-height:42px;max-width:100%}.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:660px;margin:14px auto}.compare h3{font-size:21px;margin-bottom:8px}.objects,.memory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.objects button,.memory button{border:1px solid var(--line);border-radius:9px;background:white;aspect-ratio:1;min-width:0;font-size:clamp(16px,5vw,38px);padding:0;line-height:1}.objects button.found,.memory button.matched{background:#d8ed95;opacity:1}.objects button.wrong{background:#ffd5d3}.objects button.missed{border:2px dashed #a24a15;opacity:1}.objects button:disabled{opacity:.9}.memory{max-width:480px;margin:12px 0}.memory button{background:#e5ddff;font-weight:900}.memory button.open{background:white}.drawing{max-width:740px}.drawing canvas{background:white;border:2px dashed #c2c8aa;border-radius:16px;width:100%;aspect-ratio:2;display:block;touch-action:none;margin:10px 0}.drawing canvas.frozen{touch-action:auto}.score{display:flex;gap:8px;flex-wrap:wrap}.letters{display:inline-block;font-size:clamp(28px,7vw,48px);letter-spacing:.18em;font-weight:900;background:var(--violet);border-radius:14px;padding:14px 18px;margin:12px 0}.fine{font-size:14px;color:var(--muted)}.foot{padding:25px 0 35px;border-top:1px solid var(--line);color:var(--muted)}
+@media(max-width:800px){.hero{gap:10px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.housie{grid-template-columns:1fr}.moments .tile:last-child{grid-column:1/-1}}@media(max-width:560px){.wrap{width:calc(100% - 24px)}.top .wrap{min-height:58px;gap:8px}.top nav{gap:9px}.top nav a{font-size:13px}.logo{font-size:29px}.hero{grid-template-columns:1fr;margin-top:12px;margin-bottom:28px;border-radius:23px;padding:23px}.hero-art{min-height:160px}.hero-art::before{width:175px}.art{width:85px;height:95px;border-radius:15px;font-size:36px}.art.one{transform:translate(-49px,7px) rotate(-20deg)}.art.two{transform:translate(49px,7px) rotate(19deg)}.art.three{font-size:41px}.art.three small{font-size:10px;margin-top:-25px}.section{margin:26px 0 35px}.tiles{gap:9px}.tile{border-radius:17px}.tile .copy{padding:11px;gap:7px}.tile h3{font-size:21px}.tile .visual{height:103px;font-size:43px}.moments{grid-template-columns:1fr}.moments .visual{height:175px}.chair{top:125px}.board,.panel{padding:10px}.board-grid{gap:2px}.board-grid span{min-height:24px}.compare{gap:6px}.compare .panel{padding:5px}.objects{gap:2px}.objects button{border-radius:5px}.modes .btn,.categories .btn{padding:8px 11px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+<header class="top"><div class="wrap"><a class="logo" href="#top">minglos</a><nav aria-label="Preview"><a href="#games">Games</a><a href="../games/">All Minglos games</a></nav></div></header>
+<main id="top" class="wrap">
+<section class="hero"><div><span class="kicker">Minglos games · play on this device</span><h1>Good games.<br><em>Better company.</em></h1><p>Call Housie for the whole room, race the clock solo, or challenge the sketch matcher.</p><button class="btn main" data-open="housie">Try Housie</button></div><div class="hero-art" aria-hidden="true"><div class="art one">🎨</div><div class="art two">🧩</div><div class="art three">27<small>CALLED</small></div></div></section>
+<section id="games" class="section"><h2>Pick a game</h2><p>Solo games and pass-and-play. To play Housie on separate phones, <a href="../play/?game=housie">open an online room</a>.</p>
+<div class="categories" aria-label="Game categories"><button class="btn" aria-pressed="true" data-filter="all">All games</button><button class="btn" aria-pressed="false" data-filter="solo">Solo</button><button class="btn" aria-pressed="false" data-filter="family">Family</button><button class="btn" aria-pressed="false" data-filter="team">Teams</button></div>
+<div class="tiles">
+<article class="tile" data-category="family team"><div class="visual lime" aria-hidden="true"><span>🎟️</span></div><div class="copy"><span class="kicker">Phone or paper</span><h3>Housie</h3><p>One caller. One board. Bring your own ticket or use ours.</p><button class="btn dark" data-open="housie">Open Housie</button></div></article>
+<article class="tile" data-category="solo family"><div class="visual violet" aria-hidden="true"><span>🙂 · 🙁</span></div><div class="copy"><span class="kicker">Solo · 60 sec</span><h3>Spot the Switch</h3><p>Two sets of 16 objects. Find every pair that changed.</p><button class="btn dark" data-open="spot">Start challenge</button></div></article>
+<article class="tile" data-category="team family"><div class="visual peach" aria-hidden="true"><span>✏️ 🧠</span></div><div class="copy"><span class="kicker">Teams · 4–5 people</span><h3>Humans vs Sketch Bot</h3><p>Take turns drawing. Can the other side recognize your sketch?</p><button class="btn dark" data-open="draw">Try drawing demo</button></div></article>
+<article class="tile" data-category="solo family"><div class="visual pink" aria-hidden="true"><span>🍓 🍓</span></div><div class="copy"><span class="kicker">Solo or pass the phone</span><h3>Memory Match</h3><p>Flip two cards. Remember where the matching ones are hiding.</p><button class="btn dark" data-open="memory">Play Memory Match</button></div></article>
+<article class="tile" data-category="solo"><div class="visual blue" aria-hidden="true"><span style="font-size:.65em;font-weight:950;letter-spacing:.08em">A I H C</span></div><div class="copy"><span class="kicker">Solo · word puzzle</span><h3>Word Scramble</h3><p>Unscramble everyday words, from chai to weekends.</p><button class="btn dark" data-open="word">Play Word Scramble</button></div></article>
+</div>
+<div id="play" class="game" hidden>
+<div class="row" style="justify-content:space-between"><h2 id="game-title" tabindex="-1"></h2><button class="btn" id="close">Close game</button></div>
+<div id="housie" hidden>
+<div class="modes" aria-label="Ticket mode"><button class="btn" data-mode="digital" aria-pressed="true">Phone ticket</button><button class="btn" data-mode="paper" aria-pressed="false">Paper-ticket caller</button></div>
+<div class="housie"><div class="panel"><h3>Caller</h3><output id="ball" class="ball" aria-label="Last number">—</output><div class="row"><button id="call" class="btn main">Call next number</button><button id="reset-house" class="btn">New game</button></div><label id="voice-wrap" class="row" style="margin-top:10px"><input type="checkbox" id="voice"> Read numbers aloud</label><p id="recent" class="fine" style="margin-top:8px">Recent calls will appear here.</p></div><div class="board"><h3 id="called-heading">Called numbers · 0 of 90</h3><div class="board-grid" id="calls" aria-labelledby="called-heading"></div></div></div>
+<p id="house-status" role="status" class="status"></p>
+<div class="panel" id="digital"><h3>Your phone ticket</h3><p class="fine">Tap called numbers to mark them. Choose a pattern to verify it.</p><div id="ticket" class="ticket" aria-label="Housie ticket"></div><div class="row"><select class="field" id="pattern" aria-label="Claim pattern"><option>Early Five</option><option>Top Line</option><option>Middle Line</option><option>Bottom Line</option><option>Full House</option></select><button class="btn dark" id="claim">Check claim</button></div></div>
+<div class="panel" id="paper" hidden><h3>Verify a paper ticket</h3><p class="fine">Enter the numbers claimed. The board checks whether they were called. Check the pattern against the actual ticket.</p><form id="paper-form" class="row" style="margin-top:9px"><input class="field" id="paper-numbers" aria-label="Claimed paper numbers" placeholder="Example 4, 27, 53" required><button class="btn dark">Check numbers</button></form></div>
+</div>
+<div id="spot" hidden><p>Tap any object that changed between the two boards. Find 4–5 changes in each 60-second round.</p><div class="row" style="margin-top:9px"><span class="pill" id="spot-level"></span><span class="pill" id="spot-timer"></span><button class="btn dark" id="spot-start">Start level</button></div><p class="status" role="status" id="spot-status"></p><div class="compare" id="compare" hidden><div class="panel"><h3>Left</h3><div class="objects" id="left"></div></div><div class="panel"><h3>Right</h3><div class="objects" id="right"></div></div></div></div>
+<div id="draw" class="drawing" hidden><p>Pass this device around. Everyone draws once. A correct demo opponent guess scores for the opponent, otherwise Humans score.</p><p class="fine">The preview uses a local sketch matcher for five simple shapes. A connected AI model and online rooms would be a separate build.</p><div class="score" style="margin:10px 0"><span class="pill" id="draw-round"></span><span class="pill" id="draw-score"></span></div><div class="row"><label>Players <select class="field" id="players"><option>4</option><option selected>5</option></select></label><button class="btn" id="draw-reset">Reset match</button></div><p class="status" id="draw-status" role="status">Pass the phone to player 1 and reveal the private prompt.</p><button class="btn main" id="draw-next">Reveal prompt</button><div id="draw-tools" hidden><p id="prompt"></p><canvas id="canvas" width="720" height="360" aria-label="Sketch pad"></canvas><div class="row" id="pen"><button class="btn" id="clear">Clear sketch</button><button class="btn dark" id="lock">Pass to guessers</button></div><form class="row" id="guess" hidden><input class="field" id="guess-text" placeholder="Team guess" aria-label="Team guess" required><button class="btn dark">Reveal scores</button></form></div></div>
+<div id="memory" hidden><p>Match all eight pairs.</p><div class="row"><span class="pill" id="moves"></span><button class="btn" id="memory-reset">Shuffle cards</button></div><div class="memory" id="memory-grid"></div><p class="status" role="status" id="memory-status"></p></div>
+<div id="word" hidden><p>Type the word these letters make.</p><div class="letters" id="letters"></div><p id="word-hint"></p><form class="row" id="word-form" style="margin-top:12px"><input class="field" id="word-input" aria-label="Your word" required autocomplete="off"><button class="btn dark">Check answer</button><button type="button" class="btn" id="word-next">Next word</button></form><p class="status" id="word-status" role="status"></p></div>
+</div>
+</section>
+<section id="moments" class="section" hidden><h2>Three little landing moments</h2><p>Tap to see what each interaction would feel like on Minglos.</p>
+<div class="tiles moments">
+<article class="tile"><div class="visual lime" id="chair-scene" aria-hidden="true"><div class="table">☕ ☕ <span class="extra">☕</span></div><div class="chair"></div></div><div class="copy"><h3>Pull up a chair</h3><p id="chair-copy" aria-live="polite">There’s room for one more.</p><button class="btn dark" id="pull">Pull up a chair</button><a id="meetups" class="btn main" href="https://minglos.in/events/" hidden>Explore meetups</a></div></article>
+<article class="tile"><div class="visual peach" id="chai-scene" aria-hidden="true"><span>☕</span><span class="slip">MINGLOS CHAI SLIP</span></div><div class="copy"><h3>Lucky chai slip</h3><p id="chai-copy" aria-live="polite">Something’s tucked under your chai.</p><button class="btn dark" id="chai">Unfold the slip</button></div></article>
+<article class="tile"><div class="visual violet" id="chat-scene"><div class="chat"><span class="bubble">Main akela aa raha hoon. Kisi ko jaanta bhi nahi.</span><span class="bubble reply" id="reply" hidden>Perfect. Baaki log bhi yahi soch ke aa rahe hain. Host ko bas ek hello bol dena.</span></div></div><div class="copy"><h3>Main akela aa raha hoon</h3><p>That first hello gets easier.</p><button class="btn dark" id="chat">See the reply</button></div></article>
+</div></section></main>
+<footer class="foot"><div class="wrap">Minglos Playlab · Local games</div></footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const buttons = (selector, fn) => document.querySelectorAll(selector).forEach(button => button.addEventListener('click', () => fn(button)));
+const shuffled = values => {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
+const seq = count => Array.from({length:count}, (_, i) => i);
+const names = {housie:'Housie',spot:'Spot the Switch',draw:'Humans vs Sketch Bot',memory:'Memory Match',word:'Word Scramble'};
+let openGame = null, opener;
+buttons('[data-filter]', b => {
+  document.querySelectorAll('[data-filter]').forEach(t => t.setAttribute('aria-pressed',t===b));
+  document.querySelectorAll('[data-category]').forEach(tile => tile.hidden = b.dataset.filter !== 'all' && !tile.dataset.category.split(' ').includes(b.dataset.filter));
+});
+buttons('[data-open]', b => {
+  openGame = b.dataset.open; opener = b;
+  $('play').hidden = false;
+  Object.keys(names).forEach(id => $(id).hidden = id !== openGame);
+  $('game-title').textContent = names[openGame]; $('game-title').focus({preventScroll:true});
+  $('play').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+});
+$('close').onclick = () => { $('play').hidden = true; opener?.focus(); };
+$('pull').onclick = () => {
+  $('chair-scene').classList.add('sat'); $('chair-copy').textContent = 'Teri chai bhi mangwa li. Ab aa bhi ja.';
+  $('pull').hidden = true; $('meetups').hidden = false; $('meetups').focus();
+};
+const slips = ['Tera next dost shayad abhi yehi page scroll kar raha hai.','Chai strong rakho. Weekend plans bhi.','Akele aana allowed hai. Akele chai peena optional.'];
+let slip = -1;
+$('chai').onclick = () => {
+  slip = (slip + 1) % slips.length;
+  $('chai-scene').classList.add('unfold'); $('chai-copy').textContent = slips[slip]; $('chai').textContent = 'Try another slip';
+};
+$('chat').onclick = () => {
+  $('reply').hidden = false; requestAnimationFrame(() => $('chat-scene').classList.add('reading'));
+  $('reply').setAttribute('role','status'); $('chat').disabled = true; $('chat').textContent = 'Reply revealed';
+};
+
+let deck, called, ticket, marked, claims;
+const ranges = [[1,9],[10,19],[20,29],[30,39],[40,49],[50,59],[60,69],[70,79],[80,90]];
+function newTicket() {
+  const slots = Array.from({length:3},()=>Array(9).fill(null));
+  const columns = shuffled(seq(9));
+  const picks = [columns.slice(0,3),columns.slice(3,6),columns.slice(6,9)].map(
+    group => [...group,...shuffled(columns.filter(c=>!group.includes(c))).slice(0,2)]
+  );
+  ranges.forEach(([min,max],col)=>{
+    const rows = seq(3).filter(row=>picks[row].includes(col));
+    const values = shuffled(seq(max-min+1).map(n=>n+min)).slice(0,rows.length).sort((a,b)=>a-b);
+    rows.forEach((row,index)=>slots[row][col]=values[index]);
+  });
+  return slots;
+}
+function updateTicket() {
+  for(const button of $('ticket').querySelectorAll('button')) {
+    const n=Number(button.dataset.number);
+    button.disabled=!called.includes(n); button.setAttribute('aria-pressed',marked.has(n));
+  }
+}
+function houseReset() {
+  deck=shuffled(seq(90).map(n=>n+1)); called=[]; marked=new Set(); claims=new Set(); ticket=newTicket();
+  const cells=seq(90).map(i=>Object.assign(document.createElement('span'),{textContent:i+1}));
+  $('calls').replaceChildren(...cells);
+  $('ticket').replaceChildren(...ticket.flat().map(n=>{
+    if(!n) return document.createElement('span');
+    const button=document.createElement('button'); button.type='button';button.textContent=n;button.dataset.number=n;
+    button.onclick=()=>{if(marked.has(n))marked.delete(n);else marked.add(n);updateTicket();};
+    return button;
+  }));
+  $('ball').textContent='—'; $('called-heading').textContent='Called numbers · 0 of 90';
+  $('recent').textContent='Recent calls will appear here.'; $('call').disabled=false;
+  $('house-status').textContent='Ready to call the first number.'; updateTicket();
+}
+buttons('[data-mode]',b=>{
+  $('digital').hidden=b.dataset.mode!=='digital'; $('paper').hidden=b.dataset.mode!=='paper';
+  document.querySelectorAll('[data-mode]').forEach(t=>t.setAttribute('aria-pressed',t===b));
+  $('house-status').textContent='';
+});
+$('reset-house').onclick=()=>{if(!called.length||confirm('Start a new Housie game and clear this draw?'))houseReset();};
+$('voice-wrap').hidden=!(typeof speechSynthesis!=='undefined' && typeof SpeechSynthesisUtterance!=='undefined');
+$('call').onclick=()=>{
+  if(!deck.length)return;
+  const previous=called.at(-1), n=deck.pop(); called.push(n);
+  if(previous) $('calls').children[previous-1].classList.remove('latest');
+  $('calls').children[n-1].classList.add('called','latest');
+  $('ball').textContent=n; $('called-heading').textContent='Called numbers · '+called.length+' of 90';
+  $('recent').textContent='Recent · '+called.slice(-6).reverse().join(' · ');
+  $('house-status').textContent=deck.length?'Called '+n+'.':'All 90 numbers have been called.';
+  $('call').disabled=!deck.length; updateTicket();
+  if($('voice').checked)try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(String(n)));}catch{}
+};
+$('claim').onclick=()=>{
+  const pattern=$('pattern').value, rows=['Top Line','Middle Line','Bottom Line'];
+  const target=(rows.includes(pattern)?ticket[rows.indexOf(pattern)]:ticket.flat()).filter(Boolean);
+  const valid=pattern==='Early Five'?marked.size>=5:target.every(n=>marked.has(n));
+  $('house-status').textContent=claims.has(pattern)?pattern+' was already verified.':valid?'✓ '+pattern+' verified.':'Keep marking called numbers. This pattern isn’t complete yet.';
+  if(valid)claims.add(pattern);
+};
+$('paper-form').onsubmit=e=>{
+  e.preventDefault();
+  const raw=$('paper-numbers').value.trim(), numbers=raw.split(/[ ,]+/).map(Number);
+  const valid=/^\d+(?:[ ,]+\d+)*$/.test(raw)&&numbers.length<=15&&new Set(numbers).size===numbers.length&&numbers.every(n=>n>=1&&n<=90);
+  if(!valid){$('house-status').textContent='Enter up to 15 distinct numbers from 1 to 90.';return;}
+  const missing=numbers.filter(n=>!called.includes(n));
+  $('house-status').textContent=missing.length?'Still uncalled · '+missing.join(', '):'✓ All entered numbers were called. Verify the pattern on the paper ticket.';
+};
+houseReset();
+
+const pairs=['🙂 🙁','🌕 🌗','☕ 🥤','🍏 🍎','🐈 🐕','🎸 🎻','👟 🥾','🎈 🎀','🌂 ☂️','👓 🕶️','📗 📕','🚌 🚎','🥕 🌽','🚲 🛴','🍋 🍊','🎧 🎤','🌵 🪴','🫖 🧉','🍇 🫐','🎲 🧩'].map(pair=>pair.split(' '));
+let level=0, changed=new Set(), found=new Set(), spotPlaying=false, timer, until;
+function spotControls(text, seconds) {
+  $('spot-level').textContent='Level '+(level+1)+' of 3'; $('spot-timer').textContent=seconds+' s';
+  $('spot-status').textContent=text;
+}
+function endSpot(won) {
+  spotPlaying=false;clearInterval(timer);
+  document.querySelectorAll('.objects button').forEach((b)=>{
+    b.disabled=true;
+    if(!won&&changed.has(Number(b.dataset.slot))&&!found.has(Number(b.dataset.slot)))b.classList.add('missed');
+  });
+  $('spot-start').disabled=false;
+  const final=won&&level===2;
+  $('spot-start').textContent=final?'Play again':won?'Next level':'Retry level';
+  $('spot-start').dataset.next=final?'restart':won?'next':'retry';
+  $('spot-status').textContent=final?'All three levels cleared!':won?'Nice. All '+changed.size+' differences found.':'Time’s up. You found '+found.size+' of '+changed.size+'.';
+}
+$('spot-start').onclick=()=>{
+  if(spotPlaying)return;
+  if($('spot-start').dataset.next==='next')level++;
+  if($('spot-start').dataset.next==='restart')level=0;
+  changed=new Set(shuffled(seq(16)).slice(0,[4,5,5][level]));found=new Set();
+  const set=shuffled(pairs).slice(0,16);
+  for(const side of ['left','right']){
+    $(side).replaceChildren(...set.map((pair,index)=>{
+      const b=document.createElement('button');b.type='button'; b.dataset.slot=index;
+      b.textContent=pair[side==='right'&&changed.has(index)?1:0];
+      b.setAttribute('aria-label',side+' item '+(index+1)+' '+b.textContent);
+      b.onclick=()=>{
+        if(!spotPlaying)return;
+        if(Date.now()>=until){endSpot(false);return;}
+        if(!changed.has(index)){
+          b.classList.add('wrong');setTimeout(()=>b.classList.remove('wrong'),250);return;
+        }
+        if(found.has(index))return;
+        found.add(index);
+        for(const board of ['left','right']){const match=$(board).children[index];match.classList.add('found');match.disabled=true;}
+        $('spot-status').textContent=found.size+' of '+changed.size+' found';
+        if(found.size===changed.size)endSpot(true);
+      };
+      return b;
+    }));
+  }
+  $('compare').hidden=false;$('spot-start').disabled=true;spotPlaying=true;
+  until=Date.now()+60000;spotControls('Find '+changed.size+' differences.',60);
+  timer=setInterval(()=>{
+    const left=Math.max(0,Math.ceil((until-Date.now())/1000));
+    $('spot-timer').textContent=left+' s'; if(!left)endSpot(false);
+  },200);
+};
+spotControls('Start when you’re ready.',60);
+
+let memFirst,memSecond,memBusy,memMoves,memMatched,memoryVersion=0;
+const symbols=['🍓','🦊','🎈','🍋','🎧','⭐','🪴','🚲'];
+function resetMemory(){
+  memoryVersion++;memFirst=null;memSecond=null;memBusy=false;memMoves=0;memMatched=0;
+  const cards=shuffled([...symbols,...symbols]);
+  $('moves').textContent='0 moves';$('memory-status').textContent='';
+  $('memory-grid').replaceChildren(...cards.map((icon,index)=>{
+    const b=document.createElement('button');b.type='button';b.textContent='?';b.setAttribute('aria-label','Reveal card '+(index+1));
+    const reveal=()=>{b.textContent=icon;b.classList.add('open');b.setAttribute('aria-label','Card '+(index+1)+' '+icon);};
+    const hide=()=>{b.textContent='?';b.classList.remove('open');b.setAttribute('aria-label','Reveal card '+(index+1));};
+    b.onclick=()=>{
+      if(memBusy||memFirst?.b===b)return;
+      reveal();
+      if(!memFirst){memFirst={b,icon,hide};return;}
+      memSecond={b,icon,hide};memMoves++;$('moves').textContent=memMoves+' moves';
+      if(memFirst.icon===icon){
+        for(const card of [memFirst,memSecond]){card.b.classList.add('matched');card.b.disabled=true;}
+        memFirst=memSecond=null;memMatched++;
+        if(memMatched===8)$('memory-status').textContent='All eight pairs in '+memMoves+' moves!';
+      }else{
+        memBusy=true;const version=memoryVersion;
+        setTimeout(()=>{if(version!==memoryVersion)return;memFirst.hide();memSecond.hide();memFirst=memSecond=null;memBusy=false;},700);
+      }
+    };
+    return b;
+  }));
+}
+$('memory-reset').onclick=resetMemory;resetMemory();
+
+const words=[['chai','A hot drink with masala'],['meetup','A plan to meet people'],['gulab','Hindi for rose'],['monsoon','The rainy season'],['weekend','Saturday and Sunday'],['jalebi','A spiral-shaped sweet'],['guitar','An instrument with strings']];
+let wordIndex=-1;
+function nextWord(){
+  wordIndex=(wordIndex+1)%words.length;
+  const [word,hint]=words[wordIndex];let scramble=shuffled(word).join('');
+  if(scramble===word)scramble=word.slice(1)+word[0];
+  $('letters').textContent=scramble.toUpperCase();$('word-hint').textContent='Hint · '+hint;
+  $('word-input').value='';$('word-status').textContent='';
+}
+$('word-form').onsubmit=e=>{e.preventDefault();$('word-status').textContent=$('word-input').value.trim().toLowerCase()===words[wordIndex][0]?'✓ Correct! Try the next word.':'Try a different order.';};
+$('word-next').onclick=nextWord;nextWord();
+const sketches = {
+  Sun: [[[22,50],[30,30],[50,22],[70,30],[78,50],[70,70],[50,78],[30,70],[22,50]],[[50,0],[50,16]],[[50,84],[50,100]],[[0,50],[16,50]],[[84,50],[100,50]],[[12,12],[24,24]],[[88,12],[76,24]],[[12,88],[24,76]],[[88,88],[76,76]]],
+  House: [[[5,45],[50,4],[95,45],[95,96],[5,96],[5,45],[95,45]],[[40,96],[40,70],[60,70],[60,96]]],
+  Umbrella: [[[5,50],[13,27],[30,13],[50,9],[70,13],[87,27],[95,50],[5,50]],[[50,50],[50,87],[58,97],[70,94]]],
+  Tree: [[[48,96],[48,58],[25,58],[10,47],[14,28],[29,20],[41,5],[61,7],[75,22],[89,28],[92,46],[77,60],[60,58],[60,96]]],
+  Fish: [[[8,50],[25,30],[50,21],[68,31],[78,48],[97,27],[97,73],[78,52],[65,69],[45,79],[23,69],[8,50]],[[29,45],[30,46]]]
+};
+function sample(lines){
+  const points=lines.flat(); const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const x=Math.min(...xs),y=Math.min(...ys),d=Math.max(Math.max(...xs)-x,Math.max(...ys)-y,1);
+  const cx=(Math.max(...xs)+x)/2,cy=(Math.max(...ys)+y)/2;
+  return lines.flatMap(line=>line.flatMap((p,i)=>{
+    const q=line[Math.max(0,i-1)];
+    const count=Math.max(1,Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/d*30));
+    return seq(count).map(step=>{const t=(step+1)/count;return [(q[0]+(p[0]-q[0])*t-cx)/d,(q[1]+(p[1]-q[1])*t-cy)/d];});
+  }));
+}
+const templates=Object.entries(sketches).map(([name,lines])=>[name,sample(lines)]);
+function sketchGuess(lines){
+  const points=sample(lines);
+  const average=(a,b)=>a.reduce((sum,[x,y])=>sum+Math.sqrt(b.reduce((best,[u,v])=>Math.min(best,(x-u)**2+(y-v)**2),Infinity)),0)/a.length;
+  const ranked=templates.map(([name,ref])=>[name,(average(points,ref)+average(ref,points))/2]).sort((a,b)=>a[1]-b[1]);
+  return ranked[0][1]<.12?ranked[0][0]:null;
+}
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+let line=null, strokes=[], topics=[], drawTurn, humans, opponent, drawPhase;
+function stylePen(){ctx.strokeStyle='#263807';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';}
+function coords(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];}
+canvas.onpointerdown=e=>{
+  if(drawPhase!=='draw'||line)return;
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  const p=coords(e);line=[p];strokes.push(line);stylePen();
+  ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[0]+.1,p[1]);ctx.stroke();
+};
+canvas.onpointermove=e=>{
+  if(!line||drawPhase!=='draw')return;
+  const p=coords(e),prev=line.at(-1);if(Math.hypot(p[0]-prev[0],p[1]-prev[1])<2)return;
+  line.push(p);ctx.beginPath();ctx.moveTo(...prev);ctx.lineTo(...p);ctx.stroke();
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{line=null;};
+$('clear').onclick=()=>{strokes=[];line=null;ctx.clearRect(0,0,canvas.width,canvas.height);};
+const teamSize=()=>Number($('players').value);
+function renderScore(){
+  $('draw-round').textContent='Round '+Math.min(drawTurn+1,teamSize())+' of '+teamSize();
+  $('draw-score').textContent='Humans '+humans+' · Demo opponent '+opponent;
+}
+function resetDraw(){
+  drawTurn=0;humans=0;opponent=0;topics=shuffled(Object.keys(sketches));drawPhase='pass';renderScore();
+  $('draw-tools').hidden=true;$('draw-next').hidden=false;$('players').disabled=false;$('draw-next').textContent='Reveal prompt';
+  $('draw-status').textContent='Pass the phone to player 1 and reveal the private prompt.';
+}
+$('draw-reset').onclick=resetDraw;$('players').onchange=resetDraw;
+$('draw-next').onclick=()=>{
+  if(drawPhase==='end')resetDraw();
+  drawPhase='draw';$('players').disabled=true;$('draw-next').hidden=true;$('draw-tools').hidden=false;
+  $('prompt').textContent='Private prompt · Draw a '+topics[drawTurn].toLowerCase()+'.';$('prompt').hidden=false;
+  $('pen').hidden=false;$('guess').hidden=true;canvas.classList.remove('frozen');
+  $('draw-status').textContent='Player '+(drawTurn+1)+' is drawing.';
+  $('clear').onclick();
+};
+$('lock').onclick=()=>{
+  if(drawPhase!=='draw')return;
+  if(strokes.flat().length<5){$('draw-status').textContent='Add a few strokes before passing the sketch.';return;}
+  drawPhase='guess';$('prompt').hidden=true;$('prompt').textContent='';$('pen').hidden=true;$('guess').hidden=false;canvas.classList.add('frozen');
+  $('guess-text').value='';$('guess-text').focus();$('draw-status').textContent='The other players can make one team guess.';
+};
+$('guess').onsubmit=e=>{
+  e.preventDefault();if(drawPhase!=='guess')return;
+  const answer=topics[drawTurn],model=sketchGuess(strokes);
+  const human=$('guess-text').value.trim().toLowerCase().replace(/^(a|an|the) /,'');
+  if(model===answer)opponent++;else humans++;
+  drawTurn++;renderScore();$('draw-tools').hidden=true;$('draw-next').hidden=false;$('guess').hidden=true;
+  const done=drawTurn===teamSize();
+  drawPhase=done?'end':'pass';$('draw-next').textContent=done?'Play again':'Reveal next prompt';
+  const winner=humans===opponent?'It’s a tie.':humans>opponent?'Humans win.':'The demo opponent wins.';
+  $('draw-status').textContent='It was '+answer.toLowerCase()+'. '+(human===answer.toLowerCase()?'Team guessed right.':'Team missed it.')+' Demo opponent: '+(model?.toLowerCase()??'no guess')+'. '+(done?winner:'Pass the phone to player '+(drawTurn+1)+'.');
+};
+resetDraw();
+const selected = new URLSearchParams(location.search).get("game");
+if (selected && Object.hasOwn(names, selected)) {
+  document.querySelector('[data-open="'+selected+'"]')?.click();
+}
+</script>
+</html>
