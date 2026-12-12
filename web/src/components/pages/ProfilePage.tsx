@@ -12,6 +12,7 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
+import { waCall, validWaRequest, type WaReq } from "@/lib/whatsapp-login";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone, loginReturnPath } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
@@ -68,10 +69,11 @@ function ProfileForm() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [photoMsg, setPhotoMsg] = useState("");
   const [verifyMsg, setVerifyMsg] = useState("");
-  const [link, setLink] = useState<{ code: string; waNumber: string; waLink: string } | null>(null);
+  const [link, setLink] = useState<WaReq | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
-  const linkPoll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const linkPoll = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const linkActive = useRef(false);
   const me = auth.me;
   const saveLock = useRef(false);
   const uploadLock = useRef(false);
@@ -120,7 +122,7 @@ function ProfileForm() {
     window.addEventListener("hashchange", scroll);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
   }, [loaded, auth.session?.user.id]);
-  useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
+  useEffect(() => () => { linkActive.current = false; if (linkPoll.current) clearTimeout(linkPoll.current); }, [auth.session?.user.id]);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
   useEffect(() => {
@@ -182,18 +184,28 @@ function ProfileForm() {
   }
 
   async function verifyWhatsApp() {
-    if (!auth.client) return;
-    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start", purpose: "link" } });
-    if (error || data?.error) return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now.");
+    if (!auth.client || linkActive.current) return;
+    if (!/^[6-9]\d{9}$/.test(f.phone)) return setVerifyMsg("Enter a valid 10-digit WhatsApp number.");
+    linkActive.current = true;
+    const client = auth.client;
+    setVerifyMsg("Getting your verification message…");
+    const data = await waCall(client, { action: "start", purpose: "link", phone: f.phone });
+    if (!linkActive.current) return;
+    if (!validWaRequest(data)) { linkActive.current = false; return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now."); }
     setLink(data); setVerifyMsg("");
-    if (linkPoll.current) clearInterval(linkPoll.current);
-    linkPoll.current = setInterval(async () => {
-      const r = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: data.id, secret: data.secret } });
-      const d = r.data; if (!d || d.status === "pending") return;
-      clearInterval(linkPoll.current!); setLink(null);
+    const check = async () => {
+      if (!linkActive.current) return;
+      if (Date.parse(data.expiresAt) <= Date.now()) {
+        linkActive.current = false; setLink(null); setVerifyMsg("That code expired. Tap Verify again."); return;
+      }
+      const d = await waCall(client, { action: "poll", id: data.id, secret: data.secret });
+      if (!linkActive.current) return;
+      if (!d || d.status === "pending") { linkPoll.current = setTimeout(check, 2500); return; }
+      linkActive.current = false; setLink(null);
       if (d.linked) { set("phone", d.phone.replace(/^\+91/, "")); await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓"); }
       else setVerifyMsg(d.error || (d.status === "expired" ? "That code expired. Tap Verify again." : "Couldn't verify. Tap Verify again."));
-    }, 2500);
+    };
+    linkPoll.current = setTimeout(check, 2500);
   }
 
   async function save(ev: React.FormEvent) {
@@ -305,13 +317,13 @@ function ProfileForm() {
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", nationalPhone(e.target.value))} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} disabled={!!link} style={{ marginTop: 8 }}>Verify</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
               <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b>LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
+                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b style={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>MINGLOS LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
                   <a className="btn btn-sun btn-sm" href={link.waLink} target="_blank" rel="noopener noreferrer">Open WhatsApp &amp; send</a>
                   <p className="wa-wait" style={{ marginTop: 10 }}><span className="spinner" aria-hidden="true" /> Waiting for your message…</p>
                 </motion.div>

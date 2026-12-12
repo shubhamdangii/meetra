@@ -6,8 +6,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const sh = (args, env = {}) => execFileSync(process.execPath, args, { cwd: web, encoding: "utf8", env: { ...process.env, NEXT_PUBLIC_APP_ENV: "", NEXT_PUBLIC_SITE_URL: "", NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: "", ...env } }).trim();
-const probe = "import('./src/lib/config.ts').then(m=>console.log(JSON.stringify({u:m.CONFIG.supabaseUrl,k:m.CONFIG.supabaseAnonKey})))";
+const sh = (args, env = {}) => execFileSync(process.execPath, args, { cwd: web, encoding: "utf8", env: { ...process.env, NEXT_PUBLIC_APP_ENV: "", NEXT_PUBLIC_SITE_URL: "", NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: "", NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN: "", NEXT_PUBLIC_STAGING_GOOGLE_LOGIN: "", ...env } }).trim();
+const probe = "import('./src/lib/config.ts').then(m=>console.log(JSON.stringify({u:m.CONFIG.supabaseUrl,k:m.CONFIG.supabaseAnonKey,wa:m.CONFIG.loginWithWhatsApp,g:m.CONFIG.loginWithGoogle})))";
 const run = (env) => JSON.parse(sh(["--experimental-strip-types", "--no-warnings", "-e", probe], env));
 
 // the original values, read from the committed file (git HEAD), not from the working copy
@@ -27,4 +27,9 @@ for (const bad of [{NEXT_PUBLIC_SUPABASE_URL: liveUrl}, {NEXT_PUBLIC_SUPABASE_AN
   try { run({...stage,...bad}); } catch { rejected = true; }
   check(rejected, "unsafe staging config refused");
 }
+check(none.g && !none.wa, "production keeps Google and WhatsApp disabled");
+check(!run(stage).wa && !run(stage).g, "staging integrations require explicit opt-in");
+const enabled = { NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN: "true", NEXT_PUBLIC_STAGING_GOOGLE_LOGIN: "true" };
+check(run({...stage,...enabled}).wa && run({...stage,...enabled}).g, "isolated staging can expose both login methods");
+check(!run(enabled).wa && run(enabled).g, "staging flags cannot enable WhatsApp in production");
 process.exit(fails ? 1 : 0);
