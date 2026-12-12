@@ -27,3 +27,24 @@
 .santa-assignment-notice{border-color:#ead798;background:#fff9e6;color:#55440a;display:grid;gap:5px}
 .santa-assignment-notice p,.santa-invite p{margin:0;font-size:13px}
 .santa-invite .santa-code{margin-bottom:10px;flex-wrap:wrap}
+
+.mg-games-features{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:14px 0 28px}
+.mg-games-features>a{background:var(--paper,#fff);border:1px solid var(--bd,#dae2c9);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;transition:transform .2s}
+.mg-games-features>a:hover{transform:translateY(-3px)}
+.mg-game-cover{display:grid;place-items:center;height:118px;font-size:65px;line-height:1;font-weight:950;letter-spacing:-.12em;color:#23330b;background:linear-gradient(145deg,#eefa73,#c4da81)}
+.mg-game-cover.housie{background:radial-gradient(circle at 50% 54%,#efff43 0 32%,transparent 33%),repeating-linear-gradient(135deg,#dae7bb 0 2px,#e5efcf 2px 8px)}
+.mg-game-cover.spot{background:linear-gradient(135deg,#e9ddff 50%,#cdbef8 50%);text-shadow:39px 15px 0 #876fc744}
+.mg-game-cover.memory{background:repeating-linear-gradient(45deg,#f2c5d4 0 12px,#ffe1eb 12px 24px)}
+.mg-game-cover.word{background:linear-gradient(30deg,#bedbe9,#daf4fa)}
+.mg-game-cover.draw{background:linear-gradient(30deg,#ffc2a5,#ffe5c3)}
+.mg-feature-label{display:grid;gap:4px;padding:14px 16px}
+.mg-feature-label b{font-size:19px}.mg-feature-label small{font-size:14px;line-height:1.4}
+.mg-housie{display:grid;gap:14px}.mg-housie-top{display:flex;align-items:center;gap:16px;background:#293807;color:white;padding:17px;border-radius:18px}
+.mg-housie-top>div:first-child{display:grid;justify-items:center}.mg-housie-top strong{display:grid;place-items:center;width:70px;height:70px;border-radius:50%;background:#efff43;color:#213000;font-size:35px;margin-top:4px}
+.mg-housie-top .btn{margin-top:6px}.mg-number-grid,.mg-ticket{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
+.mg-number-grid span,.mg-ticket>*{display:grid;place-items:center;min-height:27px;background:#eef2e4;border-radius:5px;font-size:13px}
+.mg-number-grid .called,.mg-ticket button[aria-pressed=true]{background:#354a12;color:white}.mg-ticket{grid-template-columns:repeat(9,minmax(0,1fr))}
+.mg-ticket button{min-height:38px;border:1px solid #b3bf9b;font-weight:700;padding:0}.mg-ticket button:disabled{opacity:.58}
+.mg-live-row{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap;border-top:1px solid var(--bd,#dae2c9);padding-top:9px}
+.mg-host-directory{border-top:1px solid var(--bd,#dae2c9);padding-top:9px}
+@media(prefers-reduced-motion:reduce){.mg-games-features>a{transition:none}}
