@@ -1,12 +1,12 @@
 "use client";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 // Interactive parts of the home page.
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type FocusEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -449,6 +449,19 @@ const SWAP_INTRO = [
   { from: "scrolling", to: "board games and chai", href: "/events/?cat=games" },
 ];
 const SWAP_INTERVAL_MS = 2000;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeHeadlineMotion(callback: () => void) {
+  const media = window.matchMedia(REDUCED_MOTION_QUERY);
+  // Older iOS Safari uses addListener on MediaQueryList.
+  if (typeof media.addEventListener === "function") {
+    media.addEventListener("change", callback);
+    return () => media.removeEventListener("change", callback);
+  }
+  media.addListener(callback);
+  return () => media.removeListener(callback);
+}
+const headlineMotionSnapshot = () => window.matchMedia(REDUCED_MOTION_QUERY).matches;
+const serverHeadlineMotionSnapshot = () => false;
 
 // These are existing illustrated event-type covers, not published events or bookings.
 const HERO_PREVIEWS = [
@@ -493,17 +506,28 @@ function HangingHeroCards() {
 }
 export function SwapHero() {
   const { list } = useCityPlans();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useSyncExternalStore(subscribeHeadlineMotion, headlineMotionSnapshot, serverHeadlineMotionSnapshot);
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
   const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
   const [step, setStep] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [motionChoice, setMotionChoice] = useState<"auto" | "play" | "pause">("auto");
+  const paused = motionChoice === "pause" || (motionChoice === "auto" && reduceMotion);
   const [linkFocused, setLinkFocused] = useState(false);
   useEffect(() => {
-    if (reduceMotion || paused || linkFocused) return;
+    const resumeAfterBack = () => {
+      const focused = document.activeElement;
+      if (!(focused instanceof HTMLElement) || !focused.closest(".swap-hero h1 a")) { setLinkFocused(false); return; }
+      try { setLinkFocused(focused.matches(":focus-visible")); }
+      catch { setLinkFocused(false); }
+    };
+    window.addEventListener("pageshow", resumeAfterBack);
+    return () => window.removeEventListener("pageshow", resumeAfterBack);
+  }, []);
+  useEffect(() => {
+    if (paused || linkFocused) return;
     let timer: number | undefined;
     const advance = () => setStep((value) => value + 1);
     const schedule = () => {
@@ -513,8 +537,9 @@ export function SwapHero() {
     };
     schedule();
     document.addEventListener("visibilitychange", schedule);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); };
-  }, [step, reduceMotion, paused, linkFocused]);
+    window.addEventListener("pageshow", schedule);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
+  }, [step, paused, linkFocused]);
 
   const event = picks.length && step > 0 && (picks.length > 1 || step % 2 === 1)
     ? picks[(step - 1) % picks.length] : undefined;
@@ -522,7 +547,11 @@ export function SwapHero() {
   const from = event ? (SWAP_FROM[event.cat] || SWAP_FROM.other) : intro.from;
   const to = event ? short(event.title) : intro.to;
   const href = event ? eventUrl(event) : intro.href;
-  const holdHeadline = () => setLinkFocused(true);
+  const holdHeadline = (e: FocusEvent<HTMLAnchorElement>) => {
+    // Keyboard focus must hold the headline; a touch focus left by Safari must not.
+    try { setLinkFocused(e.currentTarget.matches(":focus-visible")); }
+    catch { setLinkFocused(true); }
+  };
   const releaseHeadline = () => setLinkFocused(false);
   return (
     <section className="swap-hero ux-v3-hero">
@@ -530,7 +559,7 @@ export function SwapHero() {
         <div className="swap-text">
           <HeroCount />
           <p className="swap-this">This week,</p>
-          <div className={santaStyles.heading}>
+          <div className={santaStyles.heading} data-swap-motion={motionChoice}>
             <h1 className="swap-h1">
               <span className={santaStyles.swapLine}>
                 <span className="swap-fixed">swap</span>{" "}
@@ -550,8 +579,8 @@ export function SwapHero() {
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
-          <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
-            {paused ? "Resume headline animation" : "Pause headline animation"}
+          <button className={`swap-motion-toggle ${santaStyles.motionToggle}`} type="button" onClick={() => setMotionChoice(paused ? reduceMotion ? "play" : "auto" : "pause")}>
+            {paused ? motionChoice === "auto" && reduceMotion ? "Play headline animation" : "Resume headline animation" : "Pause headline animation"}
           </button>
         </div>
         <HangingHeroCards />

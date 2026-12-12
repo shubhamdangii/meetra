@@ -32,7 +32,32 @@
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
-  backface-visibility: hidden;
+  /* Safari can lose a transformed glyph on a separately composited backface.
+     This flip never passes 90 degrees, so the front face can stay visible. */
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
+  will-change: auto;
+  animation: headlineWordFlip .42s ease-out both;
+}
+@keyframes headlineWordFlip {
+  from {
+    -webkit-transform: perspective(900px) rotateX(72deg);
+    transform: perspective(900px) rotateX(72deg);
+    opacity: .3;
+  }
+  to {
+    -webkit-transform: perspective(900px) rotateX(0);
+    transform: perspective(900px) rotateX(0);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep system motion preference by default but let the visitor explicitly opt in
+     for this headline only. Other website animations still respect Reduce Motion. */
+  .motionToggle { display: inline-block !important; }
+  .heading[data-swap-motion="play"] .swapLine :global(.swap-word-enter) {
+    animation: headlineWordFlip .42s ease-out both !important;
+  }
 }
 
 .hanger {
