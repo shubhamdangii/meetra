@@ -33,6 +33,7 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
 function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | undefined }) {
   const { client } = useAuth();
+  const [includeExactVenue, setIncludeExactVenue] = useState(false);
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
@@ -45,10 +46,13 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
   const releaseAt = addressDropAt(event).getTime();
   const area = [event.area, cityName(event.city)].filter(Boolean).join(", ");
   const plans = new URL("/saved/", CONFIG.siteUrl).href;
+  const venue = loc?.allowed && (loc.address?.trim() || loc.maps_url?.trim()) ? loc : null;
+  const savedMaps = venue?.maps_url?.trim();
+  const shortMaps = savedMaps?.replace(/^(https:\/\/maps\.app\.goo\.gl\/[\w-]+)\?g_st=[\w-]+$/, "$1");
   const link = (message: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
 
   function approvalMessage(sendAt: number) {
-    const exact = loc?.allowed && sendAt >= releaseAt ? loc : null;
+    const exact = sendAt >= releaseAt || includeExactVenue ? venue : null;
     const date = whatsappDate.format(start);
     const startLabel = whatsappTime.format(start).toUpperCase();
     const endLabel = whatsappTime.format(end).toUpperCase();
@@ -58,8 +62,8 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
       "Hey! 💚 Team Minglos here.",
       `Get ready for ${title}! 🎶`,
       `🎟️ Your Plans & Passes:\n${plans}`,
-      `📅 ${date} | ${startLabel} – ${endDate}${endLabel} IST\n📍 ${oneLine(exact?.address || area)}`,
-      exact?.maps_url ? `🗺️ Google Maps:\n${exact.maps_url}` : null,
+      `📅 ${date} | ${startLabel} – ${endDate}${endLabel} IST\n📍 ${oneLine(exact?.address?.trim() || area)}`,
+      exact && shortMaps ? `🗺️ Google Maps:\n${shortMaps}` : null,
       tomorrow ? "See you tomorrow! ✨" : "See you there! ✨",
     ].filter(Boolean).join("\n\n");
   }
@@ -79,6 +83,11 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
       : !phone ? <p className="muted">No valid WhatsApp number on this booking.</p>
       : <>
         <p>Opens a draft in WhatsApp. Review the recipient and tap Send.</p>
+        {venue && now < releaseAt && <label>
+          <input type="checkbox" checked={includeExactVenue} onChange={e => setIncludeExactVenue(e.target.checked)} /> Include the exact venue in this approval draft
+        </label>}
+        {loc !== undefined && (!venue?.address?.trim() || !savedMaps) &&
+          <p className="muted">Add the full venue address and a short Google Maps link in Edit event.</p>}
         <div className="rq-acts" style={{ flexWrap: "wrap" }}>
           <a className="btn btn-ink btn-sm" href={link(approvalMessage(now))} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.currentTarget.href = link(approvalMessage(Date.now())); }}>Send approval on WhatsApp</a>
@@ -340,7 +349,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp key={review.plan_ref} request={review} event={evOf(review)} />
+            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at

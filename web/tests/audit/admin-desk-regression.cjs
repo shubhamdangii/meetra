@@ -601,7 +601,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    Object.assign(s.plans[3],{host_id:17,host_name:'Riya',price:0,price_type:'free'});
    const venue='Domis Cafe, opposite Shivaji Park';
    const maps='https://maps.app.goo.gl/test-minglos';
-   await p.route('**/rpc/my_event_location',r=>r.fulfill({json:{allowed:true,address:venue,maps_url:maps}}));
+   await p.route('**/rpc/my_event_location',r=>r.fulfill({json:{allowed:true,address:venue,maps_url:maps+'?g_st=ic'}}));
    const opened=[];
    await ctx.route('https://wa.me/**',r=>{opened.push(new URL(r.request().url()).searchParams.get('text'));return r.fulfill({body:'Isolated draft test'});});
    const phone=process.env.WA_TEST_PHONE||'+919876543210';
@@ -625,6 +625,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(initialApproval).toContain('🎟️ Your Plans & Passes:\nhttps://minglos.in/saved/');
    expect(initialApproval).not.toContain(venue);
    expect(initialApproval).not.toContain(maps);
+   const includeVenue=p.getByRole('checkbox',{name:'Include the exact venue in this approval draft'});
+   await includeVenue.check();
+   const earlyApproval=new URL(await approval.getAttribute('href')).searchParams.get('text');
+   expect(earlyApproval).toContain(venue);
+   expect(earlyApproval).toContain(maps);
+   expect(earlyApproval).not.toContain('g_st');
+   await includeVenue.uncheck();
 
    const start=Date.parse(s.plans[3].starts_at);
    await p.clock.setFixedTime(start-134*60000);
