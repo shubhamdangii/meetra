@@ -596,6 +596,48 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
  await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
+ await check('WhatsApp drafts on mobile follow the approved booking and link to the signed-in pass',async()=>{
+   const f=await fixture({width:390}),{page:p,state:s}=f;
+   Object.assign(s.plans[3],{host_id:17,host_name:'Riya',price:0,price_type:'free'});
+   const phone=process.env.WA_TEST_PHONE||'+919876543210';
+   Object.assign(s.seats[0],{phone});
+   await p.reload();
+   await p.getByRole('button',{name:/Review request for Test Guest/}).click();
+   const approval=p.getByRole('link',{name:'Send approval on WhatsApp'});
+   const reminder=p.getByRole('link',{name:'Send reminder on WhatsApp'});
+   await expect(approval).toHaveCount(0);
+   await p.getByRole('button',{name:'Approve',exact:true}).click();
+   await expect(approval).toBeVisible();
+   for (const [action,prefix] of [[approval,'Your seat is confirmed'],[reminder,'Reminder:']]) {
+     const draft=new URL(await action.getAttribute('href'));
+     expect(draft.origin).toBe('https://wa.me');
+     expect(draft.pathname).toBe('/'+phone.replace(/\D/g,''));
+     expect(draft.searchParams.get('text')).toContain(prefix);
+     expect(draft.searchParams.get('text')).toContain('Boards & Chai');
+     expect(draft.searchParams.get('text')).toContain('https://minglos.in/ticket/?id=memory-804');
+     expect(await action.getAttribute('rel')).toBe('noopener noreferrer');
+   }
+   expect(s.updates.length).toBe(1);
+   await p.getByRole('dialog',{name:'Request details'}).getByRole('button',{name:'Close',exact:true}).click();
+   await p.getByRole('button',{name:/^Approved/}).click();
+   await p.getByRole('button',{name:/View request for Test Guest/}).click();
+   await expect(reminder).toBeVisible();
+
+   Object.assign(s.plans[3],{price:199,price_type:'reservation'});
+   await p.reload();
+   await p.getByRole('button',{name:/^Approved/}).click();
+   await p.getByRole('button',{name:/View request for Test Guest/}).click();
+   await expect(reminder).toHaveCount(0);
+   await expect(p.getByText('WhatsApp drafts are available once the guest has a confirmed pass.')).toBeVisible();
+
+   Object.assign(s.seats[0],{paid_at:new Date().toISOString(),phone:'+9198765432109'});
+   await p.reload();
+   await p.getByRole('button',{name:/^Approved/}).click();
+   await p.getByRole('button',{name:/View request for Test Guest/}).click();
+   await expect(approval).toHaveCount(0);
+   await expect(p.getByText('No valid WhatsApp number on this booking.')).toBeVisible();
+   await close(f);
+ });
  await check('admin retains waitlist without approval when group does not fit',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    Object.assign(s.seats[0],{status:'waitlisted',party_size:2});s.availableSeats=1;
