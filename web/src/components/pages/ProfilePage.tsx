@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { useAuth } from "../AuthProvider";
+import { CONTACT_PATH, useAuth } from "../AuthProvider";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
@@ -273,7 +273,7 @@ function ProfileForm() {
 
       {needsWhatsApp && <section className="pf-whatsapp-reminder" aria-labelledby="pf-whatsapp-title">
         <div><h2 id="pf-whatsapp-title">Add your WhatsApp number</h2><p>Add your number for future meetup updates and venue reminders. Your number stays private.</p></div>
-        <a className="btn btn-sun btn-sm" href="#phone-card" onClick={(e) => { e.preventDefault(); document.getElementById("phone-card")?.scrollIntoView({ block: "start" }); document.getElementById("phone")?.focus({ preventScroll: true }); }}>Add number</a>
+        <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
       </section>}
 
       <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
@@ -310,7 +310,7 @@ function ProfileForm() {
         <div className="pcard" id="phone-card">
           <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
-            <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
+            <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", nationalPhone(e.target.value))} /></div>
               {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>

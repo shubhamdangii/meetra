@@ -7,13 +7,13 @@ import Link from "next/link";
 import PaidEventPrompt from "../PaidEventPrompt";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import styles from "./EventPage.module.css";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { isSoloEvent } from "@/lib/tribes";
 import { cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
-import { useAuth } from "../AuthProvider";
+import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
@@ -76,6 +76,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
+  const router = useRouter();
 
   // Old link to a past date? Show the next date of the same plan.
   const e = useMemo(() => {
@@ -283,6 +284,15 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
     if (auth.enabled) {
       if (!auth.client || !auth.me) return toast("Still loading your account. Try again in a second.");
+      setBusy(true);
+      const member = await auth.refreshMe();
+      setBusy(false);
+      if (!member?.setup) return setRequestError("Could not check your contact details. Please retry.");
+      if (!contactComplete(member)) {
+        auth.rememberNext(e.id === rawId ? publicPath : eventUrl(e));
+        router.push(CONTACT_PATH + "&booking=1");
+        return;
+      }
       if (friend && !full) {
         setBusy(true);
         const { data, error } = await auth.client.rpc("plan_counts", { p_refs: [e.id] });

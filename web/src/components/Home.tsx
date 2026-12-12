@@ -6,7 +6,7 @@ import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, type FocusEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -393,10 +393,24 @@ const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
 const SWAP_FROM: Record<string, string> = {
-  food: "eating alone", sports: "sunday scaries", games: "scrolling", night: "netflix again", outing: "the same weekend",
-  art: "staring at screens", film: "watching alone", trips: "the same four walls", chai: "wfh blues", tech: "another zoom call",
-  bhakti: "a quiet evening", fitness: "snoozing the alarm", music: "singing in the shower", dance: "sitting it out", other: "the usual",
+  food: "eating alone", sports: "lazy Sundays", games: "endless scrolling", night: "Netflix again", outing: "same routine",
+  art: "screen time", film: "watching alone", trips: "staying in", chai: "WFH blues", tech: "Zoom calls",
+  bhakti: "quiet evenings", fitness: "snooze button", music: "solo singing", dance: "sitting out", other: "the usual",
 };
+const SWAP_TO: Record<string, string> = {
+  food: "good food", sports: "game time", games: "board games", night: "night outs", outing: "city walks",
+  art: "creative time", film: "movie nights", trips: "weekend trips", chai: "chai chats", tech: "real connections",
+  bhakti: "soulful moments", fitness: "morning moves", music: "live music", dance: "dance floors", other: "new friends",
+};
+function swapPhrase(event: MeetEvent) {
+  const title = event.title.toLowerCase();
+  if (/\bbrunch\b/.test(title)) return "Sunday brunch";
+  if (/\bcoffee\b/.test(title)) return "coffee chats";
+  if (/\bbook swap\b/.test(title)) return "book swap";
+  if (/\bcake painting\b/.test(title)) return "cake painting";
+  if (/\bphoto walk\b/.test(title)) return "photo walks";
+  return SWAP_TO[event.cat] || SWAP_TO.other;
+}
 /** Mood rows: [before the photo, after the photo] per kind of plan. */
 const MOOD: Record<string, [string, string]> = {
   food: ["Eat", "like a local"], sports: ["Sweat", "it out together"], games: ["Bluff", "your way to friends"], night: ["Stay out", "past midnight"],
@@ -445,23 +459,10 @@ function onePerKind(list: MeetEvent[], max: number) {
 
 /* ---------- home hero ---------- */
 const SWAP_INTRO = [
-  { from: "netflix again", to: "a table of new friends", href: "/events/" },
-  { from: "scrolling", to: "board games and chai", href: "/events/?cat=games" },
+  { from: "Netflix again", to: "new friends" },
+  { from: "endless scrolling", to: "board games" },
 ];
 const SWAP_INTERVAL_MS = 2000;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-function subscribeHeadlineMotion(callback: () => void) {
-  const media = window.matchMedia(REDUCED_MOTION_QUERY);
-  // Older iOS Safari uses addListener on MediaQueryList.
-  if (typeof media.addEventListener === "function") {
-    media.addEventListener("change", callback);
-    return () => media.removeEventListener("change", callback);
-  }
-  media.addListener(callback);
-  return () => media.removeListener(callback);
-}
-const headlineMotionSnapshot = () => window.matchMedia(REDUCED_MOTION_QUERY).matches;
-const serverHeadlineMotionSnapshot = () => false;
 
 // These are existing illustrated event-type covers, not published events or bookings.
 const HERO_PREVIEWS = [
@@ -506,28 +507,13 @@ function HangingHeroCards() {
 }
 export function SwapHero() {
   const { list } = useCityPlans();
-  const reduceMotion = useSyncExternalStore(subscribeHeadlineMotion, headlineMotionSnapshot, serverHeadlineMotionSnapshot);
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
   const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
   const [step, setStep] = useState(0);
-  const [motionChoice, setMotionChoice] = useState<"auto" | "play" | "pause">("auto");
-  const paused = motionChoice === "pause" || (motionChoice === "auto" && reduceMotion);
-  const [linkFocused, setLinkFocused] = useState(false);
   useEffect(() => {
-    const resumeAfterBack = () => {
-      const focused = document.activeElement;
-      if (!(focused instanceof HTMLElement) || !focused.closest(".swap-hero h1 a")) { setLinkFocused(false); return; }
-      try { setLinkFocused(focused.matches(":focus-visible")); }
-      catch { setLinkFocused(false); }
-    };
-    window.addEventListener("pageshow", resumeAfterBack);
-    return () => window.removeEventListener("pageshow", resumeAfterBack);
-  }, []);
-  useEffect(() => {
-    if (paused || linkFocused) return;
     let timer: number | undefined;
     const advance = () => setStep((value) => value + 1);
     const schedule = () => {
@@ -539,27 +525,20 @@ export function SwapHero() {
     document.addEventListener("visibilitychange", schedule);
     window.addEventListener("pageshow", schedule);
     return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
-  }, [step, paused, linkFocused]);
+  }, [step]);
 
   const event = picks.length && step > 0 && (picks.length > 1 || step % 2 === 1)
     ? picks[(step - 1) % picks.length] : undefined;
   const intro = SWAP_INTRO[step % SWAP_INTRO.length];
   const from = event ? (SWAP_FROM[event.cat] || SWAP_FROM.other) : intro.from;
-  const to = event ? short(event.title) : intro.to;
-  const href = event ? eventUrl(event) : intro.href;
-  const holdHeadline = (e: FocusEvent<HTMLAnchorElement>) => {
-    // Keyboard focus must hold the headline; a touch focus left by Safari must not.
-    try { setLinkFocused(e.currentTarget.matches(":focus-visible")); }
-    catch { setLinkFocused(true); }
-  };
-  const releaseHeadline = () => setLinkFocused(false);
+  const to = event ? swapPhrase(event) : intro.to;
   return (
     <section className="swap-hero ux-v3-hero">
       <div className="wrap swap-grid">
         <div className="swap-text">
           <HeroCount />
           <p className="swap-this">This week,</p>
-          <div className={santaStyles.heading} data-swap-motion={motionChoice}>
+          <div className={santaStyles.heading}>
             <h1 className="swap-h1">
               <span className={santaStyles.swapLine}>
                 <span className="swap-fixed">swap</span>{" "}
@@ -567,9 +546,9 @@ export function SwapHero() {
               </span>
               <span className={santaStyles.swapLine}>
                 <span className="swap-fixed">for</span>{" "}
-                <Link href={href} className="swap-to" onFocus={holdHeadline} onBlur={releaseHeadline}>
+                <span className="swap-to">
                   <span key={to} className="swap-word-enter">{to}.</span>
-                </Link>
+                </span>
               </span>
             </h1>
             <HeroSanta />
@@ -579,9 +558,6 @@ export function SwapHero() {
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
-          <button className={`swap-motion-toggle ${santaStyles.motionToggle}`} type="button" onClick={() => setMotionChoice(paused ? reduceMotion ? "play" : "auto" : "pause")}>
-            {paused ? motionChoice === "auto" && reduceMotion ? "Play headline animation" : "Resume headline animation" : "Pause headline animation"}
-          </button>
         </div>
         <HangingHeroCards />
       </div>

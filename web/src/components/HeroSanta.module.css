@@ -11,20 +11,15 @@
   text-wrap: wrap;
 }
 .swapLine {
-  display: flex;
-  align-items: flex-start;
-  gap: .18em;
+  display: block;
   min-width: 0;
 }
 .swapLine :global(.swap-fixed) {
-  flex: none;
+  display: inline;
 }
 .swapLine :global(.swap-from),
 .swapLine :global(.swap-to) {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  display: inline;
   clip-path: none;
   overflow-wrap: anywhere;
 }
@@ -52,12 +47,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Keep system motion preference by default but let the visitor explicitly opt in
-     for this headline only. Other website animations still respect Reduce Motion. */
-  .motionToggle { display: inline-block !important; }
-  .heading[data-swap-motion="play"] .swapLine :global(.swap-word-enter) {
-    animation: headlineWordFlip .42s ease-out both !important;
-  }
+  .swapLine :global(.swap-word-enter) { animation: none !important; }
 }
 
 .hanger {

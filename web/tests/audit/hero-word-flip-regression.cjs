@@ -49,16 +49,17 @@ async function main() {
       await expect(page.locator(".city-btn")).toHaveAccessibleName("Ahmedabad/Gandhinagar",{timeout:15000});
       const snapshot=()=>headline.evaluate(el=>{
         const rect=el.getBoundingClientRect(), sub=el.closest(".swap-text").querySelector(".hero-sub").getBoundingClientRect();
-        const visible=[...el.querySelectorAll("a")].filter(e=>getComputedStyle(e).visibility==="visible" && +getComputedStyle(e).opacity>0);
+        const visible=[...el.querySelectorAll(".swap-to")].filter(e=>getComputedStyle(e).visibility==="visible" && +getComputedStyle(e).opacity>0);
         const fixed=[...el.querySelectorAll(".swap-fixed")].map(x=>[x.textContent,getComputedStyle(x).transform]);
-        const from=el.querySelector(".swap-from").getBoundingClientRect(), to=el.querySelector(".swap-to").getBoundingClientRect();
+        const from=el.querySelector(".swap-from .swap-word-enter").getBoundingClientRect(), to=el.querySelector(".swap-to .swap-word-enter").getBoundingClientRect();
         const [swap,forWord]=[...el.querySelectorAll(".swap-fixed")].map(e=>e.getBoundingClientRect());
         const ornament=el.parentElement.querySelector("button")?.getBoundingClientRect();
         const intersects=(a,b)=>a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
         const overlap=intersects(swap,from)||intersects(forWord,to)||intersects(from,to)||intersects(from,ornament)||intersects(to,ornament);
         const words=[...el.querySelectorAll(".swap-word-enter")];
         const flipping=words.some(w=>w.getAnimations().some(a=>a.playState==="running")&&getComputedStyle(w).transform!=="none");
-        return {flipping,overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
+        const wordCounts=words.map(w=>w.textContent.trim().split(/\s+/).length);
+        return {wordCounts,flipping,overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
       });
       let previous=(await snapshot()).text, changed=[];
       for(let i=0;i<85&&changed.length<3;i++){
@@ -70,48 +71,27 @@ async function main() {
       expect(changed.length).toBe(3);
       expect(changed.some(s=>s.flipping)).toBe(true);
       await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
-      expect(changed.some(s=>s.text.includes("Board Games & Chai"))).toBe(true);
-      expect(changed.some(s=>s.text.includes("Cake Painting"))).toBe(true);
+      expect(changed.some(s=>s.text.toLowerCase().includes("board games"))).toBe(true);
+      expect(changed.some(s=>s.text.toLowerCase().includes("cake painting"))).toBe(true);
       for(let i=1;i<changed.length;i++){
         expect(changed[i].time-changed[i-1].time).toBeGreaterThanOrEqual(1550);
         expect(changed[i].time-changed[i-1].time).toBeLessThanOrEqual(2550);
       }
       for(const s of changed){
         expect(s.fixed).toEqual([["swap","none"],["for","none"]]);
-        expect(s.visible).toBe(1);expect(s.overlap).toBeFalsy();expect(s.headingTransform).toBe("none");
+        expect(s.wordCounts.every(n=>n<=3)).toBe(true);expect(s.visible).toBe(1);expect(s.overlap).toBeFalsy();expect(s.headingTransform).toBe("none");
         expect(s.overflow).toBeLessThanOrEqual(width+1);
         if(width<800)expect(s.gap).toBeLessThanOrEqual(30);
       }
       await page.waitForTimeout(450);
       if(process.env.SWAP_SHOTS)await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-"+width+".png"});
-      await hero.getByRole("button",{name:"Pause headline animation"}).click();
-      const paused=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(paused);
-      await hero.getByRole("button",{name:"Resume headline animation"}).click();
-      await expect(hero.getByRole("button",{name:"Pause headline animation"})).toBeVisible();
-      await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(paused);
-      if(width===390) {
-        await page.keyboard.press("Tab");
-        await headline.locator("a").focus();
-        await expect.poll(()=>headline.locator("a").evaluate(el=>el.matches(":focus-visible"))).toBe(true);
-        const held=(await snapshot()).text;
-        await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(held);
-        await hero.getByRole("button",{name:"Pause headline animation"}).focus();
-        await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(held);
-      }
+      await expect(headline.locator("a")).toHaveCount(0);
+      await expect(hero.getByRole("button",{name:/headline animation/i})).toHaveCount(0);
       await page.emulateMedia({reducedMotion:"reduce"});
-      await expect(hero.getByRole("button",{name:"Play headline animation"})).toBeVisible();
       await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-name","none");
-      const still=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(still);
-      await hero.getByRole("button",{name:"Play headline animation"}).click();
-      await expect(hero.getByRole("button",{name:"Pause headline animation"})).toBeVisible();
-      await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(still);
-      await expect(hero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
-      await expect(hero.locator(".swap-word-enter").first()).not.toHaveCSS("animation-name","none");
-      if(process.env.SWAP_SHOTS && width===390) {
-        await page.waitForTimeout(450);
-        await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-reduced-motion-play-390.png"});
-      }
-      expect(errors).toEqual([]);console.log("PASS",width,"2-second flip, single phrase, compact gap, pause, reduced motion");await context.close();
+      const still=(await snapshot()).text;
+      await expect.poll(async()=>(await snapshot()).text,{timeout:4500,intervals:[100]}).not.toBe(still);
+      expect(errors).toEqual([]);console.log("PASS",width,"2-second flip, single phrase, compact gap, no controls, reduced motion");await context.close();
     }
     for(const count of [0,1]){
       const context=await browser.newContext({...(process.env.WEBKIT_EXECUTABLE ? devices["iPhone 13"] : {}),viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
@@ -124,11 +104,11 @@ async function main() {
       const page=await context.newPage();await page.goto(base+"/",{waitUntil:"domcontentloaded"});
       const title=page.locator(".swap-hero h1");
       if(count){
-        await expect(title.getByRole("link",{name:"Board Games & Chai.",exact:true})).toBeVisible({timeout:7000});
-        await expect(title.getByRole("link",{name:"a table of new friends.",exact:true})).toBeVisible({timeout:3500});
+        await expect(title.getByText("board games.",{exact:true})).toBeVisible({timeout:7000});
+        await expect(title.getByText("new friends.",{exact:true})).toBeVisible({timeout:3500});
       }else{
-        await expect(title.getByRole("link",{name:"board games and chai.",exact:true})).toBeVisible({timeout:5000});
-        await expect(title.getByRole("link",{name:"a table of new friends.",exact:true})).toBeVisible({timeout:3500});
+        await expect(title.getByText("board games.",{exact:true})).toBeVisible({timeout:5000});
+        await expect(title.getByText("new friends.",{exact:true})).toBeVisible({timeout:3500});
       }
       console.log("PASS",count,"city events fallback");await context.close();
     }
@@ -137,15 +117,14 @@ async function main() {
     await reduceAtLoad.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.fulfill({json:[]}));
     const reducePage=await reduceAtLoad.newPage();await reducePage.goto(base+"/",{waitUntil:"domcontentloaded"});
     const initialHero=reducePage.locator(".swap-hero"), initialTitle=initialHero.locator("h1");
-    await expect(initialHero.getByRole("button",{name:"Play headline animation"})).toBeVisible();
-    const initial=await initialTitle.innerText();await reducePage.waitForTimeout(2250);expect(await initialTitle.innerText()).toBe(initial);
-    await initialHero.getByRole("button",{name:"Play headline animation"}).click();
+    await expect(initialHero.getByRole("button",{name:/headline animation/i})).toHaveCount(0);
+    const initial=await initialTitle.innerText();
     await expect.poll(()=>initialTitle.innerText(),{timeout:6000,intervals:[100]}).not.toBe(initial);
-    await expect(initialHero.locator(".swap-word-enter").first()).toHaveCSS("animation-duration","0.42s");
-    console.log("PASS Reduce Motion enabled before first load, explicit Play");await reduceAtLoad.close();
+    await expect(initialHero.locator(".swap-word-enter").first()).toHaveCSS("animation-name","none");
+    console.log("PASS Reduce Motion enabled before first load, no animation controls");await reduceAtLoad.close();
     const noScripts=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844},serviceWorkers:"block"});
     const staticPage=await noScripts.newPage();await staticPage.goto(base+"/",{waitUntil:"domcontentloaded"});
-    await expect(staticPage.locator(".swap-hero h1")).toContainText("a table of new friends.");
+    await expect(staticPage.locator(".swap-hero h1")).toContainText("new friends.");
     await noScripts.close();
   } finally {
     await browser?.close();

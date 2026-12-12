@@ -4,7 +4,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { disconnectDevicePush } from "@/lib/push-device";
-import { loginReturnPath, safeReturnPath } from "@/lib/profile-validation";
+import { loginReturnPath, safeReturnPath, whatsappContact } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
 
 export type Me = {
@@ -41,6 +41,8 @@ export const useAuth = () => { const c = useContext(AuthCtx); if (!c) throw new 
 const NEXT_KEY = "mt-after-login";
 const PENDING_KEY = "mt-login-pending";
 const SETUP_PATH = "/profile/?welcome=1";
+export const CONTACT_PATH = "/profile/?contact=1";
+export const contactComplete = (m: Me | null | undefined) => !!m?.setup?.phone && !!m.email_verified;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -68,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const m = error ? null : ((Array.isArray(data) ? data[0] : data) as Me) || null;
       if (m) {   // own private row (full name, mobile): only to know which setup details are missing
         const pr = await c.from("user_private").select("full_name,phone").eq("user_id", m.id).maybeSingle();
-        if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!pr.data?.phone, city: !!m.city_slug };
+        if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!whatsappContact(pr.data?.phone), city: !!m.city_slug };
       }
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
       if (generation !== profileGeneration.current) return null;
@@ -127,11 +129,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let u: string | null = null;
     try { u = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY); } catch {}
     // same-site paths only, and never the setup page itself (that would show the form again after saving)
-    return u && !u.startsWith(SETUP_PATH) ? safeReturnPath(u, fallback) : fallback;
+    return u && !u.startsWith(SETUP_PATH) && !u.startsWith(CONTACT_PATH) ? safeReturnPath(u, fallback) : fallback;
   };
   // the saved page is kept while the member fills in the setup, and used when they finish or skip it
   async function routeAfter(c: SupabaseClient | null, s: Session | null, fallback: string) {
     const m = await loadMe(c, s).catch(() => null);
+    if (m && !contactComplete(m)) return CONTACT_PATH;
     if (m && setupLeft(m) > 0 && !setupSkipped(m.id)) return SETUP_PATH;
     return takeNext(fallback);
   }
