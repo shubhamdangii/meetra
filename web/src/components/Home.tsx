@@ -295,13 +295,13 @@ export function Hosts() {
   return (
     <Gallery label="Hosts" className="on-dark">
       {list.map((h, i) => (
-        <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-          transition={{ delay: Math.min(i, 5) * 0.07, duration: 0.5, ease }} whileHover={{ y: -6, rotate: -2 }}>
+        <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+          transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.25, ease }} whileHover={{ y: -2 }}>
           <Link href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
-            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
+            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
           </Link>
         </motion.div>
       ))}
@@ -394,14 +394,14 @@ const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
 const SWAP_FROM: Record<string, string> = {
-  food: "eating alone", sports: "lazy Sundays", games: "scrolling", night: "Netflix again", outing: "same routine",
-  art: "screen time", film: "watching alone", trips: "staying in", chai: "WFH blues", tech: "Zoom calls",
-  bhakti: "quiet evenings", fitness: "snooze button", music: "solo singing", dance: "sitting out", other: "the usual",
+  food: "solo meals", sports: "lazy days", games: "scrolling", night: "Netflix", outing: "routine",
+  art: "screen time", film: "solo films", trips: "staying in", chai: "WFH blues", tech: "Zoom calls",
+  bhakti: "quiet nights", fitness: "snoozing", music: "solo songs", dance: "sitting out", other: "the usual",
 };
 const SWAP_TO: Record<string, string> = {
   food: "good food", sports: "game time", games: "board games", night: "night outs", outing: "city walks",
-  art: "creative time", film: "movie nights", trips: "weekend trips", chai: "chai chats", tech: "real connections",
-  bhakti: "soulful moments", fitness: "morning moves", music: "live music", dance: "dance floors", other: "new friends",
+  art: "art time", film: "movie nights", trips: "road trips", chai: "chai chats", tech: "real chats",
+  bhakti: "soul time", fitness: "morning runs", music: "live music", dance: "dance floors", other: "new friends",
 };
 function swapPhrase(event: MeetEvent) {
   const title = event.title.toLowerCase();
@@ -460,7 +460,7 @@ function onePerKind(list: MeetEvent[], max: number) {
 
 /* ---------- home hero ---------- */
 const SWAP_INTRO = [
-  { from: "Netflix again", to: "new friends" },
+  { from: "Netflix", to: "new friends" },
   { from: "scrolling", to: "board games" },
 ];
 const SWAP_INTERVAL_MS = 2000;
