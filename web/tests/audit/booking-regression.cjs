@@ -1141,7 +1141,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const started=Date.now();
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()},{timeout:10000}).toBe(true);
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
-   await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
+   const expectedSlogan = width === 320 ? "Zindagi already scroll ho rahi hai. Yahan bhi?" : "Algorithm ko chhodo. Apne log dhoondo.";
+   await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeVisible();
+   const fits = await slip.evaluate(el => {
+     const title = el.querySelector('h2').getBoundingClientRect();
+     const action = el.querySelector('button:last-child').getBoundingClientRect();
+     const bounds = el.getBoundingClientRect();
+     return title.bottom <= action.top && action.bottom <= bounds.bottom && el.scrollHeight <= el.clientHeight + 1;
+   });
+   expect(fits).toBe(true);
    await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
    await expect(slip).toHaveCSS("animation-name", /unroll/);
    await expect(slip.getByRole("button",{name:/sound/i})).toHaveCount(0);
@@ -1149,12 +1157,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
    expect(frame.width).toBeLessThan(270);
    const closePopup=slip.getByRole('button',{name:'Dismiss plan suggestions'});
-   await expect(slip.getByRole('heading',{name:/Scroll hi karoge/})).toBeFocused();
+   await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeFocused();
    await expect(closePopup).toHaveCSS('outline-style','none');
    await page.keyboard.press('Shift+Tab');
    await expect(closePopup).toBeFocused();
    await expect(closePopup).toHaveCSS('outline-style','solid');
-   await slip.getByRole('heading',{name:/Scroll hi karoge/}).focus();
+   await slip.getByRole('heading',{name:expectedSlogan}).focus();
    const closeBox=await closePopup.boundingBox();
    expect(Math.abs(frame.x+frame.width/2-width/2)).toBeLessThan(3);
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
