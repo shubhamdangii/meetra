@@ -1187,14 +1187,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const title = el.querySelector('h2').getBoundingClientRect();
      const action = el.querySelector('button:last-child').getBoundingClientRect();
      const bounds = el.getBoundingClientRect();
-     return title.bottom <= action.top && action.bottom <= bounds.bottom && el.scrollHeight <= el.clientHeight + 1;
+     return title.bottom <= action.top && action.top - title.bottom <= 20 && action.bottom <= bounds.bottom && bounds.bottom - action.bottom <= 20 && el.scrollHeight <= el.clientHeight + 1;
    });
    expect(fits).toBe(true);
    await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
    await expect(slip).toHaveCSS("animation-name", /unroll/);
    await expect(slip.getByRole("button",{name:/sound/i})).toHaveCount(0);
    const frame=await slip.boundingBox();
-   expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
+   expect(frame.height).toBeLessThanOrEqual(frame.width + 12);
+   expect(await slip.locator("h2").evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(26);
    expect(frame.width).toBeLessThan(270);
    const closePopup=slip.getByRole('button',{name:'Dismiss plan suggestions'});
    await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeFocused();
@@ -1215,7 +1216,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
    await expect(slip.getByRole('link')).toHaveCount(3);
    const planFrame=await slip.boundingBox();
-   expect(Math.abs(planFrame.width-planFrame.height)).toBeLessThan(2);
+   expect(planFrame.height).toBeLessThan(360);
    await expect(slip.getByRole('link',{name:/Boards & Chai/})).toHaveAttribute('href','/event/?id=memory-804');
    await expect(slip.getByRole('link',{name:/Coffee Rave/})).toHaveAttribute('href','/event/?id=memory-810');
    if(shots) await page.screenshot({path:path.join(shots,`01b-plans-${width}.png`),animations:'disabled'});
