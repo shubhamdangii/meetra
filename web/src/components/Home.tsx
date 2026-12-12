@@ -26,7 +26,8 @@ import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-c
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
-import { DEFAULT_TRENDING_GAME, trendingGame, trendingCover } from "@/lib/trending-games";
+import { DEFAULT_TRENDING_GAME, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
+import trendingStyles from "./HomepageTrending.module.css";
 import { getSupabase } from "@/lib/supabase";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
@@ -1055,21 +1056,35 @@ export function BeenThere() {
   );
 }
 
-/* ---------- Trending now: Secret Santa straight from the homepage ---------- */
+/* ---------- Trending games ---------- */
 // Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
 const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
-export function TrendingSanta() {
+const homeGamePicks = [
+  { id: "housie", name: "Housie" },
+  { id: DEFAULT_TRENDING_GAME, name: "Secret Santa" },
+];
+const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
+
+export function HomepageTrendingGames() {
   const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
+  const [ranks, setRanks] = useState<TrendingRank[]>([]);
   useEffect(() => {
     let active = true, version = 0;
     const sb = getSupabase();
     if (!sb) return;
     const load = async () => {
       const current = ++version;
-      try {
-        const { data, error } = await sb.rpc("homepage_trending_game");
-        if (active && current === version && !error && trendingGame(data)) setFeatured(data as string);
-      } catch { /* keep current banner during an outage */ }
+      const [picked, counts] = await Promise.allSettled([
+        sb.rpc("homepage_trending_game"),
+        sb.rpc("game_play_counts"),
+      ]);
+      if (!active || current !== version) return;
+      if (picked.status === "fulfilled" && !picked.value.error && trendingGame(picked.value.data)) {
+        setFeatured(picked.value.data as string);
+      }
+      if (counts.status === "fulfilled" && !counts.value.error && Array.isArray(counts.value.data)) {
+        setRanks(counts.value.data as TrendingRank[]);
+      }
     };
     void load();
     const timer = window.setInterval(load, 60000);
@@ -1079,6 +1094,15 @@ export function TrendingSanta() {
   }, []);
   const game = trendingGame(featured)!;
   const isSanta = game.id === DEFAULT_TRENDING_GAME;
+  const rankedPicks = ranks
+    .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
+    .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
+    .map(row => row.game_id);
+  const otherGames = [...new Set([...homeGamePicks.map(pick => pick.id), ...rankedPicks, ...defaultMoreGames])]
+    .filter(id => id !== game.id)
+    .map(id => homeGamePicks.find(pick => pick.id === id) ?? trendingGame(id))
+    .filter(pick => pick !== undefined)
+    .slice(0, 3);
   const cover = trendingCover(game.id);
   const gameHref = gamePath(game.id);
   return (
@@ -1101,6 +1125,22 @@ export function TrendingSanta() {
           <img src={cover} {...responsiveImage(cover, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />
         </Link>
       </Reveal>
+      <div className={trendingStyles.heading}>
+        <h3 id="more-trending-games">More games to play</h3>
+        <Link href="/games/">All games <span aria-hidden="true">→</span></Link>
+      </div>
+      <ul className={trendingStyles.cards} aria-labelledby="more-trending-games">
+        {otherGames.map(pick => (
+          <li key={pick.id}>
+            <Link className={trendingStyles.card} href={gamePath(pick.id)} prefetch={false}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/thumbnails/${pick.id}-360.webp`}
+                width={360} height={240} alt="" loading="lazy" decoding="async" />
+              <span>{pick.name}<span aria-hidden="true">→</span></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
