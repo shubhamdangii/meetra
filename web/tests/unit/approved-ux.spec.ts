@@ -22,3 +22,13 @@ test("personalized ordering is stable, invalid or absent interests preserve norm
   expect(rankForTribes(events,[])).toEqual(events);
   expect(rankForTribes(events,["invalid"])).toEqual(events);
 });
+
+import { analyticsPageGroup } from "../../src/lib/site-analytics-routes";
+test("analytics groups canonical event URLs and Discover without storing identifiers",()=>{
+  expect(analyticsPageGroup("/e/run-club-pdpu-5k-ahmedabad/")).toBe("event");
+  expect(analyticsPageGroup("/event/")).toBe("event");
+  expect(analyticsPageGroup("/swipe/")).toBe("discover");
+  expect(analyticsPageGroup("/events/")).toBe("explore");
+  expect(analyticsPageGroup("/saved/")).toBe("plans");
+  for(const path of ["/admin/","/host/shared/","/ticket/","/login/","/auth/"])expect(analyticsPageGroup(path)).toBeNull();
+});
