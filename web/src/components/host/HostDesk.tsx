@@ -1,4 +1,5 @@
 "use client";
+import { EventCoHosts, SharedHostEvents, useSharedHostEvents } from "./EventCoHosts";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 // Host desk (/host/ for approved hosts): propose events → the minglos team approves → live.
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
@@ -88,9 +89,10 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [fieldIssue, setFieldIssue] = useState<ReturnType<typeof eventFormIssue>>(null);
   const wizardRef = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [door, setDoor] = useState(false);
+  const [cohostEvent, setCohostEvent] = useState<HE | null>(null);
   const [doorRef, setDoorRef] = useState("");
-  const [tab, setTab] = useState<"overview" | "events" | "templates" | "guests" | "help">("overview");
+  const [tab, setTab] = useState<"overview" | "events" | "templates" | "guests" | "door" | "help">("overview");
+  const shared = useSharedHostEvents(tab === "events");
   const [guestRef, setGuestRef] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -117,10 +119,10 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   const [newTick, setNewTick] = useState(0);
   const showTemplates = (fromDiscover = false) => {
-    setCreateMode(null); setTab("templates"); setDoor(false);
+    setCreateMode(null); setTab("templates");
     if (fromDiscover) setNewTick(n => n + 1);
   };
-  const showMyEvents = () => { setTab("events"); setDoor(false); setFilter("all"); setQuery(""); setLimit(10); };
+  const showMyEvents = () => { setTab("events"); setFilter("all"); setQuery(""); setLimit(10); };
 
   const [loadError, setLoadError] = useState(false);
   const saveLock = useRef(false);
@@ -184,8 +186,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       if (discoveryTemplate) showTemplates(true);
       else openCreate();
     }
-    else if (action === "profile") { setTab("overview"); setDoor(false); setEditOpen(true); }
-    else { setTab("overview"); setDoor(false); }
+    else if (action === "profile") { setTab("overview"); setEditOpen(true); }
+    else { setTab("overview"); }
     for (const key of ["new", "profile", "dashboard"]) u.searchParams.delete(key);
     window.history.replaceState(null, "", u.toString());
   }, [entry, host.city_slug]);
@@ -293,12 +295,12 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const next = upcoming[0];
   const visibilityUnknown = (events ?? []).some(e => e.display_status === "visibility_unknown");
   const guestEvents = (events ?? []).filter(e => e.status === "approved" || e.status === "cancelled");
-  const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); setDoor(false); };
-  const showDoor = (ref = "") => { setDoorRef(ref); setTab("overview"); setDoor(true); setTimeout(()=>document.querySelector(".hd-door")?.scrollIntoView({block:"start",behavior:"smooth"}),100); };
-  const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); setDoor(false); };
+  const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); };
+  const showDoor = (ref: string) => { setDoorRef(ref); setTab("door"); };
+  const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); };
   const duplicate = (e: HE) => void editEvent(e, true);
   const visible = sortHostEvents((events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter || (filter === "inactive" && e.display_status === "hidden")) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))), order === "recent");
-  const displayed = (tab==="overview" ? sortHostEvents((events??[]).filter(e=>e.status==="draft"||e.status==="pending"||e.display_status==="active")) : visible).slice(0,limit);
+  const displayed = visible.slice(0,limit);
   const doorPlans = useMemo(() => all.filter((x) => x.hostId === host.id && x.day >= -1 && x.day <= 1), [all, host.id]);
   useEffect(() => { reloadCustom(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups: [string, HE[]][] = [
@@ -327,7 +329,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
-      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","guests","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t} onClick={() => { setTab(t); if(t!=="overview") setDoor(false); }}>{({overview:"Overview",events:"My events",templates:"Templates",guests:"Guests",help:"Help"})[t]}</button>)}</nav>
+      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Help"})[t]}</button>)}</nav>
       {tab === "overview" && <>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
@@ -342,27 +344,21 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                 <progress aria-label="Seats confirmed" value={Math.min(next.confirmed, next.seats)} max={Math.max(1, next.seats)} />
               </div>
               <div className="hs-row">
-                <button className="btn btn-sun btn-sm" onClick={() => showGuests(next.plan_ref)}>View guests</button>
-                <Link className="btn hs-live-link btn-sm" href={`/event/?id=${next.plan_ref}`}>Live page ↗</Link>
+                <button className="btn btn-sun btn-sm" onClick={() => setTab("events")}>Open My events →</button>
               </div>
             </article>
           ) : !loadError && !visibilityUnknown ? (
-            <div className="hs-next-empty"><h3>No upcoming events</h3><p>See your drafts and past meetups in My events.</p><button className="btn btn-white btn-sm" onClick={() => setTab("events")}>Open My events</button></div>
+            <div className="hs-next-empty"><h3>No upcoming events</h3><p>Create a meetup or browse your drafts and past events.</p><button className="btn btn-white btn-sm" onClick={() => setTab("events")}>Open My events</button></div>
           ) : null}
-          <section className="hs-quick-actions hd-actions" aria-label="Host actions">
-            <h3>Host actions</h3>
-            {doorPlans.length > 0 && <button className="btn btn-ink" aria-expanded={door} onClick={() => door ? setDoor(false) : showDoor(next && doorPlans.some(plan => plan.id === next.plan_ref && plan.day === 0) ? next.plan_ref : undefined)}>{door ? "Hide door check-in" : "📷 Door check-in"}</button>}
-            <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun" onClick={openCreate}>＋ Create an event</motion.button>
-            <button className="btn btn-white" onClick={() => showTemplates()}>Browse event templates</button>
-          </section>
         </div>
         <div className="hs-stats hs-overview-stats">{[
           ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
         ].map(([label,value]) => <div key={label}><strong>{events && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
       </>}
-      <AnimatePresence>{tab==="overview" && door && doorPlans.length > 0 && (
+      {(tab==="door" || tab==="guests") && <button type="button" className="btn btn-white btn-sm" onClick={() => setTab("events")}>‹ My events</button>}
+      <AnimatePresence>{tab==="door" && (
         <motion.div className="hd-door" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <AdminCheckIn key={doorRef} plans={doorRef ? doorPlans.filter(p=>p.id===doorRef) : doorPlans} guestsFn="host_guest_list" />
+          <AdminCheckIn key={doorRef} plans={doorPlans.filter(p=>p.id===doorRef)} guestsFn="host_guest_list" />
         </motion.div>
       )}</AnimatePresence>
       {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onCapacity={showSupport} />}
@@ -375,6 +371,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           events={(events ?? []).map((e) => ({ ...e, ...(extras.get(e.id) ?? {}), host_id: host.id, host_name: host.name, waitlisted: 0, pending_req: e.req_status === "pending" ? e.req_no : null, cancel_reason: null, created_by_name: null, updated_at: e.starts_at }) as unknown as AdminEvent)} />
       </section>
       </div>
+      {tab==="events" && <SharedHostEvents events={shared.events} failed={shared.failed} />}
       {tab==="events" && <section className="hs-event-filters" aria-label="My events controls">
         <div className="hs-events-head"><div><h3>My events</h3><p className="muted">Manage your events, guests and registration posters.</p></div><button className="btn btn-sun" onClick={openCreate}>＋ Create an event</button></div>
         <div className="hs-event-counts" aria-label="Event counts">{[
@@ -383,15 +380,10 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         <div className="hs-row"><input aria-label="Search my events" placeholder="Search your events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="My event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"],["visibility_unknown","Visibility unconfirmed"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div>
         {Object.keys(localDrafts).length>0&&<button type="button" className="pill hs-device-link" onClick={()=>document.getElementById("host-device-drafts")?.scrollIntoView({block:"start",behavior:"smooth"})}>Resume saved device drafts ({Object.keys(localDrafts).length})</button>}
       </section>}
-      {(tab==="overview" || tab==="events") && <>
-      {tab==="overview" && <button className="btn btn-white btn-sm" onClick={()=>setTab("events")}>View all events →</button>}
-      {tab==="overview" && !events?.length && <ol className="hd-how">
-        <li><b>1</b>Propose an event</li><li><b>2</b>The team checks it</li><li><b>3</b>It goes live everywhere</li>
-      </ol>}
-
+      {tab==="events" && <>
       {loadError ? <div role="alert">Couldn’t load your events. <button className="pill" onClick={load}>Retry</button></div> : !events ? <div className="skeleton" style={{ minHeight: 160 }} /> : !events.length ? (
         <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team reviews your proposal before publishing.</p></div>
-      ) : !displayed.length ? <p role="status">{tab==="overview"?"No upcoming events or drafts. View all events for past plans.":"No matching events. Try another filter or search."}</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
+      ) : !displayed.length ? <p role="status">No matching events. Try another filter or search.</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
         <div key={title} className="hd-group">
           <h3>{title} <small>{list.length}</small></h3>
           {list.map((e) => {
@@ -415,14 +407,20 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                     <button className="ok" onClick={() => send(e)}>{rejected ? "Send again" : "Send to the team"}</button>
                     <button onClick={() => discard(e)}>Delete</button></>}
                   {e.status === "pending" && <button onClick={() => withdraw(e)}>Withdraw</button>}
-                  {[ "active", "completed" ].includes(e.display_status) && <button className="hs-primary-action" onClick={() => showGuests(e.plan_ref)}>Manage guests</button>}
-                  {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
-                  <button onClick={() => duplicate(e)}>Duplicate</button>
-                  {e.display_status === "active" && <><Link href={`/event/?id=${e.plan_ref}`}>View live page</Link><CopyPlanLink planRef={e.plan_ref} /></>}
-                  {[ "active", "completed" ].includes(e.display_status) && <CommunityChatLink planRef={e.plan_ref} />}
-                  {e.status === "approved" && new Date(e.starts_at).getTime() - now < 3600e3 && <DiaryUploader planRef={e.plan_ref} />}
-                  {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
-                  {doorPlans.some(p=>p.id===e.plan_ref) && <button onClick={() => showDoor(e.plan_ref)}>📷 Door</button>}
+                  {["approved", "cancelled"].includes(e.status) && <button className="hs-primary-action" onClick={() => showGuests(e.plan_ref)}>Manage guests</button>}
+                  {doorPlans.some(p => p.id === e.plan_ref) && <button onClick={() => showDoor(e.plan_ref)}>📷 Door check-in</button>}
+                  <details className="hs-more-actions">
+                    <summary>More actions</summary>
+                    <div className="acts">
+                      {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
+                      <button onClick={() => duplicate(e)}>Duplicate</button>
+                      {e.display_status === "active" && <><Link href={`/event/?id=${e.plan_ref}`}>View live page</Link><CopyPlanLink planRef={e.plan_ref} /></>}
+                      {shared.available && e.display_status === "active" && new Date(e.ends_at).getTime() > now && <button onClick={() => setCohostEvent(e)}>Co-host access</button>}
+                      {["active", "completed"].includes(e.display_status) && <CommunityChatLink planRef={e.plan_ref} />}
+                      {e.status === "approved" && new Date(e.starts_at).getTime() - now < 3600e3 && <DiaryUploader planRef={e.plan_ref} />}
+                      {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
+                    </div>
+                  </details>
                 </div>
                 <RegistrationPoster key={e.plan_ref} event={{ ...e, audience: extras.get(e.id)?.audience }} />
               </motion.article>
@@ -434,6 +432,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </>}
       {(tab==="overview" || tab==="events") && Object.entries(localDrafts).length > 0 && <section className="hs-preview" id="host-device-drafts"><h3>Unfinished drafts on this device</h3><p>These are saved in this browser for your signed-in account, not submitted to the team. Complete the required fields to save them online.</p>{Object.entries(localDrafts).map(([key,d]) => <div key={key} className="hs-row"><strong>{d.f.title || "Untitled event"}</strong><button className="btn btn-white btn-sm" onClick={() => { if (d.id !== null && !events?.some(e => e.id===d.id && e.status==="draft")) { toast("This online draft is no longer editable. Start a new event instead."); return; } openForm(d.id,d.f,d.step !== undefined && EVENT_STEPS[d.step] ? d.step : 0); resumedDraft.current = key; setRep(d.rep); }}>Resume</button><button className="btn btn-white btn-sm" onClick={async()=>{ if(await confirm({title:"Remove device draft?",body:"Only this saved unfinished version will be removed.",ok:"Remove",cancel:"Keep"}))clearDraft(d.id); }}>Remove</button></div>)}</section>}
 
+      {cohostEvent && <EventCoHosts event={cohostEvent} hostId={host.id} onClose={() => setCohostEvent(null)} />}
       <Modal open={!!createMode || !!form} onClose={() => { if (createMode) { if (!copyBusy) setCreateMode(null); } else void closeForm(); }} wide drawer title={createMode ? "Create an event" : form?.id ? "Edit your event" : "Propose an event"}>
         {createMode === "choose" && <div className="hs-create-options">
           <button type="button" onClick={() => openForm(null, blankEvent(host.city_slug))}><b>Start fresh</b><span>Set up a new idea from scratch.</span></button>
