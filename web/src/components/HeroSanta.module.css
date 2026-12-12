@@ -16,6 +16,7 @@
 }
 .swapLine :global(.swap-fixed) {
   display: inline;
+  margin-inline-end: .06em;
 }
 .swapLine :global(.swap-from),
 .swapLine :global(.swap-to) {
