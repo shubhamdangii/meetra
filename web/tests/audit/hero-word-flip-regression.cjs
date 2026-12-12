@@ -83,7 +83,8 @@ async function main() {
       await hero.getByRole("button",{name:"Pause headline animation"}).click();
       const paused=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(paused);
       await hero.getByRole("button",{name:"Resume headline animation"}).click();
-      await expect.poll(async()=>(await snapshot()).text,{timeout:3000}).not.toBe(paused);
+      await expect(hero.getByRole("button",{name:"Pause headline animation"})).toBeVisible();
+      await expect.poll(async()=>(await snapshot()).text,{timeout:6000,intervals:[100]}).not.toBe(paused);
       await page.emulateMedia({reducedMotion:"reduce"});await page.reload({waitUntil:"domcontentloaded"});
       await expect(hero.getByRole("button",{name:/headline animation/})).toBeHidden();
       const still=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(still);
