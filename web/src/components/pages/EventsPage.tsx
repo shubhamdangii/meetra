@@ -10,7 +10,7 @@ import { CATEGORIES } from "@/lib/data";
 import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
-import { isSoloEvent, tribeScore } from "@/lib/tribes";
+import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
 import { PlansMap } from "../Home";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
@@ -80,6 +80,8 @@ export default function EventsPage() {
   const days = [...byDay.entries()];
   const displayPlans = days.flatMap(([, events]) => events);
   const visible = date ? days : days.slice(0, shownDays);
+  const personalisedCards = useMemo(() => rankForTribes(displayPlans, prefs.items), [displayPlans, prefs.items]);
+  const visibleCards = groupDates && prefs.items.length ? personalisedCards.slice(0, Math.max(12, shownDays * 3)) : visible.flatMap(([,evs])=>evs);
 
   const counts: Record<string, number> = { all: inRange.length };
   inRange.forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
@@ -227,7 +229,7 @@ export default function EventsPage() {
       {view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <EventGridSkeleton count={6} className="x-grid" />
       ) : visible.length ? (
-        groupDates ? <div className="grid x-grid x-discovery-grid">{visible.flatMap(([, evs]) => evs).map((e, i) => {
+        groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
           return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
         })}</div> : <AnimatePresence mode="popLayout">
@@ -237,7 +239,7 @@ export default function EventsPage() {
                 <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
                 <span>{evs.length} plan{evs.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="grid x-grid">{evs.map((e, i) => {
+              <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
                 return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
               })}</div>
@@ -255,7 +257,7 @@ export default function EventsPage() {
           {when !== "weekend" && <Link className="btn btn-white" href="/events/?when=weekend">See this weekend</Link>}
         </div>
       )}
-      {ready && view === "list" && !date && days.length > shownDays && (
+      {ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
     </div>

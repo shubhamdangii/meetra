@@ -1,4 +1,5 @@
 "use client";
+import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -20,6 +21,7 @@ import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
 import { filterLandingEvents } from "@/lib/landing-discovery";
+import { useTribes } from "./CommunityDiscovery";
 import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-carousel";
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
@@ -469,7 +471,7 @@ function HangingHeroCards() {
     </svg>
     {cards.map((card, index) => {
       if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
-        <div className="pol-preview-media"><img src={card.item.image} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
+        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) 70vw, 440px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
         <figcaption>{card.item.type}</figcaption>
       </figure>;
       const event = card.item;
@@ -477,7 +479,7 @@ function HangingHeroCards() {
       return <figure key={event.id} className={`pol pol-${index}`}>
         <Link className="pol-event-link" href={eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
           onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-          {image ? <img src={image} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
+          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 70vw, 440px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
           <span className="pol-quip">{event.area}</span>
         </Link>
         <figcaption>{event.title}</figcaption>
@@ -559,8 +561,8 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
       <CircularCarousel
         items={cards.map(item => ({
-          src: item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
-            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? "",
+          src: carouselImage(item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
+            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
@@ -616,7 +618,8 @@ export function Deck() {
   const candidates = list;
   const now = useEventPhaseClock(candidates);
   const dates = filterLandingEvents(candidates, today, now, "", "all", when, true);
-  const cards = landingCards(dates, now, when === "all");
+  const prefs = useTribes();
+  const cards = landingCards(dates, now, when === "all", prefs.items);
   const counts = useLandingCarouselCounts(cards, now);
   return <section className="deck-sec" id="deck">
     <div className="wrap">
@@ -687,7 +690,7 @@ export function GroupChat() {
           {photo && (
             <motion.figure className="pol chat-pol" initial={{ opacity: 0, rotate: 0, y: 30 }} whileInView={{ opacity: 1, rotate: -10, y: 0 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 110, damping: 15 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.src} alt={`From a ${photo.caption} meetup`} loading="lazy" />
+              <img src={photo.src} {...responsiveImage(photo.src, "(max-width: 600px) 70vw, 440px")} alt={`From a ${photo.caption} meetup`} loading="lazy" />
               <figcaption>{photo.caption?.toLowerCase()}</figcaption>
             </motion.figure>
           )}
@@ -814,7 +817,8 @@ function DesktopDiscovery() {
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
   const filtered = filterLandingEvents(list, today, now, query, category, when, true);
-  const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all");
+  const prefs = useTribes();
+  const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items);
   const counts = useLandingCarouselCounts(cards, now);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
@@ -870,7 +874,7 @@ export function LaptopCategories() {
       const image = event && coverOf(event);
       return <Link className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
         <div><h3>{title}</h3><p>{desc}</p><Arrow /></div>
-        {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">{icon}</span>}
+        {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" /> : <span aria-hidden="true">{icon}</span>}
       </Link>;
     })}</div>
   </section>;
@@ -913,7 +917,7 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
   const state = phase === "live" ? "live" : phase === "ended" ? "ended" : "";
   return (
     <Link href={eventUrl(e)} className="pr-row">
-      <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
+      <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className={`pr-price${hasFreeBooking(e) && !soldOut ? " free-row-price" : ""}`}>{soldOut ? "Waitlist" : hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)}</span>
     </Link>
@@ -955,7 +959,7 @@ export function TripBanner() {
       <div className="sec-head"><div><span className="eyebrow">Worth the trip</span><h2 className="h2">Out of town. <span className="serif">Plan ahead.</span></h2></div></div>
       <Reveal>
         <Link href={eventUrl(e)} className="trip-banner">
-          {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
+          {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
           <span className="trip-shade" aria-hidden="true" />
           <span className="trip-txt">
             <small>{relDay(e.date, today)} · {e.time} · {e.area}</small>
@@ -1033,7 +1037,7 @@ export function TrendingSanta() {
         </div>
         <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} alt="" loading="lazy" />
+          <img src={cover} {...responsiveImage(cover, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />
         </Link>
       </Reveal>
     </section>

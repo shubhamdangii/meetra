@@ -45,6 +45,7 @@ jobs:
       - name: Build static site
         run: npm run build
         env:
+          NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
       - name: Require complete export before publishing
         run: |

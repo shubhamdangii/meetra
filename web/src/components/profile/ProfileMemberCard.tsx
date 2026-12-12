@@ -12,6 +12,7 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
   const title = useId();
   const [motion, setMotion] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [lowPower, setLowPower] = useState(false);
   const [inView, setInView] = useState(false);
   const [ready, setReady] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -29,7 +30,11 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
 
   useEffect(() => {
     const viewport = matchMedia("(max-width: 560px)");
-    const update = () => setCompact(viewport.matches);
+    const update = () => {
+      setCompact(viewport.matches);
+      const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+      setLowPower(viewport.matches && (!!hints.connection?.saveData || (hints.deviceMemory !== undefined && hints.deviceMemory <= 4)));
+    };
     update();
     viewport.addEventListener("change", update);
     return () => viewport.removeEventListener("change", update);
@@ -48,16 +53,16 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
   }, []);
 
   useEffect(() => {
-    if (!motion || !inView || !avatar) return;
+    if (!motion || lowPower || !inView || !avatar) return;
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.decoding = "async";
     image.onload = () => setPhoto(image);
     image.src = avatar;
     return () => { image.onload = null; };
-  }, [avatar, inView, motion]);
+  }, [avatar, lowPower, inView, motion]);
 
-  const animate = motion && inView && (!avatar || photo?.getAttribute("src") === avatar);
+  const animate = motion && !lowPower && inView && (!avatar || photo?.getAttribute("src") === avatar);
 
   useEffect(() => {
     if (!animate) return;

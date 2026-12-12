@@ -174,6 +174,7 @@ export function ScrollFX() {
     let raf = 0;
     const reveal = () => {
       raf = 0;
+      if (document.hidden) return;
       const quiet = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches;
       document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])")
         // Only touch a heading once React has hydrated it: changing server HTML before that makes React
@@ -191,11 +192,11 @@ export function ScrollFX() {
           }
         });
     };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(reveal); };
+    const onScroll = () => { if (!raf && !window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches) raf = requestAnimationFrame(reveal); };
     reveal();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    const tick = setInterval(reveal, 500);
+    const tick = setInterval(reveal, window.matchMedia("(max-width: 820px)").matches ? 1600 : 800);
     return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); clearInterval(tick); if (raf) cancelAnimationFrame(raf); };
   }, [path]);
   return null;
@@ -241,7 +242,7 @@ export function ScrollUpFX() {
       if (up > 160 && now - lastFire > 1600 && y > 300) {
         up = 0; lastFire = now;
         window.dispatchEvent(new Event("mt-scrollup"));
-        const n = window.innerWidth < 720 ? 7 : 10;
+        const n = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : window.innerWidth < 720 ? 3 : 10;
         for (let k = 0; k < n; k++) {
           const el = document.createElement("span");
           el.className = "rise-bit"; el.textContent = PARTY[Math.floor(Math.random() * PARTY.length)];

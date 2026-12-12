@@ -837,6 +837,26 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p).toHaveURL(/id=memory-816/);
    await close(f);
  });
+ for(const width of [320,390,1366]) await check('Booking journey tracker state and no overflow at '+width,async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   const free=s.plans[3];
+   s.plans.push({...free,id:901,plan_ref:'memory-901',title:'Paid pottery',price:499,price_type:'reservation'});
+   s.plans.push({...free,id:902,plan_ref:'memory-902',title:'Pending coffee'});
+   s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved'},{...booking(),id:93,plan_ref:'memory-902',status:'pending'}];
+   await p.goto(base+'/saved/');
+   const upcoming=p.getByRole('region',{name:'Upcoming plans'});
+   const freeRow=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'}), paidRow=upcoming.locator('.plan-row').filter({hasText:'Paid pottery'}), pendingRow=upcoming.locator('.plan-row').filter({hasText:'Pending coffee'});
+   const tracker=row=>row.getByRole('region',{name:'Booking journey'});
+   await expect(tracker(freeRow).locator('li')).toHaveCount(3);
+   await expect(tracker(freeRow).getByText('Your pass is ready')).toBeVisible();
+   await expect(tracker(paidRow).locator('li')).toHaveCount(4);
+   await expect(tracker(paidRow).locator('li').last()).toHaveAttribute('data-state','locked');
+   await expect(paidRow.getByRole('link',{name:/View pass/})).toHaveCount(0);
+   await expect(tracker(pendingRow).getByText('Awaiting team approval')).toBeVisible();
+   await expect(tracker(pendingRow).locator('li').last()).toHaveAttribute('data-state','locked');
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
  for(const width of [320,390,1366]) await check('Your Plans premium tabs, booking actions, chat access, review and saved removal at '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    const next=s.plans[3], shift=(v,n)=>new Date(Date.parse(v)+n*86400000).toISOString();

@@ -44,3 +44,11 @@ test("busy cities can show fifteen real events without filler", () => {
   expect(cards).toHaveLength(15);
   expect(cards.every(card => card.kind === "event" && landingCardTone(card, now) !== "muted")).toBe(true);
 });
+
+test("interests rank upcoming cards without moving live cards or changing the default ordering",()=>{
+  const sport={...sample(1,"Sport meetup",now+hour,now+2*hour),cat:"sports",tags:[]};
+  const food={...sample(2,"Food meetup",now+2*hour,now+3*hour),cat:"food",tags:[]};
+  const live={...sample(3,"Live meetup",now-hour,now+hour),cat:"music",tags:[]};
+  expect(landingCards([food,sport,live],now,false).map(c=>c.id)).toEqual([live.id,sport.id,food.id]);
+  expect(landingCards([food,sport,live],now,false,["foodies"]).map(c=>c.id)).toEqual([live.id,food.id,sport.id]);
+});
