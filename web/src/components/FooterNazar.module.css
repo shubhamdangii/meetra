@@ -103,14 +103,33 @@
 @media (min-width: 601px) {
   .linkArea { padding-inline-end: 0; }
   .linkArea .footLinks {
-    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr);
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr);
+    gap: 24px;
   }
+  .footLinks > div { min-width: 0; }
   .footLinks a {
     width: fit-content;
     max-width: 100%;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
   }
+  .footLinks .email { width: fit-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
-@media (min-width: 601px) and (max-width: 900px) {
-  .linkArea .footLinks { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr); gap: 18px; }
+/* Mid-size laptops, resized windows and tablets need wider link columns;
+   the old max-content email track squeezed all three other groups. */
+@media (min-width: 601px) and (max-width: 1199px) {
+  .linkArea .footLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 32px;
+  }
+  .linkArea .footLinks > div:first-child {
+    grid-column: 1 / -1;
+    padding-inline-end: calc(var(--nazar-width) + var(--nazar-gutter));
+    min-height: 145px;
+  }
+  .footer { --nazar-width: clamp(6.3rem, 14vw, 9rem); }
+  .nazar {
+    inset-block: calc(clamp(64px, 10vw, 168px) + clamp(28px, 4vw, 56px) - 16px) auto;
+    height: 155px;
+  }
 }

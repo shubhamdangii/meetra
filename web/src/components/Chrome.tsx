@@ -119,48 +119,72 @@ const MENU_ICON: Record<string, React.ReactNode> = {
 };
 function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
 
+// Curated, locally optimized city-selector covers. Other cities use their configured photo.
+const CITY_SELECTOR_COVERS: Record<string, string> = {
+  bhilwara: "bhilwara", jaipur: "jaipur", delhi: "delhi", ahmedabad: "ahmedabad", mumbai: "mumbai",
+};
+
 function CityPicker() {
   const { city, setCity, ready, cities, weekCount, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
-  const ref = useOutsideClose(open, () => setOpen(false));
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) { setCityQuery(""); panel.current?.focus(); }
+    if (!open) return;
+    const unlock = lockScroll();
+    panel.current?.focus({ preventScroll: true });
+    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
-  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || Number(!!b.is_new)-Number(!!a.is_new));
+  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  function close() { setOpen(false); }
   return (
-    <div ref={ref} className="city-select">
-      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="city-select">
+      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setCityQuery(""); setOpen(true); }}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
         <span className="city-label">{selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div ref={panel} tabIndex={-1} onKeyDown={(event) => {
-            if (event.key === "Escape") trigger.current?.focus();
-          }} className="city-menu city-picker-panel city-picker-premium open" role="dialog" aria-label="Choose your city" style={{ top: 50, right: 0 }} {...menuMotion}>
-            <div className="city-picker-head"><span className="eyebrow">Minglos, near you</span><b>Choose your city</b><small>Find meetups happening near you.</small><button className="city-picker-close" type="button" aria-label="Close city selector" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
-            <label className="city-picker-search"><span aria-hidden="true">⌕</span><input type="search" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city" aria-label="Search city" /></label>
-            <div className="city-picker-list">
-              {matches.map((c) => (
-                <button key={c.slug} type="button" aria-current={city === c.slug ? "true" : undefined} className={city === c.slug ? "on" : ""}
-                  onClick={() => { setOpen(false); setCity(c.slug); trigger.current?.focus(); }}>
-                  {c.image_url ? <span className="city-card-image"><img src={c.image_url} {...responsiveImage(c.image_url, "(max-width: 600px) 45vw, 180px")} alt="" loading="lazy" decoding="async" /></span> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
-                  <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span></b><span className="city-week">{customLoaded ? `${weekCount(c.slug)} this week` : " "}{c.is_new && <span className="city-new">New</span>}</span></span>
-                  {city === c.slug && <span className="city-card-check" aria-label="Selected">✓</span>}
-                </button>
-              ))}
-              {!matches.length && <p className="muted city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
+      {open && createPortal(
+        <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+          <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
+            if (e.key === "Escape") { e.preventDefault(); close(); }
+            if (e.key !== "Tab") return;
+            const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input, a[href]") ?? []);
+            const first = items[0], last = items[items.length - 1];
+            if (!first || !last) return;
+            if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }}>
+            <header className="mg-city-heading">
+              <h2>Choose your city</h2>
+              <button className="mg-city-close" type="button" aria-label="Close city selector" onClick={close}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </header>
+            <label className="mg-city-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city" aria-label="Search city" /></label>
+            <div className="mg-city-list">
+              {matches.map(c => {
+                const cover = CITY_SELECTOR_COVERS[c.slug];
+                const src = cover ? base + "/images/cities/" + cover + "-selector.webp" : c.image_url;
+                const checked = city === c.slug;
+                return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
+                  onClick={() => { close(); setCity(c.slug); }}>
+                  <span className="mg-city-cover">
+                    {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+                    {checked && <span className="mg-city-selected">Selected</span>}
+                  </span>
+                  <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{customLoaded && <span className="mg-city-week">{weekCount(c.slug)} this week</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
+                </button>;
+              })}
+              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <div className="mg-city-actions"><button className="mg-city-done" type="button" onClick={close}>Done</button><a className="mg-city-credits" href={base + "/images/cities/credits.html"} target="_blank" rel="noopener noreferrer">Image credits</a></div>
+          </div>
+        </div>, document.body
+      )}
     </div>
   );
 }
