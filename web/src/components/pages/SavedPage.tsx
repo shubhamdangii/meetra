@@ -4,6 +4,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
+import { bookingJourney } from "@/lib/booking-journey";
 import { cancellationNotice } from "@/lib/booking-cancellation";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -194,7 +195,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
     : unpaid ? (paymentOpen ? "Payment required" : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
-    : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "On waitlist · Awaiting approval" : st?.label;
+    : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
@@ -215,6 +216,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       <PlanHeader e={e} label={label} tone={tone} />
+      {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
@@ -237,4 +239,10 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
     </motion.article>
   );
+}
+
+function BookingJourney({e,r,paymentOpen}:{e:MeetEvent;r:MyRequest;paymentOpen:boolean}) {
+  const progress=bookingJourney(e,r,paymentOpen);
+  if(!progress)return null;
+  return <section className="booking-journey" aria-label="Booking journey"><h3>Booking journey</h3><ol>{progress.steps.map((step,i)=><li key={step.label} data-state={step.state} aria-current={step.state==="current"?"step":undefined}><span className="journey-dot" aria-hidden="true">{step.state==="done"?"✓":step.state==="current"?"●":i+1}</span><span>{step.label}</span><span className="sr">: {step.state}</span></li>)}</ol><small>{progress.note}</small></section>;
 }

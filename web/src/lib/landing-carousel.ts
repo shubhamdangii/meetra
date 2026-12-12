@@ -1,3 +1,4 @@
+import { tribeScore, isSoloEvent, validTribes } from "./tribes";
 import { DISCOVER_TYPES, eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
 
 export type LandingCard =
@@ -28,10 +29,11 @@ export function landingCardTone(card: LandingCard, now: number): "live" | "color
   return phase === "live" ? "live" : phase === "upcoming" ? "color" : "muted";
 }
 
-export function landingCards(events: readonly MeetEvent[], now: number, fill: boolean): LandingCard[] {
+export function landingCards(events: readonly MeetEvent[], now: number, fill: boolean, interests: string[] = []): LandingCard[] {
+  const prefs = validTribes(interests);
   const order = { live: 0, upcoming: 1, ended: 2 } as const;
   const ranked = events.filter(event => isDiscoveryEvent(event) && eventPhase(event, now) !== "ended").sort((a, b) =>
-    order[eventPhase(a, now)] - order[eventPhase(b, now)] || +startsAt(a) - +startsAt(b));
+    order[eventPhase(a, now)] - order[eventPhase(b, now)] || (prefs.length ? tribeScore(b.cat, isSoloEvent(b), prefs) - tribeScore(a.cat, isSoloEvent(a), prefs) : 0) || +startsAt(a) - +startsAt(b));
   const distinct = new Set<string>();
   const cards: LandingCard[] = [];
   for (const event of ranked) {

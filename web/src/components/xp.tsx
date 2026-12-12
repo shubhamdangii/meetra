@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "./AppProvider";
 import { burst } from "./fx";
 import { useMyRequests } from "./plans";
+import { usePastBookedEvents } from "./pages/ReviewBox";
 import { CONFIG } from "@/lib/config";
 import { DECKS } from "@/lib/games";
 import { store } from "@/lib/store";
@@ -27,8 +28,12 @@ export function noteInvite() { store.set("mt-invited", 1); }
 type Input = { score: number; hasPhoto: boolean; bio: number; phoneVerified: boolean; words?: boolean; prompt?: boolean; friends?: number; friendsCame?: number };
 
 export function XpCard({ score, hasPhoto, bio, phoneVerified, words = false, prompt = false, friends = 0, friendsCame = 0 }: Input) {
-  const { savedIds } = useApp();
+  const { savedIds, byId, customLoaded } = useApp();
   const { rows } = useMyRequests();
+  const attended = useMemo(()=> (rows ?? []).filter(r=>r.status==="attended"),[rows]);
+  const pastEvents = usePastBookedEvents(attended, byId, customLoaded);
+  const attendedCities = attended.map(r=> (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))?.city);
+  const citiesVisited = attendedCities.every(Boolean) ? new Set(attendedCities).size : null;
   const [local, setLocal] = useState({ right: 0, games: [] as string[], invited: false });
   useEffect(() => {
     const sw = store.get<Record<string, string>>("mt-swipes", {});
@@ -89,6 +94,7 @@ export function XpCard({ score, hasPhoto, bio, phoneVerified, words = false, pro
         </div>
       </div>
       <div className="xp-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${Math.max(4, pct)}%` }} transition={{ type: "spring", stiffness: 60, damping: 16, delay: 0.2 }} /></div>
+      <div className="xp-journey-stats" aria-label="Your meetup achievements"><div><b>{rows ? went : "–"}</b><small>Meetups attended</small></div><div><b>{rows && citiesVisited!==null ? citiesVisited : "–"}</b><small>Cities visited</small></div><div><b>{rows ? got : "–"}</b><small>Badges earned</small></div></div>
       <p className="xp-perk">Earn XP by filling your profile, coming to plans, playing games and bringing friends.</p>
 
       {quests.length > 0 && <>

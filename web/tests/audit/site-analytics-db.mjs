@@ -1,0 +1,25 @@
+// PGLite isolation; no live database. PGLITE_MODULE points to an installed package entry.
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const {PGlite}=await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
+const db=new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema private;
+create function private.is_admin() returns boolean language sql as $$select current_setting('minglos.analytics_admin',true) = 'yes'$$;`);
+await db.exec(fs.readFileSync(new URL("../../../supabase/migrations/20261213100000_site_usage_analytics.sql",import.meta.url),"utf8"));
+await db.exec(`set role anon; select public.record_site_metric('home','page_view'); select public.record_site_metric('home','lcp_ms',3000);
+select public.record_site_metric('home','lcp_ms',1000); select public.record_site_metric('home','interaction_ms',210);
+select public.record_site_metric('private-data','page_view'); select public.record_site_metric('home','lcp_ms',-1);`);
+await assert.rejects(db.query("select * from private.site_usage_daily"));
+await assert.rejects(db.query("select * from public.site_usage_summary()"));
+await db.exec("reset role; set role authenticated");
+await assert.rejects(db.query("select * from public.site_usage_summary()"));
+await db.exec("set minglos.analytics_admin='yes'");
+const {rows}=await db.query("select route, metric, sample_count, average_ms, slow_count from public.site_usage_summary()");
+assert.equal(rows.length,3);
+assert.deepEqual(rows.find(r=>r.metric==="lcp_ms"),{route:"home",metric:"lcp_ms",sample_count:2,average_ms:"2000.0",slow_count:1});
+assert.equal(rows.find(r=>r.metric==="interaction_ms").slow_count,1);
+assert.equal(rows.find(r=>r.metric==="page_view").sample_count,1);
+await db.exec("reset role; update private.site_usage_daily set sample_count=100000 where metric='page_view'; set role anon; select public.record_site_metric('home','page_view'); reset role");
+assert.equal((await db.query("select sample_count from private.site_usage_daily where metric='page_view'")).rows[0].sample_count,100000);
+await db.close();
+console.log("PASS private table, anon record allowlist, invalid input, admin-only summary, bounded daily counter.");

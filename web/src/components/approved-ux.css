@@ -1,0 +1,35 @@
+/* Approved city selector and booking/profile presentation only. */
+.city-picker-premium.city-picker-panel{width:min(440px,calc(100vw - 24px));padding:16px;background:#fffefa}
+.city-picker-premium .city-picker-head{position:relative;padding-right:34px}
+.city-picker-close{position:absolute;right:0;top:0;background:transparent;border:0;font-size:27px;color:var(--olive);width:36px;height:36px;border-radius:50%;cursor:pointer}
+.city-picker-search{display:flex;align-items:center;gap:8px;border:1px solid #cdd3ba;border-radius:14px;padding:4px 12px;margin:10px 0 12px;color:var(--olive)}
+.city-picker-search>span{font-size:23px}
+.city-picker-search input{width:100%;min-width:0;border:0;background:transparent;padding:9px 0;color:var(--ink);font:inherit;outline-offset:3px}
+.city-picker-premium .city-picker-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch;padding:2px;max-height:min(59vh,510px)}
+.city-picker-premium .city-picker-list button{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:90px 59px;gap:0;padding:0;min-height:0;height:151px;border:1px solid #cdd3ba;border-radius:14px;overflow:hidden;align-items:stretch;transform:none;text-align:left}
+.city-picker-premium .city-picker-list button.on{border:2px solid #d5e91c;box-shadow:0 0 0 1px #d5e91c}
+.city-picker-premium .city-card-image{width:100%;height:90px;border-radius:0;overflow:hidden}
+.city-picker-premium .city-card-image img{width:100%;height:100%;object-fit:cover;display:block}
+.city-picker-premium .city-card-copy{padding:5px 8px;grid-template-rows:32px 14px;gap:2px;align-items:center;min-width:0}
+.city-picker-premium .city-card-copy b{font-size:13px;line-height:1.15;min-width:0;padding:0!important}
+.city-picker-premium .city-card-name{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:clip;overflow:hidden}
+.city-picker-premium .city-week{font-size:10px;display:flex;align-items:center;gap:4px;white-space:nowrap;line-height:1}
+.city-picker-premium .city-card-check{right:7px;top:7px;background:#efff32;color:#304404;border-radius:50%;width:23px;height:23px;display:grid;place-items:center;font-size:14px}
+.city-picker-premium .city-empty{grid-column:1/-1}
+@media(max-width:560px){.city-picker-panel.city-picker-premium{width:auto;max-height:calc(100dvh - 150px);padding:13px;left:8px!important;right:8px!important}.city-picker-premium .city-picker-list{max-height:calc(100dvh - 300px)}}
+.booking-journey{padding:12px 3px 7px;border-top:1px solid #e3e7d7;margin:6px 0;min-width:0}
+.booking-journey h3{font-size:12px;margin:0 0 12px;color:var(--olive);font-weight:750}
+.booking-journey ol{display:flex;list-style:none;padding:0;margin:0;gap:0}
+.booking-journey li{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:10px;line-height:1.25;color:#748068;overflow-wrap:normal}
+.booking-journey li:not(:last-child)::after{content:"";position:absolute;top:12px;left:calc(50% + 13px);width:calc(100% - 26px);height:2px;background:#d9ded0}
+.booking-journey li[data-state=done]::after{background:#53652a}
+.booking-journey .journey-dot{width:25px;height:25px;border:2px solid #c9d1bc;border-radius:50%;display:grid;place-items:center;background:#f0f2eb;font-size:12px;font-weight:750;color:#657152;flex:none}
+.booking-journey li[data-state=done] .journey-dot{background:var(--olive);border-color:var(--olive);color:white}
+.booking-journey li[data-state=current] .journey-dot{border-color:#d22170;background:#fff0f5;color:#c31c60}
+.booking-journey li[data-state=current]{color:#b31a5d;font-weight:750}
+.booking-journey li[data-state=done]{color:var(--olive)}
+.booking-journey small{display:block;margin:8px 0 0;text-align:center;font-size:11px;color:var(--muted)}
+.xp-journey-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.xp-journey-stats>div{background:#f2f5e8;border:1px solid #e2e7d0;border-radius:13px;padding:10px 4px;text-align:center;color:#304404;display:grid;gap:2px}
+.xp-journey-stats b{font-size:23px;line-height:1.2;font-variant-numeric:tabular-nums}
+.xp-journey-stats small{font-size:11px;line-height:1.15;color:#546448}

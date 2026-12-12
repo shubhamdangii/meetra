@@ -1,4 +1,5 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 // Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
@@ -121,15 +122,18 @@ function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon
 function CityPicker() {
   const { city, setCity, ready, cities, weekCount, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
+  const [cityQuery, setCityQuery] = useState("");
   const ref = useOutsideClose(open, () => setOpen(false));
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) panel.current?.focus();
+    if (open) { setCityQuery(""); panel.current?.focus(); }
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
+  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || Number(!!b.is_new)-Number(!!a.is_new));
+  const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   return (
     <div ref={ref} className="city-select">
       <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -140,19 +144,19 @@ function CityPicker() {
         {open && (
           <motion.div ref={panel} tabIndex={-1} onKeyDown={(event) => {
             if (event.key === "Escape") trigger.current?.focus();
-          }} className="city-menu city-picker-panel open" role="dialog" aria-label="Choose your city" style={{ top: 50, right: 0 }} {...menuMotion}>
-            <div className="city-picker-head"><span className="eyebrow">Minglos, near you</span><b>Choose Your City</b><small>Pick where you want to find your people.</small></div>
+          }} className="city-menu city-picker-panel city-picker-premium open" role="dialog" aria-label="Choose your city" style={{ top: 50, right: 0 }} {...menuMotion}>
+            <div className="city-picker-head"><span className="eyebrow">Minglos, near you</span><b>Choose your city</b><small>Find meetups happening near you.</small><button className="city-picker-close" type="button" aria-label="Close city selector" onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button></div>
+            <label className="city-picker-search"><span aria-hidden="true">⌕</span><input type="search" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city" aria-label="Search city" /></label>
             <div className="city-picker-list">
-              {cities.filter((c) => c.is_live).sort((a, b) => Number(!!b.is_new) - Number(!!a.is_new)).map((c) => (
+              {matches.map((c) => (
                 <button key={c.slug} type="button" aria-current={city === c.slug ? "true" : undefined} className={city === c.slug ? "on" : ""}
-                  onClick={() => { setOpen(false); setCity(c.slug); }}>
-                  {c.image_url ? <span className="city-card-image" style={{ backgroundImage: `linear-gradient(0deg,rgba(22,30,10,.5),transparent),url("${c.image_url.replace(/"/g, "")}")` }} /> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
-                  <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span>{c.is_new && <span className="city-new">New</span>}</b>{customLoaded && <span className="city-week">{weekCount(c.slug)} this week</span>}<small>{c.description || "Good people, good plans."}</small></span>
-                  <svg className="city-card-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN}/></svg>
+                  onClick={() => { setOpen(false); setCity(c.slug); trigger.current?.focus(); }}>
+                  {c.image_url ? <span className="city-card-image"><img src={c.image_url} {...responsiveImage(c.image_url, "(max-width: 600px) 45vw, 180px")} alt="" loading="lazy" decoding="async" /></span> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
+                  <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span></b><span className="city-week">{customLoaded ? `${weekCount(c.slug)} this week` : " "}{c.is_new && <span className="city-new">New</span>}</span></span>
                   {city === c.slug && <span className="city-card-check" aria-label="Selected">✓</span>}
                 </button>
               ))}
-              {!cities.some((c) => c.is_live) && <p className="muted city-empty">Cities are loading. Please try again in a moment.</p>}
+              {!matches.length && <p className="muted city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
             </div>
           </motion.div>
         )}

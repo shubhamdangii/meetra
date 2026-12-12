@@ -1,9 +1,11 @@
+import "@/components/approved-ux.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { getPublicEventSeo } from "@/lib/event-seo.server";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -83,6 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NotificationsProvider>
             <ScrollProgress />
             <ScrollFX />
+            <SiteAnalytics />
             <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
