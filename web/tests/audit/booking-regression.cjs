@@ -15,7 +15,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  // The isolated static server uses HTTP. Keep the rest of the exported CSP.
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
- const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
+ const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
  async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.tribes=[[],[]];state.watch=[];state.savedAlerts=true;state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
@@ -1038,7 +1038,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const phone=p.getByLabel(/WhatsApp number/);
      await phone.fill('1234');
      await p.getByRole('button',{name:'Save and continue'}).click();
-     await expect(p.getByRole('alert')).toContainText('valid 10-digit');
+     await expect(p.locator('.welcome-err')).toContainText('valid 10-digit');
      await phone.fill('9876543210');
      await p.getByRole('button',{name:'Save and continue'}).click();
      await expect(p).toHaveURL(/event\//);
@@ -1053,7 +1053,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    try { await p.locator('#ice').fill('Looking forward to meeting everyone.');await request(p).click();
      await expect(p).toHaveURL(/profile\/\?contact=1&booking=1/);
      await p.getByRole('button',{name:'Save and continue'}).click();
-     await expect(p.getByRole('alert')).toContainText('Verify your email');
+     await expect(p.locator('.welcome-err')).toContainText('Verify your email');
      expect(s.writes.length).toBe(0);
    } finally {await close(f);}
  });

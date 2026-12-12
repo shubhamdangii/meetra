@@ -393,7 +393,7 @@ const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
 const SWAP_FROM: Record<string, string> = {
-  food: "eating alone", sports: "lazy Sundays", games: "endless scrolling", night: "Netflix again", outing: "same routine",
+  food: "eating alone", sports: "lazy Sundays", games: "scrolling", night: "Netflix again", outing: "same routine",
   art: "screen time", film: "watching alone", trips: "staying in", chai: "WFH blues", tech: "Zoom calls",
   bhakti: "quiet evenings", fitness: "snooze button", music: "solo singing", dance: "sitting out", other: "the usual",
 };
@@ -460,7 +460,7 @@ function onePerKind(list: MeetEvent[], max: number) {
 /* ---------- home hero ---------- */
 const SWAP_INTRO = [
   { from: "Netflix again", to: "new friends" },
-  { from: "endless scrolling", to: "board games" },
+  { from: "scrolling", to: "board games" },
 ];
 const SWAP_INTERVAL_MS = 2000;
 

@@ -36,13 +36,13 @@
 }
 @keyframes headlineWordFlip {
   from {
-    -webkit-transform: perspective(900px) rotateX(72deg);
-    transform: perspective(900px) rotateX(72deg);
+    -webkit-transform: rotateX(72deg);
+    transform: rotateX(72deg);
     opacity: .3;
   }
   to {
-    -webkit-transform: perspective(900px) rotateX(0);
-    transform: perspective(900px) rotateX(0);
+    -webkit-transform: rotateX(0);
+    transform: rotateX(0);
     opacity: 1;
   }
 }
