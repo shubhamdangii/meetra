@@ -1,18 +1,25 @@
 const fs=require("node:fs"),http=require("node:http"),path=require("node:path");
-const {chromium,expect,devices}=require("@playwright/test");
+const {chromium,webkit,expect,devices}=require("@playwright/test");
 const root=path.resolve(__dirname,"../../out");
 (async()=>{
  const server=http.createServer((req,res)=>{const url=decodeURIComponent(new URL(req.url,"http://localhost").pathname);const f=path.resolve(root,"."+url+(url.endsWith("/")?"index.html":""));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,d)=>{res.writeHead(e?404:200,{"Content-Type":{".html":"text/html",".css":"text/css",".js":"application/javascript",".webp":"image/webp",".png":"image/png",".svg":"image/svg+xml",".woff2":"font/woff2"}[path.extname(f)]||"application/octet-stream"});res.end(e?"Missing":f.endsWith(".html")?d.toString().replaceAll("; upgrade-insecure-requests",""):d)})});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
  const base="http://127.0.0.1:"+server.address().port, config=process.env.CHROMIUM_MODULE?(await import(process.env.CHROMIUM_MODULE)).default:null;
- const browser=await chromium.launch(config?{executablePath:await config.executablePath(),args:config.args}:{});
+ const browser=process.env.WEBKIT_EXECUTABLE?await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE}):await chromium.launch(config?{executablePath:await config.executablePath(),args:config.args}:{});
  try{
- for(const width of [710,601,768,820,900,1024,1199,1280,1366,390,320]){
-  const ctx=await browser.newContext({...(width<600?devices["Pixel 7"]:{}),deviceScaleFactor:1,viewport:{width,height:790},serviceWorkers:"block",reducedMotion:"reduce"});
+ for(const width of (process.env.WIDTHS||"710,601,768,820,900,1024,1199,1280,1366,390,320").split(",").map(Number)){
+  const ctx=await browser.newContext({...(width<600?devices[process.env.WEBKIT_EXECUTABLE?"iPhone 13":"Pixel 7"]:{}),deviceScaleFactor:1,viewport:{width,height:790},serviceWorkers:"block",reducedMotion:"reduce"});
   await ctx.routeWebSocket("**/*",s=>s.close());
-  await ctx.route("**/*",async route=>{const u=new URL(route.request().url());if(u.origin===base)return route.continue();return route.fulfill({json:[]});});
+  await ctx.route("**/*",async route=>{const u=new URL(route.request().url());if(u.origin===base)return route.continue();const op=u.pathname.split("/").pop();return route.fulfill({json:op==="public_hosts"?[{id:1,name:"Host One",city_slug:"ahmedabad",bio:"A short verified host intro.",photo_url:null,avg_rating:4.8,reviews:3,events:4},{id:2,name:"Host Two",city_slug:"ahmedabad",bio:"",photo_url:null,reviews:0,events:0}]:[]});});
   const page=await ctx.newPage();await page.goto(base+"/",{waitUntil:"domcontentloaded"});
   const footer=page.locator("footer.site-footer");await expect(footer).toBeVisible();
+  const hostCard=page.locator(".hosts-band .host-gallery-item .host");
+  await expect(hostCard).toHaveCount(2);
+  await hostCard.first().scrollIntoViewIfNeeded();
+  const hostMetrics=await hostCard.evaluateAll(els=>els.map(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height,avatar:e.querySelector(".av").getBoundingClientRect().width,scroll:e.scrollWidth,client:e.clientWidth})));
+  if(width<=900||width>=1024){expect(hostMetrics.every(m=>m.avatar<=84&&m.scroll<=m.client+1)).toBe(true);}
+  if(width<=900){expect(Math.abs(hostMetrics[0].height-hostMetrics[1].height)).toBeLessThanOrEqual(2);}
+  if(process.env.FOOTER_SHOTS)await page.locator(".hosts-band").screenshot({path:process.env.FOOTER_SHOTS+"/hosts-"+width+".png"});
   if(width>=601){
    const grid=footer.locator(".foot-grid");await expect(grid).toBeVisible();
    const cols=await grid.locator("h5").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,w:e.parentElement.getBoundingClientRect().width,heading:e.scrollWidth,client:e.clientWidth})));
@@ -30,8 +37,12 @@ const root=path.resolve(__dirname,"../../out");
    expect(await em.evaluate(e=>e.getBoundingClientRect().right<=innerWidth)).toBe(true);
   }
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
+  await page.waitForTimeout(350);
+  await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
   const legal=await footer.locator(".foot-bottom").boundingBox();const nav=page.locator(".tabbar");
-  if(await nav.isVisible()){const n=await nav.boundingBox();expect(legal.y+legal.height).toBeLessThanOrEqual(n.y+1);}
+  if(await nav.isVisible()){const n=await nav.boundingBox();if(n.y<790){expect(legal.y+legal.height).toBeLessThanOrEqual(n.y+1);expect(n.y-(legal.y+legal.height)).toBeLessThanOrEqual(35);}else{expect(790-(legal.y+legal.height)).toBeLessThanOrEqual(28);}}
+  const whiteGap=await footer.evaluate(e=>document.documentElement.scrollHeight-(e.getBoundingClientRect().bottom+scrollY));expect(whiteGap).toBeLessThanOrEqual(2);
+  if(process.env.FOOTER_SHOTS)await page.screenshot({path:process.env.FOOTER_SHOTS+"/footer-end-"+width+".png"});
   await ctx.close();console.log("PASS footer",width);
  }
  }finally{await browser.close();server.close();}
