@@ -1,7 +1,8 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
-import { GIFT_SPORTS, sportCoverOptions } from "./gift-sports";
+import { GIFT_SPORTS, sportCoverOptions, sportEventCover } from "./gift-sports";
+import { localTemplateCover } from "./template-cities";
 import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
@@ -141,7 +142,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(c.image_url), image: imgSrc(c.image_url) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(sportEventCover(c.event_type, c.image_url)), image: imgSrc(sportEventCover(c.event_type, c.image_url) || localTemplateCover(c.event_type, c.city_slug)) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
@@ -194,7 +195,9 @@ const COVER_GROUPS: Record<string, string[]> = {
   other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
 };
 
-export function eventCoverChoices(type: string, category: string): { src: string; label: string }[] {
+export function eventCoverChoices(type: string, category: string, city?: string): { src: string; label: string }[] {
+  const local = city && localTemplateCover(type, city);
+  if (local) return [{ src: local, label: `${type} · Local illustration` }];
   const sports = sportCoverOptions(type);
   if (sports.length) return sports;
   if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
