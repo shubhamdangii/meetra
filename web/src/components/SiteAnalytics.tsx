@@ -2,13 +2,8 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { CONFIG } from "@/lib/config";
+import { analyticsPageGroup } from "@/lib/site-analytics-routes";
 const enabled = process.env.NEXT_PUBLIC_SITE_ANALYTICS_ENABLED === "true";
-const bucket = (path: string) => {
-  const [first="",second] = path.split("/").filter(Boolean);
-  if (first==="events" && second) return "event";
-  return ({ "":"home", events:"explore", event:"event", saved:"plans", profile:"profile", discover:"discover", past:"past" } as Record<string,string>)[first] ?? "other";
-};
-const allowed = (pathname:string) => !/^\/(admin|host|login|auth|ticket|door|account)(\/|$)/.test(pathname);
 function report(route:string,metric:string,ms?:number) {
   if (!enabled || !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey || navigator.doNotTrack==="1" || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl) return;
   void fetch(CONFIG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/record_site_metric",{
@@ -24,8 +19,8 @@ export function SiteAnalytics() {
     if(!enabled)return;
     const firstRoute=!initialVitals;
     initialVitals=true;
-    if(!allowed(pathname) || document.visibilityState!=="visible"){lastPath="";return;}
-    const route=bucket(pathname);
+    const route=analyticsPageGroup(pathname);
+    if(!route || document.visibilityState!=="visible"){lastPath="";return;}
     if(lastPath!==pathname){lastPath=pathname;report(route,"page_view");}
     let lcp=0, interaction=0;
     let lcpObserver:PerformanceObserver|undefined, interactionObserver:PerformanceObserver|undefined;
