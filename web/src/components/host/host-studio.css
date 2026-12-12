@@ -50,7 +50,40 @@
 .hs-event-counts small{font-size:12px;color:var(--muted)}
 .hs-device-link{justify-self:start}
 #host-device-drafts{scroll-margin-top:90px;margin-top:16px}
-.hd .acts .hs-primary-action{background:var(--ink);color:white}
+.hd-ev .acts {
+  align-items: center;
+  gap: 8px;
+}
+
+.hd-ev .acts > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+.hd-ev .acts > small,
+.hd-ev .acts > input:not([hidden]) {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.hd .acts .hs-primary-action { background: var(--ink); color: white; }
+
+.hd .hd-head-btns { align-items: center; }
+.hd .hd-head-btns .btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
 @media(max-width:600px){
   .hs-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
   .hs-tabs button{font-size:13px;padding:8px 4px}
@@ -126,6 +159,6 @@
   .hd .hd-head .grow { flex: 1 1 calc(100% - 65px); }
   .hd .hd-head h2 { font-size: 21px; }
   .hd .hd-head .muted { font-size: 13px; }
-  .hd .hd-head-btns { gap: 6px; }
-  .hd .hd-head-btns .btn { white-space: normal; min-height: 40px; padding: 5px 10px; }
+  .hd .hd-head-btns { flex: 1 1 100%; gap: 6px; }
+  .hd .hd-head-btns .btn { padding: 6px 10px; font-size: 13px; }
 }
