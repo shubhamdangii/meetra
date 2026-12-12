@@ -8,12 +8,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { hasDoorPass } from "../plans";
-import { type MeetEvent, endsAt, eventUrl, fmtWhen, hostNames, hostTba, relDay, startsAt } from "@/lib/events";
+import { type MeetEvent, addressDropAt, endsAt, eventUrl, hostNames, hostTba, relDay, startsAt } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
+import { useEventLocation } from "@/lib/eventMedia";
 
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
@@ -25,14 +26,53 @@ function guestWhatsAppNumber(phone: string | null) {
   return /^(?:\+?91|0)?([6-9]\d{9})$/.exec(compact)?.[1] ?? null;
 }
 
+const whatsappDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" });
+const whatsappDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+const whatsappTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
+
 function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | undefined }) {
-  if (!event || request.expired || request.status !== "approved" || endsAt(event).getTime() <= Date.now()) return null;
+  const { client } = useAuth();
   const phone = guestWhatsAppNumber(request.phone);
-  const pass = new URL("/ticket/", CONFIG.siteUrl);
-  pass.searchParams.set("id", request.plan_ref);
-  const details = `${event.title}\n${fmtWhen(startsAt(event))} IST\n\nOpen your pass (log in with your booking account):\n${pass.href}\n\nMinglos`;
-  const link = (intro: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(`${intro}\n\n${details}`)}`;
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
+  const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
+  if (!event || request.expired || request.status !== "approved") return null;
+  const start = startsAt(event), end = endsAt(event);
+  const now = Date.now();
+  if (end.getTime() <= now) return null;
+
+  const title = oneLine(event.title);
+  const releaseAt = addressDropAt(event).getTime();
+  const area = [event.area, cityName(event.city)].filter(Boolean).join(", ");
+  const plans = new URL("/saved/", CONFIG.siteUrl).href;
+  const link = (message: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+
+  function approvalMessage(sendAt: number) {
+    const exact = loc?.allowed && sendAt >= releaseAt ? loc : null;
+    const date = whatsappDate.format(start);
+    const startLabel = whatsappTime.format(start).toUpperCase();
+    const endLabel = whatsappTime.format(end).toUpperCase();
+    const endDate = whatsappDay.format(start) === whatsappDay.format(end) ? "" : `${whatsappDate.format(end)} | `;
+    const tomorrow = whatsappDay.format(start) === whatsappDay.format(sendAt + 86400000);
+    return [
+      "Hey! 💚 Team Minglos here.",
+      `Get ready for ${title}! 🎶`,
+      `🎟️ Your Plans & Passes:\n${plans}`,
+      `📅 ${date} | ${startLabel} – ${endDate}${endLabel} IST\n📍 ${oneLine(exact?.address || area)}`,
+      exact?.maps_url ? `🗺️ Google Maps:\n${exact.maps_url}` : null,
+      tomorrow ? "See you tomorrow! ✨" : "See you there! ✨",
+    ].filter(Boolean).join("\n\n");
+  }
+
+  function reminderMessage(sendAt: number) {
+    const remaining = start.getTime() - sendAt;
+    const hours = Math.round(remaining / 3600000);
+    const timing = remaining <= 0 ? `${title} has started!`
+      : remaining < 3600000 ? `Less than 1 hour to go for ${title}!`
+      : `${hours} ${hours === 1 ? "hour" : "hours"} to go for ${title}!`;
+    return `Hey! Quick Minglos reminder 💚 ${timing}\nHope you can make it. See you there! ✨`;
+  }
+
   return <section className="seat-v3-detail-section">
     <h3>Guest WhatsApp</h3>
     {!available ? <p className="muted">WhatsApp drafts are available once the guest has a confirmed pass.</p>
@@ -40,8 +80,14 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
       : <>
         <p>Opens a draft in WhatsApp. Review the recipient and tap Send.</p>
         <div className="rq-acts" style={{ flexWrap: "wrap" }}>
-          <a className="btn btn-ink btn-sm" href={link("Your seat is confirmed for:")} target="_blank" rel="noopener noreferrer">Send approval on WhatsApp</a>
-          <a className="btn btn-white btn-sm" href={link("Reminder: Your Minglos meetup is coming up.")} target="_blank" rel="noopener noreferrer">Send reminder on WhatsApp</a>
+          <a className="btn btn-ink btn-sm" href={link(approvalMessage(now))} target="_blank" rel="noopener noreferrer"
+            onClick={e => { e.currentTarget.href = link(approvalMessage(Date.now())); }}>Send approval on WhatsApp</a>
+          <a className="btn btn-white btn-sm" href={link(reminderMessage(now))} target="_blank" rel="noopener noreferrer"
+            onClick={e => {
+              const sendAt = Date.now();
+              if (sendAt >= end.getTime()) { e.preventDefault(); return; }
+              e.currentTarget.href = link(reminderMessage(sendAt));
+            }}>Send reminder on WhatsApp</a>
         </div>
       </>}
   </section>;
@@ -294,7 +340,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp request={review} event={evOf(review)} />
+            <BookingWhatsApp key={review.plan_ref} request={review} event={evOf(review)} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
