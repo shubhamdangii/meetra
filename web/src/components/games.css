@@ -28,11 +28,11 @@
 .santa-assignment-notice p,.santa-invite p{margin:0;font-size:13px}
 .santa-invite .santa-code{margin-bottom:10px;flex-wrap:wrap}
 
-.game-filter-tabs {
+.wrap .game-filter-tabs[aria-label] {
   display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 8px;
   overflow-x: auto; overscroll-behavior-inline: contain; padding-block: 4px 8px; scrollbar-width: thin;
 }
-.game-filter-tabs > button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+.wrap .game-filter-tabs[aria-label] > button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
 .mg-housie{display:grid;gap:14px}.mg-housie-top{display:flex;align-items:center;gap:16px;background:#293807;color:white;padding:17px;border-radius:18px}
 .mg-housie-top>div:first-child{display:grid;justify-items:center}.mg-housie-top strong{display:grid;place-items:center;width:70px;height:70px;border-radius:50%;background:#efff43;color:#213000;font-size:35px;margin-top:4px}
 .mg-housie-top .btn{margin-top:6px}.mg-number-grid,.mg-ticket{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
