@@ -6,6 +6,8 @@
   gap: clamp(.6rem, 1.6vw, 1.3rem);
 }
 
+.heading :global(.swap-stack) { min-width: 0; }
+.heading :global(.swap-word-slot), .heading :global(.swap-word-enter) { max-width: 100%; overflow-wrap: anywhere; }
 .heading :global(.swap-to) {
   display: inline;
   clip-path: none;

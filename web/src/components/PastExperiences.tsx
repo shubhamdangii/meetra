@@ -305,7 +305,7 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
   }, []);
   return <section ref={section} className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
-    <div className={styles.filters} role="group" aria-label="Filter past experiences by city">
+    <div className={styles.filters} tabIndex={0} role="group" aria-label="Filter past experiences by city">
       {cities.map(({slug}) => <button type="button" key={slug}
         aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>

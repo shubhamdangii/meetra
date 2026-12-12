@@ -1,7 +1,7 @@
 "use client";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 // Interactive parts of the home page.
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
@@ -436,6 +436,11 @@ function isSoldOut(event: MeetEvent, counts: ReadonlyMap<string, PlanCount>) {
 }
 
 /** One plan per kind, soonest first. */
+function onePerKind(list: MeetEvent[], max: number) {
+  const seen = new Set<string>(); const out: MeetEvent[] = [];
+  for (const e of list) { if (!seen.has(e.cat) && SWAP_FROM[e.cat]) { seen.add(e.cat); out.push(e); } if (out.length === max) break; }
+  return out;
+}
 
 
 /* ---------- home hero ---------- */
@@ -489,21 +494,102 @@ function HangingHeroCards() {
   </div>;
 }
 export function SwapHero() {
-  return <section className="swap-hero ux-v3-hero">
-    <div className="wrap swap-grid">
-      <div className="swap-text">
-        <HeroCount />
-        <div className={santaStyles.heading}>
-          <h1 className="swap-h1">Come solo. <span className="swap-to">Meet your people.</span></h1>
+  const { list } = useCityPlans();
+  const reduceMotion = useReducedMotion();
+  const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
+  const now = useEventPhaseClock(candidates);
+  const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
+  const counts = usePlanCounts(refs);
+  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
+  const [step, setStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [linkFocused, setLinkFocused] = useState(false);
+  useEffect(() => {
+    if (reduceMotion || paused || linkFocused) return;
+    let timer: number | undefined;
+    const advance = () => setStep((value) => value + 1);
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const delay = step === 0 ? FIRST_SWAP_MS + SWAP_INTERVAL_MS : SWAP_INTERVAL_MS;
+      timer = window.setTimeout(advance, delay);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); };
+  }, [step, reduceMotion, paused, linkFocused]);
+
+  const event = picks.length && step > 0
+    ? picks[Math.max(0, step - 1) % picks.length] : undefined;
+  const intro = SWAP_INTRO[step % SWAP_INTRO.length];
+  const from = event ? (SWAP_FROM[event.cat] || SWAP_FROM.other) : intro.from;
+  const to = event ? short(event.title) : intro.to;
+  const href = event ? eventUrl(event) : intro.href;
+  const introMotion: CSSProperties = {
+    animationDelay: `${FIRST_SWAP_MS - FLIP_DURATION_MS / 2}ms`,
+    animationDuration: `${FLIP_DURATION_MS}ms`,
+    animationPlayState: paused || linkFocused ? "paused" : "running",
+  };
+  const holdHeadline = () => setLinkFocused(true);
+  const releaseHeadline = () => setLinkFocused(false);
+  return (
+    <section className="swap-hero ux-v3-hero">
+      <div className="wrap swap-grid">
+        <div className="swap-text">
+          <HeroCount />
+          <p className="swap-this">This week,</p>
+          {/* Every variant is stacked in one grid cell (only the live one is visible), so the heading is always
+              as tall as its longest variant and the buttons below never move when the words change. */}
+          <div className={santaStyles.heading}>
+          <div className="swap-stack">
+            {[...SWAP_INTRO, ...picks.map((e) => ({ from: SWAP_FROM[e.cat], to: short(e.title) }))].map((copy, k) => (
+              <p key={k} className="swap-h1 swap-ghost" aria-hidden="true">swap{" "}<span className="swap-from"><s>{copy.from}</s></span>{" "}for{" "}<span className="swap-to"><span>{copy.to}.</span></span></p>
+            ))}
+            <h1 className="swap-h1">
+              <span className="swap-fixed">swap</span>{" "}
+              {event || step > 0 ? (
+                <span className="swap-from"><s key={from} className="swap-word-enter">{from}</s></span>
+              ) : (
+                <span className="swap-word-slot" style={introMotion}>
+                  {SWAP_INTRO.map(copy => (
+                    <span className="swap-from swap-intro-word" key={copy.from}><s>{copy.from}</s></span>
+                  ))}
+                </span>
+              )}{" "}
+              <span className="swap-fixed">for</span>{" "}
+              {event || step > 0 ? (
+                <Link href={href} className="swap-to" onFocus={holdHeadline} onBlur={releaseHeadline}>
+                  <span key={to} className="swap-word-enter">{to}.</span>
+                </Link>
+              ) : (
+                <span className="swap-word-slot" style={introMotion}>
+                  {SWAP_INTRO.map(copy => (
+                    <Link key={copy.href} href={copy.href} className="swap-to swap-intro-word"
+                      onFocus={holdHeadline} onBlur={releaseHeadline}>
+                      <span>{copy.to}.</span>
+                    </Link>
+                  ))}
+                </span>
+              )}
+            </h1>
+          </div>
           <HeroSanta />
+          </div>
+          <p className="hero-sub">Find small group meetups near you. Pick a date, request a seat, and meet people in real life.</p>
+          <div className="hero-ctas">
+            <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
+            <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
+          </div>
+          <button className="swap-motion-toggle" type="button" onClick={() => setPaused((value) => !value)}>
+            {paused ? "Resume headline animation" : "Pause headline animation"}
+          </button>
         </div>
-        <p className="hero-sub">Find small group meetups near you. Pick a date, request a seat, and meet people in real life.</p>
-        <div className="hero-ctas"><Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link><a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a></div>
+        <HangingHeroCards />
       </div>
-      <HangingHeroCards />
-    </div>
-  </section>;
+    </section>
+  );
 }
+
 /* ---------- "Deal me in.": this week's plans as a swipeable 3D coverflow ---------- */
 function useEventPhaseClock(events: MeetEvent[]) {
   const [now, setNow] = useState(Date.now);
