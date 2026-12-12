@@ -58,3 +58,14 @@
   .hs-event-counts button{padding:8px}
   .hs-event-counts small{font-size:11px}
 }
+
+.hs-create-options, .hs-copy-events { display: grid; gap: 12px; }
+.hs-create-options button { display: grid; gap: 4px; padding: 16px; text-align: start; background: var(--paper); border: 1px solid var(--bd); border-radius: 16px; color: var(--ink); }
+.hs-create-options button:hover, .hs-create-options button:focus-visible { border-color: var(--olive); background: #f1f2e9; }
+.hs-create-options button b { font-size: 17px; }
+.hs-create-options button span, .hs-copy-events small { color: var(--ink-2); font-size: 14px; }
+.hs-copy-events ul { list-style: none; margin: 0; padding: 0; }
+.hs-copy-events li, .hs-review-line { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--bd); }
+.hs-copy-events small { display: block; }
+.hs-copy-events li .btn, .hs-review-line .btn { flex-shrink: 0; }
+.hs-review-line p { margin: 4px 0 0; }
