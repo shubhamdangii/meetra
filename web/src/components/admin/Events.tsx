@@ -218,7 +218,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
-      <EventTypePicker searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
+      <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section">Location</h4>}
@@ -482,7 +482,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
           {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
             <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
-            <EventTypePicker searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
+            <EventTypePicker city={edit.f.city_slug} searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>

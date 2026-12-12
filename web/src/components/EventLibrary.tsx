@@ -15,7 +15,8 @@ import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, istMs, useAsk } fro
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
 import { TYPE_CONTENT } from "@/lib/type-content";
-import { GIFT_CITY_SLUGS, GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA } from "@/lib/gift-sports";
+import { GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA, sportEventCover } from "@/lib/gift-sports";
+import { isCityScopedTemplate, localTemplateCover, templateIsAvailable } from "@/lib/template-cities";
 import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import "./admin/events-premium.css";
@@ -72,23 +73,24 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   const local = new Set(["food-walk", "sunrise", "photo-walk", "night-sky-trip", "run-club"]);
   const portable = new Set(["photo-walk", "run-club"]);
   for (const t of TEMPLATES as any[]) {
+  const type = TEMPLATE_TYPE[t.key] ?? "";
   const locked = local.has(t.key);
   // Running and photography also have a portable version, independent of the named routes.
   const modes = locked && portable.has(t.key) ? [true, false] : [locked];
   for (const fixed of modes) {
   const variants: NonNullable<Card["variants"]> = []; let img0: string | null = null;
   for (const city of Object.keys(CONFIG.cities)) {
-    if (fixed && !t.cities?.[city]) continue;
+    if (!templateIsAvailable(type, city) || (fixed && !t.cities?.[city])) continue;
     const ov = locked && !fixed ? {} : t.cities?.[city] ?? {};
     if (cityFilter && city !== cityFilter) continue;
     if (!CONFIG.cities[city]?.live) continue;
-    const img = eventImages(t.key)[0] || ov.image || t.image || null;
+    const img = imgSrc(localTemplateCover(type, city)) || eventImages(t.key)[0] || ov.image || t.image || null;
     img0 ??= img;
     const f = blankEvent(city);
     Object.assign(f, {
       title: ov.title || (fixed && t.key === "photo-walk" ? `${t.title} · ${ov.area}` : t.title), category: catOk(t.cat), area: ov.area ?? "", price: "0", price_type: "free",
       seats: "8", emoji: ov.emoji || t.emoji || "✨", blurb: templateDetails(ov.blurb || t.blurb || "", t.cat, ov.title || t.title), steps: (t.steps ?? []).join("\n"),
-      tags: [...(t.tags ?? []), "Come solo"].join(", "), event_type: TEMPLATE_TYPE[t.key] ?? "", image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "",
+      tags: [...(t.tags ?? []), "Come solo"].join(", "), event_type: type, image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "",
       starts: "", ends: "", audience: t.key === "women-brunch" ? "women" : "mixed",
     });
     variants.push({ city, area: f.area, form: f });
@@ -109,19 +111,19 @@ function exampleCards(cityFilter: string | null, hidden: Set<string>): Card[] {
 function giftSportsCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   const cities = Object.keys(CONFIG.cities).filter(city => CONFIG.cities[city]?.live && (!cityFilter || city === cityFilter));
   if (!cities.length) return [];
-  return GIFT_SPORTS_TEMPLATES.map(t => {
-    const variants = cities.map(city => {
+  return GIFT_SPORTS_TEMPLATES.flatMap(t => {
+    const variants = cities.filter(city => templateIsAvailable(t.eventType, city)).map(city => {
       const f = blankEvent(city);
-      const gift = GIFT_CITY_SLUGS.some(s => s === city);
       Object.assign(f, {
-        title: t.title, category: t.category, area: gift ? GIFT_CITY_AREA : "", address: "",
-        price: "0", price_type: "free", seats: "8", emoji: t.emoji,
+        title: t.title, category: t.category, area: GIFT_CITY_AREA, address: "",
+        price: "0", price_type: "free", seats: String(t.seats), emoji: t.emoji,
         blurb: templateDetails(t.blurb, t.category, t.title), steps: t.steps.join("\n"), tags: t.tags, event_type: t.eventType,
         image_url: t.image, starts: "", ends: "", audience: "mixed",
       });
       return { city, area: f.area, form: f };
     });
     const v = variants[0];
+    if (!v) return [];
     return { id: "t:" + t.key, kind: "example", title: t.title, city: v.city, area: v.area,
       emoji: t.emoji, image: BASE + t.image, templateKey: t.key, sub: "Sports · one-off plan",
       active: !hidden.has(t.key), form: v.form, variants,
@@ -145,24 +147,26 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   const covered = new Set(Object.values(TEMPLATE_TYPE));
   const cities = Object.keys(CONFIG.cities).filter((c) => CONFIG.cities[c]?.live && (!cityFilter || c === cityFilter));
   if (!cities.length) return [];
-  return EVENT_TYPES.filter((t) => !covered.has(t)).map((t) => {
-    const img = typeImages(t)[0] ?? null;
-    const variants = cities.map((city) => {
+  return EVENT_TYPES.filter((t) => !covered.has(t) && !GIFT_SPORTS_TEMPLATES.some(s => s.eventType === t)).flatMap((t) => {
+    const defaultImage = typeImages(t)[0] ?? null;
+    const variants = cities.filter(city => templateIsAvailable(t, city)).map((city) => {
       const f = blankEvent(city);
       const content = TYPE_CONTENT[t];
+      const img = imgSrc(localTemplateCover(t, city)) ?? defaultImage;
       Object.assign(f, { title: t, category: catOk(TYPE_CAT[t] ?? "other"), other: catOk(TYPE_CAT[t] ?? "other")==="other" ? "Recreation" : "", price: "0", price_type: "free", event_type: t, starts: "", ends: "", emoji: "✨",
         blurb: templateDetails(content?.blurb ?? "", TYPE_CAT[t] ?? "", t), steps: content?.steps.join("\n") ?? "", tags: content?.tags ?? "",
         image_url: img && img.startsWith(BASE + "/") ? img.slice(BASE.length) : img ?? "" });
       return { city, area: "", form: f };
     });
+    if (!variants.length) return [];
     const key = `type:${t}`;
-    return { id: `y:${t}`, kind: "example" as const, title: t, city: cities[0], area: "", emoji: "✨", image: img, templateKey: key,
+    return { id: `y:${t}`, kind: "example" as const, title: t, city: variants[0].city, area: "", emoji: "✨", image: imgSrc(variants[0].form.image_url), templateKey: key,
       sub: "Event type · one-off plan", active: !hidden.has(key), form: variants[0].form, variants, cat: variants[0].form.category, aud: "mixed", part: "night" as const };
   });
 }
 function eventCard(e: LibEvent): Card {
   return { id: `e:${e.id}`, kind: "event", title: e.title, city: e.city_slug, area: e.area, emoji: e.emoji, ev: e,
-    image: imgSrc(e.image_url) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
+    image: imgSrc(sportEventCover(e.event_type, e.image_url) || localTemplateCover(e.event_type,e.city_slug)) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
     active: e.is_active !== false, form: eventToForm(e as LibEvent & Record<string, unknown>),
     cat: e.category, aud: e.audience ?? "mixed", part: (e.day_part as "day" | "night" | null) || (new Date(e.starts_at).getHours() < 17 ? "day" : "night") };
 }
@@ -353,7 +357,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
 
   /** Add a date in another city: copy that city's version of the plan (area, price…), keep the date and time already picked. */
   function pickCity(c: string) {
-    if (!add || add.f.city_slug === c || (add.card.limitedCities && !add.card.variants?.some(v => v.city === c))) return;
+    if (!add || add.f.city_slug === c || !templateIsAvailable(add.card.form?.event_type ?? "", c) || (add.card.limitedCities && !add.card.variants?.some(v => v.city === c))) return;
     const v = add.card.variants?.find((x) => x.city === c);
     setAdd({ ...add, f: v ? { ...v.form, category: add.f.category, other: add.f.other, event_type: add.f.event_type, image_url: add.f.image_url, price: add.f.price, price_type: add.f.price_type, starts: add.f.starts, ends: add.f.ends, closes: add.f.closes, city_slug: c, host_id: "", maps_url: "", address: v.form.address, meeting_point: "", landmark: "", seats: add.f.seats, audience: add.f.audience, blurb: add.f.blurb, steps: add.f.steps } : { ...add.f, city_slug: c, host_id: "", maps_url: "", address: "", area: "", meeting_point: "", landmark: "" } });
   }
@@ -372,6 +376,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   async function create(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!add || !auth.client) return;
     if (add.card.limitedCities && !add.card.variants?.some(v => v.city === add.f.city_slug && v.area === add.f.area)) return setErr("This local experience is tied to its original city and area.");
+    if (!templateIsAvailable(add.f.event_type, add.f.city_slug)) return setErr("Choose an event type available in this city.");
     const st = add.f.starts.slice(-5), en = add.f.ends.slice(-5);
     if (!add.date || !st || !en || st === en) return setErr("Choose the date and distinct start/end times.");
     const dates = repeatDates(add.date, add.rep).map((ymd) => ({ ...add.f, starts: `${ymd}T${st}`, ends: en < st ? nextDay(`${ymd}T${en}`) : `${ymd}T${en}`, closes: add.f.closes ? toLocalInput(new Date(istMs(add.f.closes) + Date.parse(ymd) - Date.parse(add.date)).toISOString()) : "" }));
@@ -719,7 +724,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
           <p className="adm-note">Review the details and choose the date, time, venue and capacity. {admin ? "It goes live as soon as you add it." : "The team approves it before it goes live."}</p>
           <div className="adm-form lib-when">
             {admin && !lockCity && <div className="field span2"><span className="lib-lbl" id="lib-city-l">Which city? *</span>
-              <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live && (!add.card.limitedCities || add.card.variants?.some(v => v.city === c))).map((c) => {
+              <div className="lib-citypick" role="radiogroup" aria-labelledby="lib-city-l">{CITIES.filter((c) => CONFIG.cities[c]?.live && (!isCityScopedTemplate(add.card.form?.event_type ?? "") || templateIsAvailable(add.card.form?.event_type ?? "", c)) && (!add.card.limitedCities || add.card.variants?.some(v => v.city === c))).map((c) => {
                 const on = add.f.city_slug === c; const v = add.card.variants?.find((x) => x.city === c);
                 return <button key={c} type="button" role="radio" aria-checked={on} className={on ? "on" : ""} onClick={() => pickCity(c)}>
                   {on && <motion.span layoutId="lib-city-bg" className="bg" transition={spring} />}
@@ -727,7 +732,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
               })}</div></div>}
             <div className="field"><label htmlFor="lib-cat">Category</label><select id="lib-cat" value={add.f.category} onChange={(e) => setF({ category: e.target.value })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}<option value="other">✦ Other</option></select></div>
             {add.f.category === "other" && <div className="field"><label htmlFor="lib-category-other">Your category *</label><input id="lib-category-other" value={add.f.other} maxLength={40} onChange={(e) => setF({ other: e.target.value })} /></div>}
-            <EventTypePicker searchable={true} title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
+            <EventTypePicker city={add.f.city_slug} searchable={true} title={add.f.title} category={add.f.category} type={add.f.event_type} image={add.f.image_url} onChange={setF} />
             <AudiencePick value={add.f.audience} onChange={(v) => setF({ audience: v })} />
             <DayPartPick value={add.f.day_part} starts={add.f.starts} onChange={(v) => setF({ day_part: v })} />
             <div className="field"><label htmlFor="lib-date">{add.rep.days.length ? "First date *" : "Date *"}</label><input id="lib-date" type="date" min={new Date().toISOString().slice(0, 10)} value={add.date} onChange={(e) => setWhen(e.target.value, startT, endT)} /></div>

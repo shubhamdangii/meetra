@@ -32,14 +32,19 @@ export const GIFT_SPORTS = [
 
 export const GIFT_SPORTS_TEMPLATES = GIFT_SPORTS.map(s => ({
   ...s, key: "gift-sports-" + s.key, title: s.title,
-  image: "/images/gift-sports/" + s.key + ".webp",
+  image: "/images/gift-sports/" + s.key + "-editorial.webp",
   blurb: s.blurb + " Court and equipment charges, if any, are separate; exact venue and arrangements will be confirmed before the event.",
   price: "0", price_type: "free" as const, category: "sports" as const, area: GIFT_CITY_AREA, address: GIFT_CITY_ADDRESS,
   tags: "Beginner-friendly, Sports, Come solo",
 }));
 
-/** All eight covers for each sport: original plus seven distinct editorial illustrations. */
 export function sportCoverOptions(type: string): { src: string; label: string }[] {
-  const s = GIFT_SPORTS.find(s => s.eventType === type);
-  return s ? [{src: "/images/gift-sports/" + s.key + ".webp", label: s.eventType + " · Original"}, ...Array.from({length: 7}, (_,i) => ({src: "/images/gift-sports/" + s.key + "-" + (i+2) + ".webp", label: s.eventType + " · Cover " + (i+2)}))] : [];
+  const sport = GIFT_SPORTS_TEMPLATES.find(s => s.eventType === type);
+  return sport ? [{ src: sport.image, label: sport.eventType + " · Illustrated cover" }] : [];
+}
+
+/** Replace old generated sports defaults while preserving uploaded event posters. */
+export function sportEventCover(type: string | null | undefined, current: string | null | undefined) {
+  const sport = GIFT_SPORTS_TEMPLATES.find(s => s.eventType === type);
+  return sport && (!current || (current.startsWith("/images/gift-sports/") || current.startsWith("/images/events/"))) ? sport.image : current;
 }
