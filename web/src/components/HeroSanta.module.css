@@ -6,13 +6,33 @@
   gap: clamp(.6rem, 1.6vw, 1.3rem);
 }
 
-.heading :global(.swap-stack) { min-width: 0; }
-.heading :global(.swap-word-slot), .heading :global(.swap-word-enter) { max-width: 100%; overflow-wrap: anywhere; }
-.heading :global(.swap-to) {
-  display: inline;
+.heading :global(.swap-h1) {
+  min-width: 0;
+  text-wrap: wrap;
+}
+.swapLine {
+  display: flex;
+  align-items: flex-start;
+  gap: .18em;
+  min-width: 0;
+}
+.swapLine :global(.swap-fixed) {
+  flex: none;
+}
+.swapLine :global(.swap-from),
+.swapLine :global(.swap-to) {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   clip-path: none;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+.swapLine :global(.swap-word-enter) {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  backface-visibility: hidden;
 }
 
 .hanger {
@@ -78,9 +98,33 @@
     grid-template-columns: minmax(0, max-content);
     padding-inline-end: var(--hero-santa-space);
   }
-  .hanger { --cord-drop: 110px; position: absolute; inset: -25px 0 auto auto; }
+  .hanger { --cord-drop: 25px; position: absolute; inset: -25px 0 auto auto; }
   .hanger::before { width: 4px; }
   .ornament { width: var(--hero-santa-width); }
+}
+
+/* Keep the ornament in its own narrow column without reserving a long cord or
+   invisible headline variants below the actual title. */
+@media (max-width: 800px) {
+  .heading {
+    display: grid;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline-end: 0;
+    align-items: start;
+    gap: .5rem;
+  }
+  .heading :global(.swap-h1) {
+    font-size: clamp(26px, 7.5vw, 40px);
+    margin: 0;
+  }
+  .hanger {
+    --cord-drop: 0px;
+    position: relative;
+    inset: auto;
+  }
+  .ornament { width: clamp(50px, 14vw, 66px); }
+  .ornament img { max-height: 76px; object-fit: contain; }
 }
 
 .hanger[data-santa-state="falling"]::before {
