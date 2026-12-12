@@ -7,7 +7,7 @@
   max-width: none;
   box-sizing: border-box;
   width: var(--card-size);
-  height: auto;
+  height: fit-content;
   max-height: calc(100dvh - 1.5rem);
   overflow: auto;
   overscroll-behavior: contain;
