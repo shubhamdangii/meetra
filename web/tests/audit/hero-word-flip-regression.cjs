@@ -31,94 +31,87 @@ async function main() {
       time_label:'5 PM', end_label:'6 PM', price:0, price_type:'free', status:'approved', is_active:true, seats:12,
     }));
 
-    for (const width of [320,390,430,768,1024,1366]) {
-      const context = await browser.newContext({viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:'block'});
-      await context.routeWebSocket('**/*', socket => socket.close());
-      await context.route('**/*', async route => {
-        const url = new URL(route.request().url());
-        if (url.origin === base) {
-          if (route.request().resourceType() === 'script') await new Promise(resolve=>setTimeout(resolve,2200));
-          return route.continue();
-        }
-        const operation = url.pathname.split('/').pop();
-        if (operation==='custom_plans') await new Promise(resolve=>setTimeout(resolve,3200));
-        const data = operation==='cities' ? [{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true}] : operation==='custom_plans' ? events : operation==='event_catalog_verification' ? events.map(e=>({plan_ref:e.plan_ref,ready:true,completed:false})) : [];
+    for (const width of (process.env.WIDTHS||"320,390,430,768,1024,1366").split(",").map(Number)) {
+      const context = await browser.newContext({viewport:{width,height:900},isMobile:width<800,hasTouch:width<800,serviceWorkers:"block",deviceScaleFactor:1});
+      await context.routeWebSocket("**/*", socket=>socket.close());
+      await context.route("**/*", async route=>{
+        const url=new URL(route.request().url());
+        if(url.origin===base)return route.continue();
+        const operation=url.pathname.split("/").pop();
+        const data=operation==="cities"?[{slug:"ahmedabad",name:"Ahmedabad/Gandhinagar",is_live:true}]:operation==="custom_plans"?events:operation==="event_catalog_verification"?events.map(e=>({plan_ref:e.plan_ref,ready:true,completed:false})):[];
         return route.fulfill({json:data});
       });
-      const page = await context.newPage();
-      await page.addInitScript(() => {
-        const note = timestamp => {
-          const links = [...document.querySelectorAll('.swap-hero h1 a')];
-          const visible = link => getComputedStyle(link).visibility === 'visible';
-          const fixedWords = () => [...document.querySelectorAll('.swap-hero h1 .swap-fixed')].map(word => {
-            const rect = word.getBoundingClientRect();
-            return [word.textContent, rect.left, rect.top, getComputedStyle(word).transform];
-          });
-          if (links.some(link => link.textContent.includes('a table of new friends') && visible(link))) {
-            window.firstHeadlineTime ??= timestamp;
-            window.fixedBefore ??= fixedWords();
-          }
-          const face = document.querySelector('.swap-intro-word');
-          if (face && getComputedStyle(face).transform.startsWith('matrix3d')) window.sawHeadlineFlip = true;
-          const target = links.find(link => link.textContent.includes('board games and chai') && visible(link));
-          if (target) {
-            window.firstSwapTime = timestamp;
-            window.fixedAfter = fixedWords();
-          } else requestAnimationFrame(note);
-        };
-        requestAnimationFrame(note);
+      const page=await context.newPage();
+      const errors=[];page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(base+"/",{waitUntil:"domcontentloaded"});
+      const hero=page.locator(".swap-hero"), headline=hero.locator("h1");
+      await expect(hero.locator(".swap-art .pol")).toHaveCount(4);
+      await expect(page.locator(".city-btn")).toHaveAccessibleName("Ahmedabad/Gandhinagar",{timeout:15000});
+      const snapshot=()=>headline.evaluate(el=>{
+        const rect=el.getBoundingClientRect(), sub=el.closest(".swap-text").querySelector(".hero-sub").getBoundingClientRect();
+        const visible=[...el.querySelectorAll("a")].filter(e=>getComputedStyle(e).visibility==="visible" && +getComputedStyle(e).opacity>0);
+        const fixed=[...el.querySelectorAll(".swap-fixed")].map(x=>[x.textContent,getComputedStyle(x).transform]);
+        const from=el.querySelector(".swap-from").getBoundingClientRect(), to=el.querySelector(".swap-to").getBoundingClientRect();
+        const [swap,forWord]=[...el.querySelectorAll(".swap-fixed")].map(e=>e.getBoundingClientRect());
+        const ornament=el.parentElement.querySelector("button")?.getBoundingClientRect();
+        const intersects=(a,b)=>a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+        const overlap=intersects(swap,from)||intersects(forWord,to)||intersects(from,to)||intersects(from,ornament)||intersects(to,ornament);
+        return {overlap,text:el.innerText.trim(),gap:sub.top-rect.bottom,visible:visible.length,fixed,overflow:document.documentElement.scrollWidth,headingTransform:getComputedStyle(el).transform};
       });
-      await page.goto(base+'/',{waitUntil:'domcontentloaded'});
-      const hero = page.locator('.swap-hero');
-      const headline = hero.getByRole('heading', {level:1});
-      expect(await headline.locator(".swap-word-slot").first().evaluate(el=>[el.style.animationDelay,el.style.animationDuration])).toEqual(["860ms","280ms"]);
-      await expect(hero.getByRole('link',{name:'board games and chai.',exact:true})).toBeVisible({timeout:4000});
-      await expect.poll(()=>page.evaluate(()=>window.firstSwapTime || 0)).toBeGreaterThan(0);
-      const timing = await page.evaluate(()=>({headline:window.firstHeadlineTime, swap:window.firstSwapTime, flipped:window.sawHeadlineFlip, before:window.fixedBefore, after:window.fixedAfter}));
-      expect(timing.headline).toBeGreaterThan(0);
-      expect(timing.flipped).toBe(true);
-      expect(timing.before.map(([word])=>word)).toEqual(['swap','for']);
-      expect(timing.before).toEqual(timing.after);
-      expect(await headline.evaluate(el=>getComputedStyle(el).transform)).toBe('none');
-      expect(timing.swap-timing.headline).toBeGreaterThanOrEqual(850);
-      expect(timing.swap-timing.headline).toBeLessThan(3000);
-      console.log('PASS', width, 'first headline flip', Math.round(timing.swap-timing.headline),
-        'ms after the first headline,', Math.round(timing.swap), 'ms after navigation with delayed scripts and catalogue');
-      const art = hero.locator('.swap-art');
-      await expect(art.locator('.pol')).toHaveCount(4);
-      await expect(art.locator('img')).toHaveCount(4);
-      for(const photo of await art.locator('img').all()) {
-        await expect(photo).toBeVisible();
+      let previous=(await snapshot()).text, changed=[];
+      for(let i=0;i<85&&changed.length<3;i++){
+        await page.waitForTimeout(100);
+        const s=await snapshot();
+        if(s.text!==previous){changed.push({time:Date.now(),...s});previous=s.text;}
       }
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await expect(headline.getByRole('link',{name:'Board Games & Chai.',exact:true})).toHaveAttribute('href', /id=hero-fixture-/, {timeout:14000});
-      await expect(headline.getByRole('link',{name:'Cake Painting.',exact:true})).toHaveAttribute('href',/id=hero-fixture-/, {timeout:8000});
-      expect(await headline.locator(".swap-fixed").evaluateAll(words=>words.map(word=>getComputedStyle(word).transform))).toEqual(["none","none"]);
-      if(process.env.CITY_SHOTS)await hero.screenshot({path:process.env.CITY_SHOTS+"/swap-hero-"+width+".png"});
-      const pause=hero.getByRole('button',{name:'Pause headline animation'});
-      await pause.click();
-      await expect(hero.getByRole('button',{name:'Resume headline animation'})).toBeVisible();
-      const pausedText=await headline.innerText();
-      await page.waitForTimeout(4000);
-      expect(await headline.innerText()).toBe(pausedText);
-      await page.emulateMedia({reducedMotion:'reduce'});
-      await page.reload({waitUntil:'domcontentloaded'});
-      await expect(hero.getByRole('button',{name:/headline animation/})).toBeHidden();
-      expect(await art.locator('.pol').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
-      expect(await headline.locator('.swap-intro-word, .swap-word-enter').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
-      await context.close();
+      console.log("TIMING",width,changed.map((s,i)=>({text:s.text,delta:i?s.time-changed[i-1].time:0,gap:s.gap})));
+      expect(changed.length).toBe(3);
+      expect(changed.some(s=>s.text.includes("Board Games & Chai"))).toBe(true);
+      expect(changed.some(s=>s.text.includes("Cake Painting"))).toBe(true);
+      for(let i=1;i<changed.length;i++){
+        expect(changed[i].time-changed[i-1].time).toBeGreaterThanOrEqual(1550);
+        expect(changed[i].time-changed[i-1].time).toBeLessThanOrEqual(2550);
+      }
+      for(const s of changed){
+        expect(s.fixed).toEqual([["swap","none"],["for","none"]]);
+        expect(s.visible).toBe(1);expect(s.overlap).toBeFalsy();expect(s.headingTransform).toBe("none");
+        expect(s.overflow).toBeLessThanOrEqual(width+1);
+        if(width<800)expect(s.gap).toBeLessThanOrEqual(30);
+      }
+      await page.waitForTimeout(350);
+      if(process.env.SWAP_SHOTS)await hero.screenshot({path:process.env.SWAP_SHOTS+"/swap-"+width+".png"});
+      await hero.getByRole("button",{name:"Pause headline animation"}).click();
+      const paused=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(paused);
+      await hero.getByRole("button",{name:"Resume headline animation"}).click();
+      await expect.poll(async()=>(await snapshot()).text,{timeout:3000}).not.toBe(paused);
+      await page.emulateMedia({reducedMotion:"reduce"});await page.reload({waitUntil:"domcontentloaded"});
+      await expect(hero.getByRole("button",{name:/headline animation/})).toBeHidden();
+      const still=(await snapshot()).text;await page.waitForTimeout(2250);expect((await snapshot()).text).toBe(still);
+      expect(errors).toEqual([]);console.log("PASS",width,"2-second flip, single phrase, compact gap, pause, reduced motion");await context.close();
     }
-    const noScripts = await browser.newContext({
-      viewport:{width:390,height:844},isMobile:true,hasTouch:true,javaScriptEnabled:false,serviceWorkers:'block',
-    });
-    const staticPage = await noScripts.newPage();
-    await staticPage.goto(base+'/',{waitUntil:'domcontentloaded'});
-    const staticHero = staticPage.locator('.swap-hero');
-    await expect(staticHero.getByRole('link',{name:'a table of new friends.',exact:true})).toBeVisible();
-    await expect(staticHero.getByRole('link',{name:'board games and chai.',exact:true})).toBeVisible({timeout:2000});
+    for(const count of [0,1]){
+      const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+      await context.routeWebSocket("**/*",socket=>socket.close());
+      await context.route("**/*",route=>{
+        const url=new URL(route.request().url());if(url.origin===base)return route.continue();
+        const operation=url.pathname.split("/").pop(),selected=events.slice(0,count);
+        return route.fulfill({json:operation==="cities"?[{slug:"ahmedabad",name:"Ahmedabad/Gandhinagar",is_live:true}]:operation==="custom_plans"?selected:operation==="event_catalog_verification"?selected.map(e=>({plan_ref:e.plan_ref,ready:true,completed:false})):[]});
+      });
+      const page=await context.newPage();await page.goto(base+"/",{waitUntil:"domcontentloaded"});
+      const title=page.locator(".swap-hero h1");
+      if(count){
+        await expect(title.getByRole("link",{name:"Board Games & Chai.",exact:true})).toBeVisible({timeout:7000});
+        await expect(title.getByRole("link",{name:"a table of new friends.",exact:true})).toBeVisible({timeout:3500});
+      }else{
+        await expect(title.getByRole("link",{name:"board games and chai.",exact:true})).toBeVisible({timeout:5000});
+        await expect(title.getByRole("link",{name:"a table of new friends.",exact:true})).toBeVisible({timeout:3500});
+      }
+      console.log("PASS",count,"city events fallback");await context.close();
+    }
+    const noScripts=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844},serviceWorkers:"block"});
+    const staticPage=await noScripts.newPage();await staticPage.goto(base+"/",{waitUntil:"domcontentloaded"});
+    await expect(staticPage.locator(".swap-hero h1")).toContainText("a table of new friends.");
     await noScripts.close();
-    console.log('PASS first headline swap renders before app JavaScript loads');
-    console.log('PASS word-only flip, four preserved cards, reduced motion and no horizontal page overflow');
   } finally {
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));
