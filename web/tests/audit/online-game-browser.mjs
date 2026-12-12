@@ -75,7 +75,10 @@ export async function checkPhones({accounts,rpc,catalog}) {
     await expect(draft).toHaveValue('Draft guess');
 
     await guest.goBack();
-    await exit.getByRole('button',{name:'Exit game'}).click();
+    await exit.getByRole('button',{name:'Continue to exit'}).click();
+    const finalExit=guest.getByRole('alertdialog',{name:'Exit this game now?'});
+    await expect(draft).toHaveValue('Draft guess');
+    await finalExit.getByRole('button',{name:'Exit game'}).click();
     await expect(guest).toHaveURL(base+'/play/?invite='+code);
     await expect(host.getByRole('heading',{name:'2 players joined'})).toBeVisible();
     await guest.getByRole('button',{name:'Join room',exact:true}).click();
