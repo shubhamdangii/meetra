@@ -7,6 +7,9 @@ const base = process.env.GAMES_BASE_URL || 'http://127.0.0.1:3131';
 const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/lib/games.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const mod = { exports: {} }; new Function('exports', 'module', source)(mod.exports, mod);
 const { DECKS, PARTY } = mod.exports;
+const extraSource = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/lib/extra-games.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const extraModule = { exports: {} }; new Function('exports', 'module', extraSource)(extraModule.exports, extraModule);
+const { EXTRA_GAMES } = extraModule.exports;
 const names = ['Asha', 'Bilal', 'Chirag', 'Divya', 'Esha', 'Farah'];
 let checks = 0;
 async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(process.env.GAMES_FILTER).test(name)) return; await fn(); checks++; console.log('PASS', name); }
@@ -46,10 +49,12 @@ async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(pro
   async function secrets() {
     for (const n of names) { await click(`I'm ${n}, show me`); await expect(page.locator('.gm-word')).toBeVisible(); await click('Got it, hide'); await expect(page.locator('.gm-word')).toHaveCount(0); }
   }
-  await check('all 23 games have playable links, covers and full rules at 390px', async () => {
+  await check('all game cards have playable links and the original games have full rules at 390px', async () => {
     await page.goto(`${base}/games/`);
-    await expect(page.locator('.deck-tile')).toHaveCount(DECKS.length);
-    await expect(page.locator('.party-row')).toHaveCount(PARTY.length);
+    await expect(page.locator('.deck-tile')).toHaveCount(DECKS.length + PARTY.length + EXTRA_GAMES.length);
+    for (const game of [...DECKS, ...PARTY, ...EXTRA_GAMES]) {
+      await expect(page.locator(`.deck-tile[href="/games/${game.id}/"] img`)).toHaveCount(1);
+    }
     for (const game of [...DECKS, ...PARTY]) {
       await open(game.id);
       await page.locator('.gm-how summary').click();
@@ -170,6 +175,87 @@ async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(pro
     if(id==='two-truths'){const who=await page.locator('.gm-card-in h2').innerText();await click('Next player →');await expect(page.locator('.gm-card-in h2')).not.toHaveText(who);}
     if(id==='spin'){await page.getByRole('button',{name:'Spin the bottle',exact:true}).click();await expect(button('Spin again')).toBeVisible();}
     await page.reload(); await expect(page.locator('.gm-play')).toBeVisible(); await noOverflow();
+  });
+  await check('Back during a local game asks before exit and preserves the active round', async () => {
+    await start('trivia');
+    const round = page.locator('.gm-play');
+    const question = await round.locator('h2').first().textContent();
+    const dialog = page.getByRole('alertdialog', { name: 'Are you sure you want to exit?' });
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      window.addEventListener('popstate', () => { document.documentElement.dataset.checkedBack = 'true'; }, { once: true });
+    });
+    await page.goBack();
+    await expect(page.locator('html')).toHaveAttribute('data-checked-back', 'true');
+    await expect(dialog).toHaveCount(1);
+    await button('Keep playing').click();
+    await expect(dialog).toBeHidden();
+    await expect(round.locator('h2').first()).toHaveText(question);
+
+    await page.getByRole('link', { name: '‹ All games', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await button('Keep playing').click();
+    await expect(round.locator('h2').first()).toHaveText(question);
+
+    await page.goBack();
+    await button('Exit game').click();
+    await expect(page).toHaveURL(base + '/games/');
+    await page.goto(base + '/game/?id=trivia');
+    await expect(page.locator('.gm-play h2').first()).toHaveText(question);
+  });
+  await check('New games play through and keep local progress after navigation', async () => {
+    async function native(id, label = 'Play now') {
+      await page.goto(`${base}/games/`);
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto(`${base}/games/${id}/`);
+      await button(label).click();
+    }
+    await native('housie', 'Open paper-ticket caller');
+    await button('Call next number').click();
+    await button('Call next number').click();
+    await page.reload();
+    await expect(page.getByText('2 of 90 called', { exact: true })).toBeVisible();
+
+    await native('memory-match');
+    const cards = page.locator('.mg-memory button');
+    const symbols = await page.evaluate(() => JSON.parse(sessionStorage.getItem('minglos-round:v1:memory-match:memory.cards')).value);
+    for (const symbol of new Set(symbols)) {
+      for (const [index, item] of symbols.entries()) {
+        if (item === symbol) await cards.nth(index).click();
+      }
+    }
+    await expect(page.getByText(/All eight pairs in 8 moves/)).toBeVisible();
+
+    await native('word-scramble');
+    await page.getByLabel('Your word').fill('chai');
+    await button('Check answer').click();
+    await expect(page.getByText('Correct!', { exact: true })).toBeVisible();
+    await button('Next word').click();
+    await page.goBack();
+    await button('Keep playing').click();
+    await page.reload();
+    await expect(page.getByText('Hint · A plan to meet people')).toBeVisible();
+
+    await native('sketch-bot');
+    await page.getByLabel('Players').selectOption('4');
+    for (let round = 1; round <= 4; round++) {
+      await button(`Reveal prompt for player ${round}`).click();
+      const surface = page.getByLabel('Drawing surface');
+      await surface.scrollIntoViewIfNeeded();
+      const box = await surface.boundingBox();
+      await page.mouse.move(box.x + 20, box.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 100, box.y + 90, { steps: 10 });
+      await page.mouse.up();
+      if (round === 1) await page.reload();
+      const prompt = await page.getByText(/Private prompt · Draw a /).textContent();
+      await button('Pass to guessers').click();
+      await page.getByLabel('Team guess').fill(prompt.split('Draw a ')[1].slice(0, -1));
+      await button('Reveal result').click();
+      await expect(page.getByText(/Team guessed right/)).toBeVisible();
+    }
+    await expect(button('Play again')).toBeVisible();
   });
   await check('320px layout with long names, tablet and desktop; unknown game recovers',async()=>{
     for(const width of [320,768,1440]){await page.setViewportSize({width,height:900});await open('spin',names.map(n=>n+'VeryLongNickname'));await click('▶ Start');await noOverflow(); if(width===320) { fs.mkdirSync(path.join(__dirname,'../../test-results/games'),{recursive:true}); await page.screenshot({path:path.join(__dirname,'../../test-results/games/phone-320.png'),fullPage:true}); }}

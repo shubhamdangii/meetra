@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { ExtraGame } from "@/lib/extra-games";
 import { sketchGuess, sketchTopics } from "@/lib/sketch-matcher";
+import { GameSession, useGameState } from "@/lib/game-session";
+import { useGameExitGuard } from "./useGameExitGuard";
 
 const range = (n: number) => Array.from({length:n},(_,i)=>i);
 function shuffle<T>(items: readonly T[]) {
@@ -15,7 +17,12 @@ function shuffle<T>(items: readonly T[]) {
 }
 
 export function ExtraGamePage({game}:{game:ExtraGame}) {
-  const [playing,setPlaying]=useState(false);
+  return <GameSession id={game.id}><ExtraGameContent game={game} /></GameSession>;
+}
+
+function ExtraGameContent({ game }: { game: ExtraGame }) {
+  const [playing, setPlaying] = useGameState("opened", false);
+  useGameExitGuard(playing);
   const image=(process.env.NEXT_PUBLIC_BASE_PATH ?? "")+`/images/games/thumbnails/${game.id}-540.webp`;
   return <div className="wrap game-wrap mg-native-game">
     <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
@@ -44,10 +51,9 @@ export function ExtraGamePage({game}:{game:ExtraGame}) {
 }
 
 function PaperCaller() {
-  const [deck,setDeck]=useState<number[]>([]);
-  const [count,setCount]=useState(0);
+  const [deck,setDeck]=useGameState("caller.deck", () => shuffle(range(90).map(i => i + 1)));
+  const [count,setCount]=useGameState("caller.count", 0);
   const start=()=>{setDeck(shuffle(range(90).map(i=>i+1)));setCount(0);};
-  useEffect(start,[]);
   const called=deck.slice(0,count);
   return <div className="mg-housie">
     <p>Give each player a paper ticket. Use the board to verify that their claimed numbers were called.</p>
@@ -73,13 +79,13 @@ const intermissionSeconds = 30;
 type SpotPhase = "ready" | "playing" | "intermission" | "timed-out" | "finished";
 
 function SpotSwitch() {
-  const [level, setLevel] = useState(0);
-  const [board, setBoard] = useState<string[][]>([]);
-  const [changed, setChanged] = useState<number[]>([]);
-  const [found, setFound] = useState<number[]>([]);
-  const [phase, setPhase] = useState<SpotPhase>("ready");
-  const [seconds, setSeconds] = useState(roundSeconds);
-  const [deadline, setDeadline] = useState(0);
+  const [level, setLevel] = useGameState("spot.level", 0);
+  const [board, setBoard] = useGameState<string[][]>("spot.board", []);
+  const [changed, setChanged] = useGameState<number[]>("spot.changed", []);
+  const [found, setFound] = useGameState<number[]>("spot.found", []);
+  const [phase, setPhase] = useGameState<SpotPhase>("spot.phase", "ready");
+  const [deadline, setDeadline] = useGameState("spot.deadline", 0);
+  const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
   const [miss, setMiss] = useState<number | null>(null);
   const { size, changes } = spotLevels[level];
 
@@ -165,12 +171,11 @@ function SpotSwitch() {
 
 const pairs=["🍓","🦊","🎈","🍋","🎧","⭐","🪴","🚲"];
 function MemoryMatch() {
-  const [cards,setCards]=useState<string[]>([]);
-  const [open,setOpen]=useState<number[]>([]);
-  const [found,setFound]=useState<number[]>([]);
-  const [moves,setMoves]=useState(0);
+  const [cards,setCards]=useGameState("memory.cards", () => shuffle([...pairs,...pairs]));
+  const [open,setOpen]=useGameState<number[]>("memory.open", []);
+  const [found,setFound]=useGameState<number[]>("memory.found", []);
+  const [moves,setMoves]=useGameState("memory.moves", 0);
   const reset=()=>{setCards(shuffle([...pairs,...pairs]));setOpen([]);setFound([]);setMoves(0);};
-  useEffect(reset,[]);
   useEffect(()=>{
     if(open.length!==2)return;
     const timer=setTimeout(()=>setOpen([]),700);
@@ -198,7 +203,7 @@ function scramble(word:string) {
   return (mixed===word?word.slice(1)+word[0]:mixed).toUpperCase();
 }
 function WordScramble() {
-  const [index,setIndex]=useState(0),[letters,setLetters]=useState("AIHC"),[guess,setGuess]=useState(""),[result,setResult]=useState("");
+  const [index,setIndex]=useGameState("words.index", 0),[letters,setLetters]=useGameState("words.letters", "AIHC"),[guess,setGuess]=useGameState("words.guess", ""),[result,setResult]=useGameState("words.result", "");
   const [word,hint]=words[index];
   function next() {
     const i=(index+1)%words.length;setIndex(i);setLetters(scramble(words[i][0]));setGuess("");setResult("");
@@ -211,16 +216,28 @@ function WordScramble() {
 }
 
 type Point = [number, number];
+function drawSegment(ctx: CanvasRenderingContext2D, from: Point, to: Point) {
+  ctx.lineWidth=5;ctx.lineCap="round";ctx.strokeStyle="#2b380e";
+  ctx.beginPath();ctx.moveTo(...from);ctx.lineTo(...to);ctx.stroke();
+}
 function SketchBot() {
-  const [phase,setPhase]=useState<"ready"|"draw"|"guess"|"finished">("ready");
-  const [names,setNames]=useState<string[]>([]);
-  const [players,setPlayers]=useState(5);
-  const [round,setRound]=useState(0),[score,setScore]=useState({humans:0,bot:0});
-  const [guess,setGuess]=useState(""),[status,setStatus]=useState("");
-  const canvas=useRef<HTMLCanvasElement>(null),strokes=useRef<Point[][]>([]),line=useRef<Point[]|null>(null);
+  const [phase,setPhase]=useGameState<"ready"|"draw"|"guess"|"finished">("sketch.phase", "ready");
+  const [names,setNames]=useGameState<string[]>("sketch.names", []);
+  const [players,setPlayers]=useGameState("sketch.players", 5);
+  const [round,setRound]=useGameState("sketch.round", 0),[score,setScore]=useGameState("sketch.score", {humans:0,bot:0});
+  const [guess,setGuess]=useGameState("sketch.guess", ""),[status,setStatus]=useGameState("sketch.status", "");
+  const [savedStrokes, setSavedStrokes] = useGameState<Point[][]>("sketch.strokes", []);
+  const canvas=useRef<HTMLCanvasElement>(null),strokes=useRef(savedStrokes),line=useRef<Point[]|null>(null);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
+    strokes.current.forEach(stroke => {
+      for (let i = 1; i < stroke.length; i++) drawSegment(ctx, stroke[i - 1], stroke[i]);
+    });
+  }, []);
   const answer=names[round];
   function clear() {
-    strokes.current=[];line.current=null;
+    strokes.current=[];line.current=null;setSavedStrokes([]);
     const c=canvas.current;c?.getContext("2d")?.clearRect(0,0,c.width,c.height);
   }
   function begin() {
@@ -236,8 +253,7 @@ function SketchBot() {
     if(start){c.setPointerCapture(e.pointerId);line.current=[p];strokes.current.push(line.current);return;}
     const previous=line.current!.at(-1)!;
     if(strokes.current.flat().length>=2500||Math.hypot(p[0]-previous[0],p[1]-previous[1])<2)return;
-    line.current!.push(p);ctx.lineWidth=5;ctx.lineCap="round";ctx.strokeStyle="#2b380e";
-    ctx.beginPath();ctx.moveTo(...previous);ctx.lineTo(...p);ctx.stroke();
+    line.current!.push(p);drawSegment(ctx,previous,p);
   }
   function scoreRound() {
     const bot=sketchGuess(strokes.current),human=guess.trim().toLowerCase().replace(/^(a|an|the) /,"");
@@ -252,7 +268,7 @@ function SketchBot() {
     {(phase==="ready"||phase==="finished")&&<button className="btn btn-sun" onClick={begin}>{phase==="finished"?"Play again":`Reveal prompt for player ${round+1}`}</button>}
     {phase==="draw"&&<p><strong>Private prompt · Draw a {answer?.toLowerCase()}.</strong></p>}
     <canvas hidden={phase!=="draw"&&phase!=="guess"} ref={canvas} className="mg-sketch" width={720} height={360} aria-label="Drawing surface"
-      onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onLostPointerCapture={()=>{line.current=null;}} />
+      onPointerDown={e=>paint(e,true)} onPointerMove={e=>paint(e,false)} onLostPointerCapture={()=>{line.current=null;setSavedStrokes(strokes.current);}} />
     {phase==="draw"&&<div className="og-row"><button className="btn btn-white" onClick={clear}>Clear</button><button className="btn btn-ink"
       onClick={()=>{if(strokes.current.flat().length<5){setStatus("Add a few strokes first.");return;}setStatus("");setPhase("guess");}}>Pass to guessers</button></div>}
     {phase==="guess"&&<form onSubmit={e=>{e.preventDefault();scoreRound();}}><label>Team guess<input required value={guess} onChange={e=>setGuess(e.target.value)} /></label><button className="btn btn-sun">Reveal result</button></form>}

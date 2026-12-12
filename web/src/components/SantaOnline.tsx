@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useApp } from "./AppProvider";
+import { useGameExitGuard } from "./useGameExitGuard";
 import { compressImage } from "@/lib/imageCompress";
 import { SANTA_THEMES } from "@/lib/games";
 import {
@@ -191,6 +192,8 @@ function GameView({ id }: { id: string }) {
   // the moment the countdown ends, ask the database again (it decides, not this phone's clock)
   const wasRevealed = useRef(revealed);
   useEffect(() => { if (revealed && !wasRevealed.current) load(); wasRevealed.current = revealed; }, [revealed, load]);
+
+  useGameExitGuard(!!game?.drawn_at && !game.deleting && !revealed && (playing || game.host_id === meId), true);
 
   if (err && !d) return <div className="wrap santa"><OnlineRules /><p className="santa-err" role="alert">{err}</p><button type="button" className="btn btn-sun" onClick={load}>Retry</button> <Link className="btn btn-white" href="/santa/">Back</Link></div>;
   if (!d) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 320 }} /></div>;
