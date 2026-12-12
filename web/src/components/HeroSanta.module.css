@@ -13,10 +13,11 @@
 .swapLine {
   display: block;
   min-width: 0;
+  line-height: 1.16;
 }
 .swapLine :global(.swap-fixed) {
-  display: inline;
-  margin-inline-end: .06em;
+  display: inline-block;
+  margin-inline-end: .12em;
 }
 .swapLine :global(.swap-from),
 .swapLine :global(.swap-to) {
