@@ -14,3 +14,16 @@
 
 /* Leave the sticky navigation clear when arriving from a shared profile link. */
 #my-tribe { scroll-margin-top: 100px; }
+
+/* Keep the interest choices and actions aligned at phone widths. */
+.tribe-panel { scroll-margin-top: 92px; }
+.tribe-panel > p { text-wrap: pretty; max-width: 48ch; }
+.tribe-panel .tribe-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.tribe-panel .tribe-options button { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; min-height: 44px; padding: 7px 10px; font-size: 14px; line-height: 1.2; text-align: left; }
+.tribe-options button span:last-child { text-wrap: balance; }
+.tribe-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+.tribe-actions .btn { min-height: 44px; justify-content: center; white-space: normal; text-align: center; }
+@media (max-width: 480px) {
+  .tribe-panel .tribe-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tribe-actions { display: grid; grid-template-columns: 1fr; }
+}

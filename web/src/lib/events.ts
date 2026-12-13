@@ -2,7 +2,7 @@
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
 import { whatsappDraftLink } from "./whatsapp-draft";
-import { GIFT_SPORTS, sportCoverOptions, sportEventCover } from "./gift-sports";
+import { GIFT_SPORTS, sportCoverOptions } from "./gift-sports";
 import { localTemplateCover } from "./template-cities";
 import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
@@ -54,7 +54,6 @@ export type MeetEvent = {
   blurb: string; steps: string[]; tags: string[]; image: string | null;
   startInstant?: string; endInstant?: string; hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
   verified?: boolean; completedVerified?: boolean;
-  photoUrl?: string | null;
   eventType?: string | null;                 // folder name in public/images/events
   audience: Audience;                        // who can come
   part?: "day" | "night";                    // chosen by the team; empty = from the start time
@@ -132,7 +131,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
           hosts: ["tba"], price: ov.price ?? t.price, priceType: t.priceType,
           seats, left: Math.max(0, seats - taken), emoji: ov.emoji || t.emoji,
           pal: ov.pal ?? t.pal, pattern: t.pattern, blurb: ov.blurb || t.blurb,
-          steps: t.steps, tags: t.tags || [], image: eventImages(t.key)[0] || ov.image || t.image || null, eventType: TEMPLATE_TYPE[t.key] ?? null,
+          steps: t.steps, tags: t.tags || [], image: imgSrc(eventCoverPath(TEMPLATE_TYPE[t.key], city, null, t.cat)), eventType: TEMPLATE_TYPE[t.key] ?? null,
           audience: (t.tags || []).includes("Girls only") ? "women" : "mixed",
         });
       });
@@ -149,7 +148,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(c.image_url), image: imgSrc(eventCoverPath(c.event_type, c.city_slug, c.image_url)), eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], image: imgSrc(eventCoverPath(c.event_type, c.city_slug, c.image_url, c.category, c.title)), eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
@@ -177,7 +176,7 @@ export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.s
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host to be announced" : `Hosted by ${hostNames(e)}`);
-const RUN_COVERS = Array.from({ length: 8 }, (_, i) => `/images/run-club/editorial-${i + 1}.webp`);
+const RUN_COVERS = ["/images/template-covers/run-and-coffee/2.webp"];
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {
   food: ["Supper Club", "Street Food Walk", "Sunday Breakfast Club", "Cooking Club", "Potluck Picnic", "Mystery Dinner"],
@@ -204,38 +203,38 @@ const COVER_GROUPS: Record<string, string[]> = {
 
 function templateIllustrations(type: string): string[] {
   const slug = typeSlug(type);
-  return (M.templateCovers[slug] ?? []).map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
+  return (M.templateCovers[slug] ?? [])
+    .filter(file => /^[123]\.webp$/.test(file))
+    .map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
 }
 
 function typeCoverPath(type: string | null | undefined): string | null {
   if (!type) return null;
   if (isRunningCoverType(type)) return RUN_COVERS[0];
   const illustrations = templateIllustrations(type);
-  return illustrations[1] ?? illustrations[0] ?? (M.events[type]?.includes("cover.webp") ? typeImagePath(type, "cover.webp") : null);
+  return illustrations[1] ?? illustrations[0] ?? sportCoverOptions(type)[0]?.src ?? null;
 }
 
 export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPath(type));
 
-/** Replace old bundled covers at display time, while preserving uploaded and explicitly selected illustrations. */
-export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null): string | null {
-  const legacy = current?.match(/^\/images\/events\/([^/]+)\/cover\.webp$/);
-  const currentCover = sportEventCover(type, current);
-  if (currentCover && currentCover !== current) return currentCover;
-  if (currentCover && !legacy) return currentCover;
-  const matchingType = type || (legacy && EVENT_TYPES.find(name => encodeURIComponent(name) === legacy[1]));
-  return localTemplateCover(matchingType, city) || typeCoverPath(matchingType) || currentCover || null;
+/** Public cover slots use only the illustrated catalogue. Stored photo URLs remain in the source data. */
+export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null, category = "other", title = ""): string | null {
+  const titledType = EVENT_TYPES.find(name => typeSlug(name) === typeSlug(title.split(" · ")[0]));
+  const resolvedType = type && typeCoverPath(type) ? type : titledType || type || "";
+  const covers = eventCoverChoices(resolvedType, category, city);
+  return covers.find(option => option.src === current)?.src ?? covers[0]?.src ?? null;
 }
 
 export function eventCoverChoices(type: string, category: string, city?: string): { src: string; label: string }[] {
   const sports = sportCoverOptions(type);
   if (sports.length) return sports;
-  if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
-  const local = city && localTemplateCover(type, city);
-  const illustrations = templateIllustrations(type).map((src, i) => ({ src, label: `${type} · Illustration ${i + 1}` }));
+  if (isRunningCoverType(type)) return RUN_COVERS.map(src => ({ src, label: "Run Club · Illustration 2" }));
+  const illustrations = templateIllustrations(type).map(src => ({ src, label: `${type} · Illustration ${src.split("/").at(-1)?.[0]}` }));
   if (illustrations.length > 1) [illustrations[0], illustrations[1]] = [illustrations[1], illustrations[0]];
-  if (local) return [{ src: local, label: `${type} · Local illustration` }, ...illustrations];
   if (illustrations.length) return illustrations;
-  const titles = [...new Set([type, ...(COVER_GROUPS[category] ?? COVER_GROUPS.other)])];
+  const local = city && localTemplateCover(type, city);
+  if (local) return [{ src: local, label: `${type} · Local illustration` }];
+  const titles = COVER_GROUPS[category] ?? COVER_GROUPS.other;
   return titles.flatMap(label => {
     const src = typeCoverPath(label);
     return src ? [{ src, label }] : [];
@@ -247,8 +246,8 @@ export function runningCover(e: MeetEvent): string | null {
   if (!isRunningCoverType(e.eventType || e.title)) return null;
   if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
-  const order = [0, 5, 2, 7, 1, 4, 6, 3];
-  return imgSrc(RUN_COVERS[order[((day % order.length) + order.length) % order.length]]);
+  const index = ((day % RUN_COVERS.length) + RUN_COVERS.length) % RUN_COVERS.length;
+  return imgSrc(RUN_COVERS[index]);
 }
 /** Same zero-fee rule as booking checkout and the price filter. Extras are not included. */
 export const hasFreeBooking = (e: Pick<MeetEvent, "priceType" | "price">) => e.priceType === "free" || e.price === 0;

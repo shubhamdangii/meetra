@@ -629,8 +629,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
       <CircularCarousel
         items={cards.map(item => ({
-          src: carouselImage(item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
-            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeCover(item.type) ?? ""),
+          src: carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),

@@ -385,21 +385,30 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         <div className="hd-empty"><span aria-hidden="true">🎙️</span><b>No events yet.</b><p>Propose your first one. The team reviews your proposal before publishing.</p></div>
       ) : !displayed.length ? <p role="status">No matching events. Try another filter or search.</p> : groups.filter(([, l]) => l.length).map(([title, list]) => (
         <div key={title} className="hd-group">
-          <h3>{title} <small>{list.length}</small></h3>
+          <h3 className="hd-group-heading">{title}<small>{list.length}</small></h3>
           {list.map((e) => {
             const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100));
             const rejected = e.status === "draft" && e.req_status === "rejected";
+            const liveNow = e.display_status === "active" && Date.parse(e.starts_at) <= now && now < Date.parse(e.ends_at);
+            const duration = e.title.match(/\s*\|\s*(\d+D\s*\/\s*\d+N)\s*$/i);
+            const displayTitle = duration ? e.title.slice(0, duration.index).trim() : e.title;
+            const badge = rejected ? "Changes needed" : liveNow ? "Live" : e.display_status === "active" ? "Upcoming"
+              : e.display_status === "visibility_unknown" ? "Visibility unconfirmed" : statusLabel(e.display_status);
             return (
               <motion.article key={e.id} className="hd-ev" layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                <div className="top"><span className="em" aria-hidden="true">{e.emoji}</span>
-                  <div className="grow"><b>{e.title}</b><small>{fmtDT(e.starts_at)} · {e.area}</small></div>
-                  <span className={`adm-chip c-${rejected ? "rejected" : e.display_status}`}>{rejected ? "Changes needed" : (e.display_status === "visibility_unknown" ? "Visibility unconfirmed" : statusLabel(e.display_status))}</span></div>
+                <div className="top hd-event-heading"><span className="em" aria-hidden="true">{e.emoji}</span>
+                  <h4>{displayTitle}</h4>
+                  <div className="hd-event-meta">
+                    <time dateTime={e.starts_at}>{fmtDT(e.starts_at)}</time>
+                    {duration && <span>{duration[1]}</span>}
+                    <span className={`adm-chip c-${rejected ? "rejected" : e.display_status}`}>{badge}</span>
+                    <span className="hd-event-place">{e.area}</span>
+                  </div></div>
                 {rejected && e.req_remark && <p className="hd-remark">💬 The team said: “{e.req_remark}”</p>}
-                {e.display_status === "active" && <p className="host-live-note"><b>LIVE</b> · Ab group chat mein “kaun kaun aa raha hai?” bhej do.</p>}
                 {e.status === "pending" && <p className="muted" style={{ fontSize: 13 }}>⏳ {e.req_no} · the team is checking it.</p>}
                 {(e.display_status === "active" || e.display_status === "completed") && (
                   <div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div>
-                    <small><b>{e.confirmed}/{e.seats}</b> confirmed · {Math.max(0, e.seats - e.confirmed)} seats left{e.attended ? ` · ${e.attended} came` : ""}{e.pending ? ` · ${e.pending} new requests` : ""}<WaitCount planRef={e.plan_ref} /></small></div>
+                    <small><b>{e.confirmed}/{e.seats}</b> confirmed · {Math.max(0, e.seats - e.confirmed)} seats left{e.attended ? ` · ${e.attended} checked in` : ""}{e.pending ? ` · ${e.pending} new requests` : ""}<WaitCount planRef={e.plan_ref} /></small></div>
                 )}
                 {(e.display_status === "active" || e.display_status === "completed") && <div className="hd-who"><span>Who&apos;s coming</span><WhoComing planRef={e.plan_ref} seats={e.seats} /></div>}
                 <div className="acts">

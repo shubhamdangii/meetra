@@ -420,12 +420,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   );
   const poster = ended ? (pastPhoto && <div className="ev-hero">
     <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
-  </div>) : media ? (
-      <div className={`ev-hero ${styles.portraitPoster}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} />
-      </div>
-    ) : (
+  </div>) : (
       <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={e} badge={false} /></motion.div>
     );
   const venue = (

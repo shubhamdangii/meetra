@@ -9,7 +9,7 @@ import { useAuth } from "./AuthProvider";
 import "./attendee-avatars.css";
 import { GIFT_SPORTS } from "@/lib/gift-sports";
 import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverType } from "@/lib/events";
-import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
+import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
 export function Faces({ a, size = 34 }: { a: Attendees; size?: number }) {
@@ -53,15 +53,12 @@ export function ExactLocation({ planRef, compact = false }: { planRef: string; c
 /* ---------- event type + cover/photo picker ---------- */
 export function EventTypePicker({ type, title, category, image, city, onChange, searchable = false }: { type: string; title: string; category: string; image: string; city?: string; searchable?: boolean; onChange: (v: { event_type: string; image_url: string }) => void }) {
   const auth = useAuth(); const { toast } = useApp();
-  const uploads = useTypeUploads();
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const coverGroup = useId(); const typeId = useId(); const [typeSearch, setTypeSearch] = useState("");
   const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category, city);
-  const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
-  const selectedCover = image && !running ? eventCoverPath(type, city ?? "", image) : image;
-  if (selectedCover && !running && !options.some(option => option.src === selectedCover)) options.push({ src: selectedCover, label: "Current saved image" });
+  const selectedCover = image && !running ? eventCoverPath(type, city ?? "", image, category, title) : image;
   const availableTypes = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])].sort((a,b) => a.localeCompare(b));
   const known = !type || availableTypes.includes(type);
   // "Other": the admin/host writes their own event type (photos uploaded for it are saved under that name)
@@ -71,13 +68,13 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
   async function add(files: FileList | null) {
     if (!files?.length || !auth.client || !type) return;
     setBusy(true);
-    let last = "", added = 0;
+    let added = 0;
     for (const f of Array.from(files).slice(0, 6)) {
-      try { last = await uploadEventImage(auth.client, type, f); added++; } catch (e) { toast("⚠️ " + (e as Error).message); }
+      try { await uploadEventImage(auth.client, type, f); added++; } catch (e) { toast("⚠️ " + (e as Error).message); }
     }
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
-    if (added) { if (!running) onChange({ event_type: type, image_url: last }); toast(`${added} photo${added > 1 ? "s" : ""} added to ${type} ✓`); }
+    if (added) toast(`${added} photo${added > 1 ? "s" : ""} added to the ${type} gallery.`);
   }
 
   return (
@@ -99,9 +96,9 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
       <fieldset className="event-cover-choices">
         <legend>Cover picture</legend>
         {running && <label><input type="radio" name={coverGroup} checked={!choices.some((choice) => choice.src === image)}
-          onChange={() => onChange({ event_type: type, image_url: "" })} /> Rotate by event date</label>}
+          onChange={() => onChange({ event_type: type, image_url: "" })} /> Use the default illustration</label>}
         <div className="img-grid">
-          {options.map(({src, label}) => (
+          {choices.map(({src, label}) => (
             <label key={src} className={selectedCover === src ? "on" : ""}>
               <input type="radio" name={coverGroup} checked={selectedCover === src} onChange={() => onChange({ event_type: type, image_url: src })} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -115,7 +112,7 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
         <div className="img-add">
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
           <button type="button" className="btn btn-white btn-sm" disabled={busy || !auth.client} onClick={() => fileRef.current?.click()}>{busy ? "Uploading…" : "＋ Upload photos"}</button>
-          <small className="muted">JPG, PNG or WebP up to {MAX_PHOTO_MB} MB. Images are compressed automatically and shared with this event type.</small>
+          <small className="muted">JPG, PNG or WebP up to {MAX_PHOTO_MB} MB. Uploads go to the event-type gallery. Pick an illustration above for the cover.</small>
         </div>
       </>}
     </div>

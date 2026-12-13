@@ -3,13 +3,13 @@ import { DISCOVER_TYPES, eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt,
 
 export type LandingCard =
   | { id: string; kind: "event"; title: string; event: MeetEvent }
-  | { id: string; kind: "idea" | "host"; title: string; type: string; image?: string };
+  | { id: string; kind: "idea" | "host"; title: string; type: string };
 
 const ideas = [
-  ["Boards & Chai", "Boards & Chai", "boards-and-chai"],
-  ["Book Swap", "Book Swap", "book-swap"],
-  ["Cake Painting", "Cake Painting", "cake-painting"],
-  ["Pottery & Chai", "Pottery & Chai", "pottery-and-chai"],
+  ["Boards & Chai", "Boards & Chai"],
+  ["Book Swap", "Book Swap"],
+  ["Cake Painting", "Cake Painting"],
+  ["Pottery & Chai", "Pottery & Chai"],
   ["Street Food Walk", "Street Food Walk"],
   ["Sunday Breakfast Club", "Sunday Breakfast Club"],
   ["Karaoke Chaos", "Karaoke Chaos"],
@@ -47,8 +47,8 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
   if (!fill || cards.length >= minimumCards) return cards;
   const shownTypes = new Set(ranked.flatMap(e => [e.eventType, e.title].filter(Boolean).map(t => t!.toLowerCase())));
   const ideasByType = new Map<string, LandingCard>();
-  for (const [title, type, image] of ideas) {
-    if (!shownTypes.has(type.toLowerCase())) ideasByType.set(type.toLowerCase(), { id: `idea:${type}`, kind: "idea", title, type, image });
+  for (const [title, type] of ideas) {
+    if (!shownTypes.has(type.toLowerCase())) ideasByType.set(type.toLowerCase(), { id: `idea:${type}`, kind: "idea", title, type });
   }
   for (const type of DISCOVER_TYPES) {
     const key = type.toLowerCase();
@@ -58,6 +58,6 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
   return [
     ...cards,
     ...[...ideasByType.values()].slice(0, minimumCards - cards.length - 1),
-    { id: "host", kind: "host", title: "Want to host?", type: "Life & Lunch", image: "boards-and-chai" },
+    { id: "host", kind: "host", title: "Want to host?", type: "Life & Lunch" },
   ];
 }

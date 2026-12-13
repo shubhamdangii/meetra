@@ -10,11 +10,10 @@ export const eventAlbumPhotos = (planRef: string) => albumPhotos[planRef] ?? [];
 /** Photos from earlier Bhilwara meetups without a recorded event ID. */
 export const bhilwaraMeetupPhotos = Array.from({ length: 7 }, (_, i) => `${base}/images/recaps/shaam-mastani-past/${i + 1}.webp`);
 
-/** Artwork and earlier meetup photos shown on the event page. */
+/** Earlier meetup photos shown on the event page. */
 export function eventPageMedia(planRef: string) {
   if (planRef !== "x1125-bhilwara-20261213") return null;
   return {
-    poster: `${base}/images/event-posters/yeh-shaam-mastani.webp`,
     pastPhotos: bhilwaraMeetupPhotos,
     pastLabel: "Past meetup photos · Bhilwara",
   };

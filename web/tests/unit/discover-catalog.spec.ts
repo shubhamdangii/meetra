@@ -41,13 +41,15 @@ test("sports use their own illustrated cover, and existing vote references remai
   } finally { delete CONFIG.cities.ahmedabad; }
 });
 
-test("Discover and the cover picker use the illustrated series while retaining uploads", () => {
+test("Discover and the cover picker use the illustrated series while replacing photo covers", () => {
   const type = "Bluff & Deal";
   const defaultCover = "/images/template-covers/bluff-and-deal/2.webp";
   const choices = eventCoverChoices(type, "games", "ahmedabad");
   expect(choices[0].src).toBe(defaultCover);
-  expect(choices).toHaveLength(5);
+  expect(choices).toHaveLength(3);
   expect(discoverPlans("ahmedabad").find(plan => plan.type === type)?.image).toBe(defaultCover);
   expect(eventCoverPath(type, "ahmedabad", "/images/events/Bluff%20%26%20Deal/cover.webp")).toBe(defaultCover);
-  expect(eventCoverPath(type, "ahmedabad", "https://example.test/event.webp")).toBe("https://example.test/event.webp");
+  expect(eventCoverPath(type, "ahmedabad", "https://example.test/event.webp")).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "/images/events/Bluff%20%26%20Deal/IMG_1890.jpg")).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "/images/template-covers/bluff-and-deal/1.webp")).toBe(choices[1].src);
 });
