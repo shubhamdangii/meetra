@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
-import { breadcrumbs, jsonLd, pageMeta } from "@/lib/seo";
+import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
 import { cityBrowseGroups } from "@/lib/city-seo";
 import styles from "./listing.module.css";
 
@@ -35,6 +35,7 @@ export default async function Page({ params }: Props) {
   const path = `/meetups/${listing.slug}/`;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, listing.events)) }} />
     <h1>Upcoming events & social meetups in {listing.name}</h1>
     <p>Looking for things to do in {listing.name}? Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options.</p>
     {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
@@ -47,11 +48,13 @@ export default async function Page({ params }: Props) {
     </ul>
     <h2>Joining a meetup in {listing.name}</h2>
     <p>Pick an event that matches your interests, check its date, price and public meeting area, then request a seat. Confirmation and any exact venue instructions are available in Your plans when eligible.</p>
+    <h3>What can I do in {listing.name} this weekend?</h3>
+    <p>{groups.some(g => g.slug === "weekend") ? <>Browse <Link href={path + "weekend/"}>this weekend’s events</Link> for dates, activities and booking details.</> : <>No weekend collection is listed in this catalogue right now. Check the upcoming dates above or <Link href="/events/">Explore</Link> for newer plans.</>}</p>
     <h3>Can I come alone?</h3>
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>
     <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras.</p>
-    <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
+    <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}
     </ul></nav>}

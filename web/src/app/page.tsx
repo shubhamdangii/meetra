@@ -38,6 +38,7 @@ export default async function HomePage() {
         <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
           <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
           <HowItWorks items={STEPS} />
+          <p><Link href="/guides/">First meetup, booking and local event guides →</Link></p>
         </section>
 
         <section className="wrap">
