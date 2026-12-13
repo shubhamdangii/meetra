@@ -3,11 +3,10 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { cityName, typePhotos } from "@/lib/events";
+import { cityName } from "@/lib/events";
 import { selectPastHighlights } from "@/lib/pastHighlights";
 import { useApp } from "./AppProvider";
 import { MemoryImage, useHostedMemories, type DiaryRow } from "./Diary";
-import { Lightbox } from "./Photos";
 import styles from "./past-experiences.module.css";
 import type { FlexController } from "./vendor/reactbits/FlexCarousel";
 
@@ -18,34 +17,30 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
 });
 
 function photoLabel(row: DiaryRow) {
-  return row.photoSource === "listing" ? `Event cover · ${row.title}` : row.photoSource === "album" ? `Photo from ${row.title}` : `Minglos ${row.event_type || row.title} series photo`;
+  return `Photo from ${row.title}`;
 }
 
 function openLabel(row: DiaryRow) {
-  return row.photoSource === "album" ? `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}` : row.photoSource === "listing" ? "View past listing" : "View meetup series photos";
+  return `View album · ${row.photos} photo${row.photos === 1 ? "" : "s"}`;
 }
 
-function ExperienceControls({ current, openSeries, onStep, canStep = true }: {
-  current: DiaryRow; openSeries: (row: DiaryRow) => void; onStep: (direction: number) => void; canStep?: boolean;
+function ExperienceControls({ current, onStep, canStep = true }: {
+  current: DiaryRow; onStep: (direction: number) => void; canStep?: boolean;
 }) {
   return <div className={styles.carouselControls}>
     <button type="button" aria-label="Previous experience" disabled={!canStep} onClick={() => onStep(-1)}>←</button>
     <div className={styles.selectedExperience}>
       <strong aria-live="polite">{current.title}</strong>
       <time dateTime={current.starts_at}>{dateFormat.format(new Date(current.starts_at))} · {cityName(current.city_slug)}</time>
-      {current.photoSource !== "series"
-        ? <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}
-            aria-label={`${openLabel(current)} · ${current.title}`}>{openLabel(current)} →</Link>
-        : <button type="button" className={styles.seriesLink}
-            aria-label={`View meetup series photos for ${current.title}, ${dateFormat.format(new Date(current.starts_at))}`}
-            onClick={() => openSeries(current)}>{openLabel(current)} →</button>}
+      <Link href={`/past/?diary=${encodeURIComponent(current.plan_ref)}`}
+        aria-label={`${openLabel(current)} · ${current.title}`}>{openLabel(current)} →</Link>
     </div>
     <button type="button" aria-label="Next experience" disabled={!canStep} onClick={() => onStep(1)}>→</button>
   </div>;
 }
 
-function NativeCarousel({ rows, city, openSeries, phone }: {
-  rows: DiaryRow[]; city: string; openSeries: (row: DiaryRow) => void; phone: boolean;
+function NativeCarousel({ rows, city, phone }: {
+  rows: DiaryRow[]; city: string; phone: boolean;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const activeRef = useRef(0);
@@ -191,12 +186,12 @@ function NativeCarousel({ rows, city, openSeries, phone }: {
         </button>)}
       </div>
     </div>
-    <ExperienceControls current={current} openSeries={openSeries} onStep={step} canStep={rows.length > 1} />
+    <ExperienceControls current={current} onStep={step} canStep={rows.length > 1} />
   </div>;
 }
 
-function EventCarousel({ rows, city, fallback, openSeries }: {
-  rows: DiaryRow[]; city: string; fallback: ReactNode; openSeries: (row: DiaryRow) => void;
+function EventCarousel({ rows, city, fallback }: {
+  rows: DiaryRow[]; city: string; fallback: ReactNode;
 }) {
   const [allowMotion, setAllowMotion] = useState(false);
   const [phone, setPhone] = useState(false);
@@ -227,7 +222,7 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
   }, []);
 
   if (!items.length) return fallback;
-  const native = <NativeCarousel rows={slides} city={city} openSeries={openSeries} phone={phone} />;
+  const native = <NativeCarousel rows={slides} city={city} phone={phone} />;
   if (phone || !allowMotion || items.length === 1) return native;
   return <>
     <div className={styles.carouselStage} data-flex-ready={ready}>
@@ -239,22 +234,14 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
       </div>
       {!ready && native}
     </div>
-    {ready && current && <ExperienceControls current={current} openSeries={openSeries}
+    {ready && current && <ExperienceControls current={current}
       onStep={direction => controller.current?.stepBy(direction)} />}
   </>;
 }
 
 function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
-  const [series, setSeries] = useState<string[]>([]);
-  const [openPhoto, setOpenPhoto] = useState<number | null>(null);
   const visible = useMemo(() => selectPastHighlights(rows, city), [rows, city]);
   const includesOtherCities = visible.some(row => row.city_slug !== city);
-  function openSeries(row: DiaryRow) {
-    const photos = typePhotos(row.event_type || row.title);
-    setSeries([row.cover, ...photos.filter(src => src !== row.cover)]);
-    setOpenPhoto(0);
-  }
-
   const cards = <div className={styles.strip}>
     {visible.map(row => <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
       <div className={styles.picture}><MemoryImage src={row.cover} alt={photoLabel(row)} loading="lazy" decoding="async" /></div>
@@ -267,13 +254,11 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
   return <section className={styles.group} aria-label={`Past experiences: ${cityName(city)}`}>
     <h3>{cityName(city)}</h3>
     {includesOtherCities && <p className="muted">Featuring real past meetups from across Minglos while more local memories are added.</p>}
-    {visible.length === 0 ? <p className="muted">Past meetup photos will appear here when available.</p> : <>
+    {visible.length === 0 ? <p className="muted">Past meetup photos will appear here when available.</p> :
       <div id={`recaps-${city}`}>
-        <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} openSeries={openSeries} />
-      </div>
-      <Link href="/past/" className="btn btn-white">See all past experiences</Link>
-    </>}
-    <Lightbox photos={series.map(src => ({ src, caption: "Meetup series photo" }))} index={openPhoto} onIndex={setOpenPhoto} />
+        <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} />
+      </div>}
+    <Link href="/past/" className="btn btn-white">See all past experiences</Link>
   </section>;
 }
 

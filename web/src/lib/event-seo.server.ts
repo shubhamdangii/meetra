@@ -5,6 +5,7 @@ import { publicAreaLabel } from "./geo";
 import { indexedEventPath, isPublicEventId, readableEventSegment } from "./public-event-path";
 import { OPEN_GRAPH, TWITTER, pageMeta } from "./seo";
 import { eventOfferAvailability, eventOfferValidFrom } from "./event-offer-seo";
+import { pastEventPhoto } from "./pastEventPhotos";
 
 type CityRow = { slug: string; name: string };
 type PublishedPlan = CustomPlan & { updated_at: string | null; approved_at: string | null };
@@ -27,6 +28,11 @@ export async function readPublicRows<T>(resource: string, params?: URLSearchPara
     if (page.length < pageSize) return rows;
   }
 }
+
+export const getPastPhotoCovers = cache(async () => {
+  const rows = await readPublicRows<{ plan_ref: string; cover: string | null }>("rpc/photo_diaries", new URLSearchParams({ order: "plan_ref.asc" }));
+  return new Map(rows.map(row => [row.plan_ref, row.cover]));
+});
 
 export const getEventSlugs = cache(async () => {
   const rows = await readPublicRows<{ plan_id: number; slug: string }>("event_public_links", new URLSearchParams({
@@ -60,7 +66,7 @@ export const getPublicEventSeo = cache(async () => {
   const today = startOfToday();
   const since = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 35);
   const from = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-  const [plans, cities, verification, slugs] = await Promise.all([
+  const [plans, cities, verification, slugs, pastCovers] = await Promise.all([
     readPublicRows<PublishedPlan>("custom_plans", new URLSearchParams({
       select: "id,plan_ref,title,city_slug,category,starts_on,time_label,end_label,starts_at,ends_at,area,price,price_type,status,is_active,deleted_at,blurb,event_type,image_url,updated_at,approved_at,seats,booking_closes_at",
       status: "eq.approved", deleted_at: "is.null", is_active: "eq.true", starts_on: `gte.${from}`, order: "id.asc",
@@ -69,6 +75,7 @@ export const getPublicEventSeo = cache(async () => {
     // Read the same public verification flags the live event page uses.
     readPublicRows<Verification>("rpc/event_catalog_verification", new URLSearchParams({ order: "plan_ref.asc" })),
     getEventSlugs(),
+    getPastPhotoCovers(),
   ]);
   const plansByRef = new Map(plans.map(plan => [customPlanId(plan), plan]));
   const cityNames = new Map(cities.map(city => [city.slug, city.name]));
@@ -103,7 +110,7 @@ export const getPublicEventSeo = cache(async () => {
     const dateLabel = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }).format(start);
     const availability = eventOfferAvailability(event.seats, counts.get(event.id) ?? null, bookingState(event, now) === "open");
     const validFrom = eventOfferValidFrom(plan?.approved_at ?? null, start.toISOString());
-    const image = publicSeoImage(runningCover(event) || event.image);
+    const image = publicSeoImage(ended ? pastEventPhoto(event.id, pastCovers.get(event.id)) : runningCover(event) || event.image);
     return [{
       id: event.id, name: event.title, city, citySlug: event.city, category: event.cat, dateLabel, area, start: start.toISOString(), end: end.toISOString(),
       detail, description: `${excerpt} ${detail}.`, about, path, segment, legacySegment, image, ended, lastModified: plan?.updated_at ?? null,

@@ -2,8 +2,9 @@ import { cache } from "react";
 import { DECKS, PARTY } from "./games";
 import { EXTRA_GAMES } from "./extra-games";
 import { MERCH } from "./merch";
-import { GOURANSH_LIVE_PLAN_REF, eventAlbumPhotos } from "./eventAlbums";
-import { getPublicMeetupCities, publicSeoImage, readPublicRows } from "./event-seo.server";
+import { GOURANSH_LIVE_PLAN_REF } from "./eventAlbums";
+import { pastEventPhoto } from "./pastEventPhotos";
+import { getPastPhotoCovers, getPublicMeetupCities, publicSeoImage, readPublicRows } from "./event-seo.server";
 import { PUBLIC_PAGES, gamePath, merchPath, shareImagePath } from "./public-pages";
 import { isPublicEventTitle } from "./events";
 import { isPublicEventId, readableEventSegment } from "./public-event-path";
@@ -49,17 +50,16 @@ export const hostSeo = (host: Awaited<ReturnType<typeof getPublicHosts>>[number]
 type MemoryPlan = { plan_ref: string; title: string; city_slug: string; area: string; starts_at: string };
 export const getPublicMemories = cache(async () => {
   if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
-  const [plans, cities, flags, diaries] = await Promise.all([
+  const [plans, cities, flags, covers] = await Promise.all([
     readPublicRows<MemoryPlan>("custom_plans", new URLSearchParams({
       select: "plan_ref,title,city_slug,area,starts_at", status: "eq.approved", is_active: "eq.true",
       deleted_at: "is.null", ends_at: `lte.${new Date().toISOString()}`, order: "id.asc",
     })),
     readPublicRows<{ slug: string; name: string }>("cities", new URLSearchParams({ select: "slug,name", is_live: "eq.true", order: "slug.asc" })),
     readPublicRows<{ plan_ref: string; completed: boolean }>("rpc/event_catalog_verification", new URLSearchParams({ order: "plan_ref.asc" })),
-    readPublicRows<{ plan_ref: string; cover: string | null }>("rpc/photo_diaries", new URLSearchParams({ order: "plan_ref.asc" })),
+    getPastPhotoCovers(),
   ]);
   const completed = new Set(flags.filter(row => row.completed).map(row => row.plan_ref));
-  const covers = new Map(diaries.map(row => [row.plan_ref, row.cover]));
   const cityNames = new Map(cities.map(row => [row.slug, row.name]));
   return plans.flatMap(({ plan_ref: id, title: name, city_slug, area, starts_at }) => {
     const city = cityNames.get(city_slug);
@@ -68,7 +68,7 @@ export const getPublicMemories = cache(async () => {
     if (!Number.isFinite(date.getTime())) return [];
     const segment = readableEventSegment(name, id);
     const detail = `${new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(date)} IST · ${publicAreaLabel(area, city)}`;
-    return [{ id, segment, name, city, detail, path: `/past/${segment}/`, source: covers.get(id) ?? eventAlbumPhotos(id)[0] ?? PUBLIC_PAGES.past.source }];
+    return [{ id, segment, name, city, detail, path: `/past/${segment}/`, source: publicSeoImage(pastEventPhoto(id, covers.get(id))) }];
   });
 });
 export const memorySeo = (memory: Awaited<ReturnType<typeof getPublicMemories>>[number]) => ({
@@ -88,5 +88,5 @@ export const shareSources = cache(async () => new Map<string, string>([
   ...MERCH.map((item): [string, string] => [`merch-${item.id}`, `/images/merch/${item.id}-cover.webp`]),
   ...(await getPublicHosts()).map((host): [string, string] => [`host-${host.id}`, host.source]),
   ...(await getPublicMeetupCities()).map((city): [string, string] => [`city-${city.slug}`, city.events[0].image]),
-  ...(await getPublicMemories()).map((memory): [string, string] => [`memory-${memory.id}`, publicSeoImage(memory.source)]),
+  ...(await getPublicMemories()).map((memory): [string, string] => [`memory-${memory.id}`, memory.source]),
 ]));

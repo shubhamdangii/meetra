@@ -84,7 +84,7 @@ button.card { cursor: pointer; }
 .selectedExperience { display: grid; justify-items: center; gap: .22rem; min-width: 0; text-align: center; }
 .selectedExperience strong { line-height: 1.2; overflow-wrap: anywhere; }
 .selectedExperience time { font-size: .84rem; color: var(--ink-2); }
-.selectedExperience :is(a,.seriesLink) {
+.selectedExperience a {
   display: inline-grid;
   place-items: center;
   min-height: 44px;

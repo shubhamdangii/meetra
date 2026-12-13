@@ -13,16 +13,14 @@ import { useAuth } from "./AuthProvider";
 import { eventAlbumPhotos } from "@/lib/eventAlbums";
 import { Lightbox, PhotoStrip, type Photo } from "./Photos";
 import { compressImage } from "@/lib/imageCompress";
-import { bookingState, cityName, eventUrl, fmtTime, typePhotos, hash, isPublicEventTitle, typeImages, imgSrc, type MeetEvent } from "@/lib/events";
-import { useTypeUploads } from "@/lib/eventMedia";
+import { bookingState, cityName, eventUrl, fmtTime, isPublicEventTitle, type MeetEvent } from "@/lib/events";
+import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
 
-export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "series" | "listing" };
-type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
+export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "listing" };
+type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
-const realMemoryPhoto = (url?: string | null): url is string =>
-  !!url && !/\/images\/(?:template-covers|run-club)\/|\/cover\.[^/?#]+(?:[?#]|$)/i.test(url);
 
 export function MemoryImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
   const [failed, setFailed] = useState(false);
@@ -101,17 +99,7 @@ export function useDiaries(city: string | null | undefined) { return useDiaryCat
 
 export function usePastPhoto(city: string | null | undefined) {
   const diaries = useDiaries(city);
-  const uploads = useTypeUploads();
-  const photoFor = (event: MeetEvent) => {
-    const diary = diaries?.find(row => row.plan_ref === event.id)?.cover;
-    if (realMemoryPhoto(diary)) return diary;
-    const recap = eventAlbumPhotos(event.id)[0];
-    if (recap) return recap;
-    if (realMemoryPhoto(event.photoUrl)) return event.photoUrl;
-    const type = event.eventType || event.title.split(" · ")[0];
-    const photos = [...(uploads[type] ?? []), ...typePhotos(type)].filter(realMemoryPhoto);
-    return photos.length ? photos[hash(event.id) % photos.length] : null;
-  };
+  const photoFor = (event: MeetEvent) => pastEventPhoto(event.id, diaries?.find(row => row.plan_ref === event.id)?.cover);
   return { diaries, photoFor };
 }
 
@@ -133,7 +121,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       const collected: HostedPlanRow[] = [];
       const pageSize = 100;
       do {
-        let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type,is_active")
+        let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,event_type,is_active")
           .eq("status", "approved").is("deleted_at", null).lt("ends_at", cutoff)
           .order("starts_at", { ascending: false }).order("plan_ref")
           .range(collected.length, collected.length + pageSize - 1);
@@ -158,15 +146,11 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       if (!isPublicEventTitle(p.title) || p.is_active === false || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);
-      const diaryCover = diary && diary.photos > 0 && realMemoryPhoto(diary.cover) ? diary.cover : null;
-      const albumCover = diaryCover ?? album[0];
-      const series = fullArchive && !albumCover ? typePhotos(p.event_type || p.title).filter(realMemoryPhoto) : [];
-      const seriesCover = series.length ? series[hash(p.plan_ref) % series.length] : null;
-      const cover = albumCover ?? (fullArchive ? (seriesCover || imgSrc(p.image_url) || typeImages(p.event_type)[0]) : null);
+      const cover = pastEventPhoto(p.plan_ref, diary && diary.photos > 0 ? diary.cover : null);
       if (!cover && !fullArchive) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
-        starts_at: p.starts_at, area: p.area, photos: (diary?.photos ?? 0) + album.length, cover: cover ?? "",
-        photoSource: albumCover ? "album" : seriesCover ? "series" : "listing",
+        starts_at: p.starts_at, area: p.area, photos: (isPastEventPhoto(diary?.cover) ? diary?.photos ?? 0 : 0) + album.length, cover: cover ?? "",
+        photoSource: cover ? "album" : "listing",
         first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
   }, [plans, diaries, fullArchive]);
@@ -217,13 +201,13 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
     void Promise.all([
       sb.from("event_photos").select("id,url,taken_at,caption").eq("plan_ref", planRef).order("taken_at"),
       sb.rpc("photo_diaries", { p_city: null }),
-      sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,image_url,event_type,is_active").eq("plan_ref", planRef).maybeSingle(),
+      sb.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,event_type,is_active").eq("plan_ref", planRef).maybeSingle(),
       sb.rpc("plan_reviews", { p_plan_ref: planRef }),
       sb.rpc("plan_review_summary", { p_plan_ref: planRef }),
     ]).then(async ([photoResult, diaryResult, planResult, reviewResult, summaryResult]) => {
       if (!active) return;
       for (const result of [photoResult, diaryResult, planResult, reviewResult, summaryResult]) if (result.error) throw result.error;
-      const photoRows = ((photoResult.data as P[]) ?? []).filter(p => realMemoryPhoto(p.url));
+      const photoRows = ((photoResult.data as P[]) ?? []).filter(p => isPastEventPhoto(p.url));
       const diary = ((diaryResult.data as DiaryRow[]) ?? []).find((d) => d.plan_ref === planRef) ?? null;
       const plan = planResult.data as (HostedPlanRow & { status: string; deleted_at: string | null }) | null;
       const hostResult = plan?.host_id ? await sb.from("host_profiles").select("name").eq("id", plan.host_id).maybeSingle() : null;
@@ -231,7 +215,7 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
       setHostName((hostResult?.data as { name?: string } | null)?.name ?? null);
       setPs(photoRows);
       if (plan) {
-        const cover = diary && diary.photos > 0 && realMemoryPhoto(diary.cover) ? diary.cover : eventAlbumPhotos(planRef)[0] ?? "";
+        const cover = pastEventPhoto(planRef, photoRows[0]?.url) ?? "";
         setMeta({ ...(diary ?? { plan_ref: plan.plan_ref, title: plan.title, city_slug: plan.city_slug, category: plan.category,
           starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, host_id: plan.host_id, event_type: plan.event_type });
         setValidMemory(isPublicEventTitle(plan.title) && plan.is_active !== false && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) <= new Date());

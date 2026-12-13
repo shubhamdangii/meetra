@@ -30,7 +30,7 @@ import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
 import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
-import { usePastPhoto } from "../Diary";
+import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
@@ -115,7 +115,6 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   }, [e, customLoaded]);
 
   const uploads = useTypeUploads();
-  const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
   useSeoHead(e && !indexed ? { ...eventSeo(e, counts?.approved_seats ?? null),
@@ -136,6 +135,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
+  const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
   useEffect(() => {
     if (!e) return;
     const nearbyDeadlines = upcoming
@@ -210,14 +210,16 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     </section>
   );
 
-  const pastPhoto = e.day < 0 ? photoFor(e) : null;
+  const phase = eventPhase(e, clock);
+  const ended = phase === "ended";
+  const pastPhoto = ended ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
-  const media = eventPageMedia(e.id);
+  const media = ended ? null : eventPageMedia(e.id);
   const recap = eventAlbumPhotos(e.id);
-  const gallery = media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
+  const gallery = ended ? recap : media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
@@ -225,9 +227,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
-  const phase = eventPhase(e, clock);
   const closed = state !== "open";
-  const ended = phase === "ended";
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
@@ -420,13 +420,15 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       </div>
     </div>
   );
-  const poster = media ? (
+  const poster = ended ? (pastPhoto && <div className="ev-hero">
+    <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
+  </div>) : media ? (
       <div className={`ev-hero ${styles.portraitPoster}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} />
       </div>
-    ) : (e.day >= 0 || pastPhoto) && (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} badge={false} /></motion.div>
+    ) : (
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={e} badge={false} /></motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
