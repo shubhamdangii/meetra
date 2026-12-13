@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
-import { pageMeta } from "@/lib/seo";
+import { breadcrumbs, jsonLd, pageMeta } from "@/lib/seo";
+import { cityBrowseGroups } from "@/lib/city-seo";
+import styles from "./listing.module.css";
 
 type Props = { params: Promise<{ city: string }> };
 export const dynamicParams = false;
@@ -18,8 +20,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const listing = (await getPublicMeetupCities()).find(row => row.slug === city);
   if (!listing) return { title: "Meetups unavailable", robots: { index: false } };
   return pageMeta({
-    title: `Upcoming meetups in ${listing.name}`,
-    description: `Find upcoming Minglos meetups in ${listing.name}. See dates, local areas and prices for plans you can come to solo.`,
+    title: `Social meetups & upcoming events in ${listing.name}`,
+    description: `Find local events, weekend meetups and things to do in ${listing.name}. Browse dates, areas and prices, choose an experience and request a seat with Minglos.`,
     path: `/meetups/${listing.slug}/`, image: shareImagePath(`city-${listing.slug}`),
   });
 }
@@ -29,17 +31,28 @@ export default async function Page({ params }: Props) {
   const cities = await getPublicMeetupCities();
   const listing = cities.find(row => row.slug === city);
   if (!listing) notFound();
-  return <section className="wrap page-hero">
-    <h1>Upcoming meetups in {listing.name}</h1>
-    <p>Find a Minglos meetup you can come to solo.</p>
-    <ul>
+  const groups = cityBrowseGroups(listing.events);
+  const path = `/meetups/${listing.slug}/`;
+  return <section className={`wrap page-hero ${styles.listing}`}>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
+    <h1>Upcoming events & social meetups in {listing.name}</h1>
+    <p>Looking for things to do in {listing.name}? Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options.</p>
+    {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
+    <h2>Upcoming meetup dates in {listing.name}</h2>
+    <ul className={styles.events}>
       {listing.events.map(event => <li key={event.id}>
-        <h2><Link href={event.path}>{event.name}</Link></h2>
-        <p>{event.detail}</p>
+        <h3><Link href={event.path}>{event.name} · {event.dateLabel}</Link></h3>
+        <p>{event.detail}</p><p>{event.about}</p>
       </li>)}
     </ul>
-    <p><Link href="/events/">Explore all meetups</Link></p>
-    {cities.length > 1 && <nav aria-label="Other cities"><ul>
+    <h2>Joining a meetup in {listing.name}</h2>
+    <p>Pick an event that matches your interests, check its date, price and public meeting area, then request a seat. Confirmation and any exact venue instructions are available in Your plans when eligible.</p>
+    <h3>Can I come alone?</h3>
+    <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
+    <h3>Are meetups free?</h3>
+    <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras.</p>
+    <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
+    {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}
     </ul></nav>}
   </section>;

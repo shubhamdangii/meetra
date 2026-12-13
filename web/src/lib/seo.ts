@@ -5,8 +5,8 @@ import type { Metadata } from "next";
 import { CONFIG } from "./config";
 
 export const LIVE_CITIES = "Ahmedabad, Jaipur & Bhilwara";   // the live cities (update when a city goes live)
-export const HOME_TITLE = `${CONFIG.brand} · Meetups for people coming solo`;
-export const HOME_DESCRIPTION = `Small hosted meetups for people coming solo in Ahmedabad, Gandhinagar, Jaipur and Bhilwara: dinners, game nights, walks, sports and trips. Come alone, leave with a group.`;
+export const HOME_TITLE = "Minglos – Social Meetups, Events & Things to Do Near You";
+export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, board games, group dinners and new experiences. Come solo, meet new people and make friends with Minglos.`;
 
 export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
 export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: CONFIG.brand, locale: "en_IN", images: [SHARE_IMAGE] };
@@ -16,12 +16,12 @@ export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_
  * Omit the title for the home page. */
 export function pageMeta(o: { title?: string; description: string; path: string; image?: string; alt?: string }): Metadata {
   const full = o.title ? `${o.title} · ${CONFIG.brand}` : HOME_TITLE;
-  const image = o.image ? { url: o.image, width: 1200, height: 630, alt: o.alt ?? o.title ?? CONFIG.brand, type: "image/jpeg" } : SHARE_IMAGE;
+  const image = o.image ? { url: /^https:\/\//.test(o.image) ? o.image : CONFIG.siteUrl + o.image, width: 1200, height: 630, alt: o.alt ?? o.title ?? CONFIG.brand, type: "image/jpeg" } : SHARE_IMAGE;
   return {
     title: o.title ? o.title : { absolute: HOME_TITLE },
     description: o.description,
-    alternates: { canonical: o.path },
-    openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: o.path, images: [image] },
+    alternates: { canonical: CONFIG.siteUrl + o.path },
+    openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: CONFIG.siteUrl + o.path, images: [image] },
     twitter: { ...TWITTER, title: full, description: o.description, images: [image.url] },
   };
 }
@@ -42,7 +42,7 @@ export const SITE_JSON_LD = {
 export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 /** A plain first line for the home page heading (the visible heading is made of moving words). */
-export const HOME_H1 = `Meetups for people coming solo.`;
+export const HOME_H1 = "Social meetups and events for people coming solo";
 
 export function breadcrumbs(items: { name: string; path: string }[]) {
   return {
