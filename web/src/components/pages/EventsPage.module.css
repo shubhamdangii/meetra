@@ -1,0 +1,33 @@
+.empty {
+  max-width: 540px;
+  margin: 16px auto 0;
+  padding: clamp(18px, 5vw, 32px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  background: var(--sage);
+  border: 1.5px solid var(--bd);
+  border-radius: 20px;
+}
+.empty h2 {
+  font-size: clamp(21px, 4vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.empty p { max-width: 32ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.empty .primary { width: min(100%, 300px); margin-top: 6px; border-radius: 14px; }
+.alternatives { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 16px; }
+.alternatives:empty { display: none; }
+.alternatives > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--olive);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
