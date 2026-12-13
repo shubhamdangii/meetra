@@ -25,3 +25,18 @@ jobs:
       - run: npm run typecheck
       - run: npm run qa:config
       - run: npm run test:unit
+
+      - name: Build local-only static export
+        env:
+          NEXT_PUBLIC_BASE_PATH: /meetra
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+      - run: node scripts/search-export-audit.mjs out local
+      - run: npx playwright install --with-deps chromium
+      - name: Desktop and mobile guide regressions
+        run: |
+          node tests/qa/serve.mjs &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://localhost:3100/meetra/ >/dev/null && break; sleep 1; done
+          node scripts/search-guide-browser-audit.mjs
