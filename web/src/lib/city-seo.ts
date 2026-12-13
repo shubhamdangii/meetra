@@ -1,0 +1,29 @@
+/** India-local calendar dates, independent of the build runner's timezone. */
+const INDIA_OFFSET = 330 * 60_000;
+export function upcomingWeekendWindow(now: number) {
+  const local = new Date(now + INDIA_OFFSET);
+  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - INDIA_OFFSET;
+  const day = local.getUTCDay();
+  const saturday = midnight + (day === 0 ? -1 : 6 - day) * 86400_000;
+  return { from: saturday, to: saturday + 2 * 86400_000 };
+}
+
+export const CITY_CATEGORY_LABELS: Record<string, string> = {
+  food: "Food & café meetups", games: "Board games & social games", sports: "Sports & fitness meetups",
+  night: "Nightlife & evening events", outing: "City outings", music: "Music & jam sessions", workshop: "Workshops & creative meetups",
+  trips: "Trips & outdoor experiences", art: "Art & creative meetups", chai: "Chai meetups", fitness: "Fitness & yoga", film: "Film meetups", dance: "Dance meetups", comedy: "Comedy events", books: "Book meetups", tech: "Tech meetups", networking: "Networking events", bhakti: "Bhajan & Bhakti meetups", volunteer: "Volunteering", other: "Social meetups",
+};
+
+export type CityListingEvent = { start: string; end: string; category: string };
+export function cityBrowseGroups<T extends CityListingEvent>(events: readonly T[], now = Date.now()) {
+  const active = events.filter(event => Date.parse(event.end) > now);
+  const weekend = upcomingWeekendWindow(now);
+  const weekendItems = active.filter(event => Date.parse(event.start) >= weekend.from && Date.parse(event.start) < weekend.to);
+  return [
+    ...(weekendItems.length ? [{ slug: "weekend", label: "This weekend", events: weekendItems }] : []),
+    ...Object.entries(CITY_CATEGORY_LABELS).flatMap(([slug, label]) => {
+      const matches = active.filter(event => event.category === slug);
+      return matches.length >= 2 ? [{ slug, label, events: matches }] : [];
+    }),
+  ];
+}

@@ -4,7 +4,7 @@ import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
-import { getPublicEventSeo } from "@/lib/event-seo.server";
+import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -59,7 +59,7 @@ const CSP = [
 ].join("; ");
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [events, hosts, memories] = await Promise.all([getPublicEventSeo(), getPublicHosts(), getPublicMemories()]);
+  const [events, hosts, memories, cities] = await Promise.all([getPublicEventSeo(), getPublicHosts(), getPublicMemories(), getPublicMeetupCities()]);
   const eventPaths = Object.fromEntries(events.map(event => [event.id, event.path]));
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
@@ -91,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
-            <Footer />
+            <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
             {!IS_STAGING && <PwaSetup />}
             {!IS_STAGING && <InstallBanner />}
           </NotificationsProvider>
