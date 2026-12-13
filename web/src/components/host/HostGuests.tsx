@@ -4,11 +4,12 @@ import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { fmtDT } from "../admin/shared";
+import { CapacityAction } from "../admin/CapacityAction";
 
 export type HostGuestEvent = { id: number; plan_ref: string; title: string; starts_at: string; ends_at: string; status: string; confirmed: number; attended: number; pending: number; seats: number };
 type Guest = { request_id: number; display_name: string; full_name: string | null; status: string; party_size: number; response?: "going" | "no_reply" | "cancelled"; can_review?: boolean; expired?: boolean; paid?: boolean; refund_status?: string | null; icebreaker?: string | null; decided_at?: string | null };
 const responseLabels = { going: "I’m in", no_reply: "No reply", cancelled: "Cancelled" };
-export function HostGuests({ events, selected, onSelect, onCapacity }: { events: HostGuestEvent[]; selected: string; onSelect?: (ref: string)=>void; onCapacity?: (ref: string)=>void }) {
+export function HostGuests({ events, selected, onSelect, allowCapacityRequest = false }: { events: HostGuestEvent[]; selected: string; onSelect?: (ref: string)=>void; allowCapacityRequest?: boolean }) {
   const { client, me } = useAuth();
   const event = events.find(e=>e.plan_ref===selected) ?? events[0];
   const ref = event?.plan_ref;
@@ -54,7 +55,7 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
   const filtered=(rows??[]).filter(g=>(status==="all" || status===g.response || status===g.status
     || (status==="attended" && g.status==="attended")
     || (status==="waiting" && g.status==="approved")) && ((g.full_name??g.display_name)+" #"+g.request_id+" #"+String(g.request_id).padStart(5,"0")).toLowerCase().includes(q.toLowerCase().trim()));
-  const canCancel = (g:Guest) => !!onCapacity && g.status==="approved" && !!event && event.status==="approved" && Date.parse(event.ends_at)>Date.now();
+  const canCancel = (g:Guest) => allowCapacityRequest && g.status==="approved" && !!event && event.status==="approved" && Date.parse(event.ends_at)>Date.now();
   async function cancelBooking(g:Guest) {
     const note=cancelNote.trim();
     if(!client || !ref || actionLock.current || !canCancel(g) || !note || note.length>500)return;
@@ -79,11 +80,12 @@ export function HostGuests({ events, selected, onSelect, onCapacity }: { events:
     }catch{setFeedback({ref,text:"Could not confirm the change. Refresh before retrying."});}
     finally{actionLock.current=false;setBusy(false);setRetry(n=>n+1);}
   }
-  return <section className="hs-guests"><h3>Guest management</h3><p>Review booking requests and attendance for your assigned events. You and the Minglos team can both approve or decline. {onCapacity && "You can also cancel an approved booking before the event ends, provided the guest has not checked in."}</p>
+  return <section className="hs-guests"><h3>Guest management</h3><p>Review booking requests and attendance for your assigned events. You and the Minglos team can both approve or decline. {allowCapacityRequest && "You can also cancel an approved booking before the event ends, provided the guest has not checked in."}</p>
     {!event ? <p>No approved events yet. Your guest list will appear here.</p> : <>
       {onSelect && <label>Choose an event<select value={ref} onChange={e=>onSelect(e.target.value)}>{events.map(e=><option key={e.id} value={e.plan_ref}>{e.title} · {fmtDT(e.starts_at)}</option>)}</select></label>}
       <div className="hs-stats"><div><strong>{confirmed??"—"}/{current?.availability?.capacity??event.seats}</strong><small>Confirmed seats</small></div><div><strong>{attended??"—"}</strong><small>Checked in</small></div><div><strong>{rows?.filter(g=>g.status==="pending").length??"—"}</strong><small>Pending requests</small></div><div><strong>{rows?.filter(g=>g.status==="waitlisted").length??"—"}</strong><small>Waitlisted</small></div></div>
-      {current?.availability ? <p role="status">{current.availability.review_open ? `${current.availability.available_seats} seats available · Waitlisted guests move in queue order.` : "Booking review is closed."} {current.availability.review_open && onCapacity && <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>onCapacity(ref!)}>Request capacity increase</button>}</p> : rows && <p role="status">Availability unavailable. Refresh before reviewing requests.</p>}
+      {current?.availability ? <p role="status">{current.availability.review_open ? `${current.availability.available_seats} seats available · Waitlisted guests move in queue order.` : "Booking review is closed."}</p> : rows && <p role="status">Availability unavailable. Refresh before reviewing requests.</p>}
+      {allowCapacityRequest && current?.availability?.review_open && ref && event && Date.parse(event.starts_at)>Date.now() && <CapacityAction key={ref} planRef={ref} capacity={current.availability.capacity} host onChanged={()=>setRetry(n=>n+1)} />}
       {current?.pilot && <div className="hs-stats" aria-label="Attendance responses by seat">
         {Object.entries(responseLabels).map(([response,label]) => <div key={response}><strong>{rows?.reduce((n,g)=>n+(g.response===response?g.party_size:0),0)}</strong><small>{label}</small></div>)}
       </div>}
