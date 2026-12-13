@@ -12,6 +12,7 @@ import { type MeetEvent, addressDropAt, endsAt, eventUrl, hostNames, hostTba, re
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
 import { CONFIG } from "@/lib/config";
+import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
 import { useEventLocation } from "@/lib/eventMedia";
@@ -49,7 +50,7 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
   const venue = loc?.allowed && (loc.address?.trim() || loc.maps_url?.trim()) ? loc : null;
   const savedMaps = venue?.maps_url?.trim();
   const shortMaps = savedMaps?.replace(/^(https:\/\/maps\.app\.goo\.gl\/[\w-]+)\?g_st=[\w-]+$/, "$1");
-  const link = (message: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+  const link = (message: string) => whatsappDraftLink(message, `91${phone}`);
 
   function approvalMessage(sendAt: number) {
     const exact = sendAt >= releaseAt || includeExactVenue ? venue : null;

@@ -603,7 +603,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const maps='https://maps.app.goo.gl/test-minglos';
    await p.route('**/rpc/my_event_location',r=>r.fulfill({json:{allowed:true,address:venue,maps_url:maps+'?g_st=ic'}}));
    const opened=[];
-   await ctx.route('https://wa.me/**',r=>{opened.push(new URL(r.request().url()).searchParams.get('text'));return r.fulfill({body:'Isolated draft test'});});
+   await ctx.route('https://api.whatsapp.com/send?**',r=>{opened.push(new URL(r.request().url()).searchParams.get('text'));return r.fulfill({body:'Isolated draft test'});});
    const phone=process.env.WA_TEST_PHONE||'+919876543210';
    Object.assign(s.seats[0],{phone});
    await p.reload();
@@ -615,8 +615,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(approval).toBeVisible();
    for (const action of [approval,reminder]) {
      const draft=new URL(await action.getAttribute('href'));
-     expect(draft.origin).toBe('https://wa.me');
-     expect(draft.pathname).toBe('/'+phone.replace(/\D/g,''));
+     expect(draft.origin).toBe('https://api.whatsapp.com');
+     expect(draft.pathname).toBe('/send');
+     expect(draft.searchParams.get('phone')).toBe(phone.replace(/\D/g,''));
      expect(draft.searchParams.get('text')).toContain('Boards & Chai');
      expect(await action.getAttribute('rel')).toBe('noopener noreferrer');
    }
@@ -639,10 +640,17 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(()=>opened.length).toBe(1);
    expect(opened[0].split('\n')).toHaveLength(2);
    expect(opened[0]).toContain('2 hours to go for Boards & Chai');
+   expect(opened[0]).toContain('💚');
+   expect(opened[0]).toContain('✨');
 
    await p.clock.setFixedTime(start-105*60000);
    await approval.click();
    await expect.poll(()=>opened.length).toBe(2);
+   expect(opened[1]).toContain('💚');
+   expect(opened[1]).toContain('🎟️');
+   expect(opened[1]).toContain('📅');
+   expect(opened[1]).toContain('📍');
+   expect(opened[1]).toContain('🗺️');
    expect(opened[1]).toContain(venue);
    expect(opened[1]).toContain(maps);
    expect(opened[1]).toMatch(/– .+ IST/);

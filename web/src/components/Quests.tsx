@@ -7,6 +7,7 @@ import { useAuth } from "./AuthProvider";
 import { burstFrom } from "./fx";
 import { cityName as labelCity } from "@/lib/events";
 import { CONFIG } from "@/lib/config";
+import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 
 export const WORDS = ["Curious", "Warm", "Witty", "Calm", "Adventurous", "Thoughtful", "Loyal", "Spontaneous", "Goofy", "Kind", "Bold", "Chill",
   "Creative", "Driven", "Funny", "Grounded", "Honest", "Optimistic", "Playful", "Quirky", "Sporty", "Nerdy", "Foodie", "Dreamy", "Easy-going",
@@ -132,7 +133,7 @@ export function InviteCard({ inv }: { inv: Inv | null }) {
       <div className="inv-stats"><span><b>{inv.joined}</b> joined</span><span><b>{inv.came}</b> came</span><span><b>{inv.points}</b> pts</span><span className="muted">{tier}</span></div>
       <p className="muted">+10 when a friend joins and fills their profile, +20 when they come to a plan. The team may use points when picking from a waiting list. Points have no cash value.</p>
       <div className="inv-acts">
-        <a className="btn btn-sun btn-sm" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a className="btn btn-sun btn-sm" href={whatsappDraftLink(msg)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
         <button className="btn btn-white btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(link); toast("Invite link copied ✓"); } catch { toast(link); } }}>Copy link</button>
         {typeof navigator !== "undefined" && "share" in navigator && <button className="btn btn-white btn-sm" onClick={() => navigator.share({ title: CONFIG.brand, text: msg, url: link }).catch(() => {})}>Share ↗</button>}
       </div>
