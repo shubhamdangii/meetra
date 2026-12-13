@@ -1,4 +1,5 @@
 import { CONFIG } from "./config";
+import { whatsappDraftLink } from "./whatsapp-draft";
 import { bookingPriceText, bookingPriceLabel, cityName, endsAt, eventUrl, fmtDay, type MeetEvent } from "./events";
 import { publicAreaLabel } from "./geo";
 
@@ -26,7 +27,7 @@ export function eventShareContent(event: MeetEvent, siteUrl = CONFIG.siteUrl, pa
   return { title, url, text };
 }
 
-export const whatsappShareLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+export const whatsappShareLink = (text: string) => whatsappDraftLink(text);
 
 /** Older or embedded browsers can reject Clipboard API access; try a synchronous selection fallback. */
 export async function copyShareText(text: string): Promise<boolean> {
