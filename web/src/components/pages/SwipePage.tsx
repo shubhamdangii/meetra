@@ -272,6 +272,7 @@ function SwipeSession() {
     } catch { if (!alive.current) return; setMessage("Couldn’t undo. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
   }
+  const hasRankingCity = !!city && city !== "all";
   const ranked=[...counts].filter(r=>r.positive_votes>0 && plans.some(p=>p.id===r.plan_ref)).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
@@ -316,11 +317,11 @@ function SwipeSession() {
     <p role="status" className={styles.status}>{message || <>Voting shows interest only. <Link href="/events/">Book in Explore ↗</Link></>}</p>
     </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
-      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>Chosen by your city</span><h2 id="most-wanted">Most Wanted</h2></div><span className={styles.live}>● Live Top 5</span></div>
-      <p className={styles.rankNote}>Ranked by unique right swipes. Updates automatically.</p>
+      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>{hasRankingCity ? cityName(city) : "City rankings"}</span><h2 id="most-wanted">Most Wanted</h2></div>{hasRankingCity && <span className={styles.live}>● Live Top 5</span>}</div>
+      <p className={styles.rankNote}>{hasRankingCity ? "Ranked by unique right swipes in the last 30 days. Updates automatically." : "Choose a city to see its most wanted meetups."}</p>
       {rankError && <p role="alert">Counts are temporarily unavailable. <button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}
-      {rankReady&&!ranked.length&&<p className={styles.noVotes}>No swipe votes yet. Your next right swipe could start the list.</p>}
+      {hasRankingCity&&rankReady&&!rankError&&!ranked.length&&<p className={styles.noVotes}>No right swipes in the last 30 days. Your next vote could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
         <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} alt="" loading="lazy"/>}
         <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small>{!plan.href && <small>{row.positive_votes>=DEMAND_TARGET?"Planning target reached · team review":`${row.positive_votes}/${DEMAND_TARGET} planning target`}</small>}</div>
