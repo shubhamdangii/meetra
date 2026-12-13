@@ -41,7 +41,10 @@ export const ideaFromRef = (ref: string): { type: string; city: string } | null 
   return null;
 };
 /** Cover art and photos for an example plan (by its key), from its event-type folder. */
-export const eventImages = (key: string): string[] => typeImages(TEMPLATE_TYPE[key]);
+export const eventImages = (key: string): string[] => {
+  const cover = typeCover(TEMPLATE_TYPE[key]);
+  return cover ? [cover, ...typePhotos(TEMPLATE_TYPE[key])] : typePhotos(TEMPLATE_TYPE[key]);
+};
 
 export type MeetEvent = {
   id: string; key: string; city: string; date: Date; day: number; title: string;
@@ -143,7 +146,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(sportEventCover(c.event_type, c.image_url)), image: imgSrc(sportEventCover(c.event_type, c.image_url) || localTemplateCover(c.event_type, c.city_slug)) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(c.image_url), image: imgSrc(eventCoverPath(c.event_type, c.city_slug, c.image_url)), eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
@@ -196,24 +199,43 @@ const COVER_GROUPS: Record<string, string[]> = {
   other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
 };
 
+function templateIllustrations(type: string): string[] {
+  const slug = typeSlug(type);
+  return (M.templateCovers[slug] ?? []).map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
+}
+
+function typeCoverPath(type: string | null | undefined): string | null {
+  if (!type) return null;
+  if (isRunningCoverType(type)) return RUN_COVERS[0];
+  const illustrations = templateIllustrations(type);
+  return illustrations[1] ?? illustrations[0] ?? (M.events[type]?.includes("cover.webp") ? typeImagePath(type, "cover.webp") : null);
+}
+
+export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPath(type));
+
+/** Replace old bundled covers at display time, while preserving uploaded and explicitly selected illustrations. */
+export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null): string | null {
+  const legacy = current?.match(/^\/images\/events\/([^/]+)\/cover\.webp$/);
+  const currentCover = sportEventCover(type, current);
+  if (currentCover && currentCover !== current) return currentCover;
+  if (currentCover && !legacy) return currentCover;
+  const matchingType = type || (legacy && EVENT_TYPES.find(name => encodeURIComponent(name) === legacy[1]));
+  return localTemplateCover(matchingType, city) || typeCoverPath(matchingType) || currentCover || null;
+}
+
 export function eventCoverChoices(type: string, category: string, city?: string): { src: string; label: string }[] {
-  const local = city && localTemplateCover(type, city);
-  if (local) return [{ src: local, label: `${type} · Local illustration` }];
   const sports = sportCoverOptions(type);
   if (sports.length) return sports;
   if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
-  const slug = typeSlug(type);
-  const illustrations = M.templateCovers[slug];
-  if (illustrations?.length && M.events[type]) {
-    return [
-      ...(M.events[type].includes("cover.webp") ? [{ src: typeImagePath(type, "cover.webp"), label: `${type} · Original` }] : []),
-      ...illustrations.map((file, i) => ({ src: `/images/template-covers/${slug}/${encodeURIComponent(file)}`, label: `${type} · Illustration ${i + 1}` })),
-    ];
-  }
+  const local = city && localTemplateCover(type, city);
+  const illustrations = templateIllustrations(type).map((src, i) => ({ src, label: `${type} · Illustration ${i + 1}` }));
+  if (illustrations.length > 1) [illustrations[0], illustrations[1]] = [illustrations[1], illustrations[0]];
+  if (local) return [{ src: local, label: `${type} · Local illustration` }, ...illustrations];
+  if (illustrations.length) return illustrations;
   const titles = [...new Set([type, ...(COVER_GROUPS[category] ?? COVER_GROUPS.other)])];
-  return titles.flatMap((label) => {
-    const file = M.events[label]?.find((name) => name === "cover.webp");
-    return file ? [{ src: typeImagePath(label, file), label }] : [];
+  return titles.flatMap(label => {
+    const src = typeCoverPath(label);
+    return src ? [{ src, label }] : [];
   }).slice(0, 6);
 }
 

@@ -1,9 +1,10 @@
 .page{max-width:480px;margin:auto;padding:22px 20px 42px;overflow:clip;color:var(--ink)}
 .heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .heading>div{min-width:0}
-.heading h1{font-size:clamp(30px,7.5vw,40px);letter-spacing:-.055em;line-height:1.1;margin-top:6px}
+.heading h1{font-size:clamp(30px,7.5vw,40px);letter-spacing:-.055em;line-height:1.1;margin-top:6px;text-wrap:balance}
 .heading em{font-style:normal;color:var(--terra)}
-.eyebrow{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.13em;overflow-wrap:anywhere}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;font-size:11px;font-weight:750;letter-spacing:.025em;text-wrap:balance}
+.eyebrow span:last-child:not(:first-child){white-space:nowrap;color:var(--muted)}
 .counter{font-size:12px;font-weight:700;padding:8px;border:1px solid var(--bd);border-radius:20px;white-space:nowrap;flex:none}
 .intro{font-size:13px;color:var(--muted);margin:2px 0 16px}
 
@@ -63,14 +64,14 @@
 .yes{left:20px;color:#2f5907;transform:rotate(-12deg)}
 .no{right:20px;color:#b72c50;transform:rotate(12deg)}
 
-.actions{display:flex;justify-content:center;gap:24px;align-items:center;margin:8px 0 8px}
-.actions button{width:56px;height:56px;border-radius:50%;border:1px solid var(--bd);background:white;font-size:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 6px 16px #3044041a;transition:transform .15s}
-.actions small{font-size:8px;margin-top:4px;font-weight:700}
-.actions .pass,.actions .save{width:66px;height:66px;font-size:30px}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:420px;margin:13px auto 10px}
+.actions button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;padding:7px 4px;border-radius:14px;border:1px solid var(--bd);background:white;color:var(--olive);font-size:clamp(11px,3vw,14px);font-weight:750;line-height:1.17;transition:transform .15s}
+.actions button span{font-size:19px;line-height:1}
+.actions button:focus-visible{outline:2px solid var(--olive);outline-offset:2px}
 .actions .pass{color:var(--terra);background:#fff5f9}
 .actions .save{background:var(--sun);border-color:var(--sun)}
-.actions button:disabled{opacity:.4;box-shadow:none}
-.actions button:active{transform:scale(.94)}
+.actions button:disabled{opacity:.45}
+.actions button:active{transform:scale(.96)}
 .actionNote{font-size:11px;color:var(--muted);text-align:center;line-height:1.5}
 .status{min-height:36px;font-size:12px;text-align:center;line-height:1.5;padding-top:8px}
 .ranking{margin-top:26px;border-top:1px solid var(--bd);padding-top:24px}

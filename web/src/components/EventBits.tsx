@@ -1,13 +1,14 @@
 "use client";
 // Small shared event pieces: who's coming (photos only), the exact location for confirmed guests,
 // and the event type + cover/photo picker (with upload) used by the host and admin event forms.
+import { responsiveImage } from "@/lib/responsive-images";
 import { templateIsAvailable } from "@/lib/template-cities";
 import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import "./attendee-avatars.css";
 import { GIFT_SPORTS } from "@/lib/gift-sports";
-import { EVENT_TYPES, eventCoverChoices, imgSrc, isRunningCoverType } from "@/lib/events";
+import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverType } from "@/lib/events";
 import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, useTypeUploads, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
@@ -59,7 +60,8 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
   const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category, city);
   const options = [...choices, ...(running ? [] : (uploads[type] ?? []).map((src, i) => ({ src, label: `Uploaded cover ${i + 1}` })))];
-  if (image && !running && !options.some((option) => option.src === image)) options.push({ src: image, label: "Current saved image" });
+  const selectedCover = image && !running ? eventCoverPath(type, city ?? "", image) : image;
+  if (selectedCover && !running && !options.some(option => option.src === selectedCover)) options.push({ src: selectedCover, label: "Current saved image" });
   const availableTypes = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])].sort((a,b) => a.localeCompare(b));
   const known = !type || availableTypes.includes(type);
   // "Other": the admin/host writes their own event type (photos uploaded for it are saved under that name)
@@ -100,10 +102,10 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
           onChange={() => onChange({ event_type: type, image_url: "" })} /> Rotate by event date</label>}
         <div className="img-grid">
           {options.map(({src, label}) => (
-            <label key={src} className={image === src ? "on" : ""}>
-              <input type="radio" name={coverGroup} checked={image === src} onChange={() => onChange({ event_type: type, image_url: src })} />
+            <label key={src} className={selectedCover === src ? "on" : ""}>
+              <input type="radio" name={coverGroup} checked={selectedCover === src} onChange={() => onChange({ event_type: type, image_url: src })} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imgSrc(src)!} alt="" loading="lazy" />
+              <img src={imgSrc(src)!} {...responsiveImage(imgSrc(src)!, "120px")} alt="" loading="lazy" decoding="async" />
               <span>{label}</span>
             </label>
           ))}
@@ -113,7 +115,7 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
         <div className="img-add">
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
           <button type="button" className="btn btn-white btn-sm" disabled={busy || !auth.client} onClick={() => fileRef.current?.click()}>{busy ? "Uploading…" : "＋ Upload photos"}</button>
-          <small className="muted">JPG, PNG or WebP (up to {MAX_PHOTO_MB} MB). Resized automatically to a light, sharp photo. Saved to “{type}” for everyone.</small>
+          <small className="muted">JPG, PNG or WebP up to {MAX_PHOTO_MB} MB. Images are compressed automatically and shared with this event type.</small>
         </div>
       </>}
     </div>

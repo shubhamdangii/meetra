@@ -9,7 +9,6 @@ import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, Price
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
 import { NotHost } from "@/components/host/useIsHost";
-import { getPublicMeetupCities } from "@/lib/event-seo.server";
 
 const STEPS = [
   ["01", "Pick a plan you'd actually enjoy", "Browse dinners, board games, sunrise treks and quiz nights in your city."],
@@ -19,8 +18,7 @@ const STEPS = [
 
 export const metadata: Metadata = pageMeta({ description: HOME_DESCRIPTION, path: "/" });
 
-export default async function HomePage() {
-  const cities = await getPublicMeetupCities();
+export default function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
@@ -52,11 +50,6 @@ export default async function HomePage() {
         </section>
 
         <PastExperiences />
-        {cities.length > 0 && <section className="wrap sec seo-city-discovery" aria-labelledby="seo-city-heading">
-          <h2 className="h2" id="seo-city-heading">Social meetups by city</h2>
-          <p>Find upcoming events, weekend plans and experiences you can attend solo.</p>
-          <div className="seo-city-links">{cities.map(city => <Link key={city.slug} className="btn btn-white" href={`/meetups/${city.slug}/`}>{city.name} · {city.events.length} upcoming</Link>)}</div>
-        </section>}
         <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
           <h2 id="laptop-final-heading">Your next connection starts here.</h2>
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>

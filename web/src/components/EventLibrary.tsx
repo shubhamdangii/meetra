@@ -15,9 +15,9 @@ import { CITIES, Chip, Modal, cityName, fmtDT, toLocalInput, istMs, useAsk } fro
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, TEMPLATES } from "@/lib/data";
 import { TYPE_CONTENT } from "@/lib/type-content";
-import { GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA, sportEventCover } from "@/lib/gift-sports";
+import { GIFT_SPORTS_TEMPLATES, GIFT_CITY_AREA } from "@/lib/gift-sports";
 import { isCityScopedTemplate, localTemplateCover, templateIsAvailable } from "@/lib/template-cities";
-import { EVENT_TYPES, TEMPLATE_TYPE, eventImages, imgSrc, typeImages } from "@/lib/events";
+import { EVENT_TYPES, TEMPLATE_TYPE, eventCoverPath, eventImages, imgSrc, typeCover } from "@/lib/events";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import "./admin/events-premium.css";
 
@@ -148,7 +148,7 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
   const cities = Object.keys(CONFIG.cities).filter((c) => CONFIG.cities[c]?.live && (!cityFilter || c === cityFilter));
   if (!cities.length) return [];
   return EVENT_TYPES.filter((t) => !covered.has(t) && !GIFT_SPORTS_TEMPLATES.some(s => s.eventType === t)).flatMap((t) => {
-    const defaultImage = typeImages(t)[0] ?? null;
+    const defaultImage = typeCover(t);
     const variants = cities.filter(city => templateIsAvailable(t, city)).map((city) => {
       const f = blankEvent(city);
       const content = TYPE_CONTENT[t];
@@ -166,7 +166,7 @@ function typeCards(cityFilter: string | null, hidden: Set<string>): Card[] {
 }
 function eventCard(e: LibEvent): Card {
   return { id: `e:${e.id}`, kind: "event", title: e.title, city: e.city_slug, area: e.area, emoji: e.emoji, ev: e,
-    image: imgSrc(sportEventCover(e.event_type, e.image_url) || localTemplateCover(e.event_type,e.city_slug)) ?? typeImages(e.event_type)[0] ?? null, sub: fmtDT(e.starts_at), status: e.display_status,
+    image: imgSrc(eventCoverPath(e.event_type, e.city_slug, e.image_url)), sub: fmtDT(e.starts_at), status: e.display_status,
     active: e.is_active !== false, form: eventToForm(e as LibEvent & Record<string, unknown>),
     cat: e.category, aud: e.audience ?? "mixed", part: (e.day_part as "day" | "night" | null) || (new Date(e.starts_at).getHours() < 17 ? "day" : "night") };
 }

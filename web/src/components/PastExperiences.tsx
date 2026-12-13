@@ -49,7 +49,11 @@ function CityArchive({ city }: { city: string }) {
       ? <Gallery className={styles.carousel} label={`Past event photos in ${cityLabel}`}>{cards}</Gallery>
       : cards.length === 1
         ? <div className={styles.single}>{cards}</div>
-        : <p className="muted">No meetup photos have been added for this city yet.</p>}
+        : <div className={styles.empty}>
+          <strong>{listings.length ? "Photos coming soon" : "The first memories are still ahead"}</strong>
+          <p>{listings.length ? "In the meantime, you can browse past listings below." : "Find an upcoming meetup and make a new memory."}</p>
+          {listings.length === 0 && <Link href="/events/" className="btn btn-white">Explore meetups →</Link>}
+        </div>}
     {listings.length > 0 && <div className={styles.listings}>
       <h4>Recent past listings</h4>
       <ul>{listings.slice(0, 3).map(row => (
@@ -58,7 +62,7 @@ function CityArchive({ city }: { city: string }) {
         </Link></li>
       ))}</ul>
     </div>}
-    <Link href={`/past/?city=${encodeURIComponent(city)}`} className="btn btn-white">See all past experiences in {cityLabel}</Link>
+    {albums.length + listings.length > 0 && <Link href={`/past/?city=${encodeURIComponent(city)}`} className="btn btn-white">See all past experiences</Link>}
     {communityPhotos && <Lightbox photos={bhilwaraPhotos} index={photoIndex} onIndex={setPhotoIndex} />}
   </section>;
 }

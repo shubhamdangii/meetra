@@ -1,3 +1,5 @@
+import { typeCover } from "./events";
+
 // Stable IDs: never renumber these; a host's saved selection references this list.
 export const HOST_COVERS = [
   { id: 1, label: "Chai & conversations", photo: "Boards & Chai" },
@@ -12,10 +14,9 @@ export const HOST_COVERS = [
   { id: 10, label: "Picnic days", photo: "Potluck Picnic" },
 ] as const;
 
-const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export function hostCoverUrl(id: number | null | undefined) {
   const preset = HOST_COVERS.find(c => c.id === id);
-  return preset ? `${base}/images/events/${encodeURIComponent(preset.photo)}/cover.webp` : null;
+  return typeCover(preset?.photo);
 }
 export function resolveHostCover(id: number | null | undefined, gallery?: string[] | null) {
   return hostCoverUrl(id) ?? (gallery?.[0] || hostCoverUrl(1)!);

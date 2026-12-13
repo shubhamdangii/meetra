@@ -173,3 +173,18 @@
   .hd .hd-head-btns { flex: 1 1 100%; gap: 6px; }
   .hd .hd-head-btns .btn { padding: 6px 10px; font-size: 13px; }
 }
+
+.hd .lib-head { display: grid; gap: 10px; justify-items: start; }
+.hd .lib-head small { display: block; text-wrap: pretty; }
+.hd .lib-head .btn { margin: 0; min-height: 44px; }
+.hd .lib-bar .adm-search { min-width: 0; }
+@media (min-width: 601px) {
+  .hd .lib-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+@media (max-width: 600px) {
+  .hd .hd-head { row-gap: 10px; }
+  .hd .hs-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-block: 12px; }
+  .hd .lib { padding: 12px; }
+  .hd .lib-head .btn { width: 100%; }
+  .hd .hs-wizard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

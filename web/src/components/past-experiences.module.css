@@ -30,3 +30,8 @@ button.card { cursor: pointer; }
   .archive .filters { margin: .6rem 0; }
   .archive .group { margin-top: .7rem; }
 }
+
+.empty { display: grid; justify-items: start; gap: .4rem; padding: clamp(1rem, 4vw, 1.6rem); margin: 0 0 1rem; border: 1px solid var(--bd); border-radius: 1rem; background: var(--sage-2); }
+.empty strong { font-size: 1.1rem; }
+.empty p { margin: 0; color: var(--ink-2); text-wrap: pretty; }
+.empty a { margin-top: .3rem; }

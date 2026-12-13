@@ -1,4 +1,5 @@
 import "@/components/approved-ux.css";
+import "./account-event-controls.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
@@ -74,7 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/free-booking.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/responsive-wrap.css?v=1`} />
-        <link rel="stylesheet" href={`${BASE}/brand.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/brand.css?v=2`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>

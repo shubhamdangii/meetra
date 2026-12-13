@@ -275,9 +275,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const spotTiming = venueReleased ? "" : ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.`;
   const locationAccess = JSON.stringify([myReq?.status, !!myReq?.paid_at, myReq?.refund_status, venueReleased]);
 
-  const iceQuestion = e.id === "x1125-bhilwara-20261213"
-    ? "If the mic came to you for 30 seconds, what would you sing?"
-    : seatIcebreaker(e);
+  const iceQuestion = seatIcebreaker(e);
   const soloOnly=isSoloEvent(e);
   const friendUnavailable = soloOnly || e.seats < 2 || left === 1;
 
@@ -695,7 +693,7 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
 function eventSeo(e: MeetEvent, approvedSeats: number | null) {
   const city = cityName(e.city), url = `${CONFIG.siteUrl}${eventUrl(e)}`;
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const pic = e.photoUrl || e.image;
+  const pic = e.image;
   const image = pic ? (/^https:\/\//.test(pic) ? pic : `${CONFIG.siteUrl}${pic.startsWith(base) ? pic.slice(base.length) : pic}`) : `${CONFIG.siteUrl}/og.png`;
   const about = (e.blurb || `A small hosted ${catOf(e.cat).label.toLowerCase()} plan for people coming solo.`).replace(/\s+/g, " ").trim();
   const upcoming = startsAt(e).getTime() > Date.now();

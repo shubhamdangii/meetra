@@ -18,7 +18,7 @@ import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
-import { usePushToggle } from "../Notifications";
+import { DeviceNotificationSetting } from "../Notifications";
 
 type Form = {
   displayName: string; city: string; occupation: string; bio: string; fullName: string; dob: string; gender: string;
@@ -56,8 +56,6 @@ function ProfileForm() {
   const auth = useAuth();
   const host = useHostIdentity();
   const hostHref = host ? ownHostProfileHref(host) : null;
-  const push = usePushToggle();
-  const [pushHelp, setPushHelp] = useState(false);
   const { toast, city, cities } = useApp();
   const router = useRouter();
   const [f, setF] = useState<Form>(EMPTY);
@@ -303,7 +301,7 @@ function ProfileForm() {
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Mujhe ghar se nikalne ka best reason…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Ya try karo: Main 10 minute mein kis topic pe dost bana sakta hoon?</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ Full points (25) · 15+ characters" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
           </div>
         </div>
 
@@ -374,21 +372,8 @@ function ProfileForm() {
       <h2 className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
-        <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
-          <p className="muted">Turn on device alerts for booking and plan updates. In-app notifications are always available.</p>
-          {push.state === "unknown" && <small className="notify-state">Checking this device…</small>}
-          {push.state === "error" && <small className="notify-state">Couldn’t verify device registration. Try enabling again.</small>}
-          {push.state === "install" && <small className="notify-state">iPhone/iPad: install Minglos on your Home Screen to receive push alerts.</small>}
-          {push.state === "on" && <small className="notify-state on">On for this device</small>}
-          {push.state === "off" && <small className="notify-state">Off for this device</small>}
-          {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Open the site settings beside your address bar, allow Notifications, then reload this page.</small>}
-          {push.state === "unsupported" && <small className="notify-state">This browser or device does not support push alerts. Try a supported browser.</small>}
-          {push.message && <p role="status" className="notify-feedback">{push.message}</p>}
-          {pushHelp && <div role="status" className="notify-feedback">{push.state === "install" ? "Open minglos.in in Safari, tap Share → Add to Home Screen, open the Minglos icon, log in and return to Profile → Enable." : "Open browser site settings and allow Notifications for minglos.in. On mobile, also check the system notification settings. Then return here and reload."}</div>}
-        </div>
-        {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
-          : ["install","denied","unsupported"].includes(push.state) ? <button className="btn btn-white btn-sm" type="button" aria-expanded={pushHelp} onClick={() => setPushHelp(v => !v)}>How to enable</button>
-          : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unknown"} onClick={async () => { await push.enable(); }}>{push.busy ? "Enabling…" : "Enable"}</button>}
+        <h2 id="notify-settings-title">Device notifications</h2>
+        <DeviceNotificationSetting />
       </section>}
 
       {auth.session && <SavedAlertPreference />}

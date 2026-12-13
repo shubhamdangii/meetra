@@ -260,7 +260,7 @@ function SwipeSession() {
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   return <main className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
-    <div className={styles.heading}><div><span className={styles.eyebrow}>Discover · {cityName(city)}{city ? ` · ${plans.length} event ideas` : ""}</span><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
       <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
@@ -282,9 +282,9 @@ function SwipeSession() {
       </AnimatePresence>
     </div>
     <div className={styles.actions}>
-      <button disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice">↶<small>Undo</small></button>
-      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>×<small>Pass</small></button>
-      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>♡<small>Save & next</small></button>
+      <button disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice"><span aria-hidden="true">↶</span>Undo</button>
+      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}><span aria-hidden="true">×</span>Pass</button>
+      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}><span aria-hidden="true">♡</span>Save & next</button>
     </div>
     <p className={styles.actionNote}>Save or pass with the buttons. To cast a ranking vote, swipe right or use <button type="button" className="linkish" disabled={!top || busy || !loaded} onClick={() => top && decide(top.id, "right", "gesture")}>Vote for this meetup</button>.</p>
     <p role="status" className={styles.status}>{message || "Interest only. Swiping never books a seat."}</p>

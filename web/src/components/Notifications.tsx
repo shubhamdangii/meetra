@@ -152,7 +152,7 @@ export function usePushToggle() {
       if (unsupported) { setState(unsupported); return false; }
       // Request browser permission directly from a click: Safari requires a user gesture.
       const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); setMessage(perm === "denied" ? "Notification permission is blocked. Allow it in your browser or device settings." : "Permission wasn't granted. Tap Enable again when you're ready."); return false; }
+      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); setMessage(perm === "denied" ? "Device notification permission is blocked." : "Notification permission was not granted."); return false; }
       stage = "worker";
       let reg = await navigator.serviceWorker.getRegistration(`${BASE}/`);
       if (!reg) reg = await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/`, updateViaCache: "none" });
@@ -176,10 +176,10 @@ export function usePushToggle() {
       if (created) { try { await created.unsubscribe(); } catch {} }
       if (active.current === uid) {
         setOwner(null); setState("off");
-        setMessage(stage === "worker" ? "The notification service couldn't start. Reload Minglos and try again."
-          : stage === "server" ? "The device couldn't be registered with Minglos. Check your connection and tap Enable again."
-          : stage === "subscribe" ? "The browser couldn't create a push subscription. Check site permissions and internet access, then retry."
-          : "The browser couldn't request permission. Open Minglos in Safari or Chrome and try again.");
+        setMessage(stage === "worker" ? "The notification service could not start."
+          : stage === "server" ? "This device could not be registered."
+          : stage === "subscribe" ? "A notification subscription could not be created."
+          : "This browser could not request notification permission.");
       }
       return false;
     } finally { pushBusy = false; pushChanged(); }
@@ -195,21 +195,37 @@ export function usePushToggle() {
 
 const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
-export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
+export function DeviceNotificationSetting() {
   const push = usePushToggle();
-  const [pushError, setPushError] = useState("");
-  useEffect(() => { if (open) { setPushError(""); n.reload(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [error, setError] = useState("");
+  const enabled = push.state === "on";
+  const unavailable = push.state === "install" || push.state === "unsupported";
+  const detail = push.message || error || (enabled ? "On for this device"
+    : push.state === "denied" ? "Blocked by this device"
+    : unavailable ? "Unavailable in this browser"
+    : push.state === "unknown" ? "Checking…" : "Off for this device");
+  return <div className="device-notifications">
+    <small role="status">{detail}</small>
+    <button className={`btn btn-sm ${enabled ? "btn-white" : "btn-ink"}`} type="button"
+      disabled={push.busy || push.state === "unknown" || push.state === "denied" || unavailable}
+      onClick={async () => {
+        setError("");
+        if (enabled) {
+          if (!await push.disable()) setError("Could not turn off notifications.");
+        } else {
+          await push.enable();
+        }
+      }}>{push.busy ? "Updating…" : enabled ? "Disable" : "Enable"}</button>
+  </div>;
+}
+
+export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
+  useEffect(() => { if (open) n.reload(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal open={open} onClose={onClose} title="Notifications">
       <div className="nt">
-        {pushError && <p role="alert">{push.message || pushError}</p>}
+        <DeviceNotificationSetting />
         {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
-        {(push.state === "off" || push.state === "error") && <button className="btn btn-sun btn-sm btn-block" disabled={push.busy} onClick={async () => { setPushError(""); if (!await push.enable()) setPushError("Couldn’t enable phone alerts. Check browser permissions and your connection, then retry."); }}>📲 Turn on phone alerts</button>}
-        {push.state === "on" && <p className="muted" style={{ fontSize: 13 }}>📲 Phone alerts are on for this device.</p>}
-        {push.state === "on" && <button className="linkish" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) window.alert("Couldn’t turn off alerts. Please retry."); }}>Turn off on this device</button>}
-        {push.state === "denied" && <p className="muted" style={{ fontSize: 13 }}>Alerts are blocked. Allow notifications for this site in your browser settings.</p>}
-        {push.state === "install" && <p className="muted" style={{ fontSize: 13 }}>On iPhone or iPad, open Minglos in Safari → Share → Add to Home Screen. Launch the app and enable alerts in Profile.</p>}
-        {push.state === "unsupported" && <p className="muted" style={{ fontSize: 13 }}>This browser does not support phone alerts. You can still receive updates here in Notifications.</p>}
         {n.list.length > 0 && <div style={{ display: "flex", justifyContent: "flex-end", gap: 14 }}>
           {n.unread > 0 && <button className="linkish" style={{ fontSize: 13 }} onClick={() => n.markRead(null)}>Mark all read</button>}
           <button className="linkish" style={{ fontSize: 13 }} onClick={() => { if (window.confirm("Clear all your notifications?")) n.clearAll(); }}>Clear notifications</button>

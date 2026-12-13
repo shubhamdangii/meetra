@@ -13,7 +13,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeCover, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -391,7 +391,7 @@ export function Steps({ items }: { items: string[][] }) {
    ========================================================= */
 
 /** Event cover art: its selected image, else the illustrated cover for its event type. */
-const coverOf = (e: MeetEvent) => runningCover(e) || e.image || typeImages(e.eventType)[0] || null;
+const coverOf = (e: MeetEvent) => runningCover(e) || e.image || typeCover(e.eventType) || null;
 const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
@@ -471,7 +471,10 @@ const SWAP_INTERVAL_MS = 2000;
 const HERO_PREVIEWS = [
   "Boards & Chai", "Acoustic Jam", "Pottery & Chai", "Run & Coffee", "Street Food Walk",
   "Book Swap", "Cake Painting", "Heritage Walk", "Karaoke Chaos", "Supper Club",
-].map(type => ({ type, image: typeImages(type)[0] })).filter(p => !!p.image);
+].flatMap(type => {
+  const image = typeCover(type);
+  return image ? [{ type, image }] : [];
+});
 
 function HangingHeroCards() {
   const { events: publicPaths } = usePublicContentPaths();
@@ -627,7 +630,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
       <CircularCarousel
         items={cards.map(item => ({
           src: carouselImage(item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
-            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? ""),
+            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeCover(item.type) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
