@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
 import Link from "next/link";
 import { CONFIG } from "@/lib/config";
+import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 
 export const metadata: Metadata = sectionMetadata("safety");
 
-const wa = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Hi ${CONFIG.brand} team, I need help with:`)}` : null;
+const wa = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? whatsappDraftLink(`Hi ${CONFIG.brand} team, I need help with:`, CONFIG.whatsapp) : null;
 
 type Item = [icon: string, title: string, body: React.ReactNode];
 const SECTIONS: { id: string; eyebrow: string; title: string; items: Item[] }[] = [

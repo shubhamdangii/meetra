@@ -1,6 +1,7 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
+import { whatsappDraftLink } from "./whatsapp-draft";
 import { GIFT_SPORTS, sportCoverOptions, sportEventCover } from "./gift-sports";
 import { localTemplateCover } from "./template-cities";
 import { cityLabel } from "./cities";
@@ -240,7 +241,7 @@ export const palette = (i: number): [string, string] => PALETTES[i % PALETTES.le
 export const cityName = (c: string) => (c === "all" ? "All cities" : cityLabel(c) || "your city");
 
 export function whatsappLink(text: string) {
-  return /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}` : `mailto:${CONFIG.email}?subject=Minglos%20support&body=${encodeURIComponent(text)}`;
+  return /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? whatsappDraftLink(text, CONFIG.whatsapp) : `mailto:${CONFIG.email}?subject=Minglos%20support&body=${encodeURIComponent(text)}`;
 }
 
 /** Price filter shared by Home and Explore: Free · ₹99 · more than ₹99 */
