@@ -291,12 +291,24 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
     <section className="diary">
       <Link className="linkish" href="/past/">‹ All photo diaries</Link>
       <h1>{meta?.title ?? ev?.title ?? "Photo diary"}</h1>
-      <div className="diary-facts" aria-label="Meetup details">
-        <span><small>Host</small>{meta.host_id && hostName ? <Link href={hosts[meta.host_id] ?? `/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : <b>{hostName ?? "Host details will be added soon"}</b>}</span>
-        <span><small>Date</small><b>{DAY(new Date(meta.starts_at))}</b></span>
-        <span><small>Time</small><b>{fmtTime(new Date(meta.starts_at))}</b></span>
-        <span><small>Location</small><b>{meta.area}, {cityName(meta.city_slug)}</b></span>
-      </div>
+      <dl className="diary-facts" aria-label="Meetup details">
+        <div>
+          <dt>Host</dt>
+          <dd>{meta.host_id && hostName ? <Link href={hosts[meta.host_id] ?? `/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : hostName ?? "Host details will be added soon"}</dd>
+        </div>
+        <div>
+          <dt>Date</dt>
+          <dd><time dateTime={meta.starts_at}>{DAY(new Date(meta.starts_at))}</time></dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd><time dateTime={meta.starts_at}>{fmtTime(new Date(meta.starts_at))}</time></dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd>{[meta.area, cityName(meta.city_slug)].filter(Boolean).join(", ")}</dd>
+        </div>
+      </dl>
       {canEdit && <div className="acts" style={{ margin: "8px 0" }}><DiaryUploader planRef={planRef} label="📸 Add more photos" /></div>}
       {album.length > 0 && <PhotoStrip photos={album.map((src) => ({ src }))} label={`Photos from ${meta.title}`} />}
       {!ps.length && !album.length && !meta.cover && <p className="muted">No event photos have been shared yet.</p>}
