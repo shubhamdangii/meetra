@@ -131,12 +131,22 @@ try {
     if(role.startsWith('qa-admin')){
       await check(role+' admin desk navigation',async()=>{await menu(page,/Admin desk/);await expect(page).toHaveURL(/\/admin\/$/);await expect(page.locator('main')).not.toContainText('404');});
       if(role==='qa-admin1'){
-        await check('Main admin capacity form and request list',async()=>{
+        await check('Main admin capacity access and form (MFA-aware)',async()=>{
           assert.ok(capacityEventId,'Host event not found');
           const errors=[];page.on('pageerror',e=>errors.push(e.message));
           await go(page,'admin/?tab=events&event='+capacityEventId);
           const increase=page.getByRole('button',{name:'Increase capacity',exact:true});
-          await expect(increase).toBeVisible({timeout:25000});
+          // CI has password-only QA sessions, never a stored TOTP secret or security bypass.
+          const unlock=page.getByRole('heading',{name:'Unlock admin access',exact:true});
+          await expect(increase.or(unlock)).toBeVisible({timeout:25000});
+          if(await unlock.isVisible()){
+            await expect(page.getByRole('heading',{name:'Admin security',exact:true})).toBeVisible();
+            await expect(increase).not.toBeVisible();
+            await expect(page.getByRole('button',{name:'Confirm increase',exact:true})).not.toBeVisible();
+            console.log('NOTE | MFA gate verified; administrator mutation/form checks require the separate verified browser session');
+            assert.deepEqual(errors,[]);
+            return;
+          }
           await increase.click();
           const submit=page.getByRole('button',{name:'Confirm increase',exact:true});
           await expect(submit).toBeDisabled();
