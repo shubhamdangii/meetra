@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import EventPage from "@/components/pages/EventPage";
 import { getPublicEventSeo, publicEventMetadata, publicEventSchema } from "@/lib/event-seo.server";
-import { jsonLd } from "@/lib/seo";
+import { breadcrumbs, jsonLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ id: string }> };
 export const dynamicParams = false;
@@ -31,6 +31,7 @@ export default async function Page({ params }: Props) {
     <p>{event.about}</p>
   </section>;
   return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: event.name, path: event.path }])) }} />
     {event.verified && !event.ended && <script id="public-event-schema" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(publicEventSchema(event)) }} />}
     <Suspense fallback={summary}><EventPage eventId={event.id} initialSummary={summary} /></Suspense>
   </>;

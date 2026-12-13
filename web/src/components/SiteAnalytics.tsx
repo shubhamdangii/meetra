@@ -1,38 +1,34 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { CONFIG, IS_STAGING } from "@/lib/config";
 import { analyticsPageGroup } from "@/lib/site-analytics-routes";
-const enabled = IS_STAGING || process.env.NEXT_PUBLIC_SITE_ANALYTICS_ENABLED === "true";
-function report(route:string,metric:string,ms?:number) {
-  if (!enabled || !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey || navigator.doNotTrack==="1" || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl) return;
-  void fetch(CONFIG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/record_site_metric",{
-    method:"POST",keepalive:true,credentials:"omit",referrerPolicy:"no-referrer",
-    headers:{"Content-Type":"application/json",apikey:CONFIG.supabaseAnonKey,Authorization:"Bearer "+CONFIG.supabaseAnonKey},
-    body:JSON.stringify({p_route:route,p_metric:metric,p_milliseconds:ms===undefined?null:Math.min(60000,Math.max(0,Math.round(ms)))})
-  }).catch(()=>{});
-}
+import { clsWindow, reportSiteMetric as report, searchReferral } from "@/lib/search-analytics";
+const enabled = process.env.NEXT_PUBLIC_APP_ENV === "staging" || process.env.NEXT_PUBLIC_SITE_ANALYTICS_ENABLED === "true";
 let lastPath = "", initialVitals = false;
+type Shift = PerformanceEntry & { value: number; hadRecentInput: boolean };
 export function SiteAnalytics() {
   const pathname = usePathname() ?? "/";
-  useEffect(()=>{
-    if(!enabled)return;
-    const firstRoute=!initialVitals;
-    initialVitals=true;
-    const route=analyticsPageGroup(pathname);
-    if(!route || document.visibilityState!=="visible"){lastPath="";return;}
-    if(lastPath!==pathname){lastPath=pathname;report(route,"page_view");}
-    let lcp=0, interaction=0;
-    let lcpObserver:PerformanceObserver|undefined, interactionObserver:PerformanceObserver|undefined;
-    if(firstRoute){
-      try{lcpObserver=new PerformanceObserver(list=>{for(const entry of list.getEntries())lcp=Math.max(lcp,entry.startTime);});lcpObserver.observe({type:"largest-contentful-paint",buffered:true});}catch{}
+  useEffect(() => {
+    if (!enabled) return;
+    const route = analyticsPageGroup(pathname);
+    if (!route || document.visibilityState !== "visible") { lastPath = ""; return; }
+    const firstRoute = !initialVitals;
+    initialVitals = true;
+    if (lastPath !== pathname) { lastPath = pathname; report(route,"page_view"); }
+    if (firstRoute) { const source = searchReferral(document.referrer); if (source) report(route,source); }
+    let lcp = 0, interaction = 0;
+    const shifts: Shift[] = [];
+    let lcpObserver: PerformanceObserver | undefined, interactionObserver: PerformanceObserver | undefined, shiftObserver: PerformanceObserver | undefined;
+    if (firstRoute) {
+      try { lcpObserver = new PerformanceObserver(list => { for (const entry of list.getEntries()) lcp = Math.max(lcp,entry.startTime); }); lcpObserver.observe({type:"largest-contentful-paint",buffered:true}); } catch {}
+      try { shiftObserver = new PerformanceObserver(list => { shifts.push(...list.getEntries() as Shift[]); }); shiftObserver.observe({type:"layout-shift",buffered:true}); } catch {}
     }
-    try{interactionObserver=new PerformanceObserver(list=>{for(const entry of list.getEntries())if((entry as PerformanceEntry & {interactionId?:number}).interactionId)interaction=Math.max(interaction,entry.duration);});interactionObserver.observe({type:"event",durationThreshold:40} as PerformanceObserverInit);}catch{}
-    let sent=false;
-    const flush=()=>{if(sent)return;sent=true;if(lcp)report(route,"lcp_ms",lcp);if(interaction)report(route,"interaction_ms",interaction);};
-    const visibility=()=>{if(document.visibilityState==="hidden")flush();};
+    try { interactionObserver = new PerformanceObserver(list => { for (const entry of list.getEntries()) if ((entry as PerformanceEntry & {interactionId?:number}).interactionId) interaction = Math.max(interaction,entry.duration); }); interactionObserver.observe({type:"event",durationThreshold:40} as PerformanceObserverInit); } catch {}
+    let sent = false;
+    const flush = () => { if (sent) return; sent = true; if (lcp) report(route,"lcp_ms",lcp); if (interaction) report(route,"interaction_ms",interaction); if (shiftObserver) { shifts.push(...shiftObserver.takeRecords() as Shift[]); report(route,"cls_milli",clsWindow(shifts)*1000); } };
+    const visibility = () => { if(document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide",flush);document.addEventListener("visibilitychange",visibility);
-    return ()=>{flush();lcpObserver?.disconnect();interactionObserver?.disconnect();window.removeEventListener("pagehide",flush);document.removeEventListener("visibilitychange",visibility);};
+    return () => { flush(); lcpObserver?.disconnect(); interactionObserver?.disconnect(); shiftObserver?.disconnect(); window.removeEventListener("pagehide",flush); document.removeEventListener("visibilitychange",visibility); };
   },[pathname]);
   return null;
 }

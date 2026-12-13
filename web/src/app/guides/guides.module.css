@@ -1,0 +1,11 @@
+.guide { max-width: 850px; margin-inline: auto; overflow-wrap: anywhere; }
+.guide h1 { line-height: 1.14; }
+.guide h2 { font-size: clamp(1.2rem, 3vw, 1.65rem); line-height: 1.35; }
+.guide p { max-width: 72ch; }
+.guideList { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.guideList li, .answer { padding: 1.25rem 0; border-bottom: 1px solid rgba(80, 80, 55, .22); }
+.guideList h2, .answer h2 { margin: 0 0 .5rem; }
+.guideList p, .answer p { margin: 0; }
+.cityLinks { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; padding: 0; list-style: none; }
+.guide a:not(:global(.btn)) { text-decoration: underline; text-underline-offset: 3px; }
+.guide a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }

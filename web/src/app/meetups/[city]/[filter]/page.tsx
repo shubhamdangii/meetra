@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { cityBrowseGroups } from "@/lib/city-seo";
-import { breadcrumbs, jsonLd, pageMeta } from "@/lib/seo";
+import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
 import styles from "../listing.module.css";
 
 type Props = { params: Promise<{ city: string; filter: string }> };
@@ -34,6 +34,7 @@ export default async function Page({ params }: Props) {
   const { listing, group, path, title } = data;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />
     <h1>{title}</h1><p>Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs.</p>
     <ul className={styles.events}>{group.events.map(event => <li key={event.id}><h2><Link href={event.path}>{event.name} · {event.dateLabel}</Link></h2><p>{event.detail}</p><p>{event.about}</p></li>)}</ul>
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>
