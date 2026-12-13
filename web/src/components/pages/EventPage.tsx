@@ -17,6 +17,7 @@ import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
+import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { canonicalEventTarget } from "@/lib/public-event-path";
 import { eventOfferAvailability } from "@/lib/event-offer-seo";
@@ -253,6 +254,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
       setBusy(false);
       if (!seat) return showPlanReaction({ kind: "checkout", amount: dismissedAmount });
+      reportSiteMetric("event", "booking_payment");
       burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
       toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
     } catch (err) { setRequestError((err as Error).message); }
@@ -331,6 +333,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       generation.current++;
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
+      reportSiteMetric("event", "booking_request");
       toast("You’re on the waitlist ✓");
       return;
     }

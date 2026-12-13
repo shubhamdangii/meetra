@@ -47,14 +47,15 @@ async function menu(page,name) {
 try {
   // Enumerate the actual static export, including all current canonical event,
   // city, host, game, merch and memory URLs, rather than a stale hard-coded list.
-  const publicRoutes=new Set(['','events/','swipe/','games/','game/?id=secret-santa','play/','santa/','host/','hosts/','merch/','partners/','past/','about/','safety/','login/','event/']);
+  const publicRoutes=new Set(['','guides/','events/','swipe/','games/','game/?id=secret-santa','play/','santa/','host/','hosts/','merch/','partners/','past/','about/','safety/','login/','event/']);
   if(process.env.STAGING_LINK_AUDIT_LOCAL==='1'){
     const root=fileURLToPath(new URL('../out/',import.meta.url));
-    for(const section of ['e','games','hosts','meetups','merch','past']){
-      for(const child of await readdir(root+section,{withFileTypes:true}).catch(()=>[])){
-        if(child.isDirectory() && /^[a-z0-9-]+$/.test(child.name)) publicRoutes.add(section+'/'+child.name+'/');
-      }
+    async function publicDirectories(section) {
+      const entries=await readdir(root+section,{withFileTypes:true}).catch(()=>[]);
+      if(entries.some(entry=>entry.isFile()&&entry.name==='index.html')) publicRoutes.add(section+'/');
+      for(const child of entries) if(child.isDirectory() && /^[a-z0-9-]+$/.test(child.name)) await publicDirectories(section+'/'+child.name);
     }
+    for(const section of ['e','games','guides','hosts','meetups','merch','past']) await publicDirectories(section);
   }
   console.log('Public route count: '+publicRoutes.size);
   for(const width of [1366,390]){

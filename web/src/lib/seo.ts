@@ -9,7 +9,7 @@ export const HOME_TITLE = "Minglos – Social Meetups, Events & Things to Do Nea
 export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, board games, group dinners and new experiences. Come solo, meet new people and make friends with Minglos.`;
 
 export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
-export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: CONFIG.brand, locale: "en_IN", images: [SHARE_IMAGE] };
+export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: "Minglos", locale: "en_IN", images: [SHARE_IMAGE] };
 export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [SHARE_IMAGE.url] };
 
 /** Title, description, canonical URL and share tags for a public page. path is the page's own address, e.g. "/events/".
@@ -20,6 +20,7 @@ export function pageMeta(o: { title?: string; description: string; path: string;
   return {
     title: o.title ? o.title : { absolute: HOME_TITLE },
     description: o.description,
+    ...(process.env.NEXT_PUBLIC_APP_ENV === "staging" ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: CONFIG.siteUrl + o.path },
     openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: CONFIG.siteUrl + o.path, images: [image] },
     twitter: { ...TWITTER, title: full, description: o.description, images: [image.url] },
@@ -30,10 +31,10 @@ export function pageMeta(o: { title?: string; description: string; path: string;
 export const SITE_JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", "@id": `${CONFIG.siteUrl}/#org`, name: CONFIG.brand, url: `${CONFIG.siteUrl}/`,
-      logo: `${CONFIG.siteUrl}/icons/icon-512.png`, email: CONFIG.email,
+    { "@type": "Organization", "@id": `${CONFIG.siteUrl}/#org`, name: "Minglos", alternateName: CONFIG.brand, description: HOME_DESCRIPTION, url: `${CONFIG.siteUrl}/`,
+      logo: `${CONFIG.siteUrl}/icons/icon-512.png`, email: CONFIG.email, contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONFIG.email, url: `${CONFIG.siteUrl}/safety/#contact` },
       sameAs: [CONFIG.instagram].filter((u) => /^https:\/\//.test(u)) },
-    { "@type": "WebSite", "@id": `${CONFIG.siteUrl}/#site`, name: CONFIG.brand, url: `${CONFIG.siteUrl}/`, inLanguage: "en-IN",
+    { "@type": "WebSite", "@id": `${CONFIG.siteUrl}/#site`, name: "Minglos", url: `${CONFIG.siteUrl}/`, inLanguage: "en-IN",
       publisher: { "@id": `${CONFIG.siteUrl}/#org` } },
   ],
 };
@@ -51,4 +52,18 @@ export function breadcrumbs(items: { name: string; path: string }[]) {
       "@type": "ListItem", position: i + 1, name, item: CONFIG.siteUrl + path,
     })),
   };
+}
+
+/** Machine-readable listing of the same public links rendered to visitors. */
+export function itemList(path: string, items: readonly { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org", "@type": "ItemList", "@id": CONFIG.siteUrl + path + "#list",
+    numberOfItems: items.length,
+    itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, url: CONFIG.siteUrl + item.path })),
+  };
+}
+export function webPage(o: { name: string; description: string; path: string }) {
+  return { "@context": "https://schema.org", "@type": "WebPage", "@id": CONFIG.siteUrl + o.path + "#page",
+    name: o.name, description: o.description, url: CONFIG.siteUrl + o.path, inLanguage: "en-IN",
+    isPartOf: { "@id": CONFIG.siteUrl + "/#site" }, publisher: { "@id": CONFIG.siteUrl + "/#org" } };
 }
