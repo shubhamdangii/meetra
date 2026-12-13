@@ -12,6 +12,16 @@ import { tribeScore, isSoloEvent } from "@/lib/tribes";
 import { DEMAND_TARGET } from "@/lib/tribes";
 import styles from "./SwipePage.module.css";
 
+const actionIcons = {
+  undo: "M4 10a8 8 0 1 1 1 6M4 5v5h5",
+  pass: "m6 6 12 12M18 6 6 18",
+  save: "M20.8 8.6c0 4.5-8.8 9.6-8.8 9.6S3.2 13.1 3.2 8.6a4.5 4.5 0 0 1 8.8-1.4 4.5 4.5 0 0 1 8.8 1.4Z",
+};
+
+function ActionIcon({ name }: { name: keyof typeof actionIcons }) {
+  return <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={actionIcons[name]} /></svg></span>;
+}
+
 type Direction = "right" | "left";
 type Plan = { category?:string; id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
@@ -47,23 +57,26 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
   const flip = () => { x.set(0); setFlipped(v => !v); };
   function dragEnd(_: unknown, info: PanInfo) {
     if (busy) return;
-    if (Math.abs(info.offset.x) >= 85 || (Math.abs(info.velocity.x) > 650 && Math.abs(info.offset.x) > 20)) onSwipe(info.offset.x > 0 ? "right" : "left");
+    const distance = Math.abs(info.offset.x);
+    if (distance <= Math.abs(info.offset.y)) return;
+    const isFlick = distance >= 24 && Math.abs(info.velocity.x) > 600 && Math.sign(info.velocity.x) === Math.sign(info.offset.x);
+    if (distance >= 64 || isFlick) onSwipe(info.offset.x > 0 ? "right" : "left");
   }
   return <motion.article className={styles.card} style={{ x, rotate }} drag={busy ? false : "x"} dragControls={controls} dragListener={false}
     dragConstraints={{ left: 0, right: 0 }} dragElastic={0.8} dragSnapToOrigin onDragEnd={dragEnd}
     onDragStartCapture={e => e.preventDefault()} onPointerDown={e => {
-      if (!busy && !(e.target as HTMLElement).closest("button,a,[data-scroll]")) controls.start(e);
+      if (!busy && e.isPrimary && e.button === 0 && e.target instanceof Element && !e.target.closest("button,a,[data-scroll]")) controls.start(e);
     }} aria-label={`${plan.title} plan card`}>
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
           {plan.image && !imageFailed ? <img src={plan.image} onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
-          <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Idea, make it happen"}</span><span>📍 {plan.city}</span></div>
+          <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Meetup idea"}</span><span className={styles.photoCity}>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
         </div>
         <div className={styles.body}>
-          <p className={styles.meta}>{plan.time}</p>
+          <div className={styles.meta}><span>{plan.time}</span><span className={styles.metaCity}>{plan.city}</span></div>
           <h2>{plan.title}</h2>
           <p className={styles.summary}>{plan.description}</p>
           <p className={styles.where}><span>{plan.place}</span><span className={plan.freeBooking ? "free-swipe-price" : undefined}>{plan.price}</span></p>
@@ -77,7 +90,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
           <dl><dt>{plan.freeBooking ? "Booking fee" : "Per person"}</dt><dd>{plan.price}</dd><dt>Location</dt><dd>{plan.place}</dd><dt>When</dt><dd>{plan.time}</dd><dt>Interested</dt><dd>{votes} {votes === 1 ? "person" : "people"}</dd></dl>
           <div className={styles.tags}>{plan.tags.map(t => <span key={t}>{t}</span>)}</div>
           {plan.href && <Link className={styles.eventLink} href={plan.href}>View event & booking details ↗</Link>}
-        </div><p className={styles.dragHint}>Swipe this footer to vote, or use the buttons below</p>
+        </div><p className={styles.dragHint}>Swipe left to pass · right to vote</p>
       </div>
     </motion.div>
     <motion.span className={`${styles.stamp} ${styles.yes}`} style={{ opacity: yes }}>WANT IN</motion.span>
@@ -237,7 +250,11 @@ function SwipeSession() {
         setRevision(v=>v+1);
       } else if(addedSave) toggleSave(id);
       setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
-      setMessage(source==="gesture" ? d==="right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added." : d==="right" ? "Saved your interest. Swipe right or use Vote to count towards the ranking." : "Passed. No vote added.");
+      if (source === "gesture") {
+        setMessage(d === "right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added.");
+      } else {
+        setMessage(d === "right" ? "Interest saved." : "Passed.");
+      }
     } catch { if (!alive.current) return; setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
   }
@@ -259,8 +276,8 @@ function SwipeSession() {
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <main className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
-    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover new <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+  return <div className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
       <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
@@ -268,8 +285,12 @@ function SwipeSession() {
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
     <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
-    <p className={styles.intro}>Discover event ideas for your city. Swipe right to vote, left to pass. Book scheduled events in Explore.</p>
-    <div className={styles.stage} aria-busy={busy}>
+    <div className={styles.intro}>
+      <span>Swipe left to pass · right to vote</span>
+      <button type="button" className={styles.vote} disabled={!top||busy||!loaded} onClick={() => top && void decide(top.id,"right","gesture")} aria-label="Vote for this meetup">Vote <span aria-hidden="true">→</span></button>
+    </div>
+    <div className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
+      {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
         {p.image ? <img src={p.image} alt="" draggable={false} /> : null}</div>)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
@@ -282,12 +303,17 @@ function SwipeSession() {
       </AnimatePresence>
     </div>
     <div className={styles.actions}>
-      <button disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice"><span aria-hidden="true">↶</span>Undo</button>
-      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}><span aria-hidden="true">×</span>Pass</button>
-      <button disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}><span aria-hidden="true">♡</span>Save & next</button>
+      <button type="button" disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice">
+        <ActionIcon name="undo" />Undo
+      </button>
+      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>
+        <ActionIcon name="pass" />Pass
+      </button>
+      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>
+        <ActionIcon name="save" />Save &amp; next
+      </button>
     </div>
-    <p className={styles.actionNote}>Save or pass with the buttons. To cast a ranking vote, swipe right or use <button type="button" className="linkish" disabled={!top || busy || !loaded} onClick={() => top && decide(top.id, "right", "gesture")}>Vote for this meetup</button>.</p>
-    <p role="status" className={styles.status}>{message || "Interest only. Swiping never books a seat."}</p>
+    <p role="status" className={styles.status}>{message || <>Voting shows interest only. <Link href="/events/">Book in Explore ↗</Link></>}</p>
     </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
       <div className={styles.rankHeading}><div><span className={styles.eyebrow}>Chosen by your city</span><h2 id="most-wanted">Most Wanted</h2></div><span className={styles.live}>● Live Top 5</span></div>
@@ -302,5 +328,5 @@ function SwipeSession() {
         </div></li>})}</ol>
     </section>
     </div>
-  </main>;
+  </div>;
 }
