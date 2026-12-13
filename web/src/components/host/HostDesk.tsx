@@ -279,7 +279,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           <AdminCheckIn key={doorRef} plans={doorRef ? doorPlans.filter(p=>p.id===doorRef) : doorPlans} guestsFn="host_guest_list" />
         </motion.div>
       )}</AnimatePresence>
-      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onCapacity={showSupport} />}
+      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} allowCapacityRequest />}
       {tab==="help" && <HostSupport events={guestEvents.filter(e=>e.status==="approved"&&["active","completed"].includes(e.display_status))} selected={supportEvent} />}
       <div hidden={tab!=="templates"}>
       <section className="hd-lib" aria-label="Event templates">
