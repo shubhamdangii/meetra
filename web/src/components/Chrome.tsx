@@ -125,7 +125,7 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
 };
 
 function CityPicker() {
-  const { city, setCity, ready, cities, weekCount, customLoaded } = useApp();
+  const { city, setCity, ready, cities, cityEventSummary } = useApp();
   const [open, setOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -170,13 +170,14 @@ function CityPicker() {
                 const cover = CITY_SELECTOR_COVERS[c.slug];
                 const src = cover ? base + "/images/cities/" + cover + "-selector.webp" : c.image_url;
                 const checked = city === c.slug;
+                const summary = cityEventSummary(c.slug);
                 return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
                   onClick={() => { close(); setCity(c.slug); }}>
                   <span className="mg-city-cover">
                     {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
                     {checked && <span className="mg-city-selected">Selected</span>}
                   </span>
-                  <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{customLoaded && <span className="mg-city-week">{weekCount(c.slug)} this week</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
+                  <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{summary && <span className="mg-city-week">{summary}</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
                 </button>;
               })}
               {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}

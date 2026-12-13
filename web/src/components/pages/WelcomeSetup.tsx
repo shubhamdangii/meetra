@@ -26,7 +26,7 @@ const cleanInsta = (i: string) => i.trim().replace(/^https?:\/\/(www\.)?instagra
 
 export function WelcomeSetup() {
   const auth = useAuth(); const router = useRouter();
-  const { cities, toast, weekCount, customLoaded, city: navCity } = useApp();
+  const { cities, toast, cityEventSummary, city: navCity } = useApp();
   const me = auth.me;
   const [f, setF] = useState<F>({ name: "", phone: "", city: "", insta: "" });
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -160,7 +160,10 @@ export function WelcomeSetup() {
         <div className="field"><label htmlFor="w-city">City</label>
           <select id="w-city" value={f.city} onChange={set("city")} aria-invalid={bad("city")}>
             <option value="" disabled>Choose your city</option>
-            {live.map((c) => <option key={c.slug} value={c.slug}>{c.name}{customLoaded ? `, ${weekCount(c.slug)} this week` : ""}</option>)}
+            {live.map((c) => {
+              const summary = cityEventSummary(c.slug);
+              return <option key={c.slug} value={c.slug}>{c.name}{summary ? `, ${summary}` : ""}</option>;
+            })}
           </select></div>
         <div className="field"><label htmlFor="w-insta">Instagram username <span className="hint">Optional</span></label>
           <input id="w-insta" value={f.insta} onChange={set("insta")} autoComplete="off" maxLength={60} aria-invalid={bad("insta")} placeholder="@yourhandle" /></div>

@@ -13,7 +13,7 @@ import { useAuth } from "./AuthProvider";
 import { eventAlbumPhotos } from "@/lib/eventAlbums";
 import { Lightbox, PhotoStrip, type Photo } from "./Photos";
 import { compressImage } from "@/lib/imageCompress";
-import { bookingState, cityName, eventUrl, fmtTime, isPublicEventTitle, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, type MeetEvent } from "@/lib/events";
 import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
 
@@ -105,24 +105,27 @@ export function usePastPhoto(city: string | null | undefined) {
 
 /** Archived real event listings; photos remain optional and never imply attendance. */
 export function useHostedMemories(city: string | null | undefined, fullArchive = false) {
+  const { all } = useApp();
   const catalog = useDiaryCatalog(city, fullArchive);
   const diaries = catalog.rows;
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [plans, setPlans] = useState<HostedPlanRow[] | null>(null);
+  const archiveCutoff = useRef(0);
   useEffect(() => {
     setPlans(null); setError("");
     if (city === undefined) return;
     let active = true;
     const sb = getSupabase();
     if (!sb) { setPlans([]); return; }
-    const cutoff = new Date().toISOString();
+    archiveCutoff.current = Date.now();
+    const cutoff = new Date(archiveCutoff.current).toISOString();
     async function loadPlans() {
       const collected: HostedPlanRow[] = [];
       const pageSize = 100;
       do {
         let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,status,deleted_at,event_type,is_active")
-          .eq("status", "approved").is("deleted_at", null).lt("ends_at", cutoff)
+          .eq("status", "approved").is("deleted_at", null).lte("ends_at", cutoff)
           .order("starts_at", { ascending: false }).order("plan_ref")
           .range(collected.length, collected.length + pageSize - 1);
         if (fullArchive) query = query.eq("is_active", true);
@@ -138,6 +141,28 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     void loadPlans().catch(() => { if (active) { setPlans([]); setError("Past events couldn’t load. Please retry."); } });
     return () => { active = false; };
   }, [city, revision, fullArchive]);
+
+  useEffect(() => {
+    if (!fullArchive || city === undefined) return;
+    const now = Date.now();
+    let nextEnd = Infinity;
+    for (const event of all) {
+      if (!isDiscoveryEvent(event) || (city && city !== "all" && event.city !== city)) continue;
+      const end = endsAt(event).getTime();
+      if (end > archiveCutoff.current && end < nextEnd) nextEnd = end;
+    }
+    if (!Number.isFinite(nextEnd)) return;
+    const refresh = () => setRevision(value => value + 1);
+    const timer = window.setTimeout(refresh, Math.max(100, Math.min(nextEnd - now + 100, 86_400_000)));
+    const onVisible = () => {
+      if (!document.hidden && Date.now() >= nextEnd) {
+        window.clearTimeout(timer);
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [all, city, fullArchive, revision]);
 
   const rows = useMemo(() => {
     if (!plans || !diaries) return null;
