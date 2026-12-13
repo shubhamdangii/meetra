@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { gamePath } from "@/lib/public-pages";
-import { gameThumbnail, hasLandscapeGameCover } from "@/lib/game-covers";
+import { gameThumbnail } from "@/lib/game-covers";
 import styles from "./HomepageTrending.module.css";
 
 type GameCard = { id: string; name: string };
@@ -83,7 +83,7 @@ export function HomepageGameCarousel({ games }: { games: readonly GameCard[] }) 
       }}>
       {games.map(game => {
         return <li key={game.id}>
-          <Link className={styles.card} data-cover={hasLandscapeGameCover(game.id) ? "landscape" : "square"} href={gamePath(game.id)} prefetch={false}>
+          <Link className={styles.card} href={gamePath(game.id)} prefetch={false}>
             <span className={styles.art}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`${gameThumbnail(game.id, 360)}`} srcSet={`${gameThumbnail(game.id, 144)} 144w, ${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`}
