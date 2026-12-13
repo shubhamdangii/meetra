@@ -41,7 +41,7 @@ export function CapacityAction({ planRef, capacity, host = false, onChanged }: {
     finally { lock.current = false; setBusy(false); }
   }
   return <div className="hs-help">
-    {!open && <button type="button" className="btn btn-white btn-sm" disabled={max <= 0} onClick={() => { setAdditional(String(Math.min(10, max))); setOpen(true); setNotice(""); }}>{host ? "Request capacity increase" : "Increase capacity"}</button>}
+    {!open && <button type="button" className="btn btn-white btn-sm" disabled={max <= 0} onClick={() => { setAdditional(String(Math.min(10, max))); setReason(""); setOpen(true); setNotice(""); }}>{host ? "Request capacity increase" : "Increase capacity"}</button>}
     {open && <div className="hs-preview">
       <strong>{host ? "Request additional seats" : "Increase event capacity"}</strong>
       <p>Current capacity: {capacity} seats</p>
