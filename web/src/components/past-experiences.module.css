@@ -1,6 +1,10 @@
 .archive { scroll-margin-top: 6rem; }
-.filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0; }
-.filters button { min-height: 44px; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 2rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.filters { display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; margin: 1.25rem 0; width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding: 3px 2px 9px; scrollbar-width: thin; scrollbar-color: #a4ad80 #f0f2e6; }
+.filters::-webkit-scrollbar { height: 5px; }
+.filters::-webkit-scrollbar-track { background: #f0f2e6; border-radius: 999px; }
+.filters::-webkit-scrollbar-thumb { background: #a4ad80; border-radius: 999px; }
+.filters:focus-visible, .filters button:focus-visible { outline: 2px solid var(--olive, #304404); outline-offset: -2px; }
+.filters button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 2rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 .filters button[aria-pressed="true"] { background: var(--ink, #20241d); color: white; }
 .group { margin-top: 2rem; }
 .group h3 { margin: 0 0 .8rem; font-size: 1.35rem; }
@@ -153,4 +157,11 @@ button.card { cursor: pointer; }
 @media (min-width: 821px) and (pointer: fine) {
   .phoneScene { display: grid; align-items: center; min-height: clamp(15rem, 30vw, 23rem); }
   .phoneTrack { --slide-width: min(28vw, 21rem); padding-block: 1.25rem; }
+}
+
+@media (max-width: 820px) {
+  .archive .filters { margin: .6rem 0; }
+  .archive .group { margin-top: .7rem; }
+  .archive .phoneTrack { padding-block: .5rem; }
+  .archive .carouselControls { margin-bottom: .55rem; }
 }

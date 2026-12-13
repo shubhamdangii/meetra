@@ -9,6 +9,25 @@ import { useApp } from "./AppProvider";
 import styles from "./WeekendScrollCard.module.css";
 
 const seenKey = "mt-weekend-scroll-card";
+const lastSloganKey = "mt-weekend-scroll-slogan";
+const slogans = [
+  "Zindagi already scroll ho rahi hai. Yahan bhi?",
+  "Ladki kaat ke chali gayi? Entertainment hum denge.",
+  "Event mein aa ja. Kya pata, vibe match ho jaaye!",
+  "Reels se yaadein nahi banti. Bahar nikal!",
+  "Group chat mein plan pakka. Real life mein kab?",
+  "Screen time badh gaya. Scene time kab?",
+  "Algorithm ko chhodo. Apne log dhoondo."
+] as const;
+
+function pickSlogan() {
+  let last: string | null = null;
+  try { last = localStorage.getItem(lastSloganKey); } catch { /* storage is optional */ }
+  const choices = slogans.filter(slogan => slogan !== last);
+  const selected = choices[Math.floor(Math.random() * choices.length)];
+  try { localStorage.setItem(lastSloganKey, selected); } catch { /* storage is optional */ }
+  return selected;
+}
 const popupSound = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/audio/sunday-slip.wav";
 
 type PopupAudio = { context: AudioContext; buffer: Promise<AudioBuffer | null> };
@@ -43,6 +62,7 @@ function playPopupSound(player: PopupAudio | null, dialog: HTMLDialogElement) {
 export default function WeekendScrollCard() {
   const { inCity, upcoming, ready, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
+  const [slogan, setSlogan] = useState<string>(slogans[0]);
   const [showPlans, setShowPlans] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -115,6 +135,7 @@ export default function WeekendScrollCard() {
         timer = undefined;
         if (opened.current || !canOpen()) return;
         markSeen();
+        setSlogan(pickSlogan());
         setOpen(true);
       }, 2200 + Math.random() * 2200);
     };
@@ -167,14 +188,14 @@ export default function WeekendScrollCard() {
       }}
     >
       <button className={styles.close} type="button" aria-label="Dismiss plan suggestions" onClick={() => setOpen(false)}>×</button>
-      <p className={styles.kicker}>Sunday loading…</p>
+      <p className={styles.kicker}>Reality check…</p>
       {showPlans ? <>
         <h2 id={titleId} ref={heading} tabIndex={-1}>Pick your next plan</h2>
         <ul className={styles.plans}>
           {plans.map(event => <li key={event.id}><Link href={eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
-        <h2 id={titleId} ref={heading} className={styles.introTitle} tabIndex={-1}>Scroll hi karoge toh Sunday aa jayega.</h2>
+        <h2 id={titleId} ref={heading} className={styles.introTitle} tabIndex={-1}>{slogan}</h2>
         <button type="button" className={styles.action} onClick={() => setShowPlans(true)}>Show me {plans.length === 1 ? "a plan" : plans.length + " plans"} <span aria-hidden="true">↗</span></button>
       </>}
     </dialog>

@@ -9,14 +9,14 @@ const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-00000
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
 const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
-const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+12025550102':'+12025550101',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
+const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  // The isolated static server uses HTTP. Keep the rest of the exported CSP.
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
- const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch() : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,touch=false}={}){
+ const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
+ async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.tribes=[[],[]];state.watch=[];state.savedAlerts=true;state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
   const now=Date.now();
@@ -40,7 +40,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
-   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
+   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:emailVerified};}
    else if(op==='user'&&req.method()==='GET')data=session().user;
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
@@ -92,7 +92,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if((body.avatar_url&&state.photoLinkedFail)||(!body.avatar_url&&state.questFail)){status=400;data={message:'Update failed'}}else{Object.assign(state.users[i],body);data=[{id:uid[i]}]}
     }else if(state.loadFail&&url.searchParams.get('select')?.includes('occupation')){status=500;data={message:'Load unavailable'}}else data=[state.users[i]];
    }
-   else if(op==='user_private')data=[state.private[i]];
+   else if(op==='user_private'){if(req.method()==='PATCH')Object.assign(state.private[i],body);data=[state.private[i]];}
    else if(op==='my_waitlist_offer')data=state.offer??null;
    else if(op==='accept_waitlist_offer'){state.offer.accepted_at=new Date().toISOString();data=true;}
    else if(op==='my_tribes')data=state.tribes[i];
@@ -837,6 +837,26 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p).toHaveURL(/id=memory-816/);
    await close(f);
  });
+ for(const width of [320,390,1366]) await check('Booking journey tracker state and no overflow at '+width,async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   const free=s.plans[3];
+   s.plans.push({...free,id:901,plan_ref:'memory-901',title:'Paid pottery',price:499,price_type:'reservation'});
+   s.plans.push({...free,id:902,plan_ref:'memory-902',title:'Pending coffee'});
+   s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved'},{...booking(),id:93,plan_ref:'memory-902',status:'pending'}];
+   await p.goto(base+'/saved/');
+   const upcoming=p.getByRole('region',{name:'Upcoming plans'});
+   const freeRow=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'}), paidRow=upcoming.locator('.plan-row').filter({hasText:'Paid pottery'}), pendingRow=upcoming.locator('.plan-row').filter({hasText:'Pending coffee'});
+   const tracker=row=>row.getByRole('region',{name:'Booking journey'});
+   await expect(tracker(freeRow).locator('li')).toHaveCount(3);
+   await expect(tracker(freeRow).getByText('Your pass is ready')).toBeVisible();
+   await expect(tracker(paidRow).locator('li')).toHaveCount(4);
+   await expect(tracker(paidRow).locator('li').last()).toHaveAttribute('data-state','locked');
+   await expect(paidRow.getByRole('link',{name:/View pass/})).toHaveCount(0);
+   await expect(tracker(pendingRow).getByText('Awaiting team approval')).toBeVisible();
+   await expect(tracker(pendingRow).locator('li').last()).toHaveAttribute('data-state','locked');
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
  for(const width of [320,390,1366]) await check('Your Plans premium tabs, booking actions, chat access, review and saved removal at '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    const next=s.plans[3], shift=(v,n)=>new Date(Date.parse(v)+n*86400000).toISOString();
@@ -1007,6 +1027,46 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect((await metrics()).height).toBeLessThanOrEqual(175);
    } finally { await close(f); }
  });
+ await check('booking requires valid WhatsApp and verified email, then resumes original plan',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   try {
+     s.private[0].phone=null;
+     await p.locator('#ice').fill('Looking forward to meeting everyone.');
+     await request(p).click();
+     await expect(p).toHaveURL(/profile\/\?contact=1&booking=1/);
+     expect(s.writes.length).toBe(0);
+     const phone=p.getByLabel(/WhatsApp number/);
+     await phone.fill('1234');
+     await p.getByRole('button',{name:'Save and continue'}).click();
+     await expect(p.locator('.welcome-err')).toContainText('valid 10-digit');
+     await phone.fill('9876543210');
+     await p.getByRole('button',{name:'Save and continue'}).click();
+     await expect(p).toHaveURL(/event\//);
+     expect(s.private[0].phone).toBe('+919876543210');
+     await p.locator('#ice').fill('Looking forward to meeting everyone.');
+     await request(p).click();
+     await expect.poll(()=>s.writes.length).toBe(1);
+   } finally { await close(f); }
+ });
+ await check('unverified email blocks booking and contact completion',async()=>{
+   const f=await fixture({emailVerified:false}),{page:p,state:s}=f;
+   try { await p.locator('#ice').fill('Looking forward to meeting everyone.');await request(p).click();
+     await expect(p).toHaveURL(/profile\/\?contact=1&booking=1/);
+     await p.getByRole('button',{name:'Save and continue'}).click();
+     await expect(p.locator('.welcome-err')).toContainText('Verify your email');
+     expect(s.writes.length).toBe(0);
+   } finally {await close(f);}
+ });
+ await check('login sends members with missing contact details to focused form',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;
+   try {
+     s.private[0].phone=null;
+     await p.goto(base+'/login/');
+     await expect(p).toHaveURL(/profile\/\?contact=1/);
+     await expect(p.getByRole('heading',{name:'Contact details'})).toBeVisible();
+     await expect(p.getByRole('button',{name:'Skip for now'})).toHaveCount(0);
+   }finally{await close(f);}
+ });
  await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Requested');await close(f)});
  await check('hostless event accepts free requests but blocks payment until verified',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('Free seat request');await expect(request(p)).toBeVisible();await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.writes.length).toBe(1);await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.reload();await expect(p.locator('#book')).toContainText('Payment is currently unavailable');await expect(p.getByRole('button',{name:'Pay & confirm my seat →'})).toHaveCount(0);expect(s.orders).toBe(0);await close(f)});
  await check('hostless live events discoverable on desktop; QA and inactive excluded',async()=>{const f=await fixture({width:1440}),{page:p,state:s}=f;s.plans[3].verificationPending=true;s.plans.push({...s.plans[3],id:900,plan_ref:'qa-900',title:'QA TEST ONLY fake'},{...s.plans[3],id:901,plan_ref:'inactive-901',title:'Inactive meetup',is_active:false});await p.goto(base+'/events/');await expect(p.getByText('Boards & Chai',{exact:true}).first()).toBeVisible();await expect(p.getByText('QA TEST ONLY fake',{exact:true})).toHaveCount(0);await expect(p.getByText('Inactive meetup',{exact:true})).toHaveCount(0);await p.goto(base+'/event/?id=qa-900');await expect(request(p)).toHaveCount(0);await close(f)});
@@ -1037,6 +1097,38 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
+ await check('door pass uses desktop space and keeps the mobile reading order',async()=>{
+   const f=await fixture({width:1366}),{page:p,state:s}=f;
+   try {
+     s.bookings=[{...booking(),status:'approved',party_size:2}];
+     await p.setViewportSize({width:1366,height:768});
+     await p.goto(base+'/ticket/?id=memory-804');
+     await expect(p.getByRole('region',{name:'Seat approved'})).toBeVisible();
+     await expect(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+     await expect(p.locator('.pass-name')).toContainText('+1');
+     const layout=()=>p.evaluate(()=>{
+       const box=selector=>document.querySelector(selector).getBoundingClientRect();
+       const pass=box('.pass'), facts=box('.ticket-facts'), invite=box('.invite');
+       const leftColumn=document.querySelector('.pass').parentElement.getBoundingClientRect();
+       return {width:box('.ticket-wrap').width, sideBySide:box('.ticket-facts').left>box('.pass').right,
+         stacked:box('.ticket-facts').top>box('.pass').bottom, qrWidth:box('.pass .qr').width,
+         qrHeight:box('.pass .qr').height, fits:document.documentElement.scrollWidth===innerWidth,
+         aligned:Math.abs(pass.width-facts.width)<1 && Math.abs(pass.width-invite.width)<1 &&
+           Math.abs(leftColumn.top-facts.top)<1 && Math.abs(pass.bottom-invite.bottom)<1};
+     });
+     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:230,qrHeight:230,fits:true,aligned:true});
+     await expect(p.getByRole('link',{name:'Plan details',exact:true})).toBeVisible();
+     await expect(p.getByRole('button',{name:/Invite friends/})).toBeVisible();
+     await p.reload();
+     await expect(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+     await expect(p.getByRole('region',{name:'Seat approved'})).toHaveCount(0);
+     await expect.poll(layout).toMatchObject({sideBySide:true,aligned:true});
+     await p.setViewportSize({width:960,height:768});
+     await expect.poll(layout).toMatchObject({sideBySide:true,aligned:true,fits:true});
+     await p.setViewportSize({width:390,height:844});
+     await expect.poll(layout).toMatchObject({width:390,sideBySide:false,stacked:true,qrWidth:230,qrHeight:230,fits:true});
+   } finally { await close(f); }
+ });
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
  await check('checkout dismissal opens a red card with the provider amount and permits a later attempt',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
@@ -1089,20 +1181,29 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const started=Date.now();
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()},{timeout:10000}).toBe(true);
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
-   await expect(slip.getByText('Scroll hi karoge toh Sunday aa jayega.')).toBeVisible();
+   const expectedSlogan = width === 320 ? "Zindagi already scroll ho rahi hai. Yahan bhi?" : "Algorithm ko chhodo. Apne log dhoondo.";
+   await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeVisible();
+   const fits = await slip.evaluate(el => {
+     const title = el.querySelector('h2').getBoundingClientRect();
+     const action = el.querySelector('button:last-child').getBoundingClientRect();
+     const bounds = el.getBoundingClientRect();
+     return title.bottom <= action.top && action.top - title.bottom <= 20 && action.bottom <= bounds.bottom && bounds.bottom - action.bottom <= 20 && el.scrollHeight <= el.clientHeight + 1;
+   });
+   expect(fits).toBe(true);
    await expect(slip).toHaveCSS("background-color", "rgb(243, 255, 37)");
    await expect(slip).toHaveCSS("animation-name", /unroll/);
    await expect(slip.getByRole("button",{name:/sound/i})).toHaveCount(0);
    const frame=await slip.boundingBox();
-   expect(Math.abs(frame.width-frame.height)).toBeLessThan(2);
+   expect(frame.height).toBeLessThanOrEqual(frame.width + 12);
+   expect(await slip.locator("h2").evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(26);
    expect(frame.width).toBeLessThan(270);
    const closePopup=slip.getByRole('button',{name:'Dismiss plan suggestions'});
-   await expect(slip.getByRole('heading',{name:/Scroll hi karoge/})).toBeFocused();
+   await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeFocused();
    await expect(closePopup).toHaveCSS('outline-style','none');
    await page.keyboard.press('Shift+Tab');
    await expect(closePopup).toBeFocused();
    await expect(closePopup).toHaveCSS('outline-style','solid');
-   await slip.getByRole('heading',{name:/Scroll hi karoge/}).focus();
+   await slip.getByRole('heading',{name:expectedSlogan}).focus();
    const closeBox=await closePopup.boundingBox();
    expect(Math.abs(frame.x+frame.width/2-width/2)).toBeLessThan(3);
    expect(Math.abs(frame.y+frame.height/2-844/2)).toBeLessThan(3);
@@ -1115,7 +1216,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await slip.getByRole('button',{name:/Show me 3 plans/}).tap();
    await expect(slip.getByRole('link')).toHaveCount(3);
    const planFrame=await slip.boundingBox();
-   expect(Math.abs(planFrame.width-planFrame.height)).toBeLessThan(2);
+   expect(planFrame.height).toBeLessThan(360);
    await expect(slip.getByRole('link',{name:/Boards & Chai/})).toHaveAttribute('href','/event/?id=memory-804');
    await expect(slip.getByRole('link',{name:/Coffee Rave/})).toHaveAttribute('href','/event/?id=memory-810');
    if(shots) await page.screenshot({path:path.join(shots,`01b-plans-${width}.png`),animations:'disabled'});

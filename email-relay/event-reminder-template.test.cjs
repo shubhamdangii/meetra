@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const {eventReminderTemplate:t}=require('./event-reminder-template');
+const base={title:'Yeh Shaam Mastani <script>bad</script>',lead_hours:24,starts_at:'2026-12-13T13:30:00Z',ends_at:'2026-12-13T16:00:00Z',address:'Domis Cafe & Park',meeting_point:'Main gate',maps_url:'https://maps.app.goo.gl/7UoxaSutM15MagQU6?g_st=ic',phone_missing:true};
+const a=t(base); assert.match(a.subject,/Tomorrow:/); assert.match(a.body,/13 December 2026 at 7:00 pm IST/); assert.match(a.body,/9:30 pm IST/); assert.match(a.body,/Main gate/); assert.match(a.body,/add your WhatsApp number/i); assert.match(a.htmlBody,/&lt;script&gt;bad&lt;\/script&gt;/); assert.doesNotMatch(a.htmlBody,/<script>/); assert.match(a.htmlBody,/Domis Cafe &amp; Park/); assert.ok(a.body.indexOf('minglos.in/saved/')<a.body.indexOf('maps.app.goo.gl'));
+const b=t({...base,lead_hours:2,phone_missing:false,maps_url:'https://evil.example/maps',address:'',meeting_point:''}); assert.match(b.subject,/Starting soon:/); assert.doesNotMatch(b.body,/evil.example|add your WhatsApp number|Main gate/); assert.match(b.body,/latest location details/); assert.equal(t({...base,starts_at:'invalid'}),null); assert.equal(t({...base,lead_hours:3}),null); assert.equal(t(null),null);
+console.log('PASS 24h/2h templates, IST, exact maps link, no fake map, profile note and escaping');
+const fs = require('node:fs');
+const source = fs.readFileSync(require('node:path').join(__dirname,'event-reminder-template.js'),'utf8');
+const denoSource = fs.readFileSync(require('node:path').join(__dirname,'../supabase/functions/event-reminder-email/template.js'),'utf8');
+require('node:assert/strict').equal(source.replace(/^function eventReminderTemplate/m,'export function eventReminderTemplate').replace(/^if \(typeof module.*\n/m,''),denoSource);

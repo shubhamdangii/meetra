@@ -182,6 +182,7 @@ const CircularCarousel = ({
   preset = 'cylinder',
   intro = 'rise',
   cardWidth = 220,
+  minCardWidth = 0,
   aspectRatio = 1,
   gap = 25,
   curve,
@@ -205,6 +206,7 @@ const CircularCarousel = ({
   captions = false,
   onChange,
   onItemClick,
+  preloadCards = 16,
   controllerRef,
   ariaLabel = 'Image carousel',
   className = '',
@@ -302,6 +304,7 @@ const CircularCarousel = ({
     perspective: layout.inward ? radius : (perspective ?? layout.perspective),
     cardW,
     cardH,
+    minCardWidth,
     intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
     autoplay: reduced ? 'off' : autoplay,
     speed,
@@ -345,7 +348,7 @@ const CircularCarousel = ({
       setLeaving(null);
       setList(next);
     }
-    const sources = next.slice(0, 16).map(item => item.src);
+    const sources = next.slice(0, preloadCards).map(item => item.src);
     const load = src =>
       !src ? Promise.resolve() : new Promise(resolve => {
         const image = new Image();
@@ -380,7 +383,7 @@ const CircularCarousel = ({
     return () => {
       cancelled = true;
     };
-  }, [sourcesKey]);
+  }, [sourcesKey, preloadCards]);
 
   useEffect(() => {
     if (!leaving) return undefined;
@@ -448,7 +451,10 @@ const CircularCarousel = ({
       }
       const spanX = Math.max(maxX - minX, 1);
       const spanY = Math.max(maxY - minY, 1);
-      const fit = Math.min(1, width / spanX, height / spanY);
+      // Landing on narrow screens: crop the outer ring instead of shrinking every card.
+      const wholeRingFit = Math.min(1, width / spanX, height / spanY);
+      const minimumFit = Math.min(1, s.minCardWidth / s.cardW, width / s.cardW, height / s.cardH);
+      const fit = Math.max(wholeRingFit, minimumFit);
       state.fit = fit;
       state.shift = -((minY + maxY) / 2) * fit - room / 2;
       state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
@@ -688,7 +694,7 @@ const CircularCarousel = ({
   useLayoutEffect(() => {
     measureRef.current();
     wakeRef.current();
-  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count]);
+  }, [radius, cardW, cardH, minCardWidth, tiltValue, perspective, preset, captions, count]);
 
   useEffect(() => {
     wakeRef.current();
@@ -840,7 +846,8 @@ const CircularCarousel = ({
     event.preventDefault();
   };
 
-  const current = list[active] || list[0];
+  const itemAt = (item, index) => incoming[index]?.src === item.src ? incoming[index] : item;
+  const current = itemAt(list[active] || list[0], active);
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
 
   const renderTile = (item, tile, back, index) => {
@@ -881,6 +888,7 @@ const CircularCarousel = ({
             alt=""
             draggable={false}
             decoding="async"
+            loading={index < preloadCards ? undefined : "lazy"}
             style={photoStyle}
           /> : <span className="circular-carousel__fallback" style={photoStyle}>{item.fallback}</span>}
           {gone && (
@@ -933,7 +941,9 @@ const CircularCarousel = ({
         <div ref={stageRef} className="circular-carousel__stage">
           <div ref={cameraRef} className="circular-carousel__camera">
             <div ref={ringRef} className="circular-carousel__ring">
-              {list.map((item, index) => (
+              {list.map((loaded, index) => {
+                const item = itemAt(loaded, index);
+                return (
                 <div
                   key={index}
                   ref={element => {
@@ -941,14 +951,18 @@ const CircularCarousel = ({
                   }}
                   className="circular-carousel__card"
                   data-cc-index={index}
+                  data-tone={item.tone}
                   role="group"
                   aria-roledescription="slide"
-                  aria-label={`${item.title || item.alt || `Image ${index + 1}`}, ${index + 1} of ${count}`}
+                  aria-label={`${item.title || item.alt || `Image ${index + 1}`}${item.badge ? `, ${item.badge}` : ""}, ${index + 1} of ${count}`}
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
+                  {item.badge && <span aria-hidden="true" className="circular-carousel__status"
+                    style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

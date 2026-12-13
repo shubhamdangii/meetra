@@ -1,0 +1,44 @@
+.columns,
+.column {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+}
+
+@media (min-width: 960px) {
+  .page:global(.ticket-wrap) {
+    max-width: 1120px;
+    padding-inline: clamp(24px, 3vw, 40px);
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(24px, 3vw, 36px);
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .column > :last-child {
+    flex-grow: 1;
+  }
+
+  .column > :global(.pass),
+  .column > :global(.invite) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .column :global(.pass-qr) {
+    flex-grow: 1;
+    justify-content: center;
+  }
+
+  .column :global(.invite-btns) {
+    margin-top: auto;
+    padding-top: 14px;
+  }
+}

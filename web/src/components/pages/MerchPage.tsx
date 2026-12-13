@@ -7,6 +7,9 @@ import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { burstFrom } from "../fx";
 import { Modal } from "../admin/shared";
+import { CONFIG } from "@/lib/config";
+import { shareEventText } from "@/lib/event-sharing";
+import { merchPath } from "@/lib/public-pages";
 import { DROP_FAQ, MERCH, MERCH_CATS, type MerchItem, merchById } from "@/lib/merch";
 
 type Mine = { item: string; colour: string; size: string; contact_ok: boolean; fulfilment_status: string };
@@ -32,7 +35,8 @@ function MerchRender({ m, side, colour, alt }: { m: MerchItem; side: "cover" | "
   );
 }
 
-export default function MerchPage() {
+export default function MerchPage({ itemId }: { itemId?: string }) {
+  const item = itemId ? merchById(itemId) : undefined;
   const auth = useAuth(); const { toast, confirm } = useApp();
   const [gender, setGender] = useState<(typeof GENDERS)[number][0]>("all");
   const [cat, setCat] = useState<string>("all");
@@ -64,18 +68,19 @@ export default function MerchPage() {
     finally { lock.current = false; setBusy(false); }
   }
 
-  const list = useMemo(() => MERCH.filter((m) =>
-    (gender === "all" || m.gender === gender || m.gender === "unisex") && (cat === "all" || m.cat === cat) && (!onlyMine || mine.some((x) => x.item === m.id))), [gender, cat, onlyMine, mine]);
+  const list = useMemo(() => item ? [item] : MERCH.filter((m) =>
+    (gender === "all" || m.gender === gender || m.gender === "unisex") && (cat === "all" || m.cat === cat) && (!onlyMine || mine.some((x) => x.item === m.id))), [item, gender, cat, onlyMine, mine]);
 
   return (
     <div className="wrap mx">
       <section className="page-hero mx-hero">
         <span className="eyebrow">minglos merch · Drop 01</span>
+        {item ? <><h1>{item.name}</h1><p>{item.blurb} {item.fit} {item.fabric}</p><Link href="/merch/">See all Drop 01 pieces</Link></> : <>
         <h1>Wear the <span className="serif">plan.</span></h1>
-        <p>The chai glass from dinner, the run-club cap, the board-games tote. Pick a piece and join the drop. It&apos;s free to join.</p>
+        <p>The chai glass from dinner, the run-club cap, the board-games tote. Pick a piece and join the drop. It&apos;s free to join.</p></>}
       </section>
 
-      <div className="mx-bar">
+      {!item && <div className="mx-bar">
         <div className="mx-seg" role="radiogroup" aria-label="Who it's for">
           {GENDERS.map(([k, l]) => (
             <button key={k} type="button" role="radio" aria-checked={gender === k} className={gender === k ? "on" : ""} onClick={() => setGender(k)}>
@@ -87,7 +92,7 @@ export default function MerchPage() {
           <option value="all">All categories</option>{MERCH_CATS.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <button type="button" className={`mx-mine ${onlyMine ? "on" : ""}`} onClick={() => setOnlyMine((x) => !x)} aria-pressed={onlyMine}>My drops <b>{mine.length}</b></button>
-      </div>
+      </div>}
 
       {failed && <p role="alert">Couldn’t load your drops. <button className="linkish" onClick={loadMine}>Retry</button></p>}
       {onlyMine && owner && !result && <p role="status">Loading your drops…</p>}
@@ -109,11 +114,15 @@ export default function MerchPage() {
                     {joined && <span className="mx-joined">✓ Joined</span>}
                   </button>
                   <button type="button" className="mx-flip" onClick={() => setBack((x) => ({ ...x, [m.id]: !b }))} aria-pressed={b}>{b ? "Front" : "Back"}</button>
-                  <button type="button" className="mx-meta" onClick={() => setOpen(m)}>
+                  <Link href={merchPath(m.id)} prefetch={false} className="mx-meta" onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                    event.preventDefault();
+                    setOpen(m);
+                  }}>
                     <small>{m.gender === "unisex" ? "Unisex" : m.gender === "women" ? "Women" : "Men"} · {m.cat}</small>
                     <b>{m.name}</b>
                     <span className="mx-dots" aria-label={`${m.colours.length} colours`}>{m.colours.map((c) => <i key={c.name} style={{ background: c.hex }} title={c.name} />)}</span>
-                  </button>
+                  </Link>
                 </motion.article>
               );
             })}
@@ -129,9 +138,17 @@ export default function MerchPage() {
       </section>
 
       <Modal open={!!open} onClose={() => setOpen(null)} wide title={open ? open.name : ""}>
-        {open && <Piece key={open.id} m={open} busy={busy || !!failed} mine={mine.find((x) => x.item === open.id)} onOpen={(id) => setOpen(merchById(id) ?? null)}
+        {open && <><div className="acts">
+          <button type="button" className="btn btn-white btn-sm" onClick={async () => {
+            const outcome = await shareEventText(`${open.name} · Minglos Drop 01
+${CONFIG.siteUrl}${merchPath(open.id)}`);
+            if (outcome === "copied") toast("Piece details copied");
+            if (outcome === "manual") toast("Couldn’t share. Open the piece link to copy it.");
+          }}>Share piece ↗</button>
+          {item?.id !== open.id && <Link href={merchPath(open.id)} className="btn btn-white btn-sm">Open piece page</Link>}
+        </div><Piece key={open.id} m={open} busy={busy || !!failed} mine={mine.find((x) => x.item === open.id)} onOpen={(id) => setOpen(merchById(id) ?? null)}
           onJoin={(colour, size, contact, btn) => changeDrop(async () => {
-            if (!auth.requireLogin("/merch/")) return;
+            if (!auth.requireLogin(item ? merchPath(item.id) : "/merch/")) return;
             const { error } = await auth.client!.rpc("join_merch_drop", { p_item: open.id, p_colour: colour, p_size: size, p_contact_ok: contact });
             if (error) return toast("⚠️ " + error.message);
             burstFrom(btn, ["🧺", "✨", "💜"], 12); toast("You’re in the drop ✓"); await loadMine();
@@ -141,7 +158,7 @@ export default function MerchPage() {
             const { error } = await auth.client!.rpc("leave_merch_drop", { p_item: open.id });
             if (error) return toast("⚠️ " + error.message);
             toast("Removed from your drops"); await loadMine();
-          })} />}
+          })} /></>}
       </Modal>
     </div>
   );

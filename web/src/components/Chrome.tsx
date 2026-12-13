@@ -1,10 +1,12 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 // Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import Link from "next/link";
-import wordmark from "./Wordmark.module.css";
+import { gamePath } from "@/lib/public-pages";
 import footerStyles from "./FooterNazar.module.css";
+import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,18 +33,13 @@ const LINKS = [
   { key: "host", href: "/host/", label: "Host", icon: "✨" },
 ];
 
-/** The minglos wordmark. */
-export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
-  const b = CONFIG.brand;
-  return (
-    <Link className={`${className} brand-wordmark`} href="/" aria-label={`${b} home`}>
-      {animated ? <span aria-hidden="true" className={wordmark.brand}>
-        {Array.from(b).map((letter, index) => (
-          <span key={index} style={{ animationDelay: `${index * 55}ms` }}>{letter}</span>
-        ))}
-      </span> : b}
-    </Link>
-  );
+/** Approved Minglos brand assets, preserving the compact header proportions. */
+export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
+  const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
+  return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={`${base}/${onDark ? "primary-olive" : "compact"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+  </Link>;
 }
 
 const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
@@ -86,7 +83,7 @@ const Icon = ({ d }: { d: React.ReactNode }) => <svg viewBox="0 0 24 24" width="
 function activeKey(path: string) {
   const p = path.replace(/\/+$/, "/");
   if (p === "/" ) return "home";
-  if (p.startsWith("/event")) return "events";
+  if (p.startsWith("/event") || p.startsWith("/e/") || p.startsWith("/meetups/")) return "events";
   if (p.startsWith("/ticket")) return "saved";
   if (p.startsWith("/profile") || p.startsWith("/login") || p.startsWith("/admin")) return "me";
   if (p.startsWith("/game")) return "games";
@@ -122,51 +119,85 @@ const MENU_ICON: Record<string, React.ReactNode> = {
 };
 function MenuIcon({ name }: { name: string }) { return <svg className="acct-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICON[name]}</svg>; }
 
+// Curated, locally optimized city-selector covers. Other cities use their configured photo.
+const CITY_SELECTOR_COVERS: Record<string, string> = {
+  bhilwara: "bhilwara", jaipur: "jaipur", delhi: "delhi", ahmedabad: "ahmedabad", mumbai: "mumbai",
+};
+
 function CityPicker() {
-  const { city, setCity, toast, ready, cities, weekCount, customLoaded } = useApp();
+  const { city, setCity, ready, cities, weekCount, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
-  const ref = useOutsideClose(open, () => setOpen(false));
+  const [cityQuery, setCityQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open) panel.current?.focus();
+    if (!open) return;
+    const unlock = lockScroll();
+    panel.current?.focus({ preventScroll: true });
+    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
+  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
+  const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  function close() { setOpen(false); }
   return (
-    <div ref={ref} className="city-select">
-      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="city-select">
+      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setCityQuery(""); setOpen(true); }}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
         <span className="city-label">{selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div ref={panel} tabIndex={-1} onKeyDown={(event) => {
-            if (event.key === "Escape") trigger.current?.focus();
-          }} className="city-menu city-picker-panel open" role="dialog" aria-label="Choose your city" style={{ top: 50, right: 0 }} {...menuMotion}>
-            <div className="city-picker-head"><span className="eyebrow">Minglos, near you</span><b>Choose Your City</b><small>Pick where you want to find your people.</small></div>
-            <div className="city-picker-list">
-              {cities.filter((c) => c.is_live).sort((a, b) => Number(!!b.is_new) - Number(!!a.is_new)).map((c) => (
-                <button key={c.slug} type="button" aria-current={city === c.slug ? "true" : undefined} className={city === c.slug ? "on" : ""}
-                  onClick={() => { setCity(c.slug); setOpen(false); trigger.current?.focus(); toast(`📍 Showing ${c.name}`); }}>
-                  {c.image_url ? <span className="city-card-image" style={{ backgroundImage: `linear-gradient(0deg,rgba(22,30,10,.5),transparent),url("${c.image_url.replace(/"/g, "")}")` }} /> : <span className="city-card-image city-card-art" aria-hidden="true"><i>{c.name.slice(0, 1)}</i></span>}
-                  <span className="city-card-copy"><b><span className="city-card-name">{c.name}</span>{c.is_new && <span className="city-new">New</span>}</b>{customLoaded && <span className="city-week">{weekCount(c.slug)} this week</span>}<small>{c.description || "Good people, good plans."}</small></span>
-                  <svg className="city-card-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN}/></svg>
-                  {city === c.slug && <span className="city-card-check" aria-label="Selected">✓</span>}
-                </button>
-              ))}
-              {!cities.some((c) => c.is_live) && <p className="muted city-empty">Cities are loading. Please try again in a moment.</p>}
+      {open && createPortal(
+        <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+          <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
+            if (e.key === "Escape") { e.preventDefault(); close(); }
+            if (e.key !== "Tab") return;
+            const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []);
+            const first = items[0], last = items[items.length - 1];
+            if (!first || !last) return;
+            if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }}>
+            <header className="mg-city-heading">
+              <h2>Choose your city</h2>
+              <button className="mg-city-close" type="button" aria-label="Close city selector" onClick={close}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </header>
+            <label className="mg-city-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city" aria-label="Search city" /></label>
+            <div className="mg-city-list">
+              {matches.map(c => {
+                const cover = CITY_SELECTOR_COVERS[c.slug];
+                const src = cover ? base + "/images/cities/" + cover + "-selector.webp" : c.image_url;
+                const checked = city === c.slug;
+                return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
+                  onClick={() => { close(); setCity(c.slug); }}>
+                  <span className="mg-city-cover">
+                    {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+                    {checked && <span className="mg-city-selected">Selected</span>}
+                  </span>
+                  <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{customLoaded && <span className="mg-city-week">{weekCount(c.slug)} this week</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
+                </button>;
+              })}
+              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <button className="mg-city-done" type="button" onClick={close}>Done</button>
+          </div>
+        </div>, document.body
+      )}
     </div>
   );
 }
 
+function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | null }) {
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const initial = memberInitial(name);
+  if (photo && failedPhoto !== photo) return <img src={photo} alt="" decoding="async" onError={() => setFailedPhoto(photo)} />;
+  return initial || <span aria-hidden="true"><MenuIcon name="user" /></span>;
+}
+
 function AccountSlot() {
-  const { enabled, session, me, logout, team } = useAuth();
+  const { enabled, ready, session, me, logout, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
@@ -177,20 +208,21 @@ function AccountSlot() {
   const ref = useOutsideClose(open, () => setOpen(false));
   const path = usePathname() ?? "/";
   if (!enabled) return null;
+  if (!ready && !session) return <span className="avatar-btn account-pending" role="status" aria-label="Loading account" aria-busy="true"><MenuIcon name="user" /></span>;
   if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <motion.button whileTap={{ scale: 0.92 }} className={`avatar-btn ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Your account" onClick={() => setOpen((o) => !o)}>
+      <motion.button whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Your account" onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}
+        <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
       </motion.button>
       <AnimatePresence>
         {open && (
           <motion.div className="city-menu account-menu open" role="menu" {...menuMotion}>
             <div className="acct-head">
-              <span className="acct-avatar">{me?.avatar_url ? <img src={me.avatar_url} alt="" /> : name[0]}</span>
+              <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
               <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
               <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
             </div>
@@ -238,7 +270,7 @@ function ProfileNudge() {
 }
 
 function TabBar({ active }: { active: string }) {
-  const { session, enabled } = useAuth();
+  const { session, enabled, ready } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
   const [typing, setTyping] = useState(false);
@@ -268,7 +300,7 @@ function TabBar({ active }: { active: string }) {
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
     { key: "saved", href: "/saved/", label: "Your plans", d: I.plans, big: true },
     { key: "swipe", href: "/swipe/", label: "Discover", d: I.swipe },
-    { key: "me", href: session ? "/profile/" : "/login/", label: session ? "Account" : "Log in", d: I.me },
+    { key: "me", href: session || !ready ? "/profile/" : "/login/", label: session || !ready ? "Account" : "Log in", d: I.me },
   ];
   // Keep login accessible in the same position as the signed-in account. Games remain in More.
   const guestTabs = [
@@ -294,9 +326,9 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} onClick={() => { buzz(); toTop(t.href); }}>
-            {on && <motion.i layoutId="tab-on" className="tab-bg" transition={{ type: "spring", stiffness: 480, damping: 34 }} />}
-            <motion.span key={String(on)} initial={on ? { scale: 0.5, y: 6 } : false} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 520, damping: 14 }}><Icon d={t.d} /></motion.span>
+          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); toTop(t.href); }}>
+            {on && <i className="tab-bg" aria-hidden="true" />}
+            <span><Icon d={t.d} /></span>
             <b>{t.label}</b>
           </Link>
         );
@@ -427,8 +459,8 @@ function FooterNazar() {
 }
 
 export function Footer() {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link></>;
-  const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={`/game/?id=${id}`}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
+  const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link><Link href="/hosts/">Meet the hosts</Link></>;
+  const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={gamePath(id)}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
   const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
   const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <Link className="foot-soon" href="/safety/#contact">WhatsApp community <small>announcing soon</small></Link>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
@@ -442,14 +474,14 @@ export function Footer() {
       <div className="wrap">
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div><Logo /><p>{CONFIG.tagline}</p></div>
+          <div><Logo onDark /><p>{CONFIG.tagline}</p></div>
           <div><h5>Explore</h5><Link href="/events/">Find a meetup</Link>{explore}</div>
           <div><h5>Games</h5>{games}</div>
           <div><h5>Help</h5><Link href="/safety/">Help &amp; safety</Link>{help}<Link href="/safety/#contact">Contact support</Link></div>
           <div><h5>{CONFIG.brand}</h5>{brand}</div>
         </div>
         <div className={`foot-mobile ${footerStyles.footLinks}`}>
-          <Logo />
+          <Logo onDark />
           <nav className="foot-essential" aria-label="Meetups and support">
             <Link href="/events/">Find a meetup</Link><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#contact">Contact support</Link>
           </nav>

@@ -21,3 +21,18 @@ has already happened. Its URL points to Your plans, not directly to checkout.
 No production relay updates or test sends are performed by installing this
 source into Git; the operator must update the authorized relay project and
 verify the updated template with a controlled test booking.
+
+## Scheduled event reminders (separate from booking email)
+Apply the new migration only after review. It defaults to disabled. Deploy
+`supabase/functions/event-reminder-email` using the existing booking relay
+shared secret, configured as `BOOKING_EMAIL_RELAY_SECRET` in Edge Functions
+secrets. Keep gateway JWT verification on. Add `event-reminder-sender.js`
+as a separate file in the existing authorized Apps Script project and a
+five-minute time-driven trigger for `deliverMinglosEventReminders`. It shares
+the existing script lock, mail quota and MailApp authorization (with a separate HTML send function); never edit the existing
+booking trigger. Verify the authenticated disabled claim returns no jobs, then
+enable using `insert into private.app_settings values
+('event_reminder_email_enabled','true') on conflict (key) do update set value='true';`.
+Disable instantly using the same setting with value 'false'. No booking is
+modified and no historical reminders are backfilled. Ambiguous send outcomes
+are intentionally not retried.

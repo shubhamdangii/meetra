@@ -1,5 +1,5 @@
 // Search and share tags in one place: every public page gets its own title, description, canonical URL and
-// share preview (WhatsApp, Instagram, X), all with the same minglos share image. The site address comes from
+// share preview for WhatsApp and other apps. The site address comes from
 // metadataBase in the root layout, so paths here are relative ("/events/").
 import type { Metadata } from "next";
 import { CONFIG } from "./config";
@@ -13,16 +13,16 @@ export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website",
 export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [SHARE_IMAGE.url] };
 
 /** Title, description, canonical URL and share tags for a public page. path is the page's own address, e.g. "/events/".
- *  No title = the home page. Pages whose content depends on ?id= (event, host, game) don't use this: one canonical
- *  for all of them would tell Google they are the same page. */
-export function pageMeta(o: { title?: string; description: string; path: string }): Metadata {
+ * Omit the title for the home page. */
+export function pageMeta(o: { title?: string; description: string; path: string; image?: string; alt?: string }): Metadata {
   const full = o.title ? `${o.title} · ${CONFIG.brand}` : HOME_TITLE;
+  const image = o.image ? { url: o.image, width: 1200, height: 630, alt: o.alt ?? o.title ?? CONFIG.brand, type: "image/jpeg" } : SHARE_IMAGE;
   return {
     title: o.title ? o.title : { absolute: HOME_TITLE },
     description: o.description,
     alternates: { canonical: o.path },
-    openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: o.path },
-    twitter: { ...TWITTER, title: full, description: o.description },
+    openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: o.path, images: [image] },
+    twitter: { ...TWITTER, title: full, description: o.description, images: [image.url] },
   };
 }
 
@@ -43,3 +43,12 @@ export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u
 
 /** A plain first line for the home page heading (the visible heading is made of moving words). */
 export const HOME_H1 = `Meetups for people coming solo.`;
+
+export function breadcrumbs(items: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: [{ name: "Minglos", path: "/" }, ...items].map(({ name, path }, i) => ({
+      "@type": "ListItem", position: i + 1, name, item: CONFIG.siteUrl + path,
+    })),
+  };
+}

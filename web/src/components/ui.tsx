@@ -1,12 +1,14 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 import { motion, type HTMLMotionProps } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePublicEventPath } from "./PublicEventLinks";
 import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, eventUrl, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -38,7 +40,7 @@ export function Poster({ e, title = false, badge = true, className = "", freeBoo
     <div className={`poster p-${e.pattern}${dark ? " dark" : ""} ${className}`} style={{ ["--bg" as string]: bg, ["--ac" as string]: ac }}>
       {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="photo" src={cover} alt="" loading="lazy" />
+        <img className="photo" src={cover} {...responsiveImage(cover, className === "plan-thumb" ? "120px" : badge ? "(max-width: 600px) 48vw, 360px" : "(max-width: 600px) 100vw, 680px")} alt="" loading="lazy" decoding="async" />
       ) : (
         <>
           <div className="blob" />
@@ -133,6 +135,7 @@ import { isSoloEvent } from "@/lib/tribes";
 
 export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean }) {
   const { city } = useApp();
+  const publicPath = usePublicEventPath(e.id);
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
@@ -177,7 +180,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
             {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
         </div></>}
       </div>
-      <Link className="card-link" href={eventUrl(e)} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
+      <Link className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );
 }

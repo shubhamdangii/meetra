@@ -18,3 +18,11 @@ export function tribeScore(category: string, solo: boolean, selected: string[]):
   return TRIBES.filter(t => selected.includes(t.id) && ((t.categories as readonly string[]).includes(category) || (solo && ["introverts","new-city"].includes(t.id)))).length;
 }
 export const DEMAND_TARGET = 10;
+
+/** Stable ranking only when a member has chosen interests. Never hide other events. */
+export function rankForTribes<T extends { cat: string; tags: string[] }>(items: readonly T[], selected: string[]): T[] {
+  const prefs = validTribes(selected);
+  if (!prefs.length) return [...items];
+  return items.map((item, index) => ({item,index,score:tribeScore(item.cat,isSoloEvent(item),prefs)}))
+    .sort((a,b) => b.score-a.score || a.index-b.index).map(x=>x.item);
+}

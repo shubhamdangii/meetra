@@ -9,8 +9,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { burst, burstFrom, buzz } from "../fx";
 import { noteGamePlayed } from "../xp";
 import { CONFIG } from "@/lib/config";
+import { gamePath } from "@/lib/public-pages";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { GameSession, useGameState, clearGameRound } from "@/lib/game-session";
+import { EXTRA_GAMES } from "@/lib/extra-games";
+import { ExtraGamePage } from "../ExtraGamePage";
+import { useGameExitGuard } from "../useGameExitGuard";
 import { GAME_GUIDES } from "@/lib/game-guides";
 import { store } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
@@ -39,13 +43,23 @@ function recordGamePlay(gameId: string) {
   void Promise.resolve(getSupabase()?.rpc("record_game_play", { p_game_id: gameId, p_session_id: session.id })).catch(() => {});
 }
 
-export default function GamePage() {
+export default function GamePage({ gameId }: { gameId?: string }) {
+  return gameId ? <GameContent id={gameId} /> : <LegacyGame />;
+}
+
+function LegacyGame() {
   const id = useSearchParams().get("id") ?? "";
+  return <GameContent id={id} legacy />;
+}
+
+function GameContent({ id, legacy = false }: { id: string; legacy?: boolean }) {
   const deck = DECKS.find((d) => d.id === id);
   const party = PARTY.find((p) => p.id === id);
   // tab title for this game ("Two Truths & a Lie · Games · minglos")
-  const gameName = deck?.name ?? party?.name;
-  useSeoHead(gameName ? { title: `${gameName} · Games · ${CONFIG.brand}` } : null);
+  const extra = EXTRA_GAMES.find(game => game.id === id);
+  const gameName = deck?.name ?? party?.name ?? extra?.name;
+  useSeoHead(gameName && legacy ? { title: `${gameName} · Games · ${CONFIG.brand}`, canonical: CONFIG.siteUrl + gamePath(id) } : null);
+  if (extra) return <ExtraGamePage key={id} game={extra} />;
   if (!deck && !party) return (
     <section className="wrap page-hero"><h1>That game <span className="serif">rolled away.</span></h1><p>Pick another one.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/games/">All games →</Link></div></section>
@@ -174,6 +188,7 @@ function DeckGame({ d }: { d: Deck }) {
   const [playing, setPlaying] = useGameState("engine.DeckGame.playing", false);
   const [order, setOrder] = useGameState<number[]>("engine.DeckGame.order", []);
   const [i, setI] = useGameState("engine.DeckGame.i", 0); const [dir, setDir] = useGameState("engine.DeckGame.dir", 1); const [answered, setAnswered] = useGameState<number[]>("engine.DeckGame.answered", []);
+  useGameExitGuard(playing && i < order.length);
   const pool = useMemo(() => d.cards.map((c, n) => [c, n] as const).filter(([c]) => on.includes(c.k)).map(([, n]) => n), [d, on]);
   const start = () => {
     if (!pool.length) return;
@@ -252,7 +267,9 @@ function PartyGame({ p }: { p: Party }) {
   const needs = !["heads-up", "emoji-charades", "would-you-rather", "antakshari", "hot-seat", "taboo", "dumb-charades", "trivia"].includes(p.id);
   const ok = !needs || (new Set(pl.names.map(n => n.toLowerCase())).size === pl.names.length && pl.names.length >= p.min && (!p.max || pl.names.length <= p.max));
   const Engine = ENGINES[p.id];
-  if (go && (!needs || roster.length >= p.min)) return (
+  const playing = go && (!needs || roster.length >= p.min);
+  useGameExitGuard(playing);
+  if (playing) return (
     <div className="gm-play">
       <div className="gm-mini-head"><span className="party-ic sm" style={{ background: p.color, color: p.color === "#16122B" ? "#fff" : undefined }}>{p.icon}</span><b>{p.name}</b>
         <button className="pill" onClick={() => { if (window.confirm("End this round and return to setup? Scores and turns will reset.")) { clearGameRound(p.id); setGo(false); } }}>⚙︎ Setup</button></div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/seo";
+import { sectionMetadata } from "@/lib/content-seo.server";
 import SwipePage from "@/components/pages/SwipePage";
 
-export const metadata: Metadata = pageMeta({ title: "Discover plans", description: "Swipe through upcoming meetups. Right for interested, left to skip.", path: "/swipe/" });
+export const metadata: Metadata = sectionMetadata("discover");
 
 export default function Page() { return <SwipePage />; }

@@ -4,10 +4,10 @@
 
 export type PhotoKind = "event" | "gallery" | "host" | "avatar";
 const PRESETS: Record<PhotoKind, { max: number; square?: boolean; targetKB: number }> = {
-  event:   { max: 1600, targetKB: 350 },            // event cards + event page gallery
-  gallery: { max: 1400, targetKB: 300 },            // host gallery
-  host:    { max: 800, targetKB: 160 },             // host profile photo
-  avatar:  { max: 512, square: true, targetKB: 90 }, // member profile photo (round)
+  event:   { max: 1280, targetKB: 220 },            // event cards + event page gallery
+  gallery: { max: 1200, targetKB: 200 },            // host gallery
+  host:    { max: 640, targetKB: 100 },             // host profile photo
+  avatar:  { max: 448, square: true, targetKB: 65 }, // member profile photo (round)
 };
 /** Biggest original we accept (phone camera photos are often 5 to 15 MB). */
 export const MAX_ORIGINAL_MB = 25;

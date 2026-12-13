@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { AdminHosts } from "./AdminHosts";
+import { useIsHost } from "../host/useIsHost";
 import { AdminHostSupport } from "../host/HostSupport";
 import "../host/host-studio.css";
 import { AdminCheckIn } from "./AdminTeam";
@@ -80,6 +81,7 @@ export default function AdminPage() { return <AdminSecurityGate><AdminWorkspace/
 
 function AdminWorkspace() {
   const auth = useAuth();
+  const isHost = useIsHost();
   const { adminAll, toast, ready } = useApp();
   const router = useRouter();
   const [checkingAccess, setCheckingAccess] = useState(false);
@@ -235,6 +237,7 @@ function AdminWorkspace() {
           <p className="admin-v2-kicker">{isMain ? "Admin desk." : "City desk."}</p>
           <h1 tabIndex={-1}>{title}</h1>
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
+          {isHost && <Link className="admin-host-switch btn btn-white btn-sm" href="/host/">Switch to Host desk →</Link>}
         </div>
       {tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard

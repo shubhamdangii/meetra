@@ -2163,10 +2163,8 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 @media (max-width:520px){.rq-facts{grid-template-columns:1fr 1fr}.rq-foot{flex-direction:column;align-items:stretch}.rq-acts button{flex:1}}
 
 /* ===== host public profile ===== */
-.hp2-cover{position:relative;isolation:isolate;height:clamp(200px,34vw,400px);margin-top:14px;border-radius:22px;background:#596345;overflow:hidden}
-.hp-cover-backdrop,.hp-cover-image{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.hp-cover-backdrop{object-fit:cover;object-position:center;filter:blur(28px) brightness(.65);transform:scale(1.12);z-index:0}
-.hp-cover-image{object-fit:contain;object-position:center;z-index:1}
+.hp2-cover{position:relative;isolation:isolate;width:100%;aspect-ratio:3/1;margin-top:14px;border-radius:22px;background:#596345;overflow:hidden}
+.hp-cover-image{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;object-fit:cover;object-position:center}
 
 .hp2-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:end;margin-top:0;padding:12px 0 0;position:relative}
 .hp2-photo{position:relative;margin-top:-56px;align-self:start;z-index:2}

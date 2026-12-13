@@ -1,9 +1,12 @@
 "use client";
+import { eventUrl } from "@/lib/events";
+import { eventIdFromSegment, isPublicEventId } from "@/lib/public-event-path";
+import { getSupabase } from "@/lib/supabase";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners"];
+const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners", "hosts", "merch", "meetups"];
 
 export default function NotFound() {
   const [path, setPath] = useState("");
@@ -12,9 +15,29 @@ export default function NotFound() {
     // repair common broken links: missing trailing slash, doubled base path, missing base path
     let p = pathname.replace(new RegExp(`^(${BASE})+`), BASE);
     if (BASE && !p.startsWith(BASE + "/")) p = BASE + (p.startsWith("/") ? p : "/" + p);
-    const seg = p.slice(BASE.length).split("/").filter(Boolean)[0] ?? "";
-    if (ROUTES.includes(seg) && !p.endsWith("/")) p += "/";
-    if (p !== pathname && ROUTES.includes(seg)) { window.location.replace(p + search + hash); return; }
+    const [seg, id, ...rest] = p.slice(BASE.length).split("/").filter(Boolean);
+    // Old indexed links can fall out of the build. The existing event route still handles their IDs.
+    const eventId = id ? eventIdFromSegment(id) : "";
+    if (seg === "e" && id && !rest.length && isPublicEventId(eventId)) {
+      if (id.includes("--") || /^x[0-9]+-/.test(id)) {
+        window.location.replace(BASE + eventUrl(eventId) + hash);
+        return;
+      }
+      // A dated page can leave the sitemap before the booking and memory links expire.
+      const sb = getSupabase();
+      if (sb) {
+        let active = true;
+        void sb.from("event_public_links").select("plan:custom_plans(plan_ref)").eq("slug", id).maybeSingle()
+          .then(({ data }) => {
+            const plan = data?.plan as { plan_ref: string | null } | null | undefined;
+            if (active && plan?.plan_ref) window.location.replace(BASE + eventUrl(plan.plan_ref) + hash);
+            else if (active) setPath(pathname + search);
+          }, () => { if (active) setPath(pathname + search); });
+        return () => { active = false; };
+      }
+    }
+    if (seg && ROUTES.includes(seg) && !p.endsWith("/")) p += "/";
+    if (p !== pathname && seg && ROUTES.includes(seg)) { window.location.replace(p + search + hash); return; }
     setPath(pathname + search);
   }, []);
   return (
