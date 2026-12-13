@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install exact locked versions
@@ -47,6 +47,8 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
+      - name: Audit search export
+        run: node scripts/search-export-audit.mjs out production
       - name: Require complete export before publishing
         run: |
           for page in index events/index saved/index ticket/index login/index game/index admin/index; do

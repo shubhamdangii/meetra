@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { pageMeta, breadcrumbs, jsonLd, webPage } from "@/lib/seo";
+import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
+import { getPublicMeetupCities } from "@/lib/event-seo.server";
+import styles from "../guides.module.css";
+
+type Props = { params: Promise<{ slug: string }> };
+export const dynamicParams = false;
+export function generateStaticParams() { return SEARCH_GUIDES.map(({ slug }) => ({ slug })); }
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params;
+  const guide = SEARCH_GUIDES.find(g => g.slug === slug);
+  if (!guide) return { title: "Guide unavailable", robots: { index: false } };
+  return pageMeta({ title: guide.title, description: guide.description, path: guidePath(guide.slug) });
+}
+export default async function Page({ params }: Props) {
+  const { slug } = await params;
+  const guide = SEARCH_GUIDES.find(g => g.slug === slug);
+  if (!guide) notFound();
+  const cities = await getPublicMeetupCities();
+  const path = guidePath(slug);
+  return <article className={`wrap page-hero ${styles.guide}`}>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />
+    <nav aria-label="Breadcrumb"><Link href="/guides/">Meetup guides</Link></nav>
+    <h1>{guide.title}</h1><p>{guide.description}</p>
+    {guide.sections.map(({ question, answer }) => <section className={styles.answer} key={question}><h2>{question}</h2><p>{answer}</p></section>)}
+    {cities.length > 0 && <section className={styles.answer}><h2>Find upcoming meetups by city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><Link href={`/meetups/${city.slug}/`}>{city.name} · {city.events.length} upcoming</Link></li>)}</ul></section>}
+    <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>
+    <p><Link href="/about/">How it works</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">More meetup guides</Link></p>
+  </article>;
+}
