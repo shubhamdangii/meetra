@@ -14,8 +14,8 @@ const games = [{id:"housie",name:"Housie"}, ...DECKS, ...PARTY];
 const gameName = (id: string) => games.find(g => g.id === id)?.name ?? id;
 const clean = (s: string) => s.trim().toUpperCase();
 const problem = (e: unknown) => typeof e === "object" && e && "message" in e ? String(e.message) : "Connection interrupted. Try again.";
-type Player = { id: string; name: string; seat: number; alive: boolean; score: number; here: boolean };
-type Room = { code: string; game: string; mode: string; min: number; host: string; me: string; phase: string; round: number; revision: number;
+type Player = { id: string; name: string; seat: number; alive: boolean; score: number; here: boolean; ready?: boolean };
+type Room = { code: string; game: string; mode: string; min: number; host: string; me: string; phase: string; round: number; revision: number; ready_epoch?: number;
   actor: string | null; result: string; question: string | null; options: string[] | null; deadline: string | null;
   hint: string | null; avoid: string[] | null; secret: string | null; insight: string | null; partner: string | null; sent: boolean;
   players: Player[]; lines: { id: number; name: string; text: string }[] };
@@ -99,7 +99,12 @@ function GameRoom({code,sb}:{code:string;sb:SupabaseClient}) {
     if(lock.current||!room) return false;
     lock.current=true;++seq.current;setBusy(true);setError("");
     try {
-      const {data,error}=await sb.rpc("game_room_act",{p_code:code,p_action:action,p_revision:room.revision,p_value:value});
+      const request = action === "ready"
+        ? sb.rpc("set_game_room_ready", { p_code: code, p_epoch: room.ready_epoch, p_ready: value === "true" })
+        : action === "start-ready" || action === "rematch"
+          ? sb.rpc("launch_game_room", { p_code: code, p_revision: room.revision, p_rematch: action === "rematch" })
+          : sb.rpc("game_room_act", { p_code: code, p_action: action, p_revision: room.revision, p_value: value });
+      const { data, error } = await request;
       if(error) throw error;
       if(action==="leave") router.replace("/play/"); else {setRoom(data);setLoadError("");}
       return true;
@@ -109,15 +114,46 @@ function GameRoom({code,sb}:{code:string;sb:SupabaseClient}) {
   useGameExitGuard(!!room && room.phase !== "lobby" && room.phase !== "finished", true);
   if(!room) return <section className="og-panel"><p role="status">{loadError||"Opening room…"}</p>{loadError && <><button className="btn btn-white" onClick={load}>Retry</button><Link href={`/play/?invite=${encodeURIComponent(code)}`}>Join with this code</Link></>}</section>;
   const host=room.me===room.host, lobby=room.phase==="lobby", done=room.phase==="finished", result=room.phase==="result";
+  const readyCheck = typeof room.ready_epoch === "number" && (lobby || done);
+  const playerReady = room.players.find(player => player.id === room.me)?.ready === true;
+  const missing = Math.max(0, room.min - room.players.length);
+  const waiting = room.players.filter(player => player.id !== room.host && (!player.here || !player.ready)).length;
+  const launchDisabled = busy || missing > 0 || (readyCheck && waiting > 0);
+  const readinessLabel = missing > 0
+    ? `Invite ${missing} more to start.`
+    : waiting > 0
+      ? `Waiting for ${waiting} ${waiting === 1 ? "player" : "players"} to be online and ready.`
+      : "Everyone’s ready.";
+
+  const readyControls = readyCheck && (
+    <div className="og-ready-controls">
+      <p role="status">{readinessLabel}</p>
+      {!host && <button type="button" className={playerReady ? "btn btn-ink" : "btn btn-sun"} aria-pressed={playerReady}
+        disabled={busy} onClick={() => void act("ready", String(!playerReady))}>
+        {done ? "Ready for rematch" : "I’m ready"}
+      </button>}
+    </div>
+  );
   async function share(){const u=new URL(location.href);u.search=new URLSearchParams({invite:code}).toString();try{await navigator.clipboard.writeText(u.href);setCopied(true);}catch{setError(`Share room code ${code} with your friends.`);}}
   return <><h1>{gameName(room.game)}</h1><section className="panel og-panel"><div className="og-row"><b>Room {code}</b><button className="pill" onClick={share}>{copied?"Invite link copied":"Copy invite link"}</button></div>
     {lobby && copied && <p role="status">{room.players.length === 1 ? "Single rehna choice hai. Is game ke liye ek dost bula lo. 👀" : "Dekha? Koi toh time pe aaya."}</p>}
-    <h2>{room.players.length} players joined</h2>{!host&&!room.players.find(p=>p.id===room.host)?.here&&<button className="pill" disabled={busy} onClick={()=>act("host")}>Take over as host</button>}<ul className="og-roster">{room.players.map(p=><li key={p.id}>{p.name}{p.id===room.me?" (you)":""}{p.id===room.host?" · Host":""}{!p.here?" · Away":""}{!p.alive?" · Out":""}{p.score>0?` · ${p.score} pt`:""}</li>)}</ul>{host && !done && <GameDirectoryControls sb={sb} code={code} lobby={lobby} />}</section>
+    <h2>{room.players.length} players joined</h2>{!host&&!room.players.find(p=>p.id===room.host)?.here&&<button className="pill" disabled={busy} onClick={()=>act("host")}>Take over as host</button>}<ul className="og-roster">{room.players.map(p=><li key={p.id}>{p.name}{p.id===room.me?" (you)":""}{p.id===room.host?" · Host":""}{!p.here?" · Away":""}{!p.alive?" · Out":""}{p.score>0?` · ${p.score} pt`:""}{readyCheck && p.id !== room.host && p.here && <span className="og-ready-badge" data-ready={p.ready === true}>{p.ready ? "Ready" : "Not ready"}</span>}</li>)}</ul>{host && !done && <GameDirectoryControls sb={sb} code={code} lobby={lobby} />}</section>
     {loadError&&<p role="status">Reconnecting. {loadError} <button className="pill" onClick={load}>Retry</button></p>}
     {error&&<p role="alert">{error}</p>}
     <section className="panel og-panel" aria-label="Current round">
-    {lobby ? <><h2>Waiting for players</h2><p>{room.players.length<room.min?`Invite ${room.min-room.players.length} more to start.`:host?"Everyone’s in? Start when you’re ready.":"The host can start the game."}</p>{host&&<button className="btn btn-sun" onClick={()=>act("start")} disabled={busy||room.players.length<room.min}>Start game</button>}</> :
-    result||done ? <><h2>{done?"Game finished":`Round ${room.round} result`}</h2><p className="og-result">{room.result}</p>{done && <p>Score settle hua ya abhi group chat mein case chalega?</p>}{host&&<button className="btn btn-sun" disabled={busy} onClick={()=>act(done?"lobby":"next")}>{done?"Reopen lobby":"Next round"}</button>}</> :
+    {lobby ? <>
+      <h2>Waiting for players</h2>
+      {readyCheck ? readyControls : <p>{missing ? `Invite ${missing} more to start.` : host ? "Everyone’s in? Start when you’re ready." : "The host can start the game."}</p>}
+      {host && <button className="btn btn-sun" onClick={() => void act(readyCheck ? "start-ready" : "start")} disabled={launchDisabled}>Start game</button>}
+    </> : result || done ? <>
+      <h2>{done ? "Game finished" : `Round ${room.round} result`}</h2>
+      <p className="og-result">{room.result}</p>
+      {done && readyControls}
+      {host && (done ? <div className="og-row">
+        {readyCheck && <button className="btn btn-sun" disabled={launchDisabled} onClick={() => void act("rematch")}>Rematch</button>}
+        <button className={readyCheck ? "btn btn-white" : "btn btn-sun"} disabled={busy} onClick={() => void act("lobby")}>Reopen lobby</button>
+      </div> : <button className="btn btn-sun" disabled={busy} onClick={() => void act("next")}>Next round</button>)}
+    </> :
     room.mode==="housie" ? <HousieRoom sb={sb} code={code} revision={room.revision} host={host} /> : <Round key={`${room.round}:${room.phase}`} room={room} busy={busy} act={act}/>}</section>
     <div className="og-row">{host&&!done&&!lobby&&<button className="pill" disabled={busy} onClick={()=>{if(confirm("End the game for everyone?"))void act("end");}}>End game</button>}
     <button className="pill" disabled={busy} onClick={()=>{if(confirm(lobby||done?"Leave this room?":"Leaving ends this game for the group. Leave now?"))void act("leave");}}>Leave room</button></div></>;
