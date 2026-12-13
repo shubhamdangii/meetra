@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { gamePath } from "@/lib/public-pages";
+import { gameThumbnail, hasLandscapeGameCover } from "@/lib/game-covers";
 import styles from "./HomepageTrending.module.css";
 
 type GameCard = { id: string; name: string };
@@ -81,12 +82,11 @@ export function HomepageGameCarousel({ games }: { games: readonly GameCard[] }) 
         step(event.key === "ArrowRight" ? 1 : -1);
       }}>
       {games.map(game => {
-        const thumbnail = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/thumbnails/${game.id}`;
         return <li key={game.id}>
-          <Link className={styles.card} href={gamePath(game.id)} prefetch={false}>
+          <Link className={styles.card} data-cover={hasLandscapeGameCover(game.id) ? "landscape" : "square"} href={gamePath(game.id)} prefetch={false}>
             <span className={styles.art}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${thumbnail}-360.webp`} srcSet={`${thumbnail}-144.webp 144w, ${thumbnail}-360.webp 360w, ${thumbnail}-540.webp 540w`}
+              <img src={`${gameThumbnail(game.id, 360)}`} srcSet={`${gameThumbnail(game.id, 144)} 144w, ${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`}
                 sizes="(max-width: 550px) 37vw, 200px" alt="" loading="lazy" decoding="async" draggable={false} />
             </span>
             <span className={styles.cardName}>{game.name}<span aria-hidden="true">→</span></span>

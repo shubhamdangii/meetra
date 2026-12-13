@@ -6,12 +6,12 @@ import { gamePath } from "@/lib/public-pages";
 import { useEffect, useMemo, useState } from "react";
 import { DECKS, PARTY } from "@/lib/games";
 import { EXTRA_GAMES } from "@/lib/extra-games";
+import { gameThumbnail, hasLandscapeGameCover } from "@/lib/game-covers";
 import { getSupabase } from "@/lib/supabase";
 import { LiveGameDirectory } from "../LiveGameDirectory";
 import "../games.css";
 import { Wavy } from "../fx";
 
-const gameCover = (id: string, width: number) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/thumbnails/${id}-${width}.webp`;
 const ALL_GAMES = [
   ...DECKS.map((game) => ({ id: game.id, name: game.name, line: game.for, kind: "Deck" })),
   ...PARTY.map((game) => ({ id: game.id, name: game.name, line: game.line, kind: "Party game" })),
@@ -23,12 +23,12 @@ function GameTile({ id, name, line, label, color }: { id: string; name: string; 
   const reduceMotion = useReducedMotion();
   return (
     <Link href={gamePath(id)} prefetch={false} className="deck-tile">
-      <motion.div className="deck-face" style={{ backgroundColor: color }}
+      <motion.div className="deck-face" data-cover={hasLandscapeGameCover(id) ? "landscape" : "square"} style={{ backgroundColor: color }}
         whileHover={reduceMotion ? undefined : { rotate: -2, y: -4 }}
         whileTap={reduceMotion ? undefined : { scale: 0.97 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="game-cover" src={gameCover(id, 360)}
-          srcSet={`${gameCover(id, 360)} 360w, ${gameCover(id, 540)} 540w`}
+        <img className="game-cover" src={gameThumbnail(id, 360)}
+          srcSet={`${gameThumbnail(id, 360)} 360w, ${gameThumbnail(id, 540)} 540w`}
           sizes="(max-width: 720px) 48vw, (max-width: 980px) 32vw, 225px" alt="" loading="lazy" decoding="async" />
         <small className="deck-count">{label}</small>
       </motion.div>
@@ -61,7 +61,7 @@ export default function GamesPage() {
   const visibleExtra = EXTRA_GAMES.filter(game =>
     tab === "all" || ((tab === "party" || tab === "group") && game.mode === "group")
       || (tab === "duo" && game.id === "housie") || tab === game.mode);
-  const visibleGames = [...visibleParty, ...visibleExtra];
+  const visibleGames = [...visibleExtra, ...visibleParty];
   return (
     <div className="wrap">
       <section className="page-hero games-hero">

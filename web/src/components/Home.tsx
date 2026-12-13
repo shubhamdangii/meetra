@@ -1068,7 +1068,7 @@ export function BeenThere() {
 // Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
 const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
 const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.id, game.name]));
-const defaultMoreGames = ["housie", "trivia", "dumb-charades", "two-truths"];
+const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
 
 export function HomepageTrendingGames() {
   const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
@@ -1103,7 +1103,7 @@ export function HomepageTrendingGames() {
     .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
     .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
     .map(row => row.game_id);
-  const carouselGames = [...new Set(["housie", ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
+  const carouselGames = [...new Set([...EXTRA_GAMES.map(game => game.id), ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
     .filter(id => id !== game.id && homeGames.has(id))
     .map(id => ({ id, name: homeGames.get(id)! }));
   carouselGames.push({ id: game.id, name: game.name });

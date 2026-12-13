@@ -61,6 +61,10 @@
   overflow: hidden;
 }
 
+.card[data-cover] { aspect-ratio: auto; grid-template-rows: auto minmax(44px, 1fr); }
+.card[data-cover="landscape"] .art { aspect-ratio: 3 / 2; }
+.card[data-cover="square"] .art { aspect-ratio: 1; }
+
 .card:hover { border-color: var(--olive); }
 .cards:focus-visible, .card:focus-visible { outline: 2px solid var(--olive); outline-offset: -2px; }
 

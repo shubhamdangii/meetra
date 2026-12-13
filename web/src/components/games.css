@@ -71,3 +71,7 @@
 @media (max-width: 480px) {
   .mg-native-game .mg-spot-panel { padding-inline: 8px; }
 }
+
+.deck-face[data-cover="square"] { aspect-ratio: 1; }
+.deck-face[data-cover="landscape"] { aspect-ratio: 3 / 2; }
+.deck-face[data-cover="landscape"] .deck-count { top: auto; right: 6px; bottom: 6px; font-size: 10px; padding: 2px 7px; }
