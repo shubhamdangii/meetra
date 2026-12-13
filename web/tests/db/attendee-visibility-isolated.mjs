@@ -17,7 +17,7 @@ create table public.custom_plans(plan_ref text primary key,title text,status tex
 create table public.plan_requests(id bigint generated always as identity primary key,plan_ref text,user_id uuid,status text,party_size smallint,paid_at timestamptz,refund_status text);
 create table private.member_tribes(user_id uuid primary key,tribes text[]);
 `+read('20261121000000_meetra_schema.sql').match(/create or replace function private\.current_user_id\(\)[\s\S]*?\$\$;/)[0]+read('20261210050000_event_authenticity.sql').match(/create function private\.event_test_title[\s\S]*?\$\$;/)[0]+read('20261210060000_host_optional_discovery.sql').match(/create function private\.event_listable[\s\S]*?\$\$;/)[0]);
-await db.exec(read('20261211010000_event_attendee_visibility.sql'));
+await db.exec(read('20261211020000_event_attendee_visibility.sql'));
 await db.exec(read('20261211030000_event_attendee_photo_cards.sql'));
 for(let n=1;n<=14;n++) await db.query('insert into users values($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id(n),'Guest'+n+' Surname','https://example.invalid/photo.png','Bio','Designer',['kind','fun','creative'],n===10,'private@example.invalid','9999999999',n===12?'admin':n===13?'host':'member']);
 await db.exec(`insert into custom_plans values

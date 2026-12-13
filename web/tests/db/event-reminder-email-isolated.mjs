@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {PGlite} = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+const db = new PGlite();
+try {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema private; create schema auth;
+    create table private.app_settings(key text primary key,value text);
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table public.users(id uuid primary key,auth_id uuid,is_banned boolean not null default false);
+    create table public.user_private(user_id uuid primary key,phone text);
+    create table public.custom_plans(id bigint primary key,plan_ref text unique,status text,is_active boolean,deleted_at timestamptz,starts_at timestamptz,ends_at timestamptz,price int,price_type text,title text,area text);
+    create table public.plan_requests(plan_ref text,user_id uuid,status text,paid_at timestamptz,primary key(plan_ref,user_id));
+    create table public.event_locations(plan_id bigint primary key,address text,meeting_point text,maps_url text);
+    create function private.clean_email(p text) returns text language sql immutable as $$ select case when p like '%@example.test' then lower(p) end $$;
+    create function private.valid_maps_url(p text) returns boolean language sql immutable as $$ select p like 'https://maps.app.goo.gl/%' $$;
+    insert into auth.users select lpad(i::text,32,'0')::uuid,i||'@example.test',case when i=4 then null else now() end from generate_series(1,7) i;
+    insert into public.users select id,id,email='5@example.test' from auth.users;
+    insert into public.user_private select id,case when email='1@example.test' then '+919999999999' end from auth.users;
+    insert into public.custom_plans values (1,'real','approved',true,null,now()+interval '23 hours 55 minutes',now()+interval '25 hours',500,'reservation','Real meetup','Bhilwara'),(2,'other','approved',true,null,now()+interval '1 hour 55 minutes',now()+interval '3 hours',0,'free','Another meetup','Delhi'),(3,'cancelled','cancelled',true,null,now()+interval '2 hours',null,0,'free','Cancelled','Delhi');
+    insert into public.event_locations values(1,'Actual venue','Gate 2','https://maps.app.goo.gl/example');
+    insert into public.plan_requests select 'real',id,case when email='3@example.test' then 'pending' when email='6@example.test' then 'cancelled' else 'approved' end,case when email='7@example.test' then null else now() end from auth.users;
+    insert into public.plan_requests select 'other',id,'approved',null from auth.users where email='2@example.test';
+    insert into public.plan_requests select 'cancelled',id,'approved',null from auth.users where email='2@example.test';
+  `);
+  await db.exec(readFileSync(new URL('../../../supabase/migrations/20261212090000_event_reminder_email.sql',import.meta.url),'utf8'));
+  assert.equal((await db.query('select * from public.claim_event_reminder_emails()')).rows.length,0);
+  await db.exec("insert into private.app_settings values ('event_reminder_email_enabled','true')");
+  const jobs=(await db.query('select * from public.claim_event_reminder_emails()')).rows;
+  assert.equal(jobs.length,3);
+  const real=jobs.find(j=>j.email==='1@example.test');
+  assert.equal(real.lead_hours,24);assert.equal(real.phone_missing,false);assert.equal(real.address,'Actual venue');
+  assert.equal(jobs.filter(j=>j.lead_hours===2).length,1);
+  assert.equal((await db.query('select * from public.claim_event_reminder_emails()')).rows.length,0);
+  assert.equal((await db.query('select public.event_reminder_email_is_current($1,$2,$3) as ok',[real.id,real.token,real.email])).rows[0].ok,true);
+  await db.exec("update public.plan_requests set status='cancelled' where plan_ref='real' and user_id='00000000-0000-0000-0000-000000000001'");
+  assert.equal((await db.query('select public.event_reminder_email_is_current($1,$2,$3) as ok',[real.id,real.token,real.email])).rows[0].ok,false);
+  assert.equal((await db.query("select public.finish_event_reminder_email($1,$2,'rejected') as ok",[real.id,real.token])).rows[0].ok,true);
+  assert.equal((await db.query("select public.finish_event_reminder_email($1,$2,'accepted') as ok",[real.id,real.token])).rows[0].ok,false);
+  assert.equal((await db.query("select has_function_privilege('authenticated','public.claim_event_reminder_emails()','EXECUTE') as ok")).rows[0].ok,false);
+  console.log('PASS isolated SQL: gate, due windows, free/paid, verified email, cancelled/unpaid/unverified/banned, one claim, stale skip, role restrictions');
+} finally {await db.close();}

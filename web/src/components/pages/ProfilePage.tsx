@@ -7,13 +7,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { useAuth } from "../AuthProvider";
+import { CONTACT_PATH, useAuth } from "../AuthProvider";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
 import { waCall, validWaRequest, type WaReq } from "@/lib/whatsapp-login";
-import { instagramUrl as instaUrl, linkedinUrl, adultDate, nationalPhone, loginReturnPath } from "@/lib/profile-validation";
+import { instagramUrl as instaUrl, linkedinUrl, adultDate, loginReturnPath, whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
@@ -102,7 +102,7 @@ function ProfileForm() {
       setAvatar(U.avatar_url); setAcceptedAt(P.accepted_rules_at);
       const loadedForm: Form = {
         displayName: U.display_name === "New member" ? "" : U.display_name, city: U.city_slug || (city !== "all" ? city : ""), occupation: U.occupation || "", bio: U.bio || "",
-        fullName: P.full_name || "", dob: P.date_of_birth || "", gender: P.gender || "", phone: nationalPhone(P.phone || ""), email: P.email || "",
+        fullName: P.full_name || "", dob: P.date_of_birth || "", gender: P.gender || "", phone: whatsappContact(P.phone)?.slice(3) ?? (P.phone || ""), email: P.email || "",
         instagram: P.instagram_url ? "@" + P.instagram_url.split("/").filter(Boolean).pop() : "", linkedin: P.linkedin_url || "", heard: P.heard_from || "", rules: !!P.accepted_rules_at,
       };
       setF(loadedForm); setSaved(JSON.stringify(loadedForm));
@@ -116,7 +116,8 @@ function ProfileForm() {
   useEffect(() => {
     if (!loaded || !auth.session) return;
     const scroll = () => {
-      if (window.location.hash === "#my-tribe") document.getElementById("my-tribe")?.scrollIntoView({ block: "start" });
+      const target = window.location.hash.slice(1);
+      if (target === "my-tribe" || target === "phone-card") document.getElementById(target)?.scrollIntoView({ block: "start" });
     };
     const frame = requestAnimationFrame(scroll);
     window.addEventListener("hashchange", scroll);
@@ -218,7 +219,7 @@ function ProfileForm() {
     if (li === undefined) return invalid("linkedin", "Use your LinkedIn profile link, like linkedin.com/in/yourname.");
     if (f.dob && !adultDate(f.dob)) return invalid("dob", "Enter a valid date of birth. You must be 18 or older to join.");
     if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.email.trim())) return invalid("email", "Enter a valid email address.");
-    const phoneVal = /^[6-9]\d{9}$/.test(f.phone) ? "+91" + f.phone : null;
+    const phoneVal = whatsappContact(f.phone);
     if (f.phone && !phoneVal) return invalid("phone", "Enter 10 digits starting with 6, 7, 8 or 9.");
     saveLock.current = true; setSaving(true); setMsg({ text: "Saving…", ok: true });
     const pub = { display_name: f.displayName.trim() || "New member", city_slug: f.city || null, occupation: f.occupation.trim() || null, bio: f.bio.trim() || null };
@@ -256,6 +257,8 @@ function ProfileForm() {
   </section>;
   const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";
+  const savedPhone = saved ? (JSON.parse(saved) as Form).phone : "";
+  const needsWhatsApp = !!auth.session && loaded && !whatsappContact(savedPhone);
   return (
     <div className="wrap profile-wrap pf pf-premium">
       <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
@@ -280,6 +283,11 @@ function ProfileForm() {
       </section>
       {photoMsg && <p role="status" className={`form-msg ${photoMsg.includes("saved") ? "ok" : ""}`}>{photoMsg}</p>}
       {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
+
+      {needsWhatsApp && <section className="pf-whatsapp-reminder" aria-labelledby="pf-whatsapp-title">
+        <div><h2 id="pf-whatsapp-title">Add your WhatsApp number</h2><p>Add your number for future meetup updates and venue reminders. Your number stays private.</p></div>
+        <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
+      </section>}
 
       <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
         bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
@@ -315,8 +323,8 @@ function ProfileForm() {
         <div className="pcard" id="phone-card">
           <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
-            <div className="field"><label htmlFor="phone">{CONFIG.mobileVerification ? "WhatsApp number" : "Phone number"} {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">optional</span>}</label>
-              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", nationalPhone(e.target.value))} /></div>
+            <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
+              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
               {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} disabled={!!link} style={{ marginTop: 8 }}>Verify</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
               <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>

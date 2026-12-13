@@ -65,12 +65,13 @@ list.forEach((g, i) => fs.writeFileSync(path.join(out, `${g.id}.svg`), svg(g, i)
 const thumbnails = path.join(out, "thumbnails");
 fs.mkdirSync(thumbnails, { recursive: true });
 
-for (const game of list) {
-  const original = path.join(out, `${game.id}.webp`);
-  const source = fs.existsSync(original) ? original : path.join(out, `${game.id}.svg`);
+const originals = fs.readdirSync(out).filter(file => file.endsWith(".webp")).map(file => file.slice(0, -5));
+for (const id of new Set([...list.map(game => game.id), ...originals])) {
+  const original = path.join(out, `${id}.webp`);
+  const source = fs.existsSync(original) ? original : path.join(out, `${id}.svg`);
   for (const width of [144, 360, 540]) {
     await sharp(source).resize({ width }).webp({ quality: 78 })
-      .toFile(path.join(thumbnails, `${game.id}-${width}.webp`));
+      .toFile(path.join(thumbnails, `${id}-${width}.webp`));
   }
 }
-console.log(`${list.length} covers and responsive thumbnails → public/images/games`);
+console.log(`${new Set([...list.map(game => game.id), ...originals]).size} covers and responsive thumbnails → public/images/games`);

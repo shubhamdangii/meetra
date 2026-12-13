@@ -22,7 +22,7 @@ type AttendanceGuest = Pick<G, "request_id" | "display_name" | "full_name" | "pa
 type Hit = { kind: "ok" | "again" | "bad"; title: string; sub?: string; avatar?: string | null };
 
 /** Door: scan any pass (the database works out which plan it belongs to); tap a plan chip for its guest list. */
-export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: MeetEvent[]; guestsFn?: "admin_plan_queue" | "host_guest_list" }) {
+export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue", delegated = false }: { plans: MeetEvent[]; guestsFn?: "admin_plan_queue" | "host_guest_list"; delegated?: boolean }) {
   const auth = useAuth();
   const { toast, today } = useApp();
   // the plan happening nearest to now first
@@ -47,7 +47,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
     if (requests.current.get(ref) !== sequence) return;
     setListErrors(l=>({...l,[ref]:!!error}));
     if(error)return;
-    const [rc, pilot] = await Promise.all([
+    const [rc, pilot] = delegated ? [{ data: null, error: null }, { data: null }] : await Promise.all([
       auth.client.rpc("plan_reconfirmed", { p_plan_ref: ref }),
       auth.client.rpc("plan_attendance_pilot", { p_plan_ref: ref }),
     ]);
@@ -58,7 +58,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
       (g.status === "approved" || g.status === "attended") && !cancelled.has(g.request_id)) }));
     if (!rc.error) setSure((s) => ({ ...s, [ref]: new Set(((rc.data ?? []) as { request_id: number }[]).map((x) => x.request_id)) }));
     setAttendance((s) => ({ ...s, [ref]: responses }));
-  }, [auth.client, guestsFn]);
+  }, [auth.client, guestsFn, delegated]);
   const loadAll = useCallback(() => { sorted.forEach((p) => loadOne(p.id)); }, [sorted, loadOne]);
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -217,7 +217,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
             <ul>{cancelled.map((row) => <li key={row.request_id}>{row.full_name || row.display_name} · #{row.request_id} · {row.party_size} {row.party_size === 1 ? "seat" : "seats"}</li>)}</ul>
           </details>}
         </div>}
-        {(sel && shown.some((p) => p.id === sel.id)) && !!guests?.length && <div className="v3-door-filter"><input className="adm-search ci-find" placeholder="Find a guest: name, phone or pass #" value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" /><select className="select" aria-label="Check-in status" value={guestStatus} onChange={e=>setGuestStatus(e.target.value)}><option value="all">All guests</option><option value="waiting">Not checked in</option><option value="in">Checked in</option></select></div>}
+        {(sel && shown.some((p) => p.id === sel.id)) && !!guests?.length && <div className="v3-door-filter"><input className="adm-search ci-find" placeholder={delegated ? "Find by name or pass #" : "Find a guest: name, phone or pass #"} value={gq} onChange={(e) => setGq(e.target.value)} aria-label="Find a guest" /><select className="select" aria-label="Check-in status" value={guestStatus} onChange={e=>setGuestStatus(e.target.value)}><option value="all">All guests</option><option value="waiting">Not checked in</option><option value="in">Checked in</option></select></div>}
         {(sel && shown.some((p) => p.id === sel.id)) && <div className="ci-list">
           {listErrors[plan] ? <p role="alert">Could not refresh guest list. <button className="pill" onClick={()=>loadOne(plan)}>Retry</button></p> : !guests ? <div className="skeleton" style={{ minHeight: 80 }} /> : !guests.length ? <div className="ci-empty"><span aria-hidden="true">🪑</span><b>No confirmed guests yet</b><small>{guestsFn==="host_guest_list" ? "Confirmed guests will appear here after the team approves their booking." : "Approve requests in Seat requests and they show up here."}</small></div> : !matches.length ? <div className="ci-empty">No matching guests.</div> : guestPg.items.map((g) => {
             const inn = g.status === "attended";
@@ -226,7 +226,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue" }: { plans: 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {g.avatar_url ? <img src={g.avatar_url} alt="" /> : <span className="ph">{(g.display_name || "?")[0]}</span>}
                 <span className="ci-name"><b>{g.full_name || g.display_name}{g.party_size > 1 ? " +1" : ""}</b><small>#{String(g.request_id).padStart(5, "0")}{g.phone ? ` · ${g.phone}` : ""}{responseByRequest.get(g.request_id) === "no_reply" ? " · No reply" : responseByRequest.get(g.request_id) === "going" && !inn ? " · I’m in" : sure[plan]?.has(g.request_id) ? " · ✅ said I'm in" : ""}</small></span>
-                {inn ? <button className="pill on" onClick={() => checkIn(g.request_id, true, plan)} title="Undo">✓ In</button>
+                {inn ? delegated ? <span className="pill on">✓ In</span> : <button className="pill on" onClick={() => checkIn(g.request_id, true, plan)} title="Undo">✓ In</button>
                   : <button className="pill" onClick={() => checkIn(g.request_id, false, plan)}>Check in</button>}
               </div>
             );

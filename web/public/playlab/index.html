@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>Minglos Games</title><script>
+const game = new URLSearchParams(location.search).get('game');
+const routes = new Map([['housie','housie'],['spot','spot-the-switch'],['memory','memory-match'],['word','word-scramble'],['draw','sketch-bot']]);
+location.replace('../games/' + (routes.has(game) ? routes.get(game) + '/' : ''));
+</script><a href="../games/">Open Minglos Games</a></html>

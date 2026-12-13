@@ -4,6 +4,9 @@ import "./memories.css";
 // The plan's host or the team adds them (resized in the browser first); everyone can browse.
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { CONFIG } from "@/lib/config";
+import { useSeoHead } from "@/lib/useSeoHead";
+import { usePublicContentPaths } from "./PublicEventLinks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -171,11 +174,12 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
 }
 
 export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
+  const { memories } = usePublicContentPaths();
   return (
     <div className="diaries">
       {rows.map((d, i) => (
         <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
-          <Link className="diary-card" href={`/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
+          <Link className="diary-card" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {d.cover ? <MemoryImage src={d.cover} alt="" loading="lazy" /> : <span className="memory-photo-unavailable">No photos yet</span>}
             <span className="dc-n">{d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : d.photoSource === "album" ? "Event photo" : "Event listing"}</span>
@@ -188,8 +192,9 @@ export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
 }
 
 /** One plan's diary: photos grouped into moments by time. */
-export function DiaryView({ planRef }: { planRef: string }) {
+export function DiaryView({ planRef, initialSummary }: { planRef: string; initialSummary?: React.ReactNode }) {
   const auth = useAuth(); const { toast, byId, upcoming } = useApp();
+  const { hosts, memories } = usePublicContentPaths();
   const [ps, setPs] = useState<P[] | null>(null);
   const [meta, setMeta] = useState<DiaryRow | null>(null);
   const [validMemory, setValidMemory] = useState<boolean | null>(null);
@@ -200,6 +205,9 @@ export function DiaryView({ planRef }: { planRef: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [loadError, setLoadError] = useState("");
+  useSeoHead(meta && !initialSummary && validMemory && memories[planRef]
+    ? { title: `${meta.title} · Past meetup · ${CONFIG.brand}`, canonical: CONFIG.siteUrl + memories[planRef] }
+    : null);
   const [revision, setRevision] = useState(0);
   const load = useCallback(() => setRevision(v => v+1), []);
   useEffect(() => {
@@ -247,7 +255,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
   }, [auth.client, auth.session, planRef]);
 
   if (loadError) return <section className="diary" role="alert"><p>{loadError}</p><button className="btn btn-white" onClick={load}>Retry</button></section>;
-  if (!ps || validMemory === null) return <div className="skeleton" style={{ minHeight: 320 }} />;
+  if (!ps || validMemory === null) return initialSummary ?? <div className="skeleton" style={{ minHeight: 320 }} />;
   const album = eventAlbumPhotos(planRef);
   if (!validMemory || !meta) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for past approved, public meetups.</p></section>;
   const ev = byId(planRef);
@@ -275,7 +283,7 @@ export function DiaryView({ planRef }: { planRef: string }) {
       <Link className="linkish" href="/past/">‹ All photo diaries</Link>
       <h1>{meta?.title ?? ev?.title ?? "Photo diary"}</h1>
       <div className="diary-facts" aria-label="Meetup details">
-        <span><small>Host</small>{meta.host_id && hostName ? <Link href={`/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : <b>{hostName ?? "Host details will be added soon"}</b>}</span>
+        <span><small>Host</small>{meta.host_id && hostName ? <Link href={hosts[meta.host_id] ?? `/host-profile/?id=${meta.host_id}`}>{hostName}</Link> : <b>{hostName ?? "Host details will be added soon"}</b>}</span>
         <span><small>Date</small><b>{DAY(new Date(meta.starts_at))}</b></span>
         <span><small>Time</small><b>{fmtTime(new Date(meta.starts_at))}</b></span>
         <span><small>Location</small><b>{meta.area}, {cityName(meta.city_slug)}</b></span>

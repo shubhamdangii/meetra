@@ -5,7 +5,7 @@ import { CommunityDiscovery } from "@/components/CommunityDiscovery";
 import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
-import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, TrendingSanta, TripBanner } from "@/components/Home";
+import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, HomepageTrendingGames, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
 import { NotHost } from "@/components/host/useIsHost";
@@ -26,7 +26,7 @@ export default function HomePage() {
       <WeekendScrollCard />
       <div className="landing-below">
         <LandingDiscovery />
-        <TrendingSanta />
+        <HomepageTrendingGames />
         <CommunityDiscovery />
         <LaptopCategories />
         <PriceRows />

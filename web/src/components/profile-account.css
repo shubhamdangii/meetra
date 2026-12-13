@@ -41,6 +41,11 @@
 .pf-premium :is(#profile-details,#bio,#profile-rules,#phone-card,#profile-photo,#profile-personality){scroll-margin-top:96px}
 @media(max-width:560px){.pf-premium{padding-top:16px}.pf-premium .pf-top{grid-template-columns:auto minmax(0,1fr);padding:14px}.pf-premium .pf-edit{grid-column:1/-1;width:100%}.pf-premium .pf-completion{padding:14px}.pf-premium .pcard,.pf-premium .pf-extra{padding:16px}.pf-premium .pf-score summary b{font-size:13px}.pf-premium .pf-extra summary b{min-width:0}.pf-premium .pf-extra summary span{font-size:12px}.pf-premium .pf-more summary .muted{font-size:11px}.pf-premium .save-bar{bottom:calc(106px + env(safe-area-inset-bottom));padding:10px 12px}.pf-premium .save-bar b{font-size:13px}}
 .pf-premium .pf-who small{overflow-wrap:anywhere}
+.pf-premium .pf-whatsapp-reminder{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--bd);background:var(--soft);border-radius:20px;padding:16px 18px;margin:12px 0;color:var(--ink)}
+.pf-premium .pf-whatsapp-reminder h2{font-size:17px;line-height:1.3;margin:0 0 5px}
+.pf-premium .pf-whatsapp-reminder p{font-size:13px;line-height:1.5;margin:0;color:var(--ink-2)}
+.pf-premium .pf-whatsapp-reminder .btn{flex-shrink:0;min-height:44px;white-space:nowrap}
+@media(max-width:440px){.pf-premium .pf-whatsapp-reminder{align-items:stretch;flex-direction:column;gap:10px;padding:14px}.pf-premium .pf-whatsapp-reminder .btn{align-self:flex-start}}
 
 .auth-card .login-typing-note{
   margin:4px 0 0;padding:10px 12px;border-inline-start:3px solid var(--olive);

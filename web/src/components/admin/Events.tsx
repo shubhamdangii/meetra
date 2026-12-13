@@ -44,7 +44,7 @@ export type EventFormValue = {
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
 };
 export const blankEvent = (city = CONFIG.defaultCity): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
-  price: "99", price_type: "reservation", seats: "12", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
+  price: "0", price_type: "free", seats: "8", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
 export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): EventFormValue => ({
   title: String(e.title ?? ""), city_slug: String(e.city_slug ?? CONFIG.defaultCity), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
@@ -56,40 +56,67 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
 export const formToPayload = (f: EventFormValue) => ({
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
-  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.starts ? new Date(new Date(fromLocalInput(f.starts)).getTime() - 60 * 60 * 1000).toISOString() : null,
-  area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 12, emoji: f.emoji.trim() || "✨",
+  starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : defaultBookingClose(f),
+  area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 8, emoji: f.emoji.trim() || "✨",
   blurb: f.blurb.trim(), steps: f.steps.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6),
   tags: f.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4),
   event_type: f.event_type.trim() || null, image_url: f.image_url.trim() || null, maps_url: f.maps_url.trim() || null,
   address: f.address.trim() || null, landmark: f.landmark.trim() || null, meeting_point: f.meeting_point.trim() || null, audience: f.audience || "mixed", day_part: f.day_part || null,
 });
 
+export function defaultBookingClose(f: Pick<EventFormValue, "starts" | "ends" | "price_type" | "price">): string | null {
+  if (f.price_type === "free" || Number(f.price) === 0) return Number.isFinite(istMs(f.ends)) ? fromLocalInput(f.ends) : null;
+  return Number.isFinite(istMs(f.starts)) ? new Date(istMs(f.starts) - 2 * 3600e3).toISOString() : null;
+}
+
 /** Same date rules as the database, so mistakes show up before saving. */
 /** original: the saved event when editing. Then "already past" is only checked for the times that were changed,
  *  so an event whose bookings already closed can still get a new area, seats and so on (like the database allows). */
-export function validateEvent(f: EventFormValue, opts: { allowPastStart?: boolean; original?: EventFormValue } = {}): string | null {
-  if (f.title.trim().length < 3) return "Title kam se kam 3 letters ka likhiye.";
-  if (f.category === "other" && f.other.trim().length < 2) return "Apni category likhiye (jaise: Poetry).";
-  if (f.area.trim().length < 2) return "Area likhiye (jaise: Prahlad Nagar).";
-  if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return "Exact location me Google Maps ka link daaliye (google.com/maps ya maps.app.goo.gl), ya box khali chhod dijiye.";
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.starts)) return "Start date aur time chuniye.";   // also catches a cleared date ("T20:00")
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.ends)) return "End date aur time chuniye.";
-  // Booking always closes one hour before the start.
-  const s = istMs(f.starts), e = istMs(f.ends);
-  const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends;
-  if (!opts.allowPastStart && startMoved && s <= Date.now()) return "Start time beet chuka hai. Aage ki date ya time chuniye.";
-  if (e <= s) return "End time start ke baad hona chahiye. End time aage kijiye.";
-  if (e - s > 7 * 864e5) return "Event 7 din se lamba nahi ho sakta. End date pehle kijiye.";
-  const seats = Number(f.seats); if (!(seats >= 2 && seats <= 500)) return "Seats 2 se 500 ke beech rakhiye.";
-  const price = Number(f.price); if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return "Price 0 se 1,00,000 ke beech rakhiye.";
+type ValidationOptions = { allowPastStart?: boolean; original?: EventFormValue; publish?: boolean };
+
+export function eventFormIssue(f: EventFormValue, opts: ValidationOptions = {}, onlyStep?: number) {
+  const issue = (step: number, field: string, message: string) => ({ step, field, message });
+  if (onlyStep === undefined || onlyStep === 0) {
+    if (f.title.trim().length < 3) return issue(0, "Title *", "Title kam se kam 3 letters ka likhiye.");
+    if (f.category === "other" && f.other.trim().length < 2) return issue(0, "Your category *", "Apni category likhiye (jaise: Poetry).");
+  }
+  if (onlyStep === undefined || onlyStep === 1) {
+    if (f.area.trim().length < 2) return issue(1, "Area *", "Area likhiye (jaise: Prahlad Nagar).");
+    if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return issue(1, "Exact location (Google Maps link)", "Enter a valid Google Maps link or clear the field.");
+    if (opts.publish && !f.maps_url.trim() && f.address.trim().length < 3) return issue(1, "Full address", "Add the venue address or Google Maps link.");
+    const start = istMs(f.starts), end = istMs(f.ends);
+    if (!Number.isFinite(start)) return issue(1, "Starts (IST) *", "Start date aur time chuniye.");
+    if (!Number.isFinite(end)) return issue(1, "Ends (IST) *", "End date aur time chuniye.");
+    const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends;
+    if (!opts.allowPastStart && startMoved && start <= Date.now()) return issue(1, "Starts (IST) *", "Start time beet chuka hai. Aage ki date ya time chuniye.");
+    if (end <= start) return issue(1, "Ends (IST) *", "End time must be after the start time.");
+    if (end - start > 7 * 864e5) return issue(1, "Ends (IST) *", "Choose an end time within 7 days of the start.");
+    const cutoff = f.closes ? istMs(f.closes) : Date.parse(defaultBookingClose(f) ?? "");
+    const maxClose = f.price_type === "free" || Number(f.price) === 0 ? end : start;
+    if (!Number.isFinite(cutoff) || cutoff > maxClose) return issue(1, "Booking closes (IST)", "Booking must close by the event end for free seats or by the start for paid seats.");
+    if ((!o || o.closes !== f.closes || startMoved) && cutoff <= Date.now() && opts.publish) return issue(1, "Booking closes (IST)", "Choose a booking cutoff in the future.");
+  }
+  if (onlyStep === undefined || onlyStep === 2) {
+    const seats = Number(f.seats);
+    if (!(Number.isInteger(seats) && seats >= 2 && seats <= 500)) return issue(2, "Seats *", "Seats 2 se 500 ke beech rakhiye.");
+    const price = Number(f.price);
+    if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return issue(2, "Price ₹", "Enter a price from ₹0 to ₹1,00,000.");
+    if (opts.publish && f.blurb.trim().length < 20) return issue(2, "Description", "Description must contain at least 20 characters.");
+    if (opts.publish && !f.steps.trim()) return issue(2, "How it unfolds (one step per line, max 6)", "Add the event itinerary.");
+  }
+  if (opts.publish && (onlyStep === undefined || onlyStep === 0) && !f.image_url.trim()) return issue(0, "Cover image", "Select a cover image before publishing.");
   return null;
+}
+
+export function validateEvent(f: EventFormValue, opts: ValidationOptions = {}): string | null {
+  return eventFormIssue(f, opts)?.message ?? null;
 }
 
 /** Who can come: mixed / girls only / boys only. */
 export function AudiencePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="field"><label>Who can come</label>
-      <div className="aud-pick" role="radiogroup" aria-label="Who can come">{([["mixed", "👫 Mixed"], ["women", "👩 Girls only"], ["men", "👨 Boys only"]] as const).map(([k, l]) => (
+      <div className="aud-pick" role="radiogroup" aria-label="Who can come">{([["mixed", "👫 Everyone"], ["women", "👩 Girls only"], ["men", "👨 Boys only"]] as const).map(([k, l]) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>))}</div>
     </div>
   );
@@ -129,12 +156,12 @@ export function expandRepeat(f: EventFormValue, r: Repeat): EventFormValue[] {
   if (!f.starts) return [f];
   const st = f.starts.slice(11, 16), en = (f.ends || f.starts).slice(11, 16), first = f.starts.slice(0, 10);
   const firstEndDay = (f.ends || f.starts).slice(0, 10);
-  const nextDayEnd = firstEndDay > first;
+  const dayOffset = Math.round((Date.parse(firstEndDay) - Date.parse(first)) / 864e5);
   const p = (n: number) => String(n).padStart(2, "0");
   return repeatDates(first, r).map((ymd) => {
     if (ymd === first) return f;
-    const e = new Date(`${ymd}T${en}`); if (nextDayEnd) e.setDate(e.getDate() + 1);
-    return { ...f, starts: `${ymd}T${st}`, ends: `${e.getFullYear()}-${p(e.getMonth() + 1)}-${p(e.getDate())}T${en}`, closes: "" };
+    const e = new Date(`${ymd}T${en}`); e.setDate(e.getDate() + dayOffset);
+    return { ...f, starts: `${ymd}T${st}`, ends: `${e.getFullYear()}-${p(e.getMonth() + 1)}-${p(e.getDate())}T${en}`, closes: f.closes ? toLocalInput(new Date(istMs(f.closes) + (Date.parse(ymd) - Date.parse(first))).toISOString()) : "" };
   });
 }
 
@@ -169,49 +196,54 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, adminUX = true }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean }) {
+export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
-  const closesAt = value.starts ? toLocalInput(new Date(istMs(value.starts) - 60 * 60 * 1000).toISOString()) : "";
+  const closesAt = value.closes || toLocalInput(defaultBookingClose(value));
+  const errorAttrs = (field: string) => error?.field === field ? { "aria-invalid": true, "aria-describedby": "host-event-field-error" } : {};
+  const fieldError = (field: string) => error?.field === field
+    ? <small id="host-event-field-error" className="form-msg err" role="alert">{error.message}</small>
+    : null;
   const cats = CATEGORIES as { id: string; label: string; icon: string }[];
   return (
     <div className="adm-form admin-event-form">
       <div style={{ display: step === undefined || step === 0 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section">Basic information</h4>}
-      <div className="field span2"><label>Title *</label><input aria-label="Title *" value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" /></div>
+      <div className="field span2"><label>Title *</label><input aria-label="Title *" {...errorAttrs("Title *")} value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" />{fieldError("Title *")}</div>
       <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
       <div className="field"><label>Category *</label><select aria-label="Category *" value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
       <AudiencePick value={value.audience} onChange={(v) => set("audience", v)} />
       <DayPartPick value={value.day_part} starts={value.starts} onChange={(v) => set("day_part", v)} />
-      {value.category === "other" && <div className="field"><label>Your category *</label><input aria-label="Your category *" value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus /></div>}
+      {value.category === "other" && <div className="field"><label>Your category *</label><input aria-label="Your category *" {...errorAttrs("Your category *")} value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus />{fieldError("Your category *")}</div>}
       {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
-      <EventTypePicker searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
+      <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
+      {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section">Location</h4>}
-      <div className="field"><label>Area *</label><input aria-label="Area *" value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" /></div>
-      <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} />
-        <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Confirmed, paid (or free) guests see it at the scheduled venue release time."}</small></div>
+      <div className="field"><label>Area *</label><input aria-label="Area *" {...errorAttrs("Area *")} value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" />{fieldError("Area *")}</div>
+      <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} {...errorAttrs("Exact location (Google Maps link)")} />
+        <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Confirmed, paid (or free) guests see it at the scheduled venue release time."}</small>{fieldError("Exact location (Google Maps link)")}</div>
       <div className="field"><label>Landmark <span className="hint">public area only, not the exact venue</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
       <div className="field"><label>Meeting point <span className="hint">private until venue release</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
-      <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} /></div>
+      <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" {...errorAttrs("Full address")} value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} />{fieldError("Full address")}</div>
       {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
-      <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: v ? toLocalInput(new Date(istMs(v) - 60 * 60 * 1000).toISOString()) : "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} /></div>
-      <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => set("ends", e.target.value)} /></div>
-      <div className="field"><label>Booking closes (1 hour before)</label><input aria-label="Booking closes (1 hour before)" type="datetime-local" value={closesAt} readOnly aria-readonly="true" />
-        <small className="muted">Bookings close automatically one hour before the event starts (IST).</small></div>
+      <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" {...errorAttrs("Starts (IST) *")} type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} />{fieldError("Starts (IST) *")}</div>
+      <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" {...errorAttrs("Ends (IST) *")} type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => onChange({ ...value, ends: e.target.value, closes: "" })} />{fieldError("Ends (IST) *")}</div>
+      <div className="field"><label>Booking closes (IST)</label><input aria-label="Booking closes (IST)" {...errorAttrs("Booking closes (IST)")} type="datetime-local" value={closesAt} onChange={(e) => set("closes", e.target.value)} />
+        <small className="muted">Default: free until event ends; paid 2 hours before start. Editable.</small><button type="button" className="adm-link" onClick={() => set("closes", "")}>Use default deadline</button>{fieldError("Booking closes (IST)")}</div>
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section">Seats and price</h4>}
-      <div className="field"><label>Seats *</label><input aria-label="Seats *" type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} /></div>
-      <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => set("price_type", e.target.value)}>
+      <div className="field"><label>Seats *</label><input aria-label="Seats *" {...errorAttrs("Seats *")} type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} />{fieldError("Seats *")}</div>
+      <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => set("price", e.target.value)} /></div>}
+      {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" {...errorAttrs("Price ₹")} type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} />{fieldError("Price ₹")}</div>}
       {adminUX && <h4 className="span2 event-form-section">Event description</h4>}
       <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
-      <div className="field span2"><label>Description</label><textarea aria-label="Description" rows={3} maxLength={600} value={value.blurb} onChange={(e) => set("blurb", e.target.value)} /></div>
-      <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} /></div>
+      <div className="field span2"><label>Description, requirements and expenses *</label><textarea aria-label="Description" {...errorAttrs("Description")} rows={3} maxLength={600} placeholder="Activity, equipment, expenses if applicable, and age restriction only if needed." value={value.blurb} onChange={(e) => set("blurb", e.target.value)} />{fieldError("Description")}</div>
+      <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" {...errorAttrs("How it unfolds (one step per line, max 6)")} rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} />{fieldError("How it unfolds (one step per line, max 6)")}</div>
       <div className="field span2"><label>Tags (comma separated, max 4)</label><input aria-label="Tags (comma separated, max 4)" value={value.tags} onChange={(e) => set("tags", e.target.value)} placeholder="Beginner friendly, Come Alone Club" /><label className="check"><input type="checkbox" checked={value.tags.split(",").some(t=>t.trim().toLowerCase()==="come alone club")} onChange={e=>{const others=value.tags.split(",").map(t=>t.trim()).filter(t=>t&&t.toLowerCase()!=="come alone club");set("tags",(e.target.checked?["Come Alone Club",...others.slice(0,3)]:others).join(", "));}}/> Come Alone Club (one seat per booking)</label></div>
       </div>
     </div>
@@ -266,7 +298,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       if (!detail) throw new Error("Missing event details");
       const full = { ...e, ...detail };
       const f = eventToForm(full);
-      const problem = mode === "publish" ? validateEvent(f) : null;
+      const problem = mode === "publish" ? validateEvent(f, { publish: true }) : null;
       setErr(problem); setPublishNote(""); setOpen(null);
       setEdit({ mode: problem ? "draft" : mode, ev: full, f });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
@@ -299,7 +331,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
-    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event)/.test(problem) ? 1 : 2); return setErr(problem); }
+    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category|Select a cover)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event|Booking closes)/.test(problem) ? 1 : 2); return setErr(problem); }
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
     if (edit.mode === "change" && edit.ev) {
@@ -315,7 +347,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     // a new event repeated on several days (alarm-style): one draft per date, each published
     const more = edit.mode === "new" ? expandRepeat(edit.f, rep).slice(1) : [];
     if (more.length) {
-      for (const g of more) { const p = validateEvent(g); if (p) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${p}`); } }
+      for (const g of more) { const p = validateEvent(g, { publish: submitAfter }); if (p) { setBusy(false); return setErr(`${g.starts.slice(0, 10)}: ${p}`); } }
       const note = submitAfter ? await ask(`Publish ${more.length + 1} dates`, "Note (optional, for the Activity log)", { ok: "Publish" }) : "";
       if (note === null) return setBusy(false);
       let sent = 0;
@@ -452,7 +484,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
           {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
             <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
-            <EventTypePicker searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
+            <EventTypePicker city={edit.f.city_slug} searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>

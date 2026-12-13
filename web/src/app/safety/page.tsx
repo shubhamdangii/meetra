@@ -1,10 +1,10 @@
 import FirstMeetupFaq from "@/components/FirstMeetupFaq";
 import type { Metadata } from "next";
-import { pageMeta } from "@/lib/seo";
+import { sectionMetadata } from "@/lib/content-seo.server";
 import Link from "next/link";
 import { CONFIG } from "@/lib/config";
 
-export const metadata: Metadata = pageMeta({ title: "Help & safety", description: "How minglos keeps plans safe: house rules, reporting someone, blocking, emergency tips, common questions and how to reach us.", path: "/safety/" });
+export const metadata: Metadata = sectionMetadata("safety");
 
 const wa = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Hi ${CONFIG.brand} team, I need help with:`)}` : null;
 

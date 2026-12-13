@@ -1,5 +1,11 @@
+import "@/components/approved-ux.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { PublicEventLinks } from "@/components/PublicEventLinks";
+import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
+import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
+import { getPublicEventSeo } from "@/lib/event-seo.server";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -25,7 +31,7 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/icons/icon-192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
   referrer: "strict-origin-when-cross-origin",
   ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
   manifest: `${BASE}/manifest.webmanifest`,
@@ -52,28 +58,36 @@ const CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [events, hosts, memories] = await Promise.all([getPublicEventSeo(), getPublicHosts(), getPublicMemories()]);
+  const eventPaths = Object.fromEntries(events.map(event => [event.id, event.path]));
+  const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
+  const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
-        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261210-host-cover`} />
+        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261211-host-cover-crop`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=17`} />
         <link rel="stylesheet" href={`${BASE}/your-plans.css?v=1`} />
-        <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=3`} />
+        <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=4`} />
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/free-booking.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/responsive-wrap.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/brand.css?v=1`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
         {IS_STAGING && <div role="status" style={{padding:"8px 16px",textAlign:"center",background:"#f9dc84",color:"#392500",fontWeight:700,fontSize:13}}>STAGING · Test environment — no live bookings or payments</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
+          <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
           <AppProvider>
           <NotificationsProvider>
             <ScrollProgress />
             <ScrollFX />
+            <SiteAnalytics />
             <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
@@ -82,6 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {!IS_STAGING && <InstallBanner />}
           </NotificationsProvider>
           </AppProvider>
+          </PublicEventLinks>
         </AuthProvider>
       </body>
     </html>

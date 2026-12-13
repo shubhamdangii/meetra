@@ -430,3 +430,21 @@ PROFILE_FILTER='user directory|large admin history paging' CHROMIUM_MODULE=/path
 The chain applies 100 SQL migrations with inert Supabase service stubs and synthetic identities; deliberate MFA enforcement activation is skipped. The browser uses isolated response fixtures rather than real Supabase Auth/network requests. Set `USER_SCREENSHOTS` to an existing directory to capture test screenshots.
 
 Release notes: review and apply the new DB migration after approval before publishing the frontend. Host profiles already unlinked before this migration cannot reliably be distinguished from unused first-time invitations, and previously re-linked active accounts are not retroactively revoked. Review those separately; do not automatically change real user roles. Future deletion detaches open assignments for replacement but never reassigns them automatically. Historical rows remain intact; normal cascading account-data deletion remains the existing policy. Do not roll back the reapproval guard by restoring the old automatic linking behaviour.
+
+## Approved mobile UX and aggregate site analytics (2026-12-13 IST)
+
+| Check | Result |
+|---|---|
+| TypeScript, static export, existing and new unit tests | Pass (57 unit tests) |
+| Equal city card bounds, full Ahmedabad/Gandhinagar name, search and selection | Pass in isolated Chromium, 320/390/430/1280px |
+| Booking tracker free, unpaid and pending states; no horizontal overflow | Pass in isolated Chromium at 320/390/1366px |
+| Pending/cancelled/refunded pass denial, community interest settings and filters | Pass in isolated Chromium |
+| Profile premium, member card, valid/invalid profile edits, save, photo, auth and fallback | Focused scenarios passed; legacy city-refresh expectation conflicts with current manual browsing-city persistence (unit-tested existing behaviour). |
+| Existing extended booking-browser suite | Legacy homepage fixture expects 4 photos but gets 3; reproduced in unchanged baseline. Targeted new tracker scenarios pass. |
+| WebKit | Browser downloaded, but GTK4/Graphene system libraries absent and environment cannot install them as root. Actual iPhone engine unverified. |
+| Responsive assets | Build generated smaller files for eligible static photographs; 565 originals total ~69,474 KB vs ~22,530 KB smallest available versions. Selected 480px cover examples 67–69% smaller. Originals preserved; this is not a measured whole-page speedup. |
+| Analytics SQL | Isolated PGlite allowlist, no anonymous read, admin summary and bounded counters passed. Exact SQL approved and applied in live Supabase; table and anonymous grants verified, zero rows before activation. |
+
+Run `npm run test:unit`, `CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/premium-city-regression.cjs`, `PROFILE_FILTER='Booking journey tracker|pending, cancelled and refunded' CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/booking-regression.cjs`, and `PGLITE_MODULE=/path/to/pglite/dist/index.js node tests/audit/site-analytics-db.mjs`. Test the collector from a build with NEXT_PUBLIC_SITE_ANALYTICS_ENABLED=true using `tests/audit/site-analytics-browser.cjs`.
+
+Analytics counts page visits, initial-load LCP and sampled worst interaction duration (not unique users or formal INP). No member identifier, URL parameters or event ID in payload. Admin/host/login/private-pass routes excluded, DNT/GPC honored, no external tracking vendor. Roll back the collector by setting the deploy build flag false; leave aggregate data intact. No live booking, payment, venue, event details, email or WhatsApp configuration changes.

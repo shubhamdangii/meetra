@@ -1,6 +1,8 @@
 // Read-only navigation audit; only synthetic staging accounts, no event/booking mutations.
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import { readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 const origin='https://xzpujadspyhrtassekkd.supabase.co';
 const base=process.env.STAGING_LINK_AUDIT_LOCAL==='1' ? 'http://localhost:3100/meetra-staging/' : 'https://shubhamdangii.github.io/meetra-staging/';
 const password=process.env.STAGING_QA_PASSWORD;
@@ -16,7 +18,7 @@ async function context(width=1366) {
   const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   await ctx.route('**/*',route=>{
     const u=new URL(route.request().url());
-    return u.hostname.endsWith('.supabase.co') && u.origin!==origin ? route.abort() : route.continue();
+    return ((u.hostname.endsWith('.supabase.co') && u.origin!==origin) || ['minglos.in','www.minglos.in'].includes(u.hostname)) ? route.abort() : route.continue();
   });
   return ctx;
 }
@@ -43,6 +45,32 @@ async function menu(page,name) {
   await page.getByRole('menuitem',{name}).first().click();
 }
 try {
+  // Enumerate the actual static export, including all current canonical event,
+  // city, host, game, merch and memory URLs, rather than a stale hard-coded list.
+  const publicRoutes=new Set(['','events/','swipe/','games/','game/?id=secret-santa','play/','santa/','host/','hosts/','merch/','partners/','past/','about/','safety/','login/','event/']);
+  if(process.env.STAGING_LINK_AUDIT_LOCAL==='1'){
+    const root=fileURLToPath(new URL('../out/',import.meta.url));
+    for(const section of ['e','games','hosts','meetups','merch','past']){
+      for(const child of await readdir(root+section,{withFileTypes:true}).catch(()=>[])){
+        if(child.isDirectory() && /^[a-z0-9-]+$/.test(child.name)) publicRoutes.add(section+'/'+child.name+'/');
+      }
+    }
+  }
+  console.log('Public route count: '+publicRoutes.size);
+  for(const width of [1366,390]){
+    const c=await context(width), page=await c.newPage();let errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    for(const target of publicRoutes) await check('Public '+width+'px /'+target,async()=>{
+      errors=[];await go(page,target);
+      await expect(page.getByText('STAGING · Test environment',{exact:false}).first()).toBeVisible({timeout:10000});
+      await expect(page.locator('main').first()).toBeVisible({timeout:10000});
+      await page.waitForTimeout(400);
+      assert.ok(page.url().startsWith(base),'Navigation left staging');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
+      assert.deepEqual(errors,[],'Uncaught JavaScript error');
+    });
+    await c.close();
+  }
   const guest=await context(), p=await guest.newPage();
   await go(p,'past/');
   await p.locator('.diary-card').first().waitFor({timeout:30000});

@@ -1,4 +1,5 @@
 "use client";
+import { usePublicContentPaths, usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { AnimatePresence, motion } from "framer-motion";
@@ -6,13 +7,13 @@ import Link from "next/link";
 import PaidEventPrompt from "../PaidEventPrompt";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
 import styles from "./EventPage.module.css";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { isSoloEvent } from "@/lib/tribes";
 import { cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
-import { useAuth } from "../AuthProvider";
+import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
@@ -64,18 +65,18 @@ function subscribeDesktopEvent(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export default function EventPage() {
-  const id = useSearchParams().get("id");
+export default function EventPage({ eventId, initialSummary }: { eventId?: string; initialSummary?: React.ReactNode }) {
+  const params = useSearchParams();
+  const id = eventId ?? params.get("id") ?? "";
   const auth = useAuth();
-  return <EventDetails key={JSON.stringify([id, auth.me?.id])} />;
+  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} />;
 }
 
-function EventDetails() {
+function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode }) {
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
-  const params = useSearchParams();
   const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
-  const rawId = params.get("id") ?? "";
+  const router = useRouter();
 
   // Old link to a past date? Show the next date of the same plan.
   const e = useMemo(() => {
@@ -84,6 +85,17 @@ function EventDetails() {
     const key = rawId.replace(/-\d{8}$/, "");
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
+  const publicPath = usePublicEventPath(rawId);
+  const { hosts: hostPaths } = usePublicContentPaths();
+  useEffect(() => {
+    if (!rawId || !publicPath.startsWith("/e/") || location.pathname === publicPath) return;
+    const target = new URL(publicPath, location.origin);
+    const params = new URLSearchParams(location.search);
+    params.delete("id");
+    target.search = params.toString();
+    target.hash = location.hash;
+    location.replace(target.href);
+  }, [rawId, publicPath]);
   const hostId = e?.hostId;
   const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
   useEffect(() => {
@@ -106,7 +118,8 @@ function EventDetails() {
   const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
-  useSeoHead(e ? eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left) : null);
+  useSeoHead(e && !indexed ? { ...eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left),
+    canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
   const [bookingEngaged, setBookingEngaged] = useState(false);
@@ -175,7 +188,7 @@ function EventDetails() {
 
   // real events (x…) come from the database: wait for them before saying "not found"
   if (!e && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  if (!ready || (!e && !!rawId && !customLoaded)) return <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
+  if (!ready || (!e && !!rawId && !customLoaded)) return initialSummary ?? <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
@@ -261,7 +274,7 @@ function EventDetails() {
     setRequestError("");
     if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
-    if (auth.enabled && !auth.requireLogin(`/event/?id=${e.id}`)) return;
+    if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = formatSeatIcebreaker(iceQuestion, ice);
     if (!icebreaker) return setRequestError("Answer the question before sending your request.");
     const companionName = friend ? friendName.trim() : null;
@@ -271,6 +284,15 @@ function EventDetails() {
     const submitBtn = (ev.currentTarget as HTMLFormElement).querySelector("button[type=submit]");
     if (auth.enabled) {
       if (!auth.client || !auth.me) return toast("Still loading your account. Try again in a second.");
+      setBusy(true);
+      const member = await auth.refreshMe();
+      setBusy(false);
+      if (!member?.setup) return setRequestError("Could not check your contact details. Please retry.");
+      if (!contactComplete(member)) {
+        auth.rememberNext(e.id === rawId ? publicPath : eventUrl(e));
+        router.push(CONTACT_PATH + "&booking=1");
+        return;
+      }
       if (friend && !full) {
         setBusy(true);
         const { data, error } = await auth.client.rpc("plan_counts", { p_refs: [e.id] });
@@ -365,7 +387,7 @@ function EventDetails() {
       <div>
         <motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{desktop ? title : e.title}</motion.h1>
         {desktop && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
-        {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · booking closed</> : "Ended"}</span>}
+        {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · {closed ? "booking closed" : "booking open"}</> : "Ended"}</span>}
         <div className={styles.facts}>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
             <span>{fmtDay(e.date)} · {e.time}{endLabel}</span></div>
@@ -377,7 +399,7 @@ function EventDetails() {
           <div className={styles.headingAvatars} aria-hidden="true">
             {currentHost?.profile ? <HostAv h={{ ...currentHost.profile, color: "#D8C59D" }} /> : hosts.map(h => <HostAv key={h.name} h={h} />)}
           </div>
-          hosted by {e.hostId ? <Link href={`/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
+          hosted by {e.hostId ? <Link href={hostPaths[e.hostId] ?? `/host-profile/?id=${e.hostId}`} style={{ fontWeight: 800, textDecoration: "underline" }}>{hostNames(e)}</Link> : <b>{hostNames(e)}</b>}{e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</>}
         </div>
       </div>
     </div>
@@ -433,7 +455,7 @@ function EventDetails() {
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The event started before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
               {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
               {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>

@@ -15,7 +15,7 @@ export const POSTER_HEIGHT = 3508;
 export function canCreateRegistrationPoster(e: PosterEvent, now = Date.now()) {
   return !!e.plan_ref && e.status === "approved" && e.display_status === "active" &&
     e.is_active !== false && new Date(e.ends_at).getTime() > now &&
-    Math.min(new Date(e.booking_closes_at).getTime(), new Date(e.starts_at).getTime() - 3600_000) > now;
+    new Date(e.booking_closes_at).getTime() > now;
 }
 
 const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]!));

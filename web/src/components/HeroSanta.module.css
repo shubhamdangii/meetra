@@ -1,16 +1,54 @@
+/* Each fixed word and animated phrase share one unbreakable row.
+   The heading has its own width, independent of the ornament. */
 .heading {
   display: grid;
-  grid-template-columns: minmax(0, max-content) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  justify-content: start;
-  gap: clamp(.6rem, 1.6vw, 1.3rem);
+  gap: .5rem;
+  container-type: inline-size;
 }
-
-.heading :global(.swap-to) {
-  display: inline;
-  clip-path: none;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+.heading :global(.swap-h1) {
+  min-width: 0;
+  width: 100%;
+  font-size: clamp(20px, 7.7cqi, 58px) !important;
+  text-wrap: nowrap;
+}
+.swapLine {
+  display: flex;
+  align-items: baseline;
+  gap: .18em;
+  min-width: 0;
+  line-height: 1.18;
+  white-space: nowrap;
+}
+.swapLine :global(.swap-fixed) { flex: none; }
+.swapLine :global(.swap-from),
+.swapLine :global(.swap-to) {
+  display: inline-block;
+  flex: none;
+  white-space: nowrap;
+}
+.swapLine :global(.swap-word-enter) {
+  display: inline-block;
+  white-space: nowrap;
+  transform-origin: center;
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
+  will-change: auto;
+  animation: headlineWordFlip .42s cubic-bezier(.18,.75,.28,1) both;
+}
+@keyframes headlineWordFlip {
+  0% { -webkit-transform: rotateX(-85deg); transform: rotateX(-85deg); opacity: .55; }
+  65% { -webkit-transform: rotateX(7deg); transform: rotateX(7deg); opacity: 1; }
+  100% { -webkit-transform: rotateX(0); transform: rotateX(0); opacity: 1; }
+}
+/* User explicitly requested a visible flip even when Safari's Reduce Motion
+   preference is on. Keep it limited to this brief, softer word motion. */
+@media (prefers-reduced-motion: reduce) {
+  .heading .swapLine :global(.swap-word-enter) {
+    animation: headlineWordFlip .42s ease-out both !important;
+    animation-duration: .42s !important;
+  }
 }
 
 .hanger {
@@ -73,12 +111,36 @@
 @media (min-width: 601px) and (hover: hover) and (pointer: fine) {
   .heading {
     position: relative;
-    grid-template-columns: minmax(0, max-content);
+    grid-template-columns: minmax(0, 1fr);
     padding-inline-end: var(--hero-santa-space);
   }
-  .hanger { --cord-drop: 110px; position: absolute; inset: -25px 0 auto auto; }
+  .hanger { --cord-drop: 25px; position: absolute; inset: -25px 0 auto auto; }
   .hanger::before { width: 4px; }
   .ornament { width: var(--hero-santa-width); }
+}
+
+/* Keep the ornament in its own narrow column without reserving a long cord or
+   invisible headline variants below the actual title. */
+@media (max-width: 800px) {
+  .heading {
+    display: grid;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline-end: 0;
+    align-items: start;
+    gap: .5rem;
+  }
+  .heading :global(.swap-h1) {
+    font-size: clamp(19px, 8.2cqi, 40px) !important;
+    margin: 0;
+  }
+  .hanger {
+    --cord-drop: 0px;
+    position: relative;
+    inset: auto;
+  }
+  .ornament { width: clamp(50px, 14vw, 66px); }
+  .ornament img { max-height: clamp(50px, 16vw, 76px); object-fit: contain; }
 }
 
 .hanger[data-santa-state="falling"]::before {

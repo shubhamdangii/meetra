@@ -1,6 +1,8 @@
 // Builds every dated meetup from the templates in data.ts, plus small helpers.
 // Dates are relative to "today", so this runs in the browser (never at build time).
 import { CONFIG } from "./config";
+import { GIFT_SPORTS, sportCoverOptions, sportEventCover } from "./gift-sports";
+import { localTemplateCover } from "./template-cities";
 import { cityLabel } from "./cities";
 import { CATEGORIES, PALETTES, TEMPLATES } from "./data";
 import manifest from "./image-manifest.json";
@@ -10,6 +12,8 @@ type Manifest = { events: Record<string, string[]>; templateCovers: Record<strin
 const M = manifest as unknown as Manifest;
 /** Every folder in public/images/events is an event type, named exactly like the folder. */
 export const EVENT_TYPES: string[] = Object.keys(M.events);
+/** Discover uses the reusable type catalogue, never dated event instances. */
+export const DISCOVER_TYPES: string[] = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])];
 /** Site path of an image in an event-type folder (stored in the database as this path). */
 export const typeImagePath = (type: string, file: string) => `/images/events/${encodeURIComponent(type)}/${encodeURIComponent(file)}`;
 /** Images in public/images/events/<type>/ (cover.* first), as usable URLs. */
@@ -32,7 +36,7 @@ export const ideaRef = (type: string, city: string) => `idea-${typeSlug(type)}-$
 /** "idea-uno-chaos-ahmedabad" → { type: "UNO Chaos", city: "ahmedabad" } (null for normal plans) */
 export const ideaFromRef = (ref: string): { type: string; city: string } | null => {
   if (!ref.startsWith("idea-")) return null;
-  for (const t of EVENT_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
+  for (const t of DISCOVER_TYPES) { const pre = `idea-${typeSlug(t)}-`; const city = ref.slice(pre.length); if (ref.startsWith(pre) && CONFIG.cities[city]) return { type: t, city }; }
   return null;
 };
 /** Cover art and photos for an example plan (by its key), from its event-type folder. */
@@ -67,13 +71,13 @@ const indiaDay = (instant: Date) => {
 };
 export const startOfToday = () => indiaDay(new Date());
 export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-/** Real events per city in the week of `today`, Monday to Sunday. Only published events reach this list
- *  (approved, active, not cancelled or deleted, in a live city), so the counts follow them automatically. */
-export function weekCounts(events: MeetEvent[], today: Date): Record<string, number> {
+/** Published, still available-to-view events per city for the current calendar week (Monday to Sunday).
+ * Exclude ended meetups so city counts match the discovery experience. */
+export function weekCounts(events: MeetEvent[], today: Date, now = Date.now()): Record<string, number> {
   const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
   const nextMonday = addDays(monday, 7);
   const out: Record<string, number> = {};
-  for (const e of events) if (e.date >= monday && e.date < nextMonday) out[e.city] = (out[e.city] ?? 0) + 1;
+  for (const e of events) if (isDiscoveryEvent(e) && e.date >= monday && e.date < nextMonday && isExploreEvent(e, now)) out[e.city] = (out[e.city] ?? 0) + 1;
   return out;
 }
 const ymd = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -138,7 +142,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
-      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(c.image_url), image: imgSrc(c.image_url) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
+      tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], photoUrl: imgSrc(sportEventCover(c.event_type, c.image_url)), image: imgSrc(sportEventCover(c.event_type, c.image_url) || localTemplateCover(c.event_type, c.city_slug)) || typeImages(c.event_type)[0] || null, eventType: c.event_type ?? null,
       startInstant: c.starts_at, endInstant: c.ends_at, hostId: c.host_id ?? undefined, bookingClosesAt: c.booking_closes_at ? new Date(c.booking_closes_at) : undefined,
       audience: c.audience ?? "mixed", part: c.day_part ?? undefined,
     });
@@ -149,7 +153,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
   const seen = new Set<string>();
   const list = all.filter((e) => (e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
   list.sort((a, b) => a.date.getTime() - b.date.getTime() || mins(a.time) - mins(b.time));
-  return { all: list, upcoming: list.filter((e) => e.day >= 0), past: list.filter((e) => e.day < 0).reverse() };
+  return { all: list, upcoming: list.filter((e) => e.day >= 0 || endsAt(e).getTime() > Date.now()), past: list.filter((e) => e.day < 0 && endsAt(e).getTime() <= Date.now()).reverse() };
 }
 
 /* ---------- formatting ---------- */
@@ -191,7 +195,11 @@ const COVER_GROUPS: Record<string, string[]> = {
   other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
 };
 
-export function eventCoverChoices(type: string, category: string): { src: string; label: string }[] {
+export function eventCoverChoices(type: string, category: string, city?: string): { src: string; label: string }[] {
+  const local = city && localTemplateCover(type, city);
+  if (local) return [{ src: local, label: `${type} · Local illustration` }];
+  const sports = sportCoverOptions(type);
+  if (sports.length) return sports;
   if (isRunningCoverType(type)) return RUN_COVERS.map((src, i) => ({ src, label: `Run Club illustration ${i + 1}` }));
   const slug = typeSlug(type);
   const illustrations = M.templateCovers[slug];
@@ -251,16 +259,16 @@ export const endsAt = (e: MeetEvent) => {
   const end = indianTime(e.date, mins(e.end));
   return end <= start ? new Date(+end + 86400000) : end;
 };
-/** The event's real-time phase. Booking stops one hour before start, while the event stays live until end. */
+/** The event's real-time phase. Booking and event phases are independent. */
 export const eventPhase = (e: MeetEvent, now = Date.now()): "upcoming" | "live" | "ended" =>
   now < startsAt(e).getTime() ? "upcoming" : now < endsAt(e).getTime() ? "live" : "ended";
 /** Explore is for upcoming and ongoing meetups, not past events. */
 export const isExploreEvent = (e: MeetEvent, now: number) => Number(endsAt(e)) > now;
-/** All events use the same booking cutoff: one hour before the scheduled start. */
-export const bookingClosesAt = (e: MeetEvent) => new Date(startsAt(e).getTime() - 60 * 60 * 1000);
-/** "open" → can request · "closed" → registration closed, event not started · "ended" → the event has started/finished. */
+/** Use the stored booking cutoff, preserving previously published events. */
+export const bookingClosesAt = (e: MeetEvent) => e.bookingClosesAt ?? (hasFreeBooking(e) ? endsAt(e) : new Date(startsAt(e).getTime() - 2 * 3600e3));
+/** "open" → can request · "closed" → registration closed, event not ended · "ended" → the event has finished. */
 export const bookingState = (e: MeetEvent, now = Date.now()): "open" | "closed" | "ended" =>
-  now >= startsAt(e).getTime() ? "ended" : !isDiscoveryEvent(e) || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
+  now >= endsAt(e).getTime() ? "ended" : !isDiscoveryEvent(e) || now >= bookingClosesAt(e).getTime() ? "closed" : "open";
 /** The exact spot is shared 2 hours before the start (8 pm the night before for morning plans). */
 export const addressDropAt = (e: MeetEvent) => {
   const s = startsAt(e);
