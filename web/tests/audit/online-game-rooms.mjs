@@ -27,7 +27,7 @@ try {
   };
   const catalog=(await db.query('select game,mode,minimum from private.game_catalog order by game')).rows;
   assert.equal(catalog.length,22);
-  for (const migration of ['20261213070000_housie_and_game_directory.sql','20261214000000_game_room_ready_and_rematch.sql']) {
+  for (const migration of ['20261213070000_housie_and_game_directory.sql','20261214010000_game_room_ready_and_rematch.sql']) {
     await db.query(await readFile(new URL('../../../supabase/migrations/'+migration,import.meta.url),'utf8'));
   }
   for (const game of ['trivia','housie']) {
