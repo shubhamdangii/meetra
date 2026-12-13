@@ -6,6 +6,7 @@ import { eventSeriesKey, eventUrl, fmtWhen, startsAt } from "@/lib/events";
 import { lockScroll } from "@/lib/scrollLock";
 import { nextPlans } from "@/lib/next-plans";
 import { useApp } from "./AppProvider";
+import { usePublicContentPaths } from "./PublicEventLinks";
 import styles from "./WeekendScrollCard.module.css";
 
 const seenKey = "mt-weekend-scroll-card";
@@ -60,6 +61,7 @@ function playPopupSound(player: PopupAudio | null, dialog: HTMLDialogElement) {
 }
 
 export default function WeekendScrollCard() {
+  const { events: publicPaths } = usePublicContentPaths();
   const { inCity, upcoming, ready, customLoaded } = useApp();
   const [open, setOpen] = useState(false);
   const [slogan, setSlogan] = useState<string>(slogans[0]);
@@ -192,7 +194,7 @@ export default function WeekendScrollCard() {
       {showPlans ? <>
         <h2 id={titleId} ref={heading} tabIndex={-1}>Pick your next plan</h2>
         <ul className={styles.plans}>
-          {plans.map(event => <li key={event.id}><Link href={eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
+          {plans.map(event => <li key={event.id}><Link href={publicPaths[event.id] ?? eventUrl(event)} onClick={() => setOpen(false)}><span>{event.title}</span><small>{fmtWhen(startsAt(event))}</small></Link></li>)}
         </ul>
       </> : <>
         <h2 id={titleId} ref={heading} className={styles.introTitle} tabIndex={-1}>{slogan}</h2>

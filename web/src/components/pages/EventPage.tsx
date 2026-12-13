@@ -18,6 +18,8 @@ import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, Wha
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
 import { useSeoHead } from "@/lib/useSeoHead";
+import { canonicalEventTarget } from "@/lib/public-event-path";
+import { eventOfferAvailability } from "@/lib/event-offer-seo";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
@@ -86,15 +88,12 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     return upcoming.find((x) => `${x.key}-${x.city}` === key);
   }, [rawId, byId, upcoming]);
   const publicPath = usePublicEventPath(rawId);
-  const { hosts: hostPaths } = usePublicContentPaths();
+  const { hosts: hostPaths, events: eventPaths } = usePublicContentPaths();
+  const pathFor = (plan: MeetEvent) => eventPaths[plan.id] ?? eventUrl(plan);
   useEffect(() => {
-    if (!rawId || !publicPath.startsWith("/e/") || location.pathname === publicPath) return;
-    const target = new URL(publicPath, location.origin);
-    const params = new URLSearchParams(location.search);
-    params.delete("id");
-    target.search = params.toString();
-    target.hash = location.hash;
-    location.replace(target.href);
+    if (!rawId) return;
+    const target = canonicalEventTarget(CONFIG.siteUrl, publicPath, location.href);
+    if (target) location.replace(target);
   }, [rawId, publicPath]);
   const hostId = e?.hostId;
   const [hostLookup, setHostLookup] = useState<{ id: number; profile: EventHostProfile | null } | null>(null);
@@ -118,7 +117,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
-  useSeoHead(e && !indexed ? { ...eventSeo(e, counts ? Math.max(0, e.seats - counts.approved_seats) : e.left),
+  useSeoHead(e && !indexed ? { ...eventSeo(e, counts?.approved_seats ?? null),
     canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
@@ -147,6 +146,20 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
     return () => window.clearTimeout(timer);
   }, [e, clock, upcoming]);
+  useEffect(() => {
+    if (!indexed || !e || e.id !== rawId || !counts) return;
+    const node = document.getElementById("public-event-schema");
+    if (!node?.textContent) return;
+    try {
+      const data = JSON.parse(node.textContent);
+      if (data["@id"] !== CONFIG.siteUrl + publicPath + "#event") return;
+      if (!data.offers) return;
+      const availability = eventOfferAvailability(e.seats, counts.approved_seats, bookingState(e, clock) === "open");
+      if (availability) data.offers.availability = availability;
+      else delete data.offers.availability;
+      node.textContent = JSON.stringify(data).replace(/</g, "\\u003c");
+    } catch { /* Never emit guessed or duplicate schema. */ }
+  }, [indexed, e, rawId, counts, clock, publicPath]);
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
@@ -439,7 +452,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
         {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
         {!desktop && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
-        {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={eventUrl(nextDate)}>See next available date →</Link></p>}
+        {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={pathFor(nextDate)}>See next available date →</Link></p>}
         <AnimatePresence mode="wait">
           {(bookingError || countsError || accountUnavailable) ? <div key="booking-error" role="alert">Couldn’t check your booking or availability. <button type="button" onClick={retryBooking}>Retry</button></div> : bookingLoading ? <div key="booking-loading" role="status" aria-live="polite">Checking your booking and seat availability…</div> : waText ? (
             <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
@@ -447,7 +460,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
             <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               <div className="st-ic">{state === "ended" ? "🏁" : "🔒"}</div>
               {ended ? <p>{nextDate ? "Try the next date for this meetup." : "Find another meetup on Explore."}</p> : <><b>{closedTitle}</b><p>{closedText}</p></>}
-              {nextDate ? <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Next date: {fmtDay(nextDate.date)} →</Link> : <Link className="btn btn-white btn-sm" href="/events/">See what&apos;s on →</Link>}
+              {nextDate ? <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Next date: {fmtDay(nextDate.date)} →</Link> : <Link className="btn btn-white btn-sm" href="/events/">See what&apos;s on →</Link>}
             </motion.div>
           ) : showStatus ? (
             <motion.div key="status" className={`status-card s-${myReq!.status} ${styles.bookingStatus}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
@@ -456,7 +469,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
               <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
-              {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={eventUrl(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
+              {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
               {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
               {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
@@ -581,11 +594,11 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       {moreDates.length > 0 && <section className="sec" style={{ paddingBottom: 0 }} aria-labelledby="more-dates-heading">
         <div className="group-head"><h3 id="more-dates-heading">Choose another date</h3></div>
         <ul className={styles.dates}>
-          {moreDates.slice(0, 4).map(x => <li key={x.id}><Link className="btn btn-white btn-sm" href={eventUrl(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}
+          {moreDates.slice(0, 4).map(x => <li key={x.id}><Link className="btn btn-white btn-sm" href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}
         </ul>
         {moreDates.length > 4 && <details key={e.id}>
           <summary className="btn btn-white">Show {moreDates.length - 4} more {moreDates.length === 5 ? "date" : "dates"}</summary>
-          <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={eventUrl(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
+          <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
@@ -674,13 +687,14 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
 }
 
 /** Tab title and schema.org Event data for one event page. */
-function eventSeo(e: MeetEvent, left: number) {
+function eventSeo(e: MeetEvent, approvedSeats: number | null) {
   const city = cityName(e.city), url = `${CONFIG.siteUrl}${eventUrl(e)}`;
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const pic = e.photoUrl || e.image;
   const image = pic ? (/^https:\/\//.test(pic) ? pic : `${CONFIG.siteUrl}${pic.startsWith(base) ? pic.slice(base.length) : pic}`) : `${CONFIG.siteUrl}/og.png`;
   const about = (e.blurb || `A small hosted ${catOf(e.cat).label.toLowerCase()} plan for people coming solo.`).replace(/\s+/g, " ").trim();
   const upcoming = startsAt(e).getTime() > Date.now();
+  const availability = eventOfferAvailability(e.seats, approvedSeats, bookingState(e) === "open");
   return {
     title: `${e.title} · ${city} · ${CONFIG.brand}`,
     data: upcoming ? {
@@ -689,8 +703,7 @@ function eventSeo(e: MeetEvent, left: number) {
       eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
       location: { "@type": "Place", name: `${e.area}, ${city}`, address: { "@type": "PostalAddress", addressLocality: city, addressCountry: "IN" } },
       organizer: { "@type": "Organization", name: CONFIG.brand, url: `${CONFIG.siteUrl}/` },
-      offers: { "@type": "Offer", url, price: e.priceType === "free" ? 0 : e.price, priceCurrency: "INR",
-        availability: left > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut" },
+      ...(e.priceType !== "estimate" ? { offers: { "@type": "Offer", url, price: e.priceType === "free" ? 0 : e.price, priceCurrency: "INR", ...(availability ? { availability } : {}) } } : {}),
     } : undefined,
   };
 }

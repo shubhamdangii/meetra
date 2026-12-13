@@ -1,0 +1,9 @@
+.listing { max-width: 960px; padding-block: 2rem 3rem; }
+.listing h2 { margin-top: 1.75rem; }
+.listing h3 { margin-top: 1rem; }
+.listing p { margin-block: .45rem .75rem; overflow-wrap: anywhere; }
+.listing a { text-decoration: underline; text-underline-offset: .15em; }
+.events { list-style: none; display: grid; gap: 1rem; padding: 0; margin: 1.5rem 0; }
+.events li { border: 1px solid var(--line, #d7d8bb); border-radius: 1rem; padding: 1rem 1.25rem; }
+.events li h2, .events li h3 { font-size: clamp(1.15rem, 2.5vw, 1.45rem); margin: 0 0 .5rem; overflow-wrap: anywhere; }
+.events li p:last-child { margin-bottom: 0; }

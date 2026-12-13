@@ -42,6 +42,7 @@ const STACK_POS = [
   { x: 0.5, y: 60, rotate: 0, scale: 0.8, z: 0, opacity: 0 },
 ];
 export function HeroStack() {
+  const { events: publicPaths } = usePublicContentPaths();
   const { ready, upcoming, inCity, today } = useApp();
   const picks = useMemo(() => {
     const out: MeetEvent[] = []; const seen = new Set<string>();
@@ -80,7 +81,7 @@ export function HeroStack() {
             onDragStart={() => { dragged.current = true; }}
             onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 50 || Math.abs(info.velocity.x) > 400) { setTurn((x) => x + 1); buzz(12); } setTimeout(() => { dragged.current = false; }, 50); }}
             whileDrag={{ scale: 1.05, rotate: 0, cursor: "grabbing" }}>
-            <Link href={eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
+            <Link href={publicPaths[e.id] ?? eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
               <Poster e={e} />
               <div className="sc-body"><FitLine className="meta">{relDay(e.date, today)} · {e.time} · {e.area}</FitLine><FitLine as="h3">{e.title}</FitLine><FitLine className="meta by-line">{hostLine(e)}</FitLine></div>
             </Link>
@@ -472,6 +473,7 @@ const HERO_PREVIEWS = [
 ].map(type => ({ type, image: typeImages(type)[0] })).filter(p => !!p.image);
 
 function HangingHeroCards() {
+  const { events: publicPaths } = usePublicContentPaths();
   const { list, today } = useCityPlans();
   const { city, cities } = useApp();
   const now = useEventPhaseClock(list);
@@ -489,15 +491,15 @@ function HangingHeroCards() {
     </svg>
     {cards.map((card, index) => {
       if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
-        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) 70vw, 440px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
+        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
         <figcaption>{card.item.type}</figcaption>
       </figure>;
       const event = card.item;
       const image = coverOf(event);
       return <figure key={event.id} className={`pol pol-${index}`}>
-        <Link className="pol-event-link" href={eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+        <Link className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
           onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 70vw, 440px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
+          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
           <span className="pol-quip">{event.area}</span>
         </Link>
         <figcaption>{event.title}</figcaption>
@@ -540,7 +542,7 @@ export function SwapHero() {
           <HeroCount />
           <p className="swap-this">This week,</p>
           <div className={santaStyles.heading}>
-            <h1 className="swap-h1">
+            <h1 className="swap-h1" aria-label={SEO_H1}>
               <span className={santaStyles.swapLine}>
                 <span className="swap-fixed">swap</span>{" "}
                 <span className="swap-from"><s key={from} className="swap-word-enter">{from}</s></span>
@@ -554,7 +556,7 @@ export function SwapHero() {
             </h1>
             <HeroSanta />
           </div>
-          <p className="hero-sub">Find small group meetups near you. Pick a date, request a seat, and meet people in real life.</p>
+          <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
             <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
@@ -944,6 +946,7 @@ export function LaptopCategories() {
 
 /* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
 export function Overheard() {
+  const { events: publicPaths } = usePublicContentPaths();
   const { city, byId } = useApp();
   const { data: reviews, loaded } = useFeaturedReviews(city);
   if (!loaded || !reviews.length) return null;
@@ -961,7 +964,7 @@ export function Overheard() {
                 </div>
                 <figcaption>
                   <span><b>{r.first_name}</b> · {title}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></span>
-                  <Link href={e ? eventUrl(e) : "/past/"}>See this plan</Link>
+                  <Link href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
                 </figcaption>
               </motion.figure>
             );
@@ -973,13 +976,14 @@ export function Overheard() {
 
 /* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
 function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: boolean }) {
+  const { events: publicPaths } = usePublicContentPaths();
   const { today } = useApp();
   const img = coverOf(e);
   const phase = eventPhase(e, now);
   const state = phase === "live" ? "live" : phase === "ended" ? "ended" : "";
   return (
-    <Link href={eventUrl(e)} className="pr-row">
-      <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
+    <Link href={publicPaths[e.id] ?? eventUrl(e)} className="pr-row">
+      <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "96px")} alt="" loading="lazy" decoding="async" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className={`pr-price${hasFreeBooking(e) && !soldOut ? " free-row-price" : ""}`}>{soldOut ? "Waitlist" : hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)}</span>
     </Link>
@@ -1012,6 +1016,7 @@ export function PriceRows() {
 
 /* ---------- "Worth the trip": the next out-of-town plan as a wide banner ---------- */
 export function TripBanner() {
+  const { events: publicPaths } = usePublicContentPaths();
   const { ready, list, today } = useCityPlans();
   const e = ready ? list.find((x) => x.cat === "trips") : undefined;
   if (!e) return null;
@@ -1020,7 +1025,7 @@ export function TripBanner() {
     <section className="wrap sec trip-sec">
       <div className="sec-head"><div><span className="eyebrow">Worth the trip</span><h2 className="h2">Out of town. <span className="serif">Plan ahead.</span></h2></div></div>
       <Reveal>
-        <Link href={eventUrl(e)} className="trip-banner">
+        <Link href={publicPaths[e.id] ?? eventUrl(e)} className="trip-banner">
           {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
           <span className="trip-shade" aria-hidden="true" />
           <span className="trip-txt">

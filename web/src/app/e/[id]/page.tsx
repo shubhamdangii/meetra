@@ -31,7 +31,7 @@ export default async function Page({ params }: Props) {
     <p>{event.about}</p>
   </section>;
   return <>
-    {event.verified && !event.ended && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(publicEventSchema(event)) }} />}
+    {event.verified && !event.ended && <script id="public-event-schema" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(publicEventSchema(event)) }} />}
     <Suspense fallback={summary}><EventPage eventId={event.id} initialSummary={summary} /></Suspense>
   </>;
 }
