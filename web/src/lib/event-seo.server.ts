@@ -1,12 +1,13 @@
 import { cache } from "react";
 import { CONFIG } from "./config";
-import { bookingPriceText, bookingPriceLabel, buildEvents, customPlanId, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
+import { bookingPriceText, bookingPriceLabel, bookingState, buildEvents, customPlanId, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
 import { publicAreaLabel } from "./geo";
 import { indexedEventPath, isPublicEventId, readableEventSegment } from "./public-event-path";
 import { OPEN_GRAPH, TWITTER, pageMeta } from "./seo";
+import { eventOfferAvailability, eventOfferValidFrom } from "./event-offer-seo";
 
 type CityRow = { slug: string; name: string };
-type PublishedPlan = CustomPlan & { updated_at: string | null };
+type PublishedPlan = CustomPlan & { updated_at: string | null; approved_at: string | null };
 type Verification = { plan_ref: string; ready: boolean; completed: boolean };
 
 export async function readPublicRows<T>(resource: string, params?: URLSearchParams): Promise<T[]> {
@@ -34,6 +35,25 @@ export const getEventSlugs = cache(async () => {
   return new Map(rows.map(row => [row.plan_id, row.slug]));
 });
 
+/** The existing public RPC exposes aggregate counts only, not guest or booking identities. */
+async function publicSeatCounts(refs: string[]) {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < refs.length; i += 300) {
+    const batch = refs.slice(i, i + 300);
+    try {
+      const response = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/plan_counts`, {
+        method: "POST", headers: { apikey: CONFIG.supabaseAnonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_refs: batch }), cache: "force-cache", signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) { console.warn("Public SEO seat counts unavailable", response.status); continue; }
+      for (const row of await response.json() as { plan_ref: string; approved_seats: number }[]) {
+        if (batch.includes(row.plan_ref) && Number.isFinite(row.approved_seats) && row.approved_seats >= 0) counts.set(row.plan_ref, row.approved_seats);
+      }
+    } catch { console.warn("Public SEO seat counts unavailable"); }
+  }
+  return counts;
+}
+
 export const getPublicEventSeo = cache(async () => {
   // Standard local and test builds do not depend on the production catalogue.
   if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
@@ -42,7 +62,7 @@ export const getPublicEventSeo = cache(async () => {
   const from = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map(n => String(n).padStart(2, "0")).join("-");
   const [plans, cities, verification, slugs] = await Promise.all([
     readPublicRows<PublishedPlan>("custom_plans", new URLSearchParams({
-      select: "id,plan_ref,title,city_slug,category,starts_on,time_label,end_label,starts_at,ends_at,area,price,price_type,status,is_active,deleted_at,blurb,event_type,image_url,updated_at",
+      select: "id,plan_ref,title,city_slug,category,starts_on,time_label,end_label,starts_at,ends_at,area,price,price_type,status,is_active,deleted_at,blurb,event_type,image_url,updated_at,approved_at,seats,booking_closes_at",
       status: "eq.approved", deleted_at: "is.null", is_active: "eq.true", starts_on: `gte.${from}`, order: "id.asc",
     })),
     readPublicRows<CityRow>("cities", new URLSearchParams({ select: "slug,name", is_live: "eq.true", order: "slug.asc" })),
@@ -55,6 +75,7 @@ export const getPublicEventSeo = cache(async () => {
   const flags = new Map(verification.map(row => [row.plan_ref, row]));
   const { all } = buildEvents(today, plans, new Set(), [...cityNames.keys()]);
   const now = Date.now();
+  const counts = await publicSeatCounts(all.filter(e => isDiscoveryEvent(e) && isPublicEventId(e.id) && endsAt(e).getTime() > now).map(e => e.id));
   return all.flatMap(event => {
     const city = cityNames.get(event.city);
     if (!city || !isDiscoveryEvent(event) || !isPublicEventId(event.id)) return [];
@@ -65,7 +86,7 @@ export const getPublicEventSeo = cache(async () => {
     const verified = flags.get(event.id);
     if (ended && !verified?.completed) return [];
     const date = new Intl.DateTimeFormat("en-IN", {
-      timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short",
+      timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric",
       hour: "numeric", minute: "2-digit", hour12: true,
     }).format(start);
     const area = publicAreaLabel(event.area, city);
@@ -79,17 +100,25 @@ export const getPublicEventSeo = cache(async () => {
     if (!segment || !isPublicEventId(segment)) return [];
     const legacySegment = readableEventSegment(event.title, event.id);
     const path = indexedEventPath(segment);
+    const dateLabel = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }).format(start);
+    const availability = eventOfferAvailability(event.seats, counts.get(event.id) ?? null, bookingState(event, now) === "open");
+    const validFrom = eventOfferValidFrom(plan?.approved_at ?? null, start.toISOString());
     const image = publicSeoImage(runningCover(event) || event.image);
     return [{
-      id: event.id, name: event.title, city, citySlug: event.city, area, start: start.toISOString(), end: end.toISOString(),
+      id: event.id, name: event.title, city, citySlug: event.city, category: event.cat, dateLabel, area, start: start.toISOString(), end: end.toISOString(),
       detail, description: `${excerpt} ${detail}.`, about, path, segment, legacySegment, image, ended, lastModified: plan?.updated_at ?? null,
-      verified: !!verified?.ready, price: event.priceType === "free" ? 0 : event.price, estimated: event.priceType === "estimate",
+      availability, validFrom, verified: !!verified?.ready, price: event.priceType === "free" ? 0 : event.price, estimated: event.priceType === "estimate",
     }];
   });
 });
 
 export function publicSeoImage(image: string | null) {
-  if (image?.startsWith("/") && !image.startsWith("//")) return new URL(image, CONFIG.siteUrl).href;
+  if (image?.startsWith("/") && !image.startsWith("//")) {
+    const root = new URL(CONFIG.siteUrl);
+    const base = root.pathname.replace(/\/+$/, "");
+    const relative = base && image.startsWith(base + "/") ? image.slice(base.length) : image;
+    return new URL(relative.slice(1), CONFIG.siteUrl + "/").href;
+  }
   if (image?.startsWith("https://")) {
     try {
       const url = new URL(image);
@@ -104,7 +133,7 @@ export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[numbe
 
 export function publicEventMetadata(event: PublicEventSeo) {
   const shareImage = `${CONFIG.siteUrl}${event.path}share.jpg`;
-  const meta = pageMeta({ title: `${event.name} · ${event.city}`, description: event.description, path: event.path });
+  const meta = pageMeta({ title: `${event.name} · ${event.city} · ${event.dateLabel}`, description: event.description, path: event.path });
   return {
     ...meta,
     openGraph: { ...OPEN_GRAPH, ...meta.openGraph, images: [{ url: shareImage, alt: event.name, width: 1200, height: 630, type: "image/jpeg" }] },
@@ -122,7 +151,7 @@ export function publicEventSchema(event: PublicEventSeo) {
     location: { "@type": "Place", name: event.area, address: { "@type": "PostalAddress", addressLocality: event.city, addressCountry: "IN" } },
     organizer: { "@type": "Organization", "@id": CONFIG.siteUrl + "/#org", name: CONFIG.brand, url: CONFIG.siteUrl + "/" },
     ...(!event.estimated && Number.isFinite(event.price) && event.price >= 0
-      ? { offers: { "@type": "Offer", url, price: event.price, priceCurrency: "INR" } }
+      ? { offers: { "@type": "Offer", url, price: event.price, priceCurrency: "INR", ...(event.availability ? { availability: event.availability } : {}), ...(event.validFrom ? { validFrom: event.validFrom } : {}) } }
       : {}),
   };
 }

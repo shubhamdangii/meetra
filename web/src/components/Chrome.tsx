@@ -458,8 +458,8 @@ function FooterNazar() {
   </div>;
 }
 
-export function Footer() {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link><Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link><Link href="/hosts/">Meet the hosts</Link></>;
+export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
+  const explore = <><Link href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link><Link href="/hosts/">Meet the hosts</Link></>;
   const games = <>{FOOT_GAMES.map(([id, t]) => <Link key={id} href={gamePath(id)}>{t}</Link>)}<Link href="/games/" className="foot-more">All games →</Link></>;
   const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
