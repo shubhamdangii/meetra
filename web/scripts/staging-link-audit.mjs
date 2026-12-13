@@ -9,6 +9,7 @@ const password=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==origin || !password) throw Error('Isolated staging credentials required');
 const browser=await chromium.launch();
 const failures=[];
+const capacityOnly=process.env.STAGING_LINK_AUDIT_FOCUS==='capacity';
 let capacityEventId;
 async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
@@ -47,6 +48,7 @@ async function menu(page,name) {
 try {
   // Enumerate the actual static export, including all current canonical event,
   // city, host, game, merch and memory URLs, rather than a stale hard-coded list.
+  if(!capacityOnly) {
   const publicRoutes=new Set(['','guides/','events/','swipe/','games/','game/?id=secret-santa','play/','santa/','host/','hosts/','merch/','partners/','past/','about/','safety/','login/','event/']);
   if(process.env.STAGING_LINK_AUDIT_LOCAL==='1'){
     const root=fileURLToPath(new URL('../out/',import.meta.url));
@@ -104,7 +106,8 @@ try {
     });
     await ctx.close();
   }
-  for(const role of ['qa-host','qa-host2','qa-host3','qa-admin1','qa-admin2','qa-user2','qa-user3','qa-user4']){
+  }
+  for(const role of capacityOnly?['qa-host','qa-admin1']:['qa-host','qa-host2','qa-host3','qa-admin1','qa-admin2','qa-user2','qa-user3','qa-user4']){
     const ctx=await context(),page=await ctx.newPage();
     await check(role+' login and profile link',async()=>{
       await go(page,'login/'); await login(page,role);
@@ -116,7 +119,9 @@ try {
       if(role==='qa-host'){
         await check('Host capacity form and validation (desktop/mobile)',async()=>{
           const errors=[];page.on('pageerror',e=>errors.push(e.message));
-          await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:'Guests',exact:true}).click();
+          await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:'My events',exact:true}).click();
+          await expect(page.getByRole('button',{name:'Manage guests',exact:true}).first()).toBeVisible({timeout:20000});
+          await page.getByRole('button',{name:'Manage guests',exact:true}).first().click();
           const select=page.locator('.hs-guests').getByRole('combobox').first();
           await expect(select).toBeVisible({timeout:20000});
           const options=await select.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value));
