@@ -7,6 +7,7 @@ const password=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==origin || !password) throw Error('Isolated staging credentials required');
 const browser=await chromium.launch();
 const failures=[];
+let capacityEventId;
 async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
   catch(e) { failures.push(label); console.log('FAIL | '+label+' | '+String(e.message).replaceAll(password,'[redacted]').slice(0,350)); }
@@ -83,10 +84,84 @@ try {
     });
     if(role.startsWith('qa-host')){
       await check(role+' dashboard',async()=>{await menu(page,/Host Dashboard/);await expect(page.getByRole('navigation',{name:'Host workspace'})).toBeVisible({timeout:25000});});
+      if(role==='qa-host'){
+        await check('Host capacity form and validation (desktop/mobile)',async()=>{
+          const errors=[];page.on('pageerror',e=>errors.push(e.message));
+          await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:'Guests',exact:true}).click();
+          const select=page.locator('.hs-guests').getByRole('combobox').first();
+          await expect(select).toBeVisible({timeout:20000});
+          const options=await select.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value));
+          const request=page.getByRole('button',{name:'Request capacity increase',exact:true});
+          let ref;
+          for(const value of options){
+            await select.selectOption(value);
+            // Wait for this event's availability request to resolve before moving on.
+            await expect(page.locator('.hs-guests').getByText(/seats available|Booking review is closed|Availability unavailable/).first()).toBeVisible({timeout:20000});
+            if(await request.isVisible() && await request.isEnabled()){ref=value;break;}
+          }
+          assert.ok(ref,'No open host event with capacity below 500');
+          capacityEventId=Number(ref.match(/^x(\d+)/)?.[1]);
+          assert.ok(capacityEventId,'Expected a saved event id');
+          for(const width of [1366,390]){
+            await page.setViewportSize({width,height:850});
+            await request.click();
+            const extra=page.getByRole('spinbutton',{name:'Additional seats'});
+            const send=page.getByRole('button',{name:'Send request',exact:true});
+            await expect(extra).toBeVisible();
+            await expect(send).toBeDisabled();
+            await page.getByRole('textbox',{name:'Capacity reason'}).fill('Venue verified for a staging-only form check');
+            await extra.fill('0'); await expect(send).toBeDisabled();
+            await extra.fill('501'); await expect(send).toBeDisabled();
+            await extra.fill('1'); await expect(send).toBeEnabled();
+            await expect(page.getByText(/New capacity:/)).toBeVisible();
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
+            await page.getByRole('button',{name:'Cancel',exact:true}).click();
+            await expect(extra).not.toBeVisible();
+          }
+          await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:'Help',exact:true}).click();
+          await expect(page.getByRole('heading',{name:'My capacity requests'})).toBeVisible();
+          await expect(page.getByText('Loading capacity requests…')).not.toBeVisible({timeout:20000});
+          await expect(page.getByText('Could not load capacity requests. Refresh to retry.')).not.toBeVisible();
+          assert.deepEqual(errors,[]);
+          await page.setViewportSize({width:1366,height:850});
+        });
+      }
       await check(role+' public profile',async()=>{await menu(page,/My Host Profile/);await expect(page).toHaveURL(/\/host-profile\/\?id=\d+/);await expect(page.getByRole('link',{name:'Edit host profile'})).toBeVisible({timeout:20000});});
     }
     if(role.startsWith('qa-admin')){
       await check(role+' admin desk navigation',async()=>{await menu(page,/Admin desk/);await expect(page).toHaveURL(/\/admin\/$/);await expect(page.locator('main')).not.toContainText('404');});
+      if(role==='qa-admin1'){
+        await check('Main admin capacity access and form (MFA-aware)',async()=>{
+          assert.ok(capacityEventId,'Host event not found');
+          const errors=[];page.on('pageerror',e=>errors.push(e.message));
+          await go(page,'admin/?tab=events&event='+capacityEventId);
+          const increase=page.getByRole('button',{name:'Increase capacity',exact:true});
+          // CI has password-only QA sessions, never a stored TOTP secret or security bypass.
+          const unlock=page.getByRole('heading',{name:'Unlock admin access',exact:true});
+          await expect(increase.or(unlock)).toBeVisible({timeout:25000});
+          if(await unlock.isVisible()){
+            await expect(page.getByRole('heading',{name:'Admin security',exact:true})).toBeVisible();
+            await expect(increase).not.toBeVisible();
+            await expect(page.getByRole('button',{name:'Confirm increase',exact:true})).not.toBeVisible();
+            console.log('NOTE | MFA gate verified; administrator mutation/form checks require the separate verified browser session');
+            assert.deepEqual(errors,[]);
+            return;
+          }
+          await increase.click();
+          const submit=page.getByRole('button',{name:'Confirm increase',exact:true});
+          await expect(submit).toBeDisabled();
+          await page.getByRole('textbox',{name:'Capacity reason'}).fill('Venue verified for a staging-only form check');
+          await page.getByRole('spinbutton',{name:'Additional seats'}).fill('1');
+          await expect(submit).toBeEnabled();
+          await expect(page.getByText(/New capacity:/)).toBeVisible();
+          await page.getByRole('button',{name:'Cancel',exact:true}).click();
+          await go(page,'admin/?tab=host-support');
+          await expect(page.getByRole('heading',{name:'Seat capacity requests'})).toBeVisible({timeout:25000});
+          await expect(page.getByText('Loading capacity requests…')).not.toBeVisible({timeout:20000});
+          await expect(page.getByText('Could not load capacity requests. Refresh to retry.')).not.toBeVisible();
+          assert.deepEqual(errors,[]);
+        });
+      }
       console.log('NOTE | MFA-protected admin actions are not part of link navigation audit');
     }
     await ctx.close();

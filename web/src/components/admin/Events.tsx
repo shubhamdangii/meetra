@@ -1,4 +1,5 @@
 "use client";
+import { CapacityAction } from "./CapacityAction";
 // Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -458,6 +459,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 {e.display_status === "completed" && <CompletedEventSummary event={e} />}
                 {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
                 {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
+                {statusWord(withX(e)) === "live" && !e.pending_req && Date.now() < Math.min(new Date(e.starts_at).getTime(),new Date(e.booking_closes_at || e.starts_at).getTime()) && <CapacityAction key={e.plan_ref} planRef={e.plan_ref} capacity={e.seats} onChanged={refresh} />}
                 <p className="ev-detail-label">Event actions</p>
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
