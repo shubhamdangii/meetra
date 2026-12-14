@@ -1,11 +1,12 @@
 // This callback is separate from legacy, disabled WhatsApp login.
 import { admin, safeEqual, SUPABASE_URL } from "../_shared/common.ts";
-import { optInCode,isStop,senderMode,validMetaSignature } from "../_shared/booking-whatsapp.ts";
+import { optInCode,isStop,senderMode,validMetaSignature,deliveryDiagnostic } from "../_shared/booking-whatsapp.ts";
 
 const VERIFY = Deno.env.get("WA_BOOKING_VERIFY_TOKEN") ?? "";
 const SECRET = Deno.env.get("WA_BOOKING_APP_SECRET") ?? "";
 const PHONE_ID = Deno.env.get("WA_BOOKING_PHONE_NUMBER_ID") ?? "";
-const sender = senderMode(SUPABASE_URL,Deno.env.get("WA_BOOKING_MODE")??"",Deno.env.get("WA_BOOKING_ALLOWED_RECIPIENTS")??"");
+const MODE = Deno.env.get("WA_BOOKING_MODE")??"";
+const sender = senderMode(SUPABASE_URL,MODE,Deno.env.get("WA_BOOKING_ALLOWED_RECIPIENTS")??"");
 
 Deno.serve(async req=>{
   const url=new URL(req.url);
@@ -41,7 +42,15 @@ Deno.serve(async req=>{
         if(result?.error) retry=true;
       }
       for(const status of value.statuses??[]){
-        if(typeof status?.id!=="string" || !["delivered","read","failed"].includes(status.status)) continue;
+        if(typeof status?.id!=="string") continue;
+        const diagnostic = deliveryDiagnostic(status.status,status.errors);
+        if(!diagnostic) continue;
+        // Only signed callbacks for the allowlisted staging recipients produce
+        // diagnostic logs. Do not expose IDs, numbers or the webhook payload.
+        if(MODE==="staging" && sender.permits(String(status.recipient_id??""))) {
+          console.info("booking_whatsapp_delivery_status", JSON.stringify(diagnostic));
+        }
+        if(diagnostic.status==="sent") continue;
         const result=await admin.rpc("record_booking_whatsapp_receipt",{p_message_id:status.id,p_status:status.status});
         if(result.error) retry=true;
       }
