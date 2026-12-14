@@ -1,7 +1,7 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
 const {chromium,webkit,expect}=require('@playwright/test');
-const port=Number(process.env.ADMIN_TEST_PORT ?? 3132),base='http://127.0.0.1:'+port,root=path.resolve(__dirname,'../..');
+const port=Number(process.env.ADMIN_TEST_PORT ?? 3132),prefix=process.env.ADMIN_TEST_BASE_PATH||'',origin='http://127.0.0.1:'+port,base=origin+prefix,root=path.resolve(__dirname,'../..');
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
@@ -9,8 +9,8 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
- const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||await c.executablePath(),args:c?.args??['--no-sandbox']});const errors=[];
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
+ const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
@@ -26,7 +26,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
-   const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   const req=r.request(),url=new URL(req.url());if(url.origin===origin)return r.continue();
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -312,6 +312,58 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if(role==='member')await p.goto(base+'/admin/?tab=users');
      await expect(p.getByRole('heading',{name:'User management'})).toHaveCount(0);
      await expect(p.getByRole('button',{name:'User management'})).toHaveCount(0);
+     await close(f);
+   }
+ });
+ await check('direct host promotion confirms identity and reports delivery without duplicate writes',async()=>{
+   for(const width of [1366,390]){
+     const f=await fixture({width,initial:'/admin/?tab=users'}),p=f.page;
+     const row={auth_id:ids[1],user_id:uid[1],name:'New Host Member',email:'new@example.invalid',email_verified:true,city_slug:'jaipur',profile_score:90,created_at:new Date().toISOString(),last_sign_in_at:null,banned:false,host_id:null,host_status:null,main_admin:false,admin_cities:[],restore_host_id:null};
+     const other={...row,auth_id:'synthetic-other',name:'Unverified Member',email_verified:false};
+     const banned={...row,auth_id:'synthetic-banned',name:'Banned Member',banned:true};
+     const restored={...row,auth_id:'synthetic-restore',name:'Reapproval Member',restore_host_id:99};
+     let writes=0;let fail=true;
+     await p.route('**/rpc/admin_user_directory',r=>r.fulfill({json:{total:4,rows:[row,other,banned,restored]}}));
+     await p.route('**/rpc/admin_promote_user_to_host',async r=>{
+       writes++;const args=r.request().postDataJSON();
+       expect(args).toEqual({p_user_id:uid[1],p_auth_id:ids[1],p_city:'jaipur',p_note:'Verified by Minglos'});
+       await new Promise(resolve=>setTimeout(resolve,180));
+       if(fail)return r.fulfill({status:400,json:{message:'Promotion unavailable'}});
+       row.host_id=23;row.host_status='active';
+       return r.fulfill({json:{created:true,host_id:23,email:'pending',whatsapp:'disabled'}});
+     });
+     await p.reload();
+     const make=p.getByRole('button',{name:'Make New Host Member a host'});
+     await expect(make).toBeVisible();
+     for(const name of ['Unverified Member','Banned Member','Reapproval Member'])await expect(p.getByRole('button',{name:'Make '+name+' a host'})).toHaveCount(0);
+     await make.click();
+     let modal=p.getByRole('dialog',{name:'New Host Member'});
+     await expect(modal.getByLabel('Host city')).toHaveValue('jaipur');
+     const confirm=modal.getByRole('button',{name:'Confirm and make host'});
+     await expect(confirm).toBeDisabled();
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     await modal.getByRole('button',{name:'Cancel',exact:true}).click();
+     expect(writes).toBe(0);
+     await modal.getByRole('button',{name:'Make host',exact:true}).click();
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     await confirm.click();
+     await expect(modal.getByRole('alert')).toContainText('Host access could not be confirmed');
+     await expect(confirm).toBeDisabled();
+     await modal.getByRole('button',{name:'Close',exact:true}).click();
+     await make.click();
+     modal=p.getByRole('dialog',{name:'New Host Member'});
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     fail=false;
+     await modal.getByRole('button',{name:'Confirm and make host'}).dblclick({force:true});
+     await expect(modal.getByRole('heading',{name:'Host access granted'})).toBeVisible();
+     await expect(modal.getByText('Queued for delivery')).toBeVisible();
+     await expect(modal.getByText('Sending is disabled')).toBeVisible();
+     await expect(modal.getByText('Host desk is open. One in-app notification was sent.')).toBeVisible();
+     expect(writes).toBe(2);
+     await modal.getByRole('button',{name:'Close',exact:true}).click();
+     await expect(make).toHaveCount(0);
+     await expect(p.getByRole('row').filter({hasText:'New Host Member'}).locator('.user-role')).toHaveText('Host');
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
      await close(f);
    }
  });
