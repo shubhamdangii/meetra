@@ -1,6 +1,7 @@
 "use client";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
+import { MyEventPhotoAlbums } from "../EventPhotoAlbums";
 import "../memories.css";
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
@@ -80,6 +81,7 @@ export default function SavedPage() {
         {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">💬 All chats</Link>}
       </section>
       {isHost && <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>}
+      <MyEventPhotoAlbums />
       <nav className="yp-tabs" aria-label="Your plans sections">
         {([["upcoming", "Upcoming", live.length], ["past", "History", past.length + cancelled.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{loading && key !== "saved" ? "…" : count}</span></button>)}

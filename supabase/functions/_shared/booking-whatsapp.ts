@@ -8,6 +8,7 @@ export const templateNames = {
   declined: "minglos_booking_declined",
   cancelled: "minglos_booking_cancelled",
   refund_processed: "minglos_refund_processed",
+  event_photos_ready: "minglos_event_photos_ready",
 } as const;
 export type Kind = keyof typeof templateNames;
 export type Job = { id: string; token: string; kind: Kind; phone: string; title: string; event_date: string; reference: string; amount: number | null };
@@ -36,11 +37,15 @@ export function templatePayload(job: Job, mode: string) {
   if (!isPhone(job.phone) || !Object.hasOwn(templateNames,job.kind)) throw new Error("Invalid WhatsApp job");
   const url = mode === "production" ? "https://minglos.in/saved/" : "https://shubhamdangii.github.io/meetra-staging/saved/";
   const fields = [plain(job.title,"Your Minglos event"),plain(job.event_date,"See event details"),plain(job.reference,"See booking")];
-  if (job.kind === "payment_confirmed" || job.kind === "refund_processed") {
+  if (job.kind === "event_photos_ready") {
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(job.reference)) throw new Error("Invalid event reference");
+    const root = mode === "production" ? "https://minglos.in" : "https://shubhamdangii.github.io/meetra-staging";
+    fields.splice(2,1,root+"/event-photos/?id="+encodeURIComponent(job.reference));
+  } else if (job.kind === "payment_confirmed" || job.kind === "refund_processed") {
     if (typeof job.amount !== "number" || !Number.isSafeInteger(job.amount) || job.amount <= 0) throw new Error("Invalid payment amount");
     fields.push("INR " + (job.amount / 100).toFixed(2));
   }
-  fields.push(url);
+  if (job.kind !== "event_photos_ready") fields.push(url);
   return { messaging_product: "whatsapp", recipient_type: "individual", to: job.phone,
     type: "template", template: { name: templateNames[job.kind], language: { code: "en" },
       components: [{ type: "body", parameters: fields.map(text=>({type:"text",text})) }] } };

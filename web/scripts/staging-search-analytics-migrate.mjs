@@ -23,4 +23,18 @@ try {
   assert.ok(result.rows.find(row=>row.metric==="cls_milli").slow_count>0);
  } finally { await client.query("rollback"); }
  console.log("Isolated staging analytics migration and aggregate smoke test passed.");
+ // Apply the private album migration only to the exact isolated staging DB.
+ const photoMigration=new URL("../../supabase/migrations/20261214120000_private_event_photo_albums.sql",import.meta.url);
+ const photoExists=(await client.query("select to_regclass('private.event_photo_albums') is not null as present")).rows[0].present;
+ if(!photoExists) await client.query(fs.readFileSync(photoMigration,"utf8"));
+ const permissions=(await client.query(`select
+  has_function_privilege('anon','public.get_event_photo_album(text)','execute') as anon_get,
+  has_function_privilege('anon','public.publish_event_photo_album(text,text,integer)','execute') as anon_publish,
+  has_function_privilege('authenticated','public.get_event_photo_album(text)','execute') as member_get,
+  has_table_privilege('authenticated','private.event_photo_albums','select') as member_table,
+  private.event_photo_whatsapp_enabled() as photo_whatsapp`)).rows[0];
+ assert.equal(permissions.anon_get,false);assert.equal(permissions.anon_publish,false);
+ assert.equal(permissions.member_get,true);assert.equal(permissions.member_table,false);
+ assert.equal(permissions.photo_whatsapp,false);
+ console.log("Staging private event photo migration and access/disabled WhatsApp smoke passed.");
 } finally { await client.end(); }

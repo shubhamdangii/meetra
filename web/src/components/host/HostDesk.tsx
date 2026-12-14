@@ -1,6 +1,7 @@
 "use client";
 import { EventCoHosts, SharedHostEvents, useSharedHostEvents } from "./EventCoHosts";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
+import { EventPhotoAlbumButton } from "../EventPhotoAlbums";
 // Host desk (/host/ for approved hosts): propose events → the minglos team approves → live.
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
 import { AnimatePresence, motion } from "framer-motion";
@@ -408,6 +409,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                     <button onClick={() => discard(e)}>Delete</button></>}
                   {e.status === "pending" && <button onClick={() => withdraw(e)}>Withdraw</button>}
                   {["approved", "cancelled"].includes(e.status) && <button className="hs-primary-action" onClick={() => showGuests(e.plan_ref)}>Manage guests</button>}
+                  {e.status === "approved" && <EventPhotoAlbumButton planRef={e.plan_ref} />}
                   {doorPlans.some(p => p.id === e.plan_ref) && <button onClick={() => showDoor(e.plan_ref)}>📷 Door check-in</button>}
                   <details className="hs-more-actions">
                     <summary>More actions</summary>

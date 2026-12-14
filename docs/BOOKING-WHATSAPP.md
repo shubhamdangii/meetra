@@ -121,3 +121,11 @@ screen. Do not submit a mocked test, API acceptance or fabricated recording as
 delivery evidence. Keep the booking sender disabled until configuration and
 approved templates are verified. A test-only transport smoke check cannot
 substitute for the full booking flow.
+
+## Private event photos (disabled by default)
+
+After creating and approving the Meta utility template `minglos_event_photos_ready` (English), a main administrator can enable `event_photo_whatsapp_enabled=true` in private app settings only after the existing booking WhatsApp sender is configured and verified. Missing/false disables this photo channel; there is no retroactive send. Each new/replaced album notifies eligible opted-in attendees only, with a login-gated Minglos link rather than a raw Drive URL. Unpublishing/replacing the album or losing booking eligibility blocks stale sends. Staging retains the existing recipient allowlist.
+
+Template body: Your photos from {{1}} on {{2}} are ready! Open your private Minglos album: {{3}}. Reply STOP to opt out.
+
+Minglos controls access to the event link, not access to a copied Drive folder URL. Hosts must restrict Drive sharing to the eligible recipients' Google accounts for genuinely private photos.

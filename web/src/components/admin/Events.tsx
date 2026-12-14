@@ -1,5 +1,6 @@
 "use client";
 import { CapacityAction } from "./CapacityAction";
+import { EventPhotoAlbumButton } from "../EventPhotoAlbums";
 // Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -472,6 +473,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
                 <div className="acts">
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
+                  {e.status === "approved" && <EventPhotoAlbumButton planRef={e.plan_ref} />}
                   {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
                   <button onClick={() => { setOpen(null); setHist(e); }}>History</button>
                 </div>

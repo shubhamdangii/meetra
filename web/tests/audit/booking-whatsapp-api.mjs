@@ -25,7 +25,7 @@ assert.deepEqual(deliveryDiagnostic("failed",[{code:919000000001}]),{status:"fai
 assert.equal(deliveryDiagnostic("unknown",[]),null);
 assert.equal(providerErrorCode(null),undefined);
 assert.equal(providerErrorCode(1.5),undefined);
-for(const kind of Object.keys(templateNames)){
+for(const kind of Object.keys(templateNames).filter(k=>k!=="event_photos_ready")){
  const p=templatePayload({...job,kind},"staging");
  assert.equal(p.template.name,templateNames[kind]);assert.equal(p.template.language.code,"en");
  const fields=p.template.components[0].parameters.map(p=>p.text);
@@ -33,6 +33,15 @@ for(const kind of Object.keys(templateNames)){
  assert.equal(fields.at(-1),"https://shubhamdangii.github.io/meetra-staging/saved/");
  assert.equal(fields.length,["payment_confirmed","refund_processed"].includes(kind)?5:4);
 }
+for (const mode of ["staging","production"]) {
+ const payload=templatePayload({...job,kind:"event_photos_ready",reference:"c123"},mode);
+ const params=payload.template.components[0].parameters.map(p=>p.text);
+ assert.equal(payload.template.name,"minglos_event_photos_ready");
+ assert.equal(params.length,3);
+ assert.equal(params[2],(mode==="production"?"https://minglos.in":"https://shubhamdangii.github.io/meetra-staging")+"/event-photos/?id=c123");
+ assert.ok(!JSON.stringify(payload).includes("drive.google.com"));
+}
+assert.throws(()=>templatePayload({...job,kind:"event_photos_ready",reference:"https://evil.invalid/"},"staging"));
 const p=templatePayload(job,"production");assert.equal(p.template.components[0].parameters[3].text,"INR 99.00");
 assert.throws(()=>templatePayload({...job,amount:0},"staging"));
 assert.throws(()=>templatePayload({...job,phone:"bad"},"staging"));
@@ -59,4 +68,19 @@ assert.deepEqual(await send(async()=>Response.json({error:{code:"not numeric",me
 assert.deepEqual(await send(async()=>Response.json({}, {status:500})),{outcome:"ambiguous",providerStatus:500});
 assert.deepEqual(await send(async()=>{throw Error("timeout")}),{outcome:"ambiguous"});
 assert.deepEqual(await send(async()=>Response.json({messages:[]})),{outcome:"ambiguous"});
-console.log("PASS: eight template payloads, verified amounts, opt-in parser, staging isolation, provider acceptance, safe delivery diagnostics, rate limit, rejection, ambiguity");
+console.log("PASS: nine template payloads, verified amounts, opt-in parser, staging isolation, provider acceptance, safe delivery diagnostics, rate limit, rejection, ambiguity");
+
+// Run the synthetic SQL regression in the existing staging CI workflow, with a pinned
+// disposable test dependency rather than using a real Supabase database.
+if(process.env.CI==="true" || process.env.PGLITE_MODULE){
+ const {execFileSync}=await import("node:child_process");
+ const {mkdtempSync,rmSync}=await import("node:fs");
+ const {tmpdir}=await import("node:os");
+ const {join}=await import("node:path");
+ const {fileURLToPath,pathToFileURL}=await import("node:url");
+ const dir=mkdtempSync(join(tmpdir(),"minglos-photo-db-"));
+ try {
+   if(!process.env.PGLITE_MODULE) execFileSync("npm",["install","--prefix",dir,"--no-fund","--no-audit","--ignore-scripts","@electric-sql/pglite@0.3.14"],{stdio:"inherit"});
+   execFileSync(process.execPath,[fileURLToPath(new URL("./booking-whatsapp-db.mjs",import.meta.url))],{stdio:"inherit",env:{...process.env,PGLITE_MODULE:process.env.PGLITE_MODULE||pathToFileURL(join(dir,"node_modules/@electric-sql/pglite/dist/index.js")).href}});
+ } finally {rmSync(dir,{recursive:true,force:true});}
+}
