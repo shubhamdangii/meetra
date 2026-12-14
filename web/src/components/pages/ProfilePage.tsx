@@ -286,7 +286,7 @@ function ProfileForm() {
 
       {needsWhatsApp && <section className="pf-whatsapp-reminder" aria-labelledby="pf-whatsapp-title">
         <div><h2 id="pf-whatsapp-title">Add your WhatsApp number</h2><p>Add your number for future meetup updates and venue reminders. Your number stays private.</p></div>
-        <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
+        <Link className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</Link>
       </section>}
 
       <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
