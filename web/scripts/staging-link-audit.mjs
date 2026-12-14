@@ -100,6 +100,16 @@ try {
       await expect(page).toHaveURL(/\/profile\/#my-tribe$/,{timeout:30000});
       await expect(page.locator('#my-tribe')).toBeInViewport({timeout:20000});
     });
+    await check('WhatsApp contact reminder stays in staging '+width,async()=>{
+      await go(page,'profile/');
+      const reminder=page.getByRole('link',{name:'Add number',exact:true});
+      await expect(reminder).toBeVisible({timeout:20000});
+      const target=new URL('profile/?contact=1&from=profile',base);
+      await expect(reminder).toHaveAttribute('href',target.pathname+target.search);
+      await reminder.click();
+      await expect(page).toHaveURL(target.href);
+      await expect(page.locator('main')).not.toContainText('404');
+    });
     await check('Member menu opens plans '+width,async()=>{
       await menu(page,/Your plans/); await expect(page).toHaveURL(/\/saved\/$/);
       await expect(page.locator('main')).not.toContainText('404');
