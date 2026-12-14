@@ -315,6 +315,58 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    }
  });
+ await check('direct host promotion confirms identity and reports delivery without duplicate writes',async()=>{
+   for(const width of [1366,390]){
+     const f=await fixture({width,initial:'/admin/?tab=users'}),p=f.page;
+     const row={auth_id:ids[1],user_id:uid[1],name:'New Host Member',email:'new@example.invalid',email_verified:true,city_slug:'jaipur',profile_score:90,created_at:new Date().toISOString(),last_sign_in_at:null,banned:false,host_id:null,host_status:null,main_admin:false,admin_cities:[],restore_host_id:null};
+     const other={...row,auth_id:'synthetic-other',name:'Unverified Member',email_verified:false};
+     const banned={...row,auth_id:'synthetic-banned',name:'Banned Member',banned:true};
+     const restored={...row,auth_id:'synthetic-restore',name:'Reapproval Member',restore_host_id:99};
+     let writes=0;let fail=true;
+     await p.route('**/rpc/admin_user_directory',r=>r.fulfill({json:{total:4,rows:[row,other,banned,restored]}}));
+     await p.route('**/rpc/admin_promote_user_to_host',async r=>{
+       writes++;const args=r.request().postDataJSON();
+       expect(args).toEqual({p_user_id:uid[1],p_auth_id:ids[1],p_city:'jaipur',p_note:'Verified by Minglos'});
+       await new Promise(resolve=>setTimeout(resolve,180));
+       if(fail)return r.fulfill({status:400,json:{message:'Promotion unavailable'}});
+       row.host_id=23;row.host_status='active';
+       return r.fulfill({json:{created:true,host_id:23,email:'pending',whatsapp:'disabled'}});
+     });
+     await p.reload();
+     const make=p.getByRole('button',{name:'Make New Host Member a host'});
+     await expect(make).toBeVisible();
+     for(const name of ['Unverified Member','Banned Member','Reapproval Member'])await expect(p.getByRole('button',{name:'Make '+name+' a host'})).toHaveCount(0);
+     await make.click();
+     let modal=p.getByRole('dialog',{name:'New Host Member'});
+     await expect(modal.getByLabel('Host city')).toHaveValue('jaipur');
+     const confirm=modal.getByRole('button',{name:'Confirm and make host'});
+     await expect(confirm).toBeDisabled();
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     await modal.getByRole('button',{name:'Cancel',exact:true}).click();
+     expect(writes).toBe(0);
+     await modal.getByRole('button',{name:'Make host',exact:true}).click();
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     await confirm.click();
+     await expect(modal.getByRole('alert')).toContainText('Host access could not be confirmed');
+     await expect(confirm).toBeDisabled();
+     await modal.getByRole('button',{name:'Close',exact:true}).click();
+     await make.click();
+     modal=p.getByRole('dialog',{name:'New Host Member'});
+     await modal.getByLabel('Reason for promotion').fill('Verified by Minglos');
+     fail=false;
+     await modal.getByRole('button',{name:'Confirm and make host'}).dblclick({force:true});
+     await expect(modal.getByRole('heading',{name:'Host access granted'})).toBeVisible();
+     await expect(modal.getByText('Queued for delivery')).toBeVisible();
+     await expect(modal.getByText('Sending is disabled')).toBeVisible();
+     await expect(modal.getByText('Host desk is open. One in-app notification was sent.')).toBeVisible();
+     expect(writes).toBe(2);
+     await modal.getByRole('button',{name:'Close',exact:true}).click();
+     await expect(make).toHaveCount(0);
+     await expect(p.getByRole('row').filter({hasText:'New Host Member'}).locator('.user-role')).toHaveText('Host');
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+     await close(f);
+   }
+ });
  await check('open door list drops a cancelled guest and shows the newly approved guest on focus',async()=>{
    const f=await fixture(),p=f.page;
    const now=new Date();Object.assign(f.state.plans[3],{starts_at:now.toISOString(),starts_on:now.toISOString().slice(0,10),ends_at:new Date(+now+3600000).toISOString()});
