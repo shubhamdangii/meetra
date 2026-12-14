@@ -2,6 +2,7 @@
 import { usePublicContentPaths, usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
+import { EventPhotoAlbumLink } from "../EventPhotoAlbums";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import PaidEventPrompt from "../PaidEventPrompt";
@@ -472,6 +473,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
               {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
+              {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
                 <Link className="btn btn-white btn-sm" href="/saved/">Your Plans →</Link>
                 {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <CommunityChatLink planRef={e.id} />}

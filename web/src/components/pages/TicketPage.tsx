@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
+import { EventPhotoAlbumLink } from "../EventPhotoAlbums";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { CalendarButton, DoorPass, hasDoorPass, InviteBox, STATUS_UI, needsPayment, useMyRequests } from "../plans";
@@ -56,6 +57,7 @@ export default function TicketPage() {
             <p>👋 Look for {CONFIG.brand}&apos;s host sign. Your host starts with a game, so nobody has to break the ice alone.</p>
             <div className="plan-btns"><CalendarButton e={e} /><Link className="btn btn-white btn-sm" href={eventUrl(e)}>Plan details</Link><Link className="btn btn-white btn-sm" href="/games/">🎲 Warm-up games</Link></div>
           </div>
+          <EventPhotoAlbumLink planRef={e.id} />
           <ReviewBox event={e} booking={r} now={now} />
           <InviteBox e={e} />
         </div>
