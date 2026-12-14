@@ -63,6 +63,42 @@ try {
   for(const width of [1366,390]){
     const c=await context(width), page=await c.newPage();let errors=[];
     page.on('pageerror',e=>errors.push(e.message));
+    await check('Explore city switch preserves route and filters '+width,async()=>{
+      errors=[];
+      await go(page,'events/?when=weekend');
+      const expected=new URL('events/?when=weekend',base).href;
+      const picker=page.locator('header .city-btn');
+      await expect(picker).not.toHaveAttribute('aria-label','Choose city',{timeout:30000});
+      await picker.click();
+      const dialog=page.getByRole('dialog',{name:'Choose your city'});
+      const alternative=dialog.locator('button[data-city]:not([aria-current="true"])').first();
+      await expect(alternative).toBeVisible({timeout:20000});
+      const city=await alternative.getAttribute('data-city');
+      await alternative.click();
+      await expect(page).toHaveURL(expected);
+      await expect(page.getByRole('heading',{name:/Explore meetups/i})).toBeVisible();
+      await picker.click();
+      await expect(dialog.locator('button[data-city="'+city+'"]')).toHaveAttribute('aria-current','true');
+      await dialog.getByRole('button',{name:'Close city selector'}).click();
+      assert.deepEqual(errors,[]);
+    });
+    if(width===1366) await check('Wide desktop footer preserves clear link lane',async()=>{
+      await go(page,'saved/');
+      for(const screen of [1366,1200]){
+        await page.setViewportSize({width:screen,height:850});
+        const noOverlap=await page.evaluate(()=>{
+          const charm=document.querySelector('footer [aria-label="Swing the nimbu-mirchi"]');
+          const decoration=charm?.parentElement?.getBoundingClientRect();
+          const links=[...document.querySelectorAll('footer .foot-grid a')];
+          return !!decoration && links.every(link=>{
+            const r=link.getBoundingClientRect(); return !r.width || r.right<=decoration.left || r.left>=decoration.right || r.bottom<=decoration.top || r.top>=decoration.bottom;
+          });
+        });
+        assert.ok(noOverlap,'Footer decoration overlaps links at '+screen+'px');
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
+      }
+      await page.setViewportSize({width,height:850});
+    });
     for(const target of publicRoutes) await check('Public '+width+'px /'+target,async()=>{
       errors=[];await go(page,target);
       await expect(page.getByText('STAGING · Test environment',{exact:false}).first()).toBeVisible({timeout:10000});
