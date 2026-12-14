@@ -108,6 +108,15 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
       assert.deepEqual(errors,[],'Uncaught JavaScript error');
     });
+    await check('Private album guest cannot access Drive '+width,async()=>{
+      errors=[];await go(page,'event-photos/?id=x999999999');
+      await expect(page.getByRole('heading',{name:'Event photos',exact:true})).toBeVisible();
+      await expect(page.getByText('Log in with the Minglos account that booked this event to access private photos.')).toBeVisible({timeout:20000});
+      await expect(page.getByRole('button',{name:'Open Google Drive'})).not.toBeVisible();
+      assert.match(await page.locator('meta[name="robots"]').getAttribute('content')||'',/noindex.*nofollow/i);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
+      assert.deepEqual(errors,[]);
+    });
     await c.close();
   }
   const guest=await context(), p=await guest.newPage();
@@ -136,15 +145,12 @@ try {
       await expect(page).toHaveURL(/\/profile\/#my-tribe$/,{timeout:30000});
       await expect(page.locator('#my-tribe')).toBeInViewport({timeout:20000});
     });
-    await check('WhatsApp contact reminder stays in staging '+width,async()=>{
+    await check('Existing valid WhatsApp contact has no redundant reminder '+width,async()=>{
       await go(page,'profile/');
-      const reminder=page.getByRole('link',{name:'Add number',exact:true});
-      await expect(reminder).toBeVisible({timeout:20000});
-      const target=new URL('profile/?contact=1&from=profile',base);
-      await expect(reminder).toHaveAttribute('href',target.pathname+target.search);
-      await reminder.click();
-      await expect(page).toHaveURL(target.href);
-      await expect(page.locator('main')).not.toContainText('404');
+      // Booking-contact guard QA fixtures now contain valid contact details.
+      // Assert that precondition, rather than wrongly requiring a missing-number CTA.
+      await expect(page.locator('#phone')).toHaveValue(/^[6-9][0-9]{9}$/,{timeout:20000});
+      await expect(page.getByRole('link',{name:'Add number',exact:true})).not.toBeVisible();
     });
     await check('Member menu opens plans '+width,async()=>{
       await menu(page,/Your plans/); await expect(page).toHaveURL(/\/saved\/$/);
@@ -160,6 +166,23 @@ try {
       await menu(page,/My (personal )?profile/);
       await expect(page.locator('#my-tribe')).toBeVisible({timeout:25000});
     });
+    if(role==='qa-host' && !capacityOnly){
+      for(const width of [1366,390]){
+        await check('Missing WhatsApp contact reminder stays in staging '+width,async()=>{
+          await page.setViewportSize({width,height:850});
+          await go(page,'profile/');
+          const reminder=page.getByRole('link',{name:'Add number',exact:true});
+          await expect(reminder).toBeVisible({timeout:20000});
+          assert.ok(!/^[6-9][0-9]{9}$/.test(await page.locator('#phone').inputValue()),'Fixture must have no valid contact');
+          const target=new URL('profile/?contact=1&from=profile',base);
+          await expect(reminder).toHaveAttribute('href',target.pathname+target.search);
+          await reminder.click();
+          await expect(page).toHaveURL(target.href);
+          await expect(page.locator('main')).not.toContainText('404');
+        });
+      }
+      await page.setViewportSize({width:1366,height:850});
+    }
     if(role.startsWith('qa-host')){
       await check(role+' dashboard',async()=>{await menu(page,/Host Dashboard/);await expect(page.getByRole('navigation',{name:'Host workspace'})).toBeVisible({timeout:25000});});
       if(role==='qa-host'){
@@ -167,6 +190,28 @@ try {
           const errors=[];page.on('pageerror',e=>errors.push(e.message));
           await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:'My events',exact:true}).click();
           await expect(page.getByRole('button',{name:'Manage guests',exact:true}).first()).toBeVisible({timeout:20000});
+          if(!capacityOnly) {
+            for(const width of [1366,390]){
+              await page.setViewportSize({width,height:850});
+              const share=page.getByRole('button',{name:/Share event photos/}).first();
+              await expect(share).toBeVisible({timeout:20000});
+              await share.click();
+              const dialog=page.getByRole('dialog',{name:'Share event photos',exact:true});
+              const url=dialog.getByLabel('Google Drive folder link');
+              await expect(url).toBeVisible({timeout:20000});
+              const publish=dialog.getByRole('button',{name:/^(Publish|Replace) and notify$/});
+              await url.fill('https://drive.google.com.invalid/drive/folders/MinglosSyntheticQa123');
+              await expect(publish).toBeDisabled();
+              await expect(dialog.getByText('Enter a valid HTTPS Google Drive folder link.')).toBeVisible();
+              await url.fill('https://drive.google.com/drive/folders/MinglosSyntheticQa123');
+              await expect(publish).toBeEnabled();
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
+              await dialog.getByRole('button',{name:'Close',exact:true}).click();
+              await expect(dialog).not.toBeVisible();
+            }
+            await page.setViewportSize({width:1366,height:850});
+            console.log('PASS | Private album host form and folder validation (desktop/mobile) with no publication');
+          }
           await page.getByRole('button',{name:'Manage guests',exact:true}).first().click();
           const select=page.locator('.hs-guests').getByRole('combobox').first();
           await expect(select).toBeVisible({timeout:20000});
