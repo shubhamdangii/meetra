@@ -83,7 +83,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       store.set(BROWSING_CITY_KEY, chosen);
       store.set("mt-city", chosen);
       setSoon(false);
-    }, () => window.location.assign(absUrl("/")));
+    }, () => {
+      // Explore already filters its catalogue from this context. Keep its URL,
+      // search/filter state and scroll position when a different city is picked.
+      if (path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
+    });
   };
   const [saved, setSaved] = useState<string[]>([]);
   const savedRef = useRef<string[]>([]);
