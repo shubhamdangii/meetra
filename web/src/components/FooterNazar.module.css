@@ -133,3 +133,11 @@
     height: 155px;
   }
 }
+
+/* Give the swinging charm a dedicated lane on wide screens. The link grid
+   must never run behind the animated art or its interactive hit target. */
+@media (min-width: 1200px) {
+  .footer { --nazar-width: clamp(6.5rem, 10vw, 9rem); }
+  .linkArea { padding-inline-end: calc(var(--nazar-width) + var(--nazar-gutter)); }
+  .linkArea :global(.wordmark) { font-size: clamp(3.9rem, 10vw, 10rem); }
+}
