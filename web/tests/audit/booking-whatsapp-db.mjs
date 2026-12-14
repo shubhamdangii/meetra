@@ -35,10 +35,10 @@ try {
  alter table public.custom_plans add column host_id bigint;
  create table private.test_hosts (user_id uuid primary key,host_id bigint);
  create table private.test_admins (user_id uuid primary key,city_slug text);
- create function private.my_host_id() returns bigint language sql stable security definer set search_path='' as $select host_id from private.test_hosts where user_id=private.current_user_id()$;
- create function private.is_city_admin(city text) returns boolean language sql stable security definer set search_path='' as $select exists(select 1 from private.test_admins where user_id=private.current_user_id() and (city_slug=city or city_slug='*')) and current_setting('test.aal',true)='aal2'$;
- create function private.is_team() returns boolean language sql stable security definer set search_path='' as $select exists(select 1 from private.test_admins where user_id=private.current_user_id())$;
- create function private.log(text,text,text,text,jsonb) returns void language plpgsql as $begin return; end$;
+ create function private.my_host_id() returns bigint language sql stable security definer set search_path='' as $fixture$select host_id from private.test_hosts where user_id=private.current_user_id()$fixture$;
+ create function private.is_city_admin(city text) returns boolean language sql stable security definer set search_path='' as $fixture$select exists(select 1 from private.test_admins where user_id=private.current_user_id() and (city_slug=city or city_slug='*')) and current_setting('test.aal',true)='aal2'$fixture$;
+ create function private.is_team() returns boolean language sql stable security definer set search_path='' as $fixture$select exists(select 1 from private.test_admins where user_id=private.current_user_id())$fixture$;
+ create function private.log(text,text,text,text,jsonb) returns void language plpgsql as $fixture$begin return; end;$fixture$;
  create table public.admin_notifications(id bigint generated always as identity primary key,user_id uuid,kind text,title text,body text,link text,read_at timestamptz);
  alter table public.admin_notifications enable row level security;
  grant select on public.admin_notifications to authenticated;
