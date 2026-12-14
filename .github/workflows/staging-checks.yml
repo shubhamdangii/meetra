@@ -37,6 +37,12 @@ jobs:
         run: npm run build
       - run: node scripts/search-export-audit.mjs out local
       - run: npx playwright install --with-deps chromium
+      - name: User management and direct host promotion browser regressions
+        env:
+          HOST_PLAYWRIGHT_CHROMIUM: "1"
+          ADMIN_TEST_BASE_PATH: /meetra
+          PROFILE_FILTER: 'direct host promotion|user directory searches'
+        run: node tests/audit/admin-desk-regression.cjs
       - name: Desktop and mobile guide regressions
         run: |
           node tests/qa/serve.mjs &
