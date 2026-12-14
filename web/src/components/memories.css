@@ -1,10 +1,29 @@
 .memory-photo-unavailable{display:grid;place-items:center;min-height:180px;width:100%;background:#edf0e7;color:#475131;font-size:14px;padding:24px}
-.diary-facts>span,.diary h1,.diary-reviews p{min-width:0;overflow-wrap:anywhere}
+.diary h1,.diary-reviews p{min-width:0;overflow-wrap:anywhere}
+.diary-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.75fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+.diary-facts > div {
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.diary-facts dt { color: var(--muted); font-size: 12px; }
+.diary-facts dd { margin: 2px 0 0; font-weight: 750; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.diary-facts a { text-decoration: underline; text-underline-offset: 2px; }
+@media(max-width:600px) {
+  .diary-facts { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+}
 .diary-next{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
 .diary-next h2,.diary-next p{width:100%}
 .rate-box textarea{font-size:16px;width:100%;min-width:0}
 .rate-stars button,.rv-tags button{min-width:44px;min-height:44px}
-@media(max-width:380px){.diary-facts{grid-template-columns:1fr 1fr}.diary-review-head{flex-wrap:wrap;gap:12px}}
+@media(max-width:380px){.diary-review-head{flex-wrap:wrap;gap:12px}}
 
 /* Keep photo navigation available on touch screens as well as swipe. */
 @media(max-width:720px){.lightbox .lb-nav{display:grid;place-items:center;top:auto;bottom:24px;transform:none}.lightbox .lb-nav.prev{left:calc(50% - 58px)}.lightbox .lb-nav.next{right:calc(50% - 58px)}}

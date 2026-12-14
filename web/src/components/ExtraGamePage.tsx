@@ -24,9 +24,10 @@ function ExtraGameContent({ game }: { game: ExtraGame }) {
   const [playing, setPlaying] = useGameState("opened", false);
   useGameExitGuard(playing);
   const image=(process.env.NEXT_PUBLIC_BASE_PATH ?? "")+`/images/games/thumbnails/${game.id}-540.webp`;
+  const compactSpotHeader = playing && game.id === "spot-the-switch";
   return <div className="wrap game-wrap mg-native-game">
     <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>
-    <section className="mg-native-header">
+    <section className={`mg-native-header${compactSpotHeader ? " mg-spot-active" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img alt="" src={image} width={540} height={360} />
       <div className="gm-head">
@@ -66,105 +67,139 @@ function PaperCaller() {
   </div>;
 }
 
-const objects = [
-  ["🙂","🙁"],["🌕","🌗"],["☕","🥤"],["🍏","🍎"],["🐈","🐕"],["🎸","🎻"],["👟","🥾"],["🎈","🎀"],
-  ["🌂","☂️"],["👓","🕶️"],["📗","📕"],["🚌","🚎"],["🥕","🌽"],["🚲","🛴"],["🍋","🍊"],["🎧","🎤"],
-  ["🌵","🪴"],["🫖","🧉"],["🍇","🫐"],["🎲","🧩"],["🍰","🧁"],["🐢","🐸"],["🎬","🎥"],["🥁","🎷"],
-  ["📷","📹"],["🦋","🐝"],["🍍","🥭"],["🚀","🛸"],["👑","🎩"],["🔑","🔒"],["⚽","🏀"],["🌷","🌻"],
-  ["🐙","🦑"],["🦊","🐺"],["🥐","🥨"],["❄️","💧"],
+const spotSymbols = [
+  ["🌕", "🌖"], ["🌒", "🌘"], ["🕐", "🕑"], ["🕓", "🕔"], ["❤️", "🧡"],
+  ["🙂", "🙃"], ["😐", "😑"], ["🍏", "🍎"], ["🍋", "🍊"], ["🔑", "🗝️"],
+  ["💿", "📀"], ["☀️", "🌤️"], ["🌂", "☂️"], ["📗", "📘"], ["🚌", "🚎"],
+  ["🦊", "🐺"], ["💌", "📩"], ["🔷", "🔹"], ["🌷", "🌹"], ["🎧", "🎤"],
+  ["🌵", "🪴"], ["🎲", "🧩"], ["🏀", "⚽"], ["🐢", "🐸"], ["🌟", "⭐"],
+  ["🎬", "🎥"], ["📷", "📹"], ["🚀", "🛸"], ["👑", "🎩"], ["🚲", "🛴"],
+  ["🧋", "🥤"], ["🧁", "🍰"], ["🎈", "🎀"], ["🔒", "🔓"], ["🕯️", "💡"], ["🟣", "🔵"],
 ];
-const spotLevels = [{ size: 4, changes: 4 }, { size: 5, changes: 5 }, { size: 6, changes: 5 }];
-const roundSeconds = 60;
-const intermissionSeconds = 30;
+const spotLevels = [
+  { name: "First look", size: 4, changes: 5, seconds: 45 },
+  { name: "Close call", size: 5, changes: 6, seconds: 38 },
+  { name: "Eagle eye", size: 6, changes: 7, seconds: 32 },
+];
+const spotMarks = ["dot", "diamond", "dash"] as const;
+const spotCorners = ["top left", "top right", "bottom right", "bottom left"] as const;
+type SpotTile = { emoji: string; mark: number; corner: number };
 type SpotPhase = "ready" | "playing" | "intermission" | "timed-out" | "finished";
+type SpotRound = { level: number; tiles: [SpotTile, SpotTile][]; changed: number[]; found: number[]; deadline: number; phase: SpotPhase };
+const wrongTapPenalty = 4;
+const nextLevelDelay = 30;
+
+function newSpotRound(level: number): SpotRound {
+  const { size, changes, seconds } = spotLevels[level];
+  const count = size * size;
+  const changed = shuffle(range(count)).slice(0, changes);
+  const tiles = shuffle(spotSymbols).slice(0, count).map(([emoji, alternate], index): [SpotTile, SpotTile] => {
+    const original = { emoji, mark: Math.floor(Math.random() * spotMarks.length), corner: Math.floor(Math.random() * spotCorners.length) };
+    const change = changed.indexOf(index);
+    if (change < 0) return [original, original];
+    if (level === 0 || (level === 1 && change % 2 === 0)) return [original, { ...original, emoji: alternate }];
+    if (change % 2 === 0) return [original, { ...original, corner: (original.corner + 1 + Math.floor(Math.random() * 3)) % 4 }];
+    return [original, { ...original, mark: (original.mark + 1 + Math.floor(Math.random() * 2)) % 3 }];
+  });
+  return { level, tiles, changed, found: [], deadline: Date.now() + seconds * 1000, phase: "playing" };
+}
 
 function SpotSwitch() {
-  const [level, setLevel] = useGameState("spot.level", 0);
-  const [board, setBoard] = useGameState<string[][]>("spot.board", []);
-  const [changed, setChanged] = useGameState<number[]>("spot.changed", []);
-  const [found, setFound] = useGameState<number[]>("spot.found", []);
-  const [phase, setPhase] = useGameState<SpotPhase>("spot.phase", "ready");
-  const [deadline, setDeadline] = useGameState("spot.deadline", 0);
-  const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+  const [round, setRound] = useGameState<SpotRound>("spot.challenge", { level: 0, tiles: [], changed: [], found: [], deadline: 0, phase: "ready" });
+  const [now, setNow] = useState(() => Date.now());
   const [miss, setMiss] = useState<number | null>(null);
-  const { size, changes } = spotLevels[level];
+  const { level, tiles, changed, found, phase, deadline } = round;
+  const settings = spotLevels[level];
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
 
   const start = useCallback((next: number) => {
-    const { size, changes } = spotLevels[next];
-    const cells = size * size;
-    setLevel(next);
-    setBoard(shuffle(objects).slice(0, cells));
-    setChanged(shuffle(range(cells)).slice(0, changes));
-    setFound([]);
+    setNow(Date.now());
     setMiss(null);
-    setSeconds(roundSeconds);
-    setDeadline(Date.now() + roundSeconds * 1000);
-    setPhase("playing");
-  }, []);
+    setRound(newSpotRound(next));
+  }, [setRound]);
 
   useEffect(() => {
     if (phase !== "playing" && phase !== "intermission") return;
     const tick = () => {
-      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      setSeconds(remaining);
-      if (remaining > 0) return;
+      const current = Date.now();
+      setNow(current);
+      if (current < deadline) return;
       if (phase === "intermission") start(level + 1);
-      else setPhase("timed-out");
+      else setRound(previous => previous.deadline === deadline && previous.phase === "playing" ? { ...previous, phase: "timed-out" } : previous);
     };
-    const interval = window.setInterval(tick, 100);
+    tick();
+    const interval = window.setInterval(tick, 150);
     return () => window.clearInterval(interval);
-  }, [deadline, level, phase, start]);
+  }, [deadline, level, phase, setRound, start]);
+
+  useEffect(() => {
+    if (miss === null) return;
+    const timer = window.setTimeout(() => setMiss(null), 600);
+    return () => window.clearTimeout(timer);
+  }, [deadline, miss]);
 
   function pick(index: number) {
-    if (phase !== "playing" || Date.now() >= deadline || found.includes(index)) return;
+    const current = Date.now();
+    if (phase !== "playing" || current >= deadline || found.includes(index)) return;
+    setNow(current);
     if (!changed.includes(index)) {
       setMiss(index);
+      setRound(previous => {
+        if (previous.phase !== "playing" || current >= previous.deadline) return previous;
+        const nextDeadline = previous.deadline - wrongTapPenalty * 1000;
+        return { ...previous, deadline: nextDeadline, phase: nextDeadline <= current ? "timed-out" : "playing" };
+      });
       return;
     }
+
     setMiss(null);
-    const nextFound = [...found, index];
-    setFound(nextFound);
-    if (nextFound.length !== changes) return;
-    if (level === spotLevels.length - 1) {
-      setPhase("finished");
-      return;
-    }
-    setSeconds(intermissionSeconds);
-    setDeadline(Date.now() + intermissionSeconds * 1000);
-    setPhase("intermission");
+    setRound(previous => {
+      if (previous.phase !== "playing" || current >= previous.deadline || previous.found.includes(index)) return previous;
+      const next = [...previous.found, index];
+      if (next.length < settings.changes) return { ...previous, found: next };
+      if (level === spotLevels.length - 1) return { ...previous, found: next, phase: "finished" };
+      return { ...previous, found: next, deadline: current + nextLevelDelay * 1000, phase: "intermission" };
+    });
   }
 
   return <>
-    <div className="og-row">
-      <strong>Level {level + 1} of {spotLevels.length}</strong>
-      {phase === "playing" && <span className="pill" role="timer">{seconds}s</span>}
-      {phase === "ready" && <button className="btn btn-sun" onClick={() => start(0)}>Start level</button>}
-      {phase === "timed-out" && <button className="btn btn-sun" onClick={() => start(level)}>Retry level</button>}
-      {phase === "finished" && <button className="btn btn-sun" onClick={() => start(0)}>Play again</button>}
+    <div className="mg-spot-hud">
+      <div><span className="eyebrow">Level {level + 1} of {spotLevels.length}</span><h2>{settings.name}</h2></div>
+      {phase === "playing"
+        ? <div className="mg-spot-timer" data-urgent={seconds <= 10} role="timer" aria-label="Seconds remaining">{seconds}s</div>
+        : phase !== "intermission" && <button className="btn btn-sun" type="button" onClick={() => start(phase === "timed-out" ? level : 0)}>
+          {phase === "timed-out" ? "Retry level" : phase === "finished" ? "Play again" : "Start level"}
+        </button>}
     </div>
-    <p>Compare the two {size} × {size} boards and tap the {changes} objects that changed. You get one minute per level.</p>
-    {phase === "intermission" && <div className="og-row mg-spot-intermission">
-      <strong role="status">Level cleared! Level {level + 2} starts in</strong>
-      <span className="pill" role="timer">{seconds}s</span>
-      <button className="btn btn-sun" onClick={() => start(level + 1)}>Start now</button>
+    {phase === "ready" && <p className="mg-spot-rule">Compare the boards. Tap a changed emoji or corner mark. A wrong tap costs {wrongTapPenalty} seconds.</p>}
+    {phase === "playing" && <div className="mg-spot-progress">
+      <progress aria-label="Switches found" max={settings.changes} value={found.length} />
+      <span>{found.length}/{settings.changes} found</span>
     </div>}
-    {board.length > 0 && <div className="mg-compare">
-      {["Left", "Right"].map((side, sideIndex) => <section key={side}>
+    {phase === "intermission" && <div className="mg-spot-intermission">
+      <strong role="status">Level cleared!</strong>
+      <span role="timer" aria-label="Seconds until next level">{seconds}s</span>
+      <button className="btn btn-sun btn-sm" type="button" onClick={() => start(level + 1)}>Start now</button>
+    </div>}
+    {tiles.length > 0 && <div className="mg-compare">
+      {["Original", "Remix"].map((side, sideIndex) => <section className="mg-spot-board" key={side} aria-label={side}>
         <h3>{side}</h3>
-        <div className="mg-object-grid" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
-          {board.map((pair, index) => {
-            const isChanged = changed.includes(index);
+        <div className="mg-object-grid" style={{ gridTemplateColumns: `repeat(${settings.size}, minmax(0, 1fr))` }}>
+          {tiles.map((pair, index) => {
             const isFound = found.includes(index);
-            const object = pair[sideIndex === 1 && isChanged ? 1 : 0];
+            const tile = pair[sideIndex];
             return <button key={index} type="button" disabled={phase !== "playing" || isFound}
-              className={isFound ? "matched" : phase === "timed-out" && isChanged ? "missed" : miss === index ? "wrong" : ""}
-              aria-label={`${side} item ${index + 1} ${object}`} onClick={() => pick(index)}>{object}</button>;
+              className={isFound ? "matched" : phase === "timed-out" && changed.includes(index) ? "missed" : miss === index ? "wrong" : ""}
+              aria-label={`${side} item ${index + 1}: ${tile.emoji}, ${spotMarks[tile.mark]} at ${spotCorners[tile.corner]}`} onClick={() => pick(index)}>
+              <span aria-hidden="true">{tile.emoji}</span>
+              <i aria-hidden="true" className="mg-spot-mark" data-shape={spotMarks[tile.mark]} data-corner={tile.corner} />
+            </button>;
           })}
         </div>
       </section>)}
     </div>}
-    {phase !== "ready" && phase !== "intermission" && <p role="status">
-      {phase === "finished" ? "All three levels cleared." : `${phase === "timed-out" ? "Time’s up. " : ""}${found.length} of ${changes} found.`}
+    {phase !== "ready" && <p className="mg-spot-feedback" role="status">
+      {phase === "finished" ? "All three levels cleared." : phase === "timed-out" ? `Time’s up. ${found.length} of ${settings.changes} found.` : miss !== null ? `No switch there. −${wrongTapPenalty}s` : phase === "playing" ? `${found.length} of ${settings.changes} found. Wrong tap: −${wrongTapPenalty}s` : ""}
     </p>}
   </>;
 }

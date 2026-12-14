@@ -66,16 +66,73 @@
 .mg-sketch[hidden] { display: none; }
 @media(max-width:600px) { .mg-native-header { grid-template-columns: minmax(0,1fr); } }
 
-.mg-spot-intermission {
-  padding: 10px 12px;
-  background: var(--cream, #f4f5e9);
-  border: 1px solid var(--bd);
-  border-radius: 12px;
+.mg-native-header.mg-spot-active { grid-template-columns: minmax(0, 1fr); padding: 10px 0; border: 0; }
+.mg-spot-active > img,.mg-spot-active .gm-head > :not(h1) { display: none; }
+.mg-spot-active .gm-head h1 { margin: 0; font-size: clamp(28px, 5vw, 46px); }
+.mg-native-game .mg-spot-panel {
+  gap: 12px;
+  color: #fbf7ff;
+  background: linear-gradient(155deg, #302345, #1d1a2d 70%);
+  border: 1px solid #534266;
+  border-radius: 24px;
+  box-shadow: 0 16px 34px #23183726;
 }
-.mg-compare .mg-object-grid { gap: clamp(2px, .5vw, 4px); }
-.mg-compare .mg-object-grid button { font-size: clamp(11px, 3.8vw, 37px); }
+.mg-spot-hud { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mg-spot-hud .eyebrow { color: #d6c2ec; }
+.mg-spot-hud h2 { font-size: clamp(22px, 4vw, 34px); line-height: 1.1; margin-top: 3px; }
+.mg-spot-timer {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #493a5e;
+  color: #fff;
+  white-space: nowrap;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.mg-spot-timer[data-urgent="true"] { background: #f8c8d8; color: #53243b; }
+.mg-spot-rule,.mg-spot-feedback { font-size: 13px; color: #e1d4ed; min-height: 18px; }
+.mg-spot-progress { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 12px; }
+.mg-spot-progress progress { flex: 1; width: 0; height: 8px; accent-color: #eaff5c; }
+.mg-spot-intermission { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; background: #3c3150; border-radius: 12px; }
+.mg-spot-intermission button { margin-left: auto; }
+.mg-spot-board { min-width: 0; border: 1px solid #5b496f; border-radius: 15px; background: #3a3050; padding: clamp(5px, 1.3vw, 12px); }
+.mg-spot-board h3 { color: #f5eaff; font-size: 12px; font-weight: 800; margin: 0 0 6px; letter-spacing: .03em; }
+.mg-spot-board + .mg-spot-board { background: #453454; }
+.mg-compare .mg-object-grid { gap: clamp(2px, .55vw, 6px); }
+.mg-compare .mg-object-grid button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #f4e8ff;
+  color: #352644;
+  border: 1px solid #d9c1eb;
+  border-radius: clamp(4px, 1vw, 10px);
+  font-size: clamp(13px, 3.7vw, 34px);
+  line-height: 1;
+  touch-action: manipulation;
+}
+.mg-compare .mg-object-grid button:focus-visible { outline: 2px solid #eaff5c; outline-offset: 1px; z-index: 1; }
+.mg-compare .mg-object-grid button.matched { background: #e0ee93; border-color: #a1bf2d; opacity: 1; }
+.mg-compare .mg-object-grid button.wrong,.mg-compare .mg-object-grid button.missed { background: #f6c1d6; border-color: #b9577f; }
+.mg-spot-mark {
+  position: absolute;
+  width: clamp(4px, 1.1vw, 8px);
+  aspect-ratio: 1;
+  background: #503464;
+  pointer-events: none;
+}
+.mg-spot-mark[data-shape="dot"] { border-radius: 50%; }
+.mg-spot-mark[data-shape="diamond"] { transform: rotate(45deg) scale(.8); }
+.mg-spot-mark[data-shape="dash"] { height: 2px; }
+.mg-spot-mark[data-corner="0"],.mg-spot-mark[data-corner="1"] { top: 2px; }
+.mg-spot-mark[data-corner="2"],.mg-spot-mark[data-corner="3"] { bottom: 2px; }
+.mg-spot-mark[data-corner="0"],.mg-spot-mark[data-corner="3"] { left: 2px; }
+.mg-spot-mark[data-corner="1"],.mg-spot-mark[data-corner="2"] { right: 2px; }
 @media (max-width: 480px) {
-  .mg-native-game .mg-spot-panel { padding-inline: 8px; }
+  .mg-native-game .mg-spot-panel { padding: 10px 6px; margin-inline: -5px; }
+  .mg-compare { gap: 5px; }
+  .mg-spot-board { padding: 4px 2px; }
+  .mg-spot-board h3 { margin-inline: 3px; }
 }
 
 .deck-face[data-cover="square"] { aspect-ratio: 1; }

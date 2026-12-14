@@ -12,6 +12,7 @@ import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
 import { PlansMap } from "../Home";
+import styles from "./EventsPage.module.css";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
@@ -247,15 +248,17 @@ export default function EventsPage() {
           ))}
         </AnimatePresence>
       ) : (
-        <div className="x-empty">
-          <b>{active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</b>
+        <section className={styles.empty} aria-labelledby="explore-empty-title">
+          <h2 id="explore-empty-title">{active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</h2>
           {active.length || cat !== "all" || when !== "all" ? <p>No plans match those filters.</p> : <p>No upcoming plans here yet.</p>}
           <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
-          {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
-          {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
-          {nFilters > 0 ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
-          {when !== "weekend" && <Link className="btn btn-white" href="/events/?when=weekend">See this weekend</Link>}
-        </div>
+          <div className={styles.actions}>
+            {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
+            {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
+            {nFilters > 0 ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
+            {when !== "weekend" && <Link className="btn btn-white" href="/events/?when=weekend">See this weekend</Link>}
+          </div>
+        </section>
       )}
       {ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>

@@ -54,3 +54,39 @@ begin
   end if;
   raise notice 'PASS: eight sports, duplicate protection, city isolation, undo, history and grants';
 end $$;
+
+\ir ../migrations/20261214000000_discover_30_day_ranking.sql
+begin;
+insert into public.plan_interest(device_id,plan_ref,user_id,reaction,swipe_direction,swiped_at)
+values
+  ('30000000-0000-4000-8000-000000000001','idea-cake-painting-ahmedabad',null,'interested','right',now() - interval '720 hours'),
+  ('30000000-0000-4000-8000-000000000002','idea-cake-painting-ahmedabad',null,'interested','right',now() - interval '720 hours 1 second'),
+  ('30000000-0000-4000-8000-000000000003','idea-cake-painting-ahmedabad',null,'interested',null,null),
+  ('30000000-0000-4000-8000-000000000004','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000001','interested','right',now() - interval '12 hours'),
+  ('30000000-0000-4000-8000-000000000005','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000001','interested','right',now()),
+  ('30000000-0000-4000-8000-000000000006','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000002','interested','right',now() - interval '12 hours'),
+  ('30000000-0000-4000-8000-000000000007','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000002','skip','left',now()),
+  ('30000000-0000-4000-8000-000000000008','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000003','interested','right',now() - interval '12 hours'),
+  ('30000000-0000-4000-8000-000000000009','idea-cake-painting-ahmedabad','40000000-0000-4000-8000-000000000003','interested',null,now()),
+  ('30000000-0000-4000-8000-000000000001','idea-cake-painting-jaipur',null,'interested','right',now());
+
+set local role anon;
+do $$
+declare n bigint;
+begin
+  select positive_votes into n from public.discover_swipe_counts(array['idea-cake-painting-ahmedabad']);
+  if n is distinct from 2 then raise exception 'Expected two unique 30-day Ahmedabad votes, got %', n; end if;
+  select positive_votes into n from public.discover_swipe_counts(array['idea-cake-painting-jaipur']);
+  if n is distinct from 1 then raise exception 'Expected one separate Jaipur vote, got %', n; end if;
+end $$;
+reset role;
+
+do $$
+begin
+  if not exists (
+    select 1 from public.plan_interest
+    where device_id='30000000-0000-4000-8000-000000000002' and swipe_direction='right'
+  ) then raise exception 'Expired vote was removed'; end if;
+  raise notice 'PASS: 30-day cutoff, duplicate votes, later passes and undo, and retention';
+end $$;
+rollback;
