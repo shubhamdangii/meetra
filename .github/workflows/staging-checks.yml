@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run qa:config
       - run: npm run test:unit
+      - name: Host promotion mail template and relay (mocked)
+        run: node --test ../email-relay/host-promotion-sender.test.cjs
       - name: WhatsApp transport and delivery diagnostics (mocked)
         run: node --experimental-strip-types tests/audit/booking-whatsapp-api.mjs
 
@@ -35,6 +37,12 @@ jobs:
         run: npm run build
       - run: node scripts/search-export-audit.mjs out local
       - run: npx playwright install --with-deps chromium
+      - name: User management and direct host promotion browser regressions
+        env:
+          HOST_PLAYWRIGHT_CHROMIUM: "1"
+          ADMIN_TEST_BASE_PATH: /meetra
+          PROFILE_FILTER: 'direct host promotion|user directory searches'
+        run: node tests/audit/admin-desk-regression.cjs
       - name: Desktop and mobile guide regressions
         run: |
           node tests/qa/serve.mjs &

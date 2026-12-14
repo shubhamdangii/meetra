@@ -23,3 +23,13 @@
 
 .user-directory-identity { min-width:0; overflow-wrap:anywhere; }
 .admin-user-directory button:disabled { opacity:.48; cursor:not-allowed; }
+
+.user-row-actions { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
+.user-row-actions button { white-space:nowrap; }
+.user-promote-panel { border:1px solid #d7dfd5; border-radius:12px; padding:1rem; background:#f5f8f2; color:#243726; margin-top:1rem; }
+.user-promote-panel h3 { margin:0 0 .4rem; }
+.user-promote-panel p { font-size:.875rem; margin:.5rem 0 .85rem; }
+.user-promote-panel label { display:block; font-weight:600; font-size:.85rem; }
+.user-promote-panel textarea, .user-promote-panel select { display:block; width:100%; box-sizing:border-box; margin:.4rem 0 .75rem; padding:.65rem; border:1px solid #a9b8a7; border-radius:8px; font:inherit; background:white; color:#222; }
+.user-promote-actions { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+.user-promote-success dl { margin:.75rem 0 0; }

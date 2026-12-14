@@ -1,0 +1,116 @@
+// Disposable synthetic PostgreSQL only: no credentials, network or real recipients.
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const {PGlite}=await import(process.env.PGLITE_MODULE||"@electric-sql/pglite");
+const db=new PGlite();
+const read=p=>readFile(new URL("../../../"+p,import.meta.url),"utf8");
+const q=(s,p=[])=>db.query(s,p);
+const one=async(s,p=[])=>(await q(s,p)).rows[0];
+const id=n=>String(n).padStart(8,"0")+"-1111-4111-8111-"+String(n).padStart(12,"0");
+const user=n=>id(n), auth=n=>id(n+100);
+async function as(n,aal,action){
+ await q("select set_config('test.member',$1,false),set_config('test.aal',$2,false)",[user(n),aal]);
+ await db.exec("set role authenticated");
+ try{return await action();}finally{await db.exec("reset role");await q("select set_config('test.member','',false),set_config('test.aal','',false)");}
+}
+const promote=(n,actor=9,aal="aal2",city="test-city")=>as(actor,aal,async()=> (await one("select admin_promote_user_to_host($1,$2,$3,'Verified by team') result",[user(n),auth(n),city])).result);
+const claim=ch=>q("select * from claim_host_promotion_notifications($1)",[ch]);
+const current=async j=>(await one("select host_promotion_notification_current($1,$2,$3) allowed",[j.id,j.token,j.recipient])).allowed;
+const finish=(j,outcome,message=null)=>q("select finish_host_promotion_notification($1,$2,$3,$4)",[j.id,j.token,outcome,message]);
+try{
+ await db.exec(await read("supabase/tests/payment_fixture.sql"));
+ await db.exec(`
+ create schema auth;
+ create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz);
+ alter table public.users add column display_name text default 'Fixture member',add column bio text,add column avatar_url text;
+ create table public.host_applications(id bigint generated always as identity primary key,user_id uuid,city_slug text,status text,team_note text,plan_id bigint,new_event jsonb,category text,group_size int,pitch text);
+ create table public.host_profiles(id bigint generated always as identity primary key,name text,city_slug text,bio text,photo_url text,phone text,email text,instagram text,gallery text[],created_by uuid,user_id uuid,status text not null default 'active',deleted_at timestamptz,application_id bigint,account_reapproval_required boolean default false,account_reapproval_email text);
+ create unique index host_one_user on public.host_profiles(user_id) where deleted_at is null and user_id is not null;
+ create table public.admin_requests(entity text,action text,status text,new_value jsonb);
+ create table public.admin_notifications(id bigint generated always as identity primary key,user_id uuid,kind text,title text,body text,link text,created_at timestamptz default now(),read_at timestamptz);
+ alter table public.admin_notifications enable row level security;
+ grant select on public.admin_notifications to authenticated;
+ create table private.audit_records(actor uuid,kind text,details jsonb);
+ create schema cron;
+ create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
+ create function private.current_user_id() returns uuid language sql stable security definer set search_path='' as $$select id from public.users where id=nullif(current_setting('test.member',true),'')::uuid and not is_banned$$;
+ create function private.is_admin() returns boolean language sql stable security definer set search_path='' as $$select private.current_user_id()='${user(9)}'::uuid$$;
+ create function private.admin_recent_verification() returns boolean language sql as $$select current_setting('test.aal',true)='aal2'$$;
+ create function private.log(text,text,text,text,jsonb) returns void language sql security definer set search_path='' as $$insert into private.audit_records values(private.current_user_id(),$1,$5)$$;
+ create function private.notify(uuid,text,text,text,text) returns void language sql security definer set search_path='' as $$insert into public.admin_notifications(user_id,kind,title,body,link) values($1,$2,$3,$4,$5)$$;
+ create function private.clean_email(text) returns text language sql immutable as $$select case when $1~*'^[^@]+@[^@]+[.][^@]+$' and $1 not like '%@wa.meetra.invalid' then lower($1) end$$;
+ drop function private.plan_price(text);
+ create function private.plan_price(ref text) returns table(price int,price_type text) language sql as $$select p.price,p.price_type from public.custom_plans p where p.plan_ref=ref$$;
+ create function private.plan_title(ref text) returns text language sql as $$select p.title from public.custom_plans p where p.plan_ref=ref$$;
+ create policy host_approval_personal on public.admin_notifications for select to authenticated using(user_id=private.current_user_id() and kind='host_app_approved');
+ `);
+ const full=await read("supabase/migrations/20261126000000_event_types_location_host_pick.sql");
+ const actual=full.slice(full.indexOf("create or replace function private.apply_host("),full.indexOf("-- applications list also shows"));
+ await db.exec(actual);
+ await db.exec(await read("supabase/migrations/20261205040000_host_application_notify_fixes.sql"));
+ await db.exec("create trigger notify_app after update of status,team_note on public.host_applications for each row execute function private.notify_host_applicant()");
+ await db.exec(await read("supabase/migrations/20261212000000_booking_whatsapp.sql"));
+ await db.exec(await read("supabase/migrations/20261215100000_direct_host_promotion.sql"));
+ for(let n=1;n<=12;n++){
+  await q("insert into auth.users values($1,$2,case when $3 then now() end,null)",[auth(n),n===8?"919000000008@wa.meetra.invalid":`fixture-${n}@example.invalid`,n!==6]);
+  await q("insert into public.users(id,auth_id,is_banned,display_name) values($1,$2,$3,$4)",[user(n),auth(n),n===7,`Member ${n}`]);
+ }
+ await q("insert into host_applications(user_id,city_slug,status) values($1,'test-city','applied')",[user(2)]);
+ await q("insert into host_profiles(name,city_slug,email,status,account_reapproval_required,account_reapproval_email) values('Revoked','test-city','fixture-5@example.invalid','inactive',true,'fixture-5@example.invalid')");
+ await q("insert into host_profiles(name,city_slug,user_id,status) values('Inactive','test-city',$1,'inactive')",[user(4)]);
+ await q("insert into admin_requests values('host','create','pending',jsonb_build_object('user_id',$1::text))",[user(10)]);
+ await assert.rejects(promote(1,3),{code:"42501"});
+ await assert.rejects(promote(1,9,"aal1"),/Recent authenticator/);
+ await assert.rejects(promote(1,9,"aal2","inactive"),/active host city/);
+ await assert.rejects(promote(4),/Manage hosts/);
+ await assert.rejects(promote(5),/existing host record/);
+ await assert.rejects(promote(6),/Verified, active login/);
+ await assert.rejects(promote(7),/Eligible member/);
+ await assert.rejects(promote(10),/approval is already pending/);
+ await assert.rejects(as(3,"aal2",()=>q("select * from claim_host_promotion_notifications('email')")),{code:"42501"});
+ await assert.rejects(as(3,"aal2",()=>q("select * from private.host_promotion_outbox")),{code:"42501"});
+ const first=await promote(1);
+ assert.deepEqual(first,{created:true,host_id:3,email:"disabled",whatsapp:"disabled"});
+ assert.equal((await promote(1)).created,false);
+ const notes=await q("select * from admin_notifications where user_id=$1 and kind='host_app_approved'",[user(1)]);
+ assert.equal(notes.rows.length,1);assert.match(notes.rows[0].body,/Minglos Team has made you a host/);assert.equal(notes.rows[0].link,"/host/");
+ assert.equal((await as(1,"aal1",()=>q("select * from admin_notifications"))).rows.length,1);
+ assert.equal((await as(3,"aal1",()=>q("select * from admin_notifications"))).rows.length,0);
+ assert.equal((await q("select * from private.audit_records")).rows.length,1);
+ assert.equal((await claim("email")).rows.length,0);
+ const phoneOnly=await promote(8);assert.equal(phoneOnly.email,"skipped");
+ await db.exec("insert into private.app_settings values('host_promotion_email_enabled','true'),('host_promotion_whatsapp_enabled','true'),('booking_whatsapp_enabled','true'),('booking_whatsapp_display_number','919000008888')");
+ await q("insert into private.booking_whatsapp_subscriptions(user_id,phone) values($1,'919000000002'),($2,'919000000011')",[user(2),user(11)]);
+ assert.equal((await as(2,"aal1",()=>one("select my_host_whatsapp_preference() opted"))).opted,false);
+ await as(2,"aal1",()=>q("select set_host_whatsapp_preference(true)"));
+ const second=await promote(2);assert.equal(second.email,"pending");assert.equal(second.whatsapp,"pending");
+ assert.equal((await one("select status from host_applications where user_id=$1",[user(2)])).status,"approved");
+ assert.equal((await q("select * from admin_notifications where user_id=$1 and kind='host_app_approved'",[user(2)])).rows.length,1);
+ assert.equal((await promote(11)).whatsapp,"skipped"); // booking consent alone is insufficient
+ const email=(await claim("email")).rows;
+ assert.equal(email.length,2);
+ assert.equal(email.some(j=>j.recipient==="fixture-2@example.invalid"),true);
+ assert.equal((await claim("email")).rows.length,0);
+ assert.equal(await current(email[0]),true);await finish(email[0],"accepted");
+ await finish(email[1],"ambiguous");
+ const wa=(await claim("whatsapp")).rows;assert.equal(wa.length,1);assert.equal(wa[0].recipient,"919000000002");
+ assert.equal(await current(wa[0]),true);
+ await as(2,"aal1",()=>q("select set_host_whatsapp_preference(false)"));
+ assert.equal(await current(wa[0]),false);await finish(wa[0],"skipped");
+ await q("insert into private.booking_whatsapp_subscriptions(user_id,phone) values($1,'919000000012')",[user(12)]);
+ await as(12,"aal1",()=>q("select set_host_whatsapp_preference(true)"));
+ const third=await promote(12);assert.equal(third.whatsapp,"pending");
+ const w=(await claim("whatsapp")).rows[0];assert.equal(await current(w),true);
+ await q("select record_booking_whatsapp_receipt('wamid.synthetic.host','delivered')");
+ await finish(w,"accepted","wamid.synthetic.host");
+ assert.equal((await one("select state from private.host_promotion_outbox where id=$1",[w.id])).state,"delivered");
+ await q("select record_booking_whatsapp_receipt('wamid.synthetic.host','read')");
+ assert.equal((await one("select state from private.host_promotion_outbox where id=$1",[w.id])).state,"read");
+ await q("update private.booking_whatsapp_subscriptions set subscription_id=gen_random_uuid() where user_id=$1",[user(12)]);
+ assert.equal((await as(12,"aal1",()=>one("select my_host_whatsapp_preference() opted"))).opted,false);
+ const pending=(await claim("email")).rows[0];assert.equal(await current(pending),true);
+ await q("update host_profiles set status='inactive' where user_id=$1",[user(12)]);
+ assert.equal(await current(pending),false);await finish(pending,"skipped");
+ assert.equal((await q("select * from private.host_promotion_outbox where state='pending'")).rows.length,0);
+ console.log("PASS: main-admin/recent-MFA, verified identity, recovery/pending conflicts, direct promotion, application dedupe, role, audit, private notice, disabled channels, email claim, separate WhatsApp consent/revoke/receipt, stale host rejection");
+} finally{await db.close();}

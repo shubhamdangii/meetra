@@ -10,12 +10,21 @@ export function BookingWhatsAppSettings() {
   const [status, setStatus] = useState<Status | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hostPreference, setHostPreference] = useState<boolean | null>(null);
+  const [hostBusy, setHostBusy] = useState(false);
   const [error, setError] = useState("");
   const refresh = useCallback(async () => {
     if (!client || !session) return;
     try {
       const result = await client.rpc("my_booking_whatsapp");
-      if (!result.error && result.data) setStatus(result.data as Status);
+      if (!result.error && result.data) {
+        const current = result.data as Status;
+        setStatus(current);
+        if (current.connected) {
+          const preference = await client.rpc("my_host_whatsapp_preference");
+          setHostPreference(!preference.error && typeof preference.data === "boolean" ? preference.data : null);
+        } else setHostPreference(null);
+      }
     } catch { /* Missing migration or offline; do not affect profile settings. */ }
   }, [client, session]);
 
@@ -53,6 +62,16 @@ export function BookingWhatsAppSettings() {
     } catch { setError("Couldn't disable updates. Please try again."); }
     finally { setBusy(false); }
   }
+  async function setHostUpdates(enabled: boolean) {
+    if (!client || hostBusy || !status?.connected) return;
+    setHostBusy(true); setError("");
+    try {
+      const result = await client.rpc("set_host_whatsapp_preference", { p_enabled: enabled });
+      if (result.error || result.data !== enabled) throw new Error("Preference not confirmed");
+      setHostPreference(enabled);
+    } catch { setError("Couldn’t update host notifications. Please try again."); }
+    finally { setHostBusy(false); }
+  }
   if (!status || (!status.available && !status.connected)) return null;
   const expired = challenge && Date.parse(challenge.expires_at) <= Date.now();
   const link = challenge && !expired && /^[1-9][0-9]{7,14}$/.test(challenge.sender)
@@ -64,6 +83,10 @@ export function BookingWhatsAppSettings() {
       <h2 id="booking-wa-title">WhatsApp notifications</h2>
       <p className="muted">Get booking, payment and refund updates on your WhatsApp. Optional — no promotional messages. Your number stays private.</p>
       {status.connected && <small className="notify-state on" role="status">Connected · ending in {status.last4}</small>}
+      {status.connected && hostPreference !== null && <label style={{display:"flex",alignItems:"flex-start",gap:8,marginTop:10,fontSize:13}}>
+        <input type="checkbox" checked={hostPreference} disabled={hostBusy || busy} onChange={e=>void setHostUpdates(e.target.checked)} />
+        <span>Also send me host-account updates on WhatsApp, including if the Minglos team makes me a host.</span>
+      </label>}
       {!status.available && <small className="notify-state">Temporarily paused. You can still disconnect.</small>}
       {status.available && !status.connected && !status.pending && <small className="notify-state">Not connected</small>}
       {status.pending && <p className="notify-feedback" role="status">Waiting for your WhatsApp message. Send the prefilled message yourself to verify and opt in. The link expires in 15 minutes.</p>}
