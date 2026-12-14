@@ -23,6 +23,13 @@ Deno.serve(async req=>{
       const eligible=await admin.rpc("booking_whatsapp_can_send",{p_id:job.id,p_token:job.token});
       result=eligible.error?{outcome:"unconfigured"}:eligible.data!==true?{outcome:"skipped"}:await sendTemplate(job,MODE,GRAPH_VERSION,PHONE_ID,ACCESS_TOKEN);
     }
+    if(MODE==="staging"){
+      console.info("booking_whatsapp_send_result",JSON.stringify({
+        outcome:result.outcome,
+        ...("providerStatus" in result ? {providerStatus:result.providerStatus} : {}),
+        ...("providerErrorCode" in result ? {providerErrorCode:result.providerErrorCode} : {}),
+      }));
+    }
     const saved=await admin.rpc("finish_booking_whatsapp",{p_id:job.id,p_token:job.token,p_outcome:result.outcome,p_message_id:"messageId" in result?result.messageId??null:null});
     if(saved.error) console.error("WhatsApp queue finish failed"); // no provider payload, token or phone
     count++;

@@ -11,7 +11,7 @@ export const templateNames = {
 } as const;
 export type Kind = keyof typeof templateNames;
 export type Job = { id: string; token: string; kind: Kind; phone: string; title: string; event_date: string; reference: string; amount: number | null };
-export type SendResult = { outcome: "accepted" | "rate_limited" | "rejected" | "ambiguous"; messageId?: string };
+export type SendResult = { outcome: "accepted" | "rate_limited" | "rejected" | "ambiguous"; messageId?: string; providerStatus?: number; providerErrorCode?: number };
 export const isPhone = (value: string) => /^[1-9][0-9]{7,14}$/.test(value);
 export const optInCode = (body: string) => /^MINGLOS UPDATES ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(body.trim())?.[1] ?? null;
 export async function validMetaSignature(secret: string, body: string, signature: string) {
@@ -25,10 +25,11 @@ const plain = (value: unknown, fallback: string) => String(value ?? "").replace(
 
 export function senderMode(projectUrl: string, mode: string, recipients: string) {
   const staging = new Set(recipients.split(",").map(s=>s.trim()).filter(isPhone));
-  // Known staging and production projects must never swap sender modes.
-  const project = new URL(projectUrl).hostname.split(".")[0];
-  const allowed = (mode === "staging" && project !== "eqzwolwhecotwiphmjrd" && staging.size > 0) ||
-    (mode === "production" && project === "eqzwolwhecotwiphmjrd");
+  // Fail closed for any unknown project or malformed URL.
+  let origin = "";
+  try { origin = new URL(projectUrl).origin; } catch { /* fail closed */ }
+  const allowed = (mode === "staging" && origin === "https://xzpujadspyhrtassekkd.supabase.co" && staging.size > 0) ||
+    (mode === "production" && origin === "https://eqzwolwhecotwiphmjrd.supabase.co");
   return { enabled: allowed, permits: (phone: string) => allowed && isPhone(phone) && (mode === "production" || staging.has(phone)) };
 }
 export function templatePayload(job: Job, mode: string) {
@@ -45,6 +46,17 @@ export function templatePayload(job: Job, mode: string) {
       components: [{ type: "body", parameters: fields.map(text=>({type:"text",text})) }] } };
 }
 
+// Only the small, numeric provider error code is safe for staging diagnostics.
+// Never log provider messages, raw response bodies, IDs, recipients or tokens.
+export function providerErrorCode(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 999999 ? value : undefined;
+}
+export function deliveryDiagnostic(status: unknown, errors: unknown): {status: "sent"|"delivered"|"read"|"failed"; providerErrorCode?: number} | null {
+  if (status !== "sent" && status !== "delivered" && status !== "read" && status !== "failed") return null;
+  const error = status === "failed" && Array.isArray(errors) ? providerErrorCode(errors[0]?.code) : undefined;
+  return error === undefined ? {status} : {status, providerErrorCode:error};
+}
+
 export async function sendTemplate(job: Job, mode: string, version: string, phoneId: string, token: string, request: typeof fetch = fetch): Promise<SendResult> {
   let payload;
   try { payload = templatePayload(job, mode); } catch { return { outcome:"rejected" }; }
@@ -53,15 +65,17 @@ export async function sendTemplate(job: Job, mode: string, version: string, phon
       method:"POST", headers:{ Authorization:`Bearer ${token}`, "Content-Type":"application/json" },
       body:JSON.stringify(payload), signal:AbortSignal.timeout(6000)
     });
-    if (response.status === 429) return { outcome:"rate_limited" };
+    if (response.status === 429) return { outcome:"rate_limited", providerStatus:429 };
     // 5xx/timeouts may have been accepted before the connection failed.
     // Do not automatically retry these and risk duplicate messages.
-    if (response.status >= 500) return { outcome:"ambiguous" };
+    if (response.status >= 500) return { outcome:"ambiguous", providerStatus:response.status };
     let data;
-    try { data = await response.json(); } catch { return { outcome: response.ok ? "ambiguous" : "rejected" }; }
+    try { data = await response.json(); } catch { return { outcome: response.ok ? "ambiguous" : "rejected", providerStatus:response.status }; }
     if (!response.ok) {
-      if ([4,80007,130429,131056].includes(Number(data?.error?.code))) return { outcome:"rate_limited" };
-      return { outcome:"rejected" };
+      const code = providerErrorCode(data?.error?.code);
+      const diagnostics = {providerStatus:response.status, ...(code === undefined ? {} : {providerErrorCode:code})};
+      if (code !== undefined && [4,80007,130429,131056].includes(code)) return { outcome:"rate_limited", ...diagnostics };
+      return { outcome:"rejected", ...diagnostics };
     }
     const messageId = data?.messages?.[0]?.id;
     return typeof messageId === "string" && messageId ? { outcome:"accepted", messageId } : { outcome:"ambiguous" };

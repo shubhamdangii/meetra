@@ -104,3 +104,20 @@ add amount before link. Do not change the variable order without updating tests.
 - `cd web && npm run typecheck && npm run test:unit`
 - Test actual signed Meta callback with an allowlisted number and approved templates
   before enabling production. Reminder scheduling is not in this initial release.
+
+## Staging delivery evidence for Meta review
+
+The staging worker emits `booking_whatsapp_send_result`, and the signed
+webhook emits `booking_whatsapp_delivery_status` for explicitly allowlisted
+recipients. Only the provider HTTP status, lifecycle status and bounded numeric
+error code are logged, never the recipient, message content, token or message
+ID. A successful API submission alone is not delivery.
+
+Record the real staging user journey continuously: sign in with a consenting
+QA user, connect WhatsApp using the profile challenge, trigger a sandbox booking,
+show the actual received confirmation on the approved test recipient, and
+demonstrate STOP/disconnect. Keep credentials and unrelated personal data off
+screen. Do not submit a mocked test, API acceptance or fabricated recording as
+delivery evidence. Keep the booking sender disabled until configuration and
+approved templates are verified. A test-only transport smoke check cannot
+substitute for the full booking flow.

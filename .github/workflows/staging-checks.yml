@@ -25,6 +25,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run qa:config
       - run: npm run test:unit
+      - name: WhatsApp transport and delivery diagnostics (mocked)
+        run: node --experimental-strip-types tests/audit/booking-whatsapp-api.mjs
 
       - name: Build local-only static export
         env:
