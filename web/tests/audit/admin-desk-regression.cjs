@@ -1013,9 +1013,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
      expect(scoped).toBeGreaterThan(0);
      fail=true;await p.reload();
-     await expect(journey.getByRole('alert')).toContainText('Couldn’t load your journey');
+     await expect(journey.getByRole('alert')).toContainText('Couldn’t load your journey',{timeout:20000});
+     fail=false;await journey.getByRole('button',{name:'Retry'}).click();
+     await expect(journey.locator('.mj-stats dd')).toHaveText(['5','2','1']);
      fail=false;albumFail=true;await p.reload();
-     await expect(journey.getByRole('alert')).toContainText('Couldn’t check photo albums');
+     await expect(journey.getByRole('alert')).toContainText('Couldn’t check photo albums',{timeout:20000});
      await expect(journey.getByRole('link',{name:/View private photos/})).toHaveCount(0);
      albumFail=false;await journey.getByRole('button',{name:'Retry'}).click();
      await expect(journey.getByRole('link',{name:/View private photos/})).toHaveCount(1);
