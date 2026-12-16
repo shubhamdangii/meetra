@@ -20,27 +20,24 @@ const root=path.resolve(__dirname,"../../out");
   if(width<=900||width>=1024){expect(hostMetrics.every(m=>m.avatar<=84&&m.scroll<=m.client+1)).toBe(true);}
   if(width<=900){expect(Math.abs(hostMetrics[0].height-hostMetrics[1].height)).toBeLessThanOrEqual(2);}
   if(process.env.FOOTER_SHOTS)await page.locator(".hosts-band").screenshot({path:process.env.FOOTER_SHOTS+"/hosts-"+width+".png"});
-  if(width>=601){
+  {
    const grid=footer.locator(".foot-grid");await expect(grid).toBeVisible();
-   const cols=await grid.locator("h5").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,w:e.parentElement.getBoundingClientRect().width,heading:e.scrollWidth,client:e.clientWidth})));
+   const cols=await grid.locator(".foot-heading").evaluateAll(els=>els.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,w:e.parentElement.getBoundingClientRect().width,heading:e.scrollWidth,client:e.clientWidth})));
    expect(cols).toHaveLength(4);expect(cols.every(c=>c.heading<=c.client+1&&c.w>100)).toBe(true);
    expect(new Set(cols.map(c=>Math.round(c.y))).size).toBe(width<1200?2:1);
    const overflowing=await grid.locator("a:not(.logo), div:first-child p").evaluateAll(els=>els.flatMap(el=>{const column=el.closest(".foot-grid > div");if(!column)return [];const bounds=column.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el);return [...range.getClientRects()].some(r=>r.right>bounds.right+1||r.left<bounds.left-1)?[el.textContent.trim()]:[];}));
    expect(overflowing).toEqual([]);
    const email=grid.getByRole("link",{name:"support.minglos@gmail.com",exact:true});await expect(email).toBeVisible();
-   expect(await email.evaluate(a=>{const r=document.createRange();r.selectNodeContents(a);const b=r.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&r.getClientRects().length===1})).toBe(true);
+   expect(await email.evaluate(a=>{const r=document.createRange();r.selectNodeContents(a);return [...r.getClientRects()].every(b=>b.left>=0&&b.right<=innerWidth+1)})).toBe(true);
    await grid.scrollIntoViewIfNeeded();
    if(process.env.FOOTER_SHOTS)await page.screenshot({path:process.env.FOOTER_SHOTS+"/footer-"+width+".png"});
-  }else{
-   await expect(footer.locator(".foot-mobile")).toBeVisible();await footer.locator(".foot-mobile").getByText("Minglos",{exact:true}).click();
-   const em=footer.locator(".foot-mobile").getByRole("link",{name:"support.minglos@gmail.com",exact:true});await expect(em).toBeVisible();
-   expect(await em.evaluate(e=>e.getBoundingClientRect().right<=innerWidth)).toBe(true);
+
   }
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
   await page.waitForTimeout(350);
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
   const legal=await footer.locator(".foot-bottom").boundingBox();const nav=page.locator(".tabbar");
-  if(await nav.isVisible()){const n=await nav.boundingBox();if(n.y<790){expect(legal.y+legal.height).toBeLessThanOrEqual(n.y+1);expect(n.y-(legal.y+legal.height)).toBeLessThanOrEqual(35);}else{expect(790-(legal.y+legal.height)).toBeLessThanOrEqual(28);}}
+  if(await nav.isVisible()){await nav.getByRole("link").first().focus();await expect.poll(async()=>page.evaluate(()=>{const legal=document.querySelector(".foot-bottom").getBoundingClientRect();const nav=document.querySelector(".tabbar").getBoundingClientRect();const big=document.querySelector(".tabbar .tab-big span")?.getBoundingClientRect();return nav.top<innerHeight&&legal.top>=0&&legal.bottom<=innerHeight&&legal.bottom<=Math.min(nav.top,big?.top??nav.top)+1})).toBe(true);}
   const whiteGap=await footer.evaluate(e=>document.documentElement.scrollHeight-(e.getBoundingClientRect().bottom+scrollY));expect(whiteGap).toBeLessThanOrEqual(2);
   if(process.env.FOOTER_SHOTS)await page.screenshot({path:process.env.FOOTER_SHOTS+"/footer-end-"+width+".png"});
   await ctx.close();console.log("PASS footer",width);

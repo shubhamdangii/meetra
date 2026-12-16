@@ -506,15 +506,6 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
           <div><h2 className="foot-heading">Help</h2><Link href="/safety/">Help &amp; safety</Link>{help}<Link href="/safety/#contact">Contact support</Link></div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
-        <div className={`foot-mobile ${footerStyles.footLinks}`}>
-          <Logo onDark />
-          <nav className="foot-essential" aria-label="Meetups and support">
-            <Link href="/events/">Find a meetup</Link><Link href="/safety/">Help &amp; safety</Link><Link href="/safety/#contact">Contact support</Link>
-          </nav>
-          {([["Explore", explore], ["Games", games], ["More help", help], ["Minglos", brand]] as const).map(([label, links]) => (
-            <details key={label}><summary>{label}</summary><div>{links}</div></details>
-          ))}
-        </div>
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           come solo<i>.</i>
         </motion.div>
