@@ -18,6 +18,7 @@ import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
+import { FamiliarFacesSettings } from "../FamiliarFaces";
 import { DeviceNotificationSetting } from "../Notifications";
 import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
@@ -372,6 +373,7 @@ function ProfileForm() {
       )}
       <h2 className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
+      <FamiliarFacesSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <h2 id="notify-settings-title">Device notifications</h2>
         <DeviceNotificationSetting />
