@@ -68,6 +68,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
   return (
     <div className="hp2">
       <div className="wrap">
+        <nav className="mg-breadcrumb" aria-label="Breadcrumb"><Link href="/hosts/">Meet the hosts</Link><span aria-hidden="true"> / </span><span aria-current="page">{p.name}</span></nav>
         <section className="hp2-cover" aria-hidden="true">
           <img className="hp-cover-image" src={cover} alt="" />
         </section>
@@ -155,3 +156,4 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
   );
 
 }
+

@@ -1,13 +1,13 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
+import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
@@ -20,7 +20,6 @@ export default function EventsPage() {
   const params = useSearchParams();
   const prefs = useTribes();
   const solo = params.get("solo") === "1", tribe = params.get("tribe") === "1";
-  const router = useRouter();
   const [q, setQuery] = useState(params.get("q") ?? "");
   useEffect(() => { setQuery(new URLSearchParams(window.location.search).get("q") ?? ""); }, [params]);
   const setQ = (v: string) => { setQuery(v); setParam("q", v); };
@@ -29,10 +28,18 @@ export default function EventsPage() {
   const price = PRICE_BANDS.some(([v]) => v === params.get("price")) ? (params.get("price") as string) : "all";
   const setPrice = (v: string) => setParam("price", v);
   const date = params.get("date");
-  const setDate = (date: string | null) => setParam("date", date ?? "");
+  const setDate = (date: string | null) => {
+    const u = new URLSearchParams(window.location.search);
+    if (date) { u.set("date", date); u.delete("when"); } else u.delete("date");
+    window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
+  };
   const [shownDays, setShownDays] = useState(when === "all" ? 7 : 28);
   const sort: SortF = { ...SORT_ALL, aud: ["women","men","mixed"].includes(params.get("aud") ?? "") ? params.get("aud")! : "all", part: ["day","night"].includes(params.get("part") ?? "") ? params.get("part")! : "all" };
-  const setSort = (v: SortF) => { setParam("aud", v.aud); setParam("part", v.part); };
+  const setSort = (v: SortF) => {
+    const u = new URLSearchParams(window.location.search);
+    for (const [key, value] of [["aud", v.aud], ["part", v.part]]) { if (value === "all") u.delete(key); else u.set(key, value); }
+    window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
+  };
   const [view, setView] = useState<"list" | "map">(params.get("view") === "map" ? "map" : "list");
 
   const setParam = (k: string, v: string) => {
@@ -100,7 +107,7 @@ export default function EventsPage() {
     const t = setTimeout(() => closeBtn.current?.focus(), 30);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false);
       if (e.key !== "Tab") return;
-      const items = document.querySelectorAll<HTMLElement>("#x-filters button:not(:disabled)");
+      const items = document.querySelectorAll<HTMLElement>("#x-filters button:not(:disabled), #x-filters select:not(:disabled)");
       const first = items[0], last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
       if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } };
@@ -112,13 +119,18 @@ export default function EventsPage() {
   const AUD_L: Record<string, string> = { all: "Any audience", mixed: "Open to everyone", women: "Women only", men: "Men only" };
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
   const priceL = (v: string) => PRICE_BANDS.find(([b]) => b === v)?.[1] ?? v;
-  const setWhen = (v: string) => { setDate(null); setShownDays(v === "all" ? 7 : 28); setParam("when", v); };
+  const setWhen = (v: string) => {
+    const u = new URLSearchParams(window.location.search); u.delete("date");
+    if (v === "all") u.delete("when"); else u.set("when", v);
+    setShownDays(v === "all" ? 7 : 28);
+    window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
+  };
   const clearAll = () => {
     const url = new URLSearchParams();
     setQuery("");
     if (view === "map") url.set("view", view);
     setShownDays(7);
-    router.replace(url.size ? `/events/?${url}` : "/events/", { scroll: false });
+    window.history.replaceState(null, "", window.location.pathname + (url.size ? "?" + url : ""));
   };
   const active: [string, () => void][] = [];
   if (cat !== "all") active.push([CATEGORIES.find((item: { id: string }) => item.id === cat)?.label ?? cat, () => setParam("cat", "")]);
@@ -127,7 +139,7 @@ export default function EventsPage() {
   if (openOnly) active.push(["Taking requests", () => setParam("booking", "")]);
   if (q) active.push([`“${q}”`, () => setQ("")]);
   if (date) active.push([date, () => setDate(null)]);
-  if (when !== "all" && !["today", "tomorrow", "weekend"].includes(when)) active.push([WHEN_L[when], () => setWhen("all")]);
+  if (when !== "all" && !date) active.push([WHEN_L[when], () => setWhen("all")]);
   if (price !== "all") active.push([priceL(price), () => setPrice("all")]);
   if (sort.aud !== "all") active.push([AUD_L[sort.aud], () => setSort({ ...sort, aud: "all" })]);
   if (sort.part !== "all") active.push([PART_L[sort.part], () => setSort({ ...sort, part: "all" })]);
@@ -164,29 +176,27 @@ export default function EventsPage() {
         {open && (
           <>
             <motion.div className="x-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} aria-hidden="true" />
-            <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-label="Filters" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
-              <div className="x-panel-head"><b>Filters</b><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
+            <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-labelledby="filter-panel-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
+              <div className="x-panel-head"><h2 id="filter-panel-title">Filters</h2><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
               {group("When", WHENS.map((w) => [w, WHEN_L[w]]), date ? "" : when, setWhen)}
-              <fieldset className="xf-group"><legend>Pick a specific date</legend><div className="x-days" aria-label="Pick a day">
-        {ready && Array.from({ length: 28 }, (_, i) => {
-          const d = addDays(today, i), k = fmtDay(d), n = perDay[k] || 0;
-          return (
-            <button key={k} type="button" className={`x-day ${date === k ? "on" : ""} ${n ? "" : "none"}`} aria-pressed={date === k}
-              aria-label={`${i === 0 ? "Today" : k}, ${n} plan${n === 1 ? "" : "s"}`}
-              onClick={() => { setDate(date === k ? null : k); if (when !== "all") setParam("when", "all"); }}>
-              <small>{i === 0 ? "Today" : DOW[d.getDay()]}</small><b>{d.getDate()}</b><i aria-hidden="true" />
-            </button>
-          );
-        })}
-      </div></fieldset>
+              <fieldset className="xf-group"><legend>Specific date</legend>
+                <label className="mg-date-input">Choose a date <select value={date ?? ""} aria-label="Choose a specific date" onChange={e => setDate(e.target.value || null)}>
+                  <option value="">Any date</option>
+                  {ready && Array.from({ length: 28 }, (_, i) => {
+                    const d = addDays(today, i), key = fmtDay(d), n = perDay[key] || 0;
+                    return <option key={key} value={key}>{i === 0 ? "Today · " : ""}{key} · {n} {n === 1 ? "date" : "dates"}</option>;
+                  })}
+                </select></label>
+                <p className="fine">Choose a date in the next 28 days or a date range above.</p>
+              </fieldset>
               {group("Category", cats.map(c => [c.id, c.id === "all" ? "All categories" : c.label]), cat, (v) => setParam("cat", v))}
-              {group("Booking", [["all", "All plans"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
+              {group("Booking", [["all", "All dates"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
               {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
               {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
               {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
               <div className="x-panel-foot">
                 <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
-                <button type="button" className="btn btn-sun" onClick={() => setOpen(false)}>Show {list.length} plan{list.length === 1 ? "" : "s"}</button>
+                <button type="button" className="btn btn-sun" onClick={() => setOpen(false)}>Show {list.length} {list.length === 1 ? "date" : "dates"}</button>
               </div>
             </motion.div>
           </>
@@ -194,7 +204,7 @@ export default function EventsPage() {
       </AnimatePresence>
 
       {active.length > 0 && (
-        <div className="x-active" aria-label="Filters in use">
+        <div className="x-active" aria-label="Filters in use"><span className="mg-filter-summary">Active filters:</span>
           {active.map(([l, off]) => <button key={l} type="button" className="x-chip" onClick={off} aria-label={`Remove ${l}`}>{l}<span aria-hidden="true">✕</span></button>)}
           <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
         </div>
@@ -210,9 +220,7 @@ export default function EventsPage() {
         <button type="button" className={`x-quick-date${solo ? " on" : ""}`} aria-pressed={solo} onClick={() => setParam("solo", solo ? "" : "1")}>Come Alone Club</button>
         <button type="button" className={`x-quick-date${tribe ? " on" : ""}`} aria-pressed={tribe} onClick={() => setParam("tribe", tribe ? "" : "1")}>My tribe</button>
         <button type="button" className={`x-quick-date free-quick-filter${price === "free" ? " on" : ""}`} aria-pressed={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>Free booking</button>
-        {(CATEGORIES as {id: string; label: string}[]).filter((c,i) => i < 5 || c.id === cat).map(c => <button key={c.id} type="button" className={`x-quick-date${cat === c.id ? " on" : ""}`} aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.label}</button>)}
-        <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>More categories</button>
-        <button type="button" className={`x-quick-date${openOnly ? " on" : ""}`} aria-pressed={openOnly} onClick={() => setParam("booking", openOnly ? "" : "open")}>Taking requests</button>
+        <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>All categories &amp; filters</button>
       </div>
       {tribe && !prefs.items.length && <p role="status">{prefs.busy ? "Loading your interests…" : prefs.error || "Choose interests to personalise these plans."} <Link href="/profile/#my-tribe">Find My Tribe →</Link></p>}
       <div className="x-results">
@@ -237,7 +245,7 @@ export default function EventsPage() {
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <div className="x-day-head">
                 <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
-                <span>{evs.length} plan{evs.length === 1 ? "" : "s"}</span>
+                <span>{evs.length} event date{evs.length === 1 ? "" : "s"}</span>
               </div>
               <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
@@ -263,3 +271,4 @@ export default function EventsPage() {
     </div>
   );
 }
+

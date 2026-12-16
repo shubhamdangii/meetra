@@ -260,7 +260,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Become an IRL creator <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
@@ -317,10 +317,10 @@ function HostApply({ rev }: { rev: number }) {
                 <details className="host-apply-faq"><summary>Can I host in my city?</summary><p>Choose any city currently available in the application form. If your city isn’t listed, contact the team and tell us where you’d like to host.</p></details>
               </section>
 
-              <div className="creator-bottom-cta"><div><span className="eyebrow">Your city could use your idea</span><h2>Want to bring people together?</h2></div><a className="btn btn-sun" href="#host-application">Start your application <span aria-hidden="true">↗</span></a></div>
+              
 
             <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
-              <div className="host-wizard-top"><span className="eyebrow">IRL Creator application</span><span className="host-wizard-time">About 2 min</span></div>
+              <div className="host-wizard-top"><span className="eyebrow">IRL Creator application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
               <div className="host-wizard-progress">
                 <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
                 <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
@@ -353,3 +353,4 @@ function HostApply({ rev }: { rev: number }) {
     </section>
   );
 }
+

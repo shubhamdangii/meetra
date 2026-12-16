@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
 import { PartnerForm } from "@/components/pages/FormsPages";
 import { Reveal } from "@/components/ui";
+import Link from "next/link";
 
 export const metadata: Metadata = sectionMetadata("partners");
 
 export default function Page() {
   return (
     <div className="wrap">
-      <section className="page-hero">
+      <section className="page-hero mg-partner-hero">
         <span className="eyebrow">For brands &amp; venues</span>
         <h1>Fill your space with <span className="serif">new regulars.</span></h1>
         <p>We bring small groups of curious people to cafés, studios, courts and rooftops, on the quiet nights you most want filled.</p>
       </section>
-      <section className="steps" style={{ marginBottom: 56 }}>
+      <nav className="mg-partner-actions" aria-label="Partnership actions"><a className="btn btn-sun" href="#partner-enquiry">Send an enquiry</a><Link className="btn btn-white" href="/safety/#contact">Contact support</Link></nav>
+      <section className="steps" style={{ marginBottom: 24 }}>
         {[["🏠", "Venues", "Host our weekly plans on your slow weekdays. Guests order from your menu; we bring 10–30 people a night."],
           ["✨", "Brands", "Sponsor a series (a run club, a tasting, a workshop) and meet your audience in person, not in a feed."],
           ["🏢", "Teams", "Private socials for new joiners and remote teams, run by our hosts from start to finish."]].map(([ic, t, d], i) => (
@@ -30,3 +32,4 @@ export default function Page() {
     </div>
   );
 }
+

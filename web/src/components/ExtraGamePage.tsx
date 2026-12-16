@@ -35,6 +35,7 @@ function ExtraGameContent({ game }: { game: ExtraGame }) {
           <p>Free to play. Use digital tickets in an online room, or bring paper tickets and use the number caller.</p>
           <Link className="btn btn-sun" href="/play/?game=housie">Play online with friends</Link>
         </>}
+        {!playing && <p className="fine">{game.id === "housie" ? "Give each player a ticket and call numbers one at a time." : game.id === "spot-the-switch" ? "Compare both boards and tap the differences before time runs out." : game.id === "memory-match" ? "Flip two cards at a time to find matching pairs." : game.id === "word-scramble" ? "Use the clue to rearrange the letters." : "Take turns drawing the prompt and guess the sketch."} Your round stays in this tab through a refresh when storage is available.</p>}
         {!playing && <button className="btn btn-ink" type="button" onClick={()=>setPlaying(true)}>
           {game.id==="housie" ? "Open paper-ticket caller" : "Play now"}
         </button>}
@@ -275,3 +276,4 @@ function SketchBot() {
     <p role="status">{status} {phase==="finished"&&(score.humans===score.bot?"Tie game.":score.humans>score.bot?"Humans win.":"Bot wins.")}</p>
   </>;
 }
+

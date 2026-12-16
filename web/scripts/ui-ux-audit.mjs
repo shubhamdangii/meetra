@@ -121,6 +121,122 @@ try {
     }
    }finally{await ctx.close()}
  });
+ for (const width of [390,1366]) await check('low priority navigation, footer and modal keyboard at '+width+'px',async()=>{
+   const ctx=await context(width);
+   try {
+     const p=await open(ctx,'saved/');
+     await expect(p.getByRole('link',{name:'Log in or sign up'})).toBeVisible();
+     const footer=p.locator('footer.site-footer');
+     await expect(footer.locator('.foot-grid .foot-heading')).toHaveCount(4);
+     await expect(footer).toContainText('© '+new Date().getFullYear());
+     await expect(footer.locator('a.foot-soon')).toHaveCount(0);
+     if(width>=600) {
+       const more=p.getByRole('button',{name:'More',exact:false}).first();
+       await more.focus(); await more.press('ArrowDown');
+       const menu=p.getByRole('menu',{name:'More navigation'});
+       await expect(menu).toBeVisible();
+       const items=menu.getByRole('menuitem');
+       await expect(items.first()).toBeFocused();
+       await p.keyboard.press('End'); await expect(items.last()).toBeFocused();
+       await p.keyboard.press('Escape'); await expect(more).toBeFocused();
+       await expect(more).toHaveAttribute('aria-expanded','false');
+     } else {
+       const toggle=p.getByRole('button',{name:'Menu',exact:true});
+       await toggle.click();
+       const menu=p.getByRole('dialog',{name:'More',exact:true});
+       await expect(menu).toBeVisible();
+       await expect(menu.getByRole('button',{name:'Close menu'})).toBeFocused();
+       await p.keyboard.press('Shift+Tab');
+       const focusWithin=await menu.evaluate(el=>el.contains(document.activeElement));
+       assert.ok(focusWithin,'Focus escaped mobile dialog');
+       await p.keyboard.press('Escape'); await expect(toggle).toBeFocused();
+       await expect(toggle).toHaveAttribute('aria-expanded','false');
+     }
+     const city=p.locator('.city-btn'); await city.click();
+     const dialog=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(dialog).toBeVisible(); await p.keyboard.press('Shift+Tab');
+     assert.ok(await dialog.evaluate(el=>el.contains(document.activeElement)));
+     await p.keyboard.press('Escape'); await expect(city).toBeFocused();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
+ for (const width of [390,1366]) await check('Explore date, filter chips, map/list and reset at '+width+'px',async()=>{
+   const ctx=await context(width);
+   try {
+     const p=await open(ctx,'events/');
+     await expect(p.locator('.x-results [role=status]')).toContainText(/date/, {timeout:30000});
+     const filters=p.locator('.x-filter-btn'); await filters.click();
+     const panel=p.getByRole('dialog',{name:'Filters'});
+     await expect(panel).toBeVisible();
+     const date=panel.getByRole('combobox',{name:'Choose a specific date'});
+     await expect(date.locator('option')).toHaveCount(29);
+     await date.selectOption({index:28}); await expect(p).toHaveURL(/date=/);
+     await expect(panel.getByRole('button',{name:/Show \d+ dates?/})).toBeVisible();
+     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Filter panel overflow');
+     await panel.getByRole('button',{name:/Show \d+ dates?/}).click();
+     await expect(filters).toHaveAttribute('aria-expanded','false');
+     await expect(p.locator('.x-active')).toContainText('Active filters:');
+     await p.locator('.x-active').getByRole('button',{name:'Clear all',exact:true}).click();
+     await expect(p).not.toHaveURL(/date=/);
+     await p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'This weekend'}).click();
+     await expect(p).toHaveURL(/when=weekend/);
+     await p.getByRole('button',{name:'Remove This weekend'}).click();
+     await expect(p).not.toHaveURL(/when=/);
+     await p.getByRole('tab',{name:'Map view'}).click();
+     await expect(p.getByRole('tab',{name:'Map view'})).toHaveAttribute('aria-selected','true');
+     await p.getByRole('tab',{name:'List view'}).click();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
+ for(const width of [390,1366]) await check('Game search, mode, player filters and no-result recovery at '+width+'px',async()=>{
+   const ctx=await context(width);
+   try {
+     const p=await open(ctx,'games/');
+     const tiles=p.locator('.deck-tile'); await expect(tiles.first()).toBeVisible();
+     const initial=await tiles.count(); assert.ok(initial>=25);
+     const search=p.getByRole('searchbox',{name:'Search games'});
+     await search.fill('housie'); await expect(tiles).toHaveCount(1); await expect(tiles).toContainText('Housie');
+     await p.getByRole('combobox',{name:'Play mode'}).selectOption('online'); await expect(tiles).toHaveCount(1);
+     await search.fill('memory match'); await expect(p.getByRole('heading',{name:'No games match'})).toBeVisible();
+     await p.getByRole('button',{name:'Show all games'}).click(); await expect(tiles).toHaveCount(initial);
+     await p.getByRole('button',{name:'Solo',exact:true}).click(); await expect(tiles).toHaveCount(3);
+     await p.getByRole('combobox',{name:'Play mode'}).selectOption('online'); await expect(tiles).toHaveCount(0);
+     await p.getByRole('button',{name:'Clear game filters'}).click(); await expect(tiles).toHaveCount(initial);
+     await search.fill('housie'); await tiles.first().click();
+     await expect(p.getByRole('heading',{name:'Housie'})).toBeVisible();
+     await p.getByRole('button',{name:'Open paper-ticket caller'}).click();
+     await p.getByRole('button',{name:'Call next number'}).click();
+     await expect(p.getByText('1 of 90 called',{exact:true})).toBeVisible();
+     await p.reload(); await expect(p.getByText('1 of 90 called',{exact:true})).toBeVisible();
+     await expect(p.getByRole('link',{name:'‹ All games'})).toBeVisible();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
+ await check('Host application, partner validation and guide links',async()=>{
+   const ctx=await context(390);
+   try{
+     const p=await open(ctx,'host/');
+     await expect(p.getByRole('link',{name:/Start host application/})).toBeVisible();
+     await p.getByRole('link',{name:/Start host application/}).click();
+     await expect(p.locator('#host-application')).toBeVisible();
+     await p.getByRole('button',{name:/Continue/}).click();
+     await expect(p.getByText('Enter your full name.',{exact:true})).toBeVisible();
+     await expect(p.getByRole('link',{name:'Need help?'})).toBeVisible();
+     await p.goto(new URL('partners/',base).href);
+     await p.getByRole('link',{name:'Send an enquiry',exact:true}).click();
+     await expect(p.locator('#partner-enquiry')).toBeVisible();
+     await p.getByRole('button',{name:/Send enquiry/}).click();
+     await expect(p.getByRole('alert').filter({hasText:'Add your name and the venue or brand name.'})).toBeVisible();
+     await p.goto(new URL('guides/',base).href);
+     const guides=p.locator('main a[href*="/guides/"]').filter({hasText:/./});
+     await guides.first().click();
+     await expect(p.getByRole('navigation',{name:'Breadcrumb'})).toBeVisible();
+     await expect(p.getByRole('heading',{name:'Related meetup guides'})).toBeVisible();
+     await expect(p.getByRole('navigation',{name:'Breadcrumb'}).getByRole('link',{name:'Meetup guides'})).toBeVisible();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
 } finally {await browser.close()}
 if(failures.length)throw Error('UI/UX regression failures: '+failures.join('; '));
 console.log('All targeted UI/UX smoke checks passed.');
+

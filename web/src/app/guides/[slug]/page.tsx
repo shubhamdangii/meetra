@@ -23,11 +23,13 @@ export default async function Page({ params }: Props) {
   return <article className={`wrap page-hero ${styles.guide}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />
-    <nav aria-label="Breadcrumb"><Link href="/guides/">Meetup guides</Link></nav>
+    <nav className="mg-breadcrumb" aria-label="Breadcrumb"><Link href="/guides/">Meetup guides</Link><span aria-hidden="true"> / </span><span aria-current="page">{guide.title}</span></nav>
     <h1>{guide.title}</h1><p>{guide.description}</p>
     {guide.sections.map(({ question, answer }) => <section className={styles.answer} key={question}><h2>{question}</h2><p>{answer}</p></section>)}
     {cities.length > 0 && <section className={styles.answer}><h2>Find upcoming meetups by city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><Link href={`/meetups/${city.slug}/`}>{city.name} · {city.events.length} upcoming</Link></li>)}</ul></section>}
     <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>
+    <section className={styles.answer}><h2>Related meetup guides</h2><ul className={styles.cityLinks}>{SEARCH_GUIDES.filter(g => g.slug !== slug).map(g => <li key={g.slug}><Link href={guidePath(g.slug)}>{g.title}</Link></li>)}</ul></section>
     <p><Link href="/about/">How it works</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">More meetup guides</Link></p>
   </article>;
 }
+
