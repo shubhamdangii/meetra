@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { cityName } from "@/lib/events";
 import { bhilwaraMeetupPhotos } from "@/lib/eventAlbums";
 import { selectPastHighlights } from "@/lib/pastHighlights";
+import { pastCityScope } from "@/lib/pastCityScope";
 import { useApp } from "./AppProvider";
 import { Gallery } from "./fx";
 import { MemoryImage, useHostedMemories } from "./Diary";
@@ -73,9 +74,9 @@ export default function PastExperiences() {
 }
 
 function CityGallery({ navbarCity }: { navbarCity: string }) {
-  const { cities, catalogError, reloadCities } = useApp();
+  const { cities, ready, catalogError, reloadCities } = useApp();
   const [pickedCity, setPickedCity] = useState(navbarCity);
-  const selected = cities.some(c => c.slug === pickedCity) ? pickedCity : cities.find(c => c.is_live)?.slug ?? cities[0]?.slug;
+  const { activeCities, selected } = pastCityScope(cities, pickedCity);
   const [nearby, setNearby] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -89,11 +90,11 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
   return <section ref={section} className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
     <div className={styles.filters} tabIndex={0} role="group" aria-label="Filter past experiences by city">
-      {cities.map(({slug}) => <button type="button" key={slug}
+      {activeCities.map(({slug}) => <button type="button" key={slug}
         aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>
     {selected && nearby ? <CityArchive key={selected} city={selected} />
       : catalogError && !cities.length ? <div role="alert"><p>Cities couldn’t load.</p><button type="button" className="btn btn-white" onClick={() => void reloadCities()}>Retry</button></div>
-      : <p role="status">{nearby && !cities.length ? "No city archive available yet." : "Loading past experiences…"}</p>}
+      : <p role="status">{nearby && ready && !selected ? "No active city archive available yet." : "Loading past experiences…"}</p>}
   </section>;
 }
