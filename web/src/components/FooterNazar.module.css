@@ -73,11 +73,43 @@
   50% { transform: rotate(2.1deg); }
 }
 @media (max-width: 600px) {
-  .footer { --nazar-width: clamp(5.45rem, 31vw, 8rem); --nazar-gutter: 1.05rem; }
+  .footer { --nazar-width: clamp(4.5rem, 22vw, 6rem); --nazar-gutter: 1.15rem; }
+  .linkArea { padding-inline-end: 0; }
+  .linkArea .footLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+  .footLinks > div { min-width: 0; }
+  .footLinks > div:first-child {
+    grid-column: 1 / -1;
+    padding-inline-end: calc(var(--nazar-width) + var(--nazar-gutter));
+    min-height: calc(var(--nazar-width) * 1.64 + 1.25rem);
+  }
+  .footLinks > div:not(:first-child) > a,
+  .footLinks > div:not(:first-child) > :global(.foot-soon) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.4;
+    padding-block: 6px;
+  }
+  .footLinks a.email {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
   .nazar {
     --nazar-art-height: calc(var(--nazar-width) * 1.64);
     --nazar-string: .75rem;
-    inset-block: .8rem auto;
+    inset-block: 56px auto;
     right: var(--nazar-gutter);
     height: calc(var(--nazar-art-height) + var(--nazar-string));
   }
@@ -96,9 +128,6 @@
   max-width: none;
   white-space: nowrap;
   overflow-wrap: normal;
-}
-@media (max-width: 600px) {
-  .footLinks .email { font-size: clamp(.8rem, 3.6vw, .94rem); }
 }
 @media (min-width: 601px) {
   .linkArea { padding-inline-end: 0; }

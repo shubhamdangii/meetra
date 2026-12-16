@@ -26,15 +26,21 @@ async function context(width) {
   return ctx;
 }
 try {
- for (const width of [320,390,768,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
+ for (const width of [320,360,390,430,600,601,768,820,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
    const ctx=await context(width);
    try {
     const p=await open(ctx,'saved/');
     const footer=p.locator('footer.site-footer'); await expect(footer).toBeVisible();
     await p.evaluate(()=>document.fonts.ready);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),'Page overflows horizontally');
-    if(width>=601){
+    {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
+      await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
+      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','FAQ','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+        await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
+      }
+      await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
+      await expect(footer.getByRole('link',{name:'Terms',exact:true})).toBeVisible();
       await grid.scrollIntoViewIfNeeded();
       const bad=await grid.locator(':scope > div').evaluateAll(cols=>cols.flatMap(col=>{
         const box=col.getBoundingClientRect();
@@ -45,9 +51,28 @@ try {
         });
       }));
       assert.deepEqual(bad,[],'Footer text exceeds column width');
-    } else {
-      await expect(footer.locator('.foot-mobile')).toBeVisible();
-      await expect(p.getByRole('navigation',{name:'Main (mobile)'})).toBeVisible();
+      if (width <= 820) {
+        const nav=p.getByRole('navigation',{name:'Main (mobile)'});
+        await expect(nav).toBeVisible();
+        const metrics=await footer.evaluate(el=>{
+          const charm=el.querySelector('[aria-label="Swing the nimbu-mirchi"]')?.parentElement?.getBoundingClientRect();
+          const links=[...el.querySelectorAll('.foot-grid a, .foot-grid .foot-heading')];
+          return { clear: !!charm && links.every(link=>{
+            const r=link.getBoundingClientRect();
+            return r.width && (r.right<=charm.left+1 || r.left>=charm.right-1 || r.bottom<=charm.top+1 || r.top>=charm.bottom-1);
+          }), visible: links.every(link=>link.getBoundingClientRect().width>0) };
+        });
+        assert.ok(metrics.visible && metrics.clear,'Footer link/heading hidden or overlapping ornament');
+        // Scroll to the legal row and explicitly re-show the floating navigation.
+        await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+        await nav.getByRole('link').first().focus();
+        await expect.poll(async()=>p.evaluate(()=>{
+          const legal=document.querySelector('.foot-bottom').getBoundingClientRect();
+          const bar=document.querySelector('.tabbar').getBoundingClientRect();
+          const big=document.querySelector('.tabbar .tab-big span')?.getBoundingClientRect();
+          return bar.top<innerHeight && legal.top>=0 && legal.bottom<=innerHeight && legal.bottom<=Math.min(bar.top,big?.top??bar.top)+1;
+        })).toBe(true);
+      }
     }
     await expect(p.getByText('Log in to view your bookings and passes',{exact:true})).toBeVisible({timeout:20000});
     await p.getByRole('button',{name:/History/}).click();
