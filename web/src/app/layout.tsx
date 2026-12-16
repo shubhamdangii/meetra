@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261216-low-priority`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=3`} />
-        <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=17`} />
+        <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=18-footer`} />
         <link rel="stylesheet" href={`${BASE}/your-plans.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/customer-ux.css?v=4`} />
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
