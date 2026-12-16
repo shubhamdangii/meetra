@@ -170,15 +170,35 @@ try {
       for(const width of [1366,390]){
         await check('Missing WhatsApp contact reminder stays in staging '+width,async()=>{
           await page.setViewportSize({width,height:850});
+          // Use a response-scoped, read-only fixture for the missing-contact state.
+          // QA host account data can change after other staging tests. Never edit user_private
+          // or send a notification just to exercise this state.
+          const privateProfile = url => url.origin === origin && url.pathname === '/rest/v1/user_private' &&
+            (url.searchParams.get('select') || '').startsWith('full_name,date_of_birth,gender,phone,email,');
+          const blankPhone = async route => {
+            if (route.request().method() !== 'GET') return route.continue();
+            const response = await route.fetch();
+            if (!response.ok()) return route.fulfill({response});
+            const profile = await response.json();
+            if (!profile || Array.isArray(profile) || !Object.hasOwn(profile, 'phone')) {
+              return route.fulfill({response});
+            }
+            return route.fulfill({response, json: {...profile, phone: null}});
+          };
+          await page.route(privateProfile, blankPhone);
+          try {
           await go(page,'profile/');
           const reminder=page.getByRole('link',{name:'Add number',exact:true});
           await expect(reminder).toBeVisible({timeout:20000});
-          assert.ok(!/^[6-9][0-9]{9}$/.test(await page.locator('#phone').inputValue()),'Fixture must have no valid contact');
+          await expect(page.locator('#phone')).toHaveValue('');
           const target=new URL('profile/?contact=1&from=profile',base);
           await expect(reminder).toHaveAttribute('href',target.pathname+target.search);
           await reminder.click();
           await expect(page).toHaveURL(target.href);
           await expect(page.locator('main')).not.toContainText('404');
+          } finally {
+            await page.unroute(privateProfile, blankPhone);
+          }
         });
       }
       await page.setViewportSize({width:1366,height:850});
