@@ -9,3 +9,9 @@
 .cityLinks { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; padding: 0; list-style: none; }
 .guide a:not(:global(.btn)) { text-decoration: underline; text-underline-offset: 3px; }
 .guide a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+
+.guideList { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 1.6rem 0; }
+.guideList li { border: 1px solid rgba(80,80,55,.22); border-radius: 18px; background: var(--paper); padding: 1.1rem; }
+.guideList h2 { font-size: 1.18rem; }
+@media (max-width: 600px) { .guideList { grid-template-columns: 1fr; } }

@@ -129,7 +129,7 @@
   }
   .footer { --nazar-width: clamp(6.3rem, 14vw, 9rem); }
   .nazar {
-    inset-block: calc(clamp(64px, 10vw, 168px) + clamp(28px, 4vw, 56px) - 16px) auto;
+    inset-block: calc(clamp(40px, 5vw, 80px) + 24px) auto;
     height: 155px;
   }
 }
@@ -141,3 +141,7 @@
   .linkArea { padding-inline-end: calc(var(--nazar-width) + var(--nazar-gutter)); }
   .linkArea :global(.wordmark) { font-size: clamp(3.9rem, 10vw, 10rem); }
 }
+
+
+.linkArea :global(.wordmark) { font-size: clamp(3rem, 8vw, 7rem); margin: 26px 0 16px; line-height: .92; }
+@media (max-width:600px) { .linkArea :global(.wordmark) { font-size: clamp(2.4rem, 7.5vw, 4rem); margin: 22px 0 12px; } }

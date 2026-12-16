@@ -51,7 +51,7 @@ export function PartnerForm() {
             <button className="linkish" type="button" onClick={() => { setDone(null); setV({ ...v, company: "", msg: "", link: "" }); }}>Send another enquiry</button>
           </motion.div>
         ) : (
-          <motion.form key="form" exit={{ opacity: 0 }} onSubmit={submit} noValidate>
+          <motion.form id="partner-enquiry" key="form" exit={{ opacity: 0 }} onSubmit={submit} noValidate>
             <h2 style={{ fontSize: 30, marginBottom: 6 }}>Let&apos;s talk</h2>
             <p className="muted" style={{ fontSize: 14, marginBottom: 14 }}>Takes 30 seconds. No login needed.</p>
             <div className="pk-kinds" role="radiogroup" aria-label="What would you like to do?">
@@ -114,3 +114,4 @@ function MyEnquiries({ tick }: { tick: number }) {
     </div>
   );
 }
+
