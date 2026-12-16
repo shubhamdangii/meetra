@@ -251,8 +251,8 @@ export function runningCover(e: MeetEvent): string | null {
 }
 /** Same zero-fee rule as booking checkout and the price filter. Extras are not included. */
 export const hasFreeBooking = (e: Pick<MeetEvent, "priceType" | "price">) => e.priceType === "free" || e.price === 0;
-export const bookingPriceText = (e: MeetEvent) => hasFreeBooking(e) ? "FREE · ₹0" : priceShort(e);
-export const bookingPriceLabel = (e: MeetEvent) => hasFreeBooking(e) ? "No booking fee · extras may apply" : priceLabel(e);
+export const bookingPriceText = (e: MeetEvent) => hasFreeBooking(e) ? "Free booking" : priceShort(e);
+export const bookingPriceLabel = (e: MeetEvent) => hasFreeBooking(e) ? "Venue expenses may apply" : priceLabel(e);
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "₹0" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>

@@ -14,15 +14,18 @@ const map=events.slice(events.indexOf("export const TEMPLATE_TYPE"),events.index
 const to24=library.slice(library.indexOf("const to24"),library.indexOf("const pad"));
 const citySource=read("../src/lib/template-cities.ts").replace(/^import .*;\n/m,"");
 const imgSource=events.split("\n").find(line=>line.startsWith("export const imgSrc ="))+"\n";
-const fn=stripTypeScriptTypes((citySource+imgSource+map+blank+to24+source).replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"});
+// Evaluate the real cover-selection helpers used by EventLibrary, not a mocked image path.
+const slugSource=events.split("\n").find(line=>line.startsWith("export const typeSlug ="))+"\n";
+const coverSource=events.slice(events.indexOf("const RUN_COVERS"),events.indexOf("/** Keep default Run Club covers"));
+const fn=stripTypeScriptTypes((citySource+imgSource+map+slugSource+coverSource+blank+to24+source).replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"});
 const cities={ahmedabad:{live:true},gandhinagar:{live:true},jaipur:{live:true},delhi:{live:true},mumbai:{live:false}};
-const builder=Function("TEMPLATES","CONFIG","GIFT_CITY_SLUGS","GIFT_CITY_AREA","GIFT_CITY_ADDRESS","GIFT_SPORTS_TEMPLATES","GIFT_SPORTS","TYPE_CONTENT","M","CATEGORIES",fn+`
+const builder=Function("TEMPLATES","CONFIG","GIFT_CITY_SLUGS","GIFT_CITY_AREA","GIFT_CITY_ADDRESS","GIFT_SPORTS_TEMPLATES","GIFT_SPORTS","TYPE_CONTENT","M","CATEGORIES","sportCoverOptions",fn+`
 const BASE="", EVENT_TYPES=Object.keys(M.events);
 const catOk=c=>CATEGORIES.some(x=>x.id===c)?c:"other";
 const typeImages=t=>(M.events[t]??[]).map(f=>"/images/events/"+encodeURIComponent(t)+"/"+encodeURIComponent(f));
 const eventImages=k=>typeImages(TEMPLATE_TYPE[k]);
 return {exampleCards,giftSportsCards,typeCards};`);
-const make=()=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUGS,GIFT_CITY_AREA,GIFT_CITY_ADDRESS,GIFT_SPORTS_TEMPLATES,GIFT_SPORTS,TYPE_CONTENT,M,CATEGORIES);
+const make=()=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUGS,GIFT_CITY_AREA,GIFT_CITY_ADDRESS,GIFT_SPORTS_TEMPLATES,GIFT_SPORTS,TYPE_CONTENT,M,CATEGORIES,sportCoverOptions);
 test("eight venue-dependent sports are restricted to GIFT city slugs",()=>{
  const {giftSportsCards}=make(), cards=giftSportsCards(null,new Set());
  assert.equal(cards.length,8);assert.equal(new Set(cards.map(c=>c.id)).size,8);

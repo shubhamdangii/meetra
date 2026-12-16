@@ -5,6 +5,7 @@ import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { cityBrowseGroups } from "@/lib/city-seo";
 import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
 import styles from "../listing.module.css";
+import { CityEventList } from "@/components/pages/CityEventList";
 
 type Props = { params: Promise<{ city: string; filter: string }> };
 export const dynamicParams = false;
@@ -36,7 +37,7 @@ export default async function Page({ params }: Props) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />
     <h1>{title}</h1><p>Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs.</p>
-    <ul className={styles.events}>{group.events.map(event => <li key={event.id}><h2><Link href={event.path}>{event.name} · {event.dateLabel}</Link></h2><p>{event.detail}</p><p>{event.about}</p></li>)}</ul>
+    <h2>Available dates</h2><CityEventList events={group.events} generatedAt={Date.now()} />
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>
   </section>;
 }

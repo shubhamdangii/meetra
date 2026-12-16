@@ -1,5 +1,5 @@
 "use client";
-import { AnimatePresence, motion, useInView } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
@@ -176,7 +176,7 @@ export default function LoginPage() {
     <div className="wrap">
       <div className="auth-wrap login-layout">
         {desktop && <div className="login-desktop-note"><LoginTypingNote /></div>}
-        <motion.div className="auth-card" initial={{ opacity: 0, y: 24, rotate: -1 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}>
+        <motion.div className="auth-card" initial={false}>
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
           {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
           {auth.enabled && auth.ready && !auth.session && !retrying && (errText || cameBack) && (
@@ -191,7 +191,7 @@ export default function LoginPage() {
           )}
           {waTest && !CONFIG.loginWithWhatsApp && <div className="setup-note"><b>WhatsApp test mode.</b> Hidden from the public until switched on in config.</div>}
 
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             {resetMode && auth.session ? (
               <motion.section key="reset" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
@@ -231,97 +231,9 @@ export default function LoginPage() {
   );
 }
 
-const LOGIN_NOTE = "Yahan tak aa hi gaye ho. Kitne single ho, woh chai pe bata dena. Login kar lo, shayad plan ban jaaye.";
-const LOGIN_NOTE_LETTERS = Array.from(LOGIN_NOTE);
-
+const LOGIN_NOTE = "Yahan tak aa hi gaye ho. Log in kar lo, shayad plan ban jaaye.";
 function LoginTypingNote() {
-  const note = useRef<HTMLParagraphElement>(null);
-  const inView = useInView(note, { amount: 0.4 });
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const progress = useRef(0);
-  const [shown, setShown] = useState(0);
-  const keyboard = useRef<{ context: AudioContext; click: AudioBuffer } | null>(null);
-  const complete = shown === LOGIN_NOTE_LETTERS.length;
-
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    function syncPreference() {
-      setReducedMotion(preference.matches);
-      if (preference.matches) {
-        progress.current = LOGIN_NOTE_LETTERS.length;
-        setShown(progress.current);
-      }
-    }
-    syncPreference();
-    preference.addEventListener("change", syncPreference);
-    return () => preference.removeEventListener("change", syncPreference);
-  }, []);
-
-  useEffect(() => {
-    if (reducedMotion || complete || typeof AudioContext === "undefined") return;
-
-    function enableAudio() {
-      if (progress.current >= LOGIN_NOTE_LETTERS.length) return;
-      try {
-        if (!keyboard.current) {
-          const context = new AudioContext();
-          const click = context.createBuffer(1, Math.ceil(context.sampleRate * 0.025), context.sampleRate);
-          const samples = click.getChannelData(0);
-          for (let i = 0; i < samples.length; i++) {
-            const age = i / context.sampleRate;
-            const noise = Math.random() * 2 - 1;
-            const stem = Math.sin(age * Math.PI * 2 * 420);
-            samples[i] = (noise * 0.065 + stem * 0.032) * Math.exp(-age * 300);
-          }
-          keyboard.current = { context, click };
-        }
-        const { context } = keyboard.current;
-        if (context.state !== "running") void context.resume().catch(() => {});
-      } catch { /* The note still types when audio is unavailable. */ }
-    }
-
-    window.addEventListener("pointerup", enableAudio, { passive: true });
-    window.addEventListener("touchend", enableAudio, { passive: true });
-    window.addEventListener("keydown", enableAudio);
-    if (navigator.userActivation?.hasBeenActive) enableAudio();
-    return () => {
-      window.removeEventListener("pointerup", enableAudio);
-      window.removeEventListener("touchend", enableAudio);
-      window.removeEventListener("keydown", enableAudio);
-      const audio = keyboard.current;
-      keyboard.current = null;
-      if (audio) void audio.context.close().catch(() => {});
-    };
-  }, [complete, reducedMotion]);
-
-  useEffect(() => {
-    if (reducedMotion || !inView || progress.current >= LOGIN_NOTE_LETTERS.length) return;
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      const letter = LOGIN_NOTE_LETTERS[progress.current++];
-      setShown(progress.current);
-      const audio = keyboard.current;
-      if (/[A-Za-z]/.test(letter) && audio?.context.state === "running") {
-        const source = audio.context.createBufferSource();
-        source.buffer = audio.click;
-        source.connect(audio.context.destination);
-        source.start();
-      }
-      if (progress.current >= LOGIN_NOTE_LETTERS.length) window.clearInterval(timer);
-    }, 28);
-    return () => window.clearInterval(timer);
-  }, [inView, reducedMotion]);
-
-  return (
-    <p ref={note} className="login-typing-note">
-      <span className="sr">{LOGIN_NOTE}</span>
-      <span aria-hidden="true">
-        {LOGIN_NOTE_LETTERS.map((letter, index) => (
-          <span key={index} className={reducedMotion || index < shown ? undefined : "login-typing-pending"}>{letter}</span>
-        ))}
-      </span>
-    </p>
-  );
+  return <p className="login-typing-note">{LOGIN_NOTE}</p>;
 }
 
 /* ---------- email + password: log in, sign up, forgot password ---------- */

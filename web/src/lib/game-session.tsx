@@ -11,7 +11,7 @@ export function clearGameRound(id: string) {
 export function GameSession({ id, children }: { id: string; children: ReactNode }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  return ready ? <Scope.Provider value={prefix(id)}>{children}</Scope.Provider> : <p role="status">Getting your table ready…</p>;
+  return ready ? <Scope.Provider value={prefix(id)}>{children}</Scope.Provider> : <div role="status" aria-label="Getting your table ready" style={{ minHeight: 300 }}><p>Getting your table ready…</p><div className="skeleton" aria-hidden="true" style={{ height: 180, borderRadius: 16, marginBlock: 16 }} /><div className="skeleton" aria-hidden="true" style={{ height: 48, maxWidth: 240, borderRadius: 12 }} /></div>;
 }
 
 /** Tab-local round recovery. Keep private reveal flags out of saved state. */

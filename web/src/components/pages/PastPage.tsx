@@ -30,7 +30,7 @@ function CityPastList({ city }: { city: string }) {
         <p>Browse previous meetup listings and shared memories. Photos and guest feedback appear when available.</p>
       </section>
       <section className="past-memories">
-        <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{memories?.length ?? 0} event{memories?.length === 1 ? "" : "s"}</span></div>
+        <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${memories?.length ?? 0} event${memories?.length === 1 ? "" : "s"}`}</span></div>
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : memories?.length
           ? <DiaryCards rows={memories} />
           : <Empty title="No past events yet.">Past approved meetup listings will appear here.</Empty>}
