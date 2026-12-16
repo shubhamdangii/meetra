@@ -512,43 +512,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
- for(const width of [320,390,1366]) await check('Explore date scroll stays inside its row at '+width,async()=>{
+ for(const width of [320,390,1366]) await check('Explore date selector fits and clears at '+width,async()=>{
    const f=await fixture({width,logged:false,touch:width<600 && !process.env.EXPLORE_WEBKIT}),{page:p}=f;
    await p.goto(base+'/events/');
    await p.getByRole('button',{name:'Filters',exact:true}).click();
-   const panel=p.getByRole('dialog',{name:'Filters'}),dates=panel.locator('.x-days'),last=dates.locator('.x-day').last();
-   await expect(dates.locator('.x-day')).toHaveCount(28);
+   const panel=p.getByRole('dialog',{name:'Filters'}),dates=panel.getByRole('combobox',{name:'Choose a specific date'});
+   await expect(dates.locator('option')).toHaveCount(29);
    await expect.poll(()=>panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-   expect(await dates.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeGreaterThan(0);
-   if(width<600 && !process.env.EXPLORE_WEBKIT){
-     const box=await dates.boundingBox(),cdp=await f.ctx.newCDPSession(p),y=Math.round(box.y+box.height/2),start=Math.round(box.x+box.width-25),end=Math.round(box.x+25);
-     for(let gesture=0;gesture<14;gesture++){
-       if(await dates.evaluate(el=>el.scrollWidth-el.clientWidth-el.scrollLeft<=2)) break;
-       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start,y}]});
-       for(let i=1;i<=8;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(start+(end-start)*i/8),y}]});await p.waitForTimeout(20);}
-       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-       await p.waitForTimeout(180);
-       expect(await panel.evaluate(el=>el.scrollLeft)).toBe(0);
-     }
-     await cdp.detach();
-   }else{
-     await dates.hover();
-     for(let i=0;i<4;i++){await p.mouse.wheel(650,0);await p.waitForTimeout(150);}
-   }
-   await expect.poll(()=>dates.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft))).toBeLessThanOrEqual(2);
-   await expect.poll(()=>panel.evaluate(el=>el.scrollLeft)).toBe(0);
-   await last.click();
-   await expect(last).toHaveAttribute('aria-pressed','true');
+   const last = await dates.locator('option').last().getAttribute('value');
+   await dates.selectOption(last);
+   await expect(dates).toHaveValue(last);
    await expect(p).toHaveURL(/date=/);
    await expect(panel.getByRole('button',{name:'Clear all',exact:true})).toBeInViewport();
-   await expect(panel.getByRole('button',{name:/Show .* plans?/})).toBeInViewport();
-   expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-   if(process.env.EXPLORE_DATE_SHOTS) await p.screenshot({path:path.join(process.env.EXPLORE_DATE_SHOTS,'date-scroll-'+width+'.png')});
+   await expect(panel.getByRole('button',{name:/Show .* dates?/})).toBeInViewport();
    await panel.getByRole('button',{name:'Clear all',exact:true}).click();
    await expect(p).not.toHaveURL(/date=/);
-   await dates.locator('.x-day').first().click();
-   await expect(dates.locator('.x-day').first()).toHaveAttribute('aria-pressed','true');
-   await panel.getByRole('button',{name:/Show .* plans?/}).click();
+   await expect(dates).toHaveValue('');
+   await dates.selectOption({index:1});
+   await expect(p).toHaveURL(/date=/);
+   await panel.getByRole('button',{name:/Show .* dates?/}).click();
    await expect(panel).toHaveCount(0);
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
@@ -559,18 +541,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.goto(base+'/events/');
    await expect(p.getByRole('heading',{name:'Explore meetups.'})).toBeVisible();
    await expect(p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true})).toHaveAttribute('aria-pressed','true');
-   await expect(p.locator('.x-days')).toHaveCount(0);
+   await expect(p.getByRole('combobox',{name:'Choose a specific date'})).toHaveCount(0);
    await expect(p.getByRole('link',{name:'Boards & Chai',exact:true})).toBeVisible();
    await p.getByRole('button',{name:'Filters',exact:true}).click();
    const panel=p.getByRole('dialog',{name:'Filters'});
    await expect(panel.getByText('Category',{exact:true})).toBeVisible();
    await panel.getByRole('button',{name:'Food & cafés',exact:true}).click();
    await expect(panel.getByRole('button',{name:'Food & cafés',exact:true})).toHaveAttribute('aria-pressed','true');
-   await expect(panel.getByText('Pick a specific date',{exact:true})).toBeVisible();
-   await expect(panel.locator('.x-day')).toHaveCount(28);
-   await panel.getByRole('button',{name:/, 1 plan$/}).click();
-   await expect(panel.getByRole('button',{name:/Show 1 plan/})).toBeVisible();
-   await panel.getByRole('button',{name:/Show 1 plan/}).click();
+   const dateSelector=panel.getByRole('combobox',{name:'Choose a specific date'});
+   await expect(dateSelector.locator('option')).toHaveCount(29);
+   const oneDate=await dateSelector.locator('option').filter({hasText:/ · 1 date$/}).first().getAttribute('value');
+   await dateSelector.selectOption(oneDate);
+   await expect(panel.getByRole('button',{name:'Show 1 date',exact:true})).toBeVisible();
+   await panel.getByRole('button',{name:'Show 1 date',exact:true}).click();
    await expect(panel).toHaveCount(0);
    await expect(p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true})).toHaveAttribute('aria-pressed','false');
    await p.getByRole('group',{name:'Quick date filters'}).getByRole('button',{name:'All dates',exact:true}).click();
@@ -1584,3 +1567,4 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
+

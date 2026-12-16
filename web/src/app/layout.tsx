@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
-        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261216-footer-wrap`} />
+        <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261216-low-priority`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/mobile-discovery.css?v=17`} />
@@ -101,3 +101,4 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     </html>
   );
 }
+
