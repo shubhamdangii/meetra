@@ -66,12 +66,13 @@ try {
         // Scroll to the legal row and explicitly re-show the floating navigation.
         await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
         await nav.getByRole('link').first().focus();
+        await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
         await expect.poll(async()=>p.evaluate(()=>{
           const legal=document.querySelector('.foot-bottom').getBoundingClientRect();
           const bar=document.querySelector('.tabbar').getBoundingClientRect();
           const big=document.querySelector('.tabbar .tab-big span')?.getBoundingClientRect();
-          return bar.top<innerHeight && legal.top>=0 && legal.bottom<=innerHeight && legal.bottom<=Math.min(bar.top,big?.top??bar.top)+1;
-        })).toBe(true);
+          return { safe: bar.top<innerHeight && legal.top>=0 && legal.bottom<=innerHeight && legal.bottom<=Math.min(bar.top,big?.top??bar.top)+1, legalTop:legal.top, legalBottom:legal.bottom, barTop:bar.top, raisedTabTop:big?.top, viewport:innerHeight };
+        })).toMatchObject({safe:true});
       }
     }
     await expect(p.getByText('Log in to view your bookings and passes',{exact:true})).toBeVisible({timeout:20000});
