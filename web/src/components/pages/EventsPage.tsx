@@ -12,6 +12,7 @@ import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
 import { PlansMap } from "../Home";
+import filterStyles from "./ExploreFilters.module.css";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
@@ -176,7 +177,7 @@ export default function EventsPage() {
         {open && (
           <>
             <motion.div className="x-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} aria-hidden="true" />
-            <motion.div id="x-filters" className="x-panel" role="dialog" aria-modal="true" aria-labelledby="filter-panel-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
+            <motion.div id="x-filters" className={"x-panel " + filterStyles.panel} role="dialog" aria-modal="true" aria-labelledby="filter-panel-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.22 }}>
               <div className="x-panel-head"><h2 id="filter-panel-title">Filters</h2><button ref={closeBtn} type="button" className="x-close" aria-label="Close filters" onClick={() => setOpen(false)}>✕</button></div>
               {group("When", WHENS.map((w) => [w, WHEN_L[w]]), date ? "" : when, setWhen)}
               <fieldset className="xf-group"><legend>Specific date</legend>
