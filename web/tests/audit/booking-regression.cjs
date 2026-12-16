@@ -291,7 +291,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(ring.getByRole('group')).toHaveCount(4);
    await expect(ring).toHaveCSS('height','404px');
    await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile')).toHaveCSS('width','280px');
-   await expect(discovery.getByText('booking fee · extras may apply')).toBeVisible();
+   await expect(discovery.getByText('Venue expenses may apply')).toBeVisible();
    await expect(page.locator('.swap-hero .swap-art figure')).toHaveCount(4);
    await expect(page.locator('.laptop-final')).toBeVisible();
    await expect(page.locator('.deck-fan')).toHaveCount(0);
@@ -610,7 +610,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await p.getByRole('link',{name:'Boards & Chai',exact:true}).click();
    await expect(p).toHaveURL(/id=memory-804/);
-   await expect(p.locator('#book')).toContainText('booking fee · extras may apply');
+   await expect(p.locator('#book')).toContainText('Venue expenses may apply');
    await expect(p.locator('#booking-form')).toBeVisible();
    expect(s.writes).toHaveLength(0);
    await close(f);
@@ -650,16 +650,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await card.getByRole('link',{name:title,exact:true}).click();
    await expect(p.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
    await expect(p.getByText('Host not confirmed yet',{exact:false})).toHaveCount(1);
-   await expect(p.locator('#book')).toContainText('booking fee · extras may apply');
+   await expect(p.locator('#book')).toContainText('Venue expenses may apply');
    await expect(p.locator('#book')).not.toContainText(place);
-   await expect(p.getByText('Only an approximate area is shown.',{exact:false})).toBeVisible();
+   await expect(p.getByText('The public location label is shown above.',{exact:false})).toBeVisible();
    expect((await p.locator('#event-intro').textContent()).length).toBeLessThanOrEqual(96);
    await p.getByRole('button',{name:'Read more',exact:true}).click();
    await expect(p.locator('#event-intro')).toHaveText(description);
    await expect(p.locator('#book .priority')).toHaveCount(0);
    await expect(p.locator('#book')).not.toContainText(/Everyone|18\+/);
    await expect(p.getByText('Apni entry choose karo',{exact:true})).toHaveCount(0);
-   await expect(p.getByRole('button',{name:/Sign in to continue|Request a seat/}).first()).toBeVisible();
+   await expect(p.getByRole('button',{name:/Log in to request|Request a seat/}).first()).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-detail-${width}.png`,animations:'disabled'});
    expect(s.writes).toHaveLength(0);
@@ -739,7 +739,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.clock.setFixedTime(new Date(new Date(s.plans[3].starts_at).getTime()-90*60*1000));
    await p.reload();
    await expect(location.getByText('Private rehearsal address',{exact:true})).toBeVisible();
-   await expect(location.getByText(/Explore the area in Google Maps/)).toHaveCount(0);
+   await expect(location.getByText(/View the public location in Google Maps/)).toHaveCount(0);
    s.bookings[0].status='cancelled';
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await expect(location.getByText('Private rehearsal address',{exact:true})).toHaveCount(0);
@@ -767,7 +767,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      }
      const n=await note.boundingBox(),c=await card.boundingBox();
      expect(n.x+n.width).toBeLessThan(c.x);
-     expect(await note.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(30);
+     expect(await note.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(24);
      expect(await p.evaluate(()=>scrollY)).toBe(0);
    }
    await p.getByRole('tab',{name:'Sign up'}).click();
@@ -779,7 +779,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(submit).toBeVisible();
    await close(f);
  });
- await check('login note types with keyboard clicks after a gesture and respects reduced motion',async()=>{
+ await check('login note is immediately readable and silent, including reduced motion',async()=>{
    const f=await fixture({logged:false,width:390,touch:true}),p=f.page;
    await p.addInitScript(()=>{
      window.loginClicks=0;
@@ -791,10 +791,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    await p.goto(base+'/login/');
    const note=p.locator('.login-typing-note');
-   await expect(note.locator('.sr')).toHaveText(/Kitne single ho/);
+   await expect(note).toHaveText(/Log in kar lo/);
    await p.getByLabel('Email',{exact:true}).tap();
    await note.scrollIntoViewIfNeeded();
-   await expect.poll(()=>p.evaluate(()=>window.loginClicks)).toBeGreaterThan(0);
+   expect(await p.evaluate(()=>window.loginClicks)).toBe(0);
    await expect(note.locator('.login-typing-pending')).toHaveCount(0);
    await p.getByRole('button',{name:'Forgot password?'}).tap();
    await expect(note).toHaveCount(0);

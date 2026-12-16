@@ -110,7 +110,7 @@
   .footLinks a {
     width: fit-content;
     max-width: 100%;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
     word-break: normal;
   }
   .footLinks .email { width: fit-content; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

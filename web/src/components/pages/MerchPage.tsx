@@ -15,10 +15,12 @@ import { DROP_FAQ, MERCH, MERCH_CATS, type MerchItem, merchById } from "@/lib/me
 type Mine = { item: string; colour: string; size: string; contact_ok: boolean; fulfilment_status: string };
 const GENDERS = [["women", "Women"], ["men", "Men"], ["all", "All"]] as const;
 
+const merchandiseAsset = (file: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/merch/${file}`;
+
 function MerchRender({ m, side, colour, alt }: { m: MerchItem; side: "cover" | "back"; colour?: string; alt: string }) {
-  const src = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}.webp`;
-  const mask = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}-fabric-mask.webp`;
-  const detailMask = `/images/merch/${m.id}-${side === "back" ? "back" : "cover"}-detail-mask.webp`;
+  const src = merchandiseAsset(`${m.id}-${side === "back" ? "back" : "cover"}.webp`);
+  const mask = merchandiseAsset(`${m.id}-${side === "back" ? "back" : "cover"}-fabric-mask.webp`);
+  const detailMask = merchandiseAsset(`${m.id}-${side === "back" ? "back" : "cover"}-detail-mask.webp`);
   const tinted = colour && colour.toLowerCase() !== m.colours[0].hex.toLowerCase();
   return (
     <span className={`mx-product-render${tinted ? " tinted" : ""}`}>
@@ -108,7 +110,7 @@ export default function MerchPage({ itemId }: { itemId?: string }) {
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span key={b ? "back" : "front"} className="mx-face" initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={{ rotateY: -90, opacity: 0 }} transition={{ duration: 0.22 }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img className="mx-product-cover" src={`/images/merch/${m.id}-${b ? "back" : "cover"}.webp`} alt={`3D ${b ? "back" : "front"} view of ${m.name}`} loading={i < 4 ? "eager" : "lazy"} decoding="async" width={480} height={600} />
+                        <img className="mx-product-cover" src={merchandiseAsset(`${m.id}-${b ? "back" : "cover"}.webp`)} alt={`3D ${b ? "back" : "front"} view of ${m.name}`} loading={i < 4 ? "eager" : "lazy"} decoding="async" width={480} height={600} />
                       </motion.span>
                     </AnimatePresence>
                     {joined && <span className="mx-joined">✓ Joined</span>}
@@ -188,7 +190,7 @@ function Piece({ m, mine, busy, onJoin, onLeave, onOpen }: { m: MerchItem; mine?
         </motion.figure>
         <motion.figure initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="mx-product-detail" src={`/images/merch/${m.id}-detail.webp`} alt={`${m.name} styled on a model`} decoding="async" width={640} height={800} />
+          <img className="mx-product-detail" src={merchandiseAsset(`${m.id}-detail.webp`)} alt={`${m.name} styled on a model`} decoding="async" width={640} height={800} />
           <figcaption>Fit reference</figcaption>
         </motion.figure>
       </div>
@@ -223,7 +225,7 @@ function Piece({ m, mine, busy, onJoin, onLeave, onOpen }: { m: MerchItem; mine?
       {pairs.length > 0 && <div className="mx-pairs"><span className="mx-lbl">Wear it with</span>
         <div>{pairs.map((p) => <button key={p.id} type="button" onClick={() => onOpen(p.id)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="mx-pair-img" src={`/images/merch/${p.id}-cover.webp`} alt={`3D product render of ${p.name}`} loading="lazy" decoding="async" width={480} height={600} />
+          <img className="mx-pair-img" src={merchandiseAsset(`${p.id}-cover.webp`)} alt={`3D product render of ${p.name}`} loading="lazy" decoding="async" width={480} height={600} />
           <span>{p.name}</span>
         </button>)}</div></div>}
       <p className="muted" style={{ fontSize: 12.5, marginTop: 14 }}>Questions? <Link href="/safety/#contact" style={{ textDecoration: "underline" }}>Contact us</Link></p>

@@ -216,7 +216,7 @@ export default function EventsPage() {
       </div>
       {tribe && !prefs.items.length && <p role="status">{prefs.busy ? "Loading your interests…" : prefs.error || "Choose interests to personalise these plans."} <Link href="/profile/#my-tribe">Find My Tribe →</Link></p>}
       <div className="x-results">
-        <span role="status">{ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · approximate areas, exact spots stay private" : ""}</span>
+        <span role="status">{ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · public locations, private arrival instructions" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>

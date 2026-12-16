@@ -159,10 +159,10 @@ export function publicEventSchema(event: PublicEventSeo) {
 export const getPublicMeetupCities = cache(async () => {
   const groups = new Map<string, { slug: string; name: string; events: PublicEventSeo[] }>();
   for (const event of await getPublicEventSeo()) {
-    if (event.ended || !isPublicEventId(event.citySlug)) continue;
+    if (event.ended || Date.parse(event.end) <= Date.now() || !isPublicEventId(event.citySlug)) continue;
     const group = groups.get(event.citySlug) ?? { slug: event.citySlug, name: event.city, events: [] };
     group.events.push(event);
     groups.set(event.citySlug, group);
   }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...groups.values()].map(group => ({ ...group, events: group.events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)) })).sort((a, b) => a.name.localeCompare(b.name));
 });

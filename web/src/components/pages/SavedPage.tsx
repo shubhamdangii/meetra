@@ -54,7 +54,9 @@ export default function SavedPage() {
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
   const tab = chosenTab ?? (live.length ? "upcoming" : past.length || cancelled.length ? "past" : "upcoming");
-  const loading = !loadError && (!ready || (auth.session && !rows && auth.enabled));
+  const guest = auth.enabled && auth.ready && !auth.session;
+  const loading = !loadError && (!ready || (auth.enabled && !auth.ready) || (auth.session && !rows && auth.enabled));
+  const logIn = <button className="btn btn-sun btn-sm" onClick={() => auth.requireLogin("/saved/")}>Log in</button>;
   const find = <Link className="btn btn-sun btn-sm" href="/events/" style={{ marginTop: 16 }}>Find a plan →</Link>;
 
   async function cancel(r: MyRequest) {
@@ -84,7 +86,7 @@ export default function SavedPage() {
       <MyEventPhotoAlbums />
       <nav className="yp-tabs" aria-label="Your plans sections">
         {([["upcoming", "Upcoming", live.length], ["past", "History", past.length + cancelled.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
-          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{loading && key !== "saved" ? "…" : count}</span></button>)}
+          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} <span>{key !== "saved" ? (guest ? "—" : loading ? "…" : count) : count}</span></button>)}
       </nav>
       {loadError && <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
       <section hidden={tab !== "upcoming"} aria-label="Upcoming plans">
@@ -93,15 +95,15 @@ export default function SavedPage() {
             <div className="plan-list">{actionNeeded.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
           {coming.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Coming up</h2><span>{coming.length} plan{coming.length !== 1 ? "s" : ""}</span></div>
             <div className="plan-list">{coming.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
-          {!live.length && <Empty title="No upcoming plans">{auth.enabled && !auth.session ? <>Log in to see your bookings.<div><button className="btn btn-sun btn-sm" onClick={() => auth.requireLogin("/saved/")}>Log in</button></div></> : <>Request a seat on any plan and track its status here.<div>{find}</div></>}</Empty>}
+          {!live.length && <Empty title={guest ? "Log in to view your bookings and passes" : "No upcoming plans"}>{guest ? <>See your seat requests, confirmations and entry passes.<div>{logIn}</div></> : <>Request a seat on any plan and track its status here.<div>{find}</div></>}</Empty>}
           {nextPass && <details className="yp-details yp-invite"><summary>Invite friends to your next plan</summary><InviteBox e={nextPass.e} /></details>}
         </>}
       </section>
       <section hidden={tab !== "past"} aria-label="Past and cancelled bookings">
-        <div className="yp-section-head"><h2>Past plans</h2><span>{past.length} event{past.length !== 1 ? "s" : ""}</span></div>
+        <div className="yp-section-head"><h2>Past plans</h2>{!guest && !loading && <span>{past.length} event{past.length !== 1 ? "s" : ""}</span>}</div>
         {loading ? <div className="skeleton" style={{minHeight:140}} /> : !loadError && (past.length ? <div className="plan-list past">{past.slice(0,historyLimit).map(({ e, r }, i) => r?.status === "attended"
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
-          : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title="No past plans yet">Your completed plans and reviews will appear here.<div>{find}</div></Empty>)}
+          : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title={guest ? "Log in to view your booking history" : "No past plans yet"}>{guest ? <>See your completed and cancelled bookings.<div>{logIn}</div></> : <>Your completed plans and reviews will appear here.<div>{find}</div></>}</Empty>)}
         {past.length > historyLimit && <button className="btn btn-white" onClick={() => setHistoryLimit(n => n+10)}>Load more past plans ({past.length-historyLimit})</button>}
         {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Cancelled bookings">
           <div className="yp-section-head"><h2>Cancelled bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
