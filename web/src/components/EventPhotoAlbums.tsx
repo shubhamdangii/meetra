@@ -41,9 +41,10 @@ function useAlbumAccess(planRef: string, enabled = true) {
 export function EventPhotoAlbumButton({planRef}:{planRef:string}) {
   const auth = useAuth();
   const [open,setOpen] = useState(false);
+  const closeEditor = useCallback(() => setOpen(false), []);
   return <>
     <button type="button" className="btn btn-white btn-sm" onClick={() => setOpen(true)}>📸 Share event photos</button>
-    {open && <AlbumEditor key={(auth.session?.user.id ?? "")+":"+planRef} planRef={planRef} close={() => setOpen(false)} />}
+    {open && <AlbumEditor key={(auth.session?.user.id ?? "")+":"+planRef} planRef={planRef} close={closeEditor} />}
   </>;
 }
 
@@ -75,7 +76,8 @@ function AlbumEditor({planRef,close}:{planRef:string;close:()=>void}) {
     } catch { setMessage("Could not save. Please try again."); setFailed(true); }
     finally {setBusy(false);}
   }
-  return <Modal open onClose={() => {if(!busy) close();}} title="Share event photos">
+  const dismiss = useCallback(() => { if (!busy) close(); }, [busy, close]);
+  return <Modal open onClose={dismiss} title="Share event photos">
     {loading ? <p>Checking event permissions…</p> : error ? <div role="alert">Could not load event photos. <button className="btn btn-white btn-sm" onClick={() => void refresh()}>Retry</button></div> :
       !data?.can_manage ? <p>Only this event’s assigned host or an authorised admin can share photos.</p> :
       <div className={styles.editor}>

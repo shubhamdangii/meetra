@@ -10,3 +10,11 @@
 .item small { display:block; font-size:.8rem; opacity:.7; }
 .page { max-width: 680px; margin: 0 auto; min-height: 55vh; padding: 40px 16px; }
 .error { color: #a62d24; }
+
+/* Keep the close target stationary when validation messages change the form height. */
+:global(.adm-modal):has(.editor) { height: min(640px, calc(100dvh - 32px - env(safe-area-inset-top, 0px))); overflow: hidden; }
+:global(.adm-modal):has(.editor) :global(.adm-modal-head) { flex: none; }
+:global(.adm-modal):has(.editor) :global(.adm-x) { flex: 0 0 44px; width: 44px; height: 44px; touch-action: manipulation; }
+:global(.adm-modal-body):has(.editor) { min-height: 0; min-width: 0; }
+.editor { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
+.editor input { min-width: 0; box-sizing: border-box; }
