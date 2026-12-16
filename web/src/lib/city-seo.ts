@@ -27,3 +27,19 @@ export function cityBrowseGroups<T extends CityListingEvent>(events: readonly T[
     }),
   ];
 }
+
+/** Keep static city pages compact while retaining a crawlable link for every eligible date. */
+export type CityDate = CityListingEvent & {
+  id: string; name: string; area: string; path: string; dateLabel: string;
+  about: string; price: number; estimated: boolean;
+};
+export function groupCityDates<T extends CityDate>(events: readonly T[], now: number) {
+  const groups = new Map<string, T[]>();
+  for (const event of events.filter(e => Date.parse(e.end) > now && Number.isFinite(Date.parse(e.start))).sort((a,b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const key = JSON.stringify([event.name, event.area, event.category, event.price, event.estimated]);
+    const dates = groups.get(key) ?? [];
+    dates.push(event);
+    groups.set(key, dates);
+  }
+  return [...groups.values()];
+}

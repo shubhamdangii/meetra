@@ -448,7 +448,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
         </div>
       </div>}
       <div className="book-body">
-        {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">Free seat request. Final confirmation and any payment require confirmed host and venue details.</p>}
+        {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {!desktop && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
         {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={pathFor(nextDate)}>See next available date →</Link></p>}
@@ -497,10 +497,10 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
                   <div className="field"><label htmlFor="friend-mobile">Mobile number</label><input id="friend-mobile" type="tel" required maxLength={24} placeholder="+91 or 10 digits" value={friendMobile} onChange={(x) => setFriendMobile(x.target.value)} /></div>
                 </fieldset>}
               </>}
-              {hostTba(e) && <p className="fine">Host assignment is pending. Your request is free; final confirmation requires both a host and confirmed meeting details.</p>}
+              {hostTba(e) && e.verified === true && <p className="fine">Host to be announced.</p>}
               {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? "Sign in to continue" : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in to request a seat") : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."
                 : paid ? "Pay only if a seat opens and you’re approved."
@@ -623,12 +623,12 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
     <div className={styles.location}>
       {canShowVenue ? (
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
-      ) : e.verified !== true && !meet?.has_pin ? <p className="muted">Location to be confirmed. The team will share exact meeting details after confirmation.</p> : <p className="muted">Only an approximate area is shown. Exact venue details are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
+      ) : e.verified !== true && !meet?.has_pin ? <p className="muted">The public location label is shown above. Meeting arrangements are still being confirmed; entry details will follow after confirmation.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
       {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
       {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}
     </div>
-    <a className="linkish" href={exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{exactPin ? "Open the venue in Google Maps ↗" : "Explore the area in Google Maps ↗"}</a>
+    <a className="linkish" href={exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{exactPin ? "Open the venue in Google Maps ↗" : "View the public location in Google Maps ↗"}</a>
   </>;
 }
 

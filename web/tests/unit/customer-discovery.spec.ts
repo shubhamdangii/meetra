@@ -30,8 +30,8 @@ test("zero booking fee is highlighted consistently without claiming extras are f
   for (const priceType of ["free", "reservation", "per person", "estimate"] as const) {
     const event = { priceType, price: 0 } as MeetEvent;
     expect(hasFreeBooking(event)).toBe(true);
-    expect(bookingPriceText(event)).toBe("FREE · ₹0");
-    expect(bookingPriceLabel(event)).toBe("No booking fee · extras may apply");
+    expect(bookingPriceText(event)).toBe("Free booking");
+    expect(bookingPriceLabel(event)).toBe("Venue expenses may apply");
     expect(priceOk(event, "free")).toBe(true);
   }
   const paid = { priceType: "per person", price: 199 } as MeetEvent;

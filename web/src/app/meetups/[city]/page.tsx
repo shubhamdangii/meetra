@@ -6,6 +6,7 @@ import { shareImagePath } from "@/lib/public-pages";
 import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
 import { cityBrowseGroups } from "@/lib/city-seo";
 import styles from "./listing.module.css";
+import { CityEventList } from "@/components/pages/CityEventList";
 
 type Props = { params: Promise<{ city: string }> };
 export const dynamicParams = false;
@@ -40,12 +41,7 @@ export default async function Page({ params }: Props) {
     <p>Looking for things to do in {listing.name}? Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options.</p>
     {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
     <h2>Upcoming meetup dates in {listing.name}</h2>
-    <ul className={styles.events}>
-      {listing.events.map(event => <li key={event.id}>
-        <h3><Link href={event.path}>{event.name} · {event.dateLabel}</Link></h3>
-        <p>{event.detail}</p><p>{event.about}</p>
-      </li>)}
-    </ul>
+    <CityEventList events={listing.events} generatedAt={Date.now()} />
     <h2>Joining a meetup in {listing.name}</h2>
     <p>Pick an event that matches your interests, check its date, price and public meeting area, then request a seat. Confirmation and any exact venue instructions are available in Your plans when eligible.</p>
     <h3>What can I do in {listing.name} this weekend?</h3>

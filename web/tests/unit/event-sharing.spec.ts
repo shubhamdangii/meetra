@@ -10,8 +10,8 @@ test("share text contains event info and one exact event URL", () => {
   expect(p.text).toContain(e.title);
   expect(p.text).toContain("Sun 13 Dec 2026 · 6 pm – 8 pm");
   expect(p.text).toContain("Sargasan");
-  expect(p.text).toContain("₹0");
-  expect(p.text).toContain("extras may apply");
+  expect(p.text).toContain("Free booking · Venue expenses may apply");
+  expect(p.text).not.toContain("₹0");
   expect(p.text.split(p.url)).toHaveLength(2);
   expect(p.text.endsWith(p.url)).toBe(true);
   expect(new URL(whatsappShareLink(p.text)).searchParams.get("text")).toBe(p.text);

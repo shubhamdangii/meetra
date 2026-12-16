@@ -101,10 +101,12 @@ export function HeroStack() {
 }
 
 export function HeroCount() {
-  const { ready, upcoming, inCity, city } = useApp();
-  const n = upcoming.filter(inCity).length;
+  const { ready, customLoaded, catalogError, upcoming, inCity, city } = useApp();
+  const now = useEventPhaseClock(upcoming);
+  const n = upcoming.filter(inCity).filter(event => isExploreEvent(event, now)).length;
   const where = ready ? cityName(city) : CONFIG.cities[CONFIG.defaultCity]?.name ?? "your city";
-  return <span className="tag" style={{ marginBottom: 18, background: "var(--mint)" }}>● {ready ? `${n} upcoming event dates` : "Find meetups"} in {where}</span>;
+  const settled = ready && customLoaded && !catalogError;
+  return <span className="tag" role="status" style={{ marginBottom: 18, background: "var(--mint)" }}>● {settled ? `${n} available event date${n === 1 ? "" : "s"}` : "Find meetups"} in {where}</span>;
 }
 
 const FACE_COLORS = ["#9A5B40", "#5E6B3B", "#B9774F", "#7D887B", "#8E6150"];

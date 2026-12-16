@@ -74,7 +74,7 @@
   }
   .login-layout .login-desktop-note .login-typing-note{
     margin:0;max-width:19ch;color:var(--ink);
-    font-size:clamp(30px,3.8vw,54px);font-weight:750;line-height:1.12;
+    font-size:clamp(24px,2.5vw,36px);font-weight:700;line-height:1.25;
     letter-spacing:-.04em;text-wrap:pretty;
   }
   .login-layout .auth-card{
