@@ -19,6 +19,7 @@ import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
+import { FamiliarFacesSettings } from "../FamiliarFaces";
 import { usePushToggle } from "../Notifications";
 import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
@@ -117,7 +118,7 @@ function ProfileForm() {
     if (!loaded || !auth.session) return;
     const scroll = () => {
       const target = window.location.hash.slice(1);
-      if (target === "my-tribe" || target === "phone-card") document.getElementById(target)?.scrollIntoView({ block: "start" });
+      if (target === "my-tribe" || target === "phone-card" || target === "familiar-faces-settings") document.getElementById(target)?.scrollIntoView({ block: "start" });
     };
     const frame = requestAnimationFrame(scroll);
     window.addEventListener("hashchange", scroll);
@@ -386,6 +387,7 @@ function ProfileForm() {
       )}
       <h2 className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
+      <FamiliarFacesSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
           <p className="muted">Turn on device alerts for booking and plan updates. In-app notifications are always available.</p>
