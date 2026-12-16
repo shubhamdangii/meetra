@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cityName, typePhotos } from "@/lib/events";
 import { selectPastHighlights } from "@/lib/pastHighlights";
+import { pastCityScope, activePastRows } from "@/lib/pastCityScope";
 import { useApp } from "./AppProvider";
 import { MemoryImage, useHostedMemories, type DiaryRow } from "./Diary";
 import { Lightbox } from "./Photos";
@@ -277,11 +278,11 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
   </section>;
 }
 
-function CityArchive({ city }: { city: string }) {
+function CityArchive({ city, activeCities }: { city: string; activeCities: readonly { slug: string }[] }) {
   const { rows, loading, error, reload } = useHostedMemories("all", true);
   if (error) return <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>;
   if (loading) return <p role="status">Loading past experiences…</p>;
-  return <CityExperiences city={city} rows={rows ?? []} />;
+  return <CityExperiences city={city} rows={activePastRows(rows ?? [], activeCities)} />;
 }
 
 export default function PastExperiences() {
@@ -290,9 +291,9 @@ export default function PastExperiences() {
 }
 
 function CityGallery({ navbarCity }: { navbarCity: string }) {
-  const { cities, catalogError, reloadCities } = useApp();
+  const { cities, ready, catalogError, reloadCities } = useApp();
   const [pickedCity, setPickedCity] = useState(navbarCity);
-  const selected = cities.some(c => c.slug === pickedCity) ? pickedCity : cities.find(c => c.is_live)?.slug ?? cities[0]?.slug;
+  const { activeCities, selected } = pastCityScope(cities, pickedCity);
   const [nearby, setNearby] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -306,11 +307,11 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
   return <section ref={section} className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
     <div className={styles.filters} tabIndex={0} role="group" aria-label="Filter past experiences by city">
-      {cities.map(({slug}) => <button type="button" key={slug}
+      {activeCities.map(({slug}) => <button type="button" key={slug}
         aria-pressed={selected === slug} onClick={() => setPickedCity(slug)}>{cityName(slug)}</button>)}
     </div>
-    {selected && nearby ? <CityArchive key={selected} city={selected} />
+    {selected && nearby ? <CityArchive key={selected} city={selected} activeCities={activeCities} />
       : catalogError && !cities.length ? <div role="alert"><p>Cities couldn’t load.</p><button type="button" className="btn btn-white" onClick={() => void reloadCities()}>Retry</button></div>
-      : <p role="status">{nearby && !cities.length ? "No city archive available yet." : "Loading past experiences…"}</p>}
+      : <p role="status">{nearby && ready && !selected ? "No active city archive available yet." : "Loading past experiences…"}</p>}
   </section>;
 }
