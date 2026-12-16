@@ -982,5 +982,45 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await p.goto(base+'/');const how=p.getByRole('link',{name:'How it works',exact:false}).first();await how.click();await expect(p).toHaveURL(/#how$/);await expect(p.locator('#how')).toBeInViewport();console.log('PASS home how-it-works journey');
  await close(f);
  });
+ await check('My Minglos Journey private profile history, album gating, retry and responsive layout',async()=>{
+   for(const width of [320,1366]){
+     const f=await fixture({width,role:'member',initial:'/'}),p=f.page;
+     const now=Date.now();
+     const fixtures=Array.from({length:5},(_,i)=>({...f.state.plans[0],plan_ref:'journey-'+i,id:900+i,title:'Memory '+i,category:i<3?'games':'chai',city_slug:i===4?'bhilwara':'jaipur',price:0,price_type:'free',starts_at:new Date(now-(i+1)*86400000).toISOString(),ends_at:new Date(now-(i+1)*86400000+3600000).toISOString()}));
+     fixtures.push({...fixtures[0],id:999,plan_ref:'journey-test',title:'QA TEST ONLY'});
+     const bookings=fixtures.map((e,i)=>({id:i+1,plan_ref:e.plan_ref,status:'attended',paid_at:null,refund_status:null}));
+     let fail=false,albumFail=false,scoped=0;
+     await p.route('**/rest/v1/plan_requests**',r=>{
+       const u=new URL(r.request().url());
+       if(u.searchParams.get('status')!=='eq.attended')return r.fallback();
+       expect(u.searchParams.get('user_id')).toBe('eq.'+uid[0]);scoped++;
+       return r.fulfill({status:fail?503:200,json:fail?{message:'Offline'}:bookings});
+     });
+     await p.route('**/rest/v1/custom_plans**',r=>{
+       const u=new URL(r.request().url());if(!u.searchParams.get('select')?.startsWith('plan_ref,title,city_slug,category,category_other'))return r.fallback();
+       return r.fulfill({json:fixtures});
+     });
+     await p.route('**/rpc/my_event_photo_albums',r=>r.fulfill({status:albumFail?503:200,json:albumFail?{message:'Unavailable'}:[{plan_ref:'journey-0',title:'Memory 0',updated_at:new Date().toISOString()},{plan_ref:'unrelated',title:'Not my memory'}]}));
+     await p.goto(base+'/profile/');
+     const journey=p.locator('#my-minglos-journey');
+     await expect(journey.getByRole('heading',{name:'My Minglos Journey'})).toBeVisible();
+     await expect(journey.locator('.mj-stats dd')).toHaveText(['5','2','1']);
+     await expect(journey.locator('.mj-timeline li')).toHaveCount(4);
+     await expect(journey.getByRole('link',{name:/View private photos/})).toHaveAttribute('href',prefix+'/event-photos/?id=journey-0');
+     await expect(journey.getByText('QA TEST ONLY')).toHaveCount(0);
+     await journey.getByRole('button',{name:/Load more memories/}).click();
+     await expect(journey.locator('.mj-timeline li')).toHaveCount(5);
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+     expect(scoped).toBeGreaterThan(0);
+     fail=true;await p.reload();
+     await expect(journey.getByRole('alert')).toContainText('Couldn’t load your journey');
+     fail=false;albumFail=true;await p.reload();
+     await expect(journey.getByRole('alert')).toContainText('Couldn’t check photo albums');
+     await expect(journey.getByRole('link',{name:/View private photos/})).toHaveCount(0);
+     albumFail=false;await journey.getByRole('button',{name:'Retry'}).click();
+     await expect(journey.getByRole('link',{name:/View private photos/})).toHaveCount(1);
+     await close(f);
+   }
+ });
  expect(errors).toEqual([]);console.log(`${passed} admin browser checks passed with isolated data; no live requests changed`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});

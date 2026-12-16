@@ -45,7 +45,7 @@ jobs:
         env:
           HOST_PLAYWRIGHT_CHROMIUM: "1"
           ADMIN_TEST_BASE_PATH: /meetra
-          PROFILE_FILTER: 'direct host promotion|user directory searches'
+          PROFILE_FILTER: 'direct host promotion|user directory searches|My Minglos Journey'
         run: node tests/audit/admin-desk-regression.cjs
       - name: Desktop and mobile guide regressions
         run: |
