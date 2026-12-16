@@ -20,6 +20,7 @@ import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavig
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { FamiliarFacesSettings } from "../FamiliarFaces";
+import { MinglosJourney } from "../profile/MinglosJourney";
 import { usePushToggle } from "../Notifications";
 import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
@@ -292,6 +293,8 @@ function ProfileForm() {
 
       <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
         bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
+
+      <MinglosJourney />
 
       <section className="pf-completion" aria-labelledby="pf-completion-title">
         <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
