@@ -37,4 +37,14 @@ try {
  assert.equal(permissions.member_get,true);assert.equal(permissions.member_table,false);
  assert.equal(permissions.photo_whatsapp,false);
  console.log("Staging private event photo migration and access/disabled WhatsApp smoke passed.");
+ // Additive Familiar Faces preferences; never enable anyone or write booking rows.
+ const ffMigration=new URL("../../supabase/migrations/20261216120000_familiar_faces.sql",import.meta.url);
+ await client.query(fs.readFileSync(ffMigration,"utf8"));
+ const ff=(await client.query(`select
+   has_function_privilege('anon','public.my_familiar_faces()','execute') as anon_view,
+   has_function_privilege('anon','public.set_my_familiar_faces(boolean)','execute') as anon_set,
+   has_function_privilege('authenticated','public.my_familiar_faces()','execute') as member_view,
+   has_table_privilege('authenticated','private.familiar_face_preferences','select') as member_table`)).rows[0];
+ assert.deepEqual(ff,{anon_view:false,anon_set:false,member_view:true,member_table:false});
+ console.log("Isolated staging Familiar Faces migration and privilege smoke passed.");
 } finally { await client.end(); }

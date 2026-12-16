@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
 import { CommunityDiscovery } from "@/components/CommunityDiscovery";
+import { FamiliarFaces } from "@/components/FamiliarFaces";
 import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
@@ -30,6 +31,7 @@ export default async function HomePage() {
         <LandingDiscovery />
         <HomepageTrendingGames />
         <CommunityDiscovery />
+        <FamiliarFaces />
         <LaptopCategories />
         <PriceRows />
         <TripBanner />
