@@ -254,3 +254,9 @@
 @media (min-width: 821px) and (max-width: 980px) {
   body:has(.mobile-book:not(.away)) .site-footer { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* The five-tab bar wraps its labels on compact phones; reserve its taller height. */
+@media (max-width: 360px) {
+  body:has(.tabbar) .site-footer { padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.mobile-book:not(.away)) .site-footer { padding-bottom: calc(232px + env(safe-area-inset-bottom, 0px)); }
+}
