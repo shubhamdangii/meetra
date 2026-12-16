@@ -10,6 +10,7 @@ if(process.env.STAGING_SUPABASE_URL!==origin || !password) throw Error('Isolated
 const browser=await chromium.launch();
 const failures=[];
 const capacityOnly=process.env.STAGING_LINK_AUDIT_FOCUS==='capacity';
+const contactOnly=process.env.STAGING_LINK_AUDIT_FOCUS==='contact';
 let capacityEventId;
 async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
@@ -48,7 +49,7 @@ async function menu(page,name) {
 try {
   // Enumerate the actual static export, including all current canonical event,
   // city, host, game, merch and memory URLs, rather than a stale hard-coded list.
-  if(!capacityOnly) {
+  if(!capacityOnly && !contactOnly) {
   const publicRoutes=new Set(['','guides/','events/','swipe/','games/','game/?id=secret-santa','play/','santa/','host/','hosts/','merch/','partners/','past/','about/','safety/','login/','event/']);
   if(process.env.STAGING_LINK_AUDIT_LOCAL==='1'){
     const root=fileURLToPath(new URL('../out/',import.meta.url));
@@ -159,7 +160,7 @@ try {
     await ctx.close();
   }
   }
-  for(const role of capacityOnly?['qa-host','qa-admin1']:['qa-host','qa-host2','qa-host3','qa-admin1','qa-admin2','qa-user2','qa-user3','qa-user4']){
+  for(const role of contactOnly?['qa-host']:capacityOnly?['qa-host','qa-admin1']:['qa-host','qa-host2','qa-host3','qa-admin1','qa-admin2','qa-user2','qa-user3','qa-user4']){
     const ctx=await context(),page=await ctx.newPage();
     await check(role+' login and profile link',async()=>{
       await go(page,'login/'); await login(page,role);
@@ -167,6 +168,16 @@ try {
       await expect(page.locator('#my-tribe')).toBeVisible({timeout:25000});
     });
     if(role==='qa-host' && !capacityOnly){
+      await check('Actual QA host contact state matches reminder',async()=>{
+        await go(page,'profile/');
+        const phone=page.locator('#phone');
+        await expect(phone).toBeVisible({timeout:20000});
+        const valid=/^[6-9][0-9]{9}$/.test(await phone.inputValue());
+        console.log('QA host has a valid saved contact: '+valid);
+        const reminder=page.getByRole('link',{name:'Add number',exact:true});
+        if(valid) await expect(reminder).not.toBeVisible();
+        else await expect(reminder).toBeVisible({timeout:20000});
+      });
       for(const width of [1366,390]){
         await check('Missing WhatsApp contact reminder stays in staging '+width,async()=>{
           await page.setViewportSize({width,height:850});
@@ -203,6 +214,7 @@ try {
       }
       await page.setViewportSize({width:1366,height:850});
     }
+    if(contactOnly){ await ctx.close(); continue; }
     if(role.startsWith('qa-host')){
       await check(role+' dashboard',async()=>{await menu(page,/Host Dashboard/);await expect(page.getByRole('navigation',{name:'Host workspace'})).toBeVisible({timeout:25000});});
       if(role==='qa-host'){
