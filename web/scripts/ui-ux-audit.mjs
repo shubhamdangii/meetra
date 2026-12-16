@@ -172,7 +172,9 @@ try {
      await expect(date.locator('option')).toHaveCount(29);
      await date.selectOption({index:28}); await expect(p).toHaveURL(/date=/);
      await expect(panel.getByRole('button',{name:/Show \d+ dates?/})).toBeVisible();
-     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Filter panel overflow');
+     await expect.poll(()=>panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+     const overflow=await panel.evaluate(el=>{ const box=el.getBoundingClientRect(); return [...el.querySelectorAll('fieldset,select,.xf-opts,.x-panel-foot')].filter(x=>{const r=x.getBoundingClientRect();return r.width && (r.right>box.right+1||r.left<box.left-1)}).map(x=>x.tagName+' '+x.className); });
+     assert.deepEqual(overflow,[],'Filter controls exceed dialog width');
      await panel.getByRole('button',{name:/Show \d+ dates?/}).click();
      await expect(filters).toHaveAttribute('aria-expanded','false');
      await expect(p.locator('.x-active')).toContainText('Active filters:');

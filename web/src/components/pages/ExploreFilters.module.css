@@ -1,0 +1,8 @@
+/* Native fieldsets and floated legends must not force the dialog wider. */
+.panel :global(.xf-group) { min-inline-size: 0; max-inline-size: 100%; width: 100%; }
+.panel :global(.xf-group) legend { float: none; width: auto; max-width: 100%; }
+.panel :global(.xf-opts) { min-width: 0; max-width: 100%; }
+.panel :global(.xf-opts .pill) { max-width: 100%; white-space: normal; }
+.panel :global(.mg-date-input) { clear: both; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; }
+.panel :global(.mg-date-input select) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.panel :global(.xf-group .fine) { max-width: 100%; overflow-wrap: anywhere; }
