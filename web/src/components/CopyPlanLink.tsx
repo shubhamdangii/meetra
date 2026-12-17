@@ -13,7 +13,7 @@ export default function CopyPlanLink({ planRef }: { planRef: string }) {
     <button type="button" onClick={async () => {
       const copied = await copyShareText(url);
       setManual(!copied);
-      setStatus(copied ? "Link copied. Ab group chat mein bhejo." : "Clipboard unavailable. Select and copy the link below.");
+      setStatus(copied ? "Link copied. Share it with your group!" : "Clipboard unavailable. Select and copy the link below.");
     }}>Copy event link</button>
     {status && <small role="status">{status}</small>}
     {manual && <input aria-label="Event link" readOnly value={url} onFocus={e => e.currentTarget.select()} />}

@@ -403,7 +403,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   <div className="grow"><b>{e.title}</b><small>{fmtDT(e.starts_at)} · {e.area}</small></div>
                   <span className={`adm-chip c-${rejected ? "rejected" : e.display_status}`}>{rejected ? "Changes needed" : (e.display_status === "visibility_unknown" ? "Visibility unconfirmed" : statusLabel(e.display_status))}</span></div>
                 {rejected && e.req_remark && <p className="hd-remark">💬 The team said: “{e.req_remark}”</p>}
-                {e.display_status === "active" && <p className="host-live-note"><b>LIVE</b> · Ab group chat mein “kaun kaun aa raha hai?” bhej do.</p>}
+                {e.display_status === "active" && <p className="host-live-note"><b>LIVE</b> · Share the link with your group to see who’s coming.</p>}
                 {e.status === "pending" && <p className="muted" style={{ fontSize: 13 }}>⏳ {e.req_no} · the team is checking it.</p>}
                 {(e.display_status === "active" || e.display_status === "completed") && (
                   <div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div>

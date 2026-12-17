@@ -865,7 +865,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.testHostCopy=value;}}}));
    await page.reload();
    const card = page.locator('.hd-ev').filter({hasText:event.title});
-   await expect(card.getByText(/Ab group chat mein/)).toBeVisible();
+   await expect(card.getByText(/Share the link with your group/)).toBeVisible();
    await card.getByRole('button',{name:'Copy event link'}).click();
    await expect(card.getByRole('status')).toContainText('Link copied');
    expect(await page.evaluate(()=>window.testHostCopy)).toContain('/event/?id=memory-804');

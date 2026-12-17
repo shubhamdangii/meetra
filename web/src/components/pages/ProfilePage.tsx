@@ -320,7 +320,7 @@ function ProfileForm() {
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Mujhe ghar se nikalne ka best reason…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Ya try karo: Main 10 minute mein kis topic pe dost bana sakta hoon?</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ Full points (25) · 15+ characters" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="My favorite reason to get out of the house is…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Or try this: What could I talk about for hours?</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ Full points (25) · 15+ characters" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
           </div>
         </div>
 

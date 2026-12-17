@@ -571,7 +571,7 @@ function Antakshari() {
     <FlipCard k={letter + team + score.join()} color="#F3D9CB"><div className="gm-card-in center"><span className="eyebrow">{team ? "Team B" : "Team A"}, sing a song starting with</span><span className="gm-letter">{letter}</span>
       {t.run ? <Ring left={t.left} total={30} /> : played ? <p role="status">Time! Tap Missed to pass to the other team.</p> : <button className="btn btn-white btn-sm" onClick={() => { setPlayed(true); t.start(30); }}>Start 30s</button>}
     </div></FlipCard>
-    <label>Last sung letter for the next team<input className="gm-input" aria-label="Next starting letter" maxLength={4} value={nextLetter} onChange={e => setNextLetter(e.target.value.replace(/[^\p{L}\p{M}]/gu, "").toUpperCase())} placeholder="For example M or म" /></label>
+    <label>Last sung letter for the next team<input className="gm-input" aria-label="Next starting letter" maxLength={4} value={nextLetter} onChange={e => setNextLetter(e.target.value.replace(/[^\p{L}\p{M}]/gu, "").toUpperCase())} placeholder="For example, M or S" /></label>
     <div className="gm-row"><button className="btn btn-white" disabled={!played} onClick={() => next(false)}>✕ Missed</button><button className="btn btn-sun" disabled={!t.run || !nextLetter.trim()} onClick={() => next(true)}>🎶 Sang it!</button></div>
   </>;
 }
@@ -643,7 +643,7 @@ function Trivia() {
   };
   if (win >= 0) return (
     <div className="panel gm-panel center"><span className="gm-big">🏆</span><h2>Team {win ? "B" : "A"} wins {score[win]}–{score[1 - win]}</h2>
-      <button className="btn btn-sun btn-block" onClick={() => { setScore([0, 0]); setN(n + 1); }}>Play again</button><small>Score settle hua ya abhi group chat mein case chalega?</small></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setScore([0, 0]); setN(n + 1); }}>Play again</button><small>Is the score settled, or will the group chat decide?</small></div>
   );
   return (
     <>
@@ -691,7 +691,7 @@ function WordChain({ names }: EP) {
   );
   if (alive.length <= 1) return (
     <div className="panel gm-panel center"><span className="gm-big">🔗</span><h2>{alive[0] ?? "Nobody"} wins!</h2><p className="muted">{words.length} words in the chain.</p>
-      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); t.stop(); }}>Play again</button><small>Score settle hua ya abhi group chat mein case chalega?</small></div>
+      <button className="btn btn-sun btn-block" onClick={() => { setAlive(names); setWords([]); setTurn(0); setErr(""); setTheme(null); t.stop(); }}>Play again</button><small>Is the score settled, or will the group chat decide?</small></div>
   );
   return (
     <>

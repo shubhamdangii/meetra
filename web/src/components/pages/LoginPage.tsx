@@ -253,7 +253,7 @@ export default function LoginPage() {
   );
 }
 
-const LOGIN_NOTE = "Yahan tak aa hi gaye ho. Log in kar lo, shayad plan ban jaaye.";
+const LOGIN_NOTE = "Log in to find your next meetup.";
 function LoginTypingNote() {
   return <p className="login-typing-note">{LOGIN_NOTE}</p>;
 }

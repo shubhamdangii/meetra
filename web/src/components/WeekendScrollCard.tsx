@@ -12,13 +12,13 @@ import styles from "./WeekendScrollCard.module.css";
 const seenKey = "mt-weekend-scroll-card";
 const lastSloganKey = "mt-weekend-scroll-slogan";
 const slogans = [
-  "Zindagi already scroll ho rahi hai. Yahan bhi?",
-  "Ladki kaat ke chali gayi? Entertainment hum denge.",
-  "Event mein aa ja. Kya pata, vibe match ho jaaye!",
-  "Reels se yaadein nahi banti. Bahar nikal!",
-  "Group chat mein plan pakka. Real life mein kab?",
-  "Screen time badh gaya. Scene time kab?",
-  "Algorithm ko chhodo. Apne log dhoondo."
+  "Life’s scrolling by. Ready to step out?",
+  "Plans fell through? We’ve got a few more.",
+  "Come to a meetup. You might find your crowd!",
+  "Trade a few reels for a real memory.",
+  "The group chat agreed. When are we meeting?",
+  "Plenty of screen time. How about some face time?",
+  "Skip the algorithm. Find your people."
 ] as const;
 
 function pickSlogan() {

@@ -262,7 +262,7 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <div className="x-empty">
-          <b>{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</b>
+          <b>{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "No meetups match these filters." : "No meetups this weekend yet."}</b>
           {active.length || cat !== "all" || when !== "all" ? <p>No plans match those filters.</p> : <p>No upcoming plans here yet.</p>}
           <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
           {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}

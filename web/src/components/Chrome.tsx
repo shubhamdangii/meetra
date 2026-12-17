@@ -483,11 +483,11 @@ export function Header() {
 }
 
 const NAZAR_SURPRISES = [
-  { title: "Mat touch kar, single reh jaayega. 🌶️", detail: "Mazaak tha. Ab kisi meetup pe jaa ke hello bol." },
-  { title: "Main gir gaya toh ₹30 dene padenge. 🍋", detail: "Nimbu ke bhaav pata hain aajkal? Bill sambhaal ke rakhna." },
-  { title: "Nazar utar di. Ab plan bana lo.", detail: "Ab bhi ghar pe baithe toh nimbu bhi judge karega. 🍋" },
-  { title: "Nazar meri zimmedari. First move tumhari. 👀", detail: "Ek hi toh ‘hi’ bolna hai. Baaki chai sambhaal legi." },
-  { title: "Itna mat hila, nimbu hoon, maraca nahi. 🪇", detail: "Thoda energy weekend ke liye bhi bacha lo." },
+  { title: "Touch me and you’ll stay single. 🌶️", detail: "Just kidding. Go say hello at a meetup!" },
+  { title: "Drop me and you owe me ₹30. 🍋", detail: "Have you seen lemon prices lately? Keep the receipt." },
+  { title: "Bad luck’s gone. Time to make plans!", detail: "Stay home again and even the lemon will judge you. 🍋" },
+  { title: "I’ll handle the bad luck. You make the first move. 👀", detail: "Just say hello. Let the tea do the rest." },
+  { title: "Easy! I’m a lemon, not a maraca. 🪇", detail: "Save some energy for the weekend." },
 ];
 
 function FooterNazar() {

@@ -78,18 +78,18 @@ type ValidationOptions = { allowPastStart?: boolean; original?: EventFormValue; 
 export function eventFormIssue(f: EventFormValue, opts: ValidationOptions = {}, onlyStep?: number) {
   const issue = (step: number, field: string, message: string) => ({ step, field, message });
   if (onlyStep === undefined || onlyStep === 0) {
-    if (f.title.trim().length < 3) return issue(0, "Title *", "Title kam se kam 3 letters ka likhiye.");
-    if (f.category === "other" && f.other.trim().length < 2) return issue(0, "Your category *", "Apni category likhiye (jaise: Poetry).");
+    if (f.title.trim().length < 3) return issue(0, "Title *", "Title must be at least 3 characters long.");
+    if (f.category === "other" && f.other.trim().length < 2) return issue(0, "Your category *", "Enter a category, such as Poetry.");
   }
   if (onlyStep === undefined || onlyStep === 1) {
-    if (f.area.trim().length < 2) return issue(1, "Area *", "Area likhiye (jaise: Prahlad Nagar).");
+    if (f.area.trim().length < 2) return issue(1, "Area *", "Area is required. For example, Prahlad Nagar.");
     if (f.maps_url.trim() && !isMapsUrl(f.maps_url)) return issue(1, "Exact location (Google Maps link)", "Enter a valid Google Maps link or clear the field.");
     if (opts.publish && !f.maps_url.trim() && f.address.trim().length < 3) return issue(1, "Full address", "Add the venue address or Google Maps link.");
     const start = istMs(f.starts), end = istMs(f.ends);
-    if (!Number.isFinite(start)) return issue(1, "Starts (IST) *", "Start date aur time chuniye.");
-    if (!Number.isFinite(end)) return issue(1, "Ends (IST) *", "End date aur time chuniye.");
+    if (!Number.isFinite(start)) return issue(1, "Starts (IST) *", "Start date and time are required.");
+    if (!Number.isFinite(end)) return issue(1, "Ends (IST) *", "End date and time are required.");
     const o = opts.original, startMoved = !o || o.starts !== f.starts || o.ends !== f.ends;
-    if (!opts.allowPastStart && startMoved && start <= Date.now()) return issue(1, "Starts (IST) *", "Start time beet chuka hai. Aage ki date ya time chuniye.");
+    if (!opts.allowPastStart && startMoved && start <= Date.now()) return issue(1, "Starts (IST) *", "Start time must be in the future.");
     if (end <= start) return issue(1, "Ends (IST) *", "End time must be after the start time.");
     if (end - start > 7 * 864e5) return issue(1, "Ends (IST) *", "Choose an end time within 7 days of the start.");
     const cutoff = f.closes ? istMs(f.closes) : Date.parse(defaultBookingClose(f) ?? "");
@@ -99,7 +99,7 @@ export function eventFormIssue(f: EventFormValue, opts: ValidationOptions = {}, 
   }
   if (onlyStep === undefined || onlyStep === 2) {
     const seats = Number(f.seats);
-    if (!(Number.isInteger(seats) && seats >= 2 && seats <= 500)) return issue(2, "Seats *", "Seats 2 se 500 ke beech rakhiye.");
+    if (!(Number.isInteger(seats) && seats >= 2 && seats <= 500)) return issue(2, "Seats *", "Choose between 2 and 500 seats.");
     const price = Number(f.price);
     if (f.price_type !== "free" && !(price >= 0 && price <= 100000)) return issue(2, "Price ₹", "Enter a price from ₹0 to ₹1,00,000.");
     if (opts.publish && f.blurb.trim().length < 20) return issue(2, "Description", "Description must contain at least 20 characters.");
@@ -332,7 +332,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
-    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Apni category|Select a cover)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event|Booking closes)/.test(problem) ? 1 : 2); return setErr(problem); }
+    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Enter a category|Select a cover)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event|Booking closes)/.test(problem) ? 1 : 2); return setErr(problem); }
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
     if (edit.mode === "change" && edit.ev) {
@@ -440,7 +440,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       </>}
       <Modal open={!!published} onClose={() => setPublished(null)} title="Event is live">
         {published && <div className="adm-card">
-          <span className="adm-chip">LIVE</span><h3>{published.title}</h3><p>Ab bas group chat mein “kaun kaun aa raha hai?” bhejna hai.</p>
+          <span className="adm-chip">LIVE</span><h3>{published.title}</h3><p>Share the link with your group to see who’s coming.</p>
           <div className="acts"><CopyPlanLink planRef={published.ref} /><Link href={`/event/?id=${encodeURIComponent(published.ref)}`}>View event</Link></div>
         </div>}
       </Modal>

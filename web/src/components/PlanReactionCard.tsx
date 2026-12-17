@@ -39,16 +39,16 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
   }, [focusTitle]);
 
   const copy = reaction.kind === "nazar"
-    ? { label: "Nazar check", title: reaction.title, detail: reaction.detail }
+    ? { label: "Lucky charm", title: reaction.title, detail: reaction.detail }
     : reaction.kind === "saved"
-    ? { label: "Khaali ticket", title: "Plan save karne aaye the, sab uda gaye?", detail: "Phir bologe, “Weekend pe kuch tha hi nahi.”" }
+    ? { label: "No saved plans", title: "Cleared your saved plans?", detail: "Save a few ideas for your next free weekend." }
     : reaction.kind === "cancelled"
-      ? { label: "Booking cancelled", title: "Isliye toh abhi tak single ho 😏", detail: "Your booking is cancelled. You can find it under History in Your plans." }
+      ? { label: "Booking cancelled", title: "Maybe next time!", detail: "Your booking is cancelled. You can find it under History in Your plans." }
       : reaction.kind === "santa-left"
         ? { label: "Room left", title: "Single by choice. Whose choice? 💀", detail: reaction.isHost ? "You’ve left the draw, but you’re still the host. Manage the room from Your games." : "You’ve left the room. If names were drawn, your host will handle your assignment." }
       : reaction.kind === "santa"
         ? { label: "Santa’s surprise", title: reaction.title, detail: reaction.detail }
-        : { label: "Checkout closed", title: reaction.amount === null ? "Checkout close ho gaya." : "School-college pe itna paisa uda diya.",
+        : { label: "Checkout closed", title: reaction.amount === null ? "Checkout closed." : "Payment paused.",
           detail: "Check Your plans for payment status before retrying." };
 
   return (
@@ -65,17 +65,17 @@ export function PlanReactionCard({ reaction, onClose }: { reaction: PlanReaction
           <span className={styles.stamp}>{copy.label}</span>
           <h2 ref={heading} id={titleId} aria-live={isChristmas ? "polite" : undefined} tabIndex={focusTitle ? -1 : undefined}>{copy.title}</h2>
           {reaction.kind === "checkout" && reaction.amount !== null && (
-            <p className={styles.mainLine}>Hum toh bas {rupees(reaction.amount)} maang rahe the.</p>
+            <p className={styles.mainLine}>Booking amount: {rupees(reaction.amount)}</p>
           )}
           <p id={detailId} className={styles.detail}>{copy.detail}</p>
           {reaction.kind === "cancelled" && reaction.nextPlan && <p className={styles.detail}>Try <strong>{reaction.nextPlan.title}</strong> on {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(reaction.nextPlan.date)}.</p>}
           {!isChristmas && <div className={styles.actions}>
             {reaction.kind === "saved" ? <>
               <button type="button" className={styles.primary} onClick={() => { reaction.undo(); onClose(); }}>Undo</button>
-              <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>
+              <Link className={styles.secondary} href="/events/" onClick={onClose}>Find a plan</Link>
             </> : <>
               <button type="button" className={styles.primary} onClick={onClose}>Got it</button>
-              {reaction.kind === "nazar" && <Link className={styles.secondary} href="/events/" onClick={onClose}>Plan dhundo</Link>}
+              {reaction.kind === "nazar" && <Link className={styles.secondary} href="/events/" onClick={onClose}>Find a plan</Link>}
               {reaction.kind === "cancelled" && <Link className={styles.secondary} href={reaction.nextPlan ? eventUrl(reaction.nextPlan) : "/events/?booking=open"} onClick={onClose}>{reaction.nextPlan ? "See next plan" : "Find another plan"}</Link>}
               {reaction.kind === "checkout" && <Link className={styles.secondary} href="/saved/" onClick={onClose}>Your plans</Link>}
             </>}

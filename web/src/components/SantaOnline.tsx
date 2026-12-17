@@ -357,7 +357,7 @@ function MyPerson({ name, santa, budget, theme }: { name: string; santa: string 
     <section className="santa-card santa-me">
       <span className="eyebrow">Only you can see this</span>
       {show ? (
-        <div className="santa-open-note"><p>You are the Secret Santa for</p><h2 className="santa-name">{name}</h2><p>Is naam ka screenshot group mein mat bhej dena.</p>
+        <div className="santa-open-note"><p>You are the Secret Santa for</p><h2 className="santa-name">{name}</h2><p>Keep this name a secret. Don’t share a screenshot with the group.</p>
           {(budget || theme) && <p className="fine">{[budget && `Budget ${budget}`, theme && `Theme: ${theme}`].filter(Boolean).join(" · ")}</p>}
           <button className="btn btn-white" type="button" onClick={() => setShow(false)}>Hide</button></div>
       ) : <button className="btn btn-ink" type="button" onClick={() => setShow(true)}>Show who I gift</button>}
