@@ -93,24 +93,24 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
       if (!client) throw new Error();
       const { data, error } = await client.rpc("my_door_token", { p_id: reqId });
       if (error || !data) throw new Error();
-      return QRCode.toString("MINGLOS-V2:" + data, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } });
+      return QRCode.toString("MINGLOS-V2:" + data, { type: "svg", margin: 4, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } });
     }
     generate().then(v => { if (active) setSvg(v); }).catch(() => { if (active) setSvg(""); });
     return () => { active = false; };
   }, [client, reqId, e.id, retry]);
   return (
-    <motion.div className="pass" initial={{ rotateX: 70, opacity: 0, y: 30 }} animate={{ rotateX: 0, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 16 }}>
+    <motion.div className="pass mg-ticket" initial={{ rotateX: 70, opacity: 0, y: 30 }} animate={{ rotateX: 0, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 16 }}>
       <div className="pass-top">
         <span className="pass-eyebrow">Your door pass · show at entry</span>
         <b className="pass-title">{e.title}</b>
-        <span className="pass-when">{fmtDay(e.date)} · {e.time} · {e.area}, {cityName(e.city)}</span>
-        <span className="pass-name">{name}{partySize > 1 ? <small> +1</small> : null}</span>
+        <span className="pass-when"><span>{fmtDay(e.date)} · {e.time}</span><span>{[e.area, cityName(e.city)].filter(Boolean).join(", ")}</span></span>
+        <small className="mg-holder">Pass holder</small><span className="pass-name">{name}{partySize > 1 ? <small> +1</small> : null}</span>
         <span className="pass-em" aria-hidden="true">{e.emoji}</span>
       </div>
       <div className="pass-cut" aria-hidden="true" />
       <div className="pass-qr">
         {svg === "" ? <button onClick={() => setRetry(n => n + 1)}>Retry QR or ask the host to check the guest list</button> : svg ? <div className="qr" role="img" aria-label={`Door pass for ${name}`} dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="qr skeleton" />}
-        <span className="pass-shine" aria-hidden="true" />
+        
         {used && <motion.span className="pass-stamp" initial={{ scale: 2.4, opacity: 0, rotate: -30 }} animate={{ scale: 1, opacity: 1, rotate: -14 }} transition={{ type: "spring", stiffness: 260, damping: 14, delay: 0.5 }}>Checked in ✓</motion.span>}
         <small>{used ? "Group chat se real life tak. Checked in." : "Turn your brightness up. Only your host scans this."}</small>
         <code>#{String(reqId).padStart(5, "0")}</code>

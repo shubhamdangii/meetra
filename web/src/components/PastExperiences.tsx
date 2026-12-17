@@ -20,6 +20,8 @@ const bhilwaraPhotos = bhilwaraMeetupPhotos.map(src => ({ src, caption: "Past Bh
 
 function CityArchive({ city }: { city: string }) {
   const { rows, loading, error, reload } = useHostedMemories(city, true);
+  const [grid,setGrid]=useState(false);
+  const [gallery,setGallery]=useState<number|null>(null);
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   if (error) return <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>;
   if (loading) return <p role="status">Loading past experiences…</p>;
@@ -27,6 +29,7 @@ function CityArchive({ city }: { city: string }) {
   const cityLabel = cityName(city);
   const { albums, listings } = selectPastHighlights(rows ?? [], city);
   const communityPhotos = city === "bhilwara";
+  const photos = [...albums.map(row=>({src:row.cover,caption:row.title+" · "+cityLabel,ref:row.plan_ref})),...(communityPhotos?bhilwaraPhotos.map(photo=>({...photo,ref:""})):[])];
   const cards = albums.map(row => (
     <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
       <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} loading="lazy" decoding="async" draggable={false} /></div>
@@ -46,7 +49,16 @@ function CityArchive({ city }: { city: string }) {
 
   return <section className={styles.group} aria-label={`Past experiences: ${cityLabel}`}>
     <h3>{cityLabel}</h3>
-    {cards.length > 1
+    {photos.length>0 && <div className="mg-gallery-switch" role="group" aria-label="Gallery layout">
+      <button type="button" aria-pressed={!grid} onClick={()=>setGrid(false)}>Carousel</button>
+      <button type="button" aria-pressed={grid} onClick={()=>setGrid(true)}>Photo grid</button>
+    </div>}
+    <Lightbox photos={photos} index={gallery} onIndex={setGallery} />
+    {grid && photos.length ? <div className="mg-mosaic">{photos.map((photo,i)=>
+      <div key={photo.ref||i}><button type="button" aria-label={"Enlarge "+photo.caption} onClick={()=>setGallery(i)}>
+        <MemoryImage src={photo.src} alt={photo.caption} loading="lazy" decoding="async" />
+      </button>{photo.ref && <Link href={"/past/?diary="+encodeURIComponent(photo.ref)}>{photo.caption} ↗</Link>}</div>
+    )}</div> : cards.length > 1
       ? <Gallery className={styles.carousel} label={`Past event photos in ${cityLabel}`}>{cards}</Gallery>
       : cards.length === 1
         ? <div className={styles.single}>{cards}</div>

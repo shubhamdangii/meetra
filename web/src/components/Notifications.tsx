@@ -1,4 +1,5 @@
 "use client";
+import { notePeriod } from "@/lib/member-time";
 // Member notifications (seat approved, waitlisted, checked in…; admins also get approval requests).
 // Loads once, then listens live (Supabase Realtime). A new one pops a toast on any page.
 import Link from "next/link";
@@ -193,7 +194,7 @@ export function usePushToggle() {
   return { state, busy, message, enable, disable, refresh, syncExisting: refresh };
 }
 
-const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
 export function DeviceNotificationSetting() {
   const push = usePushToggle();
@@ -220,6 +221,14 @@ export function DeviceNotificationSetting() {
 }
 
 export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
+  const [onlyUnread,setOnlyUnread]=useState(false);
+  const [today,setToday]=useState(()=>Date.now());
+  useEffect(()=>{
+    if(!open) return;
+    setOnlyUnread(false); setToday(Date.now());
+    const timer=window.setInterval(()=>setToday(Date.now()),60000);
+    return ()=>window.clearInterval(timer);
+  },[open]);
   useEffect(() => { if (open) n.reload(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal open={open} onClose={onClose} title="Notifications">
@@ -231,13 +240,24 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
           <button className="linkish" style={{ fontSize: 13 }} onClick={() => { if (window.confirm("Clear all your notifications?")) n.clearAll(); }}>Clear notifications</button>
         </div>}
         {!n.list.length ? <p className="muted" style={{ textAlign: "center", padding: "20px 0" }}>No notifications yet. We&apos;ll tell you here when your seat is confirmed.</p> : (
-          <ul>{n.list.map((x) => (
+          <>
+          <div className="mg-inbox" role="group" aria-label="Filter notifications">
+            <button type="button" aria-pressed={!onlyUnread} onClick={()=>setOnlyUnread(false)}>All</button>
+            <button type="button" aria-pressed={onlyUnread} onClick={()=>setOnlyUnread(true)}>Unread ({n.list.filter(x=>!x.read_at).length})</button>
+          </div>
+          {onlyUnread && !n.list.some(x=>!x.read_at) && <p role="status">You’re all caught up.</p>}
+          {["Today","Yesterday","Earlier"].map(period=>{
+            const items=n.list.filter(x=>(!onlyUnread || !x.read_at) && notePeriod(x.created_at,today)===period);
+            return items.length ? <section key={period} className="mg-notes"><h3>{period}</h3><ul>{items.map((x) => (
             <li key={x.id} className={x.read_at ? "" : "new"}>
               <Link href={safeReturnPath((x.link || "/saved/").replace(/^\/meetra(?=\/)/, ""), "/saved/")} onClick={() => { if (!x.read_at) n.markRead([x.id]); onClose(); }}>
-                <b>{x.title}</b><span>{x.body}</span><small>{fmt(x.created_at)}</small>
+                <b>{!x.read_at && <span className="sr">Unread </span>}{x.title}</b><span>{x.body}</span><small>{fmt(x.created_at)} · {x.link ? "View details" : "View plans"} →</small>
               </Link>
             </li>
-          ))}</ul>
+          ))}</ul></section> : null;
+          })}
+          </>
+
         )}
         <button type="button" className="btn btn-white btn-sm btn-block nt-done" onClick={onClose}>Done</button>
       </div>
