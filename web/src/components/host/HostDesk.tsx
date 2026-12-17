@@ -135,9 +135,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     try {
     const { data, error } = await auth.client.rpc("host_my_events");
     if (version !== loadVersion.current) return;
-    setLoadError(!!error);
-    if (error) {setEvents([]);return;}
-    setEvents((data ?? []) as HE[]);
+    if (error || !Array.isArray(data)) { setLoadError(true); setEvents([]); return; }
+    setLoadError(false);
+    setEvents(data as HE[]);
     } catch { if (version === loadVersion.current) {setLoadError(true);setEvents([]);} }
   }, [auth.client]);
   useEffect(() => {
@@ -291,6 +291,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       && `${event.title} ${event.area}`.toLowerCase().includes(copyQuery.trim().toLowerCase()))
     .sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   const draftDateCount = form ? (form.id ? 1 : expandRepeat(form.f, rep).length) : 0;
+  const totalEvents = events && !loadError ? events.length : null;
   const live = (events ?? []).filter((e) => e.display_status === "active");
   const upcoming = live.filter(e => new Date(e.ends_at).getTime() > now).sort((a,b) => a.starts_at.localeCompare(b.starts_at));
   const next = upcoming[0];
@@ -330,7 +331,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
-      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Help"})[t]}</button>)}</nav>
+      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => t === "events" ? showMyEvents() : setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Help"})[t]}{t === "events" && totalEvents !== null && ` (${totalEvents})`}</button>)}</nav>
       {tab === "overview" && <>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
@@ -345,16 +346,22 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                 <progress aria-label="Seats confirmed" value={Math.min(next.confirmed, next.seats)} max={Math.max(1, next.seats)} />
               </div>
               <div className="hs-row">
-                <button className="btn btn-sun btn-sm" onClick={() => setTab("events")}>Open My events →</button>
+                <button className="btn btn-sun btn-sm" onClick={showMyEvents}>Open My events →</button>
               </div>
             </article>
           ) : !loadError && !visibilityUnknown ? (
             <div className="hs-next-empty"><h3>No upcoming events</h3><p>Create a meetup or browse your drafts and past events.</p><button className="btn btn-white btn-sm" onClick={() => setTab("events")}>Open My events</button></div>
           ) : null}
         </div>
+        <div className="hs-row">
+          <button type="button" className="btn btn-white btn-sm" onClick={showMyEvents}>
+            Total events · {totalEvents ?? "—"} →
+          </button>
+          <small className="muted">All statuses, including saved drafts and past events</small>
+        </div>
         <div className="hs-stats hs-overview-stats">{[
           ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
-        ].map(([label,value]) => <div key={label}><strong>{events && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
+        ].map(([label,value]) => <div key={label}><strong>{label === "Host rating" || totalEvents !== null && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
       </>}
       {(tab==="door" || tab==="guests") && <button type="button" className="btn btn-white btn-sm" onClick={() => setTab("events")}>‹ My events</button>}
       <AnimatePresence>{tab==="door" && (
