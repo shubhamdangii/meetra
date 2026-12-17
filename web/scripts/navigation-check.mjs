@@ -12,6 +12,10 @@ try {
   const down = async () => {
     await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:"instant"}));
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(100);
+    await page.evaluate(()=>{
+      window.samples = new Set();
+      window.onscroll = ()=>{ if(scrollY>2) window.samples.add(scrollY); };
+    });
   };
   const top = async () => expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(2);
   const plans = nav.locator('a[href$="/saved/"]');
@@ -20,9 +24,11 @@ try {
   await plans.click();
   await page.waitForURL("**/saved/");
   await top();
+  expect(await page.evaluate(()=>window.samples.size)).toBeGreaterThan(2);
   await down();
   await plans.click();
   await top();
+  expect(await page.evaluate(()=>window.samples.size)).toBeGreaterThan(2);
   await page.goto(root+"/game/?id=first-table");
   await page.getByRole("button",{name:/start playing/i}).click();
   const games=page.getByRole("link",{name:/all games/i}).first();
