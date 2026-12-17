@@ -492,9 +492,9 @@ function FooterNazar() {
 }
 
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link href="/swipe/">Discover</Link><Link href="/past/">Past nights</Link><Link href="/hosts/">Meet the hosts</Link></>;
+  const explore = <><Link href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link href="/swipe/">Discover by swiping</Link><Link href="/past/">Past experiences</Link><Link href="/hosts/">Meet the hosts</Link></>;
   const games = <><Link href="/games/" className="foot-more">Browse all games →</Link><Link href="/play/">Online rooms</Link><Link href="/santa/">Secret Santa</Link></>;
-  const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">FAQ</Link><Link href="/about/">How it works</Link><Link href="/guides/">Meetup guides</Link></>;
+  const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">Common questions</Link><Link href="/about/">How it works</Link><Link href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
   const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
@@ -507,17 +507,29 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
       <div className="wrap">
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div><Logo onDark /><p>{CONFIG.tagline}</p></div>
-          <div><h2 className="foot-heading">Explore</h2><Link href="/events/">Find a meetup</Link>{explore}</div>
+          <div><Logo onDark /><p>{CONFIG.tagline}</p>
+            <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
+              <Link href="/events/">Find a meetup</Link>
+              <Link href="/saved/">Your plans &amp; passes</Link>
+            </nav>
+          </div>
+          <div><h2 className="foot-heading">Explore</h2>{explore}</div>
+          <div><h2 className="foot-heading">Help</h2><Link href="/safety/#contact">Contact support</Link><Link href="/safety/">Help &amp; safety</Link>{help}</div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
-          <div><h2 className="foot-heading">Help</h2><Link href="/safety/">Help &amp; safety</Link>{help}<Link href="/safety/#contact">Contact support</Link></div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
         <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
           come solo<i>.</i>
         </motion.div>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Made with chai.</span><span><Link href="/about/#terms">Terms</Link> · <Link href="/about/#privacy">Privacy</Link></span></div>
+        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Made with chai.</span><span className={footerStyles.legal}>
+          <Link href="/about/#terms">Terms</Link>
+          <Link href="/about/#privacy">Privacy</Link>
+          <button type="button" onClick={() => {
+            document.getElementById("main")?.focus({ preventScroll: true });
+            window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+          }}>Back to top ↑</button>
+        </span></div>
       </div>
       <FooterNazar />
     </footer>
