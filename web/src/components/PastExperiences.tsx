@@ -29,7 +29,7 @@ function CityArchive({ city }: { city: string }) {
   const cityLabel = cityName(city);
   const { albums, listings } = selectPastHighlights(rows ?? [], city);
   const communityPhotos = city === "bhilwara";
-  const photos = [...albums.map(row=>({src:row.cover,caption:row.title+" · "+cityLabel,ref:row.plan_ref})),...(communityPhotos?bhilwaraPhotos.map(photo=>({...photo,ref:""})):[])];
+  const photos = [...albums.map(row=>({src:row.cover,caption:row.title+" · "+cityLabel+" · "+dateFormat.format(new Date(row.starts_at)),ref:row.plan_ref,memory:true,albumRef:row.plan_ref,count:row.photos})),...(communityPhotos?bhilwaraPhotos.map(photo=>({...photo,ref:"",memory:true,count:0})):[])];
   const cards = albums.map(row => (
     <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
       <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} loading="lazy" decoding="async" draggable={false} /></div>
@@ -57,6 +57,7 @@ function CityArchive({ city }: { city: string }) {
     {grid && photos.length ? <div className="mg-mosaic">{photos.map((photo,i)=>
       <div key={photo.ref||i}><button type="button" aria-label={"Enlarge "+photo.caption} onClick={()=>setGallery(i)}>
         <MemoryImage src={photo.src} alt={photo.caption} loading="lazy" decoding="async" />
+        <span className="mg-photo-tag">{photo.ref ? photo.count+" photo"+(photo.count===1?"":"s") : "Community photo"}</span>
       </button>{photo.ref && <Link href={"/past/?diary="+encodeURIComponent(photo.ref)}>{photo.caption} ↗</Link>}</div>
     )}</div> : cards.length > 1
       ? <Gallery className={styles.carousel} label={`Past event photos in ${cityLabel}`}>{cards}</Gallery>
@@ -76,7 +77,7 @@ function CityArchive({ city }: { city: string }) {
       ))}</ul>
     </div>}
     {albums.length + listings.length > 0 && <Link href={`/past/?city=${encodeURIComponent(city)}`} className="btn btn-white">See all past experiences</Link>}
-    {communityPhotos && <Lightbox photos={bhilwaraPhotos} index={photoIndex} onIndex={setPhotoIndex} />}
+    {communityPhotos && <Lightbox photos={bhilwaraPhotos.map(photo=>({...photo,memory:true}))} index={photoIndex} onIndex={setPhotoIndex} />}
   </section>;
 }
 
