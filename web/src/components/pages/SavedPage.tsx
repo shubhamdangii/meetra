@@ -22,10 +22,11 @@ import { payForSeat, rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, Poster } from "../ui";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
-import { PhotoStrip } from "../Photos";
+import "./plan-history.css";
+import { Lightbox } from "../Photos";
 import { burstFrom, buzz } from "../fx";
 import { useEffect, useRef, useState } from "react";
-import { type MeetEvent, addressDropAt, eventUrl, fmtWhen, hostLine, cityName, startsAt, endsAt, bookingState } from "@/lib/events";
+import { type MeetEvent, addressDropAt, eventUrl, fmtTime, fmtWhen, hostLine, cityName, startsAt, endsAt, bookingState } from "@/lib/events";
 
 export default function SavedPage() {
   const { ready, upcoming, byId, customLoaded, requests, savedIds, toggleSave, toast, confirm, showPlanReaction } = useApp();
@@ -103,7 +104,7 @@ export default function SavedPage() {
           {nextPass && <details className="yp-details yp-invite"><summary>Invite friends to your next plan</summary><InviteBox e={nextPass.e} /></details>}
         </>}
       </section>
-      <section hidden={tab !== "past"} aria-label="Past and cancelled bookings">
+      <section className="yp-history" hidden={tab !== "past"} aria-label="Past and cancelled bookings">
         <div className="yp-section-head"><h2>Past plans</h2>{!guest && !loading && <span>{past.length} event{past.length !== 1 ? "s" : ""}</span>}</div>
         {loading ? <PlanPlaceholder /> : !loadError && (past.length ? <div className="plan-list past">{past.slice(0,historyLimit).map(({ e, r }, i) => r?.status === "attended"
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
@@ -116,7 +117,7 @@ export default function SavedPage() {
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
             return <article key={r.id} className="plan-row is-past">
-              {event ? <PlanHeader e={event} label="Cancelled" tone="neutral" /> : <div className="plan-txt">
+              {event ? <HistoryHeader e={event} label="Cancelled" /> : <div className="plan-txt">
                 <b>Booking #{r.id}</b><span className="plan-status yp-neutral">Cancelled</span>
               </div>}
               {refund && <p className="paid-tag">{refund}</p>}
@@ -149,6 +150,44 @@ function PlanHeader({ e, label, tone }: {e: MeetEvent; label?: string; tone: str
   </Link>;
 }
 
+const historyDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric"
+});
+
+function HistoryHeader({ e, label, attended = false }: { e: MeetEvent; label?: string; attended?: boolean }) {
+  const start = startsAt(e);
+  const city = cityName(e.city);
+  return <Link className="history-link" href={eventUrl(e)}>
+    <span className="history-meta">
+      <time dateTime={start.toISOString()}>{historyDate.format(start)}</time>
+      {label && <span className={attended ? "history-badge checked" : "history-badge"}>{label}</span>}
+    </span>
+    <div className="history-body">
+      <Poster e={e} badge={false} className="plan-thumb" />
+      <span className="history-copy">
+        <b>{e.title}</b>
+        <span>{e.area && e.area !== city ? e.area + ", " : ""}{city}</span>
+        <span>{fmtTime(start)}</span>
+      </span>
+      <span aria-hidden="true" className="history-chevron">›</span>
+    </div>
+  </Link>;
+}
+
+function MemoryPreviews({ photos, title }: { photos: string[]; title: string }) {
+  const [index, setIndex] = useState<number | null>(null);
+  return <>
+    <div className="history-photos" role="group" aria-label={`Photos from ${title}`}>
+      {photos.slice(0,4).map((src,i) => <button key={i} type="button" aria-label={`Open photo ${i+1} of ${photos.length} from ${title}`} onClick={()=>setIndex(i)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" loading="lazy" />
+        {i === 3 && photos.length > 4 && <span>+{photos.length-4}</span>}
+      </button>)}
+    </div>
+    <Lightbox photos={photos.map(src=>({src, caption:title, memory:true}))} index={index} onIndex={setIndex}/>
+  </>;
+}
+
 function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number }) {
   const auth = useAuth();
   const [photos, setPhotos] = useState<string[] | null>(null);
@@ -161,11 +200,11 @@ function AttendedMemoryCard({ e, r, i }: { e: MeetEvent; r: MyRequest; i: number
   }, [auth.client, e.id]);
   return (
     <motion.article className="plan-row is-past attended-memory" layout initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
-      <PlanHeader e={e} label="Event ended · Attended" tone="neutral" />
+      <HistoryHeader e={e} label="Attended" attended />
       <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>
       {photos === null ? <div className="attended-photo-skeleton"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
-        : photos.length ? <PhotoStrip photos={photos.map((src) => ({ src }))} label={`Photos from ${e.title}`} />
-          : <p className="attended-no-photos">No event photos have been shared yet.</p>}
+        : photos.length ? <MemoryPreviews photos={photos} title={e.title} />
+          : <p className="attended-no-photos">No photos shared yet.</p>}
       <ReviewBox event={e} booking={r} />
     </motion.article>
   );
@@ -223,7 +262,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   return (
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
-      <PlanHeader e={e} label={label} tone={tone} />
+      {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && (
