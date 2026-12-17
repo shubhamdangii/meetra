@@ -77,7 +77,7 @@
   .linkArea { padding-inline-end: 0; }
   .linkArea .footLinks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 14px;
+    gap: 14px 12px;
   }
   .footLinks > div { min-width: 0; }
   .footLinks > div:first-child {
@@ -90,14 +90,14 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 44px;
+    min-height: 34px;
     width: 100%;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
     font-size: 14px;
     line-height: 1.4;
-    padding-block: 6px;
+    padding-block: 3px;
   }
   .footLinks a.email {
     width: 100%;
@@ -133,7 +133,7 @@
   .linkArea { padding-inline-end: 0; }
   .linkArea .footLinks {
     grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr);
-    gap: 24px;
+    gap: 18px;
   }
   .footLinks > div { min-width: 0; }
   .footLinks a {
@@ -149,7 +149,7 @@
 @media (min-width: 601px) and (max-width: 1199px) {
   .linkArea .footLinks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 32px;
+    gap: 16px 22px;
   }
   .linkArea .footLinks > div:first-child {
     grid-column: 1 / -1;
@@ -176,7 +176,7 @@
 @media (max-width:600px) { .linkArea :global(.wordmark) { font-size: clamp(2.4rem, 7.5vw, 4rem); margin: 22px 0 12px; } }
 
 .footer .shortcuts {
-  display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;
+  display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;
 }
 .footer .shortcuts a {
   display:inline-flex; justify-content:center; align-items:center;
@@ -186,17 +186,24 @@
   white-space:normal; text-decoration:none;
 }
 .footer .shortcuts a:first-child { background:var(--neon); color:var(--ink); border-color:transparent; }
-.footer .legal { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; }
-.footer .legal :is(a,button) { display:inline-flex; align-items:center; min-height:44px; font-size:14px; }
+.footer .legal { display:flex; align-items:center; flex-wrap:wrap; gap:2px 12px; }
+.footer .legal :is(a,button) { display:inline-flex; align-items:center; min-height:36px; font-size:14px; }
 .footer .legal button { background:none; padding:0; border:0; color:var(--neon); font-weight:700; cursor:pointer; }
-.footer .footLinks > div:not(:first-child) > a { line-height:1.45; padding-block:7px; }
+.footer .footLinks > div:not(:first-child) > a { line-height:1.35; padding-block:3px; margin-block:0; min-height:27px; }
 .footer :is(a,button):focus-visible { outline:3px solid white; outline-offset:3px; box-shadow:0 0 0 3px var(--ink); }
 @media (hover:hover) {
   .footer .shortcuts a:hover { color:var(--ink); background:white; }
   .footer .legal button:hover, .footer .footLinks > div:not(:first-child) > a:hover { text-decoration:underline; text-underline-offset:4px; }
 }
 @media (max-width:600px) {
-  .footer :global(.foot-bottom) { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+  .footer :global(.foot-bottom) { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
   .footer .legal { width:100%; }
   .footer .legal button { margin-inline-start:auto; }
+}
+
+.footer .linkArea .footLinks :global(.foot-heading) { margin-bottom:4px; }
+@media (pointer:coarse), (max-width:600px) {
+  .footer .footLinks > div:not(:first-child) > a {
+    display:flex; flex-direction:column; justify-content:center; min-height:34px;
+  }
 }
