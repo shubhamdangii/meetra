@@ -32,13 +32,6 @@ export function useGameExitGuard(active: boolean, online = false) {
       if (pending) return;
       pending = true;
       try {
-        const confirmed = await confirm({
-          title: "Are you sure you want to exit?",
-          cancel: "Keep playing",
-          ok: "Continue to exit",
-          danger: true,
-        });
-        if (!confirmed || !mounted || location.href !== url) return;
         const exit = await confirm({
           title: "Exit this game now?",
           body: online ? "You can rejoin from Your rooms." : "You can resume this round in the same tab.",

@@ -7,7 +7,7 @@ import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
@@ -303,12 +303,6 @@ function TabBar({ active }: { active: string }) {
     return () => clearTimeout(id);
   }, [path, session]);
   // every tab tap lands at the top of the page (same tab again = scroll up)
-  const toTop = (href: string) => {
-    const norm = (p: string) => p.replace(/\/$/, "") || "/";
-    const same = norm(path) === norm(href);
-    if (same) window.scrollTo({ top: 0, behavior: "smooth" });
-    else requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }));
-  };
   const signedInTabs = [
     { key: "home", href: "/", label: "Home", d: I.home },
     { key: "events", href: "/events/", label: "Explore", d: I.explore },
@@ -347,7 +341,7 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); toTop(t.href); }}>
+          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}
             <span><Icon d={t.d} /></span>
             <b>{t.label}</b>
@@ -412,8 +406,50 @@ function MobileMenu() {
   );
 }
 
+function usePageStart(path: string) {
+  const previous = useRef(path);
+  const traversal = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const onHistory = () => { traversal.current = location.href; };
+    function onLink(event: MouseEvent) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+          event.defaultPrevented || !(event.target instanceof Element)) return;
+      const a = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!a || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+      const to = new URL(a.href, location.href);
+      if (to.origin !== location.origin || to.hash || a.getAttribute("aria-disabled") === "true") return;
+      traversal.current = null;
+      // Re-selecting a nav item may not cause a route change.
+      if (a.closest("header,nav,footer,.sheet,.account-menu,.more-pop") &&
+          to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) {
+        requestAnimationFrame(() => {
+          if (!location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+        });
+      }
+    }
+    window.addEventListener("popstate", onHistory, true);
+    document.addEventListener("click", onLink, true);
+    return () => {
+      window.removeEventListener("popstate", onHistory, true);
+      document.removeEventListener("click", onLink, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (previous.current === path) return;
+    previous.current = path;
+    const restoring = traversal.current === location.href;
+    traversal.current = null;
+    if (restoring || location.hash) return;
+    const start = () => window.scrollTo({ top: 0, behavior: "instant" });
+    start();
+    const frame = requestAnimationFrame(start);
+    return () => cancelAnimationFrame(frame);
+  }, [path]);
+}
+
 export function Header() {
   const path = usePathname();
+  usePageStart(path);
   const active = activeKey(path);
   const hostSt = useHostStatus();
   const [scrolled, setScrolled] = useState(false);
