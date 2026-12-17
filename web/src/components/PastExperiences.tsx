@@ -246,6 +246,8 @@ function EventCarousel({ rows, city, fallback, openSeries }: {
 }
 
 function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
+  const [gallery,setGallery]=useState<number|null>(null);
+  const [grid,setGrid]=useState(false);
   const [series, setSeries] = useState<string[]>([]);
   const [openPhoto, setOpenPhoto] = useState<number | null>(null);
   const visible = useMemo(() => selectPastHighlights(rows, city), [rows, city]);
@@ -269,9 +271,21 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
     <h3>{cityName(city)}</h3>
     {includesOtherCities && <p className="muted">Featuring real past meetups from across Minglos while more local memories are added.</p>}
     {visible.length === 0 ? <p className="muted">Past meetup photos will appear here when available.</p> : <>
-      <div id={`recaps-${city}`}>
-        <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} openSeries={openSeries} />
+      <div className="mg-gallery-switch" role="group" aria-label="Gallery layout">
+        <button type="button" aria-pressed={!grid} onClick={()=>setGrid(false)}>Carousel</button>
+        <button type="button" aria-pressed={grid} onClick={()=>setGrid(true)}>Photo grid</button>
       </div>
+      {grid ? <div className="mg-mosaic">{visible.map((row,i)=>
+        <div key={row.plan_ref}>
+          <button type="button" aria-label={"Enlarge "+photoLabel(row)} onClick={()=>setGallery(i)}>
+            <MemoryImage src={row.cover} alt={photoLabel(row)} loading="lazy" decoding="async" />
+          </button>
+          <Link href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{row.title} ↗</Link>
+          <small>{cityName(row.city_slug)} · {dateFormat.format(new Date(row.starts_at))}</small>
+        </div>)}</div> : <div id={`recaps-${city}`}>
+        <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} openSeries={openSeries} />
+      </div>}
+      <Lightbox photos={visible.map(row=>({src:row.cover,caption:photoLabel(row)+" · "+cityName(row.city_slug)}))} index={gallery} onIndex={setGallery} />
       <Link href="/past/" className="btn btn-white">See all past experiences</Link>
     </>}
     <Lightbox photos={series.map(src => ({ src, caption: "Meetup series photo" }))} index={openPhoto} onIndex={setOpenPhoto} />

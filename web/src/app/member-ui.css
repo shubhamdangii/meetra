@@ -60,3 +60,33 @@ main .who-coming .faces-row { row-gap:8px; }
 }
 @media(prefers-reduced-motion:reduce) { .mg-placeholder .skeleton,.mg-placeholder .skeleton::after,.mobile-book,.tabbar .tab-bg { animation:none!important; transition:none!important; } }
 :is(.your-plans,.pf-premium,.mobile-book,.tabbar,.nav-links,article.card) :is(a,button):focus-visible { outline:3px solid #8b2762; outline-offset:2px; }
+
+.mg-clock,.mg-gallery-switch,.mg-inbox {display:inline-flex;align-items:center;gap:5px;background:#eef3e4;border-radius:24px;padding:4px;color:#304404}
+.mg-clock {padding:7px 12px;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;margin:10px 0 2px}
+.mg-clock::before {content:"";width:12px;height:12px;border-radius:50%;border:1.5px solid;background:conic-gradient(#567623 25%,transparent 0)}
+.mg-gallery-switch,.mg-inbox {margin:12px 0;max-width:100%;flex-wrap:wrap}
+:is(.mg-gallery-switch,.mg-inbox) button {background:transparent;border:0;border-radius:24px;padding:8px 15px;min-height:44px;color:inherit;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+:is(.mg-gallery-switch,.mg-inbox) button[aria-pressed=true] {background:#304404;color:white}
+.nt .mg-notes h3 {font-size:15px;letter-spacing:-.02em;margin:12px 0 8px}
+.nt .mg-notes li a {padding:14px;gap:5px;overflow-wrap:anywhere}
+.nt .mg-notes li.new a {background:#f5f9e9;border-color:#c3d6a2}
+.nt .mg-notes li.new b::before {content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#ba1b62}
+.nt .mg-notes small {font-size:12px;color:#49602a}
+.pass.mg-ticket {border:1px solid #304404;box-shadow:0 10px 32px #30440419;overflow:hidden}
+.mg-ticket .pass-top {background:linear-gradient(125deg,#304404,#435c11);padding:20px;gap:6px}
+.mg-ticket .pass-top :is(.pass-name,.pass-title,.pass-when,.pass-name small) {color:white;overflow-wrap:anywhere}
+.mg-ticket .pass-top .pass-eyebrow,.mg-ticket .mg-holder {color:#f3ff75;font-weight:750;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.mg-ticket .pass-when {display:grid;gap:3px;line-height:1.4}
+.mg-ticket .mg-holder {margin-top:10px}
+.mg-ticket .pass-name {font-size:24px;margin:0}
+.mg-ticket .pass-cut {border-top:2px dashed #9eae87}
+.mg-ticket .pass-qr {background:white;padding:16px;color:#304404}
+.mg-ticket .pass-qr .qr {width:min(260px,100%);background:white}
+.mg-ticket .pass-qr code {background:#eff3e7;padding:5px 12px;border-radius:8px;color:#304404}
+.mg-mosaic {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 12px;margin:4px 0 22px;text-align:left}
+.mg-mosaic button {display:block;position:relative;width:100%;aspect-ratio:4/5;overflow:hidden;border:0;padding:0;border-radius:16px;background:#eef3e5;cursor:zoom-in}
+.mg-mosaic img {display:block;width:100%;height:100%;object-fit:cover}
+.mg-mosaic a {display:block;padding:10px 0 4px;color:#304404;font-weight:750;overflow-wrap:anywhere;line-height:1.3}
+.mg-mosaic small {color:#52653a;font-size:12px}
+@media(max-width:820px){.mg-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 9px}.mg-mosaic a{font-size:14px}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.mg-mosaic img{transition:transform .3s}.mg-mosaic button:hover img{transform:scale(1.045)}}

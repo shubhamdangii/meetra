@@ -1,4 +1,5 @@
 "use client";
+import { untilStart } from "@/lib/member-time";
 import { usePublicContentPaths, usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
@@ -52,6 +53,24 @@ const MOBILE_STATUS: Record<string, string> = { pending: "⏳ On waitlist", appr
 // real events (added by hosts or the team) have keys like x123; title matching is for them only, never for sample plans
 const isReal = (x: { key: string }) => /^x\d+$/.test(x.key);
 const normTitle = (t: string) => t.split(" · ")[0].trim().toLowerCase();
+function StartCountdown({ start }: {start:number}) {
+  const [now,setNow]=useState<number|null>(null);
+  useEffect(()=>{
+    let timer:number;
+    function tick(){
+      window.clearTimeout(timer);
+      const time=Date.now(), remaining=start-time;
+      setNow(time);
+      if(remaining>0 && !document.hidden) timer=window.setTimeout(tick,Math.min(remaining,remaining%60000+50));
+    }
+    tick();
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",tick);};
+  },[start]);
+  const label=now===null ? "" : untilStart(start,now);
+  return label ? <span className="mg-clock" role="timer">{label}</span> : null;
+}
+
 function companionMobile(value: string) {
   const phone = value.trim().replace(/[\s()-]/g, "");
   if (/^[6-9]\d{9}$/.test(phone)) return "+91" + phone;
@@ -404,6 +423,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       <div>
         <motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{desktop ? title : e.title}</motion.h1>
         {desktop && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+        {phase === "upcoming" && <StartCountdown start={startsAt(e).getTime()} />}
         {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · {closed ? "booking closed" : "booking open"}</> : "Ended"}</span>}
         <div className={`${styles.facts} mg-event-facts`}>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
