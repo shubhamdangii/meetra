@@ -29,6 +29,12 @@ try {
   await plans.click();
   await top();
   expect(await page.evaluate(()=>window.samples.size)).toBeGreaterThan(2);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await down();
+  await plans.click();
+  await top();
+  expect(await page.evaluate(()=>window.samples.size)).toBeLessThan(2);
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto(root+"/game/?id=first-table");
   await page.getByRole("button",{name:/start playing/i}).click();
   const games=page.getByRole("link",{name:/all games/i}).first();
