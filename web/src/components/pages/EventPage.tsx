@@ -405,7 +405,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
         <motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{desktop ? title : e.title}</motion.h1>
         {desktop && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · {closed ? "booking closed" : "booking open"}</> : "Ended"}</span>}
-        <div className={styles.facts}>
+        <div className={`${styles.facts} mg-event-facts`}>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
             <span>{fmtDay(e.date)} · {e.time}{endLabel}</span></div>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
@@ -625,7 +625,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
   const exactPin = loc?.allowed && !spotTiming ? loc.maps_url : null;
   const canShowVenue = !!loc?.allowed && !spotTiming;
   return <>
-    <div className={styles.location}>
+    <div className={`${styles.location} mg-venue`}>
       {canShowVenue ? (
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
       ) : e.verified !== true && !meet?.has_pin ? <p className="muted">The public location label is shown above. Meeting arrangements are still being confirmed; entry details will follow after confirmation.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
