@@ -16,11 +16,16 @@ async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
   catch(e) { failures.push(label); console.log('FAIL | '+label+' | '+String(e.message).replaceAll(password,'[redacted]').slice(0,350)); }
 }
+// One route owner per context, even during profile navigation.
+const profileOverrides = new WeakMap();
 async function context(width=1366) {
   const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
   await ctx.route('**/*',route=>{
     const u=new URL(route.request().url());
-    return ((u.hostname.endsWith('.supabase.co') && u.origin!==origin) || ['minglos.in','www.minglos.in'].includes(u.hostname)) ? route.abort() : route.continue();
+    if ((u.hostname.endsWith('.supabase.co') && u.origin!==origin) || ['minglos.in','www.minglos.in'].includes(u.hostname)) return route.abort();
+    const override = profileOverrides.get(ctx);
+    if (override && override.privateProfile(u)) return override.blankPhone(route);
+    return route.continue();
   });
   return ctx;
 }
@@ -196,7 +201,7 @@ try {
             }
             return route.fulfill({response, json: {...profile, phone: null}});
           };
-          await page.route(privateProfile, blankPhone);
+          profileOverrides.set(ctx, {privateProfile, blankPhone});
           try {
           await go(page,'profile/');
           const reminder=page.getByRole('link',{name:'Add number',exact:true});
@@ -208,7 +213,7 @@ try {
           await expect(page).toHaveURL(target.href);
           await expect(page.locator('main')).not.toContainText('404');
           } finally {
-            await page.unroute(privateProfile, blankPhone);
+            profileOverrides.delete(ctx);
           }
         });
       }
