@@ -29,6 +29,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/familiar-faces-pg" --no-save --ignore-scripts --no-audit @electric-sql/pglite@0.3.14
           PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/familiar-faces-db.mjs
+          PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/confirmed-booking-review-db.cjs
       - name: Host promotion mail template and relay (mocked)
         run: node --test ../email-relay/host-promotion-sender.test.cjs
       - name: WhatsApp transport and delivery diagnostics (mocked)
