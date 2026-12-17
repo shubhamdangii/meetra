@@ -409,11 +409,11 @@ function usePageStart(path: string) {
   const previous = useRef(path);
   const pending = useRef<{ destination: string; y: number } | null>(null);
   const frame = useRef(0);
-  function toTop(y: number) {
+  function toTop(y: number, samePage = false) {
     cancelAnimationFrame(frame.current);
     const animate = y > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Limit travel on long pages. The router can reset scroll before layout.
-    const start = animate ? Math.min(y, window.innerHeight * 0.7) : 0;
+    const start = animate ? (samePage ? y : Math.min(y, window.innerHeight * 0.7)) : 0;
     window.scrollTo({ top: start, behavior: "instant" });
     frame.current = requestAnimationFrame(() => {
       if (location.hash) return;
@@ -438,7 +438,7 @@ function usePageStart(path: string) {
       const destination = to.pathname.replace(/\/$/, "");
       const y = window.scrollY;
       if (destination === location.pathname.replace(/\/$/, "")) {
-        toTop(y);
+        toTop(y, true);
       } else {
         pending.current = { destination, y };
       }
