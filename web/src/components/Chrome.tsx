@@ -341,7 +341,7 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
+          <Link scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}
             <span><Icon d={t.d} /></span>
             <b>{t.label}</b>
@@ -408,9 +408,23 @@ function MobileMenu() {
 
 function usePageStart(path: string) {
   const previous = useRef(path);
+  const pending = useRef<{ destination: string; y: number } | null>(null);
+  const frame = useRef(0);
+  function toTop(y: number, samePage = false) {
+    cancelAnimationFrame(frame.current);
+    const animate = y > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Limit travel on long pages. The router can reset scroll before layout.
+    const start = animate ? (samePage ? y : Math.min(y, window.innerHeight * 0.7)) : 0;
+    window.scrollTo({ top: start, behavior: "instant" });
+    frame.current = requestAnimationFrame(() => {
+      if (location.hash) return;
+      if (animate && !window.scrollY) window.scrollTo({ top: start, behavior: "instant" });
+      window.scrollTo({ top: 0, behavior: animate ? "smooth" : "instant" });
+    });
+  }
   const traversal = useRef<string | null>(null);
   useLayoutEffect(() => {
-    const onHistory = () => { traversal.current = location.href; };
+    const onHistory = () => { cancelAnimationFrame(frame.current); pending.current = null; traversal.current = location.href; };
     function onLink(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
           event.defaultPrevented || !(event.target instanceof Element)) return;
@@ -419,17 +433,21 @@ function usePageStart(path: string) {
       const to = new URL(a.href, location.href);
       if (to.origin !== location.origin || to.hash || a.getAttribute("aria-disabled") === "true") return;
       traversal.current = null;
-      // Re-selecting a nav item may not cause a route change.
-      if (a.closest("header,nav,footer,.sheet,.account-menu,.more-pop") &&
-          to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) {
-        requestAnimationFrame(() => {
-          if (!location.hash) window.scrollTo({ top: 0, behavior: "instant" });
-        });
+      pending.current = null;
+      cancelAnimationFrame(frame.current);
+      if (!a.closest("header,nav,footer,.sheet,.account-menu,.more-pop")) return;
+      const destination = to.pathname.replace(/\/$/, "");
+      const y = window.scrollY;
+      if (destination === location.pathname.replace(/\/$/, "")) {
+        toTop(y, true);
+      } else {
+        pending.current = { destination, y };
       }
     }
     window.addEventListener("popstate", onHistory, true);
     document.addEventListener("click", onLink, true);
     return () => {
+      cancelAnimationFrame(frame.current);
       window.removeEventListener("popstate", onHistory, true);
       document.removeEventListener("click", onLink, true);
     };
@@ -439,11 +457,10 @@ function usePageStart(path: string) {
     previous.current = path;
     const restoring = traversal.current === location.href;
     traversal.current = null;
+    const click = pending.current;
+    pending.current = null;
     if (restoring || location.hash) return;
-    const start = () => window.scrollTo({ top: 0, behavior: "instant" });
-    start();
-    const frame = requestAnimationFrame(start);
-    return () => cancelAnimationFrame(frame);
+    toTop(click?.destination === location.pathname.replace(/\/$/, "") ? click.y : 0);
   }, [path]);
 }
 
@@ -465,7 +482,7 @@ export function Header() {
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
-              <Link key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
+              <Link scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
