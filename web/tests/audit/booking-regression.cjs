@@ -1400,7 +1400,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(spacing[0]).toBeLessThanOrEqual(40);
    expect(spacing[1]).toBeGreaterThanOrEqual(16);
    expect(spacing[1]).toBeLessThanOrEqual(65);
-   const charm=p.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=p.getByRole('button',{name:'Swing the lemon and chili charm'});
    await charm.scrollIntoViewIfNeeded();
    const charmSize=await charm.boundingBox();
    await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
@@ -1435,7 +1435,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.locator('#ice')).toBeVisible();
    await page.locator('#ice').fill('Main chai team se hoon');
    await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
-   const charm=page.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=page.getByRole('button',{name:'Swing the lemon and chili charm'});
    const charmBox=await charm.boundingBox();
    await charm.tap({position:{x:charmBox.width/2,y:charmBox.height*.84}});
    const nazar=page.getByRole('dialog',{name:'Bad luck’s gone. Time to make plans!'});
@@ -1493,7 +1493,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    expect(emailLayout).toEqual({lines:1,fits:true});
    if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
-   const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=footer.getByRole('button',{name:'Swing the lemon and chili charm'});
    await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();

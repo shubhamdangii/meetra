@@ -522,7 +522,7 @@ function FooterNazar() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
     </div>
-    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the nimbu-mirchi" aria-haspopup="dialog" />
+    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
   </div>;
 }
 
