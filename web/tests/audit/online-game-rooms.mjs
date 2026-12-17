@@ -27,6 +27,65 @@ try {
   };
   const catalog=(await db.query('select game,mode,minimum from private.game_catalog order by game')).rows;
   assert.equal(catalog.length,22);
+  for (const migration of ['20261213070000_housie_and_game_directory.sql','20261214010000_game_room_ready_and_rematch.sql']) {
+    await db.query(await readFile(new URL('../../../supabase/migrations/'+migration,import.meta.url),'utf8'));
+  }
+  for (const game of ['trivia','housie']) {
+    const code=await rpc(0,'game_room_enter',[null,game,randomUUID()]);
+    await rpc(1,'game_room_enter',[code]);
+    const view=i=>rpc(i,'game_room_view',[code]);
+    const setReady=(i,epoch,ready=true)=>rpc(i,'set_game_room_ready',[code,epoch,ready]);
+    const launch=async(i,rematch=false)=>rpc(i,'launch_game_room',[code,(await view(i)).revision,rematch]);
+    const lobby=await view(1);
+    assert.equal(lobby.players.find(p=>p.id===accounts[1].id).ready,false);
+    await assert.rejects(setReady(5,lobby.ready_epoch),/Join/);
+    await assert.rejects(launch(1),/host/);
+    await assert.rejects(launch(0),/online and ready/);
+    const ready=await setReady(1,lobby.ready_epoch);
+    const retry=await setReady(1,lobby.ready_epoch);
+    assert.equal(retry.revision,ready.revision);
+    assert.equal((await view(0)).players.find(p=>p.id===accounts[1].id).ready,true);
+    await setReady(1,lobby.ready_epoch,false);
+    await assert.rejects(launch(0),/online and ready/);
+    await setReady(1,lobby.ready_epoch);
+    await db.query("update private.game_players set seen_at=now()-interval '2 minutes' where code=$1 and player=$2",[code,accounts[1].id]);
+    await assert.rejects(launch(0),/online and ready/);
+    await view(1);
+    const started=await launch(0);
+    assert.equal(started.round,1);
+    if(game==='trivia') {
+      await rpc(0,'game_room_act',[code,'message',started.revision,'Old match chat']);
+    } else {
+      const board=await rpc(0,'housie_room',[code,'call',null,null,false,0]);
+      assert.equal(board.called.length,1);
+    }
+    const finished=await rpc(0,'game_room_act',[code,'end',(await view(0)).revision,'']);
+    assert.notEqual(finished.ready_epoch,lobby.ready_epoch);
+    await assert.rejects(setReady(1,lobby.ready_epoch),/lobby changed/);
+    await assert.rejects(launch(0,true),/online and ready/);
+    await setReady(1,finished.ready_epoch);
+    const latest=await view(0);
+    const racers=await Promise.allSettled([0,2].map(async i=>{
+      if(i===2){
+        const client=await conn();
+        await client.query("select set_config('app.user',$1,false)",[accounts[0].id]);
+        await client.query('set role authenticated');
+        return client.query('select public.launch_game_room($1,$2,true)',[code,latest.revision]);
+      }
+      return rpc(0,'launch_game_room',[code,latest.revision,true]);
+    }));
+    assert.equal(racers.filter(r=>r.status==='fulfilled').length,1);
+    assert.match(racers.find(r=>r.status==='rejected').reason.message,/changed/);
+    const after=await view(1);
+    assert.equal(after.code,code);
+    assert.equal(after.round,1);
+    assert.deepEqual(after.players.map(p=>p.id),lobby.players.map(p=>p.id));
+    assert.deepEqual(after.lines,[]);
+    if(game==='housie')assert.deepEqual((await rpc(1,'housie_room',[code])).called,[]);
+    await db.query('delete from private.game_rooms where code=$1',[code]);
+    console.log('PASS ready, away status, same-code rematch and concurrent launch',game);
+  }
+
   for(const {game,mode,minimum:n} of catalog){
     const token=randomUUID(),code=await rpc(0,'game_room_enter',[null,game,token]);
     const view=i=>rpc(i,'game_room_view',[code]);
