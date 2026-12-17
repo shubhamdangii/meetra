@@ -104,3 +104,63 @@ main .who-coming .faces-row { row-gap:8px; }
 .mg-memory-tools{position:fixed;bottom:var(--edge);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,20px);height:46px;color:white;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mg-memory-tools a{display:flex;align-items:center;min-height:44px;padding-inline:12px;background:#f3ff25;color:#263806;border-radius:24px;font-weight:750;text-decoration:none}
 @media(max-height:480px){.lightbox.mg-memory-view{padding-top:8px;padding-inline:66px}.mg-memory-view figure figcaption{max-height:3.6em;font-size:12px}}
+
+/* Shared interaction styles. Keep the original layout and brand colours. */
+body :is(.btn,.sheet-item,.tabbar a,.admin-v2-nav button,.hs-tabs button,.yp-tabs button) {
+  touch-action:manipulation;
+}
+body :is(a,button,summary,[role=button]):focus-visible {
+  outline:3px solid #284407;
+  outline-offset:2px;
+  box-shadow:0 0 0 6px white;
+}
+body .btn:disabled { cursor:not-allowed; transform:none; opacity:.62; }
+body button[aria-busy=true] { cursor:progress; }
+body .mg-menu-sheet .sheet-item[aria-current=page],
+body .admin-v2-nav button.on,
+body .account-menu .current {
+  background:#eaf4ce; color:#263c07; box-shadow:inset 4px 0 #547525;
+}
+body :is(.account-menu,.mg-menu-sheet,.admin-v2-nav) { overscroll-behavior-y:contain; }
+body .foot-bottom a { text-decoration:underline; text-underline-offset:4px; }
+main :is(.event-card-heading h3,.creator-section-heading h2,.admin-v2-pagehead h1) {
+  text-wrap:balance; overflow-wrap:anywhere;
+}
+main article.card .card-place { line-height:1.45; }
+main article.card .when { font-variant-numeric:tabular-nums; }
+main :is(.hs-stats strong,.admin-v2-count,.creator-live-stats strong) { font-variant-numeric:tabular-nums; }
+main .hs-stats > div { background:linear-gradient(155deg,#f5f9ec,white); border-color:#d5dfc6; }
+main .hs-stats small { color:#495d29; line-height:1.45; }
+main .hs-stats strong { letter-spacing:-.035em; }
+main :is(.hs-next,.hs-guests,.hs-event-filters) { box-shadow:var(--mg-lift); }
+main .admin-v2-description { line-height:1.55; max-width:68ch; }
+main .field :is(input,textarea,select):focus {
+  border-color:#496419; box-shadow:0 0 0 3px #739b3438;
+}
+main .field :is(input,textarea,select):is([aria-invalid=true],:user-invalid) {
+  border-color:#ad164d; box-shadow:0 0 0 3px #ad164d18;
+}
+@media (hover:hover) and (pointer:fine) {
+  main article.card:has(.event-card-heading):hover {
+    border-color:#a5b98a; box-shadow:0 9px 26px #30440421;
+  }
+  body .foot-bottom a:hover { color:var(--neon); }
+}
+@media (pointer:coarse), (max-width:760px) {
+  body :is(.account-menu,.hs-tabs,.hs-wizard,.yp-tabs) :is(button,a),
+  body .admin-v2-nav button, body .mg-menu-sheet .sheet-item,
+  main .field :is(select,input:not([type=checkbox],[type=radio],[type=range],[type=color])) {
+    min-height:44px;
+  }
+  body :is(.field,.admin-v2,.hs-event-filters,.host-apply) :is(input,textarea,select) {
+    font-size:max(16px,1rem);
+  }
+  body :is(input,textarea,select):focus { scroll-margin-bottom:110px; }
+  body .btn:hover:not(:active),body .account-menu :is(a,button):hover { transform:none; }
+  body :is(.sheet-item,.tabbar a:not(.tab-big),.hs-tabs button,.yp-tabs button):active { filter:brightness(.92); }
+}
+@media (prefers-reduced-motion:reduce) {
+  html:root { scroll-behavior:auto; }
+  body :is(.btn,.tabbar,.sheet-item,.account-menu a,.card,.card .poster img.photo) { transition:none; }
+  body .btn:is(:hover,:active) { transform:none; }
+}
