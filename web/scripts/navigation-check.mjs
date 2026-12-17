@@ -49,3 +49,5 @@ try {
   await ctx.close();
  }
 } finally {await browser.close();}
+
+await import("./layout-survey.mjs");
