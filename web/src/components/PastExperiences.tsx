@@ -277,15 +277,16 @@ function CityExperiences({ city, rows }: { city: string; rows: DiaryRow[] }) {
       </div>
       {grid ? <div className="mg-mosaic">{visible.map((row,i)=>
         <div key={row.plan_ref}>
-          <button type="button" aria-label={"Enlarge "+photoLabel(row)} onClick={()=>setGallery(i)}>
+          <button type="button" aria-label={"Enlarge "+photoLabel(row)+" · "+openLabel(row)} onClick={()=>setGallery(i)}>
             <MemoryImage src={row.cover} alt={photoLabel(row)} loading="lazy" decoding="async" />
+            <span className="mg-photo-tag">{row.photoSource==="album" ? row.photos+" photo"+(row.photos===1?"":"s") : row.photoSource==="listing" ? "Event cover" : "Series"}</span>
           </button>
           <Link href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>{row.title} ↗</Link>
           <small>{cityName(row.city_slug)} · {dateFormat.format(new Date(row.starts_at))}</small>
         </div>)}</div> : <div id={`recaps-${city}`}>
         <EventCarousel key={visible.map(row => row.plan_ref).join("|")} rows={visible} city={city} fallback={cards} openSeries={openSeries} />
       </div>}
-      <Lightbox photos={visible.map(row=>({src:row.cover,caption:photoLabel(row)+" · "+cityName(row.city_slug)}))} index={gallery} onIndex={setGallery} />
+      <Lightbox photos={visible.map(row=>({src:row.cover,caption:row.title+" · "+cityName(row.city_slug)+" · "+dateFormat.format(new Date(row.starts_at)),memory:true,albumRef:row.photoSource==="album"?row.plan_ref:undefined}))} index={gallery} onIndex={setGallery} />
       <Link href="/past/" className="btn btn-white">See all past experiences</Link>
     </>}
     <Lightbox photos={series.map(src => ({ src, caption: "Meetup series photo" }))} index={openPhoto} onIndex={setOpenPhoto} />
