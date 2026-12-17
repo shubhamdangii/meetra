@@ -1,0 +1,43 @@
+.empty {
+  max-width: 560px;
+  margin: 16px auto 0;
+  padding: clamp(16px, 4vw, 26px);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--bd);
+  border-radius: 18px;
+}
+
+.empty h2 {
+  font-size: clamp(18px, 4.3vw, 23px);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.empty p {
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.actions > :is(a, button) {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  font-size: 13px;
+}

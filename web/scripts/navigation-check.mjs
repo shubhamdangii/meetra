@@ -46,6 +46,23 @@ try {
   await page.waitForURL("**/games/");
   await top();
   console.log("Navigation and single game exit passed",width);
+  await page.goto(root+"/events/?q=zz-no-match-9832&when=tomorrow");
+  await expect(page.locator("#explore-empty-title")).toContainText("No meetups match");
+  await page.getByRole("button",{name:"Browse all dates",exact:true}).click();
+  await expect(page).not.toHaveURL(/when=/);
+  await expect(page.locator("#explore-search")).toHaveValue("zz-no-match-9832");
+  await page.locator("#explore-search").fill("");
+  await expect(page).not.toHaveURL(/q=/);
+  if(width>600){
+   const more=page.locator(".more-nav button");
+   await more.click();
+   await page.getByRole("menuitem",{name:/Party games/}).click();
+   await page.waitForURL("**/games/");
+   await more.click();
+   await page.getByRole("menuitem",{name:/Party games/}).click();
+   await expect(more).toHaveAttribute("aria-expanded","false");
+  }
+  console.log("Explore recovery and navigation passed",width);
   await ctx.close();
  }
 } finally {await browser.close();}
