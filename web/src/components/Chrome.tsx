@@ -324,11 +324,18 @@ function TabBar({ active }: { active: string }) {
   const [reading, setReading] = useState(false);
   useEffect(() => {
     setReading(false);
-    let last = window.scrollY;
+    let last = Math.max(0, window.scrollY);
     const scroll = () => {
-      const y = Math.max(0, window.scrollY);
-      if (Math.abs(y - last) < 10 && y > 60) return;
-      setReading(y > 60 && y > last);
+      // Clamp iOS bounce and require a deliberate downward scroll to hide tabs.
+      const end = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const y = Math.min(end, Math.max(0, window.scrollY));
+      if (y <= 64 || end - y <= 16 || y <= last - 12) {
+        setReading(false);
+      } else if (y >= last + 36) {
+        setReading(true);
+      } else {
+        return;
+      }
       last = y;
     };
     window.addEventListener("scroll", scroll, { passive: true });
