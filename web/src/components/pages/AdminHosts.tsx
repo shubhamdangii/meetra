@@ -28,6 +28,44 @@ const LABEL: Record<string, string> = {
   applied: "Applied", call_scheduled: "Call", approved: "Approved", rejected: "Rejected", withdrawn: "Withdrawn",
 };
 
+export function useApplicationCount(enabled: boolean) {
+  const { client, session } = useAuth();
+  const uid = session?.user.id;
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    setCount(0);
+    if (!enabled || !uid || !client) return;
+    let version = 0;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const current = ++version;
+      try {
+        const { data, error } = await client.rpc("admin_host_applications").select("status");
+        if (current === version && !error && Array.isArray(data))
+          setCount(data.filter((row: {status:string}) => applicationStage(row.status) === "applied").length);
+      } catch { /* Keep the last known count until the next refresh. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("host-applications-changed", refresh);
+    return () => {
+      ++version;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("host-applications-changed", refresh);
+    };
+  }, [enabled, uid, client]);
+  return count;
+}
+
+const callSuggestions = [
+              ["Today", "Hi! The Minglos team will call you today about your host application. Please let us know if you need a different day."],
+              ["Tomorrow", "Hi! We’ll call you tomorrow about hosting with Minglos. What time works best for you?"],
+              ["Ask availability", "Hi! When would you be free for a quick call about your host application? Please share two time slots in IST."],
+              ["Reschedule", "Could we reschedule your host call? Please share a convenient day and time in IST."]
+            ];
+
 export function AdminHosts() {
   const auth = useAuth();
   const { toast, confirm } = useApp();
@@ -39,13 +77,22 @@ export function AdminHosts() {
   const [rows, setRows] = useState<H[] | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
 
+  const request = useRef(0);
   const load = useCallback(async () => {
     if (!auth.client) return;
+    const version = ++request.current;
     const { data, error } = await auth.client.rpc("admin_host_applications");
+    if (request.current !== version) return;
     if (error) return toast("Couldn't load: " + error.message);
     setRows(data as H[]);
   }, [auth.client, toast]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const refresh = () => { if (!document.hidden && !updating.current) void load(); };
+    const timer = window.setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
+  }, [load]);
 
   const updating=useRef(false);
   const [updatingUi,setUpdatingUi]=useState(false);
@@ -61,7 +108,7 @@ export function AdminHosts() {
     const told = patch.status ? ["call_scheduled", "rejected"].includes(patch.status)
       : !!patch.team_note?.trim() && rows?.find((r) => r.id === id)?.status === "call_scheduled";
     const what = patch.status ? `Moved to ${LABEL[patch.status] ?? patch.status} ✓` : "Note saved ✓";
-    toast(told ? `${what} The applicant got a notification` : what); await load();return true;
+    toast(told ? `${what} The applicant got a notification` : what); await load(); window.dispatchEvent(new Event("host-applications-changed")); return true;
     } catch {toast("Could not update application.");return false;} finally {updating.current=false;setUpdatingUi(false);}
   };
 
@@ -100,11 +147,22 @@ export function AdminHosts() {
       <Modal drawer open={!!r && !approving} onClose={()=>setSelected(null)} title="Review application">{r && <div className="v3-detail"><h3>{r.full_name || r.display_name}</h3><p>{cityName(r.city_slug)} · {LABEL[applicationStage(r.status)]} · Score {r.profile_score}</p>
         <div className="acts">{r.phone && <a href={`https://wa.me/${r.phone.replace("+","")}`} target="_blank" rel="noopener noreferrer">{r.phone}</a>}{r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}{r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram</a>}{r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}</div>
         <dl className="v3-facts">{[["Applied",new Date(r.created_at).toLocaleDateString("en-IN")],["Plan",r.plan_title],["Category",r.category],["Frequency",r.frequency],["Group size",r.group_size],["Why host?",r.pitch],["Experience",r.experience],["Availability",r.availability]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}</dl>
-        <div className="field"><label>Note to applicant</label><textarea className="note-in" rows={3} maxLength={1000} aria-label={`Note for ${r.display_name}`} value={notes[r.id] ?? r.team_note ?? ""} onChange={e=>setNotes({...notes,[r.id]:e.target.value})} placeholder="e.g. Call Sat 4 pm"/></div>
+        <div className="field"><label>Note to applicant</label><textarea className="note-in" rows={3} maxLength={1000} aria-label={`Note for ${r.display_name}`} value={notes[r.id] ?? r.team_note ?? ""} onChange={e=>setNotes({...notes,[r.id]:e.target.value})} placeholder="e.g. Call Sat 4 pm"/>
+          {["applied","call_scheduled"].includes(applicationStage(r.status)) && <div role="group" aria-label="Call note suggestions" style={{display:"flex",flexWrap:"wrap",gap:6}}>
+            {callSuggestions.map(([label,message]) => <button type="button" className="btn btn-white btn-sm" key={label} disabled={updatingUi}
+              onClick={() => setNotes(prev => {
+                const note = prev[r.id] ?? r.team_note ?? "";
+                const custom = note.trim().split("\n").filter(line => !callSuggestions.some(([,text]) => text === line)).join("\n");
+                const next = custom ? custom + "\n" + message : message;
+                if (next.length > 1000 || note.endsWith(message)) return prev;
+                return {...prev,[r.id]: next};
+              })}>{label}</button>)}
+          </div>}
+        </div>
         {notes[r.id] !== undefined && notes[r.id] !== (r.team_note ?? "") && <button className="btn btn-white" disabled={updatingUi} onClick={async()=>{if(await update(r.id,{team_note:notes[r.id].trim() || null}))setNotes(n=>{const c={...n};delete c[r.id];return c})}}>Save note</button>}
         <div className="acts">{r.host_id ? <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/host-profile/?id=${r.host_id}`} target="_blank" rel="noopener noreferrer">Host profile</a> : r.pending_req ? <span className="muted">{r.pending_req} waiting</span> : isMain && (applicationStage(r.status)==="call_scheduled" || r.status==="approved") ? <button className="ok" onClick={()=>approveHost(r)}>{r.status==="approved" ? "Create host profile" : "Approve as host 🎉"}</button> : !isMain && applicationStage(r.status)==="call_scheduled" ? <span className="muted">A main admin approves hosts</span> : null}
         {(NEXT[applicationStage(r.status)] ?? []).map(([s,l])=><button key={s} disabled={updatingUi} onClick={()=>update(r.id,s==="call_scheduled" && notes[r.id]!==undefined ? {status:s,team_note:notes[r.id].trim() || null} : {status:s})}>{l}</button>)}</div></div>}</Modal>
-      <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); load(); }} />
+      <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); load(); window.dispatchEvent(new Event("host-applications-changed")); }} />
     </motion.section>
   );
 }

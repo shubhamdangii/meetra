@@ -7,17 +7,19 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
+import { PRICE_BANDS, cityName, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
+import { DiaryCards, useHostedMemories } from "../Diary";
 import { PlansMap } from "../Home";
 import filterStyles from "./ExploreFilters.module.css";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
 
 export default function EventsPage() {
-  const { ready, catalogError, customLoaded, upcoming, inCity, today } = useApp();
+  const { ready, catalogError, customLoaded, upcoming, inCity, today, city, cities } = useApp();
+  const selected = cities.find(c => c.is_live && c.slug === city);
   const params = useSearchParams();
   const prefs = useTribes();
   const solo = params.get("solo") === "1", tribe = params.get("tribe") === "1";
@@ -61,7 +63,7 @@ export default function EventsPage() {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const base = useMemo(() => upcoming.filter(inCity).filter(e => isExploreEvent(e, now)), [upcoming, inCity, now]);
+  const base = useMemo(() => upcoming.filter(e => solo ? !!selected && e.city === selected.slug : inCity(e)).filter(e => isExploreEvent(e, now)), [upcoming, inCity, now, selected, solo]);
   const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const openOnly = params.get("booking") === "open";
   const canRequest = (e: MeetEvent) => bookingState(e, now) === "open";
@@ -154,9 +156,12 @@ export default function EventsPage() {
   );
 
   return (
-    <div className="wrap explore">
+    <div className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
       <section className="x-hero">
-        <h1>Explore <span className="serif">meetups.</span></h1>
+        {solo ? <>
+          <h1>Come Alone Club <span className="serif">{selected?.name}</span></h1>
+          {selected && <a className="linkish" href="#past-solo">Past events in {selected.name} ↓</a>}
+        </> : <h1>Explore <span className="serif">meetups.</span></h1>}
         <p>Find a meetup that fits your day. Choose a plan, request a seat, then wait for confirmation.</p>
       </section>
 
@@ -257,19 +262,34 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <div className="x-empty">
-          <b>{active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</b>
+          <b>{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</b>
           {active.length || cat !== "all" || when !== "all" ? <p>No plans match those filters.</p> : <p>No upcoming plans here yet.</p>}
           <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
           {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
           {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
           {nFilters > 0 ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
-          {when !== "weekend" && <Link className="btn btn-white" href="/events/?when=weekend">See this weekend</Link>}
+          {when !== "weekend" && <Link className="btn btn-white" href={solo ? "/events/?solo=1&when=weekend" : "/events/?when=weekend"}>See this weekend</Link>}
         </div>
       )}
       {ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
+      {solo && selected && <PastSolo key={selected.slug} city={selected.slug} />}
     </div>
   );
+}
+
+function PastSolo({city}: {city:string}) {
+  const { rows, loading, error, reload } = useHostedMemories(city, true, true);
+  const [limit, setLimit] = useState(8);
+  return <section id="past-solo" className={filterStyles.history} aria-labelledby="past-solo-title">
+    <h2 id="past-solo-title">Past Come Alone Club events · {cityName(city)}</h2>
+    {error ? <div role="alert">{error} <button className="btn btn-white" onClick={reload}>Retry</button></div>
+      : loading ? <p role="status">Loading past events…</p>
+      : rows?.length ? <>
+        <DiaryCards rows={rows.slice(0,limit)} />
+        {rows.length > limit && <button className="btn btn-white" onClick={()=>setLimit(n=>n+8)}>More past events</button>}
+      </> : <p>No past Come Alone Club events in {cityName(city)} yet.</p>}
+  </section>;
 }
 

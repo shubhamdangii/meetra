@@ -18,7 +18,8 @@ import { useTypeUploads } from "@/lib/eventMedia";
 import { getSupabase } from "@/lib/supabase";
 
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "series" | "listing" };
-type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
+import { isSoloEvent } from "@/lib/tribes";
+type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { tags?: string[] | null; ends_at: string; host_id: number | null; image_url: string | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
 const realMemoryPhoto = (url?: string | null): url is string =>
@@ -116,7 +117,7 @@ export function usePastPhoto(city: string | null | undefined) {
 }
 
 /** Archived real event listings; photos remain optional and never imply attendance. */
-export function useHostedMemories(city: string | null | undefined, fullArchive = false) {
+export function useHostedMemories(city: string | null | undefined, fullArchive = false, soloOnly = false) {
   const catalog = useDiaryCatalog(city, fullArchive);
   const diaries = catalog.rows;
   const [error, setError] = useState("");
@@ -133,7 +134,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       const collected: HostedPlanRow[] = [];
       const pageSize = 100;
       do {
-        let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type,is_active")
+        let query = sb!.from("custom_plans").select("plan_ref,title,city_slug,category,starts_at,ends_at,area,host_id,image_url,status,deleted_at,event_type,is_active,tags")
           .eq("status", "approved").is("deleted_at", null).lt("ends_at", cutoff)
           .order("starts_at", { ascending: false }).order("plan_ref")
           .range(collected.length, collected.length + pageSize - 1);
@@ -155,6 +156,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
+      if (soloOnly && (p.city_slug !== city || !isSoloEvent({ tags: p.tags ?? [] }))) return [];
       if (!isPublicEventTitle(p.title) || p.is_active === false || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);
@@ -169,7 +171,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
         photoSource: albumCover ? "album" : seriesCover ? "series" : "listing",
         first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
-  }, [plans, diaries, fullArchive]);
+  }, [plans, diaries, fullArchive, soloOnly, city]);
   return { rows, loading: rows === null, error: error || catalog.error, reload: () => { catalog.reload(); setRevision(v => v+1); } };
 }
 

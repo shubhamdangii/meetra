@@ -6,3 +6,15 @@
 .panel :global(.mg-date-input) { clear: both; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; }
 .panel :global(.mg-date-input select) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .panel :global(.xf-group .fine) { max-width: 100%; overflow-wrap: anywhere; }
+
+.club ~ nav[aria-label="Meetups by city"] { display:none; }
+.history { margin-block:32px; display:grid; gap:16px; }
+.history > button { justify-self:center; }
+.club :global(.x-hero) a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
+@media(min-width:981px) {
+  .club:global(.explore) :global(.x-grid) :global(.card) :global(.poster) {
+    max-height:180px; overflow:hidden;
+  }
+  .club .history :global(.diaries) { grid-template-columns:repeat(auto-fill,minmax(210px,260px)); }
+  .club .history :global(.diary-card) { aspect-ratio:3/2; }
+}
