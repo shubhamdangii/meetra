@@ -55,5 +55,6 @@ jobs:
           for i in {1..20}; do curl -fsS http://localhost:3100/meetra/ >/dev/null && break; sleep 1; done
           node scripts/search-guide-browser-audit.mjs
           node scripts/navigation-check.mjs
+          node scripts/footer-motion.mjs
       - name: History card layout at mobile and desktop widths
         run: node scripts/history-layout.mjs
