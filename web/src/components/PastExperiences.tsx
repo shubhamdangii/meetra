@@ -310,6 +310,11 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
   const [pickedCity, setPickedCity] = useState(navbarCity);
   const { activeCities, selected } = pastCityScope(cities, pickedCity);
   const [nearby, setNearby] = useState(false);
+  const gesture = useRef({ id: -1, x: 0, y: 0, moved: false });
+  function trackPointer(e: React.PointerEvent<HTMLElement>) {
+    const start = gesture.current;
+    if (start.id === e.pointerId && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) start.moved = true;
+  }
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!section.current || !("IntersectionObserver" in window)) { setNearby(true); return; }
@@ -319,7 +324,20 @@ function CityGallery({ navbarCity }: { navbarCity: string }) {
     observer.observe(section.current);
     return () => observer.disconnect();
   }, []);
-  return <section ref={section} className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
+  return <section ref={section}
+    onPointerDownCapture={e => {
+      gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: !e.isPrimary };
+    }}
+    onPointerMoveCapture={trackPointer}
+    onPointerUpCapture={e => { trackPointer(e); gesture.current.id = -1; }}
+    onPointerCancelCapture={() => { gesture.current.moved = true; }}
+    onClickCapture={e => {
+      if (e.detail && gesture.current.moved) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }}
+    className={`wrap sec home-past-experiences ${styles.archive}`} aria-labelledby="past-experiences" >
     <h2 id="past-experiences" className="h2">Past <span className="serif">experiences.</span></h2>
     <div className={styles.filters} tabIndex={0} role="group" aria-label="Filter past experiences by city">
       {activeCities.map(({slug}) => <button type="button" key={slug}

@@ -110,9 +110,10 @@ export function PinnedPhotoStrip({ photos, label, head }: { photos: Photo[]; lab
 export function Lightbox({ photos, index, onIndex }: { photos: Photo[]; index: number | null; onIndex: (i: number | null) => void }) {
   const [mounted, setMounted] = useState(false);
   const [failed, setFailed] = useState("");
+  const backdropTap = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const isOpen = index !== null && photos.length > 0;
-  useEffect(() => { if (!isOpen) return; const previous = document.activeElement; const timer = setTimeout(() => dialog.current?.querySelector<HTMLButtonElement>(".lb-close")?.focus(), 0); return () => { clearTimeout(timer); if (previous instanceof HTMLElement) previous.focus(); }; }, [isOpen]);
+  useEffect(() => { if (!isOpen) return; const previous = document.activeElement; const timer = setTimeout(() => dialog.current?.querySelector<HTMLButtonElement>(".lb-close")?.focus({ preventScroll: true }), 0); return () => { clearTimeout(timer); if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); }; }, [isOpen]);
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (index === null) return;
@@ -123,22 +124,31 @@ export function Lightbox({ photos, index, onIndex }: { photos: Photo[]; index: n
       if (e.key === "ArrowRight") onIndex((index + 1) % photos.length);
       if (e.key === "ArrowLeft") onIndex((index - 1 + photos.length) % photos.length);
     };
-    const unlock = lockScroll();
+
     window.addEventListener("keydown", k);
-    return () => { window.removeEventListener("keydown", k); unlock(); };
+    return () => { window.removeEventListener("keydown", k); };
   }, [index, photos.length, onIndex]);
+  useEffect(() => { if (isOpen) return lockScroll(); }, [isOpen]);
   if (!mounted) return null;
   const p = index === null ? null : photos[index];
   return createPortal(
     <AnimatePresence>
       {p && index !== null && (
-        <motion.div className={p.memory ? "lightbox mg-memory-view" : "lightbox"} ref={dialog} role="dialog" aria-modal="true" aria-label="Photo viewer" onClick={() => onIndex(null)}
+        <motion.div className={p.memory ? "lightbox mg-memory-view" : "lightbox"} ref={dialog} role="dialog" aria-modal="true" aria-label="Photo viewer"
+          onPointerDownCapture={e => { backdropTap.current = e.target === e.currentTarget; }}
+          onPointerCancel={() => { backdropTap.current = false; }}
+          onClick={e => { if (backdropTap.current && e.target === e.currentTarget) onIndex(null); }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.figure key={p.src} onClick={(e) => e.stopPropagation()}
             initial={{ scale: 0.85, rotate: -3, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            drag="x" dragSnapToOrigin dragElastic={0.5}
-            onDragEnd={(_, info) => { if (info.offset.x < -60) onIndex((index + 1) % photos.length); else if (info.offset.x > 60) onIndex((index - 1 + photos.length) % photos.length); }}>
+            drag={photos.length > 1 ? "x" : false} dragSnapToOrigin dragElastic={0.5}
+            onDragEnd={(_, info) => {
+              const { x, y } = info.offset;
+              if (Math.abs(x) < 1.3 * Math.abs(y)) return;
+              const flick = Math.abs(x) >= 28 && Math.sign(x) * info.velocity.x > 500;
+              if (Math.abs(x) >= 60 || flick) onIndex((index - Math.sign(x) + photos.length) % photos.length);
+            }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {failed === p.src ? <div role="status"><p>Photo unavailable. Try another photo or retry.</p><button type="button" className="btn btn-white" onClick={() => setFailed("")}>Retry photo</button></div> : <img src={p.src} onError={() => setFailed(p.src)} alt={p.caption || "minglos meetup photo"} draggable={false} />}
             <figcaption>{p.caption || " "}{!p.memory && <span>{index + 1} / {photos.length}</span>}</figcaption>
