@@ -7,14 +7,15 @@
 .linkArea :global(.wordmark) { font-size: clamp(3.9rem, 12.5vw, 12rem); }
 .nazar {
   position: absolute;
-  inset-block: clamp(3.2rem, 7.3vw, 7rem) 5.7rem;
+  inset-block: clamp(3.2rem, 7.3vw, 7rem) auto;
+  height: min(310px, calc(100% - 13rem));
   right: max(var(--nazar-gutter), calc((100% - 1180px) / 2));
   z-index: 1;
   width: var(--nazar-width);
   pointer-events: none;
 }
 .pendulum {
-  --tap-angle: 6.5deg;
+  --tap-angle: 5deg;
   position: absolute;
   inset: 0;
   transform-origin: 50% 0;
@@ -73,7 +74,7 @@
   50% { transform: rotate(2.1deg); }
 }
 @media (max-width: 600px) {
-  .footer { --nazar-width: clamp(4.5rem, 22vw, 6rem); --nazar-gutter: 1.15rem; }
+  .footer { --nazar-width: clamp(4.5rem, 22vw, 6rem); --nazar-gutter: 1.75rem; }
   .linkArea { padding-inline-end: 0; }
   .linkArea .footLinks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -172,7 +173,7 @@
 }
 
 
-.linkArea :global(.wordmark) { font-size: clamp(3rem, 8vw, 7rem); margin: 26px 0 16px; line-height: .92; }
+.linkArea :global(.wordmark) { font-size: clamp(3rem, 8vw, 7rem); margin: 26px 0 16px; line-height: 1.06; }
 @media (max-width:600px) { .linkArea :global(.wordmark) { font-size: clamp(2.4rem, 7.5vw, 4rem); margin: 22px 0 12px; } }
 
 .footer .shortcuts {
@@ -206,4 +207,18 @@
   .footer .footLinks > div:not(:first-child) > a {
     display:flex; flex-direction:column; justify-content:center; min-height:34px;
   }
+}
+
+/* Keep the entire curve inside the footer, including the high point of the wave. */
+.footer:global(.site-footer) :global(.foot-wave) {
+  top: 0;
+  transform-origin: center top;
+  animation: tide 5s ease-in-out infinite;
+}
+@keyframes tide {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(.83); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer:global(.site-footer) :global(.foot-wave) { animation: none; }
 }
