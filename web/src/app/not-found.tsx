@@ -44,8 +44,8 @@ export default function NotFound() {
     <div className="wrap">
       <section className="page-hero" style={{ textAlign: "center", padding: "90px 0" }}>
         <div style={{ fontSize: 110, lineHeight: 1, marginBottom: 20 }}>🫥</div>
-        <h1>404. Galat gali <span className="serif">aa gaye.</span></h1>
-        <p style={{ margin: "18px auto 28px" }}>Plan abhi bhi mil sakta hai.</p>
+        <h1>404. Looks like a <span className="serif">wrong turn.</span></h1>
+        <p style={{ margin: "18px auto 28px" }}>You can still find a great plan.</p>
         <Link className="btn btn-sun" href="/events/">Back to Explore →</Link>
         {path && <p className="muted" style={{ marginTop: 22, fontSize: 12, overflowWrap: "anywhere" }}>Missing page: {path}</p>}
       </section>

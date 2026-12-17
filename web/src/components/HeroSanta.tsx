@@ -11,11 +11,11 @@ const breakDuration = 5 * 60 * 1000;
 const fallDuration = 650;
 
 const surprises = [
-  { title: "Kya pata, iss Christmas tumhara person mil jaaye. 👀", detail: "Santa ka hint: pehle ek meetup pe toh jao." },
-  { title: "Iss Christmas, teri wali thrill mil sakti hai. 🎄", detail: "Santa se gift maanga tha. Usne weekend ka plan bhej diya." },
-  { title: "Please don’t touch me. 🎅", detail: "Ek hi coat hai bhai, dry clean pe dena padega." },
-  { title: "Santa bola, ek baar solo aa ke toh dekh. ✨", detail: "Bagal wali seat pe kaun baithega? Woh surprise hai." },
-  { title: "Iss Christmas kuch toh pak raha hai. ☕", detail: "Chai bhi ho sakti hai, chemistry bhi." },
+  { title: "You might meet someone special this Christmas. 👀", detail: "Santa’s hint? Start with a meetup." },
+  { title: "A little Christmas adventure awaits. 🎄", detail: "You asked for a gift. Santa sent weekend plans." },
+  { title: "Please don’t touch me. 🎅", detail: "This is my only coat, and dry cleaning is expensive." },
+  { title: "Santa says, try coming solo. ✨", detail: "Who’ll sit next to you? That’s the surprise." },
+  { title: "Something’s brewing this Christmas. ☕", detail: "Maybe it’s tea. Maybe it’s chemistry." },
 ];
 
 export function HeroSanta() {
@@ -75,8 +75,8 @@ export function HeroSanta() {
       } else {
         showPlanReaction({
           kind: "santa",
-          title: "Ek aur tap kiya toh main gir jaaunga! 🎅",
-          detail: "Rassi pehle hi dheeli hai. Phir mat kehna Santa ne bataya nahi.",
+          title: "One more tap and I’ll fall! 🎅",
+          detail: "The rope’s already loose. Don’t say Santa didn’t warn you.",
           onTapAgain: tapSanta,
         });
       }
@@ -84,7 +84,7 @@ export function HeroSanta() {
     }
 
     taps.current = 0;
-    toast("Ab main ja raha hoon. Paanch minute mein milte hain! 🎅");
+    toast("I’m off for a break. See you in five minutes! 🎅");
     requestAnimationFrame(() => {
       ornament.current?.closest(".swap-hero")?.querySelector<HTMLElement>(".hero-ctas a")?.focus({ preventScroll: true });
     });

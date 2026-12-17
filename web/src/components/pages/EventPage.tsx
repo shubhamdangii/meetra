@@ -645,7 +645,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
       ) : e.verified !== true && !meet?.has_pin ? <p className="muted">The public location label is shown above. Meeting arrangements are still being confirmed; entry details will follow after confirmation.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
-      {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Plot twist: location mil gayi.</b></p>}
+      {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Your meeting point is ready.</b></p>}
       {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}
     </div>
     <a className="linkish" href={exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{exactPin ? "Open the venue in Google Maps ↗" : "View the public location in Google Maps ↗"}</a>

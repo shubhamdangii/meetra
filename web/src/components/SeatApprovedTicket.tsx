@@ -21,7 +21,7 @@ export default function SeatApprovedTicket({ requestId, eventId }: { requestId: 
   return (
     <section className={`${styles.approval} ${tone.green} ${tone.surface}`} aria-label="Seat approved">
       <span className={styles.stamp}>Seat approved</span>
-      <p>Chalo, baat pakki ho gayi. Seat ki… baaki kya pata. 👀</p>
+      <p>Your seat is approved. Let’s see who you meet! 👀</p>
       <small>Your QR pass is right below.</small>
     </section>
   );

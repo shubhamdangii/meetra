@@ -263,7 +263,7 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <section className={styles.empty} aria-labelledby="explore-empty-title">
-          <h2 id="explore-empty-title">{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "Itni specific choice toh rishtedaar bhi nahi rakhte." : "Is weekend ka page abhi khaali hai."}</h2>
+          <h2 id="explore-empty-title">{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "No meetups match these filters." : "No meetups this weekend yet."}</h2>
           {active.length || cat !== "all" || when !== "all" ? <p>No plans match those filters.</p> : <p>No upcoming plans here yet.</p>}
           <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
           <div className={styles.actions}>

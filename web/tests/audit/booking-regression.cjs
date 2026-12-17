@@ -243,7 +243,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const card=page.getByRole('dialog').filter({hasText:'Santa’s surprise'});
      const again=card.getByRole('button',{name:'Tap Santa again'});
      await expect(card.getByText('Merry Christmas')).toBeVisible();
-     await expect(card).not.toContainText('Ek aur tap kiya toh main gir jaaunga');
+     await expect(card).not.toContainText('One more tap and I’ll fall');
      if (touch) {
        await again.tap();
      } else {
@@ -251,13 +251,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        await expect(santa).toBeFocused();
        await tap();
      }
-     await expect(card.getByRole('heading')).toContainText('Ek aur tap kiya toh main gir jaaunga');
+     await expect(card.getByRole('heading')).toContainText('One more tap and I’ll fall');
      await expect(hanger).toHaveAttribute('data-santa-state','hanging');
      await again.click();
      await expect(card).toHaveCount(0);
      await expect(page.getByRole('link',{name:'Explore meetups',exact:true}).first()).toBeFocused();
      await expect(hanger).toHaveAttribute('data-santa-state','falling');
-     await expect(page.getByText('Ab main ja raha hoon. Paanch minute mein milte hain!')).toBeVisible();
+     await expect(page.getByText('I’m off for a break. See you in five minutes!')).toBeVisible();
      await expect(hanger).toHaveAttribute('data-santa-state','hidden');
      await expect(santa).toBeHidden();
      await page.reload();
@@ -268,7 +268,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(santa).toBeVisible();
      await tap();
      await expect(card.getByText('Merry Christmas')).toBeVisible();
-     await expect(card).not.toContainText('Ek aur tap kiya toh main gir jaaunga');
+     await expect(card).not.toContainText('One more tap and I’ll fall');
      await close(f);
    });
  }
@@ -774,7 +774,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    await p.goto(base+'/login/');
    const note=p.locator('.login-typing-note');
-   await expect(note).toHaveText(/Log in kar lo/);
+   await expect(note).toHaveText(/Log in to find/);
    await p.getByLabel('Email',{exact:true}).tap();
    await note.scrollIntoViewIfNeeded();
    expect(await p.evaluate(()=>window.loginClicks)).toBe(0);
@@ -876,7 +876,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const saved=p.getByRole('region',{name:'Saved events'});await expect(saved.getByRole('link',{name:'View event →'})).toBeVisible();
    if(process.env.PLANS_SHOTS){const nudge=p.getByRole('button',{name:'Hide this reminder'});if(await nudge.isVisible())await nudge.click();await p.setViewportSize({width,height:width<600?1100:1000});await p.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0)});await p.waitForTimeout(2200);await p.screenshot({path:path.join(process.env.PLANS_SHOTS,'saved-'+width+'.png'),fullPage:false});}
    await saved.getByRole('button',{name:'Remove Coffee Rave from saved'}).click();
-   const emptyCard=p.getByRole('dialog',{name:'Plan save karne aaye the, sab uda gaye?'});
+   const emptyCard=p.getByRole('dialog',{name:'Cleared your saved plans?'});
    await expect(emptyCard).toBeVisible();
    await expect(emptyCard.getByRole('button',{name:'Close card'})).toBeFocused();
    await expect(p.locator('.toast')).toHaveCount(0);
@@ -1061,7 +1061,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base + '/saved/');
    await page.getByRole('button', {name:"I can't make it"}).click();
    await page.getByRole('button', {name:'Yes, cancel'}).click();
-   const cancellationCard = page.getByRole('dialog',{name:/Isliye toh abhi tak single ho/});
+   const cancellationCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancellationCard).toBeVisible();
    await expect(cancellationCard).toContainText('Booking cancelled');
    if(process.env.REACTION_SHOTS) await cancellationCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'cancel-card.png'),animations:'disabled'});
@@ -1076,8 +1076,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
    await close(f);
  });
- await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toHaveCount(0);await close(f)}});
- await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Isliye toh abhi tak single ho/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
+ await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
  await check('door pass uses desktop space and keeps the mobile reading order',async()=>{
@@ -1119,8 +1119,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.goto(base+'/event/?id=memory-804');await p.evaluate(()=>window.checkoutDismiss=true);
    const payment=p.getByRole('button',{name:'Pay & confirm my seat →',exact:true});
    await payment.click();
-   const card=p.getByRole('dialog',{name:'School-college pe itna paisa uda diya.'});
-   await expect(card).toContainText('Hum toh bas ₹398 maang rahe the.');
+   const card=p.getByRole('dialog',{name:'Payment paused.'});
+   await expect(card).toContainText('Booking amount: ₹398');
    await expect(card).toContainText('Check Your plans for payment status before retrying.');
    await expect(p.locator('.toast')).toHaveCount(0);
    expect(s.verifies).toBe(0);
@@ -1164,7 +1164,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const started=Date.now();
    await expect.poll(async()=>{await page.evaluate(()=>window.scrollTo(0,innerHeight*3 + (scrollY === innerHeight*3 ? 10 : 0)));return slip.isVisible()},{timeout:10000}).toBe(true);
    expect(Date.now()-started).toBeGreaterThanOrEqual(width===320 ? 2100 : 4200);
-   const expectedSlogan = width === 320 ? "Zindagi already scroll ho rahi hai. Yahan bhi?" : "Algorithm ko chhodo. Apne log dhoondo.";
+   const expectedSlogan = width === 320 ? "Life’s scrolling by. Ready to step out?" : "Skip the algorithm. Find your people.";
    await expect(slip.getByRole('heading',{name:expectedSlogan})).toBeVisible();
    const fits = await slip.evaluate(el => {
      const title = el.querySelector('h2').getBoundingClientRect();
@@ -1209,8 +1209,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(slip).toHaveCount(0);
 
    await page.goto(base+'/safety/#faq');
-   await page.getByText('Ye meetup hai ya speed dating?',{exact:true}).tap();
-   await expect(page.getByText(/Seat booking hai, rishta booking nahi/)).toBeVisible();
+   await page.getByText('Is this a meetup or speed dating?',{exact:true}).tap();
+   await expect(page.getByText(/It’s a meetup/)).toBeVisible();
    if(shots) await page.screenshot({path:path.join(shots,`02-faq-${width}.png`), animations:'disabled'});
    await pauseForDemo();
 
@@ -1218,7 +1218,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.getByRole('link',{name:'View pass →'}).tap();
    const approval = page.getByRole('region',{name:'Seat approved'});
    await expect(approval).toBeVisible();
-   await expect(approval).toContainText('Chalo, baat pakki ho gayi.');
+   await expect(approval).toContainText('Your seat is approved.');
    await expect(page.getByRole('img',{name:'Door pass for Asha'})).toBeVisible();
    if(shots) await page.screenshot({path:path.join(shots,`03-approval-${width}.png`), animations:'disabled'});
    await pauseForDemo();
@@ -1229,7 +1229,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.goto(base+'/saved/');
    await page.getByRole('button',{name:"I can't make it"}).tap();
    await page.getByRole('button',{name:'Yes, cancel',exact:true}).tap();
-   const cancelledCard = page.getByRole('dialog',{name:/Isliye toh abhi tak single ho/});
+   const cancelledCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancelledCard).toContainText('Booking cancelled');
    const next = cancelledCard.getByRole('link',{name:'See next plan'});
    await expect(next).toHaveAttribute('href','/event/?id=memory-810');
@@ -1253,13 +1253,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    state.plans[3].price = 249;
    state.plans[3].price_type = 'reservation';
    await page.reload({waitUntil:'domcontentloaded'});
-   const prompt = page.getByRole('complementary',{name:/Kya pata yahan apne type ke log/});
+   const prompt = page.getByRole('complementary',{name:/You might just find your crowd/});
    await expect(prompt).toHaveCount(0);
    await expect(prompt).toBeVisible({timeout:7000});
    const elapsed = await page.evaluate(()=>performance.now()-performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd);
    expect(elapsed).toBeGreaterThanOrEqual(2800);
    await expect(prompt).toContainText('₹249');
-   await expect(prompt).toContainText('Seat request free hai. Pay only after approval.');
+   await expect(prompt).toContainText('Requesting a seat is free. Pay only after approval.');
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    const bounds = await prompt.boundingBox();
    expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -1275,7 +1275,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.locator('#book')).toBeFocused();
      await expect(page.getByRole('button',{name:/Request a seat/})).toBeVisible();
    } else {
-     await prompt.getByRole('button',{name:'Abhi nahi'}).click();
+     await prompt.getByRole('button',{name:'Not now'}).click();
    }
    await expect(prompt).toHaveCount(0);
    expect(state.orders).toBe(0);
@@ -1301,7 +1301,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        await page.locator('#ice').fill('Already looking at booking.');
      }
      await page.waitForTimeout(3200);
-     await expect(page.getByRole('complementary',{name:/Kya pata yahan apne type ke log/}), 'Suppress the paid prompt for '+reason).toHaveCount(0);
+     await expect(page.getByRole('complementary',{name:/You might just find your crowd/}), 'Suppress the paid prompt for '+reason).toHaveCount(0);
      expect(state.orders).toBe(0);
      await close(f);
    }
@@ -1400,11 +1400,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(spacing[0]).toBeLessThanOrEqual(40);
    expect(spacing[1]).toBeGreaterThanOrEqual(16);
    expect(spacing[1]).toBeLessThanOrEqual(65);
-   const charm=p.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=p.getByRole('button',{name:'Swing the lemon and chili charm'});
    await charm.scrollIntoViewIfNeeded();
    const charmSize=await charm.boundingBox();
    await charm.tap({position:{x:charmSize.width/2,y:charmSize.height*.84}});
-   const nazar=p.getByRole('dialog').filter({has:p.getByText('Nazar check',{exact:true})});
+   const nazar=p.getByRole('dialog').filter({has:p.getByText('Lucky charm',{exact:true})});
    await expect(nazar).toBeVisible();
    expect((await nazar.boundingBox()).width).toBeLessThanOrEqual(width);
    await nazar.getByRole('button',{name:'Got it'}).click();
@@ -1428,21 +1428,21 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByRole('link',{name:'Find Boards & Chai'})).toHaveAttribute('href','/event/?id=memory-804');
    await expect(page.getByRole('navigation',{name:'Find a plan by mood'})).toHaveCount(0);
    await page.goto(base+'/events/?q=no-results-for-this-test');
-   await expect(page.getByText('Itni specific choice toh rishtedaar bhi nahi rakhte.')).toBeVisible();
+   await expect(page.getByText('No meetups match these filters.')).toBeVisible();
    await expect(page.getByRole('link',{name:'See this weekend',exact:true})).toHaveAttribute('href','/events/?when=weekend');
    await page.goto(base+'/event/?id=memory-804');
    await expect(page.getByText('Apni entry choose karo',{exact:true})).toHaveCount(0);
    await expect(page.locator('#ice')).toBeVisible();
    await page.locator('#ice').fill('Main chai team se hoon');
    await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
-   const charm=page.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=page.getByRole('button',{name:'Swing the lemon and chili charm'});
    const charmBox=await charm.boundingBox();
    await charm.tap({position:{x:charmBox.width/2,y:charmBox.height*.84}});
-   const nazar=page.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   const nazar=page.getByRole('dialog',{name:'Bad luck’s gone. Time to make plans!'});
    await expect(nazar).toBeVisible();
    await nazar.getByRole('button',{name:'Got it'}).click();
    await page.goto(base+'/404.html');
-   await expect(page.getByRole('heading',{name:/Galat gali aa gaye/})).toBeVisible();
+   await expect(page.getByRole('heading',{name:/Looks like a wrong turn/})).toBeVisible();
    await page.getByRole('link',{name:'Back to Explore →'}).tap();
    await expect(page).toHaveURL(/events\/$/);
    await close(f);
@@ -1493,7 +1493,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    expect(emailLayout).toEqual({lines:1,fits:true});
    if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
-   const charm=footer.getByRole('button',{name:'Swing the nimbu-mirchi'});
+   const charm=footer.getByRole('button',{name:'Swing the lemon and chili charm'});
    await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
    const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
       const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
@@ -1520,10 +1520,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    };
    await clickLemon();
    await expect(charm).toHaveCSS('outline-style','none');
-   const nazar=page.getByRole('dialog',{name:'Nazar utar di. Ab plan bana lo.'});
+   const nazar=page.getByRole('dialog',{name:'Bad luck’s gone. Time to make plans!'});
    await expect(nazar).toBeVisible();
-   await expect(nazar).toContainText('nimbu bhi judge karega');
-   await expect(nazar.getByRole('link',{name:'Plan dhundo'})).toHaveAttribute('href','/events/');
+   await expect(nazar).toContainText('the lemon will judge you');
+   await expect(nazar.getByRole('link',{name:'Find a plan'})).toHaveAttribute('href','/events/');
    expect(await nazar.evaluate(dialog=>getComputedStyle(dialog.querySelector('h2').parentElement).getPropertyValue('--popup-base').trim())).toBe('#304404');
    expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
    if(process.env.WEEKEND_SHOTS) await page.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
@@ -1557,7 +1557,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.route('**/rpc/game_room_view',route=>route.fulfill({json:room}));
    await page.goto(base+'/play/?room=TEST21');
    await page.getByRole('button',{name:'Copy invite link'}).tap();
-   await expect(page.getByText(/Single rehna choice hai/)).toBeVisible();
+   await expect(page.getByText(/This game takes two/)).toBeVisible();
    expect(await page.evaluate(()=>window.testInvite)).toContain('/play/?invite=TEST21');
    room.phase='finished';room.players.push(player('Riya'));room.result='Asha wins';
    await page.reload();
