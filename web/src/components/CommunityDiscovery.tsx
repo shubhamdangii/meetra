@@ -50,10 +50,11 @@ function TribeForm(){
  </section>;
 }
 export function CommunityDiscovery(){
- const {upcoming,inCity,customLoaded}=useApp();
+ const {upcoming,inCity,customLoaded,city,cities}=useApp();
+ const place=cities.find(c=>c.slug===city && c.is_live)?.name;
  const count=upcoming.filter(inCity).filter(e=>isSoloEvent(e)&&bookingState(e)==="open").length;
  return <section className="wrap community-discovery" aria-label="Meet your people">
-   <article className="community-card solo-club"><span className="eyebrow">No plus-one needed</span><h2>Come Alone Club.</h2><p>Come solo. Meet others who came solo too. One seat per person, no awkward plus-one pressure.</p><Link className="btn btn-sun" href="/events/?solo=1&booking=open">{customLoaded&&count===0?"Explore the club":count>0? "See "+count+" solo plan"+(count===1?"":"s"):"Explore the club"} →</Link></article>
+   <article className="community-card solo-club"><span className="eyebrow">No plus-one needed{place ? " · "+place : ""}</span><h2>Come Alone Club.</h2><p>Come solo. Meet others who came solo too. One seat per person, no awkward plus-one pressure.</p><Link className="btn btn-sun" href="/events/?solo=1&booking=open">{customLoaded&&count===0?"Explore the club":count>0? "See "+count+" solo plan"+(count===1?"":"s"):"Explore the club"} →</Link></article>
    <article className="community-card tribe-club"><span className="eyebrow">People like you</span><h2>Find My Tribe.</h2><p>Foodies, night owls, introverts and more. Discover experiences that fit your interests.</p><Link className="btn btn-white" href="/profile/#my-tribe">Choose my interests →</Link></article>
  </section>;
 }

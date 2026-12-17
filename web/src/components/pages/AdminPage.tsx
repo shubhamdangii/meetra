@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { AdminHosts } from "./AdminHosts";
+import { AdminHosts, useApplicationCount } from "./AdminHosts";
 import { useIsHost } from "../host/useIsHost";
 import { AdminHostSupport } from "../host/HostSupport";
 import "../host/host-studio.css";
@@ -102,6 +102,7 @@ function AdminWorkspace() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
   const team = auth.team;
+  const applications = useApplicationCount(!!team);
   const isMain = !!team?.is_super;
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? (isMain ? "dashboard" : "requests");
@@ -200,8 +201,8 @@ function AdminWorkspace() {
   const title = tab === "hosts" && !isMain ? "Host applications" : labels[tab];
   const navButton = (k: Tab) => {
     const label = k === "hosts" && !isMain ? "Host applications" : labels[k];
-    return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+    return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
     </button>;
   };
 
@@ -258,7 +259,7 @@ function AdminWorkspace() {
             selectEvent={(id) => changeView({ event: id ? String(id) : undefined }, true)}
             goApprovals={(r) => setTab("approvals", r)}
           />
-        : tab === "hosts" ? (isMain ? <AdminHostsDesk goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
+        : tab === "hosts" ? (isMain ? <AdminHostsDesk applications={applications} goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
