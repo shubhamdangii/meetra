@@ -7,6 +7,50 @@ export const CITY_SEO_TOPICS = [
   { slug: "solo", label: "Come alone & solo activities", title: "Solo activities & come-alone meetups", description: "Find solo-friendly meetup ideas, from introvert dinners to conversation tables. See upcoming dates and prepare for your first meetup.", intro: "You don't need a group chat to make a plan. A small hosted experience can give you a starting point to meet people at your own pace. Choose an activity that sounds comfortable and check the event details before joining.", ideas: ["Introvert dinner: take turns sharing conversation prompts", "Come-alone coffee meetup: an easy first step into a new social circle", "Quiet hobby session: focus on an activity and meet people naturally"], question: "What if I feel awkward arriving alone?", answer: "Pick an activity with a clear format, read the meetup guide and allow a little time to settle in. You never need to share personal details you would rather keep private.", matches: /\b(solo|come alone|introverts?|strangers?|speed friending)\b/i },
 ] as const;
 
+/** Only the live-city catalogue calls this; disabled cities never get exported. */
 export function citySeoTopics(citySlug: string) {
-  return citySlug === "ahmedabad" ? CITY_SEO_TOPICS : [];
+  return /^[a-z0-9][a-z0-9-]*$/.test(citySlug) ? CITY_SEO_TOPICS : [];
+}
+
+type TopicSlug = typeof CITY_SEO_TOPICS[number]["slug"];
+/** Editorial suggestions, not venue partnerships or dates. Each market has different practical formats. */
+const localIdeas: Record<string, Record<TopicSlug, string>> = {
+  ahmedabad: {
+    strangers: "A small chai conversation table in Ahmedabad or Gandhinagar; pick a neighbourhood accessible to both cities.",
+    "make-friends": "A rotating board-game group around Gandhinagar or Ahmedabad that lets newcomers join without a team.",
+    "blind-date": "An opt-in coffee mixer in a public café with short, guided conversations and separate sign-ups for dating.",
+    couples: "A joint craft or board-game challenge for two; make the two-person booking rules clear.",
+    solo: "A low-pressure introvert dinner or chai conversation circle with a clear start and end time.",
+  },
+  delhi: {
+    strangers: "A conversation table near a convenient Metro stop; keep the group small and leave time for introductions.",
+    "make-friends": "A Sunday book exchange or heritage-walk group where returning participants can build friendships over shared interests.",
+    "blind-date": "A daytime singles café mixer in a well-connected public location, with opt-in introductions and no pressure to exchange numbers.",
+    couples: "A paired creative workshop or a shared food-and-culture activity, with a clear total cost for both people.",
+    solo: "A short museum or bookshop outing with a group discussion afterwards; choose a public meeting area with straightforward transport.",
+  },
+  jaipur: {
+    strangers: "A small chai discussion or heritage sketching group in a public neighbourhood, with simple conversation prompts.",
+    "make-friends": "A recurring art, book or photography circle where friendship can grow over several meetups.",
+    "blind-date": "A guided singles coffee mixer with short conversations, explicit consent and clear expectations before the event.",
+    couples: "A paired craft or miniature-painting session, or a creative walk with an activity to complete together.",
+    solo: "A beginner-friendly heritage sketch walk or quiz group where it is easy to arrive without a companion.",
+  },
+  bhilwara: {
+    strangers: "An acoustic conversation evening or chai table for people who want to meet beyond their existing circle.",
+    "make-friends": "A small recurring music-jam or board-game group with a friendly welcome for first-time guests.",
+    "blind-date": "A small, explicitly opt-in singles mixer at a public café, with a host guiding introductions.",
+    couples: "A shared painting session or an acoustic evening with clearly explained pair-booking rules.",
+    solo: "A relaxed jamming session or conversation circle with an activity to make arriving alone less awkward.",
+  },
+  mumbai: {
+    strangers: "An after-work conversation table near a convenient railway or Metro station to reduce travel friction.",
+    "make-friends": "A recurring weekend hobby group, such as a book swap or board-game table, with space for new arrivals.",
+    "blind-date": "An opt-in singles mixer in a well-connected public café with timed conversations and voluntary follow-up.",
+    couples: "A joint creative workshop or a short food-and-culture activity for two; plan around travel time.",
+    solo: "A small weekend sketching session or conversation table with a clearly stated meeting area and duration.",
+  },
+};
+export function localTopicIdea(citySlug: string, topicSlug: TopicSlug) {
+  return localIdeas[citySlug]?.[topicSlug];
 }

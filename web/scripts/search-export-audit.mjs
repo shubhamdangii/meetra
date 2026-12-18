@@ -53,12 +53,13 @@ if (mode === "production") {
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "city canonical: " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex city: " + url);
   }
-  if (cityUrls.includes(expected + "/meetups/ahmedabad/")) {
+  for (const cityUrl of cityUrls.filter(url => /^\/meetups\/[^/]+\/$/.test(new URL(url).pathname))) {
+    const cityPath = new URL(cityUrl).pathname.slice(1);
     for (const slug of ["strangers", "make-friends", "blind-date", "couples", "solo"]) {
-      const url = expected + "/meetups/ahmedabad/" + slug + "/";
+      const url = cityUrl + slug + "/";
       assert.ok(cityUrls.includes(url), "missing editorial city topic " + url);
-      assert.ok(read("meetups/ahmedabad/index.html").includes("/meetups/ahmedabad/" + slug + "/"), "unlinked city topic");
-      const html = read("meetups/ahmedabad/" + slug + "/index.html");
+      assert.ok(read(cityPath + "index.html").includes("/" + cityPath + slug + "/"), "unlinked city topic");
+      const html = read(cityPath + slug + "/index.html");
       assert.ok(html.includes("These are possible formats, not scheduled events."), "missing idea disclaimer");
       assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "topic webpage schema");
     }

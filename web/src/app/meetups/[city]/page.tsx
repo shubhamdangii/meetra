@@ -36,9 +36,9 @@ export default async function Page({ params }: Props) {
   const path = `/meetups/${listing.slug}/`;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, listing.events)) }} />
+    {listing.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, listing.events)) }} />}
     <h1>Upcoming events & social meetups in {listing.name}</h1>
-    <p>Looking for things to do in {listing.name}? Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options.</p>
+    <p>Looking for things to do in {listing.name}? {listing.events.length ? "Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options." : "No upcoming dates are listed yet. Explore the meetup formats below, suggest an idea, or apply to host a local experience."}</p>
     {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
     <h2>Upcoming meetup dates in {listing.name}</h2>
     <CityEventList events={listing.events} generatedAt={Date.now()} />
@@ -50,6 +50,7 @@ export default async function Page({ params }: Props) {
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>
     <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras.</p>
+    <p><Link href="/swipe/">Suggest a meetup idea</Link> · <Link href="/host/">Apply to host</Link></p>
     <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}

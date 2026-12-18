@@ -87,6 +87,6 @@ export const shareSources = cache(async () => new Map<string, string>([
   ...gamePages.map((game): [string, string] => [`game-${game.id}`, `/images/games/${game.id}.webp`]),
   ...MERCH.map((item): [string, string] => [`merch-${item.id}`, `/images/merch/${item.id}-cover.webp`]),
   ...(await getPublicHosts()).map((host): [string, string] => [`host-${host.id}`, host.source]),
-  ...(await getPublicMeetupCities()).map((city): [string, string] => [`city-${city.slug}`, city.events[0].image]),
+  ...(await getPublicMeetupCities()).map((city): [string, string] => [`city-${city.slug}`, city.events[0]?.image ?? publicSeoImage(null)]),
   ...(await getPublicMemories()).map((memory): [string, string] => [`memory-${memory.id}`, memory.source]),
 ]));

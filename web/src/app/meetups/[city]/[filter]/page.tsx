@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { cityPageGroups } from "@/lib/city-seo";
-import { citySeoTopics } from "@/lib/city-topics";
+import { citySeoTopics, localTopicIdea } from "@/lib/city-topics";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
@@ -44,7 +44,7 @@ export default async function Page({ params }: Props) {
     {topic && <>
       <h2>Meetup ideas in {listing.name}</h2>
       <p>These are possible formats, not scheduled events.</p>
-      <ul className={styles.events}>{topic.ideas.map(idea => <li key={idea}>{idea}</li>)}</ul>
+      <ul className={styles.events}>{[...topic.ideas, localTopicIdea(listing.slug, topic.slug)].filter((idea): idea is string => typeof idea === "string").map(idea => <li key={idea}>{idea}</li>)}</ul>
       <p><Link href="/swipe/">Suggest or vote for meetup ideas</Link> · <Link href="/host/">Apply to host a meetup</Link></p>
       <h2>{topic.question}</h2><p>{topic.answer}</p>
       <p><Link href="/guides/first-solo-meetup/">First meetup guide</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
