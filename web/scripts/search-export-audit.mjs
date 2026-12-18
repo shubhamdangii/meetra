@@ -41,6 +41,17 @@ if (mode === "production") {
     assert.ok(parsed.pathname.endsWith("/"), "missing trailing slash " + url);
     const html = read(parsed.pathname.slice(1) + "index.html");
     assert.ok(html.length > 100, "empty sitemap page " + url);
+    assert.ok(/<meta\b[^>]*\bname="viewport"[^>]*\bcontent="[^"]*width=device-width[^"]*"/i.test(html), "missing responsive viewport " + url);
+    // A historical font 404 appeared in Search Console. Check the actual emitted
+    // CSS, JS and font references rather than forcing indexed resource URLs.
+    for (const [tag] of html.matchAll(/<(?:link|script)\b[^>]*>/gi)) {
+      const attr = tag.match(/\b(?:href|src)="([^"]+)"/i)?.[1];
+      if (!attr) continue;
+      const resource = new URL(attr.replace(/&amp;/g, "&"), url);
+      if (resource.origin !== expected || !/\.(?:css|js|mjs|woff2?)$/i.test(resource.pathname)) continue;
+      const asset = path.resolve(root, "." + decodeURIComponent(resource.pathname));
+      assert.ok(asset.startsWith(root + path.sep) && fs.existsSync(asset) && fs.statSync(asset).isFile(), "missing exported asset " + resource.pathname + " on " + url);
+    }
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "non-self canonical " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex sitemap page " + url);
   }
