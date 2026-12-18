@@ -24,24 +24,33 @@
 }
 
 /* Keep the visual indicator small and give each plan a separate hit area. */
+.landing-below #deck .flow-dots.landing-carousel-dots { flex-wrap: wrap; gap: 0; justify-content: center; }
+#deck .landing-carousel-dots button {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 34px;
+  background: transparent;
+  transition: none;
+}
+#deck .landing-carousel-dots button::after {
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: #737e62;
+}
+#deck .landing-carousel-dots button.on::after { width: 20px; background: #354819; }
 @media (max-width: 820px) {
-  #deck .flow-dots.landing-carousel-dots { flex-wrap: wrap; gap: 0; justify-content: center; }
-  #deck .landing-carousel-dots button {
-    flex: 0 0 26px;
-    width: 26px;
-    height: 34px;
-    background: transparent;
-    transition: none;
+  nav.crumbs a, .creator-actions .creator-secondary, .mg-host-help a,
+  .fine.login-legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
-  #deck .landing-carousel-dots button::after {
-    inset: 50% auto auto 50%;
-    width: 8px;
-    height: 8px;
-    transform: translate(-50%, -50%);
-    border-radius: 99px;
-    background: #737e62;
-  }
-  #deck .landing-carousel-dots button.on::after { width: 20px; background: #354819; }
+  .creator-actions .creator-secondary { min-height: 44px; }
   #deck .deck-info p, .swap-hero .swap-motion-toggle { color: #505c43; }
   .swap-hero .hero-ctas .swap-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
   .field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
