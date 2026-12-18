@@ -2,13 +2,14 @@
 // share preview for WhatsApp and other apps. The site address comes from
 // metadataBase in the root layout, so paths here are relative ("/events/").
 import type { Metadata } from "next";
+import { brandPreviewPath } from "./brand-share";
 import { CONFIG } from "./config";
 
 export const LIVE_CITIES = "Ahmedabad/Gandhinagar, Bhilwara, Delhi, Jaipur & Mumbai";   // the live cities (update when a city goes live)
 export const HOME_TITLE = "Minglos – Social Meetups, Events & Things to Do Near You";
 export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, board games, group dinners and new experiences. Come solo, meet new people and make friends with Minglos.`;
 
-export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
+export const SHARE_IMAGE = { url: CONFIG.siteUrl + brandPreviewPath("home"), width: 1200, height: 630, type: "image/jpeg", alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
 export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: "Minglos", locale: "en_IN", images: [SHARE_IMAGE] };
 export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [SHARE_IMAGE.url] };
 

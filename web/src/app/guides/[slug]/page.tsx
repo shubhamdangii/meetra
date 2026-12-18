@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { brandPreviewPath } from "@/lib/brand-share";
 import { pageMeta, breadcrumbs, jsonLd, webPage } from "@/lib/seo";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const guide = SEARCH_GUIDES.find(g => g.slug === slug);
   if (!guide) return { title: "Guide unavailable", robots: { index: false } };
-  return pageMeta({ title: guide.title, description: guide.description, path: guidePath(guide.slug) });
+  return pageMeta({ title: guide.title, description: guide.description, path: guidePath(guide.slug), image: brandPreviewPath("guide"), alt: guide.title });
 }
 export default async function Page({ params }: Props) {
   const { slug } = await params;
@@ -20,7 +21,7 @@ export default async function Page({ params }: Props) {
   if (!guide) notFound();
   const cities = await getPublicMeetupCities();
   const path = guidePath(slug);
-  const localTopics = slug === "first-solo-meetup" ? [{ slug: "solo", label: "Solo activities" }, { slug: "strangers", label: "Strangers meetups" }] : slug === "find-local-events" ? [{ slug: "make-friends", label: "Make new friends" }, { slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : [];
+  const localTopics = slug === "first-solo-meetup" ? [{ slug: "solo", label: "Solo activities" }, { slug: "strangers", label: "Strangers meetups" }] : (slug === "find-local-events" || slug === "make-new-friends") ? [{ slug: "make-friends", label: "Make new friends" }, { slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : [];
   return <article className={`wrap page-hero ${styles.guide}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />

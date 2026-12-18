@@ -1,4 +1,5 @@
 "use client";
+import { recordConversionVisit } from "@/lib/conversion-attribution";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { analyticsPageGroup } from "@/lib/site-analytics-routes";
@@ -12,6 +13,7 @@ export function SiteAnalytics() {
     if (!enabled) return;
     const route = analyticsPageGroup(pathname);
     if (!route || document.visibilityState !== "visible") { lastPath = ""; return; }
+    if (!["plans","profile"].includes(route)) recordConversionVisit(pathname);
     const firstRoute = !initialVitals;
     initialVitals = true;
     if (lastPath !== pathname) { lastPath = pathname; report(route,"page_view"); }

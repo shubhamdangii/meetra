@@ -3,6 +3,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { recordConversionSignup } from "@/lib/conversion-attribution";
 import { disconnectDevicePush } from "@/lib/push-device";
 import { loginReturnPath, safeReturnPath, whatsappContact } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
@@ -55,6 +56,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const me = profile?.uid === session?.user.id ? profile?.me ?? null : null;
   const [ready, setReady] = useState(!loginEnabled);
   const [team, setTeam] = useState<Team | null>(null);
+  const signupTracked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!client || !session || !me || signupTracked.current === session.user.id || Date.now() - Date.parse(session.user.created_at) > 30*60_000) return;
+    signupTracked.current = session.user.id;
+    recordConversionSignup(client, me.city_slug);
+  }, [client, session, me]);
 
   // One profile load per logged-in user: the initial session, SIGNED_IN and TOKEN_REFRESHED events all
   // arrive within the first second and used to load the profile three times. `force` reloads (after saving).

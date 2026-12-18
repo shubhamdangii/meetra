@@ -20,6 +20,7 @@ import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
+import { recordConversionRequest } from "@/lib/conversion-attribution";
 import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { canonicalEventTarget } from "@/lib/public-event-path";
@@ -353,6 +354,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
       reportSiteMetric("event", "booking_request");
+      if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
       toast("You’re on the waitlist ✓");
       return;
     }

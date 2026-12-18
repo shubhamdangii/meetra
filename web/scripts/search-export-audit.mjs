@@ -8,7 +8,7 @@ const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const schema = html => [...html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
-const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety"];
+const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends"];
 for (const p of pages) {
   const html=read(p+"/index.html");
   assert.match(html,/<h1[ >]/);
@@ -62,6 +62,13 @@ if (mode === "production") {
     await checkShare(html, page);
     assert.match(metaImage(html), /[?&]v=5$/, "stale share image URL " + page);
   }
+  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends"]) {
+    const html = read((page ? page + "/" : "") + "index.html");
+    const file = await checkShare(html,page || "home");
+    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=6$/);
+    assert.ok(!fs.readFileSync(file).equals(logo), "generic logo used for " + page);
+    if (["saved","ticket","login","profile","play","chat","event-photos"].includes(page)) assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
+  }
   let eventLogoFallbacks = 0;
   for (const url of eventUrls) {
     const pathname = new URL(url).pathname;
@@ -94,6 +101,7 @@ if (mode === "production") {
   console.log("Checked " + artworkUrls.length + " game and merch previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
   const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
   for (const url of cityUrls) {
+    if (/\/meetups\/[^/]+\/(?:strangers|make-friends|blind-date|couples|solo)\/$/.test(url)) assert.ok(llms.includes(url), "AI city topic link: "+url);
     const pathname = new URL(url).pathname;
     const html = read(pathname.slice(1) + "index.html");
     assert.match(html, /<h1[ >]/, "city heading: " + url);

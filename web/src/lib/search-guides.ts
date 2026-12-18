@@ -44,6 +44,18 @@ export const SEARCH_GUIDES = [
       { question: "How do I report a concern?", answer: "Use the Help and safety page to find the reporting and contact options. Include the event and relevant details when contacting the team." },
     ],
   },
+  {
+    slug: "make-new-friends",
+    title: "How to make new friends in a new city",
+    description: "Find friendly group activities, strangers meetups and ways to meet people in person as an adult.",
+    sections: [
+      { question: "What is Minglos?", answer: "Minglos is an India-based social meetup platform for finding local group activities and meeting new people in person. Browse the published event calendar by city; availability depends on the dates organizers announce." },
+      { question: "How do I meet people when I don't know anyone in a city?", answer: "Start with a shared activity such as board games, a walk or a creative workshop. Choose a solo-friendly event, arrive on time, introduce yourself and ask the group about the activity. Returning to a recurring activity can help you build familiarity." },
+      { question: "Is a strangers meetup the same as a blind date?", answer: "No. Friendship meetups are social group experiences, not dating events. Choose a specifically labelled singles or dating event if that is your intention, and respect other guests' boundaries." },
+      { question: "Can couples and friends attend together?", answer: "Some activities welcome pairs, and others are designed for solo guests. Check the event's audience, guest policy and available seats before submitting a request." },
+      { question: "How do I find real upcoming meetups?", answer: "Choose your city and check the published date, price, audience and booking status. If no dates are listed, the suggested formats are ideas rather than scheduled events. Submit a seat request for a listed event and check Your plans for confirmation." },
+    ],
+  },
 ] as const;
 
 export const guidePath = (slug: string) => `/guides/${slug}/`;

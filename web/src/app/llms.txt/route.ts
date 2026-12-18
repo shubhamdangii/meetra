@@ -1,3 +1,4 @@
+import { citySeoTopics } from "@/lib/city-topics";
 import { CONFIG } from "@/lib/config";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
@@ -11,7 +12,9 @@ export async function GET() {
     "# Minglos", "", "> A platform for finding social meetups and local activities, including events people can attend solo.",
     "", "## Official information", link("Upcoming meetups", "/events/"), link("How Minglos works", "/about/"), link("Help and safety", "/safety/"), link("Meetup guides", "/guides/"), link("Past experiences", "/past/"),
     "", "## Guides", ...SEARCH_GUIDES.map(g => link(g.title, guidePath(g.slug))),
-    "", "## Cities with upcoming events", ...cities.map(c => link(c.name, `/meetups/${c.slug}/`)),
+    "", "## Live city directories and meetup formats", ...cities.flatMap(c => [link(c.name, `/meetups/${c.slug}/`), ...citySeoTopics(c.slug).map(t => link(`${c.name}: ${t.label}`, `/meetups/${c.slug}/${t.slug}/`))]),
+    "", "## Published upcoming event pages", ...cities.flatMap(c => c.events.map(e => link(`${e.name} — ${c.name}, ${e.dateLabel}`.replace(/[\[\]\r\n]/g, " "), e.path))),
+    "", "Friendship and dating are separate meetup formats. City topic pages may contain ideas rather than scheduled events. A seat request or swipe is not a confirmed booking. Minglos does not promise a match or a host or venue that has not been assigned.",
     "", "Event schedules, pricing, seat availability and host status can change. Refer to the relevant event page for current details. Exact private venue instructions and booking records are not public.", "",
   ].join("\n");
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });

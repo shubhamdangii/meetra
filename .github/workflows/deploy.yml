@@ -42,8 +42,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Type check
         run: npx tsc --noEmit
-      - name: Test marketplace listing drafts
-        run: npm run test:unit -- marketplace-draft.spec.ts
+      - name: Test marketplace drafts and conversions
+        run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts
       - name: Build static site
         run: npm run build
         env:
