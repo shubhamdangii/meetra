@@ -39,6 +39,7 @@ import { type MeetEvent, cityName } from "@/lib/events";
 type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games";
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games"];
 const cityTabs: Tab[] = ["dashboard", "requests", "door", "interest", "hosts"];
+const cityMobileLabels: Partial<Record<Tab,string>> = {dashboard:"Overview",requests:"Requests",door:"Check-in",interest:"Interest",hosts:"Hosts"};
 const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", "trending-games": "Trending games" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
 const operations: Tab[] = ["approvals", "hosts", "host-support"];
@@ -208,12 +209,12 @@ function AdminWorkspace() {
   const navButton = (k: Tab) => {
     const label = !isMain && k === "dashboard" ? "Overview" : k === "hosts" && !isMain ? "Host applications" : labels[k];
     return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : k === "requests" && pendingSeats > 0 ? `${label}, ${pendingSeats} pending` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications}</b>}{k === "requests" && pendingSeats > 0 && <b className="admin-v2-count" aria-label={pendingSeats + " pending"}>{pendingSeats > 99 ? "99+" : pendingSeats}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+      <NavIcon tab={k} /><span className={!isMain ? "admin-v2-city-label" : undefined}>{k === "door" && isMain ? "Check-in" : label}</span>{!isMain && <span className="admin-v2-city-mobile-label" aria-hidden="true">{cityMobileLabels[k] ?? label}</span>}{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications > 99 ? "99+" : applications}</b>}{k === "requests" && pendingSeats > 0 && <b className="admin-v2-count" aria-label={pendingSeats + " pending"}>{pendingSeats > 99 ? "99+" : pendingSeats}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
     </button>;
   };
 
   return (
-    <div className="adm-root admin-v2" ref={rootRef}>
+    <div className={"adm-root admin-v2"+(!isMain?" admin-v2-city":"")} ref={rootRef}>
       <header className="admin-v2-header">
         <Link href="/" className="admin-v2-brand" aria-label="Minglos home">{CONFIG.brand}<small>Admin workspace</small></Link>
         <div className="admin-v2-account">

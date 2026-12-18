@@ -2,6 +2,7 @@
 // The gate is a convenience; database policies enforce MFA independently.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../AuthProvider";
+import { useApp } from "../AppProvider";
 import { fmtDT } from "./shared";
 
 type Status = { eligible:boolean; unlocked:boolean; enforced:boolean; expires_at:string|null; recent:boolean };
@@ -21,6 +22,8 @@ const activityLabels: Record<string, {label:string; tone:string}> = {
   authenticator_added: {label:"Authenticator added",tone:"positive"},
   authenticator_removed: {label:"Authenticator removed",tone:"attention"},
 };
+
+class VerificationFeedback extends Error {}
 
 function SecurityActivity({history,loading,failed,onRetry}:{history:History[];loading:boolean;failed:boolean;onRetry:()=>void}) {
   const [page,setPage]=useState(0);
@@ -101,6 +104,7 @@ function ActiveAdminSessions({sessions,loading,failed,busy,recent,onRetry,onRevo
 
 export function AdminSecurityGate({children}:{children:ReactNode}) {
   const { client,session,team,ready,logout }=useAuth();
+  const {toast}=useApp();
   const uid=session?.user.id;
   const hasTeam=!!team;
   let sid="";
@@ -109,6 +113,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const [status,setStatus]=useState<Status|null>(null);
   const [checkedFor,setCheckedFor]=useState<string|null>(null);
   const [error,setError]=useState("");
+  const [statusError,setStatusError]=useState("");
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [factors,setFactors]=useState<Factor[]>([]);
@@ -127,25 +132,27 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   const dialogRef=useRef<HTMLElement>(null);
   const lock=useRef(false);
   const seq=useRef(0);
-  const load=useCallback(async()=>{
-    if(!client || !scope || !hasTeam)return;
+  const load=useCallback(async(force=false)=>{
+    if(!client || !scope || !hasTeam || (lock.current && !force))return;
     const n=++seq.current;
     const r=await client.rpc("admin_security_status");
     if(n!==seq.current)return;
-    if(r.error){setStatus(null);setError("Could not verify admin security. Retry or contact the project owner.");}
-    else {setStatus(asOne<Status>(r.data));setError("");}
+    if(r.error){setStatus(null);setStatusError("Could not verify admin security. Retry or contact the project owner.");}
+    else {setStatus(asOne<Status>(r.data));setStatusError("");}
     setCheckedFor(scope);
+    return r.error?null:asOne<Status>(r.data);
   },[client,scope,hasTeam]);
   useEffect(()=>{
-    setStatus(null);setCheckedFor(null);setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setSessionsLoading(true);setSessionsFailed(false);setHistory([]);setHistoryLoading(true);setHistoryFailed(false);setOpen(false);
+    setStatus(null);setCheckedFor(null);setError("");setStatusError("");setCode("");setDeviceFlow(null);setDeviceCode("");setDeviceNotice("");setEnrollment(null);setFactors([]);setFactor("");setSessions([]);setSessionsLoading(true);setSessionsFailed(false);setHistory([]);setHistoryLoading(true);setHistoryFailed(false);setOpen(false);
     if(!client || !scope || !hasTeam)return;
-    void load().catch(()=>setError("Could not verify admin security."));
+    void load().catch(()=>setStatusError("Could not verify admin security."));
     const tick=setInterval(()=>void load().catch(()=>setStatus(null)),15000);
     const focus=()=>void load().catch(()=>setStatus(null));
     window.addEventListener("focus",focus);
-    const request=()=>setOpen(true);
+    const request=()=>{setOpen(true);focus();};
     window.addEventListener("admin-security-verify",request);
-    return()=>{++seq.current;clearInterval(tick);window.removeEventListener("focus",focus);window.removeEventListener("admin-security-verify",request)};
+    window.addEventListener("admin-security-recheck",focus);
+    return()=>{++seq.current;clearInterval(tick);window.removeEventListener("focus",focus);window.removeEventListener("admin-security-verify",request);window.removeEventListener("admin-security-recheck",focus)};
   },[client,scope,hasTeam,load]);
   const valid=checkedFor===scope && !!status?.unlocked && !!status.expires_at && Date.parse(status.expires_at)>Date.now();
   useEffect(()=>{
@@ -197,8 +204,8 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   useEffect(()=>{if(valid && open)void securityData().catch(()=>setError("Could not load active admin sessions."))},[valid,open,securityData]);
   async function action(fn:()=>Promise<void>){
     if(lock.current)return;
-    lock.current=true;setBusy(true);setError("");
-    try{await fn()}catch{setError("Verification could not be completed. Check the authenticator code or connection and try again.");}
+    lock.current=true;++seq.current;setBusy(true);setError("");
+    try{await fn()}catch(e){setError(e instanceof VerificationFeedback?e.message:"Verification could not be completed. Check the authenticator code or connection and try again.");}
     finally{lock.current=false;setBusy(false)}
   }
   async function enroll(){
@@ -216,6 +223,31 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       setFactor(e.data.id);
     });
   }
+  // A successful GoTrue challenge can race the access token used by PostgREST.
+  // Only refresh after a verified code; the DB must still authorize the same session.
+  async function unlockVerifiedCode(){
+    if(!client)throw new Error("Missing client");
+    for(let attempt=0;attempt<2;attempt++){
+      const grant=await client.rpc("admin_security_unlock");
+      if(grant.error?.message.includes("Session revoked")){
+        await load(true);
+        throw new VerificationFeedback("This admin session was revoked. Sign in again.");
+      }
+      const retryable=(!grant.error && !grant.data) ||
+        (grant.error?.code==="42501" && grant.error.message.includes("Fresh authenticator verification required"));
+      if(!grant.error && grant.data){
+        const verified=await load(true);
+        if(verified?.eligible && verified.unlocked && verified.recent)return;
+        // A replayed old timestamp might return true for an existing, non-recent grant.
+      }else if(!retryable)throw new VerificationFeedback("Code accepted, but admin access could not be confirmed. Check your connection and try again.");
+      if(attempt===0){
+        const refreshed=await client.auth.refreshSession();
+        if(refreshed.error || !refreshed.data.session)break;
+      }
+    }
+    await load(true).catch(()=>setStatus(null));
+    throw new VerificationFeedback("Code accepted, but fresh admin access could not be confirmed. Wait for a new code and try again.");
+  }
   async function verify(){
     if(!client || !factor || deviceFlow || !/^\d{6}$/.test(code))return;
     await action(async()=>{
@@ -224,9 +256,10 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       if(r.error)throw r.error;
       // Once the factor is verified, never leave its enrollment secret in the UI.
       setEnrollment(null);
-      const u=await client.rpc("admin_security_unlock");
-      if(u.error || !u.data)throw u.error??new Error("Denied");
-      await load();await factorsLoad();
+      await unlockVerifiedCode();
+      setOpen(false);
+      toast("Admin access verified. You can retry your action.");
+      await factorsLoad();
     });
   }
   async function beginDevice(operation:"add"|"remove",target?:string){
@@ -251,7 +284,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
         const grant=await client.rpc("admin_security_unlock");
         if(grant.error || !grant.data)throw grant.error??new Error("Denied");
         setDeviceNotice("Backup authenticator verified. Keep it on a separate trusted device.");
-        await factorsLoad();await load();await securityData();
+        await factorsLoad();await load(true);await securityData();
         return;
       }
       const verified=await client.auth.mfa.challengeAndVerify({factorId:flow.existing,code:currentCode});
@@ -276,7 +309,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
         throw allowed.error??new Error("Denied");
       }
       setDeviceFlow({...flow,pending:{id:e.data.id,qr:e.data.totp.qr_code}});
-      await load();
+      await load(true);
     });
   }
   async function cancelDevice(){
@@ -295,7 +328,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   }
   if(!ready)return <section className="wrap admin-security-page"><p>Checking your admin access…</p></section>;
   if(!session || !team)return <>{children}</>;
-  if(checkedFor!==scope || !status || !status.eligible)return <section className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  if(checkedFor!==scope || !status || !status.eligible)return <section className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{statusError || error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
   const verifyPanel=<section className="admin-security-panel">
     <h2>{valid?"Verify again":"Unlock admin access"}</h2>
     <p>{valid?"Recent verification is required for financial and team changes.":"Use the six-digit code from your authenticator app. Admin access expires after 30 minutes."}</p>
