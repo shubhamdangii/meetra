@@ -64,9 +64,14 @@ try{
  const r1=await guest(aa,members[0]),r2=await guest(aa,members[1]),r3=await guest(aa,members[2]),rj=await guest(jj,members[0]),rp=await guest(pp,members[3]);
  await check('Real city dashboard pending count and upcoming event scope',async()=>{
    const d=(await f('select public.city_admin_operations(null) v')).v;
-   assert.equal(d.pending,baseline.pending+[r1,r2,r3,rp].filter(r=>r.status==='pending').length);assert.equal(d.waitlisted,baseline.waitlisted+[r1,r2,r3,rp].filter(r=>r.status==='waitlisted').length);assert.ok(d.upcoming.every(e=>e.city_slug==='ahmedabad'));assert.ok(d.activity.every(a=>a.city_slug==='ahmedabad'));
-   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.pending,[r1,r2,r3].filter(r=>r.status==='pending').length);
-   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.waitlisted,[r1,r2,r3].filter(r=>r.status==='waitlisted').length);
+   const saved=await q('select id,plan_ref,status from public.plan_requests where id=any($1::bigint[])',[[r1.id,r2.id,r3.id,rp.id]]);
+   assert.equal(saved.length,4);
+   const ownFree=saved.filter(r=>r.plan_ref===aa.plan_ref);
+   assert.equal(ownFree.filter(r=>r.status==='pending').length,2,'Capacity trigger should leave two pending');
+   assert.equal(ownFree.filter(r=>r.status==='waitlisted').length,1,'Capacity trigger should put the third on waitlist');
+   assert.equal(d.pending,baseline.pending+saved.filter(r=>r.status==='pending').length);assert.equal(d.waitlisted,baseline.waitlisted+saved.filter(r=>r.status==='waitlisted').length);assert.ok(d.upcoming.every(e=>e.city_slug==='ahmedabad'));assert.ok(d.activity.every(a=>a.city_slug==='ahmedabad'));
+   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.pending,ownFree.filter(r=>r.status==='pending').length);
+   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.waitlisted,ownFree.filter(r=>r.status==='waitlisted').length);
    assert.ok(!d.upcoming.some(e=>e.plan_ref===jj.plan_ref));
    assert.ok(!JSON.stringify(d).includes('Synthetic staging address'));
    await asSub("select public.city_admin_operations('jaipur')",[],true);
