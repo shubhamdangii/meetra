@@ -11,7 +11,7 @@ export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, 
 
 export const SHARE_IMAGE = { url: CONFIG.siteUrl + brandPreviewPath("home"), width: 1200, height: 630, type: "image/jpeg", alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
 export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: "Minglos", locale: "en_IN", images: [SHARE_IMAGE] };
-export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [SHARE_IMAGE.url] };
+export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [{ url: SHARE_IMAGE.url, alt: SHARE_IMAGE.alt }] };
 
 /** Title, description, canonical URL and share tags for a public page. path is the page's own address, e.g. "/events/".
  * Omit the title for the home page. */
@@ -24,7 +24,7 @@ export function pageMeta(o: { title?: string; description: string; path: string;
     ...(process.env.NEXT_PUBLIC_APP_ENV === "staging" ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: CONFIG.siteUrl + o.path },
     openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: CONFIG.siteUrl + o.path, images: [image] },
-    twitter: { ...TWITTER, title: full, description: o.description, images: [image.url] },
+    twitter: { ...TWITTER, title: full, description: o.description, images: [{ url: image.url, alt: image.alt }] },
   };
 }
 

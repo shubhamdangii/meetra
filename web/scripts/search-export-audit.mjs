@@ -26,6 +26,7 @@ assert.ok(schema(home).some(s=>s["@graph"]?.some(x=>x["@type"]==="Organization"&
 const llms=read("llms.txt");
 for (const p of pages) assert.ok(llms.includes(expected+"/"+p+"/"),"AI guide link: "+p);
 assert.ok(!llms.includes("supabase.co"));
+assert.ok(llms.includes(expected + "/past/goransh-live/"), "public recap AI link");
 const robots=read("robots.txt");
 const sitemap=read("sitemap.xml");
 if(mode==="staging"){assert.match(robots,/Disallow: \//);assert.ok(!sitemap.includes("<loc>"));}
@@ -55,6 +56,10 @@ if (mode === "production") {
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "non-self canonical " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex sitemap page " + url);
   }
+  const recap = read("past/goransh-live/index.html");
+  assert.ok(schema(recap).some(x => x["@type"] === "WebPage" && x.primaryImageOfPage?.contentUrl?.endsWith("/images/recaps/gouransh-live-bhilwara/1.webp")), "recap schema image");
+  assert.ok(read("meetups/bhilwara/index.html").includes("/past/goransh-live/"), "local recap link");
+  for (let i=1;i<=8;i++) assert.ok(sitemap.includes(expected + "/images/recaps/gouransh-live-bhilwara/" + i + ".webp"), "recap image " + i);
   const imageUrls = [...sitemap.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map(m=>m[1].replace(/&amp;/g,"&"));
   assert.ok(imageUrls.length > 0, "missing image sitemap entries");
   for (const url of imageUrls) { const image = new URL(url); assert.equal(image.origin, expected); assert.ok(fs.existsSync(path.join(root, decodeURIComponent(image.pathname).slice(1))), "missing sitemap image " + url); }
@@ -82,6 +87,8 @@ if (mode === "production") {
     assert.equal(meta.height, 630, "share height " + url);
     return file;
   };
+  await checkShare(recap, "Bhilwara recap");
+  assert.match(recap, /<meta\b[^>]*name="twitter:image:alt"[^>]*content="[^"]+"/, "recap social image alt text");
   const jpegFrom = file => sharp(file, { limitInputPixels: 40_000_000 }).rotate()
     .resize(1200, 630, { fit: "cover", position: "centre" })
     .jpeg({ quality: 81, mozjpeg: true }).toBuffer();

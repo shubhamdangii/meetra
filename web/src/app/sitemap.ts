@@ -4,6 +4,7 @@ import type { MetadataRoute } from "next";
 import { CONFIG } from "@/lib/config";
 import { gamePages, getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server";
+import { eventAlbumPhotos, GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { cityPageGroups } from "@/lib/city-seo";
 import { MERCH } from "@/lib/merch";
@@ -37,6 +38,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     images.set(page, [...new Set([...(images.get(page) ?? []), url.href])]);
   };
   for (const page of Object.values(PUBLIC_PAGES)) addImage(page.path, page.source);
+  // Only the team-published public recap album; never private attendee albums.
+  for (const photo of eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF)) addImage(PUBLIC_PAGES["gouransh-live"].path, photo);
   for (const game of gamePages) addImage(gamePath(game.id), `/images/games/${game.id}.webp`);
   for (const item of MERCH) addImage(merchPath(item.id), `/images/merch/${item.id}-cover.webp`);
   for (const memory of memories) addImage(memory.path, memory.source);

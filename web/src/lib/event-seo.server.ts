@@ -153,7 +153,7 @@ export function publicEventMetadata(event: PublicEventSeo) {
   return {
     ...meta,
     openGraph: { ...OPEN_GRAPH, ...meta.openGraph, images: [{ url: shareImage, alt: event.name, width: 1200, height: 630, type: "image/jpeg" }] },
-    twitter: { ...TWITTER, ...meta.twitter, images: [shareImage] },
+    twitter: { ...TWITTER, ...meta.twitter, images: [{ url: shareImage, alt: event.name }] },
   };
 }
 

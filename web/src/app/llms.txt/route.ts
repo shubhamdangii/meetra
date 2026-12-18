@@ -1,7 +1,7 @@
 import { citySeoTopics } from "@/lib/city-topics";
 import { cityBrowseGroups } from "@/lib/city-seo";
 import { CONFIG } from "@/lib/config";
-import { gamePages } from "@/lib/content-seo.server";
+import { gamePages, getPublicMemories } from "@/lib/content-seo.server";
 import { gamePath } from "@/lib/public-pages";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
@@ -9,11 +9,13 @@ export const dynamic = "force-static";
 
 /** Optional machine-readable navigation aid; not a substitute for crawlable HTML or a ranking guarantee. */
 export async function GET() {
-  const cities = await getPublicMeetupCities();
+  const [cities, memories] = await Promise.all([getPublicMeetupCities(), getPublicMemories()]);
   const link = (name: string, path: string) => `- [${name}](${CONFIG.siteUrl}${path})`;
   const body = [
     "# Minglos", "", "> A platform for finding social meetups and local activities, including events people can attend solo.",
     "", "## Official information", link("Upcoming meetups", "/events/"), link("How Minglos works", "/about/"), link("Help and safety", "/safety/"), link("Meetup guides", "/guides/"), link("Past experiences", "/past/"), link("Free party games and online rooms", "/games/"), link("Host application", "/host/"),
+    "", "## Public past meetup diaries (not upcoming events)", link("Gouransh Is Live — Bhilwara", "/past/goransh-live/"),
+    ...memories.map(m => link((m.name + " — " + m.city).replace(/[\[\]\r\n]/g, " "), m.path)),
     "", "## Public game pages", ...gamePages.map(g => link(g.name, gamePath(g.id))),
     "", "## Guides", ...SEARCH_GUIDES.map(g => link(g.title, guidePath(g.slug))),
     "", "## Live city directories and meetup formats", ...cities.flatMap(c => [link(c.name, `/meetups/${c.slug}/`), ...citySeoTopics(c.slug).map(t => link(`${c.name}: ${t.label}`, `/meetups/${c.slug}/${t.slug}/`))]),

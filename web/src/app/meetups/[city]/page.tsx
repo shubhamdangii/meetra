@@ -62,6 +62,7 @@ export default async function Page({ params }: Props) {
     <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras. <Link href="/guides/free-and-affordable-meetups/">Find free and affordable meetup ideas</Link>.</p>
     <p><Link href="/guides/christmas-new-year-meetup-ideas/">Christmas &amp; New Year meetup ideas</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
     <p><Link href="/swipe/">Suggest a meetup idea</Link> · <Link href="/host/">Apply to host</Link></p>
+    {listing.slug === "bhilwara" && <p><Link href="/past/goransh-live/">Gouransh Is Live — Bhilwara photo diary</Link></p>}
     <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}
