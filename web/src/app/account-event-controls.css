@@ -68,3 +68,11 @@
 #deck .landing-carousel-dots button:focus-visible,
 #deck .deck-tabs button:focus-visible,
 .swap-hero .hero-ctas a:focus-visible { outline: 3px solid #314c18; outline-offset: 1px; }
+
+/* Cover both the icon and the active label on the dark mobile bar. */
+nav.tabbar a.active:not(.tab-big) {
+  background: #ebf6be;
+  color: #263c07;
+  border-radius: 18px;
+}
+nav.tabbar a.active:not(.tab-big) .tab-bg { display: none; }
