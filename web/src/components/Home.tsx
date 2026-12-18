@@ -501,13 +501,13 @@ function HangingHeroCards() {
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
     {cards.map((card, index) => {
-      if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
+      if (card.kind === "soon") return <figure key={"slot-" + index} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
         <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) min(calc(37vw - 12px), 119px), (max-width: 800px) 126px, 180px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
         <figcaption>{card.item.type}</figcaption>
       </figure>;
       const event = card.item;
       const image = coverOf(event);
-      return <figure key={event.id} className={`pol pol-${index}`}>
+      return <figure key={"slot-" + index} className={`pol pol-${index}`}>
         <Link prefetch={false} className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
           onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
           {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) min(calc(37vw - 12px), 119px), (max-width: 800px) 126px, 180px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
