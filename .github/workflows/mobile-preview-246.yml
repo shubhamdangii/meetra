@@ -14,7 +14,7 @@ jobs:
           node-version: 24
       - uses: actions/checkout@v4
         with:
-          ref: d7ad959ebc18df1b0d6d033523161886716bf8b3
+          ref: a1b8fdd9e05c5e2446e92d5a895ef0fe26c862bc
           persist-credentials: false
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: web
@@ -34,16 +34,19 @@ jobs:
             for (const route of (w===390?['','host/','events/','saved/','login/','games/','swipe/','about/','past/','guides/','partners/','santa/','play/','hosts/','safety/','merch/']:[''])) {
               await page.goto('http://127.0.0.1:4173/'+route);
               await page.waitForTimeout(route?350:1200);
-              const v=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth,styles:!!document.querySelector('link[href*="site.css"]')?.sheet,main:!!document.querySelector('main')?.innerText.trim(),cls:window.cls,broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.offsetWidth).length,nav:document.querySelector('.nav-right')?.getBoundingClientRect().right,brand:document.querySelector('.site-header .brand-wordmark')?.getBoundingClientRect().right,city:document.querySelector('.city-btn')?.getBoundingClientRect().left}));
+              const v=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth,styles:[...document.styleSheets].some(s=>s.href?.includes('/site.css')&&s.cssRules.length>100)&&getComputedStyle(document.querySelector('.nav-right')).display==='flex',main:!!document.querySelector('main')?.innerText.trim(),cls:window.cls,broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.offsetWidth).length,nav:document.querySelector('.nav-right')?.getBoundingClientRect().right,brand:document.querySelector('.site-header .brand-wordmark')?.getBoundingClientRect().right,city:document.querySelector('.city-btn')?.getBoundingClientRect().left}));
               console.log('CHECK',w,route,JSON.stringify(v));
               if(v.overflow>1||!v.styles||!v.main||v.broken||v.nav>w+1||v.brand>v.city+1)failures++;
               if(route)continue;
               await page.locator('#deck:visible').first().scrollIntoViewIfNeeded({timeout:5000});
               await page.waitForTimeout(600);
-              console.log('RAIL',w,await page.locator('.circular-carousel__card').count());
+              const cards=await page.locator('.circular-carousel__card').count();console.log('RAIL',w,cards);if(!cards)failures++;
               await page.locator('.trend-sec').scrollIntoViewIfNeeded({timeout:5000});
               await page.waitForTimeout(400);
               if(await page.locator('.game-preview').count())failures++;
+              await page.locator('.site-footer').scrollIntoViewIfNeeded();
+              await page.waitForTimeout(500);
+              if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))failures++;
             }
             await page.close()
           }
@@ -57,7 +60,7 @@ jobs:
           npx --yes lighthouse@13 http://127.0.0.1:4174/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/mob.json --quiet
           node <<'JS'
           const {categories:c,audits:a}=require('/tmp/mob.json');
-          console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
+          console.log('FAILED',Object.entries(a).filter(([k,v])=>v.score===0&&v.scoreDisplayMode==='binary').map(([k])=>k));console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
           for(const k of ['layout-shifts','cls-culprits-insight','lcp-breakdown-insight','image-delivery-insight','render-blocking-insight','mainthread-work-breakdown','bootup-time','forced-reflow-insight','unused-javascript','long-tasks','non-composited-animations','dom-size-insight','network-requests']){
             let d=a[k]?.details?.items||[];
             if(k==='network-requests') d=d.filter(x=>x.resourceType!=='Script').map(x=>[x.url.split('?')[0],x.transferSize,Math.round(x.networkRequestTime),x.resourceType]).slice(0,80)
