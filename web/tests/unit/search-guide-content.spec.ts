@@ -48,7 +48,7 @@ test("five live city weekend guides have distinct planning ideas", () => {
 
 test("seasonal guide separates ideas from scheduled events", () => {
   const guide = SEARCH_GUIDES.find(g => g.slug === "christmas-new-year-meetup-ideas")!;
-  expect(guide.sections.length).toBe(5);
+  expect(guide.sections.length).toBe(6);
   expect(guide.sections.map(s => s.answer).join(" ")).toContain("no seasonal Minglos event is confirmed by this guide");
   expect(guide.description.length).toBeLessThanOrEqual(160);
 });
