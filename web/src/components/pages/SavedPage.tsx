@@ -4,7 +4,7 @@ import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { MyEventPhotoAlbums } from "../EventPhotoAlbums";
 import "../memories.css";
 function PlanPlaceholder() {
-  return <div role="status" aria-label="Loading plans" className="mg-placeholder"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>;
+  return <div role="status" aria-label="Loading plans" className="mg-placeholder" style={{minHeight: 200}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>;
 }
 
 // /saved/ - "Your plans": seat requests with their status, door passes,

@@ -6,6 +6,7 @@ import { cityPageGroups, cityWeekendGroup } from "@/lib/city-seo";
 import { citySeoTopics, localTopicIdea, localTopicPlanning } from "@/lib/city-topics";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
+import { shareImagePath } from "@/lib/public-pages";
 import { CityEventList } from "@/components/pages/CityEventList";
 
 type Props = { params: Promise<{ city: string; filter: string }> };
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Meetups unavailable", robots: { index: false } };
   const weekend = data.group.slug === "weekend";
   const description = weekend ? (data.group.events.length ? `Find this weekend's published meetups in ${data.listing.name}. Check dates, activities, fees and availability before requesting a seat.` : `No Minglos meetup dates are currently published for this weekend in ${data.listing.name}. Browse future plans and local ideas.`) : data.topic ? `${data.topic.description} In ${data.listing.name}.` : `Discover ${data.group.events.length} upcoming ${data.group.label.toLowerCase()} events in ${data.listing.name}. Check dates, public areas, prices and how to join Minglos.`;
-  const metadata = pageMeta({ title: data.title, description, path: data.path });
+  const metadata = pageMeta({ title: data.title, description, path: data.path, image: shareImagePath(`city-${data.listing.slug}-${data.group.slug}`) });
   return weekend && !data.group.events.length ? {...metadata, robots: {index:false,follow:process.env.NEXT_PUBLIC_APP_ENV !== "staging"}} : metadata;
 }
 export default async function Page({ params }: Props) {

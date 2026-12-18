@@ -41,7 +41,7 @@ export function Poster({ e, title = false, badge = true, className = "", freeBoo
     <div className={`poster p-${e.pattern}${dark ? " dark" : ""} ${className}`} style={{ ["--bg" as string]: bg, ["--ac" as string]: ac }}>
       {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="photo" src={cover} {...responsiveImage(cover, className === "plan-thumb" ? "120px" : badge ? "(max-width: 600px) 48vw, 360px" : "(max-width: 600px) 100vw, 680px")} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" />
+        <img className="photo" src={cover} {...responsiveImage(cover, className === "plan-thumb" ? "120px" : badge ? "(max-width: 600px) 48vw, 360px" : "(max-width: 600px) 100vw, 680px")} alt={priority ? `Cover for ${e.title}` : ""} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" />
       ) : (
         <>
           <div className="blob" />

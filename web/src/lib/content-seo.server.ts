@@ -10,6 +10,7 @@ import { isPublicEventTitle } from "./events";
 import { isPublicEventId, readableEventSegment } from "./public-event-path";
 import { publicAreaLabel } from "./geo";
 import { pageMeta } from "./seo";
+import { cityPageGroups, cityWeekendGroup } from "./city-seo";
 
 export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: g.blurb, group: g.for })),
   ...PARTY.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players })),
@@ -87,6 +88,9 @@ export const shareSources = cache(async () => new Map<string, string>([
   ...gamePages.map((game): [string, string] => [`game-${game.id}`, `/images/games/${game.id}.webp`]),
   ...MERCH.map((item): [string, string] => [`merch-${item.id}`, `/images/merch/${item.id}-cover.webp`]),
   ...(await getPublicHosts()).map((host): [string, string] => [`host-${host.id}`, host.source]),
-  ...(await getPublicMeetupCities()).map((city): [string, string] => [`city-${city.slug}`, city.events[0]?.image ?? publicSeoImage(null)]),
+  ...(await getPublicMeetupCities()).flatMap(city => [
+    [`city-${city.slug}`, city.events[0]?.image ?? publicSeoImage(null)] as [string, string],
+    ...[...cityPageGroups(city.events, city.slug), cityWeekendGroup(city.events)].map((group): [string, string] => [`city-${city.slug}-${group.slug}`, group.events[0]?.image ?? publicSeoImage(null)]),
+  ]),
   ...(await getPublicMemories()).map((memory): [string, string] => [`memory-${memory.id}`, memory.source]),
 ]));

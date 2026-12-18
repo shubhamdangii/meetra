@@ -146,7 +146,7 @@ export function publicSeoImage(image: string | null) {
 export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[number];
 
 export function publicEventMetadata(event: PublicEventSeo) {
-  const revision = createHash("sha256").update(`v5:${event.image}:${event.lastModified ?? ""}`).digest("hex").slice(0, 12);
+  const revision = createHash("sha256").update(`v6:${event.image}:${event.lastModified ?? ""}`).digest("hex").slice(0, 12);
   const shareImage = `${CONFIG.siteUrl}${event.path}share.jpg?v=${revision}`;
   const meta = pageMeta({ title: `${event.name} · ${event.city} · ${event.dateLabel}`, description: event.description, path: event.path });
   return {

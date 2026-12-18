@@ -44,6 +44,10 @@ if (mode === "production") {
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "non-self canonical " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex sitemap page " + url);
   }
+  const imageUrls = [...sitemap.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map(m=>m[1].replace(/&amp;/g,"&"));
+  assert.ok(imageUrls.length > 0, "missing image sitemap entries");
+  for (const url of imageUrls) { const image = new URL(url); assert.equal(image.origin, expected); assert.ok(fs.existsSync(path.join(root, decodeURIComponent(image.pathname).slice(1))), "missing sitemap image " + url); }
+  console.log("Checked " + imageUrls.length + " image sitemap references.");
   console.log("Checked "+allUrls.length+" unique sitemap URLs for exported pages and self-canonicals.");
   const eventUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map(match => match[1])
@@ -74,12 +78,12 @@ if (mode === "production") {
   for (const page of ["events", "swipe", "games", "guides", "past", "host", "hosts", "about", "safety", "merch", "partners", "santa"]) {
     const html = read(page + "/index.html");
     await checkShare(html, page);
-    assert.match(metaImage(html), /[?&]v=5$/, "stale share image URL " + page);
+    assert.match(metaImage(html), /[?&]v=6$/, "stale share image URL " + page);
   }
   for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
-    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=6$/);
+    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=7$/);
     assert.ok(!fs.readFileSync(file).equals(logo), "generic logo used for " + page);
     if (["saved","ticket","login","profile","play","chat","event-photos"].includes(page)) assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
   }
@@ -95,12 +99,18 @@ if (mode === "production") {
     assert.ok(!/\bnoindex\b/i.test(robotsTag ?? ""), "noindex event: " + url);
     const file = await checkShare(html, url);
     if (fs.readFileSync(file).equals(logo)) eventLogoFallbacks++;
+    assert.ok(!fs.readFileSync(file).equals(logo), "logo-only event preview " + url);
+    assert.ok(html.includes("/meetups/"), "missing city navigation " + url);
     const event = schema(html).find(item => item["@type"] === "Event");
     if (event) {
       const address = event.location?.address;
       for (const key of ["streetAddress","addressLocality","addressRegion","postalCode","addressCountry"]) assert.ok(address?.[key], "public venue field missing " + url + " " + key);
       assert.equal(address.addressCountry, "IN");
       assert.ok(event.location?.name, "public venue name " + url);
+      assert.ok(Date.parse(event.endDate) > Date.parse(event.startDate), "invalid event date range " + url);
+      assert.equal(event.url, url);
+      assert.equal(event.eventStatus, "https://schema.org/EventScheduled");
+      assert.ok(event.image?.length, "missing event image " + url);
     } else assert.ok(schema(html).some(item => item["@type"] === "WebPage"), "event fallback WebPage schema " + url);
   }
   const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/(games|merch)\/[^/]+\/$/.test(new URL(url).pathname));
@@ -118,6 +128,8 @@ if (mode === "production") {
     if (/\/meetups\/[^/]+\/(?:strangers|make-friends|blind-date|couples|solo)\/$/.test(url)) assert.ok(llms.includes(url), "AI city topic link: "+url);
     const pathname = new URL(url).pathname;
     const html = read(pathname.slice(1) + "index.html");
+    const file = await checkShare(html, url);
+    assert.ok(!fs.readFileSync(file).equals(logo), "logo-only city preview " + url);
     assert.match(html, /<h1[ >]/, "city heading: " + url);
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "city canonical: " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex city: " + url);

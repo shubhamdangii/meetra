@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { CONFIG } from "@/lib/config";
+import { BRAND_PREVIEWS } from "@/lib/brand-share";
 const maxBytes = 8 * 1024 * 1024;
 const publicDir = path.resolve("public");
 
@@ -37,10 +38,11 @@ const shareJpeg = (image: Buffer) => sharp(image, { limitInputPixels: 40_000_000
 
 export async function shareImageResponse(source?: string) {
   let image;
+  if (!source || new URL(source, CONFIG.siteUrl).pathname === "/og.png") return brandShareImageResponse(BRAND_PREVIEWS.event);
   try {
     image = await shareJpeg(await coverBytes(source ? new URL(source, CONFIG.siteUrl).href : CONFIG.siteUrl + "/og.png"));
   } catch {
-    image = await shareJpeg(await readFile(path.join(publicDir, "og.png")));
+    return brandShareImageResponse(BRAND_PREVIEWS.event);
   }
   return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/jpeg" } });
 }

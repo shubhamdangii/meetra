@@ -1,7 +1,9 @@
+import Link from "next/link";
+import { CONFIG } from "@/lib/config";
 import { notFound } from "next/navigation";
 import GamePage from "@/components/pages/GamePage";
 import { gamePages, gameSeo } from "@/lib/content-seo.server";
-import { breadcrumbs, jsonLd, pageMeta } from "@/lib/seo";
+import { breadcrumbs, jsonLd, pageMeta, webPage } from "@/lib/seo";
 
 type Props = { params: Promise<{ id: string }> };
 export const dynamicParams = false;
@@ -21,6 +23,8 @@ export default async function Page({ params }: Props) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([
       { name: "Party games", path: "/games/" }, { name: game.name, path: gameSeo(game).path },
     ])) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ ...webPage({ name: game.name, description: game.summary, path: gameSeo(game).path }), primaryImageOfPage: { "@type": "ImageObject", contentUrl: CONFIG.siteUrl + `/images/games/${id}.webp` } }) }} />
     <GamePage gameId={id} />
+    <nav className="wrap" aria-label="More things to do" style={{paddingBlock: 16}}><Link href="/games/">All games</Link> · <Link href="/guides/board-game-meetups/">Board game meetup guide</Link> · <Link href="/events/">Find a meetup</Link></nav>
   </>;
 }
