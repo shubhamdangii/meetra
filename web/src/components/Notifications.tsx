@@ -51,6 +51,7 @@ function useNotificationsState() {
     return () => { ++generation.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [uid, load]);
   const toastRef = useRef(toast); toastRef.current = toast;
+  const refreshMeRef = useRef(auth.refreshMe); refreshMeRef.current = auth.refreshMe;
   useEffect(() => {
     if (!auth.client || !uid) return;
     const ch = auth.client.channel(`notes-${uid}`)
@@ -65,7 +66,9 @@ function useNotificationsState() {
         void loadCount().catch(() => {});
         const toastKey = `${uid}:${n.id}`; if (toastedNotes.has(toastKey)) return; toastedNotes.add(toastKey); if (toastedNotes.size > 500) toastedNotes.delete(toastedNotes.values().next().value!);
         toastRef.current(n.title);
-        if (/approved|checked_in/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨"], 12); }
+        // An actual city assignment also updates the signed-in member’s role navigation.
+        if (n.kind === "subadmin_assigned") void refreshMeRef.current().catch(() => {});
+        if (/approved|checked_in|subadmin_assigned/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨"], 12); }
       }).subscribe(status => { if (status === "SUBSCRIBED" && current.current === uid) void load(); });
     return () => { void auth.client?.removeChannel(ch); };
   }, [auth.client, uid, load, loadCount]);
