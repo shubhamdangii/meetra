@@ -181,7 +181,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
         </div>
         <div className="event-card-line card-place" title={place}>{place}</div>
         {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
-        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host to be announced" : hostLine(e)}</CardDetail>
+        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         {!compact && bookingDetails}</>}
       </div>
       {compact && bookingDetails}

@@ -441,7 +441,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             <span>{publicAreaLabel(e.area, city)}</span></div>
         </div>
         <div className="meta" style={{ marginTop: 8 }}>
-          {hostTba(e) ? <span className="host-tba">🎙️ Host not confirmed yet</span> : <>
+          {hostTba(e) ? <span className="host-tba">🎙️ {e.publicHostName ? `Hosted by ${e.publicHostName}` : "Host not confirmed yet"}</span> : <>
           <div className={styles.headingAvatars} aria-hidden="true">
             {currentHost?.profile ? <HostAv h={{ ...currentHost.profile, color: "#D8C59D" }} /> : hosts.map(h => <HostAv key={h.name} h={h} />)}
           </div>
@@ -529,7 +529,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                   <div className="field"><label htmlFor="friend-mobile">Mobile number</label><input id="friend-mobile" type="tel" required maxLength={24} placeholder="+91 or 10 digits" value={friendMobile} onChange={(x) => setFriendMobile(x.target.value)} /></div>
                 </fieldset>}
               </>}
-              {hostTba(e) && e.verified === true && <p className="fine">Host to be announced.</p>}
+              {hostTba(e) && e.verified === true && <p className="fine">{e.publicHostName ? "Host profile will be available soon." : "Host to be announced."}</p>}
               {paid && !full && manual && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} {manual ? "Pay via WhatsApp QR only after approval." : "Pay only after approval."}{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}

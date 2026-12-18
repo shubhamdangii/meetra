@@ -53,6 +53,7 @@ export type MeetEvent = {
   price: number; priceType: "free" | "reservation" | "per person" | "estimate";
   seats: number; left: number; emoji: string; pal: number; pattern: string;
   blurb: string; steps: string[]; tags: string[]; image: string | null;
+  publicHostName?: string; // Public attribution only; never grants host readiness or access.
   startInstant?: string; endInstant?: string; hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
   verified?: boolean; completedVerified?: boolean;
   eventType?: string | null;                 // folder name in public/images/events
@@ -147,6 +148,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
     all.push({
       id, key: `x${c.id}`, city: c.city_slug, date: d, day: diff(d), title: c.title, cat: c.category,
       time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_id && c.host_name ? c.host_name : "tba"],
+      publicHostName: c.host_id ? undefined : /^Hosted by ([^.!?\n]{1,80})\.\s/i.exec(c.blurb ?? "")?.[1].trim(),
       price: c.price, priceType: c.price_type, paymentMode: c.payment_mode, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
@@ -177,7 +179,7 @@ export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)
 export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.startsWith("x") && isPublicEventTitle(e.title);
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
-export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host to be announced" : `Hosted by ${hostNames(e)}`);
+export const hostLine = (e: MeetEvent) => (hostTba(e) ? (e.publicHostName ? `Hosted by ${e.publicHostName}` : "Host to be announced") : `Hosted by ${hostNames(e)}`);
 const RUN_COVERS = ["/images/template-covers/run-and-coffee/2.webp"];
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {

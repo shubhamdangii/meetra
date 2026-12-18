@@ -44,6 +44,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Test marketplace drafts and conversions
         run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts conversion-report.spec.ts weekend-seo.spec.ts ga4.spec.ts
+      - name: Optimize published photos in disposable checkout
+        run: node scripts/optimize-deploy-images.mjs public
       - name: Build static site
         run: npm run build
         env:
