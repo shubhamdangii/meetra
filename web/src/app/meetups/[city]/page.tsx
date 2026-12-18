@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
-import { cityPageGroups } from "@/lib/city-seo";
+import { cityPageGroups, cityDayGroups, CITY_NEIGHBOURHOOD_GUIDE } from "@/lib/city-seo";
 import { CITY_WEEKEND_EDITORIAL } from "@/lib/city-weekend-editorial";
 import styles from "./listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
@@ -35,6 +35,8 @@ export default async function Page({ params }: Props) {
   if (!listing) notFound();
   const groups = cityPageGroups(listing.events, listing.slug);
   const path = `/meetups/${listing.slug}/`;
+  const dayGroups = cityDayGroups(listing.events);
+  const neighbourhood = CITY_NEIGHBOURHOOD_GUIDE[listing.slug];
   const weekendIdeas = CITY_WEEKEND_EDITORIAL[listing.slug];
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
@@ -45,6 +47,10 @@ export default async function Page({ params }: Props) {
     {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
     <h2>Upcoming meetup dates in {listing.name}</h2>
     <CityEventList events={listing.events} generatedAt={Date.now()} />
+    <h3>Looking for meetups today or tomorrow?</h3>
+    <p>Dates below reflect the published catalogue at its last update. Check the event page before travelling.</p>
+    {dayGroups.map(day => <p key={day.label}><strong>{day.label}:</strong>{" "}{day.events.length ? day.events.map((event, i) => <span key={event.id}>{i > 0 && " · "}<Link href={event.path}>{event.name}</Link></span>) : "No dates listed."}</p>)}
+    {neighbourhood && <section><h3>Find meetups near your neighbourhood</h3><p>{neighbourhood} These are area references, not confirmed venues.</p></section>}
     <h2>Joining a meetup in {listing.name}</h2>
     <p>Pick an event that matches your interests, check its date, price and public meeting area, then request a seat. Confirmation and any exact venue instructions are available in Your plans when eligible.</p>
     <h3>What can I do in {listing.name} this weekend?</h3>
@@ -53,7 +59,7 @@ export default async function Page({ params }: Props) {
     <h3>Can I come alone?</h3>
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>
-    <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras.</p>
+    <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras. <Link href="/guides/free-and-affordable-meetups/">Find free and affordable meetup ideas</Link>.</p>
     <p><Link href="/guides/christmas-new-year-meetup-ideas/">Christmas &amp; New Year meetup ideas</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
     <p><Link href="/swipe/">Suggest a meetup idea</Link> · <Link href="/host/">Apply to host</Link></p>
     <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>

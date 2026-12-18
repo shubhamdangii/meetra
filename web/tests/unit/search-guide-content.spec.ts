@@ -4,7 +4,7 @@ import { itemList, webPage, jsonLd, SITE_JSON_LD } from "../../src/lib/seo";
 import { PUBLIC_PAGES } from "../../src/lib/public-pages";
 
 test("guide paths are unique, readable and public", () => {
-  expect(SEARCH_GUIDES.length).toBe(10);
+  expect(SEARCH_GUIDES.length).toBe(11);
   expect(new Set(SEARCH_GUIDES.map(g => g.slug)).size).toBe(SEARCH_GUIDES.length);
   expect(PUBLIC_PAGES.guides.path).toBe("/guides/");
   for (const guide of SEARCH_GUIDES) {
@@ -51,4 +51,17 @@ test("seasonal guide separates ideas from scheduled events", () => {
   expect(guide.sections.length).toBe(5);
   expect(guide.sections.map(s => s.answer).join(" ")).toContain("no seasonal Minglos event is confirmed by this guide");
   expect(guide.description.length).toBeLessThanOrEqual(160);
+});
+
+import { cityDayGroups, CITY_NEIGHBOURHOOD_GUIDE } from "../../src/lib/city-seo";
+test("local date buckets use India time and exclude ended meetups", () => {
+  const now = Date.parse("2026-12-18T18:45:00Z"); // Dec 19 00:15 IST
+  const events = [
+    { start: "2026-12-18T18:30:00Z", end: "2026-12-18T19:30:00Z", category: "games" },
+    { start: "2026-12-19T18:30:00Z", end: "2026-12-19T19:30:00Z", category: "food" },
+    { start: "2026-12-18T18:30:00Z", end: "2026-12-18T18:40:00Z", category: "music" },
+  ];
+  const groups = cityDayGroups(events, now);
+  expect(groups.map(g => g.events)).toEqual([[events[0]], [events[1]]]);
+  expect(Object.keys(CITY_NEIGHBOURHOOD_GUIDE).sort()).toEqual(["ahmedabad", "bhilwara", "delhi", "jaipur", "mumbai"]);
 });

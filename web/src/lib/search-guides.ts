@@ -31,6 +31,7 @@ export const SEARCH_GUIDES = [
       { question: "Are Minglos meetups free?", answer: "Some events have no booking fee; others have a fixed reservation price or estimated costs. Check the event's price, inclusions and any separate food or activity expenses." },
       { question: "What happens if an event is full?", answer: "If a waitlist is open, you can request a place on it. A waitlist request does not guarantee a confirmed seat; check Your plans for updates." },
       { question: "How do I cancel a booking?", answer: "Open Your plans and follow the cancellation action for your request. Refund eligibility depends on the booking status and event terms; review those terms before paying." },
+      { question: "Can I book again after cancelling?", answer: "Check whether the event is still open and whether a new seat request is available. If you previously paid, follow the instructions in Your plans or contact support before making another payment. Cancellation does not guarantee another seat." },
     ],
   },
   {
@@ -79,6 +80,7 @@ export const SEARCH_GUIDES = [
       { question: "What is the difference between a board-game cafe and a meetup?", answer: "A board-game cafe is a venue that may charge for games or refreshments. A meetup is an organised group activity, which may happen at a cafe or another agreed location. Check the booking fee, venue costs and inclusions separately." },
       { question: "How do I meet new people at a game night?", answer: "Introduce yourself before the first round, choose a table with space for newcomers and focus on playing rather than impressing people. Return to a recurring group if you enjoy the activity." },
       { question: "How can I find a local board-game meetup this weekend?", answer: "Browse your city’s upcoming Minglos meetups and look for games or social activities. If no date is listed, it is not a confirmed event; you can suggest a game night in Discover or play online with friends." },
+      { question: "Which game can I play online with friends before meeting?", answer: "Browse Minglos games for party prompts, conversation cards and games such as Undercover. Check each game for its supported player count and whether it uses one device or a shared online room." },
     ],
   },
   {
@@ -115,6 +117,19 @@ export const SEARCH_GUIDES = [
       { question: "What are some New Year's Eve ideas besides a big party?", answer: "Try an early group dinner, a short game night, a music circle or a year-end reflection activity. Agree on timing, costs and transport beforehand. If you are attending a listed meetup, check its actual guest policy and end time." },
       { question: "How do I find Christmas and New Year events near me?", answer: "Start with your city’s upcoming meetup calendar. Check the published date, booking status, price, host status and venue instructions before travelling. If dates are missing, no seasonal Minglos event is confirmed by this guide." },
       { question: "Can I host a Christmas or New Year meetup in my city?", answer: "Submit a host application with your idea. Agree on capacity, venue permission, timing, responsibilities and guest costs with the team before a date goes live. An application is not a confirmed event." },
+      { question: "What other seasonal meetups can I plan during the year?", answer: "Consider a spring art session, a Holi-themed social without compulsory colours, a monsoon indoor game table, a Diwali craft evening or a winter chai meetup. Check local dates, venue permission and accessibility; these formats are not scheduled Minglos events." },
+    ],
+  },
+  {
+    slug: "free-and-affordable-meetups",
+    title: "Free and affordable meetups near you",
+    description: "Find low-cost social activities, understand free booking and check the full cost of a meetup before requesting a seat.",
+    sections: [
+      { question: "How can I meet new people on a budget?", answer: "Start with a shared activity such as a public group walk, a hobby discussion, a game night or a music circle. On Minglos, choose your city and use the free booking filter to find published dates that have no reservation fee." },
+      { question: "Does free booking mean everything is free?", answer: "No. A zero-rupee booking fee may not include refreshments, transport, equipment or a venue minimum spend. Check the event description and ask the organiser about any uncertain costs before confirming your plans." },
+      { question: "What are some affordable things to do this weekend?", answer: "A short walk, a chai conversation, a book discussion or a bring-your-own board game can be inexpensive ways to meet people. These are ideas, not confirmed listings. Check the city calendar for actual dates and availability." },
+      { question: "Can I join a cheap meetup alone or with a friend?", answer: "Check the audience, solo or guest rules and seat availability before requesting a place. Do not assume a free reservation guarantees a seat or covers another guest." },
+      { question: "What if there are no free meetups near me?", answer: "Browse your city again for new dates, suggest an affordable activity in Discover or apply to host one. You can also play the online social games with friends while you wait for a local plan." },
     ],
   },
 ] as const;

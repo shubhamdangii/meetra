@@ -8,7 +8,7 @@ const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const schema = html => [...html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
-const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas"];
+const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas","guides/free-and-affordable-meetups"];
 for (const p of pages) {
   const html=read(p+"/index.html");
   assert.match(html,/<h1[ >]/);

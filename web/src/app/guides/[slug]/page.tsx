@@ -34,7 +34,7 @@ export default async function Page({ params }: Props) {
     {cities.length > 0 && localTopics.length > 0 && <section className={styles.answer}><h2>Find the right meetup format in your city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><strong>{city.name}</strong>{" · "}{localTopics.map((topic, index) => <span key={topic.slug}>{index > 0 && " · "}<Link href={`/meetups/${city.slug}/${topic.slug}/`}>{topic.label}</Link></span>)}</li>)}</ul></section>}
     {slug === "host-a-meetup" ? <p><Link className="btn btn-sun" href="/host/">Apply to host a meetup →</Link> · <Link href="/partners/">Venue partnerships</Link></p> : <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>}
     {slug === "christmas-new-year-meetup-ideas" && <p><Link href="/santa/">Start a Secret Santa draw</Link> · <Link href="/games/">Play party games with friends</Link> · <Link href="/host/">Apply to host a festive meetup</Link> · <Link href="/swipe/">Suggest an idea</Link></p>}
-    {slug === "board-game-meetups" && <p><Link href="/games/">Browse free games and practice with friends</Link></p>}
+    {(slug === "board-game-meetups" || slug === "free-and-affordable-meetups") && <p><Link href="/games/">Browse free games and practice with friends</Link></p>}
     <section className={styles.answer}><h2>Related meetup guides</h2><ul className={styles.cityLinks}>{SEARCH_GUIDES.filter(g => g.slug !== slug).map(g => <li key={g.slug}><Link href={guidePath(g.slug)}>{g.title}</Link></li>)}</ul></section>
     <p><Link href="/about/">How it works</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">More meetup guides</Link></p>
   </article>;
