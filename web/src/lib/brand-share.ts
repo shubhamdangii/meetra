@@ -14,4 +14,4 @@ export const BRAND_PREVIEWS = {
   guide: { title: "Meetup", subtitle: "Guides", eyebrow: "MINGLOS · FIRST-TIMER ANSWERS" },
 } as const;
 export type BrandPreview = keyof typeof BRAND_PREVIEWS;
-export const brandPreviewPath = (key:BrandPreview) => `/share/brand-${key}/image.jpg?v=7`;
+export const brandPreviewPath = (key:BrandPreview) => `/share/brand-${key}/image.jpg?v=8`;

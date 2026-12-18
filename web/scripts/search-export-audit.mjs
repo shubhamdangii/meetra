@@ -83,7 +83,7 @@ if (mode === "production") {
   for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
-    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=7$/);
+    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=8$/);
     assert.ok(!fs.readFileSync(file).equals(logo), "generic logo used for " + page);
     if (["saved","ticket","login","profile","play","chat","event-photos"].includes(page)) assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
   }
