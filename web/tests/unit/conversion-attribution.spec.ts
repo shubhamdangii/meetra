@@ -1,5 +1,5 @@
 import { test,expect } from "@playwright/test";
-import { conversionSource,conversionCity,retryAttributionWrite } from "../../src/lib/conversion-attribution";
+import { conversionSource,conversionCity,retryAttributionWrite,firstKnownCity } from "../../src/lib/conversion-attribution";
 test("attribution only classifies allowlisted sources",()=>{
   expect(conversionSource("https://gemini.google.com/app")).toBe("gemini");
   expect(conversionSource("https://chatgpt.com/?q=private")).toBe("chatgpt");
@@ -22,4 +22,12 @@ test("idempotent attribution retries once and honours opt-out",async()=>{
   expect(calls).toBe(0);
   expect(await retryAttributionWrite(async()=>({error:++calls}),()=>true)).toBe(false);
   expect(calls).toBe(2);
+});
+
+test("city attribution keeps the explicit selection and one Ahmedabad/Gandhinagar bucket",()=>{
+  expect(firstKnownCity("unknown","jaipur")).toBe("jaipur");
+  expect(firstKnownCity("gandhinagar","mumbai")).toBe("ahmedabad");
+  expect(firstKnownCity("ahmedabad-gandhinagar")).toBe("ahmedabad");
+  expect(firstKnownCity(null,"person@example.com",undefined)).toBe("unknown");
+  expect(firstKnownCity("delhi","jaipur")).toBe("delhi");
 });

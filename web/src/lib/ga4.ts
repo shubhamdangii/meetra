@@ -1,5 +1,5 @@
 /** Optional GA4: only consented, coarse, explicitly allowlisted events. */
-import { conversionSource } from "./conversion-attribution";
+import { conversionSource, reportingCity } from "./conversion-attribution";
 export const MEASUREMENT_ID = "G-D3HJGC1K87";
 export const GA_PREFERENCE = "mg-ga4-consent-v1";
 export const GA_CHANGED = "mg-ga4-consent-change";
@@ -10,8 +10,8 @@ export function gaRoute(pathname: string): string | null {
   if (first==="games" && second) return "game";
   return Object.hasOwn(publicRoutes,first) ? publicRoutes[first] : null;
 }
-const cities = new Set(["ahmedabad","ahmedabad-gandhinagar","gandhinagar","bhilwara","delhi","jaipur","mumbai"]);
-export const gaCity = (city?: string | null) => city && cities.has(city) ? city : "unknown";
+const cities = new Set(["ahmedabad","bhilwara","delhi","jaipur","mumbai"]);
+export const gaCity = (city?: string | null) => { const normalized = reportingCity(city); return cities.has(normalized) ? normalized : "unknown"; };
 export function gaPrivacyAllowed(n: Pick<Navigator,"doNotTrack"> & {globalPrivacyControl?:boolean}) { return n.doNotTrack !== "1" && !n.globalPrivacyControl; }
 export function gaPreference(): "allow" | "decline" | null {
   try { const value = localStorage.getItem(GA_PREFERENCE); return value === "allow" || value === "decline" ? value : null; } catch { return null; }

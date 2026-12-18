@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CONFIG } from "./config";
+import { BROWSING_CITY_KEY } from "./browsing-city";
+import { store } from "./store";
 const sources = ["google","other_search","chatgpt","gemini","perplexity","other_ai","district","bookmyshow","social","whatsapp","referral","direct_unknown"] as const;
 type Source = typeof sources[number];
 const key = "mg-source-city-v1";
@@ -27,6 +29,15 @@ export function conversionSource(referrer: string, campaign = ""): Source {
 export function conversionCity(path: string): string {
   return path.match(/^\/meetups\/([a-z0-9-]{1,60})(?:\/|$)/)?.[1] ?? "unknown";
 }
+/** Keep Ahmedabad/Gandhinagar in one reporting bucket; never infer location from GPS. */
+export function reportingCity(city: unknown): string {
+  if (city === "gandhinagar" || city === "ahmedabad-gandhinagar") return "ahmedabad";
+  return typeof city === "string" && /^[a-z0-9-]{1,60}$/.test(city) ? city : "unknown";
+}
+export function firstKnownCity(...values: unknown[]): string {
+  return values.map(reportingCity).find(city => city !== "unknown") ?? "unknown";
+}
+function selectedCity() { return store.get<unknown>(BROWSING_CITY_KEY, null); }
 export function conversionEnabled() {
   return typeof navigator !== "undefined" && (process.env.NEXT_PUBLIC_APP_ENV === "staging" || process.env.NEXT_PUBLIC_SITE_ANALYTICS_ENABLED === "true") && navigator.doNotTrack !== "1" && !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl;
 }
@@ -39,7 +50,7 @@ function stored(): Attribution | null {
 }
 export function recordConversionVisit(path: string) {
   if (!conversionEnabled() || stored() || !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) return;
-  const a: Attribution = {source: conversionSource(document.referrer,new URLSearchParams(location.search).get("utm_source") || ""), city: conversionCity(path), at: Date.now()};
+  const a: Attribution = {source: conversionSource(document.referrer,new URLSearchParams(location.search).get("utm_source") || ""), city: firstKnownCity(conversionCity(path), selectedCity()), at: Date.now()};
   try { sessionStorage.setItem(key,JSON.stringify(a)); } catch { return; }
   void fetch(CONFIG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/record_conversion_visit", {
     method:"POST",credentials:"omit",keepalive:true,referrerPolicy:"no-referrer",
@@ -58,7 +69,7 @@ export async function retryAttributionWrite(write: () => PromiseLike<{error: unk
 export function recordConversionSignup(client: SupabaseClient, city?: string|null) {
   if (!conversionEnabled()) return;
   const a = stored();
-  void retryAttributionWrite(() => client.rpc("record_conversion_signup",{p_city:city || a?.city || "unknown",p_source:a?.source || "direct_unknown"}));
+  void retryAttributionWrite(() => client.rpc("record_conversion_signup",{p_city:firstKnownCity(selectedCity(), city, a?.city),p_source:a?.source || "direct_unknown"}));
 }
 export function recordConversionRequest(client: SupabaseClient, id: number) {
   if (!conversionEnabled()) return;

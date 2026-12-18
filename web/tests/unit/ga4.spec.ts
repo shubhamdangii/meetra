@@ -8,6 +8,9 @@ test("analytics only uses allowlisted coarse public routes",()=>{
 });
 test("city and source do not pass arbitrary user-controlled data",()=>{
   expect(gaCity("jaipur")).toBe("jaipur");
+  expect(gaCity("gandhinagar")).toBe("ahmedabad");
+  expect(gaCity("ahmedabad-gandhinagar")).toBe("ahmedabad");
+  expect(gaCity("coming-soon")).toBe("unknown");
   expect(gaCity("person@example.com")).toBe("unknown");
   expect(gaSource("https://www.instagram.com/a-private-page","")).toBe("instagram");
   expect(gaSource("https://www.google.com/search?q=secret","")).toBe("google");
