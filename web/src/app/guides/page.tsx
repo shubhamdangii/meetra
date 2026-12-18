@@ -13,7 +13,7 @@ export default function Page() {
     <h1>Make the most of your next meetup</h1>
     <p>Find clear answers about coming solo, local events, seat requests and staying comfortable with new people.</p>
     <ul className={styles.guideList}>{SEARCH_GUIDES.map(guide => <li key={guide.slug}><h2><Link href={guidePath(guide.slug)}>{guide.title}</Link></h2><p>{guide.description}</p></li>)}</ul>
-    <Link className="btn btn-sun" href="/events/">Find a meetup →</Link>
+    <Link className="btn btn-sun" href="/events/">Find a meetup →</Link> <Link className="btn btn-white" href="/host/">Apply to host →</Link>
     <p><Link href="/about/">How Minglos works</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
   </section>;
 }

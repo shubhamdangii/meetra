@@ -11,13 +11,14 @@ import { isPublicEventId, readableEventSegment } from "./public-event-path";
 import { publicAreaLabel } from "./geo";
 import { pageMeta } from "./seo";
 import { GAME_SEARCH_COPY } from "./game-search-copy";
+import { compactSearchDescription } from "./search-description";
 import { cityPageGroups, cityWeekendGroup } from "./city-seo";
 
 export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: g.blurb, group: g.for })),
   ...PARTY.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players })),
   ...EXTRA_GAMES.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players }))];
 export const gameSeo = (game: typeof gamePages[number]) => ({
-  title: GAME_SEARCH_COPY[game.id]?.title ?? `Play ${game.name} · Free party game`, description: GAME_SEARCH_COPY[game.id]?.description ?? `${game.summary} Play with friends on Minglos. ${game.group}.`, path: gamePath(game.id),
+  title: GAME_SEARCH_COPY[game.id]?.title ?? `Play ${game.name} · Free party game`, description: GAME_SEARCH_COPY[game.id]?.description ?? compactSearchDescription(`${game.summary} Play with friends on Minglos. ${game.group}.`), path: gamePath(game.id),
   image: shareImagePath(`game-${game.id}`), alt: game.name,
 });
 export const merchSeo = (item: typeof MERCH[number]) => ({

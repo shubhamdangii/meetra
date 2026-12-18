@@ -113,11 +113,14 @@ if (mode === "production") {
       assert.ok(event.image?.length, "missing event image " + url);
     } else assert.ok(schema(html).some(item => item["@type"] === "WebPage"), "event fallback WebPage schema " + url);
   }
+  const eventDescriptions = eventUrls.map(url => read(new URL(url).pathname.slice(1) + "index.html").match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "");
+  assert.ok(eventDescriptions.every(x => x.length > 0 && x.replace(/&(?:amp|quot|apos|#x27|#39|lt|gt);/g, "x").length <= 158), "event search description length");
   const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/(games|merch)\/[^/]+\/$/.test(new URL(url).pathname));
   for (const url of artworkUrls) {
     const [section, id] = new URL(url).pathname.split("/").filter(Boolean);
     const html = read(section + "/" + id + "/index.html");
     const file = await checkShare(html, url);
+    if (section === "games") assert.ok([...html.matchAll(/<img\b[^>]*>/g)].some(([tag]) => tag.includes(`/images/games/${id}.webp"`) && /\balt="[^"]+"/.test(tag)), "missing visible game cover " + url);
     const source = path.join(root, "images", section, section === "games" ? id+".webp" : id+"-cover.webp");
     assert.ok(fs.readFileSync(file).equals(await jpegFrom(source)), "share card differs from original artwork " + url);
     assert.ok(!fs.readFileSync(file).equals(logo), "logo used instead of artwork " + url);

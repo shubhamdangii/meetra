@@ -7,6 +7,7 @@ import { bookingPriceText, bookingPriceLabel, bookingState, buildEvents, customP
 import { publicAreaLabel } from "./geo";
 import { indexedEventPath, isPublicEventId, readableEventSegment } from "./public-event-path";
 import { OPEN_GRAPH, TWITTER, pageMeta } from "./seo";
+import { compactSearchDescription } from "./search-description";
 import { eventOfferAvailability, eventOfferValidFrom } from "./event-offer-seo";
 import { pastEventPhoto } from "./pastEventPhotos";
 
@@ -105,8 +106,8 @@ export const getPublicEventSeo = cache(async () => {
     const price = `${bookingPriceText(event)} ${bookingPriceLabel(event)}`;
     const detail = `${date} IST · ${area}${ended ? " · Past meetup" : ` · ${price}`}`;
     const about = (event.blurb || `A Minglos meetup in ${city} for people coming solo.`).replace(/\s+/g, " ").trim();
-    const limit = Math.max(55, 175 - detail.length);
-    const excerpt = about.length > limit ? `${about.slice(0, limit - 1).replace(/\s+\S*$/, "")}…` : about;
+    // Keep the date, public area and price first so recurring dates have distinct snippets.
+    const description = compactSearchDescription(`${detail}. ${about}`);
     const plan = plansByRef.get(event.id);
     const segment = plan && slugs.get(plan.id);
     if (!segment || !isPublicEventId(segment)) return [];
@@ -120,7 +121,7 @@ export const getPublicEventSeo = cache(async () => {
     const publicVenue = !ended && verified?.ready && plan ? venueByPlan.get(plan.id) ?? null : null;
     return [{
       id: event.id, name: event.title, city, citySlug: event.city, category: event.cat, dateLabel, area, start: start.toISOString(), end: end.toISOString(),
-      detail, description: `${excerpt} ${detail}.`, about, path, segment, legacySegment, image, ended, lastModified: plan?.updated_at ?? null,
+      detail, description, about, path, segment, legacySegment, image, ended, lastModified: plan?.updated_at ?? null,
       availability, validFrom, publicVenue, verified: !!verified?.ready, price: event.priceType === "free" ? 0 : event.price, estimated: event.priceType === "estimate",
     }];
   });

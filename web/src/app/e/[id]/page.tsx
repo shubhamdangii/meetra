@@ -37,7 +37,7 @@ export default async function Page({ params }: Props) {
   </section>;
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: event.city, path: `/meetups/${event.citySlug}/` }, { name: event.name, path: event.path }])) }} />
-    {eventSchema ? <script id="public-event-schema" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(eventSchema) }} /> : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: event.name, description: event.description, path: event.path })) }} />}
+    {eventSchema ? <script id="public-event-schema" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(eventSchema) }} /> : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ ...webPage({ name: event.name, description: event.description, path: event.path }), ...(!event.image.endsWith("/og.png") ? { primaryImageOfPage: { "@type": "ImageObject", contentUrl: event.image } } : {}) }) }} />}
     <Suspense fallback={summary}><EventPage eventId={event.id} initialSummary={summary} publicVenue={event.publicVenue} /></Suspense>
   </>;
 }
