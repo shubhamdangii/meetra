@@ -47,7 +47,7 @@ export function recordConversionVisit(path: string) {
     body:JSON.stringify({p_city:a.city,p_source:a.source})
   }).catch(()=>{});
 }
-/** Request attribution deduplicates by request id and checks ownership, so one retry is safe. Visits and signups are not retried. */
+/** Request attribution deduplicates by request id and checks ownership, so one retry is safe. Visits are not retried; signups are idempotent by account. */
 export async function retryAttributionWrite(write: () => PromiseLike<{error: unknown}>, enabled: () => boolean = conversionEnabled) {
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!enabled()) return false;
@@ -58,7 +58,7 @@ export async function retryAttributionWrite(write: () => PromiseLike<{error: unk
 export function recordConversionSignup(client: SupabaseClient, city?: string|null) {
   if (!conversionEnabled()) return;
   const a = stored();
-  void Promise.resolve(client.rpc("record_conversion_signup",{p_city:city || a?.city || "unknown",p_source:a?.source || "direct_unknown"})).catch(()=>{});
+  void retryAttributionWrite(() => client.rpc("record_conversion_signup",{p_city:city || a?.city || "unknown",p_source:a?.source || "direct_unknown"}));
 }
 export function recordConversionRequest(client: SupabaseClient, id: number) {
   if (!conversionEnabled()) return;

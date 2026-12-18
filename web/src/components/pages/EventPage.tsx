@@ -21,6 +21,7 @@ import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, Wha
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
 import { recordConversionRequest } from "@/lib/conversion-attribution";
+import { gaEvent } from "@/lib/ga4";
 import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { canonicalEventTarget } from "@/lib/public-event-path";
@@ -277,6 +278,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       setBusy(false);
       if (!seat) return showPlanReaction({ kind: "checkout", amount: dismissedAmount });
       reportSiteMetric("event", "booking_payment");
+      gaEvent("payment_confirmed",e.city);
       burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
       toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
     } catch (err) { setRequestError((err as Error).message); }
@@ -354,6 +356,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       setMyReq(res.data as MyReq);
       reportSiteMetric("event", "booking_request");
+      gaEvent("seat_request",e.city);
       if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
       toast("You’re on the waitlist ✓");
       return;

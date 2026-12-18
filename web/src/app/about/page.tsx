@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
 import { Reveal } from "@/components/ui";
 import Link from "next/link";
+import { AnalyticsPreferences } from "@/components/GoogleAnalytics";
 
 export const metadata: Metadata = sectionMetadata("about");
 
@@ -56,6 +57,7 @@ export default function Page() {
           <Acc q="Payments & refunds">Paid reservations are payable after approval and are non-refundable once paid. If we cancel a plan, you get a full refund.</Acc>
           <Acc q="What we store">Your profile and requests are stored securely, protected by industry-standard encryption and strict access controls. Private details are visible only to you, the hosts of plans you request, and our team. Saved plans and swipes are also kept in your own browser.</Acc>
           <Acc q="Website analytics">We measure coarse referral sources and cities to understand how people discover Minglos. Visits are aggregated; for new accounts and seat requests we privately associate the source and city with the existing account or request to avoid double counting. Only main admins see aggregated reports. We do not store raw referral URLs or search terms for this measurement. Browser Do Not Track and Global Privacy Control are respected.</Acc>
+          <Acc q="Optional Google Analytics">If you allow analytics, Google Analytics receives coarse page categories, referral source, browsing city and activity events. We do not send names, contact details, booking or game room codes, or raw URLs. Ads personalization is disabled. You can change your choice at any time. <AnalyticsPreferences /></Acc>
           <Acc q="Age (18+ only)">You must be 18 or older to create an account, request a seat or host. Your date of birth is checked when you add it, and we may ask for ID at the door.</Acc>
           <Acc q="Third-party content licenses">Some city photographs are used under Creative Commons licenses. <a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/cities/credits.html"}>Source and license information</a>.</Acc>
           <p className="fine">For questions about payments or your information, contact the team through Help &amp; safety.</p>

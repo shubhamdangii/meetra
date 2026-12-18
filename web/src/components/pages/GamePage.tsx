@@ -1,4 +1,5 @@
 "use client";
+import { gaEvent } from "@/lib/ga4";
 import "../games.css";
 // /game/?id=… - plays one deck or one party game on a single phone.
 // Everything runs on this device; names are kept only in this browser.
@@ -35,6 +36,7 @@ function randomSessionId() {
 }
 
 function recordGamePlay(gameId: string) {
+  gaEvent("game_start");
   const key = `minglos-game-session:${gameId}`;
   let session: { id: string; at: number } | null = null;
   try { session = JSON.parse(sessionStorage.getItem(key) ?? "null") as { id: string; at: number } | null; } catch { /* use a fresh anonymous id */ }

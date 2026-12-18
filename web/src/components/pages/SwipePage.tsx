@@ -1,4 +1,5 @@
 "use client";
+import { gaEvent } from "@/lib/ga4";
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -249,6 +250,7 @@ function SwipeSession() {
         if (!alive.current) return;
         setRevision(v=>v+1);
       } else if(addedSave) toggleSave(id);
+      gaEvent(d==="left"?"discover_pass":source==="gesture"?"discover_vote":"discover_save",city);
       setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
       if (source === "gesture") {
         setMessage(d === "right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added.");
@@ -268,6 +270,7 @@ function SwipeSession() {
         if(error) throw error; if (!alive.current) return; setRevision(v=>v+1);
       }
       if (choices[id]?.addedSave && isSaved(id)) toggleSave(id);
+      gaEvent("discover_undo",city);
       remember(id); setHistory(h=>h.slice(0,-1)); setMessage("Last choice undone.");
     } catch { if (!alive.current) return; setMessage("Couldn’t undo. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }

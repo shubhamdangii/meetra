@@ -7,6 +7,7 @@ import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -46,11 +47,11 @@ export const viewport: Viewport = { themeColor: "#304404", width: "device-width"
 const supabase = CONFIG.supabaseUrl.replace(/\/$/, "");
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://*.razorpay.com",   // Next.js startup data + Razorpay Checkout
+  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://*.razorpay.com https://www.googletagmanager.com",   // Next.js startup data + Razorpay Checkout
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://tile.openstreetmap.org https://*.razorpay.com",
+  "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://tile.openstreetmap.org https://*.razorpay.com https://www.google-analytics.com https://*.google-analytics.com",
   "font-src 'self'",
-  `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")} https://*.razorpay.com`,
+  `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")} https://*.razorpay.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com`,
   `media-src 'self' blob: ${supabase}`,   // Secret Santa gift-opening videos (private, signed links)
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://maps.google.com https://www.google.com",   // payment window + exact-location map
   "object-src 'none'",
@@ -88,6 +89,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ScrollProgress />
             <ScrollFX />
             <SiteAnalytics />
+            <GoogleAnalytics />
             <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>

@@ -1,0 +1,17 @@
+import { test,expect } from "@playwright/test";
+import { gaRoute,gaCity,gaSource,gaPrivacyAllowed } from "../../src/lib/ga4";
+test("analytics only uses allowlisted coarse public routes",()=>{
+  for(const path of ["/admin/","/host/","/login/","/auth/","/ticket/","/saved/","/profile/","/play/","/santa/","/chat/","/constructor/"])expect(gaRoute(path)).toBeNull();
+  expect(gaRoute("/events/private-slug/")).toBe("event");
+  expect(gaRoute("/games/word-scramble/")).toBe("game");
+  expect(gaRoute("/meetups/jaipur/friends/")).toBe("explore");
+});
+test("city and source do not pass arbitrary user-controlled data",()=>{
+  expect(gaCity("jaipur")).toBe("jaipur");
+  expect(gaCity("person@example.com")).toBe("unknown");
+  expect(gaSource("https://www.instagram.com/a-private-page","")).toBe("instagram");
+  expect(gaSource("https://www.google.com/search?q=secret","")).toBe("google");
+  expect(gaSource("","secret@example.com")).toBe("direct_unknown");
+  expect(gaPrivacyAllowed({doNotTrack:"1"})).toBe(false);
+  expect(gaPrivacyAllowed({doNotTrack:null,globalPrivacyControl:true})).toBe(false);
+});

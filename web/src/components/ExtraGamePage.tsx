@@ -1,4 +1,5 @@
 "use client";
+import { gaEvent } from "@/lib/ga4";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { ExtraGame } from "@/lib/extra-games";
@@ -37,7 +38,7 @@ function ExtraGameContent({ game }: { game: ExtraGame }) {
           <Link className="btn btn-sun" href="/play/?game=housie">Play online with friends</Link>
         </>}
         {!playing && <p className="fine">{game.id === "housie" ? "Give each player a ticket and call numbers one at a time." : game.id === "spot-the-switch" ? "Compare both boards and tap the differences before time runs out." : game.id === "memory-match" ? "Flip two cards at a time to find matching pairs." : game.id === "word-scramble" ? "Use the clue to rearrange the letters." : "Take turns drawing the prompt and guess the sketch."} Your round stays in this tab through a refresh when storage is available.</p>}
-        {!playing && <button className="btn btn-ink" type="button" onClick={()=>setPlaying(true)}>
+        {!playing && <button className="btn btn-ink" type="button" onClick={()=>{setPlaying(true);gaEvent("game_start");}}>
           {game.id==="housie" ? "Open paper-ticket caller" : "Play now"}
         </button>}
       </div>
