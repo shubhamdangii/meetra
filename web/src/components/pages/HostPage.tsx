@@ -260,7 +260,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">

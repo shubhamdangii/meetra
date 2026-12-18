@@ -51,6 +51,7 @@ export const SEARCH_GUIDES = [
     sections: [
       { question: "What is Minglos?", answer: "Minglos is an India-based social meetup platform for finding local group activities and meeting new people in person. Browse the published event calendar by city; availability depends on the dates organizers announce." },
       { question: "How do I meet people when I don't know anyone in a city?", answer: "Start with a shared activity such as board games, a walk or a creative workshop. Choose a solo-friendly event, arrive on time, introduce yourself and ask the group about the activity. Returning to a recurring activity can help you build familiarity." },
+      { question: "What is a dinner with strangers?", answer: "It is a small group meal with people you have not met before. Choose a published dinner or conversation meetup if one suits you, check the food costs and guest policy, and start with easy introductions. It is not automatically a date or a promise of a match." },
       { question: "Is a strangers meetup the same as a blind date?", answer: "No. Friendship meetups are social group experiences, not dating events. Choose a specifically labelled singles or dating event if that is your intention, and respect other guests' boundaries." },
       { question: "Can couples and friends attend together?", answer: "Some activities welcome pairs, and others are designed for solo guests. Check the event's audience, guest policy and available seats before submitting a request." },
       { question: "How do I find real upcoming meetups?", answer: "Choose your city and check the published date, price, audience and booking status. If no dates are listed, the suggested formats are ideas rather than scheduled events. Submit a seat request for a listed event and check Your plans for confirmation." },
@@ -65,6 +66,7 @@ export const SEARCH_GUIDES = [
       { question: "How do I choose a venue and date?", answer: "Discuss the activity, timing, capacity and any minimum spend with the venue before publishing the details. Choose a place guests can reach comfortably, confirm permission to publish the address, and plan for changes or cancellations." },
       { question: "How can I welcome people who arrive alone?", answer: "Arrive early, greet each guest, introduce people by their shared interests and explain the activity. Offer optional icebreakers without pressuring guests to share contact details or personal information." },
       { question: "What should my listing include?", answer: "State the activity, date, duration, audience, booking fee and any separate expenses, what guests should bring, and how booking confirmation works. Do not describe unconfirmed arrangements as final or promise friendships or matches." },
+      { question: "What should a first-time meetup host prepare?", answer: "Write a simple run of show: welcome and introductions, the main activity, a break and a clear finish. Agree with the Minglos team on who handles check-in, guest questions, changes, expenses and any venue restrictions before the event is confirmed." },
       { question: "How can I apply to host with Minglos?", answer: "Use the Minglos host application and tell the team about your idea and city. A submission is not an automatic approval or a confirmed event. Discuss the venue, timing, capacity and responsibilities with the team before publication." },
     ],
   },
@@ -101,6 +103,18 @@ export const SEARCH_GUIDES = [
       { question: "Can couples join a Minglos meetup together?", answer: "Check the event audience and guest rules. A solo-friendly activity may have one seat per person, while some formats allow a guest or require separate requests. Do not assume that one reservation covers two people." },
       { question: "How can I plan a first date comfortably?", answer: "Choose a public setting, agree on the activity beforehand, keep your own way home and respect boundaries. Sharing contact details or arranging a second date is always voluntary. No event guarantees a match." },
       { question: "Where can I find date activities in my city?", answer: "Browse the couples or blind-date collection for your city. Only a published date with a matching format can be considered for booking; if none is listed, suggest an idea through Discover and check back later." },
+    ],
+  },
+  {
+    slug: "christmas-new-year-meetup-ideas",
+    title: "Christmas & New Year meetup ideas with friends",
+    description: "Plan a solo-friendly Christmas or New Year gathering: Secret Santa, games, creative meetups and small group dinners. Check actual dates by city.",
+    sections: [
+      { question: "What can I do for Christmas if I am coming alone?", answer: "A festive board-game table, small dinner, art activity or group gift exchange can give you a shared activity to start conversations. Choose a published solo-friendly meetup if dates are available, or suggest an idea in Discover. These ideas are not a scheduled event calendar." },
+      { question: "How do I organise Secret Santa with friends?", answer: "Set a budget everyone is comfortable with, agree on a gift exchange date and invite willing participants. Use the Minglos online Secret Santa draw to assign names privately. A draw room does not reserve an event ticket." },
+      { question: "What are some New Year's Eve ideas besides a big party?", answer: "Try an early group dinner, a short game night, a music circle or a year-end reflection activity. Agree on timing, costs and transport beforehand. If you are attending a listed meetup, check its actual guest policy and end time." },
+      { question: "How do I find Christmas and New Year events near me?", answer: "Start with your city’s upcoming meetup calendar. Check the published date, booking status, price, host status and venue instructions before travelling. If dates are missing, no seasonal Minglos event is confirmed by this guide." },
+      { question: "Can I host a Christmas or New Year meetup in my city?", answer: "Submit a host application with your idea. Agree on capacity, venue permission, timing, responsibilities and guest costs with the team before a date goes live. An application is not a confirmed event." },
     ],
   },
 ] as const;

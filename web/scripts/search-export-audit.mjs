@@ -8,7 +8,7 @@ const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const schema = html => [...html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
-const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas"];
+const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas"];
 for (const p of pages) {
   const html=read(p+"/index.html");
   assert.match(html,/<h1[ >]/);
@@ -80,7 +80,7 @@ if (mode === "production") {
     await checkShare(html, page);
     assert.match(metaImage(html), /[?&]v=6$/, "stale share image URL " + page);
   }
-  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas"]) {
+  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
     assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=7$/);
@@ -177,4 +177,5 @@ if (mode === "production") {
   console.log("Checked " + cityUrls.length + " city sitemap entries and " + localAdvice.size + " unique local advice sections.");
   console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");
 }
+for (const target of ["/santa/", "/games/", "/host/", "/swipe/"]) assert.ok(read("guides/christmas-new-year-meetup-ideas/index.html").includes(target), "seasonal guide link: "+target);
 console.log("Search export audit passed: "+pages.length+" guides, schema, crawl directives, sitemap, brand and AI navigation ("+mode+").");

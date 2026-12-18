@@ -54,6 +54,7 @@ export default async function Page({ params }: Props) {
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>
     <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras.</p>
+    <p><Link href="/guides/christmas-new-year-meetup-ideas/">Christmas &amp; New Year meetup ideas</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
     <p><Link href="/swipe/">Suggest a meetup idea</Link> · <Link href="/host/">Apply to host</Link></p>
     <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>

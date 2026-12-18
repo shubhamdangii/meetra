@@ -4,7 +4,7 @@ import { itemList, webPage, jsonLd, SITE_JSON_LD } from "../../src/lib/seo";
 import { PUBLIC_PAGES } from "../../src/lib/public-pages";
 
 test("guide paths are unique, readable and public", () => {
-  expect(SEARCH_GUIDES.length).toBe(9);
+  expect(SEARCH_GUIDES.length).toBe(10);
   expect(new Set(SEARCH_GUIDES.map(g => g.slug)).size).toBe(SEARCH_GUIDES.length);
   expect(PUBLIC_PAGES.guides.path).toBe("/guides/");
   for (const guide of SEARCH_GUIDES) {
@@ -44,4 +44,11 @@ test("five live city weekend guides have distinct planning ideas", () => {
   expect(Object.keys(CITY_WEEKEND_EDITORIAL).sort()).toEqual(["ahmedabad","bhilwara","delhi","jaipur","mumbai"]);
   const paragraphs = Object.values(CITY_WEEKEND_EDITORIAL).flatMap(x=>[x.morning,x.afternoon,x.evening]);
   expect(new Set(paragraphs).size).toBe(15);
+});
+
+test("seasonal guide separates ideas from scheduled events", () => {
+  const guide = SEARCH_GUIDES.find(g => g.slug === "christmas-new-year-meetup-ideas")!;
+  expect(guide.sections.length).toBe(5);
+  expect(guide.sections.map(s => s.answer).join(" ")).toContain("no seasonal Minglos event is confirmed by this guide");
+  expect(guide.description.length).toBeLessThanOrEqual(160);
 });
