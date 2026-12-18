@@ -1,0 +1,52 @@
+name: Host promotion production checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/host-promotion-checks.yml'
+      - 'web/src/components/admin/Users.tsx'
+      - 'web/src/components/admin/users.css'
+      - 'web/src/components/profile/BookingWhatsAppSettings.tsx'
+      - 'web/src/components/pages/ProfilePage.tsx'
+      - 'web/tests/audit/**'
+      - 'email-relay/host-promotion*'
+      - 'supabase/functions/host-promotion*/**'
+      - 'supabase/functions/_shared/booking-whatsapp.ts'
+      - 'supabase/migrations/*direct_host_promotion.sql'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Host congratulations email template and relay tests (mocked)
+        run: node --test ../email-relay/host-promotion-sender.test.cjs
+      - name: Host promotion and WhatsApp SQL regressions (disposable database)
+        run: node --experimental-strip-types tests/audit/booking-whatsapp-api.mjs
+      - name: Build production-shaped local export
+        env:
+          NEXT_PUBLIC_BASE_PATH: ""
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+      - run: node scripts/search-export-audit.mjs out production
+      - run: npx playwright install --with-deps chromium
+      - name: User management and direct host promotion browser regressions (mocked)
+        env:
+          HOST_PLAYWRIGHT_CHROMIUM: "1"
+          PROFILE_FILTER: 'direct host promotion|user directory searches'
+        run: node tests/audit/admin-desk-regression.cjs

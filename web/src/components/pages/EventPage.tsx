@@ -18,7 +18,7 @@ import { useApp } from "../AppProvider";
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { canonicalEventTarget } from "@/lib/public-event-path";
@@ -32,7 +32,7 @@ import { PhotoStrip } from "../Photos";
 import { AreaMap } from "../AreaMap";
 import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
-import { usePastPhoto } from "../Diary";
+import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
@@ -135,7 +135,6 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   }, [e, customLoaded]);
 
   const uploads = useTypeUploads();
-  const { photoFor } = usePastPhoto(e && e.day < 0 ? e.city : undefined);
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
   useSeoHead(e && !indexed ? { ...eventSeo(e, counts?.approved_seats ?? null),
@@ -156,6 +155,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
+  const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
   useEffect(() => {
     if (!e) return;
     const nearbyDeadlines = upcoming
@@ -230,14 +230,16 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
     </section>
   );
 
-  const pastPhoto = e.day < 0 ? photoFor(e) : null;
+  const phase = eventPhase(e, clock);
+  const ended = phase === "ended";
+  const pastPhoto = ended ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
   const cat = catOf(e.cat);
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
-  const media = eventPageMedia(e.id);
+  const media = ended ? null : eventPageMedia(e.id);
   const recap = eventAlbumPhotos(e.id);
-  const gallery = media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
+  const gallery = ended ? recap : media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
@@ -245,9 +247,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
-  const phase = eventPhase(e, clock);
   const closed = state !== "open";
-  const ended = phase === "ended";
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
@@ -268,6 +268,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
+    if (IS_STAGING) return toast("Real payments are disabled in staging.");
     if (closed || e.verified !== true) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
@@ -295,9 +296,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const spotTiming = venueReleased ? "" : ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.`;
   const locationAccess = JSON.stringify([myReq?.status, !!myReq?.paid_at, myReq?.refund_status, venueReleased]);
 
-  const iceQuestion = e.id === "x1125-bhilwara-20261213"
-    ? "If the mic came to you for 30 seconds, what would you sing?"
-    : seatIcebreaker(e);
+  const iceQuestion = seatIcebreaker(e);
   const soloOnly=isSoloEvent(e);
   const friendUnavailable = soloOnly || e.seats < 2 || left === 1;
 
@@ -389,7 +388,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
-    ? lapsed ? "Request closed" : needsPay ? e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
+    ? lapsed ? "Request closed" : needsPay ? !IS_STAGING && e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
     : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : freeBooking ? "Request a free seat" : "Request a seat";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
@@ -441,13 +440,10 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
       </div>
     </div>
   );
-  const poster = media ? (
-      <div className={`ev-hero ${styles.portraitPoster}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={media.poster} alt={`${e.title} event poster`} width={900} height={1125} />
-      </div>
-    ) : (e.day >= 0 || pastPhoto) && (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={pastPhoto ? { ...e, image: pastPhoto } : e} badge={false} /></motion.div>
+  const poster = ended ? (pastPhoto && <div className="ev-hero">
+    <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
+  </div>) : (
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={e} badge={false} /></motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
@@ -492,10 +488,10 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? IS_STAGING ? "Payment pending. Real checkout is disabled in staging." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
-              {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+              {needsPay && !IS_STAGING && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
+              {needsPay && !IS_STAGING && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
@@ -715,7 +711,7 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
 function eventSeo(e: MeetEvent, approvedSeats: number | null) {
   const city = cityName(e.city), url = `${CONFIG.siteUrl}${eventUrl(e)}`;
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const pic = e.photoUrl || e.image;
+  const pic = e.image;
   const image = pic ? (/^https:\/\//.test(pic) ? pic : `${CONFIG.siteUrl}${pic.startsWith(base) ? pic.slice(base.length) : pic}`) : `${CONFIG.siteUrl}/og.png`;
   const about = (e.blurb || `A small hosted ${catOf(e.cat).label.toLowerCase()} plan for people coming solo.`).replace(/\s+/g, " ").trim();
   const upcoming = startsAt(e).getTime() > Date.now();

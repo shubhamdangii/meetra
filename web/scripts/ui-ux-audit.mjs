@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
 const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 const failures = [];
 async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
@@ -88,7 +88,7 @@ try {
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
      await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in kar lo');
+     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}

@@ -162,7 +162,7 @@ begin
       'seat_requested','seat_updated','seat_approved','seat_waitlisted','seat_expired',
       'seat_next','seat_declined','checked_in','host_announced','event_moved',
       'host_app_shortlisted','host_app_call_scheduled','host_app_trial','host_app_approved',
-      'host_app_rejected','host_app_call_updated','event_photos_ready') or private.is_team());
+      'host_app_rejected','host_app_call_updated','saved_seat_available','event_photos_ready') or private.is_team());
 end $$;
 
 create or replace function private.enqueue_booking_whatsapp()

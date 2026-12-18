@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
-import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, weekCounts, isDiscoveryEvent } from "@/lib/events";
+import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { absUrl, store } from "@/lib/store";
 import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
@@ -27,8 +27,7 @@ type Ctx = {
   today: Date;
   all: MeetEvent[]; upcoming: MeetEvent[]; past: MeetEvent[];
   byId: (id: string) => MeetEvent | undefined;
-  /** Published, upcoming or live events in a city this week (Monday to Sunday). */
-  weekCount: (citySlug: string) => number;
+  cityEventSummary: (citySlug: string) => string | null;
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
@@ -223,16 +222,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
-  const [weekClock, setWeekClock] = useState(0);
+  const [eventClock, setEventClock] = useState(0);
   useEffect(() => {
     if (!ready) return;
-    const refresh = () => setWeekClock(Date.now());
+    const refresh = () => setEventClock(Date.now());
     refresh();
     const timer = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [ready]);
-  const perWeek = useMemo(() => weekCounts(data.all, today, weekClock || Date.now()), [data, today, weekClock]);
+  const cityCounts = useMemo(() => cityEventCounts(data.all, eventClock || Date.now()), [data, eventClock]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
   useEffect(() => {
     if (!ready) return;
@@ -269,7 +268,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId: (id) => index.get(id),
-    weekCount: (slug) => perWeek[slug] ?? 0,
+    cityEventSummary: slug => {
+      if (!customLoaded || planError) return null;
+      const { live, upcoming } = cityCounts[slug] ?? { live: 0, upcoming: 0 };
+      return live && upcoming ? `${live} live · ${upcoming} upcoming`
+        : live ? `${live} live` : upcoming ? `${upcoming} upcoming` : "No scheduled events yet";
+    },
     adminAll: adminData, adminById: (id) => adminIndex.get(id),
     city,
     setCity: selectCity,

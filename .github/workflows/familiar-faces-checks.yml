@@ -1,0 +1,40 @@
+name: Familiar Faces release checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/src/components/FamiliarFaces.tsx'
+      - 'web/src/components/familiar-faces.css'
+      - 'supabase/migrations/20261216120000_familiar_faces.sql'
+      - 'web/tests/audit/familiar-faces-db.mjs'
+      - '.github/workflows/familiar-faces-checks.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Familiar Faces isolated PostgreSQL privacy tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/familiar-faces-pg" --no-save --ignore-scripts --no-audit @electric-sql/pglite@0.3.14
+          PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/familiar-faces-db.mjs
+      - name: Build production export without deploying
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
+          NEXT_PUBLIC_BASE_PATH: ""
+      - run: node scripts/search-export-audit.mjs out production

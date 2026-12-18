@@ -13,7 +13,7 @@ import { buzz, CountUp, Gallery, Wavy } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
-import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeImages, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeCover, startsAt, runningCover } from "@/lib/events";
 import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
@@ -26,8 +26,9 @@ import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-c
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
-import { DEFAULT_TRENDING_GAME, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
-import trendingStyles from "./HomepageTrending.module.css";
+import { DEFAULT_TRENDING_GAME, TRENDING_GAMES, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
+import { HomepageGameCarousel } from "./HomepageGameCarousel";
+import { EXTRA_GAMES } from "@/lib/extra-games";
 import { getSupabase } from "@/lib/supabase";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
@@ -392,7 +393,7 @@ export function Steps({ items }: { items: string[][] }) {
    ========================================================= */
 
 /** Event cover art: its selected image, else the illustrated cover for its event type. */
-const coverOf = (e: MeetEvent) => runningCover(e) || e.image || typeImages(e.eventType)[0] || null;
+const coverOf = (e: MeetEvent) => runningCover(e) || e.image || typeCover(e.eventType) || null;
 const short = (t: string) => t.split(" · ")[0];
 
 /** The everyday habit each kind of plan replaces (only kinds that have a live plan are shown). */
@@ -472,7 +473,10 @@ const SWAP_INTERVAL_MS = 2000;
 const HERO_PREVIEWS = [
   "Boards & Chai", "Acoustic Jam", "Pottery & Chai", "Run & Coffee", "Street Food Walk",
   "Book Swap", "Cake Painting", "Heritage Walk", "Karaoke Chaos", "Supper Club",
-].map(type => ({ type, image: typeImages(type)[0] })).filter(p => !!p.image);
+].flatMap(type => {
+  const image = typeCover(type);
+  return image ? [{ type, image }] : [];
+});
 
 function HangingHeroCards() {
   const { events: publicPaths } = usePublicContentPaths();
@@ -627,8 +631,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
       <CircularCarousel
         items={cards.map(item => ({
-          src: carouselImage(item.kind === "event" ? coverOf(item.event) ?? "" : item.kind === "host" ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/host-cover.webp` :
-            item.image ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/landing/${item.image}.webp` : typeImages(item.type)[0] ?? ""),
+          src: carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
@@ -1066,10 +1069,7 @@ export function BeenThere() {
 /* ---------- Trending games ---------- */
 // Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
 const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
-const homeGamePicks = [
-  { id: "housie", name: "Housie" },
-  { id: DEFAULT_TRENDING_GAME, name: "Secret Santa" },
-];
+const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.id, game.name]));
 const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
 
 export function HomepageTrendingGames() {
@@ -1105,11 +1105,10 @@ export function HomepageTrendingGames() {
     .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
     .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
     .map(row => row.game_id);
-  const otherGames = [...new Set([...homeGamePicks.map(pick => pick.id), ...rankedPicks, ...defaultMoreGames])]
-    .filter(id => id !== game.id)
-    .map(id => homeGamePicks.find(pick => pick.id === id) ?? trendingGame(id))
-    .filter(pick => pick !== undefined)
-    .slice(0, 3);
+  const carouselGames = [...new Set([...EXTRA_GAMES.map(game => game.id), ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
+    .filter(id => id !== game.id && homeGames.has(id))
+    .map(id => ({ id, name: homeGames.get(id)! }));
+  carouselGames.push({ id: game.id, name: game.name });
   const cover = trendingCover(game.id);
   const gameHref = gamePath(game.id);
   return (
@@ -1132,22 +1131,7 @@ export function HomepageTrendingGames() {
           <img src={cover} {...responsiveImage(cover, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />
         </Link>
       </Reveal>
-      <div className={trendingStyles.heading}>
-        <h3 id="more-trending-games">More games to play</h3>
-        <Link href="/games/">All games <span aria-hidden="true">→</span></Link>
-      </div>
-      <ul className={trendingStyles.cards} aria-labelledby="more-trending-games">
-        {otherGames.map(pick => (
-          <li key={pick.id}>
-            <Link className={trendingStyles.card} href={gamePath(pick.id)} prefetch={false}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/games/thumbnails/${pick.id}-360.webp`}
-                width={360} height={240} alt="" loading="lazy" decoding="async" />
-              <span>{pick.name}<span aria-hidden="true">→</span></span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <HomepageGameCarousel games={carouselGames} />
     </section>
   );
 }

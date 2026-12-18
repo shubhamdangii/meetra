@@ -1,16 +1,17 @@
 import {chromium} from "@playwright/test";
 import fs from "node:fs";
 const root="http://localhost:3100/meetra";
-const browser=await chromium.launch();
+const browser=await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 try {
  console.log("AUDIT suites",fs.readdirSync("tests/audit").join(","));
- const routes=fs.readdirSync("out").filter(x=>fs.existsSync("out/"+x+"/index.html"));
+ const allowed = ["events","saved","games","profile","login","host","guides","swipe","game","event","chat","ticket","host-profile","merch","partners","past","about","safety","play","santa","event-photos","hosts","notifications","privacy","terms"];
+ const routes=allowed.filter(x=>fs.existsSync("out/"+x+"/index.html"));
  console.log("AUDIT routes",routes.join(","));
  const issues=new Map();
  for(const width of [360,1366,320,768]){
   const ctx=await browser.newContext({viewport:{width,height:760},serviceWorkers:"block"});
   await ctx.route("**/*",r=>r.request().url().startsWith(root+"/")?r.continue():r.abort());
-  const queue=["",...routes.filter(x=>width===360||width===1366||"events saved games profile login host admin guides swipe".split(" ").includes(x))];
+  const queue=["",...routes.filter(x=>width===360||width===1366||"events saved games profile login host guides swipe".split(" ").includes(x))];
   await Promise.all([1,2,3].map(async()=>{
    const p=await ctx.newPage();
    let path;

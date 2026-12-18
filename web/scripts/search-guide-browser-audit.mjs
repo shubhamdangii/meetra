@@ -2,7 +2,7 @@
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
 const base = "http://localhost:3100/meetra/";
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 let checked = 0;
 try {
  for (const width of [390,1366]) {

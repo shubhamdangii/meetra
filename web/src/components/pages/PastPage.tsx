@@ -3,17 +3,24 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DiaryCards, DiaryView, useHostedMemories } from "../Diary";
 import { useApp } from "../AppProvider";
+import { cityName } from "@/lib/events";
 import { Empty, MemoryGridSkeleton } from "../ui";
 
 export default function PastPage() {
   // /past/?diary=<plan> opens one photo diary
-  const diary = useSearchParams().get("diary");
+  const params = useSearchParams();
+  const diary = params.get("diary");
   if (diary) return <div className="wrap"><DiaryView key={diary} planRef={diary} /></div>;
-  return <PastList />;
+  return <PastList requestedCity={params.get("city")} />;
 }
 
-function PastList() {
+function PastList({ requestedCity }: { requestedCity: string | null }) {
   const { city } = useApp();
+  const selectedCity = requestedCity && /^[a-z0-9-]+$/.test(requestedCity) && requestedCity !== "all" ? requestedCity : city;
+  return <CityPastList key={selectedCity} city={selectedCity} />;
+}
+
+function CityPastList({ city }: { city: string }) {
   const { rows: memories, loading, error, reload } = useHostedMemories(city, true);
   return (
     <div className="wrap">
@@ -23,7 +30,7 @@ function PastList() {
         <p>Browse previous meetup listings and shared memories. Photos and guest feedback appear when available.</p>
       </section>
       <section className="past-memories">
-        <div className="group-head"><h3>Past meetup archive</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${memories?.length ?? 0} event${memories?.length === 1 ? "" : "s"}`}</span></div>
+        <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${memories?.length ?? 0} event${memories?.length === 1 ? "" : "s"}`}</span></div>
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : memories?.length
           ? <DiaryCards rows={memories} />
           : <Empty title="No past events yet.">Past approved meetup listings will appear here.</Empty>}

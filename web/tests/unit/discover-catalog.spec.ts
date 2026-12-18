@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { discoverPlans } from "../../src/lib/discover-catalog";
-import { DISCOVER_TYPES, ideaFromRef } from "../../src/lib/events";
+import { DISCOVER_TYPES, eventCoverChoices, eventCoverPath, ideaFromRef } from "../../src/lib/events";
 import { CONFIG } from "../../src/lib/config";
 import { GIFT_SPORTS, sportEventCover } from "../../src/lib/gift-sports";
 import { templateIsAvailable } from "../../src/lib/template-cities";
@@ -39,4 +39,17 @@ test("sports use their own illustrated cover, and existing vote references remai
     expect(sportEventCover("Padel", "/images/gift-sports/badminton.webp")).toBe("/images/gift-sports/padel-editorial.webp");
     expect(sportEventCover("Padel", "https://example.test/upload.webp")).toBe("https://example.test/upload.webp");
   } finally { delete CONFIG.cities.ahmedabad; }
+});
+
+test("Discover and the cover picker use the illustrated series while replacing photo covers", () => {
+  const type = "Bluff & Deal";
+  const defaultCover = "/images/template-covers/bluff-and-deal/2.webp";
+  const choices = eventCoverChoices(type, "games", "ahmedabad");
+  expect(choices[0].src).toBe(defaultCover);
+  expect(choices).toHaveLength(3);
+  expect(discoverPlans("ahmedabad").find(plan => plan.type === type)?.image).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "/images/events/Bluff%20%26%20Deal/cover.webp")).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "https://example.test/event.webp")).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "/images/events/Bluff%20%26%20Deal/IMG_1890.jpg")).toBe(defaultCover);
+  expect(eventCoverPath(type, "ahmedabad", "/images/template-covers/bluff-and-deal/1.webp")).toBe(choices[1].src);
 });

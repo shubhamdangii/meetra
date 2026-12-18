@@ -263,15 +263,15 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <section className={styles.empty} aria-labelledby="explore-empty-title">
-          <h2 id="explore-empty-title">{active.length
+          <h2 id="explore-empty-title">{base.length
             ? solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : "No meetups match these filters."
             : `No upcoming meetups in ${selected?.name ?? "your city"} yet.`}</h2>
-          <p>{q ? "Try fewer words or clear your search." : date || when !== "all" ? "Try a different date or browse all dates." : active.length ? "Remove a filter to see more plans." : "Choose another city from the city menu or suggest a plan here."}</p>
+          <p>{q ? "Try fewer words or clear your search." : date || when !== "all" ? "Try a different date or browse all dates." : base.length ? "Remove a filter to see more plans." : "Choose another city from the city menu or suggest a plan here."}</p>
           <div className={styles.actions}>
             {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
             {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
-            {active.length > 1 || (nFilters > 0 && !date && when === "all") ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : null}
-            {!active.length && <><Link className="btn btn-white" href="/swipe/">Suggest a plan</Link><NotHost><Link className="btn btn-white" href="/host/">Host a meetup</Link></NotHost></>}
+            {nFilters > (date || when !== "all" ? 1 : 0) ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : null}
+            {!base.length && <><Link className="btn btn-white" href="/swipe/">Suggest a plan</Link><NotHost><Link className="btn btn-white" href="/host/">Host a meetup</Link></NotHost></>}
           </div>
         </section>
       )}

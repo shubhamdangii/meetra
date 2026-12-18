@@ -23,6 +23,12 @@ export function useTribes() {
 export function TribeSettings() {
  const auth=useAuth(); return <TribeForm key={auth.me?.id||"guest"}/>;
 }
+const shortTribeName: Record<string, string> = {
+  "Fitness lovers": "Fitness fans",
+  "Board game lovers": "Board gamers",
+  "New in the city": "New in town",
+};
+
 function TribeForm(){
  const auth=useAuth(); const prefs=useTribes();
  const [draft,setDraft]=useState<string[]|null>(null),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
@@ -35,11 +41,11 @@ function TribeForm(){
  }
  return <section className="tribe-panel" id="my-tribe" aria-labelledby="tribe-title">
    <span className="eyebrow">Make it yours</span><h2 id="tribe-title">Find My Tribe</h2>
-   <p>Choose the things you enjoy. We'll prioritise matching plans in Explore and Discover. Your choices stay private.</p>
+   <p>Pick what you enjoy and we’ll suggest more plans that fit. Your interests stay private.</p>
    {!auth.session?<button className="btn btn-sun" onClick={()=>auth.requireLogin("/profile/#my-tribe")}>Sign in to choose interests</button>:<>
-   <div className="tribe-options">{TRIBES.map(t=><button key={t.id} type="button" aria-pressed={selected.includes(t.id)} disabled={prefs.busy||saving||!!prefs.error} onClick={()=>{setNotice("");setDraft(selected.includes(t.id)?selected.filter(x=>x!==t.id):[...selected,t.id]);}}>{t.icon} {t.name}</button>)}</div>
+   <div className="tribe-options">{TRIBES.map(t=><button key={t.id} type="button" aria-pressed={selected.includes(t.id)} disabled={prefs.busy||saving||!!prefs.error} onClick={()=>{setNotice("");setDraft(selected.includes(t.id)?selected.filter(x=>x!==t.id):[...selected,t.id]);}}><span aria-hidden="true">{t.icon}</span><span>{shortTribeName[t.name] ?? t.name}</span></button>)}</div>
    {prefs.error&&<p role="alert">{prefs.error} <button className="linkish" onClick={()=>location.reload()}>Retry</button></p>}
-   <button className="btn btn-sun" disabled={saving||prefs.busy||!!prefs.error||draft===null} onClick={()=>void save()}>{saving?"Saving…":"Save my interests"}</button> <Link className="btn btn-white" href="/events/?tribe=1">Explore my tribe →</Link>
+   <div className="tribe-actions"><button className="btn btn-sun" disabled={saving||prefs.busy||!!prefs.error||draft===null} onClick={()=>void save()}>{saving?"Saving…":"Save my interests"}</button> <Link className="btn btn-white" href="/events/?tribe=1">Explore my tribe →</Link></div>
    {notice&&<p role="status">{notice}</p>}</>}
  </section>;
 }

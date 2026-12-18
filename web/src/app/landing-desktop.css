@@ -131,7 +131,3 @@
 }
 
 /* Crawlable city navigation, without a new popup or location permission. */
-.seo-city-discovery { margin-block: 2rem 3rem; }
-.seo-city-discovery p { margin: .5rem 0 1rem; }
-.seo-city-links { display: flex; flex-wrap: wrap; gap: .65rem; }
-.seo-city-links .btn { white-space: normal; text-align: left; max-width: 100%; }

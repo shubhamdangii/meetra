@@ -10,6 +10,7 @@ import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
 import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
+import exploreCard from "./ExploreEventCard.module.css";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -156,13 +157,20 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const free = hasFreeBooking(e);
   const animated = !compact && !ended;
   const tilt = useTilt(6);
+  const bookingDetails = !ended && (
+    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`}>
+      {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
+      {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
+        {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
+    </div>
+  );
   return (
-    <motion.article className={`card${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+    <motion.article className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
       initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
       whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
       <span className="glare" aria-hidden="true" />
-      <Poster e={e} freeBooking={false} />
+      <Poster e={e} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
       {!ended && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
@@ -174,12 +182,9 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
         <div className="event-card-line card-place" title={place}>{place}</div>
         {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostTba(e) ? "Host to be announced" : hostLine(e)}</CardDetail>
-        <div className="card-foot">
-          {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
-          {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
-            {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
-        </div></>}
+        {!compact && bookingDetails}</>}
       </div>
+      {compact && bookingDetails}
       <Link className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );

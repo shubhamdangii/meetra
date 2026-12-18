@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 // Static fixtures keep booking data out of the layout test.
 const card=(status)=>`<article class="plan-row is-past"><a class="history-link"><span class="history-meta"><time>17 Dec 2026</time><span class="history-badge">${status}</span></span><div class="history-body"><div class="plan-thumb poster">🎲</div><span class="history-copy"><b>Board Games &amp; Chai with friends in the city</b><span>Connaught Place, Delhi</span><span>7:00 pm</span></span><span class="history-chevron">›</span></div></a>${status==='Attended'?'<div class="history-photos">'+'<button></button>'.repeat(4)+'</div><div class="rate-box"><div class="rate-stars">'+'<button>★</button>'.repeat(5)+'</div></div>':'<p class="paid-tag">Refund needs attention. Contact support.</p>'}</article>`;
 
-const browser=await chromium.launch();
+const browser=await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 try {
   const page=await browser.newPage();
   await page.route("**/*", route=>route.abort());

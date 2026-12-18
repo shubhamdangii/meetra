@@ -12,7 +12,6 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
-import { waCall, validWaRequest, type WaReq } from "@/lib/whatsapp-login";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, loginReturnPath, whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
@@ -21,7 +20,7 @@ import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { FamiliarFacesSettings } from "../FamiliarFaces";
 import { MinglosJourney } from "../profile/MinglosJourney";
-import { usePushToggle } from "../Notifications";
+import { DeviceNotificationSetting } from "../Notifications";
 import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
 type Form = {
@@ -60,8 +59,6 @@ function ProfileForm() {
   const auth = useAuth();
   const host = useHostIdentity();
   const hostHref = host ? ownHostProfileHref(host) : null;
-  const push = usePushToggle();
-  const [pushHelp, setPushHelp] = useState(false);
   const { toast, city, cities } = useApp();
   const router = useRouter();
   const [f, setF] = useState<Form>(EMPTY);
@@ -71,11 +68,10 @@ function ProfileForm() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [photoMsg, setPhotoMsg] = useState("");
   const [verifyMsg, setVerifyMsg] = useState("");
-  const [link, setLink] = useState<WaReq | null>(null);
+  const [link, setLink] = useState<{ code: string; waNumber: string; waLink: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
-  const linkPoll = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const linkActive = useRef(false);
+  const linkPoll = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = auth.me;
   const saveLock = useRef(false);
   const uploadLock = useRef(false);
@@ -119,13 +115,13 @@ function ProfileForm() {
     if (!loaded || !auth.session) return;
     const scroll = () => {
       const target = window.location.hash.slice(1);
-      if (target === "my-tribe" || target === "phone-card" || target === "familiar-faces-settings") document.getElementById(target)?.scrollIntoView({ block: "start" });
+      if (target === "my-tribe" || target === "phone-card") document.getElementById(target)?.scrollIntoView({ block: "start" });
     };
     const frame = requestAnimationFrame(scroll);
     window.addEventListener("hashchange", scroll);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
   }, [loaded, auth.session?.user.id]);
-  useEffect(() => () => { linkActive.current = false; if (linkPoll.current) clearTimeout(linkPoll.current); }, [auth.session?.user.id]);
+  useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
   useEffect(() => {
@@ -187,28 +183,18 @@ function ProfileForm() {
   }
 
   async function verifyWhatsApp() {
-    if (!auth.client || linkActive.current) return;
-    if (!/^[6-9]\d{9}$/.test(f.phone)) return setVerifyMsg("Enter a valid 10-digit WhatsApp number.");
-    linkActive.current = true;
-    const client = auth.client;
-    setVerifyMsg("Getting your verification message…");
-    const data = await waCall(client, { action: "start", purpose: "link", phone: f.phone });
-    if (!linkActive.current) return;
-    if (!validWaRequest(data)) { linkActive.current = false; return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now."); }
+    if (!auth.client) return;
+    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start", purpose: "link" } });
+    if (error || data?.error) return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now.");
     setLink(data); setVerifyMsg("");
-    const check = async () => {
-      if (!linkActive.current) return;
-      if (Date.parse(data.expiresAt) <= Date.now()) {
-        linkActive.current = false; setLink(null); setVerifyMsg("That code expired. Tap Verify again."); return;
-      }
-      const d = await waCall(client, { action: "poll", id: data.id, secret: data.secret });
-      if (!linkActive.current) return;
-      if (!d || d.status === "pending") { linkPoll.current = setTimeout(check, 2500); return; }
-      linkActive.current = false; setLink(null);
+    if (linkPoll.current) clearInterval(linkPoll.current);
+    linkPoll.current = setInterval(async () => {
+      const r = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: data.id, secret: data.secret } });
+      const d = r.data; if (!d || d.status === "pending") return;
+      clearInterval(linkPoll.current!); setLink(null);
       if (d.linked) { set("phone", d.phone.replace(/^\+91/, "")); await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓"); }
       else setVerifyMsg(d.error || (d.status === "expired" ? "That code expired. Tap Verify again." : "Couldn't verify. Tap Verify again."));
-    };
-    linkPoll.current = setTimeout(check, 2500);
+    }, 2500);
   }
 
   async function save(ev: React.FormEvent) {
@@ -288,7 +274,7 @@ function ProfileForm() {
 
       {needsWhatsApp && <section className="pf-whatsapp-reminder" aria-labelledby="pf-whatsapp-title">
         <div><h2 id="pf-whatsapp-title">Add your WhatsApp number</h2><p>Add your number for future meetup updates and venue reminders. Your number stays private.</p></div>
-        <Link className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</Link>
+        <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
       </section>}
 
       <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
@@ -320,7 +306,7 @@ function ProfileForm() {
               </select></div>
             {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="My favorite reason to get out of the house is…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Or try this: What could I talk about for hours?</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ Full points (25) · 15+ characters" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
           </div>
         </div>
 
@@ -329,13 +315,13 @@ function ProfileForm() {
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} disabled={!!link} style={{ marginTop: 8 }}>Verify</button>}</div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
               <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b style={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>MINGLOS LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
+                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b>LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
                   <a className="btn btn-sun btn-sm" href={link.waLink} target="_blank" rel="noopener noreferrer">Open WhatsApp &amp; send</a>
                   <p className="wa-wait" style={{ marginTop: 10 }}><span className="spinner" aria-hidden="true" /> Waiting for your message…</p>
                 </motion.div>
@@ -392,21 +378,8 @@ function ProfileForm() {
       <TribeSettings />
       <FamiliarFacesSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
-        <div><span className="eyebrow">Your settings</span><h2 id="notify-settings-title">Notifications</h2>
-          <p className="muted">Turn on device alerts for booking and plan updates. In-app notifications are always available.</p>
-          {push.state === "unknown" && <small className="notify-state">Checking this device…</small>}
-          {push.state === "error" && <small className="notify-state">Couldn’t verify device registration. Try enabling again.</small>}
-          {push.state === "install" && <small className="notify-state">iPhone/iPad: install Minglos on your Home Screen to receive push alerts.</small>}
-          {push.state === "on" && <small className="notify-state on">On for this device</small>}
-          {push.state === "off" && <small className="notify-state">Off for this device</small>}
-          {push.state === "denied" && <small className="notify-state">Blocked by browser settings. Open the site settings beside your address bar, allow Notifications, then reload this page.</small>}
-          {push.state === "unsupported" && <small className="notify-state">This browser or device does not support push alerts. Try a supported browser.</small>}
-          {push.message && <p role="status" className="notify-feedback">{push.message}</p>}
-          {pushHelp && <div role="status" className="notify-feedback">{push.state === "install" ? "Open minglos.in in Safari, tap Share → Add to Home Screen, open the Minglos icon, log in and return to Profile → Enable." : "Open browser site settings and allow Notifications for minglos.in. On mobile, also check the system notification settings. Then return here and reload."}</div>}
-        </div>
-        {push.state === "on" ? <button className="btn btn-white btn-sm" type="button" disabled={push.busy} onClick={async () => { if (!await push.disable()) toast("Could not turn off notifications on this device."); }}>Disable</button>
-          : ["install","denied","unsupported"].includes(push.state) ? <button className="btn btn-white btn-sm" type="button" aria-expanded={pushHelp} onClick={() => setPushHelp(v => !v)}>How to enable</button>
-          : <button className="btn btn-ink btn-sm" type="button" disabled={push.busy || push.state === "unknown"} onClick={async () => { await push.enable(); }}>{push.busy ? "Enabling…" : "Enable"}</button>}
+        <h2 id="notify-settings-title">Device notifications</h2>
+        <DeviceNotificationSetting />
       </section>}
 
       {auth.session && <BookingWhatsAppSettings />}

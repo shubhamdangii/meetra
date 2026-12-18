@@ -1,5 +1,6 @@
 import "@/components/approved-ux.css";
 import "./member-ui.css";
+import "./account-event-controls.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png?v=3` },
   referrer: "strict-origin-when-cross-origin",
   ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
   manifest: `${BASE}/manifest.webmanifest`,
@@ -76,7 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={`${BASE}/typography.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/free-booking.css?v=1`} />
         <link rel="stylesheet" href={`${BASE}/responsive-wrap.css?v=1`} />
-        <link rel="stylesheet" href={`${BASE}/brand.css?v=1`} />
+        <link rel="stylesheet" href={`${BASE}/brand.css?v=3`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>

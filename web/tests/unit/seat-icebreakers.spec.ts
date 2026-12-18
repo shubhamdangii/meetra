@@ -33,3 +33,8 @@ test("saving an answer preserves its prompt and accepts old plain answers", () =
   expect(readSeatIcebreaker("An answer sent before prompts varied")).toEqual({ answer: "An answer sent before prompts varied" });
   expect(formatSeatIcebreaker(question, "a".repeat(300))).toHaveLength(300);
 });
+
+test("a custom weekend trip gets a straightforward trip question", () => {
+  const p = seatIcebreaker({ id: "x123", title: "Jibhi & Shoja weekend", eventType: null, cat: "outing" });
+  expect(p).toMatch(/the trip|this trip/);
+});

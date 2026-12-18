@@ -1,5 +1,5 @@
 import {chromium,expect} from '@playwright/test';
-const browser=await chromium.launch();
+const browser=await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 try {
  const page=await browser.newPage({serviceWorkers:'block'});
  await page.route('**/*',r=>r.request().url().startsWith('http://localhost:3100/')?r.continue():r.abort());

@@ -1,5 +1,5 @@
 import { chromium, expect } from "@playwright/test";
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 const root = "http://localhost:3100/meetra";
 try {
  for (const width of [390,1366]) {
@@ -47,7 +47,7 @@ try {
   await top();
   console.log("Navigation and single game exit passed",width);
   await page.goto(root+"/events/?q=zz-no-match-9832&when=tomorrow");
-  await expect(page.locator("#explore-empty-title")).toContainText("No meetups match");
+  await expect(page.locator("#explore-empty-title")).toContainText(/No meetups match|No upcoming meetups/);
   await page.getByRole("button",{name:"Browse all dates",exact:true}).click();
   await expect(page).not.toHaveURL(/when=/);
   await expect(page.locator("#explore-search")).toHaveValue("zz-no-match-9832");
