@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { cityPageGroups } from "@/lib/city-seo";
-import { citySeoTopics, localTopicIdea } from "@/lib/city-topics";
+import { citySeoTopics, localTopicIdea, localTopicPlanning } from "@/lib/city-topics";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
@@ -35,6 +35,7 @@ export default async function Page({ params }: Props) {
   const data = await listingFor(params);
   if (!data) notFound();
   const { listing, group, path, title, topic } = data;
+  const local = topic && localTopicPlanning(listing.slug, topic.slug);
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
     {group.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />}
@@ -46,8 +47,9 @@ export default async function Page({ params }: Props) {
       <p>These are possible formats, not scheduled events.</p>
       <ul className={styles.events}>{[...topic.ideas, localTopicIdea(listing.slug, topic.slug)].filter((idea): idea is string => typeof idea === "string").map(idea => <li key={idea}>{idea}</li>)}</ul>
       <p><Link href="/swipe/">Suggest or vote for meetup ideas</Link> · <Link href="/host/">Apply to host a meetup</Link></p>
+      {local && <section aria-label="Local planning advice"><h2>Planning your meetup in {listing.name}</h2><p>{local[0]}</p><h3>{local[1]}</h3><p>{local[2]}</p></section>}
       <h2>{topic.question}</h2><p>{topic.answer}</p>
-      <p><Link href="/guides/first-solo-meetup/">First meetup guide</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
+      <p><Link href="/guides/first-solo-meetup/">First meetup guide</Link> · <Link href="/guides/booking-prices-and-cancellations/">Booking and prices</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
       <nav aria-label="More meetup topics"><h2>Explore more in {listing.name}</h2><ul>{citySeoTopics(listing.slug).filter(item => item.slug !== topic.slug).map(item => <li key={item.slug}><Link href={`/meetups/${listing.slug}/${item.slug}/`}>{item.label}</Link></li>)}</ul></nav>
     </>}
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>

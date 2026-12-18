@@ -54,9 +54,14 @@ if (mode === "production") {
     return file;
   };
   const jpegFrom = file => sharp(file, { limitInputPixels: 40_000_000 }).rotate()
-    .resize(1200, 630, { fit: "contain", background: "#f7f8ef" })
+    .resize(1200, 630, { fit: "cover", position: "attention" })
     .jpeg({ quality: 81, mozjpeg: true }).toBuffer();
   const logo = await jpegFrom(path.join(root, "og.png"));
+  for (const page of ["events", "swipe", "games", "guides", "past", "host", "hosts", "about", "safety", "merch", "partners", "santa"]) {
+    const html = read(page + "/index.html");
+    await checkShare(html, page);
+    assert.match(metaImage(html), /[?&]v=4$/, "stale share image URL " + page);
+  }
   let eventLogoFallbacks = 0;
   for (const url of eventUrls) {
     const pathname = new URL(url).pathname;
@@ -95,6 +100,7 @@ if (mode === "production") {
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "city canonical: " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex city: " + url);
   }
+  const localAdvice = new Set();
   for (const cityUrl of cityUrls.filter(url => /^\/meetups\/[^/]+\/$/.test(new URL(url).pathname))) {
     const cityPath = new URL(cityUrl).pathname.slice(1);
     for (const slug of ["strangers", "make-friends", "blind-date", "couples", "solo"]) {
@@ -104,9 +110,14 @@ if (mode === "production") {
       const html = read(cityPath + slug + "/index.html");
       assert.ok(html.includes("These are possible formats, not scheduled events."), "missing idea disclaimer");
       assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "topic webpage schema");
+      const local = html.match(/aria-label="Local planning advice"[^>]*>[\s\S]*?<p>([\s\S]*?)<\/p>/)?.[1];
+      assert.ok(local && !localAdvice.has(local), "missing or repeated local editorial paragraph " + url);
+      localAdvice.add(local);
+      const guide = ["solo","strangers"].includes(slug) ? "first-solo-meetup" : "find-local-events";
+      assert.ok(read("guides/" + guide + "/index.html").includes("/" + cityPath + slug + "/"), "guide missing city-topic link " + url);
     }
   }
-  console.log("Checked " + cityUrls.length + " city sitemap entries.");
+  console.log("Checked " + cityUrls.length + " city sitemap entries and " + localAdvice.size + " unique local advice sections.");
   console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");
 }
 console.log("Search export audit passed: "+pages.length+" guides, schema, crawl directives, sitemap, brand and AI navigation ("+mode+").");

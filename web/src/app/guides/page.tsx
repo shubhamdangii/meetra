@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { pageMeta, breadcrumbs, itemList, jsonLd } from "@/lib/seo";
+import { breadcrumbs, itemList, jsonLd } from "@/lib/seo";
+import { sectionMetadata } from "@/lib/content-seo.server";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import styles from "./guides.module.css";
 
-export const metadata = pageMeta({ title: "Social meetup guides & first-timer answers", description: "Practical answers on meeting new people, finding local events, booking seats and meetup safety.", path: "/guides/" });
+export const metadata = sectionMetadata("guides");
 
 export default function Page() {
   return <section className={`wrap page-hero ${styles.guide}`}>
