@@ -44,7 +44,7 @@ type Ctx = {
 const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error("useApp outside AppProvider"); return c; };
 
-async function loadEventCatalogue(from: string) {
+async function fetchEventCatalogue(from: string) {
   const sb = getSupabase()!;
   const [plans, flags] = await Promise.all([
     sb.from("custom_plans").select("*").gte("starts_on", from),
@@ -56,6 +56,16 @@ async function loadEventCatalogue(from: string) {
   return { data: plans.data?.map(p => ({ ...p, verified: byRef.get(p.plan_ref)?.ready === true,
     completedVerified: byRef.get(p.plan_ref)?.completed === true })) as CustomPlan[] | undefined,
     error: plans.error || flags.error };
+}
+
+// Share only concurrent requests, never stale booking or verification data.
+const catalogueInflight = new Map<string, ReturnType<typeof fetchEventCatalogue>>();
+function loadEventCatalogue(from: string) {
+  const pending=catalogueInflight.get(from);
+  if(pending) return pending;
+  const request=fetchEventCatalogue(from).finally(()=>{ if(catalogueInflight.get(from)===request) catalogueInflight.delete(from); });
+  catalogueInflight.set(from,request);
+  return request;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -124,7 +134,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       latitude: c.latitude ?? null, longitude: c.longitude ?? null,
       activated_at: c.activated_at ?? null, is_new: !!c.is_new,
     })).filter((c) => !!c.slug);
-    setCities(rows); setCityCatalog(rows); return rows;
+    setCities(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows); setCityCatalog(rows); return rows;
   }, []);
 
   // Everything that depends on the date or the visitor's browser starts after mount.
@@ -191,7 +201,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reloadHidden = useCallback(() => {
     getSupabase()?.from("hidden_templates").select("key").then(({ data }) => setHidden(new Set(((data ?? []) as { key: string }[]).map((r) => r.key))));
   }, []);
-  useEffect(() => { reloadHidden(); }, [reloadHidden]);
+  const eventDetailPage = /^\/(?:e\/|event(?:\/|$))/.test(path ?? "");
+  useEffect(() => { if (!eventDetailPage || CONFIG.samplePlans) reloadHidden(); }, [reloadHidden,eventDetailPage]);
 
   // Admin "Refresh everyone's cache": when the site version in the database changes, this browser drops its saved
   // copies of the site (pages, code, photos) and reloads once. Logins and personal choices (city, saved plans) stay.
@@ -222,6 +233,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
+  const byId=useCallback((id:string)=>index.get(id),[index]);
   const [eventClock, setEventClock] = useState(0);
   useEffect(() => {
     if (!ready) return;
@@ -236,8 +248,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const sb = getSupabase(); if (!sb) return;
+    let lastRefresh = 0;
     const refresh = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || Date.now()-lastRefresh<1500) return;
+      lastRefresh=Date.now();
       const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
       loadEventCatalogue(from).then(({ data, error }) => { setPlanError(!!error); if (data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
     };
@@ -267,7 +281,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value: Ctx = {
     ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
-    byId: (id) => index.get(id),
+    byId,
     cityEventSummary: slug => {
       if (!customLoaded || planError) return null;
       const { live, upcoming } = cityCounts[slug] ?? { live: 0, upcoming: 0 };

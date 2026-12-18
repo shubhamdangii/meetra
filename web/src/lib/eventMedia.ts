@@ -25,15 +25,16 @@ function loadUploads(force = false): Promise<Uploads> {
 }
 
 /** Photos added from the UI, by event type. Updates everywhere right after a new upload. */
-export function useTypeUploads(): Uploads {
+export function useTypeUploads(enabled = true): Uploads {
   const [u, setU] = useState<Uploads>({});
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     loadUploads().then((x) => { if (alive) setU(x); }, () => {});
     const fn = (x: Uploads) => { if (alive) setU(x); };
     listeners.add(fn);
     return () => { alive = false; listeners.delete(fn); };
-  }, []);
+  }, [enabled]);
   return u;
 }
 

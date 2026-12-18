@@ -21,7 +21,7 @@ import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
 // All four are SIL Open Font License fonts, served locally by Next.js.
-const brand = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], variable: "--font-brand", display: "swap" });
+const brand = Plus_Jakarta_Sans({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-brand", display: "swap" });
 const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap" });
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
@@ -68,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
+        {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}
         <link rel="stylesheet" href={`${BASE}/styles.css?v=full-20261216-low-priority`} />
         <link rel="stylesheet" href={`${BASE}/mobile.css?v=3`} />
         <link rel="stylesheet" href={`${BASE}/spacing-explore.css?v=3`} />

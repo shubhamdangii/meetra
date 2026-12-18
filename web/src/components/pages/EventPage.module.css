@@ -147,3 +147,38 @@
 /* Reserve space while availability and the account state load; keep the actual booking form unchanged. */
 .bookingLoading { min-block-size: 92px; display: flex; align-items: center; }
 .bookingLoading[data-signed-in="true"] { min-block-size: 176px; }
+
+/* Booking details: one alignment grid, no repeated payment paragraphs. */
+.bookingCard:global(.book) { border-radius: 20px; overflow: hidden; }
+.bookingCard .manualPrice:global(.book-top) { display:flex; justify-content:space-between; align-items:center; flex-wrap:nowrap; padding:15px 18px; gap:12px; border-radius:19px 19px 0 0; }
+.manualPrice .fee { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.manualPrice .fee :global(.amt) { font-size:clamp(28px,7vw,36px); line-height:1; letter-spacing:-.045em; }
+.manualPrice .fee small { font-size:12px; line-height:1.25; }
+.manualPrice .availability { display:flex; flex-direction:column; align-items:flex-end; gap:5px; text-align:right; min-width:0; }
+.manualPrice .availability small { font-size:12px; line-height:1.3; }
+.payLaterTag { display:inline-block; border:1px solid currentColor; padding:3px 9px; font-size:11px; line-height:1.4; border-radius:99px; font-weight:700; white-space:nowrap; }
+.bookingCard :global(.book-body) { padding:16px 18px 18px; display:flex; flex-direction:column; gap:14px; }
+.bookingCard .paymentHint { display:flex; align-items:flex-start; gap:10px; padding:11px 12px; color:var(--ink); background:#f5f6ed; border:1px solid #e4e8d8; border-radius:12px; margin:0; }
+.paymentIcon { flex:0 0 23px; width:23px; height:23px; color:#304404; }
+.paymentIcon svg { width:100%; height:100%; }
+.paymentHint strong { display:block; margin:0 0 3px; font-size:14px; line-height:1.35; }
+.paymentHint p { margin:0; padding:0; font-size:13px; line-height:1.5; color:var(--ink-2); }
+.bookingCard .cutoff { margin:0; padding:0 0 12px; border-bottom:1px solid var(--bd); font-size:12px; line-height:1.4; }
+.bookingCard .bookingForm { display:flex; flex-direction:column; gap:14px; margin:0; }
+.bookingForm :global(.field), .bookingForm :global(.check), .bookingForm > p, .bookingForm .companion { margin:0; }
+.bookingForm :global(.field) label { display:block; margin:0 0 7px; font-size:14px; line-height:1.45; }
+.bookingForm .icebreaker textarea { display:block; width:100%; box-sizing:border-box; min-height:74px; padding:10px 12px; font-size:16px; line-height:1.45; border-radius:12px; }
+.bookingForm :global(.check) { display:flex; align-items:center; min-height:44px; gap:9px; font-size:14px; line-height:1.4; }
+.bookingForm :global(.check) input { flex-shrink:0; margin:0; }
+.bookingForm > button[type="submit"] { min-height:48px; margin:0; padding:12px 16px; border-radius:14px; font-size:15px; line-height:1.35; }
+.bookingForm .totalRow { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--bd); padding-top:12px; gap:12px; font-size:14px; }
+.bookingForm > p { font-size:14px; line-height:1.5; }
+@media (max-width:720px) {
+  .bookingCard :global(.book-body) { padding:14px 16px 16px; gap:12px; }
+  .bookingCard .manualPrice:global(.book-top) { padding:14px 16px; }
+  .bookingCard .bookingForm { gap:12px; }
+  .bookingCard .paymentHint { padding:10px; }
+}
+
+.bookingCard .bookingForm .icebreaker textarea { height:auto; max-height:none; resize:vertical; }
+.bookingCard .bookingForm > button[type="submit"] { min-height:48px; }
