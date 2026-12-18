@@ -1,6 +1,6 @@
 // minglos service worker: makes the site installable and quick to reopen.
 // Pages and page data: network first and always revalidated (the host tells browsers "keep for 10 minutes", we ignore that),
-// cached copy only when offline. Site code (hashed file names): cache first. Icons + photos: show the saved copy, refresh it in the background.
+// cached copy only when offline. Site code (hashed file names): cache first. Generated mobile images: cache first per build. Other icons + photos: show the saved copy, refresh it in the background.
 // Never touches Supabase or any other site.
 // BUILD is stamped on every deploy by scripts/fix-export.mjs ("<unix seconds>-<commit>"), so every deploy gets a new worker and a new cache.
 const BUILD = "__BUILD__";
@@ -75,6 +75,7 @@ self.addEventListener("fetch", (e) => {
   } else if (STATIC.test(url.pathname)) {
     e.respondWith(caches.open(V).then(async (c) => {
       const hit = await c.match(req);
+      if (hit && url.pathname.startsWith(B + "/mobile-images/")) return hit;
       const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(req, r.clone()); return r; });
       if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
       return net.catch(async () => (await caches.match(req)) || Response.error());

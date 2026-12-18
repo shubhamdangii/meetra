@@ -1,4 +1,5 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { MyEventPhotoAlbums } from "../EventPhotoAlbums";
@@ -180,7 +181,7 @@ function MemoryPreviews({ photos, title }: { photos: string[]; title: string }) 
     <div className="history-photos" role="group" aria-label={`Photos from ${title}`}>
       {photos.slice(0,4).map((src,i) => <button key={i} type="button" aria-label={`Open photo ${i+1} of ${photos.length} from ${title}`} onClick={()=>setIndex(i)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" loading="lazy" />
+        <img src={src} {...responsiveImage(src, "(max-width: 600px) 24vw, 160px")} decoding="async" alt="" loading="lazy" />
         {i === 3 && photos.length > 4 && <span>+{photos.length-4}</span>}
       </button>)}
     </div>
