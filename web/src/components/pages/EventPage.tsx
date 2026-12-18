@@ -1,4 +1,5 @@
 "use client";
+import type { PublicVenue } from "@/lib/public-venue";
 import { untilStart } from "@/lib/member-time";
 import { usePublicContentPaths, usePublicEventPath } from "../PublicEventLinks";
 import EventShareButton from "../EventShareButton";
@@ -88,14 +89,14 @@ function subscribeDesktopEvent(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export default function EventPage({ eventId, initialSummary }: { eventId?: string; initialSummary?: React.ReactNode }) {
+export default function EventPage({ eventId, initialSummary, publicVenue }: { eventId?: string; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null }) {
   const params = useSearchParams();
   const id = eventId ?? params.get("id") ?? "";
   const auth = useAuth();
-  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} />;
+  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} publicVenue={publicVenue} />;
 }
 
-function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode }) {
+function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null }) {
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
@@ -137,7 +138,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const uploads = useTypeUploads();
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
-  useSeoHead(e && !indexed ? { ...eventSeo(e, counts?.approved_seats ?? null),
+  useSeoHead(e && !indexed ? { title: `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`,
     canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
@@ -447,7 +448,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
       <h2>{desktop ? "Location & arrival" : "Location"}</h2>
-      <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid} />
+      <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid} publicVenue={e.id === rawId && e.verified === true ? publicVenue : null} />
       <details className={styles.disclosure}>
         <summary>Area map</summary>
         {!pt.exact && <p className="muted">Map shows the city centre only; use the area search above for the listed locality. Exact meeting spot is not shown.</p>}
@@ -631,7 +632,7 @@ function EventDetails({ rawId, indexed, initialSummary }: { rawId: string; index
   );
 }
 
-function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; city: string; spotTiming: string; needsPayment: boolean }) {
+function EventLocation({ e, city, spotTiming, needsPayment, publicVenue }: { e: MeetEvent; city: string; spotTiming: string; needsPayment: boolean; publicVenue?: PublicVenue | null }) {
   const auth = useAuth();
   const ref = e.key.startsWith("x") ? e.id : null;
   const meet = useMeetingInfo(auth.client, ref);
@@ -641,6 +642,7 @@ function EventLocation({ e, city, spotTiming, needsPayment }: { e: MeetEvent; ci
   const canShowVenue = !!loc?.allowed && !spotTiming;
   return <>
     <div className={`${styles.location} mg-venue`}>
+      {publicVenue && <p><b>{publicVenue.venue_name}</b> · {publicVenue.street_address}, {publicVenue.locality}, {publicVenue.region} {publicVenue.postal_code}</p>}
       {canShowVenue ? (
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
       ) : e.verified !== true && !meet?.has_pin ? <p className="muted">The public location label is shown above. Meeting arrangements are still being confirmed; entry details will follow after confirmation.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
@@ -704,26 +706,4 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
       </button>}
     </div>
   );
-}
-
-/** Tab title and schema.org Event data for one event page. */
-function eventSeo(e: MeetEvent, approvedSeats: number | null) {
-  const city = cityName(e.city), url = `${CONFIG.siteUrl}${eventUrl(e)}`;
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const pic = e.image;
-  const image = pic ? (/^https:\/\//.test(pic) ? pic : `${CONFIG.siteUrl}${pic.startsWith(base) ? pic.slice(base.length) : pic}`) : `${CONFIG.siteUrl}/og.png`;
-  const about = (e.blurb || `A small hosted ${catOf(e.cat).label.toLowerCase()} plan for people coming solo.`).replace(/\s+/g, " ").trim();
-  const upcoming = startsAt(e).getTime() > Date.now();
-  const availability = eventOfferAvailability(e.seats, approvedSeats, bookingState(e) === "open");
-  return {
-    title: `${e.title} · ${city} · ${CONFIG.brand}`,
-    data: upcoming ? {
-      "@context": "https://schema.org", "@type": "Event", name: e.title, description: about, url, image: [image],
-      startDate: startsAt(e).toISOString(), endDate: endsAt(e).toISOString(),
-      eventStatus: "https://schema.org/EventScheduled", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-      location: { "@type": "Place", name: `${e.area}, ${city}`, address: { "@type": "PostalAddress", addressLocality: city, addressCountry: "IN" } },
-      organizer: { "@type": "Organization", name: CONFIG.brand, url: `${CONFIG.siteUrl}/` },
-      ...(e.priceType !== "estimate" ? { offers: { "@type": "Offer", url, price: e.priceType === "free" ? 0 : e.price, priceCurrency: "INR", ...(availability ? { availability } : {}) } } : {}),
-    } : undefined,
-  };
 }

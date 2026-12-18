@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 const root = path.resolve(process.argv[2] || "out");
 const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
@@ -35,6 +36,28 @@ if (mode === "production") {
     .filter(url => url.startsWith(expected + "/e/"));
   assert.ok(!sitemap.includes(expected + "/event/?"), "legacy noindex event URL in sitemap");
   assert.equal(new Set(eventUrls).size, eventUrls.length, "duplicate event sitemap URLs");
+  const metaImage = html => html.match(/<meta\b[^>]*\bproperty="og:image"[^>]*\bcontent="([^"]+)"[^>]*>/)?.[1];
+  const shareFile = (html, url) => {
+    const tag = metaImage(html);
+    assert.ok(tag, "missing Open Graph image " + url);
+    const imageUrl = new URL(tag);
+    assert.equal(imageUrl.origin, expected);
+    assert.ok(imageUrl.pathname.endsWith(".jpg"), "not a JPEG share card " + url);
+    return path.join(root, imageUrl.pathname.slice(1));
+  };
+  const checkShare = async (html, url) => {
+    const file = shareFile(html, url);
+    const meta = await sharp(file).metadata();
+    assert.equal(meta.format, "jpeg", "share format " + url);
+    assert.equal(meta.width, 1200, "share width " + url);
+    assert.equal(meta.height, 630, "share height " + url);
+    return file;
+  };
+  const jpegFrom = file => sharp(file, { limitInputPixels: 40_000_000 }).rotate()
+    .resize(1200, 630, { fit: "contain", background: "#f7f8ef" })
+    .jpeg({ quality: 81, mozjpeg: true }).toBuffer();
+  const logo = await jpegFrom(path.join(root, "og.png"));
+  let eventLogoFallbacks = 0;
   for (const url of eventUrls) {
     const pathname = new URL(url).pathname;
     assert.match(pathname, /^\/e\/[a-z0-9][a-z0-9-]{0,119}\/$/);
@@ -44,7 +67,26 @@ if (mode === "production") {
     assert.ok(canonical?.includes('href="' + url + '"'), "canonical event URL: " + url);
     const robotsTag = html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0];
     assert.ok(!/\bnoindex\b/i.test(robotsTag ?? ""), "noindex event: " + url);
+    const file = await checkShare(html, url);
+    if (fs.readFileSync(file).equals(logo)) eventLogoFallbacks++;
+    const event = schema(html).find(item => item["@type"] === "Event");
+    if (event) {
+      const address = event.location?.address;
+      for (const key of ["streetAddress","addressLocality","addressRegion","postalCode","addressCountry"]) assert.ok(address?.[key], "public venue field missing " + url + " " + key);
+      assert.equal(address.addressCountry, "IN");
+      assert.ok(event.location?.name, "public venue name " + url);
+    } else assert.ok(schema(html).some(item => item["@type"] === "WebPage"), "event fallback WebPage schema " + url);
   }
+  const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/(games|merch)\/[^/]+\/$/.test(new URL(url).pathname));
+  for (const url of artworkUrls) {
+    const [section, id] = new URL(url).pathname.split("/").filter(Boolean);
+    const html = read(section + "/" + id + "/index.html");
+    const file = await checkShare(html, url);
+    const source = path.join(root, "images", section, section === "games" ? id+".webp" : id+"-cover.webp");
+    assert.ok(fs.readFileSync(file).equals(await jpegFrom(source)), "share card differs from original artwork " + url);
+    assert.ok(!fs.readFileSync(file).equals(logo), "logo used instead of artwork " + url);
+  }
+  console.log("Checked " + artworkUrls.length + " game and merch previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
   const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
   for (const url of cityUrls) {
     const pathname = new URL(url).pathname;
