@@ -104,6 +104,15 @@
 .desktopPoster, .desktopBooking { min-width: 0; }
 .desktopPoster :global(.ev-hero) { border-radius: 18px; box-shadow: var(--sh); }
 .desktopPoster :global(.poster) { aspect-ratio: 4/5; }
+/* Vision board artwork is portrait. Override the global landscape hero frame
+   only on desktop for this artwork; keep the full image visible. */
+.desktopPoster :global(.ev-hero) :global(.poster):has(> img[src*="/template-covers/vision-board/"]) {
+  aspect-ratio: 3 / 4;
+  max-height: none;
+}
+.desktopPoster :global(.ev-hero) :global(.poster) > img[src*="/template-covers/vision-board/"] {
+  object-fit: contain;
+}
 .desktopPoster .portraitPoster { max-width: none; }
 .desktopBooking .heading:global(.ev-head) { margin: 0 0 12px; }
 .desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.3vw, 54px); line-height: 1.12; text-wrap: pretty; letter-spacing: -.035em; }
