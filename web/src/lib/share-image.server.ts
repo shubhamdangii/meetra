@@ -31,7 +31,7 @@ async function coverBytes(source: string) {
 
 const shareJpeg = (image: Buffer) => sharp(image, { limitInputPixels: 40_000_000 })
   .rotate()
-  .resize(1200, 630, { fit: "cover", position: "attention" })
+  .resize(1200, 630, { fit: "cover", position: "centre" })
   .jpeg({ quality: 81, mozjpeg: true })
   .toBuffer();
 

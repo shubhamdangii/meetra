@@ -17,6 +17,6 @@ export const PUBLIC_PAGES = {
   santa: { path: "/santa/", title: "Online Secret Santa draw", description: "Create a Secret Santa room, invite your group and draw names privately. Each person sees their own match on their phone.", source: "/images/games/secret-santa.webp" },
 } as const;
 
-export const shareImagePath = (key: string) => `/share/${key}/image.jpg?v=4`;
+export const shareImagePath = (key: string) => `/share/${key}/image.jpg?v=5`;
 export const gamePath = (id: string) => `/games/${id}/`;
 export const merchPath = (id: string) => `/merch/${id}/`;

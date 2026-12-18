@@ -54,13 +54,13 @@ if (mode === "production") {
     return file;
   };
   const jpegFrom = file => sharp(file, { limitInputPixels: 40_000_000 }).rotate()
-    .resize(1200, 630, { fit: "cover", position: "attention" })
+    .resize(1200, 630, { fit: "cover", position: "centre" })
     .jpeg({ quality: 81, mozjpeg: true }).toBuffer();
   const logo = await jpegFrom(path.join(root, "og.png"));
   for (const page of ["events", "swipe", "games", "guides", "past", "host", "hosts", "about", "safety", "merch", "partners", "santa"]) {
     const html = read(page + "/index.html");
     await checkShare(html, page);
-    assert.match(metaImage(html), /[?&]v=4$/, "stale share image URL " + page);
+    assert.match(metaImage(html), /[?&]v=5$/, "stale share image URL " + page);
   }
   let eventLogoFallbacks = 0;
   for (const url of eventUrls) {
