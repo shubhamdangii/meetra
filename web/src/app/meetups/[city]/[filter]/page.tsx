@@ -8,6 +8,8 @@ import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
 import { shareImagePath } from "@/lib/public-pages";
 import { CityEventList } from "@/components/pages/CityEventList";
+import { topicSearchCopy, topicGuideSlugs } from "@/lib/city-search-copy";
+import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 
 type Props = { params: Promise<{ city: string; filter: string }> };
 export const dynamicParams = false;
@@ -32,7 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!data) return { title: "Meetups unavailable", robots: { index: false } };
   const weekend = data.group.slug === "weekend";
   const description = weekend ? (data.group.events.length ? `Find this weekend's published meetups in ${data.listing.name}. Check dates, activities, fees and availability before requesting a seat.` : `No Minglos meetup dates are currently published for this weekend in ${data.listing.name}. Browse future plans and local ideas.`) : data.topic ? `${data.topic.description} In ${data.listing.name}.` : `Discover ${data.group.events.length} upcoming ${data.group.label.toLowerCase()} events in ${data.listing.name}. Check dates, public areas, prices and how to join Minglos.`;
-  const metadata = pageMeta({ title: data.title, description, path: data.path, image: shareImagePath(`city-${data.listing.slug}-${data.group.slug}`) });
+  const copy = data.topic ? topicSearchCopy(data.topic.slug, data.listing.name, data.group.events.length > 0) : null;
+  const metadata = pageMeta({ title: copy?.title ?? data.title, description: copy?.description ?? description, path: data.path, image: shareImagePath(`city-${data.listing.slug}-${data.group.slug}`) });
   return weekend && !data.group.events.length ? {...metadata, robots: {index:false,follow:process.env.NEXT_PUBLIC_APP_ENV !== "staging"}} : metadata;
 }
 export default async function Page({ params }: Props) {
@@ -54,7 +57,7 @@ export default async function Page({ params }: Props) {
       <p><Link href="/swipe/">Suggest or vote for meetup ideas</Link> · <Link href="/host/">Apply to host a meetup</Link></p>
       {local && <section aria-label="Local planning advice"><h2>Planning your meetup in {listing.name}</h2><p>{local[0]}</p><h3>{local[1]}</h3><p>{local[2]}</p></section>}
       <h2>{topic.question}</h2><p>{topic.answer}</p>
-      <p><Link href="/guides/first-solo-meetup/">First meetup guide</Link> · <Link href="/guides/booking-prices-and-cancellations/">Booking and prices</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
+      <p>{SEARCH_GUIDES.filter(guide => topicGuideSlugs(topic.slug).includes(guide.slug)).map(guide => <span key={guide.slug}><Link href={guidePath(guide.slug)}>{guide.title}</Link> · </span>)}<Link href="/guides/booking-prices-and-cancellations/">Booking and prices</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
       <nav aria-label="More meetup topics"><h2>Explore more in {listing.name}</h2><ul>{citySeoTopics(listing.slug).filter(item => item.slug !== topic.slug).map(item => <li key={item.slug}><Link href={`/meetups/${listing.slug}/${item.slug}/`}>{item.label}</Link></li>)}</ul></nav>
     </>}
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>

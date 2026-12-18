@@ -4,6 +4,7 @@ import { brandPreviewPath } from "@/lib/brand-share";
 import { pageMeta, breadcrumbs, jsonLd, webPage } from "@/lib/seo";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { cityWeekendGroup } from "@/lib/city-seo";
+import { guideLocalTopics } from "@/lib/city-search-copy";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import styles from "../guides.module.css";
 
@@ -22,7 +23,7 @@ export default async function Page({ params }: Props) {
   if (!guide) notFound();
   const cities = await getPublicMeetupCities();
   const path = guidePath(slug);
-  const localTopics = slug === "first-solo-meetup" ? [{ slug: "solo", label: "Solo activities" }, { slug: "strangers", label: "Strangers meetups" }] : (slug === "find-local-events" || slug === "make-new-friends" || slug === "board-game-meetups") ? [{ slug: "make-friends", label: "Make new friends" }, { slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : slug === "speed-friending" ? [{ slug: "strangers", label: "Strangers meetups" }, { slug: "make-friends", label: "Make new friends" }] : slug === "date-night-ideas" ? [{ slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : [];
+  const localTopics = guideLocalTopics(slug);
   return <article className={`wrap page-hero ${styles.guide}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />

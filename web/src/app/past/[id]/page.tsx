@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { DiaryView } from "@/components/Diary";
 import { getPublicMemories, memorySeo } from "@/lib/content-seo.server";
 import { breadcrumbs, jsonLd, pageMeta } from "@/lib/seo";
@@ -26,5 +27,6 @@ export default async function Page({ params }: Props) {
       { name: "Past meetups", path: "/past/" }, { name: memory.name, path: memory.path },
     ])) }} />
     <DiaryView planRef={memory.id} initialSummary={summary} />
+    <p><Link href={`/meetups/${memory.citySlug}/`}>Explore meetups in {memory.city}</Link></p>
   </div>;
 }

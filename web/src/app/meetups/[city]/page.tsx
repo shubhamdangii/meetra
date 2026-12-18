@@ -6,6 +6,8 @@ import { shareImagePath } from "@/lib/public-pages";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import { cityPageGroups, cityDayGroups, CITY_NEIGHBOURHOOD_GUIDE } from "@/lib/city-seo";
 import { CITY_WEEKEND_EDITORIAL } from "@/lib/city-weekend-editorial";
+import { citySearchCopy } from "@/lib/city-search-copy";
+import { getPublicMemories } from "@/lib/content-seo.server";
 import styles from "./listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
 
@@ -22,15 +24,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const listing = (await getPublicMeetupCities()).find(row => row.slug === city);
   if (!listing) return { title: "Meetups unavailable", robots: { index: false } };
   return pageMeta({
-    title: `Meetups & social events in ${listing.name === "Ahmedabad/Gandhinagar" ? "Ahmedabad & Gandhinagar" : listing.name}`,
-    description: listing.events.length ? `Find social meetups, weekend plans and things to do in ${listing.name}. Check dates, prices and seat requests on Minglos.` : `Explore social meetup ideas in ${listing.name}, from making friends to solo activities. Check for new dates or suggest your own plan.`,
+    ...citySearchCopy(listing.name, listing.events.length > 0),
     path: `/meetups/${listing.slug}/`, image: shareImagePath(`city-${listing.slug}`),
   });
 }
 
 export default async function Page({ params }: Props) {
   const { city } = await params;
-  const cities = await getPublicMeetupCities();
+  const [cities, memories] = await Promise.all([getPublicMeetupCities(), getPublicMemories()]);
   const listing = cities.find(row => row.slug === city);
   if (!listing) notFound();
   const groups = cityPageGroups(listing.events, listing.slug);
@@ -38,6 +39,7 @@ export default async function Page({ params }: Props) {
   const dayGroups = cityDayGroups(listing.events);
   const neighbourhood = CITY_NEIGHBOURHOOD_GUIDE[listing.slug];
   const weekendIdeas = CITY_WEEKEND_EDITORIAL[listing.slug];
+  const localMemories = memories.filter(memory => memory.citySlug === listing.slug).slice(-4).reverse();
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: `Upcoming events and social meetups in ${listing.name}`, description: `Browse published Minglos meetup dates and suggested formats in ${listing.name}.`, path })) }} />
@@ -62,7 +64,7 @@ export default async function Page({ params }: Props) {
     <p>Some events have no booking fee; others have a reservation price or estimated costs. The event page explains the price and any extras. <Link href="/guides/free-and-affordable-meetups/">Find free and affordable meetup ideas</Link>.</p>
     <p><Link href="/guides/christmas-new-year-meetup-ideas/">Christmas &amp; New Year meetup ideas</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
     <p><Link href="/swipe/">Suggest a meetup idea</Link> · <Link href="/host/">Apply to host</Link></p>
-    {listing.slug === "bhilwara" && <p><Link href="/past/goransh-live/">Gouransh Is Live — Bhilwara photo diary</Link></p>}
+    {(localMemories.length > 0 || listing.slug === "bhilwara") && <section><h2>Past Minglos meetups in {listing.name}</h2><ul>{listing.slug === "bhilwara" && <li><Link href="/past/goransh-live/">Gouransh Is Live — Bhilwara photo diary</Link></li>}{localMemories.map(memory => <li key={memory.id}><Link href={memory.path}>{memory.name}</Link></li>)}</ul></section>}
     <p><Link href="/events/">Explore all meetups</Link> · <Link href="/past/">Past experiences</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">Meetup guides</Link></p>
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}

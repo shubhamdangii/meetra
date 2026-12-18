@@ -65,3 +65,32 @@ test("local date buckets use India time and exclude ended meetups", () => {
   expect(groups.map(g => g.events)).toEqual([[events[0]], [events[1]]]);
   expect(Object.keys(CITY_NEIGHBOURHOOD_GUIDE).sort()).toEqual(["ahmedabad", "bhilwara", "delhi", "jaipur", "mumbai"]);
 });
+
+import { citySearchCopy, topicSearchCopy, TOPIC_SEARCH, topicGuideSlugs, guideLocalTopics } from "../../src/lib/city-search-copy";
+test("city and topic search snippets are distinct, concise and honest about availability", () => {
+  const titles = new Set<string>();
+  for (const city of ["Ahmedabad/Gandhinagar", "Bhilwara", "Delhi", "Jaipur", "Mumbai"]) {
+    for (const slug of ["city", ...Object.keys(TOPIC_SEARCH)]) {
+      const copy = (hasDates: boolean) => slug === "city" ? citySearchCopy(city, hasDates) : topicSearchCopy(slug, city, hasDates)!;
+      const empty = copy(false);
+      expect(empty.title.length + " · minglos".length).toBeLessThanOrEqual(60);
+      expect(titles.has(empty.title)).toBe(false);
+      titles.add(empty.title);
+      expect(empty.description).toContain("dates are listed yet");
+      expect(empty.description.length).toBeLessThanOrEqual(160);
+      expect(copy(true).description.length).toBeLessThanOrEqual(160);
+      expect(copy(true).description).toContain("published dates");
+    }
+  }
+  expect(titles.size).toBe(30);
+});
+test("contextual guide links use existing public slugs and are reciprocal", () => {
+  for (const slug of Object.keys(TOPIC_SEARCH)) {
+    for (const guide of topicGuideSlugs(slug)) {
+      expect(SEARCH_GUIDES.some(row => row.slug === guide)).toBe(true);
+      expect(guideLocalTopics(guide).some(topic => topic.slug === slug)).toBe(true);
+    }
+  }
+  expect(guideLocalTopics("date-night-ideas").map(topic => topic.slug).sort()).toEqual(["blind-date", "couples"]);
+  expect(guideLocalTopics("free-and-affordable-meetups").map(topic => topic.slug)).toContain("solo");
+});

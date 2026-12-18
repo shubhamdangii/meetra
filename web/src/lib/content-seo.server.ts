@@ -71,7 +71,7 @@ export const getPublicMemories = cache(async () => {
     if (!Number.isFinite(date.getTime())) return [];
     const segment = readableEventSegment(name, id);
     const detail = `${new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(date)} IST · ${publicAreaLabel(area, city)}`;
-    return [{ id, segment, name, city, detail, path: `/past/${segment}/`, source: publicSeoImage(pastEventPhoto(id, covers.get(id))) }];
+    return [{ id, segment, name, city, citySlug: city_slug, detail, path: `/past/${segment}/`, source: publicSeoImage(pastEventPhoto(id, covers.get(id))) }];
   });
 });
 export const memorySeo = (memory: Awaited<ReturnType<typeof getPublicMemories>>[number]) => ({
