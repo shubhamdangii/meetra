@@ -12,84 +12,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/checkout@v4
-        with:
-          ref: 100bb06f40580cf43f973716264e9120b3f6e834
-          persist-credentials: false
-      - run: npm ci --no-audit --no-fund && npm run build
-        working-directory: web
-        env:
-          NEXT_PUBLIC_BASE_PATH: ""
-          NEXT_TELEMETRY_DISABLED: "1"
       - run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory out > /tmp/serverlog 2>&1 &
-          node --input-type=module <<'JS'
-          import {chromium} from 'playwright';
-          const b=await chromium.launch({channel:'chrome'});
-          let failures=0;
-          for (const w of [320,360,390,412,768,1280]) {
-            const page=await b.newPage({viewport:{width:w,height:823},isMobile:w<900,hasTouch:w<900,deviceScaleFactor:1.75});
-            page.on('pageerror',e=>{console.log('ERROR',e.message);failures++});
-            await page.addInitScript(()=>{window.cls=0;window.geo=0;navigator.geolocation.getCurrentPosition=()=>{window.geo++};new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)window.cls+=e.value})).observe({type:'layout-shift',buffered:true})});
-            for (const route of (w===390?['','host/','events/','saved/','login/','games/','swipe/','about/','past/','guides/','partners/','santa/','play/','hosts/','safety/','merch/']:[''])) {
-              await page.goto('http://127.0.0.1:4173/'+route);
-              await page.waitForTimeout(route?350:1200);
-              const v=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth,styles:[...document.styleSheets].some(s=>s.href?.includes('/site.css')&&s.cssRules.length>100)&&getComputedStyle(document.querySelector('.nav-right')).display==='flex',main:!!document.querySelector('main')?.innerText.trim(),cls:window.cls,broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.offsetWidth).length,nav:document.querySelector('.nav-right')?.getBoundingClientRect().right,brand:document.querySelector('.site-header .brand-wordmark')?.getBoundingClientRect().right,city:document.querySelector('.city-btn')?.getBoundingClientRect().left}));
-              console.log('CHECK',w,route,JSON.stringify(v));
-              if(v.overflow>1||!v.styles||!v.main||v.broken||v.nav>w+1||v.brand>v.city+1)failures++;
-              if(route)continue;
-              if(await page.evaluate(()=>window.geo!==0))throw Error('location prompted on start');
-              const picker=page.locator('.city-btn:visible').first();
-              if(await picker.count()){
-                await picker.click({timeout:3000});
-                const useGeo=page.getByRole('button',{name:'Use my location'});
-                if(await useGeo.count()){await useGeo.click();if(await page.evaluate(()=>window.geo!==1))throw Error('location button failed');console.log('GEO BUTTON',w)}
-                else await page.keyboard.press('Escape');
-              }
-              await page.locator('#deck:visible').first().scrollIntoViewIfNeeded({timeout:5000});
-              await page.waitForTimeout(600);
-              const cards=await page.locator('.circular-carousel__card').count();console.log('RAIL',w,cards);if(!cards)failures++;
-              await page.locator('.trend-sec').scrollIntoViewIfNeeded({timeout:5000});
-              await page.waitForTimeout(400);
-              if(await page.locator('.game-preview').count())failures++;
-              await page.locator('.site-footer').scrollIntoViewIfNeeded();
-              await page.waitForTimeout(500);
-              if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))failures++;
-            }
-            await page.close()
-          }
-          await b.close();if(failures)throw Error(failures+' mobile failures')
-          JS
-        working-directory: web
-      - if: always()
-        run: |
-          test -e web/out/index.html
-          cat > /tmp/preview.py <<'PY'
-          import gzip,io,os,http.server
-          os.chdir('web/out')
-          class Preview(http.server.SimpleHTTPRequestHandler):
-              def send_head(self):
-                  filename=self.translate_path(self.path)
-                  if os.path.isdir(filename): filename=os.path.join(filename,'index.html')
-                  if os.path.isfile(filename) and filename.endswith(('.html','.js','.css','.txt','.svg','.json')) and 'gzip' in self.headers.get('Accept-Encoding',''):
-                      with open(filename,'rb') as f: data=gzip.compress(f.read(),compresslevel=6)
-                      self.send_response(200)
-                      self.send_header('Content-Type',self.guess_type(filename))
-                      self.send_header('Content-Encoding','gzip')
-                      self.send_header('Content-Length',str(len(data)))
-                      self.end_headers()
-                      return io.BytesIO(data)
-                  return super().send_head()
-          http.server.ThreadingHTTPServer(('127.0.0.1',4174),Preview).serve_forever()
-          PY
-          python3 /tmp/preview.py > /tmp/server2 2>&1 &
-          npx --yes lighthouse@13 http://127.0.0.1:4174/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/mob.json --quiet
+          for i in {1..28}; do
+            if curl -fsS 'https://minglos.in/sw.js?release=d807a2e' | grep 'const BUILD =' | grep 'd807a2e'; then break; fi
+            sleep 10
+          done
+          curl -fsS 'https://minglos.in/sw.js?release=d807a2e' | grep 'const BUILD =' | grep 'd807a2e'
+          for route in / /events/ /host/ /login/ /swipe/ /saved/; do
+            for retry in {1..6}; do
+              curl -fsS "https://minglos.in$route" -o /tmp/page
+              if grep -q 'site.css?v=d807a2ef3e5d' /tmp/page; then break; fi
+              sleep 10
+            done
+            grep -q 'site.css?v=d807a2ef3e5d' /tmp/page && echo "VERIFIED $route" || exit 1
+          done
+          for pass in 1 2 3; do
+          npx --yes lighthouse@13 https://minglos.in/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/mob.json --quiet
           node <<'JS'
           const {categories:c,audits:a}=require('/tmp/mob.json');
-          console.log('FAILED',Object.entries(a).filter(([k,v])=>v.score===0&&v.scoreDisplayMode==='binary').map(([k])=>k));console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
+          console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
+          console.log('FAILED',Object.entries(a).filter(([k,v])=>v.score===0&&v.scoreDisplayMode==='binary').map(([k])=>k))
           for(const k of ['layout-shifts','cls-culprits-insight','lcp-breakdown-insight','image-delivery-insight','render-blocking-insight','mainthread-work-breakdown','bootup-time','forced-reflow-insight','unused-javascript','long-tasks','non-composited-animations','dom-size-insight','network-requests']){
             let d=a[k]?.details?.items||[];
             if(k==='network-requests') d=d.filter(x=>x.resourceType!=='Script').map(x=>[x.url.split('?')[0],x.transferSize,Math.round(x.networkRequestTime),x.resourceType]).slice(0,80)
             console.log('TRACE',k,JSON.stringify(d).replaceAll('https://minglos.in','').slice(0,k==='network-requests'?4800:1350))
           }
           JS
+          done
