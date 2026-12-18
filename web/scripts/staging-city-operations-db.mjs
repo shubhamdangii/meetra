@@ -59,12 +59,14 @@ try{
  });
  await check('Database MFA enforcement when switched ON inside rollback-only transaction',async()=>{const prior=(await q("select enforced from private.admin_security_config where singleton"))[0].enforced;await q("update private.admin_security_config set enforced=true where singleton");const full=claims;try{claims=aal1;await asSub('select public.city_admin_operations(null)',[],true);await asSub("select public.city_admin_escalate('ahmedabad','other','Must deny unverified session')",[],true);await asSub("select public.admin_seat_requests_page(null,null,null,null,null,'',null,'',null,1,1)",[],true);claims=full;const st=await f('select * from public.admin_security_status()');assert.equal(st.enforced,true);assert.equal(st.unlocked,true);assert.equal((await f('select * from public.my_team_access()')).is_super,false)}finally{claims=full;await q("update private.admin_security_config set enforced=$1 where singleton",[prior])}});
  const members=(await q("select u.id from public.users u join auth.users a on u.auth_id=a.id where a.email in ('qa-user@example.invalid','qa-user2@example.invalid','qa-user3@example.invalid','qa-user4@example.invalid') order by a.email")).map(x=>x.id);assert.equal(members.length,4);
+ const baseline=(await f('select public.city_admin_operations(null) v')).v;
  const aa=await event('ahmedabad','own free'), jj=await event('jaipur','other city'), pp=await event('ahmedabad','own paid',100);
  const r1=await guest(aa,members[0]),r2=await guest(aa,members[1]),r3=await guest(aa,members[2]),rj=await guest(jj,members[0]),rp=await guest(pp,members[3]);
  await check('Real city dashboard pending count and upcoming event scope',async()=>{
    const d=(await f('select public.city_admin_operations(null) v')).v;
-   assert.ok(d.pending>=4);assert.ok(d.upcoming.every(e=>e.city_slug==='ahmedabad'));assert.ok(d.activity.every(a=>a.city_slug==='ahmedabad'));
-   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.pending,3);
+   assert.equal(d.pending,baseline.pending+[r1,r2,r3,rp].filter(r=>r.status==='pending').length);assert.equal(d.waitlisted,baseline.waitlisted+[r1,r2,r3,rp].filter(r=>r.status==='waitlisted').length);assert.ok(d.upcoming.every(e=>e.city_slug==='ahmedabad'));assert.ok(d.activity.every(a=>a.city_slug==='ahmedabad'));
+   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.pending,[r1,r2,r3].filter(r=>r.status==='pending').length);
+   assert.equal(d.upcoming.find(e=>e.plan_ref===aa.plan_ref)?.waitlisted,[r1,r2,r3].filter(r=>r.status==='waitlisted').length);
    assert.ok(!d.upcoming.some(e=>e.plan_ref===jj.plan_ref));
    assert.ok(!JSON.stringify(d).includes('Synthetic staging address'));
    await asSub("select public.city_admin_operations('jaipur')",[],true);
