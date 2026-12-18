@@ -7,6 +7,7 @@ import { useAuth } from "../AuthProvider";
 import { ApproveHostDialog, type HostApp } from "../admin/ApproveHost";
 import { ALL_CITIES, cityOpt, Modal, Pager, usePaged, Empty } from "../admin/shared";
 import { cityName } from "@/lib/events";
+import { hostApplicationCityScope, visibleApplicationFacts, type ApplicationFact } from "@/lib/city-admin-presentation";
 
 type H = { id: number; created_at: string; city_slug: string; plan_title: string | null; category: string | null; email?: string | null; pitch: string | null; experience: string | null;
   frequency: string | null; group_size: number | null; availability: string | null; status: string; team_note: string | null;
@@ -114,18 +115,21 @@ export function AdminHosts() {
 
   // open applications first, then the closed ones (live hosts, rejected, withdrawn) under their own heading
   const closedSt = ["rejected", "withdrawn", "approved"];
-  const inCityRows = (rows ?? []).filter((r) => city === "all" || r.city_slug === city);
+  const scope = hostApplicationCityScope(isMain, auth.team?.cities ?? [],
+    isMain ? [...ALL_CITIES, ...(rows ?? []).map((r) => r.city_slug)] : [], city);
+  const cityOptions = scope.options.sort((a, b) => cityName(a).localeCompare(cityName(b)));
+  const inCityRows = (rows ?? []).filter((r) => scope.matches(r.city_slug));
+  const cityLabel = scope.effectiveCity !== "all" ? ` in ${cityName(scope.effectiveCity)}` : isMain ? ", all cities" : ", assigned cities";
   const openList = inCityRows.filter((r) => !closedSt.includes(r.status));
   const closedList = inCityRows.filter((r) => closedSt.includes(r.status));
   const [query,setQuery]=useState("");
   const [stage,setStage]=useState("open");
   const [selected,setSelected]=useState<number|null>(null);
   const list = [...openList, ...closedList].filter(r=>(stage==="all" || (stage==="open" ? !closedSt.includes(r.status) : applicationStage(r.status)===stage)) && [r.full_name,r.display_name,r.plan_title,r.email].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())));
-  const pg=usePaged(list,10,JSON.stringify([city,stage,query]));
-  const r=rows?.find(r=>r.id===selected);
-  const count = (s: string) => (rows ?? []).filter((r) => (city === "all" || r.city_slug === city) && applicationStage(r.status) === s).length;
-  // main admin: every city; a city sub-admin: their own cities (the server only sends those rows anyway)
-  const cityOptions = [...new Set([...(isMain ? ALL_CITIES : auth.team?.cities ?? []), ...(rows ?? []).map((r) => r.city_slug)])].sort((a, b) => cityName(a).localeCompare(cityName(b)));
+  const pg=usePaged(list,10,JSON.stringify([scope.effectiveCity,cityOptions,stage,query]));
+  const r=inCityRows.find(r=>r.id===selected);
+  const count = (s: string) => inCityRows.filter((r) => applicationStage(r.status) === s).length;
+  const facts: ApplicationFact[] = r ? [["Applied",new Date(r.created_at).toLocaleDateString("en-IN")],["Plan",r.plan_title],["Category",r.category],["Frequency",r.frequency],["Group size",r.group_size],["Why host?",r.pitch],["Experience",r.experience],["Availability",r.availability]] : [];
 
   return (
     <motion.section className="admin-v3-workspace" key="h" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -134,19 +138,19 @@ export function AdminHosts() {
           <motion.div key={s} className="kpi" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}><b>{count(s)}</b><span>{l}</span></motion.div>
         ))}
       </div>
-      <div className="toolbar2 apps-city">
+      {scope.showSelector && <div className="toolbar2 apps-city">
         <label htmlFor="apps-city">City</label>
-        <select id="apps-city" className="select" value={city} onChange={(e) => setCity(e.target.value)}><option value="all">All cities</option>{cityOptions.map((c) => <option key={c} value={c}>{cityOpt(c)}{(rows ?? []).some((r) => r.city_slug === c) ? ` (${(rows ?? []).filter((r) => r.city_slug === c).length})` : ""}</option>)}</select>
-        {city !== "all" && <button type="button" className="btn btn-white btn-sm" onClick={() => setCity("all")}>Reset to all cities</button>}
-      </div>
-      <div className="toolbar2"><b>Matching applications ({list.length}{city !== "all" ? ` in ${cityName(city)}` : ", all cities"})</b><button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh applications">↻</button></div>
+        <select id="apps-city" className="select" value={scope.effectiveCity} onChange={(e) => setCity(e.target.value)}><option value="all">{isMain ? "All cities" : "Assigned cities"}</option>{cityOptions.map((c) => <option key={c} value={c}>{cityOpt(c)}{(rows ?? []).some((r) => r.city_slug === c) ? ` (${(rows ?? []).filter((r) => r.city_slug === c).length})` : ""}</option>)}</select>
+        {scope.effectiveCity !== "all" && <button type="button" className="btn btn-white btn-sm" onClick={() => setCity("all")}>{isMain ? "Reset to all cities" : "Reset to assigned cities"}</button>}
+      </div>}
+      <div className="toolbar2"><b>Matching applications ({list.length}{cityLabel})</b><button className="btn btn-white btn-sm" onClick={load} aria-label="Refresh applications">↻</button></div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 12 }}>Best profile score first, then who applied earlier. Add the call time to the applicant’s note and choose Schedule call. After you speak, one main admin can approve the application.</p>
       <div className="adm-bar"><input className="adm-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search applications" aria-label="Search applications"/><select className="select" aria-label="Application status" value={stage} onChange={e=>setStage(e.target.value)}><option value="open">Open applications</option><option value="all">All stages</option>{Object.entries(LABEL).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div>
-      {!rows ? <div className="skeleton" style={{minHeight:100}}/> : !list.length ? <Empty>No matching host applications.</Empty> : <div className="v3-list"><div className="v3-list-header"><span>Applicant / city</span><span>Score</span><span>Stage</span><span>Details</span></div>{pg.items.map(r=><button className="v3-list-row" key={r.id} onClick={()=>setSelected(r.id)}><span className="v3-primary"><b>{r.full_name || r.display_name}</b><small>{cityName(r.city_slug)} · {r.plan_title || "No event yet"}</small></span><span><b>{r.profile_score}</b> score</span><span className={`st ${r.status === "approved" ? "approved" : r.status === "rejected" || r.status === "withdrawn" ? "declined" : "pending"}`}>{LABEL[applicationStage(r.status)]}</span><span className="v3-review">Review ›</span></button>)}</div>}
+      {!rows ? <div className="skeleton" style={{minHeight:100}}/> : !list.length ? <Empty>No matching host applications.</Empty> : <div className="v3-list"><div className="v3-list-header"><span>Applicant / city</span><span>Score</span><span>Stage</span><span>Details</span></div>{pg.items.map(r=><button className="v3-list-row" key={r.id} onClick={()=>setSelected(r.id)}><span className="v3-primary"><b>{r.full_name || r.display_name}</b><small>{cityName(r.city_slug)}{r.plan_title ? ` · ${r.plan_title}` : isMain ? " · No event yet" : ""}</small></span><span><b>{r.profile_score}</b> score</span><span className={`st ${r.status === "approved" ? "approved" : r.status === "rejected" || r.status === "withdrawn" ? "declined" : "pending"}`}>{LABEL[applicationStage(r.status)]}</span><span className="v3-review">Review ›</span></button>)}</div>}
       <Pager pg={pg}/>
       <Modal drawer open={!!r && !approving} onClose={()=>setSelected(null)} title="Review application">{r && <div className="v3-detail"><h3>{r.full_name || r.display_name}</h3><p>{cityName(r.city_slug)} · {LABEL[applicationStage(r.status)]} · Score {r.profile_score}</p>
         <div className="acts">{r.phone && <a href={`https://wa.me/${r.phone.replace("+","")}`} target="_blank" rel="noopener noreferrer">{r.phone}</a>}{r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}{r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer">Instagram</a>}{r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer">LinkedIn</a>}</div>
-        <dl className="v3-facts">{[["Applied",new Date(r.created_at).toLocaleDateString("en-IN")],["Plan",r.plan_title],["Category",r.category],["Frequency",r.frequency],["Group size",r.group_size],["Why host?",r.pitch],["Experience",r.experience],["Availability",r.availability]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}</dl>
+        <dl className="v3-facts">{visibleApplicationFacts(facts,isMain).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}</dl>
         <div className="field"><label>Note to applicant</label><textarea className="note-in" rows={3} maxLength={1000} aria-label={`Note for ${r.display_name}`} value={notes[r.id] ?? r.team_note ?? ""} onChange={e=>setNotes({...notes,[r.id]:e.target.value})} placeholder="e.g. Call Sat 4 pm"/>
           {["applied","call_scheduled"].includes(applicationStage(r.status)) && <div role="group" aria-label="Call note suggestions" style={{display:"flex",flexWrap:"wrap",gap:6}}>
             {callSuggestions.map(([label,message]) => <button type="button" className="btn btn-white btn-sm" key={label} disabled={updatingUi}
