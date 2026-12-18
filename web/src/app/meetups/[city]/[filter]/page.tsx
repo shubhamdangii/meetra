@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
-import { cityBrowseGroups } from "@/lib/city-seo";
-import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
+import { cityPageGroups } from "@/lib/city-seo";
+import { citySeoTopics } from "@/lib/city-topics";
+import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
 
@@ -11,33 +12,44 @@ type Props = { params: Promise<{ city: string; filter: string }> };
 export const dynamicParams = false;
 export async function generateStaticParams() {
   const cities = await getPublicMeetupCities();
-  const entries = cities.flatMap(city => cityBrowseGroups(city.events).map(group => ({ city: city.slug, filter: group.slug })));
+  const entries = cities.flatMap(city => cityPageGroups(city.events, city.slug).map(group => ({ city: city.slug, filter: group.slug })));
   return entries.length ? entries : [{ city: "_empty", filter: "_empty" }];
 }
 async function listingFor(params: Props["params"]) {
   const { city, filter } = await params;
   const listing = (await getPublicMeetupCities()).find(row => row.slug === city);
   if (!listing) return null;
-  const group = cityBrowseGroups(listing.events).find(row => row.slug === filter);
+  const group = cityPageGroups(listing.events, listing.slug).find(row => row.slug === filter);
   if (!group) return null;
   const path = `/meetups/${listing.slug}/${group.slug}/`;
-  const title = filter === "weekend" ? `Events in ${listing.name} this weekend` : `${group.label} in ${listing.name}`;
-  return { listing, group, path, title };
+  const topic = citySeoTopics(city).find(row => row.slug === filter);
+  const title = topic ? `${topic.title} in ${listing.name}` : filter === "weekend" ? `Events in ${listing.name} this weekend` : `${group.label} in ${listing.name}`;
+  return { listing, group, path, title, topic };
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await listingFor(params);
   if (!data) return { title: "Meetups unavailable", robots: { index: false } };
-  return pageMeta({ title: data.title, description: `Discover ${data.group.events.length} upcoming ${data.group.label.toLowerCase()} events in ${data.listing.name}. Check dates, public areas, prices and how to join Minglos.`, path: data.path });
+  return pageMeta({ title: data.title, description: data.topic ? `${data.topic.description} In ${data.listing.name}.` : `Discover ${data.group.events.length} upcoming ${data.group.label.toLowerCase()} events in ${data.listing.name}. Check dates, public areas, prices and how to join Minglos.`, path: data.path });
 }
 export default async function Page({ params }: Props) {
   const data = await listingFor(params);
   if (!data) notFound();
-  const { listing, group, path, title } = data;
+  const { listing, group, path, title, topic } = data;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />
-    <h1>{title}</h1><p>Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs.</p>
-    <h2>Available dates</h2><CityEventList events={group.events} generatedAt={Date.now()} />
+    {group.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />}
+    {topic && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: title, description: topic.description, path })) }} />}
+    <h1>{title}</h1><p>{topic?.intro ?? "Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs."}</p>
+    <h2>{topic ? "Upcoming matching meetups" : "Available dates"}</h2><CityEventList events={group.events} generatedAt={Date.now()} />
+    {topic && <>
+      <h2>Meetup ideas in {listing.name}</h2>
+      <p>These are possible formats, not scheduled events.</p>
+      <ul className={styles.events}>{topic.ideas.map(idea => <li key={idea}>{idea}</li>)}</ul>
+      <p><Link href="/swipe/">Suggest or vote for meetup ideas</Link> · <Link href="/host/">Apply to host a meetup</Link></p>
+      <h2>{topic.question}</h2><p>{topic.answer}</p>
+      <p><Link href="/guides/first-solo-meetup/">First meetup guide</Link> · <Link href="/safety/">Help &amp; safety</Link></p>
+      <nav aria-label="More meetup topics"><h2>Explore more in {listing.name}</h2><ul>{citySeoTopics(listing.slug).filter(item => item.slug !== topic.slug).map(item => <li key={item.slug}><Link href={`/meetups/${listing.slug}/${item.slug}/`}>{item.label}</Link></li>)}</ul></nav>
+    </>}
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>
   </section>;
 }

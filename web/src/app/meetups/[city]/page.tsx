@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
 import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
-import { cityBrowseGroups } from "@/lib/city-seo";
+import { cityPageGroups } from "@/lib/city-seo";
 import styles from "./listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
 
@@ -32,7 +32,7 @@ export default async function Page({ params }: Props) {
   const cities = await getPublicMeetupCities();
   const listing = cities.find(row => row.slug === city);
   if (!listing) notFound();
-  const groups = cityBrowseGroups(listing.events);
+  const groups = cityPageGroups(listing.events, listing.slug);
   const path = `/meetups/${listing.slug}/`;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />

@@ -45,6 +45,25 @@ if (mode === "production") {
     const robotsTag = html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0];
     assert.ok(!/\bnoindex\b/i.test(robotsTag ?? ""), "noindex event: " + url);
   }
+  const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
+  for (const url of cityUrls) {
+    const pathname = new URL(url).pathname;
+    const html = read(pathname.slice(1) + "index.html");
+    assert.match(html, /<h1[ >]/, "city heading: " + url);
+    assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "city canonical: " + url);
+    assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex city: " + url);
+  }
+  if (cityUrls.includes(expected + "/meetups/ahmedabad/")) {
+    for (const slug of ["strangers", "make-friends", "blind-date", "couples", "solo"]) {
+      const url = expected + "/meetups/ahmedabad/" + slug + "/";
+      assert.ok(cityUrls.includes(url), "missing editorial city topic " + url);
+      assert.ok(read("meetups/ahmedabad/index.html").includes("/meetups/ahmedabad/" + slug + "/"), "unlinked city topic");
+      const html = read("meetups/ahmedabad/" + slug + "/index.html");
+      assert.ok(html.includes("These are possible formats, not scheduled events."), "missing idea disclaimer");
+      assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "topic webpage schema");
+    }
+  }
+  console.log("Checked " + cityUrls.length + " city sitemap entries.");
   console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");
 }
 console.log("Search export audit passed: "+pages.length+" guides, schema, crawl directives, sitemap, brand and AI navigation ("+mode+").");

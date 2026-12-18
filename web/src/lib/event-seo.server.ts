@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { citySeoTopics } from "./city-topics";
 import { CONFIG } from "./config";
 import { bookingPriceText, bookingPriceLabel, bookingState, buildEvents, customPlanId, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
 import { publicAreaLabel } from "./geo";
@@ -170,6 +171,11 @@ export const getPublicMeetupCities = cache(async () => {
     const group = groups.get(event.citySlug) ?? { slug: event.citySlug, name: event.city, events: [] };
     group.events.push(event);
     groups.set(event.citySlug, group);
+  }
+  // Keep editorial collections for enabled launch cities even when no future dates are listed.
+  if (process.env.NEXT_PUBLIC_BASE_PATH === "") {
+    const liveCities = await readPublicRows<CityRow>("cities", new URLSearchParams({ select: "slug,name", is_live: "eq.true", order: "slug.asc" }));
+    for (const city of liveCities) if (citySeoTopics(city.slug).length && !groups.has(city.slug)) groups.set(city.slug, { ...city, events: [] });
   }
   return [...groups.values()].map(group => ({ ...group, events: group.events.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)) })).sort((a, b) => a.name.localeCompare(b.name));
 });

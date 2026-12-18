@@ -43,3 +43,14 @@ export function groupCityDates<T extends CityDate>(events: readonly T[], now: nu
   }
   return [...groups.values()];
 }
+
+import { citySeoTopics, CITY_SEO_TOPICS } from "./city-topics";
+
+/** Keep editorial topic collections available even without upcoming dates. */
+export function cityPageGroups<T extends CityListingEvent & { name: string }>(events: readonly T[], citySlug: string, now = Date.now()) {
+  const groups = cityBrowseGroups(events, now);
+  const active = events.filter(event => Date.parse(event.end) > now);
+  const dating = CITY_SEO_TOPICS.find(topic => topic.slug === "blind-date")!.matches;
+  const couples = CITY_SEO_TOPICS.find(topic => topic.slug === "couples")!.matches;
+  return [...groups, ...citySeoTopics(citySlug).map(topic => ({ slug: topic.slug, label: topic.label, events: active.filter(event => topic.matches.test(event.name) && ((topic.slug === "blind-date" || topic.slug === "couples") || (!dating.test(event.name) && !couples.test(event.name)))) }))];
+}
