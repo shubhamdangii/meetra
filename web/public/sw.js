@@ -52,7 +52,7 @@ self.addEventListener("notificationclick", e => {
   })());
 });
 const HASHED = new RegExp("^" + esc + "/_next/static/");            // file name changes with every build, so a saved copy is never wrong
-const STATIC = new RegExp("^" + esc + "/(icons|images)/");           // same name can hold a new file after a deploy
+const STATIC = new RegExp("^" + esc + "/(icons|images|mobile-images)/");           // same name can hold a new file after a deploy
 const DATA = new RegExp("^" + esc + "/(?:.*/)?__next\\.[^/]*\\.txt$");   // page data the site fetches when you tap between pages
 const save = (req, r) => { if (r.ok) { const copy = r.clone(); caches.open(V).then((c) => c.put(req, copy)); } return r; };
 // ask the server, not the phone's own 10-minute copy (a "not changed" answer is tiny)

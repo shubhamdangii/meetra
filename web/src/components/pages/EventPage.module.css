@@ -5,7 +5,7 @@
 .toolbar { justify-content: space-between; gap: 6px; padding: 10px 0 12px; }
 .toolbar nav { padding: 0; gap: 5px; font-size: 13px; }
 .actions { gap: 6px; flex-shrink: 0; }
-.actions button { min-height: 40px; padding: 7px 12px; gap: 5px; font-size: 13px; }
+.actions button { min-height: 44px; min-width: 44px; padding: 7px 12px; gap: 5px; font-size: 13px; }
 .heading:global(.ev-head) { margin-bottom: 16px; overflow-wrap: anywhere; }
 .heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.035em; }
 .heading :global(.meta) { gap: 6px; font-size: 13px; font-weight: 500; }
@@ -32,7 +32,7 @@
 .layout .bookingCard:global(.book) { position: static; max-height: none; overflow: visible; }
 .intro { margin: 17px 0 12px; max-width: 64ch; color: var(--ink-2); font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
 .intro p { white-space: pre-line; }
-.intro button { color: var(--terra); font-weight: 700; font-size: 14px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.intro button { color: var(--terra); font-weight: 700; font-size: 14px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .layout :global(.ev-sec) { padding: 24px 0; }
 .layout :global(.ev-sec) h2 { font-size: clamp(23px, 3vw, 28px); line-height: 1.2; margin-bottom: 14px; }
 .layout :global(.timeline) li { padding: 4px 0 20px 46px; min-height: 36px; }
@@ -68,7 +68,7 @@
 }
 
 .disclosure { border-bottom: 1px solid var(--bd); padding: 8px 0; min-width: 0; }
-.disclosure summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 700; }
+.disclosure summary { cursor: pointer; min-height: 44px; padding: 8px 0; font-weight: 700; }
 .disclosure[open] > :last-child { margin-bottom: 8px; }
 .disclosure p, .location p { color: var(--ink-2); }
 .location { margin-bottom: 8px; }
@@ -143,3 +143,7 @@
 .faq p { padding-bottom: 10px; color: var(--ink-2); }
 
 .memoryPhoto { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 460px; object-fit: cover; }
+
+/* Reserve space while availability and the account state load; keep the actual booking form unchanged. */
+.bookingLoading { min-block-size: 92px; display: flex; align-items: center; }
+.bookingLoading[data-signed-in="true"] { min-block-size: 176px; }

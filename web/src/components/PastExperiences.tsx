@@ -32,7 +32,7 @@ function CityArchive({ city }: { city: string }) {
   const photos = [...albums.map(row=>({src:row.cover,caption:row.title+" · "+cityLabel+" · "+dateFormat.format(new Date(row.starts_at)),ref:row.plan_ref,memory:true,albumRef:row.plan_ref,count:row.photos})),...(communityPhotos?bhilwaraPhotos.map(photo=>({...photo,ref:"",memory:true,count:0})):[])];
   const cards = albums.map(row => (
     <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
-      <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} loading="lazy" decoding="async" draggable={false} /></div>
+      <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} sizes="(max-width: 600px) 82vw, 440px" loading="lazy" decoding="async" draggable={false} /></div>
       <div className={styles.caption}>
         <time dateTime={row.starts_at}>{dateFormat.format(new Date(row.starts_at))}</time>
         <strong>{row.title}</strong>
@@ -42,7 +42,7 @@ function CityArchive({ city }: { city: string }) {
   ));
   if (communityPhotos) cards.push(
     <button key="bhilwara-community" type="button" className={styles.card} onClick={() => setPhotoIndex(0)}>
-      <div className={styles.picture}><MemoryImage src={bhilwaraPhotos[0].src} alt="Photo from an earlier Bhilwara meetup" loading="lazy" decoding="async" draggable={false} /></div>
+      <div className={styles.picture}><MemoryImage src={bhilwaraPhotos[0].src} alt="Photo from an earlier Bhilwara meetup" sizes="(max-width: 600px) 82vw, 440px" loading="lazy" decoding="async" draggable={false} /></div>
       <div className={styles.caption}><strong>Earlier Bhilwara meetups</strong><span>View photos · {bhilwaraPhotos.length} photos</span></div>
     </button>,
   );
@@ -56,7 +56,7 @@ function CityArchive({ city }: { city: string }) {
     <Lightbox photos={photos} index={gallery} onIndex={setGallery} />
     {grid && photos.length ? <div className="mg-mosaic">{photos.map((photo,i)=>
       <div key={photo.ref||i}><button type="button" aria-label={"Enlarge "+photo.caption} onClick={()=>setGallery(i)}>
-        <MemoryImage src={photo.src} alt={photo.caption} loading="lazy" decoding="async" />
+        <MemoryImage src={photo.src} alt={photo.caption} sizes="(max-width: 600px) 48vw, 360px" loading="lazy" decoding="async" />
         <span className="mg-photo-tag">{photo.ref ? photo.count+" photo"+(photo.count===1?"":"s") : "Community photo"}</span>
       </button>{photo.ref && <Link href={"/past/?diary="+encodeURIComponent(photo.ref)}>{photo.caption} ↗</Link>}</div>
     )}</div> : cards.length > 1

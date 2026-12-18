@@ -1,5 +1,6 @@
 "use client";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
+import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -732,7 +733,7 @@ export function Moods() {
         return (
           <Reveal key={cat} delay={k * 0.06}>
             <Link className="mood-row" href={`/events/?cat=${cat}`}>
-              <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} alt="" loading="lazy" /></span>}{" "}{b}</span>
+              <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} {...responsiveImage(pic, "160px")} alt="" loading="lazy" decoding="async" /></span>}{" "}{b}</span>
               <span className="mood-meta"><span>{names}</span><span className="mood-go"><Arrow up /></span></span>
             </Link>
           </Reveal>
@@ -807,7 +808,7 @@ export function HostBandPhoto() {
     ?? list.find((e) => e.image)?.image
     ?? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Supper%20Club/IMG_1874.jpg`;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={photo} alt="A minglos host welcoming guests around the table" loading="lazy" decoding="async" />;
+  return <img src={photo} {...responsiveImage(photo, "(max-width: 600px) 90vw, 480px")} alt="A minglos host welcoming guests around the table" loading="lazy" decoding="async" />;
 }
 
 /* =========================================================
@@ -1056,7 +1057,7 @@ export function BeenThere() {
         {rows.slice(0, 10).map((e) => (
           <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} loading="lazy" />
+            <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} sizes="(max-width: 600px) 75vw, 440px" loading="lazy" decoding="async" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
             <b>{short(e.title)}</b><small>{new Date(e.starts_at).getDate()} {MON[new Date(e.starts_at).getMonth()]} · {e.area}</small>
           </Link>
@@ -1128,7 +1129,7 @@ export function HomepageTrendingGames() {
         </div>
         <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} {...responsiveImage(cover, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />
+          <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
         </Link>
       </Reveal>
       <HomepageGameCarousel games={carouselGames} />
