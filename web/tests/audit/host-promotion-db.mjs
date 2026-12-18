@@ -51,7 +51,8 @@ try{
  await db.exec("create trigger notify_app after update of status,team_note on public.host_applications for each row execute function private.notify_host_applicant()");
  await db.exec(await read("supabase/migrations/20261212000000_booking_whatsapp.sql"));
  await db.exec(await read("supabase/migrations/20261215100000_direct_host_promotion.sql"));
- for(let n=1;n<=12;n++){
+ if(!process.env.HOST_WELCOME_BASELINE)await db.exec(await read("supabase/migrations/20261218120000_host_welcome_on_grant.sql"));
+ for(let n=1;n<=16;n++){
   await q("insert into auth.users values($1,$2,case when $3 then now() end,null)",[auth(n),n===8?"919000000008@wa.meetra.invalid":`fixture-${n}@example.invalid`,n!==6]);
   await q("insert into public.users(id,auth_id,is_banned,display_name) values($1,$2,$3,$4)",[user(n),auth(n),n===7,`Member ${n}`]);
  }
@@ -112,5 +113,31 @@ try{
  await q("update host_profiles set status='inactive' where user_id=$1",[user(12)]);
  assert.equal(await current(pending),false);await finish(pending,"skipped");
  assert.equal((await q("select * from private.host_promotion_outbox where state='pending'")).rows.length,0);
+ // Application approval goes through the existing host creation helper.
+ const app=await one("insert into host_applications(user_id,city_slug,status) values($1,'test-city','applied') returning id",[user(13)]);
+ const approved=await one("select private.apply_host('create',null,jsonb_build_object('name','New applicant','city_slug','test-city','user_id',$1::text,'application_id',$2::bigint,'event_choice','none')) id",[user(13),app.id]);
+ assert.equal((await one("select status from host_applications where id=$1",[app.id])).status,"approved");
+ const applicantEmail=(await claim("email")).rows;
+ assert.equal(applicantEmail.length,1,"application approval must enqueue exactly one email");
+ assert.equal(applicantEmail[0].recipient,"fixture-13@example.invalid");
+ assert.equal(await current(applicantEmail[0]),true);
+ await finish(applicantEmail[0],"accepted");
+ await q("update host_profiles set name='Edited applicant' where id=$1",[approved.id]);
+ assert.equal((await claim("email")).rows.length,0);
+ assert.equal((await q("select * from private.host_promotion_outbox where host_id=$1",[approved.id])).rows.length,1);
+ // Linked invitation, no old-host backfill or unrelated WhatsApp.
+ const invite=await one("insert into host_profiles(name,city_slug,status) values('Invite','test-city','active') returning id");
+ await q("update host_profiles set user_id=$1 where id=$2",[user(14),invite.id]);
+ const linked=(await claim("email")).rows;assert.equal(linked.length,1);assert.equal(linked[0].recipient,"fixture-14@example.invalid");await finish(linked[0],"accepted");
+ await q("update host_profiles set status='active' where user_id=$1",[user(4)]);
+ assert.equal((await claim("email")).rows.length,0);
+ await q("update auth.users set email_confirmed_at=null where id=$1",[auth(15)]);
+ await q("insert into host_profiles(name,city_slug,user_id,status) values('Unverified','test-city',$1,'active')",[user(15)]);
+ assert.equal((await claim("email")).rows.length,0);
+ await db.exec("update private.app_settings set value='false' where key='host_promotion_email_enabled'");
+ await q("insert into host_profiles(name,city_slug,user_id,status) values('Disabled','test-city',$1,'active')",[user(16)]);
+ await db.exec("update private.app_settings set value='true' where key='host_promotion_email_enabled'");
+ assert.equal((await claim("email")).rows.length,0);
+ console.log("PASS: applicant approval, linked invite, dedupe, no backfill, verified recipient and disabled flag");
  console.log("PASS: main-admin/recent-MFA, verified identity, recovery/pending conflicts, direct promotion, application dedupe, role, audit, private notice, disabled channels, email claim, separate WhatsApp consent/revoke/receipt, stale host rejection");
 } finally{await db.close();}

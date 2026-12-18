@@ -13,7 +13,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const c=process.env.HOST_WEBKIT||!process.env.CHROMIUM_MODULE?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch(c?{executablePath:await c.executablePath(),args:c.args}:{executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const errors=[];
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.history=[];state.historyFail=false;state.sessions=[];state.sessionsFail=false;state.recent=true;state.revokes=[];state.factors=[{id:"test-factor",factor_type:"totp",status:"verified",friendly_name:"Primary device",created_at:new Date().toISOString(),updated_at:new Date().toISOString()}];state.deviceCalls=[];state.role=role;state.locked=true;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
+  state.refreshCount=0;state.unlockNeedsRefresh=false;state.unlockCalls=0;state.revoked=false;state.history=[];state.historyFail=false;state.sessions=[];state.sessionsFail=false;state.recent=true;state.revokes=[];state.factors=[{id:"test-factor",factor_type:"totp",status:"verified",friendly_name:"Primary device",created_at:new Date().toISOString(),updated_at:new Date().toISOString()}];state.deviceCalls=[];state.role=role;state.locked=true;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -30,7 +30,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
-   if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
+   if(url.pathname.endsWith('/token')){if(url.searchParams.get('grant_type')==='refresh_token')state.refreshCount++;if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
@@ -38,7 +38,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='admin_security_sessions'){status=state.sessionsFail?503:200;data=state.sessionsFail?{message:'Unavailable'}:state.sessions;}
    else if(op==='admin_security_revoke'){state.revokes.push(body.p_session_id);state.sessions=state.sessions.filter(s=>s.session_id!==body.p_session_id);data=true;}
    else if(op==='admin_security_history'){status=state.historyFail?503:200;data=state.historyFail?{message:'Unavailable'}:state.history;}
-   else if(op==='admin_security_unlock'){state.locked=false;data=true;}
+   else if(op==='admin_security_unlock'){state.unlockCalls++;if(state.revoked){status=403;data={code:'42501',message:'Session revoked. Sign in again.'};}else if(state.unlockNeedsRefresh&&!state.refreshCount){status=403;data={code:'42501',message:'Fresh authenticator verification required'};}else{state.locked=false;state.recent=true;state.expires=Date.now()+1800000;data=true;}}
    else if(op==='admin_mfa_begin'||op==='admin_mfa_authorize'){state.deviceCalls.push([op,body]);data=true;}
    else if(url.pathname.endsWith('/factors')&&req.method()==='POST'){
      const f={id:'backup-factor',factor_type:'totp',status:'unverified',friendly_name:body.friendly_name,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
@@ -54,6 +54,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
    else if(url.pathname.endsWith('/user')&&req.method()==='GET')data={...session().user,factors:state.factors};
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
+   else if(op==='city_admin_operations')data={pending:123,waitlisted:2,host_applications:18,host_calls:1,check_ins_today:5,checked_in_today:1,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
    else if(op==='admin_dashboard'){state.adminCalls++;data={approvals:{waiting_for_me:0}};}
    else if(op==='admin_seat_requests_page'){state.adminCalls++;status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:{items:state.seats,total:state.seats.length,expired_items:[],expired_total:0,requested_seats:state.seats.reduce((n,x)=>n+x.party_size,0),confirmed_seats:0,counts:{pending:state.seats.length},all_count:state.seats.length,events:[]};}
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
@@ -114,6 +115,59 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
 
  try {
+ await check('expired admin fresh OTP refreshes stale access token without logout',async()=>{
+  const f=await fixture(),p=f.page,s=f.state;s.unlockNeedsRefresh=true;s.expires=Date.now()-1000;
+  await expect(p.getByLabel('Authenticator code')).toBeVisible();
+  await p.getByLabel('Authenticator code').fill('111111');
+  await p.getByRole('button',{name:'Verify authenticator',exact:true}).click();
+  await expect(p.getByText('Verification could not be completed',{exact:false})).toBeVisible({timeout:8000});
+  expect(s.refreshCount).toBe(0);expect(s.unlockCalls).toBe(0);
+  await p.getByLabel('Authenticator code').fill('123456');
+  await p.getByRole('button',{name:'Verify authenticator',exact:true}).click();
+  await expect(p.getByRole('button',{name:'Admin security',exact:true})).toBeVisible({timeout:8000});
+  expect(s.refreshCount).toBe(1);expect(s.unlockCalls).toBe(2);
+  expect(s.deviceCalls.filter(x=>x[0]==='verify')).toHaveLength(2);
+  await close(f);
+ });
+ await check('recent MFA modal recovers stale token and closes without replaying action',async()=>{
+  const f=await fixture(),p=f.page,s=f.state;s.locked=false;s.recent=false;s.unlockNeedsRefresh=true;
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(p.getByRole('button',{name:'Admin security',exact:true})).toBeVisible();
+  await p.evaluate(()=>window.dispatchEvent(new Event('admin-security-verify')));
+  await p.getByLabel('Authenticator code').fill('123456');
+  await p.getByRole('button',{name:'Verify authenticator',exact:true}).click();
+  await expect(p.getByRole('dialog',{name:'Admin security'})).toHaveCount(0,{timeout:8000});
+  expect(s.refreshCount).toBe(1);expect(s.unlockCalls).toBe(2);expect(s.deviceCalls.filter(x=>x[0]==='verify')).toHaveLength(1);
+  expect(s.updates).toHaveLength(0);
+  await close(f);
+ });
+ await check('revoked admin session remains locked after correct OTP',async()=>{
+  const f=await fixture(),p=f.page,s=f.state;s.revoked=true;
+  await p.getByLabel('Authenticator code').fill('123456');
+  await p.getByRole('button',{name:'Verify authenticator',exact:true}).click();
+  await expect(p.getByText('This admin session was revoked. Sign in again.',{exact:true})).toBeVisible({timeout:8000});
+  expect(s.refreshCount).toBe(0);expect(s.locked).toBe(true);expect(s.unlockCalls).toBe(1);
+  await close(f);
+ });
+ for(const width of [320,390,430,768]) await check('city mobile stable five-tab navigation at '+width,async()=>{
+  const f=await fixture({role:'city',width,initial:'/admin/'}),p=f.page,s=f.state;s.locked=false;
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const nav=p.getByRole('navigation',{name:'Admin sections'});
+  await expect(nav).toBeVisible();
+  const geometry=()=>nav.evaluate(n=>({bottom:n.getBoundingClientRect().bottom,height:n.getBoundingClientRect().height,viewport:innerHeight,widths:[...n.querySelectorAll('.admin-v2-primary button')].map(b=>b.getBoundingClientRect().width),labels:[...n.querySelectorAll('.admin-v2-primary button')].map(b=>b.innerText.split('\n')[0])}));
+  const before=await geometry();expect(before.labels).toEqual(['Overview','Requests','Check-in','Interest','Hosts']);
+  expect(Math.max(...before.widths)-Math.min(...before.widths)).toBeLessThan(1);
+  expect(Math.abs(before.bottom-before.viewport)).toBeLessThan(1);
+  for(const name of [/Seat requests/,/Door check-in/,/Interest/,/Host applications/,/Overview/]){
+   await nav.getByRole('button',{name}).click();
+   await expect(nav.getByRole('button',{name})).toHaveAttribute('aria-current','page');
+   await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+   const after=await geometry();expect(Math.abs(after.height-before.height)).toBeLessThan(1);
+   expect(Math.abs(after.bottom-after.viewport)).toBeLessThan(1);
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await close(f);
+ });
  for(const width of [320,768,1366]) await check('admin MFA gate, retry, unlock and expiry at '+width,async()=>{
  const f=await fixture({width}),p=f.page,s=f.state;
  await expect(p.getByRole('heading',{name:'Unlock admin access'})).toBeVisible();
