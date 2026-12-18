@@ -1,5 +1,5 @@
 import { test,expect } from "@playwright/test";
-import { gaRoute,gaCity,gaSource,gaPrivacyAllowed } from "../../src/lib/ga4";
+import { gaRoute,gaCity,gaSource,gaPrivacyAllowed,gaPageCity } from "../../src/lib/ga4";
 test("analytics only uses allowlisted coarse public routes",()=>{
   for(const path of ["/admin/","/host/","/login/","/auth/","/ticket/","/saved/","/profile/","/play/","/santa/","/chat/","/constructor/"])expect(gaRoute(path)).toBeNull();
   expect(gaRoute("/events/private-slug/")).toBe("event");
@@ -17,4 +17,11 @@ test("city and source do not pass arbitrary user-controlled data",()=>{
   expect(gaSource("","secret@example.com")).toBe("direct_unknown");
   expect(gaPrivacyAllowed({doNotTrack:"1"})).toBe(false);
   expect(gaPrivacyAllowed({doNotTrack:null,globalPrivacyControl:true})).toBe(false);
+});
+
+test("city SEO landing page attribution takes priority over the browse city",()=>{
+  expect(gaPageCity("/meetups/delhi/strangers/", "ahmedabad")).toBe("delhi");
+  expect(gaPageCity("/meetups/ahmedabad/", "mumbai")).toBe("ahmedabad");
+  expect(gaPageCity("/meetups/not-live/", "mumbai")).toBe("mumbai");
+  expect(gaPageCity("/games/", "bhilwara")).toBe("bhilwara");
 });

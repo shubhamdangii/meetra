@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "./AppProvider";
-import { configureGa, disableGa, flushGaSignup, gaAvailable, gaEvent, gaPreference, gaRoute, GA_CHANGED, setGaPreference } from "@/lib/ga4";
+import { configureGa, disableGa, flushGaSignup, gaAvailable, gaEvent, gaPageCity, gaPreference, gaRoute, GA_CHANGED, setGaPreference } from "@/lib/ga4";
 export function AnalyticsPreferences() {
   const [allowed,setAllowed]=useState(false);
   const [pref,setPref]=useState<ReturnType<typeof gaPreference>>(null);
@@ -20,10 +20,11 @@ export function GoogleAnalytics() {
   useEffect(()=>{
     const track=()=>{
       const route=gaRoute(path);
-      if(!ready||!available||pref!=="allow"||!route||!configureGa(route,city)){disableGa();lastPage.current="";return;}
+      const pageCity=gaPageCity(path,city);
+      if(!ready||!available||pref!=="allow"||!route||!configureGa(route,pageCity)){disableGa();lastPage.current="";return;}
       flushGaSignup();
       if(lastPage.current===path) return;
-      lastPage.current=path;gaEvent("page_view",city);if(route==="event")gaEvent("meetup_view",city);
+      lastPage.current=path;gaEvent("page_view",pageCity);if(route==="event")gaEvent("meetup_view",pageCity);
     };
     track();document.addEventListener("visibilitychange",track);
     return()=>document.removeEventListener("visibilitychange",track);

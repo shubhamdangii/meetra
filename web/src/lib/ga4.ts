@@ -1,5 +1,5 @@
 /** Optional GA4: only consented, coarse, explicitly allowlisted events. */
-import { conversionSource, reportingCity } from "./conversion-attribution";
+import { conversionSource, conversionCity, reportingCity } from "./conversion-attribution";
 export const MEASUREMENT_ID = "G-D3HJGC1K87";
 export const GA_PREFERENCE = "mg-ga4-consent-v1";
 export const GA_CHANGED = "mg-ga4-consent-change";
@@ -12,6 +12,7 @@ export function gaRoute(pathname: string): string | null {
 }
 const cities = new Set(["ahmedabad","bhilwara","delhi","jaipur","mumbai"]);
 export const gaCity = (city?: string | null) => { const normalized = reportingCity(city); return cities.has(normalized) ? normalized : "unknown"; };
+export function gaPageCity(path: string, selected?: string | null) { const city = gaCity(conversionCity(path)); return city === "unknown" ? gaCity(selected) : city; }
 export function gaPrivacyAllowed(n: Pick<Navigator,"doNotTrack"> & {globalPrivacyControl?:boolean}) { return n.doNotTrack !== "1" && !n.globalPrivacyControl; }
 export function gaPreference(): "allow" | "decline" | null {
   try { const value = localStorage.getItem(GA_PREFERENCE); return value === "allow" || value === "decline" ? value : null; } catch { return null; }
@@ -54,7 +55,7 @@ export function configureGa(route: string, city: string) {
   } else w.gtag?.("set",params());
   return true;
 }
-type AnalyticsEvent = "page_view" | "meetup_view" | "sign_up" | "seat_request" | "payment_confirmed" | "discover_vote" | "discover_pass" | "discover_save" | "discover_undo" | "game_start";
+type AnalyticsEvent = "page_view" | "meetup_view" | "sign_up" | "seat_request" | "seat_rebook" | "seat_cancel" | "payment_confirmed" | "discover_vote" | "discover_pass" | "discover_save" | "discover_undo" | "game_start";
 export function gaEvent(event: AnalyticsEvent, city?: string | null) {
   if(!configured || !consented() || gaRoute(location.pathname)!==currentRoute || gaWindow()["ga-disable-G-D3HJGC1K87"]) return;
   gaWindow().gtag?.("event",event,{...params(),minglos_city:gaCity(city ?? currentCity),send_to:MEASUREMENT_ID});

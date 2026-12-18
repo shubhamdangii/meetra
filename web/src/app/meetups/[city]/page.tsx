@@ -58,6 +58,8 @@ export default async function Page({ params }: Props) {
     <h3>What can I do in {listing.name} this weekend?</h3>
     <p>{groups.some(g => g.slug === "weekend") ? <>Browse <Link href={path + "weekend/"}>this weekend’s events</Link> for dates, activities and booking details.</> : <>No weekend collection is listed in this catalogue right now. Check the upcoming dates above or <Link href="/events/">Explore</Link> for newer plans.</>}</p>
     {weekendIdeas && <section aria-label="Weekend activity ideas"><h3>{weekendIdeas.heading}</h3><p>Ideas to plan your own weekend, not confirmed Minglos events.</p><ul className={styles.events}><li><strong>Morning:</strong> {weekendIdeas.morning}</li><li><strong>Afternoon:</strong> {weekendIdeas.afternoon}</li><li><strong>Evening:</strong> {weekendIdeas.evening}</li></ul><p>{groups.some(g => g.slug === "weekend") ? <Link href={path + "weekend/"}>Check published weekend dates</Link> : <Link href="/swipe/">Suggest a weekend meetup idea</Link>} · <Link href="/guides/find-local-events/">Weekend planning guide</Link></p></section>}
+    <h3>How do I find local meetups near me?</h3>
+    <p>Start with the city catalogue and look for a format and date that work for you. Check the public meeting area and booking details before requesting a seat. <Link href="/guides/find-local-events/">See the local meetup planning guide</Link>.</p>
     <h3>Can I come alone?</h3>
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>

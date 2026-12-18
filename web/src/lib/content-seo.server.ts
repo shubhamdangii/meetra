@@ -76,7 +76,7 @@ export const getPublicMemories = cache(async () => {
 });
 export const memorySeo = (memory: Awaited<ReturnType<typeof getPublicMemories>>[number]) => ({
   title: `${memory.name} · Past meetup in ${memory.city}`,
-  description: `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`,
+  description: memory.id === "x1132-delhi-20261213" ? "Revisit Minglos’s December 2026 group trip from Delhi to Jibhi, Shoja and Raghupur Fort in Himachal Pradesh. Photos and guest notes when available." : `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`,
   path: memory.path, image: shareImagePath(`memory-${memory.id}`), alt: memory.name,
 });
 

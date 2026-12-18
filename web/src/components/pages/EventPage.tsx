@@ -362,6 +362,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       setMyReq(res.data as MyReq);
       reportSiteMetric("event", "booking_request");
       gaEvent("seat_request",e.city);
+      if (myReq?.status === "cancelled") gaEvent("seat_rebook",e.city);
       if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
       toast(res.data?.status === "waitlisted" ? "You’re on the waitlist ✓" : manual ? "Booking request received. We’ll contact you on WhatsApp." : "Request received ✓");
       return;
@@ -389,6 +390,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
+    gaEvent("seat_cancel",e.city);
     setMyReq({ ...myReq, status: "cancelled" }); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }

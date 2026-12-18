@@ -87,6 +87,8 @@ if (mode === "production") {
     assert.equal(meta.height, 630, "share height " + url);
     return file;
   };
+  for (const url of allUrls) await checkShare(read(new URL(url).pathname.slice(1) + "index.html"), url);
+  console.log("Verified horizontal 1200×630 JPEG previews for every sitemap URL.");
   await checkShare(recap, "Bhilwara recap");
   assert.match(recap, /<meta\b[^>]*name="twitter:image:alt"[^>]*content="[^"]+"/, "recap social image alt text");
   const jpegFrom = file => sharp(file, { limitInputPixels: 40_000_000 }).rotate()
@@ -191,9 +193,20 @@ if (mode === "production") {
       const local = html.match(/aria-label="Local planning advice"[^>]*>[\s\S]*?<p>([\s\S]*?)<\/p>/)?.[1];
       assert.ok(local && !localAdvice.has(local), "missing or repeated local editorial paragraph " + url);
       localAdvice.add(local);
-      const guide = ["solo","strangers"].includes(slug) ? "first-solo-meetup" : "find-local-events";
+      const guide = ({strangers:"speed-friending","make-friends":"make-new-friends","blind-date":"date-night-ideas",couples:"date-night-ideas",solo:"first-solo-meetup"})[slug];
       assert.ok(read("guides/" + guide + "/index.html").includes("/" + cityPath + slug + "/"), "guide missing city-topic link " + url);
+      assert.ok(html.includes("/guides/"+guide+"/"), "missing reciprocal topic-guide link " + url);
+      const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
+      const desc = html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
+      const decode = s => s.replace(/&(?:amp|quot|apos|#x27|#39|lt|gt);/g, "x");
+      assert.ok(title && decode(title).length <= 60, "long city-topic title " + url);
+      assert.ok(desc && decode(desc).length <= 160, "long city-topic description " + url);
     }
+  }
+  for (const url of allUrls.filter(u => /\/past\/[^/]+\/$/.test(new URL(u).pathname))) {
+    const html=read(new URL(url).pathname.slice(1)+"index.html");
+    assert.ok(schema(html).some(x => x["@type"]==="WebPage" && x.primaryImageOfPage?.contentUrl), "missing diary page image schema " + url);
+    assert.ok(html.includes("/meetups/"), "missing past diary city link " + url);
   }
   console.log("Checked " + cityUrls.length + " city sitemap entries and " + localAdvice.size + " unique local advice sections.");
   console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");
