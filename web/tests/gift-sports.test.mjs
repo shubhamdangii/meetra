@@ -41,10 +41,12 @@ test("named landmarks remain tied to original city and generic plans can be sele
  assert.match(library,/add\.card\.limitedCities && !add\.card\.variants\?\.some/);
  assert.match(library,/!templateIsAvailable\(add\.card\.form\?\.event_type/);
 });
-test("all 51 former empty event types now have individual content",()=>{
- const {typeCards}=make(),cards=typeCards(null,new Set());assert.equal(cards.length,51);
+test("all event types in the content catalogue now have individual content",()=>{
+ const {typeCards}=make(),cards=typeCards(null,new Set());const names=Object.keys(TYPE_CONTENT).sort();
+ assert.equal(names.length,52);
+ assert.deepEqual(cards.map(c=>c.title).sort(),names);
  for(const c of cards){assert.ok(c.form.blurb.length>20);assert.ok(c.form.steps.split("\n").length>=3);assert.ok(c.form.tags);assert.deepEqual(c.variants.map(v=>v.city),c.title==="Heritage Walk"?["ahmedabad"]:c.title==="Salsa Social"?["ahmedabad","jaipur"]:["ahmedabad","gandhinagar","jaipur","delhi"]);assert.equal(c.form.area,"");}
- assert.equal(new Set(cards.map(c=>c.form.blurb)).size,51);
+ assert.equal(new Set(cards.map(c=>c.form.blurb)).size,names.length);
  assert.equal(cards.find(c=>c.title==="Rage Room").form.other,"Recreation");
 });
 test("one distinct editorial WebP cover per sport",()=>{
