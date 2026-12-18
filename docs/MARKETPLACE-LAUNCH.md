@@ -4,7 +4,7 @@ District: https://publish.district.in/
 BookMyShow: https://in.bookmyshow.com/list-your-show/
 BookMyShow event management: https://in.bookmyshow.com/event-management/
 
-Start with one real, verified, mixed-audience meetup in an enabled city. An assigned active host, approved commercial/public venue, confirmed date and time, accurate inclusions and available capacity are required before listing. The admin event detail contains Google Event SEO > Copy marketplace listing draft once the opt-in public venue has been saved. Do not enter a private meeting point or guest-only instructions there.
+Start with one real, verified, mixed-audience meetup in an enabled city. An assigned active host, approved commercial/public venue, confirmed date and time, accurate inclusions and available capacity are required before listing. The admin event detail contains Google Event SEO > Copy District draft / Copy BookMyShow draft once the opt-in public venue has been saved. Do not enter a private meeting point or guest-only instructions there.
 
 ## Suggested first listings (formats, not scheduled events)
 - Board Games & Chai — Games / Social experience; explain whether food and beverages are separate.
@@ -27,3 +27,4 @@ District's public organizer FAQ asks for PAN for free/RSVP events, and PAN plus 
 - Measure impressions, detail-page views, conversions and attendance by channel; avoid purchasing fake reviews or traffic.
 
 No organizer account, listing, payment, or promotional slot was created by this implementation.
+The draft now includes the actual event category mapped to a suggested marketplace category, explicit booking deadline, clear estimated-vs-fixed price wording, original horizontal artwork and optional UTM referral URLs. Never use the referral URL if platform rules prohibit it. The draft never allocates seats or publishes an event. See SEO-GROWTH-PLAYBOOK.md for vetted prospect routes and outreach workflow.

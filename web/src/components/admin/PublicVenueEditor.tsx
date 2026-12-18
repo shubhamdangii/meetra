@@ -5,6 +5,7 @@ import { usePublicEventPath } from "../PublicEventLinks";
 import { CONFIG } from "@/lib/config";
 import { copyShareText } from "@/lib/event-sharing";
 import type { PublicVenue } from "@/lib/public-venue";
+import { canPrepareListing, marketplaceDraft, type ListingEvent, type Marketplace } from "@/lib/marketplace-draft";
 
 const blank: PublicVenue = { venue_name: "", street_address: "", locality: "", region: "", postal_code: "" };
 const fields = [
@@ -13,7 +14,6 @@ const fields = [
 ] as const;
 
 /** This form never reads private event_locations, even for the main admin. */
-type ListingEvent = { name: string; city: string; date: string; end: string; bookingCloses: string; description: string; price: number; priceType: string; seats: number; confirmed: number; pending: number; waitlisted: number; ref: string };
 export function PublicVenueEditor({ planId, eligible, event }: { planId: number; eligible: boolean; event: ListingEvent }) {
   const { client } = useAuth();
   const publicPath = usePublicEventPath(event.ref);
@@ -61,21 +61,12 @@ export function PublicVenueEditor({ planId, eligible, event }: { planId: number;
     } catch { setMessage("Could not remove the public venue. Please retry."); }
     finally { setBusy(false); }
   }
-  const copyListing = async () => {
-    if (!storedVenue || !eligible || !publicPath.startsWith("/e/") || Date.parse(event.date) <= Date.now() || Date.parse(event.bookingCloses) <= Date.now()) return;
-    const url = CONFIG.siteUrl + publicPath;
-    const dt = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value)) + " IST";
-    const text = [
-      `Event: ${event.name} · ${event.city}`, "Organizer: Minglos",
-      `Description: ${event.description}`, `Starts: ${dt(event.date)}`, `Ends: ${dt(event.end)}`,
-      `Venue: ${storedVenue.venue_name}, ${storedVenue.street_address}, ${storedVenue.locality}, ${storedVenue.region} ${storedVenue.postal_code}`,
-      `Booking price: ${event.priceType === "free" ? "₹0 booking fee; check separate activity costs" : "₹" + event.price + " · " + event.priceType}`,
-      `Total capacity (NOT external allocation): ${event.seats}; confirmed: ${event.confirmed}; pending: ${event.pending}; waitlisted: ${event.waitlisted}`,
-      "External inventory: 0 until a dedicated allocation is confirmed. Never advertise the full shared capacity on more than one platform.",
-      `Official event: ${url}`, `Existing event artwork: ${url}share.jpg`,
-      "Before submission: check ticket price/inclusions, cancellation policy, organizer approval, booking deadline and external seat allocation."
-    ].join("\n");
-    setMessage(await copyShareText(text) ? "Listing draft copied. Review all fields before submitting to a marketplace." : "Clipboard unavailable. Please try again.");
+  const listingReady = !!storedVenue && eligible && !busy && canPrepareListing(event, publicPath);
+  const copyListing = async (platform: Marketplace) => {
+    if (!storedVenue || !eligible || busy) return;
+    const text = marketplaceDraft(event, storedVenue, CONFIG.siteUrl, publicPath, platform);
+    if (!text) return;
+    setMessage(await copyShareText(text) ? "Draft copied. Confirm external inventory and review all fields before submitting." : "Clipboard unavailable. Please try again.");
   };
   return <details className="adm-note">
     <summary><b>Google Event SEO</b> · {saved ? "Public venue saved" : "Public venue not supplied"}</summary>
@@ -87,7 +78,15 @@ export function PublicVenueEditor({ planId, eligible, event }: { planId: number;
       <button type="button" className="btn btn-ink btn-sm" disabled={!confirmed} onClick={save}>Save public venue</button>
     </fieldset>
     {saved && <button type="button" className="btn btn-white btn-sm" disabled={busy || !loaded} onClick={remove}>Remove public venue</button>}
-    {saved && eligible && <div className="acts"><button type="button" disabled={!publicPath.startsWith("/e/") || busy || Date.parse(event.date) <= Date.now() || Date.parse(event.bookingCloses) <= Date.now()} onClick={copyListing}>Copy marketplace listing draft</button><a href="https://publish.district.in/" target="_blank" rel="noopener noreferrer">District organizer</a><a href="https://in.bookmyshow.com/list-your-show/" target="_blank" rel="noopener noreferrer">BookMyShow organizer</a></div>}
+    {saved && eligible && <div>
+      <p><b>Marketplace drafts</b> · External allocation: 0 until explicitly confirmed.</p>
+      <div className="acts">
+        <button type="button" disabled={!listingReady} onClick={() => copyListing("district")}>Copy District draft</button>
+        <button type="button" disabled={!listingReady} onClick={() => copyListing("bookmyshow")}>Copy BookMyShow draft</button>
+      </div>
+      <p><a href="https://publish.district.in/" target="_blank" rel="noopener noreferrer">District organizer</a> · <a href="https://in.bookmyshow.com/list-your-show/" target="_blank" rel="noopener noreferrer">BookMyShow organizer</a></p>
+      {!listingReady && <p>A live event, canonical page and open booking window are required.</p>}
+    </div>}
     {message && <p role="status">{message}</p>}
   </details>;
 }
