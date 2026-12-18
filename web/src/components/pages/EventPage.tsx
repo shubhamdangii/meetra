@@ -479,7 +479,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         </div></>}
       </div>}
       <div className="book-body">
-        {manual && !closed && !myReq?.paid_at && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>No upfront payment</strong><p>We’ll share a payment QR via WhatsApp after approval. Your seat is confirmed once payment is verified.</p></div></div>}
+        {manual && !closed && !myReq?.paid_at && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>No upfront payment</strong><p>{e.verified === true ? "We’ll share a payment QR via WhatsApp after approval. Your seat is confirmed once payment is verified." : "Request your seat now. We’ll review it once the host and venue details are confirmed, then share the payment QR via WhatsApp if approved."}</p></div></div>}
         {!manual && !closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {(!desktop || manual) && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
@@ -657,7 +657,7 @@ function EventLocation({ e, city, spotTiming, needsPayment, publicVenue }: { e: 
       {publicVenue && <p><b>{publicVenue.venue_name}</b> · {publicVenue.street_address}, {publicVenue.locality}, {publicVenue.region} {publicVenue.postal_code}</p>}
       {canShowVenue ? (
         loc?.address ? <p>{loc.address}</p> : !exactPin && <p className="muted">Ask your host for the exact meeting spot.</p>
-      ) : e.verified !== true && !meet?.has_pin ? <p className="muted">The public location label is shown above. Meeting arrangements are still being confirmed; entry details will follow after confirmation.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
+      ) : e.verified !== true ? <p className="muted">Venue and arrival details will be shared once the meeting arrangements are confirmed.</p> : <p className="muted">The public location label is shown above. Exact meeting point and arrival instructions are shared in Your plans after confirmation{needsPayment ? " and payment" : ""}.{spotTiming}</p>}
       {meet?.landmark && <p><b>Landmark</b> · {meet.landmark}</p>}
       {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Your meeting point is ready.</b></p>}
       {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}

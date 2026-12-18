@@ -228,6 +228,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   };
   const capacity = useRpc<SeatReviewAvailability[]>("seat_review_availability", { p_ref: review?.plan_ref }, !!review);
   const availability = capacity.data?.[0];
+  const reviewEvent = review ? evOf(review) : undefined;
+  const approvalBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
   const refreshCapacity=capacity.reload;
   useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden)void refreshCapacity();},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity]);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setApprovedDraft(null); setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
@@ -272,6 +274,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       if (s === "approved") {
         const event = evOf(r);
         if (event?.key.startsWith("x") && hostTba(event)) return notify("Assign a verified host before confirming this seat.", true);
+        if (event?.key.startsWith("x") && event.verified === false) return notify("Confirm the host and meeting details before approving this request.", true);
       }
       if (s==="declined" && !(await confirm({title:`Decline ${r.full_name || r.display_name}?`,body:"They get a 'Not this time' notification for this plan.",danger:true,ok:"Decline"}))) return;
       const {data,error}=await auth.client.rpc("review_event_seat_request", {p_id:r.request_id,p_ref:r.plan_ref,p_expected_status:r.status,p_party_size:r.party_size,p_decision:s,p_reason:s==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
@@ -378,12 +381,13 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             </section>
           </div>
           <div className="seat-v3-detail-footer">
+            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock}</p>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
             {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}
-              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve</button>}
+              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !!approvalBlock || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve</button>}
               </div>{declining&&<div><label>Decline reason (internal)<select className="select" value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={updating||!reason} onClick={()=>setTo(review,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={updating} onClick={()=>setDeclining(false)}>Cancel</button></div>}</> : <p className="muted">{capacity.loading?"Checking availability…":"No actions available for this request."}</p>}
             {updating && <p role="status" className="muted">Updating request…</p>}
           </div>
