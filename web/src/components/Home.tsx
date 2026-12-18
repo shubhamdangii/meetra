@@ -498,15 +498,15 @@ function HangingHeroCards() {
     </svg>
     {cards.map((card, index) => {
       if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
-        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
+        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) min(37vw, 131px), (max-width: 800px) 119px, 260px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
         <figcaption>{card.item.type}</figcaption>
       </figure>;
       const event = card.item;
       const image = coverOf(event);
       return <figure key={event.id} className={`pol pol-${index}`}>
-        <Link className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+        <Link prefetch={false} className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
           onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
+          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) min(37vw, 131px), (max-width: 800px) 119px, 260px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
           <span className="pol-quip">{event.area}</span>
         </Link>
         <figcaption>{event.title}</figcaption>
@@ -525,16 +525,18 @@ export function SwapHero() {
   const [step, setStep] = useState(0);
   useEffect(() => {
     let timer: number | undefined;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const advance = () => setStep((value) => value + 1);
     const schedule = () => {
       window.clearTimeout(timer);
-      if (document.hidden) return;
+      if (document.hidden || reduced.matches) return;
       timer = window.setTimeout(advance, SWAP_INTERVAL_MS);
     };
     schedule();
+    reduced.addEventListener("change", schedule);
     document.addEventListener("visibilitychange", schedule);
     window.addEventListener("pageshow", schedule);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
+    return () => { reduced.removeEventListener("change", schedule); window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
   }, [step]);
 
   const event = picks.length && step > 0 && (picks.length > 1 || step % 2 === 1)

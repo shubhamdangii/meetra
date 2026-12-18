@@ -355,7 +355,7 @@ function TabBar({ active }: { active: string }) {
       {tabs.map((t) => {
         const on = active === t.key;
         return (
-          <Link scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
+          <Link prefetch={false} scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}
             <span><Icon d={t.d} /></span>
             <b>{t.label}</b>

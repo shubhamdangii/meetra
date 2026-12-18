@@ -237,7 +237,9 @@ const CircularCarousel = ({
   }, [count, along, gap, curveValue, layout.spread]);
 
   const tiles = useMemo(() => {
-    const total = curveValue > 0.001 ? TILES : 1;
+    // Small cards keep the same circular path with fewer curved image strips.
+    const strips = cardW <= 200 ? 2 : TILES;
+    const total = curveValue > 0.001 ? strips : 1;
     const length = along / total;
     const bend = curveValue > 0.001 ? radius / curveValue : 0;
     return Array.from({ length: total }, (_, index) => {
@@ -255,7 +257,7 @@ const CircularCarousel = ({
           : `translate3d(${shift}px, 0px, ${depth}px) rotateY(${turn}deg)`;
       return { index, total, start, end, size: end - start, move };
     });
-  }, [along, axis, curveValue, layout.inward, radius]);
+  }, [along, axis, cardW, curveValue, layout.inward, radius]);
 
   const rootRef = useRef(null);
   const stageRef = useRef(null);

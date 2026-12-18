@@ -259,8 +259,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
   }, [ready]);
-  const adminData = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.map((x) => x.slug)).all : []), [ready, today, custom, hiddenKeys, cities]);
-  const adminIndex = useMemo(() => new Map(adminData.map((e) => [e.id, e])), [adminData]);
+  // Only build the unfiltered catalogue when a consumer needs admin data.
+  const adminCatalogue = useMemo(() => {
+    let all: MeetEvent[] | undefined;
+    let index: Map<string, MeetEvent> | undefined;
+    function getAll() {
+      all ??= ready ? buildEvents(today, custom, hiddenKeys, cities.map(x => x.slug)).all : [];
+      return all;
+    }
+    return {
+      getAll,
+      byId(id: string) {
+        index ??= new Map(getAll().map(e => [e.id, e]));
+        return index.get(id);
+      },
+    };
+  }, [ready, today, custom, hiddenKeys, cities]);
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -288,7 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return live && upcoming ? `${live} live · ${upcoming} upcoming`
         : live ? `${live} live` : upcoming ? `${upcoming} upcoming` : "No scheduled events yet";
     },
-    adminAll: adminData, adminById: (id) => adminIndex.get(id),
+    get adminAll() { return adminCatalogue.getAll(); }, adminById: adminCatalogue.byId,
     city,
     setCity: selectCity,
     inCity: (e) => city === "all" || e.city === city,

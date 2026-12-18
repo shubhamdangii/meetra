@@ -22,3 +22,40 @@
   .event-cover-choices .img-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .type-pick .img-add { align-items: flex-start; }
 }
+
+/* Keep the visual indicator small and give each plan a separate hit area. */
+@media (max-width: 820px) {
+  #deck .flow-dots.landing-carousel-dots { flex-wrap: wrap; gap: 0; justify-content: center; }
+  #deck .landing-carousel-dots button {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 34px;
+    background: transparent;
+    transition: none;
+  }
+  #deck .landing-carousel-dots button::after {
+    inset: 50% auto auto 50%;
+    width: 8px;
+    height: 8px;
+    transform: translate(-50%, -50%);
+    border-radius: 99px;
+    background: #737e62;
+  }
+  #deck .landing-carousel-dots button.on::after { width: 20px; background: #354819; }
+  #deck .deck-info p, .swap-hero .swap-motion-toggle { color: #505c43; }
+  .swap-hero .hero-ctas .swap-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+  .field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: max(16px, 1rem);
+  }
+}
+@media (max-width: 380px) {
+  .swap-hero .swap-text .hero-ctas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .swap-hero .swap-text .hero-ctas :is(.btn, .swap-link) { justify-content: center; white-space: normal; }
+  #deck .deck-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #deck .deck-tabs .pill { padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; }
+}
+#deck .landing-carousel-dots button:focus-visible,
+#deck .deck-tabs button:focus-visible,
+.swap-hero .hero-ctas a:focus-visible { outline: 3px solid #314c18; outline-offset: 1px; }
