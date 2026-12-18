@@ -191,13 +191,13 @@ export default function EventsPage() {
                   <option value="">Any date</option>
                   {ready && Array.from({ length: 28 }, (_, i) => {
                     const d = addDays(today, i), key = fmtDay(d), n = perDay[key] || 0;
-                    return <option key={key} value={key}>{i === 0 ? "Today · " : ""}{key} · {n} {n === 1 ? "date" : "dates"}</option>;
+                    return <option key={key} value={key}>{i === 0 ? "Today · " : ""}{key} · {n} {n === 1 ? "meetup" : "meetups"}</option>;
                   })}
                 </select></label>
                 <p className="fine">Choose a date in the next 28 days or a date range above.</p>
               </fieldset>
               {group("Category", cats.map(c => [c.id, c.id === "all" ? "All categories" : c.label]), cat, (v) => setParam("cat", v))}
-              {group("Booking", [["all", "All dates"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
+              {group("Booking", [["all", "All booking statuses"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
               {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
               {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
               {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
@@ -263,14 +263,15 @@ export default function EventsPage() {
         </AnimatePresence>
       ) : (
         <section className={styles.empty} aria-labelledby="explore-empty-title">
-          <h2 id="explore-empty-title">{solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : active.length || cat !== "all" || when !== "all" ? "No meetups match these filters." : "No meetups this weekend yet."}</h2>
-          {active.length || cat !== "all" || when !== "all" ? <p>No plans match those filters.</p> : <p>No upcoming plans here yet.</p>}
-          <p>{q ? "Try fewer words or clear your search" : date || when !== "all" ? "Try another date or browse all dates" : "Try changing your filters or selecting another city"}<NotHost>, or <Link href="/host/" style={{ textDecoration: "underline" }}>host this one yourself</Link></NotHost>.</p>
+          <h2 id="explore-empty-title">{base.length
+            ? solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : "No meetups match these filters."
+            : `No upcoming meetups in ${selected?.name ?? "your city"} yet.`}</h2>
+          <p>{q ? "Try fewer words or clear your search." : date || when !== "all" ? "Try a different date or browse all dates." : base.length ? "Remove a filter to see more plans." : "Choose another city from the city menu or suggest a plan here."}</p>
           <div className={styles.actions}>
             {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
             {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
-            {nFilters > 0 ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : <Link className="btn btn-white" href="/swipe/">Suggest a plan</Link>}
-            {when !== "weekend" && <Link className="btn btn-white" href={solo ? "/events/?solo=1&when=weekend" : "/events/?when=weekend"}>See this weekend</Link>}
+            {nFilters > (date || when !== "all" ? 1 : 0) ? <button type="button" className="btn btn-white" onClick={clearAll}>Clear all filters</button> : null}
+            {!base.length && <><Link className="btn btn-white" href="/swipe/">Suggest a plan</Link><NotHost><Link className="btn btn-white" href="/host/">Host a meetup</Link></NotHost></>}
           </div>
         </section>
       )}

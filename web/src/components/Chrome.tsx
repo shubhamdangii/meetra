@@ -72,7 +72,7 @@ function MoreMenu({ active }: { active: string }) {
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {MORE.map(([href, ic, t, s]) => <Link key={href} href={href} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {MORE.map(([href, ic, t, s]) => <Link key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -221,20 +221,34 @@ function AccountSlot() {
   const trigger = useRef<HTMLButtonElement>(null);
   const ref = useOutsideClose(open, () => setOpen(false), trigger);
   const path = usePathname() ?? "/";
+  useEffect(() => {
+    if (open) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+  }, [open, ref]);
+  useEffect(() => { setOpen(false); }, [path]);
   if (!enabled) return null;
   if (!ready && !session) return <span className="btn btn-ink btn-sm login-btn account-placeholder" role="status" aria-label="Loading account" aria-busy="true"><span aria-hidden="true">Log in</span></span>;
   if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label="Your account" onClick={() => setOpen((o) => !o)}>
+      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
       </motion.button>
       <AnimatePresence>
         {open && (
-          <motion.div className="city-menu account-menu open" role="menu" {...menuMotion}>
+          <motion.div className="city-menu account-menu open" role="menu" aria-label="Your account" {...menuMotion}
+            onBlur={e => { if (e.relatedTarget && !ref.current?.contains(e.relatedTarget)) setOpen(false); }}
+            onKeyDown={e => {
+              if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+              const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')).filter(item => item.getClientRects().length);
+              if (!items.length) return;
+              e.preventDefault();
+              const index = items.indexOf(document.activeElement as HTMLElement);
+              const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+              items[next].focus();
+            }}>
             <div className="acct-head">
               <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
               <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
