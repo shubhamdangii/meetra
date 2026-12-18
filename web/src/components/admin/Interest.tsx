@@ -86,9 +86,9 @@ export function AdminInterest({ cities }: { cities: string[] | null }) {   // nu
       </div>}
       <div className="adm-seg v3-tabs"><button className={view==="plans" ? "on" : ""} aria-pressed={view==="plans"} onClick={()=>setView("plans")}>Event demand</button><button className={view==="ideas" ? "on" : ""} aria-pressed={view==="ideas"} onClick={()=>setView("ideas")}>Ideas from Discover</button></div>
       <div className="sr-filters v3-interest-filters">
-        <label><span>Search</span><input className="select" placeholder={controls.searchPlaceholder} value={controls.showEventControls ? q : ideaQuery} onChange={(e) => controls.showEventControls ? setQ(e.target.value) : setIdeaQuery(e.target.value)} /></label>
-        {controls.showEventControls && <><label><span>Sort by</span><select className="select" value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label><span>When</span><select className="select" value={when} onChange={(e) => setWhen(e.target.value)}><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All dates</option></select></label></>}
+        <label><span>Search</span><input className="select" aria-label={cityAdmin ? (controls.showEventControls ? "Search plans" : "Search ideas") : undefined} placeholder={controls.searchPlaceholder} value={controls.showEventControls ? q : ideaQuery} onChange={(e) => controls.showEventControls ? setQ(e.target.value) : setIdeaQuery(e.target.value)} /></label>
+        {controls.showEventControls && <><label><span>Sort by</span><select className="select" aria-label={cityAdmin ? "Sort by" : undefined} value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label><span>When</span><select className="select" aria-label={cityAdmin ? "When" : undefined} value={when} onChange={(e) => setWhen(e.target.value)}><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="all">All dates</option></select></label></>}
       </div>
       {controls.showEventControls && <label className="check" style={{ margin: "0 0 12px" }}><input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} /> Only plans with swipes or requests</label>}
       {view==="ideas" && <><SuggestedIdeas cities={cities} q={ideaSearch} />
