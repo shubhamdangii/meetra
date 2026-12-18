@@ -1,4 +1,6 @@
-# Minglos marketplace launch checklist
+# Archived Minglos marketplace launch checklist — cancelled
+
+**Owner decision (18 December 2026): do not launch, list, sell tickets, create organizer accounts, allocate seats, or buy promotion on District or BookMyShow. These platforms are SEO competitors only. This historical checklist is retained for context and must not be executed. Focus on organic Google search visibility for minglos.in.**
 
 District: https://publish.district.in/
 BookMyShow: https://in.bookmyshow.com/list-your-show/
