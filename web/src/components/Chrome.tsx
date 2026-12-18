@@ -35,9 +35,10 @@ const LINKS = [
 /** Approved Minglos brand assets, preserving the compact header proportions. */
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
+  const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
   return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={`${base}/${onDark ? "primary-olive" : "compact"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+    <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
   </Link>;
 }
 
@@ -137,7 +138,7 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
 };
 
 function CityPicker() {
-  const { city, setCity, ready, cities, cityEventSummary } = useApp();
+  const { city, setCity, ready, cities, cityEventSummary, locateCity } = useApp();
   const [open, setOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -177,6 +178,7 @@ function CityPicker() {
               <button className="mg-city-close" type="button" aria-label="Close city selector" onClick={close}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </header>
             <label className="mg-city-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city" aria-label="Search city" /></label>
+            {locateCity && <button type="button" className="btn btn-white btn-sm" onClick={() => { locateCity(); close(); }}>Use my location</button>}
             <div className="mg-city-list">
               {matches.map(c => {
                 const cover = CITY_SELECTOR_COVERS[c.slug];
@@ -552,7 +554,7 @@ function FooterNazar() {
   return <div className={footerStyles.nazar}>
     <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
+      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} {...responsiveImage((process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp", "96px")} width={312} height={510} alt="" loading="lazy" />
     </div>
     <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
   </div>;

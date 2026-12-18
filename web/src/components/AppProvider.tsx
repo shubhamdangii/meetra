@@ -30,6 +30,7 @@ type Ctx = {
   cityEventSummary: (citySlug: string) => string | null;
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
+  locateCity?: () => void;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
   isSaved: (id: string) => boolean; toggleSave: (id: string, showEmptyCard?: boolean) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
@@ -181,20 +182,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { sb.removeChannel(ch); };
   }, [reloadCities]);
 
-  useEffect(() => {
-    if (!mayPromptForLocation || !ready || !cities.length || !mayAutoLocate(cities, manualCityRef.current) || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
-    let cancelled = false;
-    store.set("mt-geo", "asked");
+  const toast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(null), negativeNotice.test(msg) ? 5000 : 3000);
+  }, []);
+
+  const canLocate = ready && mayPromptForLocation && !!cities.length && mayAutoLocate(cities, manualCity);
+  const locationRequest = useRef(0);
+  const locate = useCallback((explicit: boolean) => {
+    if (!canLocate || !("geolocation" in navigator)) return;
+    const request = ++locationRequest.current;
     navigator.geolocation.getCurrentPosition((pos) => {
-      if (cancelled || !mayAutoLocate(cities, manualCityRef.current)) return;
+      if (request !== locationRequest.current || !mayAutoLocate(cities, manualCityRef.current)) return;
+      store.set("mt-geo", "asked");
       const { latitude: la, longitude: lo } = pos.coords;
       const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
       const near = cities.filter((c) => c.is_live && c.latitude != null && c.longitude != null).map((c) => [c.slug, km(la, lo, c.latitude!, c.longitude!)] as const).sort((x, y) => x[1] - y[1])[0];
       if (near && near[1] <= NEAR_KM) { setCityState(near[0]); store.set("mt-city", near[0]); }
       else setSoon(true);
-    }, () => {}, { maximumAge: 6e5, timeout: 15000 });
-    return () => { cancelled = true; };
-  }, [ready, cities, mayPromptForLocation]);
+    }, () => {
+      if (explicit && request === locationRequest.current) toast("Location unavailable. Choose your city manually.");
+    }, { maximumAge: 6e5, timeout: 15000 });
+  }, [canLocate, cities, toast]);
+
+  useEffect(() => {
+    if (!canLocate) return;
+    const request = locationRequest.current;
+    if (!store.get("mt-geo", "") && navigator.permissions?.query) void navigator.permissions.query({ name: "geolocation" }).then(status => {
+      if (status.state === "granted" && request === locationRequest.current) locate(false);
+    }).catch(() => { /* The city picker still supports explicit requests. */ });
+    return () => { locationRequest.current++; };
+  }, [canLocate, locate]);
   useEffect(() => { if (profileCity) setSoon(false); }, [profileCity]);
 
   const [hiddenKeys, setHidden] = useState<Set<string>>(new Set());
@@ -276,12 +295,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready, today, custom, hiddenKeys, cities]);
 
-  const toast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMsg(null), negativeNotice.test(msg) ? 5000 : 3000);
-  }, []);
-
   const showPlanReaction = (reaction: PlanReaction) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastMsg(null);
@@ -305,6 +318,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     get adminAll() { return adminCatalogue.getAll(); }, adminById: adminCatalogue.byId,
     city,
     setCity: selectCity,
+    locateCity: canLocate && typeof navigator !== "undefined" && "geolocation" in navigator ? () => locate(true) : undefined,
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,

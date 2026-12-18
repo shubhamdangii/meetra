@@ -3,7 +3,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 const root = path.resolve("public");
-const folders = ["events","template-covers","cities","hero","gallery","landing","recaps","gift-sports","city-experiences","event-posters","games","merch","run-club"];
+// Preserve the legacy cascade order, with one same-origin request on every route.
+const styles = ['styles.css', 'mobile.css', 'spacing-explore.css', 'mobile-discovery.css', 'your-plans.css', 'customer-ux.css', 'typography.css', 'free-booking.css', 'responsive-wrap.css', 'brand.css'];
+const sheets = await Promise.all(styles.map(name => fs.readFile(path.join(root, name), "utf8")));
+await fs.writeFile(path.join(root, "site.css"), sheets.join("\n"));
+const folders = ["brand","events","template-covers","cities","hero","gallery","landing","recaps","gift-sports","city-experiences","event-posters","games","merch","run-club"];
 const output = path.join(root,"mobile-images");
 await fs.mkdir(output,{recursive:true});
 const jobs = [];
@@ -17,6 +21,7 @@ async function scan(dir) {
   }
 }
 for(const folder of folders) await scan(path.join(root,"images",folder));
+jobs.push(path.join(root,"images","nimbu-mirchi.webp"));
 let total=0, originals=0, count=0, mobileBytes=0;
 const manifest = {};
 await Promise.all(Array.from({length:4},async()=>{
@@ -27,7 +32,9 @@ await Promise.all(Array.from({length:4},async()=>{
     if(!meta.width || meta.pages>1) continue;
     const orientedWidth = [5,6,7,8].includes(meta.orientation) ? meta.height : meta.width;
     if (!orientedWidth) continue;
-    const widths = [320,480,960].filter(width => width < orientedWidth);
+    const widths = (rel.startsWith("brand/") || rel === "nimbu-mirchi.webp"
+      ? [192,320] : rel.startsWith("template-covers/") ? [224,320,480,960] : [320,480,960])
+      .filter(width => width < orientedWidth);
     const sourceSize=(await fs.stat(source)).size;
     const refs=[];
     let bytes=0;
