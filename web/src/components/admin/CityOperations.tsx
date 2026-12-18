@@ -40,7 +40,7 @@ export function CityOperations({ all, cities, navigate }: { all:ReturnType<typeo
   const data = q.data;
   return <div className="city-ops">
     <div className="city-ops-toolbar">
-      {cities.length > 1 && <label>City<select value={city} onChange={e=>setFilter(e.target.value)}><option value="">Assigned cities</option>{cities.map(c=><option key={c} value={c}>{cityName(c)}</option>)}</select></label>}
+      {cities.length > 1 && <label>City<select aria-label="City" value={city} onChange={e=>setFilter(e.target.value)}><option value="">Assigned cities</option>{cities.map(c=><option key={c} value={c}>{cityName(c)}</option>)}</select></label>}
       <button type="button" className="btn btn-white btn-sm" onClick={()=>void q.reload()} disabled={q.loading}> {q.loading ? "Refreshing…" : "Refresh dashboard"}</button>
     </div>
     {q.error ? <LoadError label="your city dashboard" retry={q.reload}/> : !data ? <div className="city-ops-panel" role="status">Loading city operations…</div> : <>
