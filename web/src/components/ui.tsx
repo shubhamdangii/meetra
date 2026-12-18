@@ -32,7 +32,7 @@ const SOFT_POSTERS: [string, string][] = [
   ["#DFE4D5", "#C98F6E"], ["#E8DDC9", "#8E9C6E"], ["#EFE6DA", "#B9774F"], ["#D3D9C9", "#A8735C"],
   ["#F3D9CB", "#7E8C5A"], ["#E7EBDF", "#C08A66"], ["#EADFCC", "#6F7D52"], ["#E3E7DA", "#B07A60"],
 ];
-export function Poster({ e, title = false, badge = true, className = "", freeBooking = false }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string; freeBooking?: boolean }) {
+export function Poster({ e, title = false, badge = true, className = "", freeBooking = false, priority = false }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string; freeBooking?: boolean; priority?: boolean }) {
   // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
   const [bg, ac] = SOFT_POSTERS[(e.pal >= 0 ? e.pal : 0) % SOFT_POSTERS.length] ?? palette(e.pal);
   const dark = false;
@@ -41,7 +41,7 @@ export function Poster({ e, title = false, badge = true, className = "", freeBoo
     <div className={`poster p-${e.pattern}${dark ? " dark" : ""} ${className}`} style={{ ["--bg" as string]: bg, ["--ac" as string]: ac }}>
       {cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="photo" src={cover} {...responsiveImage(cover, className === "plan-thumb" ? "120px" : badge ? "(max-width: 600px) 48vw, 360px" : "(max-width: 600px) 100vw, 680px")} alt="" loading="lazy" decoding="async" />
+        <img className="photo" src={cover} {...responsiveImage(cover, className === "plan-thumb" ? "120px" : badge ? "(max-width: 600px) 48vw, 360px" : "(max-width: 600px) 100vw, 680px")} alt="" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async" />
       ) : (
         <>
           <div className="blob" />

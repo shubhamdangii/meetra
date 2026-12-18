@@ -124,6 +124,10 @@ if (mode === "production") {
   }
   for (const cityUrl of cityUrls.filter(url => /^\/meetups\/[^/]+\/$/.test(new URL(url).pathname))) {
     const cityPath = new URL(cityUrl).pathname;
+    const weekend = read(cityPath.slice(1) + "weekend/index.html");
+    const listedWeekend = cityUrls.includes(cityUrl + "weekend/");
+    assert.equal(!/\bnoindex\b/i.test(weekend.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), listedWeekend, "weekend indexability matches inventory");
+    assert.equal(llms.includes(cityUrl + "weekend/"), listedWeekend, "weekend AI navigation matches inventory");
     const html = read(cityPath.slice(1) + "index.html");
     assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "city WebPage schema");
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";

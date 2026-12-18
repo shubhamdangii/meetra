@@ -15,12 +15,16 @@ export const CITY_CATEGORY_LABELS: Record<string, string> = {
 };
 
 export type CityListingEvent = { start: string; end: string; category: string };
+export function cityWeekendGroup<T extends CityListingEvent>(events: readonly T[], now = Date.now()) {
+  const weekend = upcomingWeekendWindow(now);
+  return {slug: "weekend", label: "This weekend", events: events.filter(event => Date.parse(event.end) > now && Date.parse(event.start) >= weekend.from && Date.parse(event.start) < weekend.to)};
+}
+
 export function cityBrowseGroups<T extends CityListingEvent>(events: readonly T[], now = Date.now()) {
   const active = events.filter(event => Date.parse(event.end) > now);
-  const weekend = upcomingWeekendWindow(now);
-  const weekendItems = active.filter(event => Date.parse(event.start) >= weekend.from && Date.parse(event.start) < weekend.to);
+  const weekend = cityWeekendGroup(events, now);
   return [
-    ...(weekendItems.length ? [{ slug: "weekend", label: "This weekend", events: weekendItems }] : []),
+    ...(weekend.events.length ? [weekend] : []),
     ...Object.entries(CITY_CATEGORY_LABELS).flatMap(([slug, label]) => {
       const matches = active.filter(event => event.category === slug);
       return matches.length >= 2 ? [{ slug, label, events: matches }] : [];

@@ -1,4 +1,5 @@
 import { citySeoTopics } from "@/lib/city-topics";
+import { cityBrowseGroups } from "@/lib/city-seo";
 import { CONFIG } from "@/lib/config";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
@@ -13,6 +14,7 @@ export async function GET() {
     "", "## Official information", link("Upcoming meetups", "/events/"), link("How Minglos works", "/about/"), link("Help and safety", "/safety/"), link("Meetup guides", "/guides/"), link("Past experiences", "/past/"), link("Free party games and online rooms", "/games/"), link("Host application", "/host/"),
     "", "## Guides", ...SEARCH_GUIDES.map(g => link(g.title, guidePath(g.slug))),
     "", "## Live city directories and meetup formats", ...cities.flatMap(c => [link(c.name, `/meetups/${c.slug}/`), ...citySeoTopics(c.slug).map(t => link(`${c.name}: ${t.label}`, `/meetups/${c.slug}/${t.slug}/`))]),
+    "", "## Weekend and activity collections with published dates", ...cities.flatMap(c => cityBrowseGroups(c.events).map(g => link(`${c.name}: ${g.label}`, `/meetups/${c.slug}/${g.slug}/`))),
     "", "## Published upcoming event pages", ...cities.flatMap(c => c.events.map(e => link(`${e.name} — ${c.name}, ${e.dateLabel}`.replace(/[\[\]\r\n]/g, " "), e.path))),
     "", "Minglos is a social activities platform in India. Browse each city directory for published dates; a live city can have no upcoming events. Booking fees and separate expenses depend on the event.",
     "Friendship and dating are separate meetup formats. City topic pages may contain ideas rather than scheduled events. A seat request or swipe is not a confirmed booking. Minglos does not promise a match or a host or venue that has not been assigned.",

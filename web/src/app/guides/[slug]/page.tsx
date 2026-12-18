@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { brandPreviewPath } from "@/lib/brand-share";
 import { pageMeta, breadcrumbs, jsonLd, webPage } from "@/lib/seo";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
+import { cityWeekendGroup } from "@/lib/city-seo";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import styles from "../guides.module.css";
 
@@ -29,6 +30,7 @@ export default async function Page({ params }: Props) {
     <h1>{guide.title}</h1><p>{guide.description}</p>
     {guide.sections.map(({ question, answer }) => <section className={styles.answer} key={question}><h2>{question}</h2><p>{answer}</p></section>)}
     {cities.length > 0 && <section className={styles.answer}><h2>Find upcoming meetups by city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><Link href={`/meetups/${city.slug}/`}>{city.name} · {city.events.length} upcoming</Link></li>)}</ul></section>}
+    {slug === "find-local-events" && cities.some(city => cityWeekendGroup(city.events).events.length > 0) && <section className={styles.answer}><h2>Published meetup dates this weekend</h2><ul className={styles.cityLinks}>{cities.filter(city => cityWeekendGroup(city.events).events.length > 0).map(city => <li key={city.slug}><Link href={`/meetups/${city.slug}/weekend/`}>{city.name} · this weekend</Link></li>)}</ul></section>}
     {cities.length > 0 && localTopics.length > 0 && <section className={styles.answer}><h2>Find the right meetup format in your city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><strong>{city.name}</strong>{" · "}{localTopics.map((topic, index) => <span key={topic.slug}>{index > 0 && " · "}<Link href={`/meetups/${city.slug}/${topic.slug}/`}>{topic.label}</Link></span>)}</li>)}</ul></section>}
     {slug === "host-a-meetup" ? <p><Link className="btn btn-sun" href="/host/">Apply to host a meetup →</Link> · <Link href="/partners/">Venue partnerships</Link></p> : <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>}
     {slug === "board-game-meetups" && <p><Link href="/games/">Browse free games and practice with friends</Link></p>}

@@ -2,6 +2,7 @@
 // Admin dashboard (2 Dec 2026): one time filter + one city filter for everything, numbers in one line,
 // two simple charts with every value written out, the next events, and hosts by rating. No chart library.
 import { motion } from "framer-motion";
+import { CONVERSION_FIELDS, conversionCityTotals, conversionTotals, type ConversionRow } from "@/lib/conversion-report";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "../AppProvider";
 import { ALL_CITIES, LoadError, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
@@ -178,21 +179,25 @@ function RefreshCache() {
   return <button type="button" className="btn btn-white btn-sm dash-refresh" disabled={busy} onClick={go}>♻️ Refresh everyone&apos;s cache</button>;
 }
 
-type ConversionRow = {city:string; source:string; visits:number; signups:number; requests:number; confirmed:number; paid:number};
 const sourceNames: Record<string,string> = {google:"Google",other_search:"Other search",chatgpt:"ChatGPT",gemini:"Gemini",perplexity:"Perplexity",other_ai:"Other AI",district:"District",bookmyshow:"BookMyShow",social:"Social media",whatsapp:"WhatsApp",referral:"Other referral",direct_unknown:"Direct / unknown"};
 function ConversionPanel({city}:{city:string}) {
   const q = useRpc<ConversionRow[]>("conversion_summary",{p_city:city || null});
   const [source,setSource] = useState("");
-  const rows = (q.data ?? []).filter(r=>!source || r.source===source);
+  const [view,setView] = useState<"city"|"source">("city");
+  const filtered = (q.data ?? []).filter(r=>!source || r.source===source);
+  const rows = view === "city" ? conversionCityTotals(filtered) : filtered;
+  const totals = conversionTotals(filtered);
+  useEffect(() => { const refresh = () => { if (document.visibilityState === "visible") q.reload(); }; window.addEventListener("focus",refresh); return () => window.removeEventListener("focus",refresh); },[q.reload]);
   return <section className="dash-panel">
     <h4>Acquisition &amp; conversions · last 30 days</h4>
-    <p className="dash-sub">Visits by landing city; signups by known city; seat requests and current confirmed bookings by event city. New tracking only.</p>
-    <label>Source <select value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{Object.entries(sourceNames).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>
+    <p className="dash-sub">Visits by landing city; signups by known city; seat requests and current confirmed bookings by event city. New tracking only. These are separate activity counts, not a matched user funnel; unknown landing cities are kept separate.</p>
+    <label>Source <select value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{Object.entries(sourceNames).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>{" "}<label>Group by <select value={view} onChange={e=>setView(e.target.value as "city"|"source")}><option value="city">City totals</option><option value="source">City and source</option></select></label>{" "}<button type="button" className="btn btn-white btn-sm" onClick={q.reload} disabled={q.loading}>Refresh</button>
     {q.error ? <LoadError label="conversion data" retry={q.reload}/> : q.loading && !q.data ? <p>Loading…</p> : !rows.length ? <Empty>No attributed activity yet.</Empty> :
     <div role="region" aria-label="Conversion results" tabIndex={0} style={{overflowX:"auto"}}>
       <table style={{width:"100%",borderCollapse:"collapse",minWidth:580,textAlign:"left"}}>
-        <thead><tr>{["City","Source","Visits","Signups","Requests","Confirmed","Paid"].map(h=><th key={h} scope="col" style={{padding:8}}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map(r=><tr key={r.city+"-"+r.source} style={{borderTop:"1px solid #ddd"}}><td style={{padding:8}}>{r.city==="unknown"?"Unknown":cityName(r.city)}</td><td>{sourceNames[r.source] ?? r.source}</td><td>{r.visits}</td><td>{r.signups}</td><td>{r.requests}</td><td>{r.confirmed}</td><td>{r.paid}</td></tr>)}</tbody>
+        <thead><tr>{["City",...(view==="source"?["Source"]:[]),"Visits","Signups","Requests","Confirmed","Paid"].map(h=><th key={h} scope="col" style={{padding:8}}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map(r=><tr key={r.city+"-"+r.source} style={{borderTop:"1px solid #ddd"}}><td style={{padding:8}}>{r.city==="unknown"?"Unknown":cityName(r.city)}</td>{view==="source"&&<td>{sourceNames[r.source] ?? r.source}</td>}<td>{r.visits}</td><td>{r.signups}</td><td>{r.requests}</td><td>{r.confirmed}</td><td>{r.paid}</td></tr>)}</tbody>
+        <tfoot><tr style={{borderTop:"2px solid #ddd"}}><th scope="row" colSpan={view==="source"?2:1} style={{padding:8}}>Total shown</th>{CONVERSION_FIELDS.map(field=><td key={field}><strong>{totals[field]}</strong></td>)}</tr></tfoot>
       </table>
     </div>}
   </section>;

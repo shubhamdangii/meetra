@@ -1,5 +1,5 @@
 import { test,expect } from "@playwright/test";
-import { conversionSource,conversionCity } from "../../src/lib/conversion-attribution";
+import { conversionSource,conversionCity,retryAttributionWrite } from "../../src/lib/conversion-attribution";
 test("attribution only classifies allowlisted sources",()=>{
   expect(conversionSource("https://gemini.google.com/app")).toBe("gemini");
   expect(conversionSource("https://chatgpt.com/?q=private")).toBe("chatgpt");
@@ -11,4 +11,15 @@ test("attribution only classifies allowlisted sources",()=>{
   expect(conversionSource("https://www.google.co.in/")).toBe("google");
   expect(conversionCity("/meetups/ahmedabad/solo/")).toBe("ahmedabad");
   expect(conversionCity("/e/private-event/")).toBe("unknown");
+});
+
+test("idempotent attribution retries once and honours opt-out",async()=>{
+  let calls=0;
+  expect(await retryAttributionWrite(async()=>({error:++calls===1 ? "transient" : null}),()=>true)).toBe(true);
+  expect(calls).toBe(2);
+  calls=0;
+  expect(await retryAttributionWrite(async()=>({error:++calls}),()=>false)).toBe(false);
+  expect(calls).toBe(0);
+  expect(await retryAttributionWrite(async()=>({error:++calls}),()=>true)).toBe(false);
+  expect(calls).toBe(2);
 });
