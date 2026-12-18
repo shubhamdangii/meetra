@@ -35,9 +35,10 @@ const LINKS = [
 /** Approved Minglos brand assets, preserving the compact header proportions. */
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
+  const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
   return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={`${base}/${onDark ? "primary-olive" : "compact"}.webp`} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+    <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
   </Link>;
 }
 
@@ -552,7 +553,7 @@ function FooterNazar() {
   return <div className={footerStyles.nazar}>
     <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} width={312} height={510} alt="" loading="lazy" />
+      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} {...responsiveImage((process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp", "96px")} width={312} height={510} alt="" loading="lazy" />
     </div>
     <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
   </div>;

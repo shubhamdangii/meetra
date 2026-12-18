@@ -7,7 +7,9 @@ export function AnalyticsPreferences() {
   const [allowed,setAllowed]=useState(false);
   const [pref,setPref]=useState<ReturnType<typeof gaPreference>>(null);
   useEffect(()=>{const sync=()=>{setAllowed(gaAvailable());setPref(gaPreference());};sync();window.addEventListener(GA_CHANGED,sync);window.addEventListener("storage",sync);return()=>{window.removeEventListener(GA_CHANGED,sync);window.removeEventListener("storage",sync);};},[]);
-  if(!allowed) return null;
+  return allowed ? <PreferenceButtons pref={pref}/> : null;
+}
+function PreferenceButtons({pref}:{pref:ReturnType<typeof gaPreference>}) {
   return <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}} aria-label="Optional Google Analytics preference"><button type="button" className="btn btn-white btn-sm" aria-pressed={pref==="decline"} onClick={()=>setGaPreference("decline")}>Decline analytics</button><button type="button" className="btn btn-white btn-sm" aria-pressed={pref==="allow"} onClick={()=>setGaPreference("allow")}>Allow analytics</button></div>;
 }
 export function GoogleAnalytics() {
@@ -31,6 +33,6 @@ export function GoogleAnalytics() {
   },[path,city,ready,available,pref]);
   if(!ready||!available||pref!==null||!gaRoute(path))return null;
   return <aside aria-label="Analytics privacy choice" style={{position:"fixed",zIndex:90,right:12,left:12,bottom:"calc(88px + env(safe-area-inset-bottom, 0px))",maxWidth:380,marginLeft:"auto",padding:14,background:"#fff",color:"#304404",border:"1px solid #dce2cc",borderRadius:16,boxShadow:"0 4px 20px #30440420",fontSize:13}}>
-    <strong>Help improve Minglos</strong><p style={{margin:"5px 0 10px"}}>Optional Google Analytics measures visits and activity. No names, contact details or booking codes. <a href="/about/#privacy" style={{textDecoration:"underline"}}>Privacy</a></p><AnalyticsPreferences/>
+    <strong>Help improve Minglos</strong><p style={{margin:"5px 0 10px"}}>Optional Google Analytics measures visits and activity. No names, contact details or booking codes. <a href="/about/#privacy" style={{textDecoration:"underline"}}>Privacy</a></p><PreferenceButtons pref={pref}/>
   </aside>;
 }

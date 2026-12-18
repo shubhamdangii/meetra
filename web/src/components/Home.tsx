@@ -292,6 +292,10 @@ export function ExplorePreview() {
 }
 
 export function Hosts() {
+  const [ref, near] = useNearby<HTMLDivElement>(650);
+  return near ? <VisibleHosts /> : <div ref={ref} style={{ minHeight: 220 }} />;
+}
+function VisibleHosts() {
   const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
   const { data: list, loaded } = usePublicHosts(city, 10);
@@ -567,7 +571,7 @@ export function SwapHero() {
           </div>
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
-            <Link className="btn btn-sun btn-arrow" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups <span className="btn-ic"><Arrow /></span></Link>
+            <Link prefetch={false} className="btn btn-sun btn-arrow" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
         </div>
@@ -683,7 +687,27 @@ function useLandingCarouselCounts(cards: LandingCard[], now: number) {
   return usePlanCounts(refs);
 }
 
+// Mount costly controls only when their reserved space approaches the viewport.
+function useNearby<T extends HTMLElement>(margin: number) {
+  const ref = useRef<T>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !("IntersectionObserver" in window)) { setNear(true); return; }
+    const watcher = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        watcher.disconnect();
+        setNear(true);
+      }
+    }, { rootMargin: `${margin}px 0px` });
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [margin]);
+  return [ref, near] as const;
+}
+
 export function Deck() {
+  const [preview, near] = useNearby<HTMLDivElement>(80);
   const { catalogError, customLoaded, city } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
@@ -692,7 +716,7 @@ export function Deck() {
   const dates = filterLandingEvents(candidates, today, now, "", "all", when, true);
   const prefs = useTribes();
   const cards = landingCards(dates, now, when === "all", prefs.items);
-  const counts = useLandingCarouselCounts(cards, now);
+  const counts = useLandingCarouselCounts(near ? cards : [], now);
   return <section className="deck-sec" id="deck">
     <div className="wrap">
       <div className="deck-head">
@@ -704,7 +728,7 @@ export function Deck() {
           className={`pill ${when === value ? "on" : ""}`} onClick={() => { setWhen(value); buzz(); }}>{label}</button>)}
       </div>
       {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div>
-        : !ready || !customLoaded ? <div className="deck-fan"><div className="skeleton deck-skel" /></div>
+        : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
         : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link href="/events/">See every plan</Link></Empty></div>
         : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
             cards={cards} related={list} today={today} city={city} counts={counts} now={now} />}
@@ -954,6 +978,10 @@ export function LaptopCategories() {
 
 /* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
 export function Overheard() {
+  const [ref, near] = useNearby<HTMLDivElement>(800);
+  return near ? <VisibleReviews /> : <div ref={ref} aria-hidden="true" />;
+}
+function VisibleReviews() {
   const { events: publicPaths } = usePublicContentPaths();
   const { city, byId } = useApp();
   const { data: reviews, loaded } = useFeaturedReviews(city);
@@ -1076,9 +1104,11 @@ const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.
 const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
 
 export function HomepageTrendingGames() {
+  const [section, near] = useNearby<HTMLElement>(400);
   const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
   const [ranks, setRanks] = useState<TrendingRank[]>([]);
   useEffect(() => {
+    if (!near) return;
     let active = true, version = 0;
     const sb = getSupabase();
     if (!sb) return;
@@ -1101,7 +1131,7 @@ export function HomepageTrendingGames() {
     const visible = () => { if (!document.hidden) void load(); };
     document.addEventListener("visibilitychange", visible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, []);
+  }, [near]);
   const game = trendingGame(featured)!;
   const isSanta = game.id === DEFAULT_TRENDING_GAME;
   const rankedPicks = ranks
@@ -1115,7 +1145,7 @@ export function HomepageTrendingGames() {
   const cover = trendingCover(game.id);
   const gameHref = gamePath(game.id);
   return (
-    <section className="wrap trend-sec" aria-labelledby="trend-h">
+    <section ref={section} className="wrap trend-sec" aria-labelledby="trend-h">
       <Reveal className="trend">
         {isSanta && <span className="trend-snow" aria-hidden="true">
           {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
@@ -1134,7 +1164,7 @@ export function HomepageTrendingGames() {
           <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
         </Link>
       </Reveal>
-      <HomepageGameCarousel games={carouselGames} />
+      {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
 }
