@@ -1,4 +1,4 @@
-name: Verify live Minglos release 246
+name: Minglos mobile audit
 on:
   push:
     branches: [qa/mobile-pr246-preview]
@@ -7,23 +7,19 @@ permissions:
 jobs:
   mobile:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Verify deployed release
-        run: |
-          set -eo pipefail
-          for i in {1..12}; do
-            if curl -fsS 'https://minglos.in/sw.js?release=c257bee' | grep -F 'const BUILD =' | grep -F 'c257bee'; then break; fi
-            sleep 10
-          done
-          curl -fsS 'https://minglos.in/sw.js?release=c257bee' | grep -F 'const BUILD =' | grep -F 'c257bee'
-          for route in / /events/ /saved/ /swipe/ /host/ /login/; do
-            curl --fail -sS -o /dev/null -w "%{http_code} %{url_effective}\\n" "https://minglos.in$route"
-          done
-      - name: Mobile Lighthouse for published home
-        run: |
-          npx --yes lighthouse@13 https://minglos.in/ --chrome-flags="--headless" --only-categories=performance,accessibility --output=json --output-path=/tmp/mobile.json --quiet
-          node -e 'const {categories:c,audits:a,finalDisplayedUrl,runWarnings}=require("/tmp/mobile.json");console.log("Reported URL",finalDisplayedUrl,runWarnings);console.log("Scores",c.performance.score,c.accessibility.score);for (const k of ["total-blocking-time","largest-contentful-paint","first-contentful-paint","cumulative-layout-shift","speed-index","target-size","color-contrast"])console.log(k,a[k]?.score,a[k]?.displayValue,a[k]?.details?.items?.slice(0,8).map(i=>i.node?.selector))'
+      - run: |
+          npx --yes lighthouse@13 https://minglos.in/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/mob.json --quiet
+          node <<'JS'
+          const {categories:c,audits:a}=require('/tmp/mob.json');
+          console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
+          for(const k of ['layout-shifts','cls-culprits-insight','lcp-breakdown-insight','image-delivery-insight','render-blocking-insight','mainthread-work-breakdown','bootup-time','forced-reflow-insight','unused-javascript','long-tasks','non-composited-animations','dom-size-insight','network-requests']){
+            let d=a[k]?.details?.items||[];
+            if(k==='network-requests') d=d.filter(x=>x.resourceType!=='Script').map(x=>[x.url.split('?')[0],x.transferSize,Math.round(x.networkRequestTime),x.resourceType]).slice(0,80)
+            console.log('TRACE',k,JSON.stringify(d).replaceAll('https://minglos.in','').slice(0,k==='network-requests'?4800:1350))
+          }
+          JS
