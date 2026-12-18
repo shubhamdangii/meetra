@@ -1,0 +1,59 @@
+name: Isolated PR 246 mobile preview
+on:
+  push:
+    branches: [qa/mobile-pr246-preview]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_PUBLIC_BASE_PATH: ""
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build
+      - name: Mobile browser tests
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory out >/tmp/server.log 2>&1 &
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser=await chromium.launch({channel:'chrome'});
+          let failures=0;
+          for (const width of [320,390,768]) {
+            const page=await browser.newPage({viewport:{width,height:850},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+            page.on('pageerror',err=>{ console.log('page error',err.message.slice(0,120)); failures++ });
+            for (const path of ['','events/','saved/','swipe/','host/','login/','games/','about/','merch/','guides/','partners/','santa/','play/','hosts/','safety/','past/']) {
+              const res=await page.goto('http://127.0.0.1:4173/'+path,{waitUntil:'load'});
+              await page.waitForTimeout(500);
+              const stat=await page.evaluate(()=>({
+                extra:document.documentElement.scrollWidth-innerWidth,
+                main:!!document.querySelector('main')?.innerText.trim(),
+                smallDots:[...document.querySelectorAll('.landing-carousel-dots button')].filter(e=>e.offsetWidth && Math.min(e.offsetWidth,e.offsetHeight)<24).length,
+                broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.offsetWidth).length
+              }));
+              console.log(width,path||'home',JSON.stringify(stat));
+              if(!res.ok()||stat.extra>1||!stat.main||stat.smallDots||stat.broken) failures++;
+            }
+            await page.close();
+          }
+          await browser.close();
+          process.exitCode=failures?1:0;
+          JS
+      - name: Local mobile Lighthouse
+        if: always()
+        run: |
+          test -f out/index.html
+          python3 -m http.server 4174 --bind 127.0.0.1 --directory out >/tmp/lhserver.log 2>&1 &
+          npx --yes lighthouse@13 http://127.0.0.1:4174/ --chrome-flags="--headless" --only-categories=performance,accessibility --output=json --output-path=/tmp/mobile.json --quiet
+          node -e 'const {categories:c,audits:a}=require("/tmp/mobile.json");console.log("Scores",c.performance.score,c.accessibility.score);for (const k of ["total-blocking-time","largest-contentful-paint","first-contentful-paint","cumulative-layout-shift","speed-index","target-size","color-contrast"])console.log(k,a[k]?.score,a[k]?.displayValue,a[k]?.details?.items?.slice(0,8).map(i=>i.node?.selector))'
