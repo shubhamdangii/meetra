@@ -269,7 +269,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       notify(seatReviewMessage(data?.outcome), !["approved","declined","waitlisted","kept"].includes(data?.outcome??""));
       setDeclining(false);setReason("");
     } catch { notify("Couldn’t confirm the change. Refresh the request status before retrying.", true); }
-    finally { actionLock.current = false; setUpdating(false); void load();void refreshCapacity(); }
+    finally { actionLock.current = false; setUpdating(false); void load();void refreshCapacity();window.dispatchEvent(new Event("city-operations-changed")); }
   }
 
   async function remindHost(r:R) {
