@@ -74,6 +74,7 @@ export const EVENT_ICEBREAKERS: Readonly<Record<string, Prompts>> = {
   "Two Truths, Lie": ["What’s a surprising fact about you that sounds made up?", "What kind of story makes you unsure whether to believe it?"],
   "Undercover": ["Do you enjoy giving clues or figuring out who’s bluffing?", "What’s a good topic for a word guessing game?"],
   "UNO Chaos": ["What house rule makes UNO more fun for your group?", "Do you like a quick round of UNO or a longer game?"],
+  "Vision Board": ["What’s one thing you’d love to make time for in 2027?", "What is a word or theme you want your vision board to represent?"],
   "Volunteer Drive": ["What’s one cause you’d like to give time to?", "What would make volunteering with a new group feel welcoming?"],
   "Wavelength": ["What kind of topic would help your team think alike?", "What’s a clue you could give for a perfect weekend?"],
   "Whose Story": ["What’s a short story you love telling friends?", "Is there a story from your hometown you enjoy hearing?"],

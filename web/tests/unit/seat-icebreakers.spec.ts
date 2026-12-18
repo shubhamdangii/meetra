@@ -38,3 +38,9 @@ test("a custom weekend trip gets a straightforward trip question", () => {
   const p = seatIcebreaker({ id: "x123", title: "Jibhi & Shoja weekend", eventType: null, cat: "outing" });
   expect(p).toMatch(/the trip|this trip/);
 });
+
+
+test("Vision Board gets a goal-setting question rather than a generic workshop prompt", () => {
+  const event = { id: "x1133-bhilwara-20261224", title: "Manifest 2027: Vision Board Party", eventType: "Vision Board", cat: "workshop" };
+  expect(EVENT_ICEBREAKERS["Vision Board"]).toContain(seatIcebreaker(event));
+});
