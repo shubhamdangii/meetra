@@ -29,6 +29,7 @@ export default function Page() {
         </div>
         <PartnerForm />
       </section>
+      <section style={{ paddingBottom: 32 }} aria-labelledby="media-resources"><h2 id="media-resources" className="h2">For local media &amp; community calendars</h2><p className="muted">Covering social experiences in your city? Use our official event pages for current dates and details, or contact the team for approved artwork and interview requests.</p><p><Link href="/events/">Published meetup calendar</Link> · <Link href="/past/">Past meetup stories</Link> · <Link href="/guides/host-a-meetup/">Hosting guide</Link> · <Link href="/safety/#contact">Media enquiries</Link></p></section>
     </div>
   );
 }

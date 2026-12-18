@@ -56,6 +56,29 @@ export const SEARCH_GUIDES = [
       { question: "How do I find real upcoming meetups?", answer: "Choose your city and check the published date, price, audience and booking status. If no dates are listed, the suggested formats are ideas rather than scheduled events. Submit a seat request for a listed event and check Your plans for confirmation." },
     ],
   },
+  {
+    slug: "host-a-meetup",
+    title: "How to host a social meetup in your city",
+    description: "A practical checklist for planning a small social gathering, choosing an activity, welcoming strangers and applying to host on Minglos.",
+    sections: [
+      { question: "How do I start hosting meetups without a large audience?", answer: "Begin with one activity you know well and a group size you can comfortably welcome. A short board-game table, a hobby session or a creative workshop can be easier to coordinate than a large event. Make the format clear before inviting anyone." },
+      { question: "How do I choose a venue and date?", answer: "Discuss the activity, timing, capacity and any minimum spend with the venue before publishing the details. Choose a place guests can reach comfortably, confirm permission to publish the address, and plan for changes or cancellations." },
+      { question: "How can I welcome people who arrive alone?", answer: "Arrive early, greet each guest, introduce people by their shared interests and explain the activity. Offer optional icebreakers without pressuring guests to share contact details or personal information." },
+      { question: "What should my listing include?", answer: "State the activity, date, duration, audience, booking fee and any separate expenses, what guests should bring, and how booking confirmation works. Do not describe unconfirmed arrangements as final or promise friendships or matches." },
+      { question: "How can I apply to host with Minglos?", answer: "Use the Minglos host application and tell the team about your idea and city. A submission is not an automatic approval or a confirmed event. Discuss the venue, timing, capacity and responsibilities with the team before publication." },
+    ],
+  },
+  {
+    slug: "board-game-meetups",
+    title: "Board game meetups and game nights for beginners",
+    description: "Learn how to join a board-game night alone or with friends, choose beginner-friendly games and find a social games meetup near you.",
+    sections: [
+      { question: "Can I join a board-game meetup if I have never played?", answer: "Look for a beginner-friendly group or ask whether someone can explain the rules. Short party games and cooperative games are good starting points. You do not need to own a game unless the organiser asks you to bring one." },
+      { question: "What is the difference between a board-game cafe and a meetup?", answer: "A board-game cafe is a venue that may charge for games or refreshments. A meetup is an organised group activity, which may happen at a cafe or another agreed location. Check the booking fee, venue costs and inclusions separately." },
+      { question: "How do I meet new people at a game night?", answer: "Introduce yourself before the first round, choose a table with space for newcomers and focus on playing rather than impressing people. Return to a recurring group if you enjoy the activity." },
+      { question: "How can I find a local board-game meetup this weekend?", answer: "Browse your city’s upcoming Minglos meetups and look for games or social activities. If no date is listed, it is not a confirmed event; you can suggest a game night in Discover or play online with friends." },
+    ],
+  },
 ] as const;
 
 export const guidePath = (slug: string) => `/guides/${slug}/`;

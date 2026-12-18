@@ -21,7 +21,7 @@ export default async function Page({ params }: Props) {
   if (!guide) notFound();
   const cities = await getPublicMeetupCities();
   const path = guidePath(slug);
-  const localTopics = slug === "first-solo-meetup" ? [{ slug: "solo", label: "Solo activities" }, { slug: "strangers", label: "Strangers meetups" }] : (slug === "find-local-events" || slug === "make-new-friends") ? [{ slug: "make-friends", label: "Make new friends" }, { slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : [];
+  const localTopics = slug === "first-solo-meetup" ? [{ slug: "solo", label: "Solo activities" }, { slug: "strangers", label: "Strangers meetups" }] : (slug === "find-local-events" || slug === "make-new-friends" || slug === "board-game-meetups") ? [{ slug: "make-friends", label: "Make new friends" }, { slug: "couples", label: "Couples activities" }, { slug: "blind-date", label: "Singles meetups" }] : [];
   return <article className={`wrap page-hero ${styles.guide}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />
@@ -30,7 +30,8 @@ export default async function Page({ params }: Props) {
     {guide.sections.map(({ question, answer }) => <section className={styles.answer} key={question}><h2>{question}</h2><p>{answer}</p></section>)}
     {cities.length > 0 && <section className={styles.answer}><h2>Find upcoming meetups by city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><Link href={`/meetups/${city.slug}/`}>{city.name} · {city.events.length} upcoming</Link></li>)}</ul></section>}
     {cities.length > 0 && localTopics.length > 0 && <section className={styles.answer}><h2>Find the right meetup format in your city</h2><ul className={styles.cityLinks}>{cities.map(city => <li key={city.slug}><strong>{city.name}</strong>{" · "}{localTopics.map((topic, index) => <span key={topic.slug}>{index > 0 && " · "}<Link href={`/meetups/${city.slug}/${topic.slug}/`}>{topic.label}</Link></span>)}</li>)}</ul></section>}
-    <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>
+    {slug === "host-a-meetup" ? <p><Link className="btn btn-sun" href="/host/">Apply to host a meetup →</Link> · <Link href="/partners/">Venue partnerships</Link></p> : <Link className="btn btn-sun" href="/events/">Explore upcoming meetups →</Link>}
+    {slug === "board-game-meetups" && <p><Link href="/games/">Browse free games and practice with friends</Link></p>}
     <section className={styles.answer}><h2>Related meetup guides</h2><ul className={styles.cityLinks}>{SEARCH_GUIDES.filter(g => g.slug !== slug).map(g => <li key={g.slug}><Link href={guidePath(g.slug)}>{g.title}</Link></li>)}</ul></section>
     <p><Link href="/about/">How it works</Link> · <Link href="/safety/">Help &amp; safety</Link> · <Link href="/guides/">More meetup guides</Link></p>
   </article>;

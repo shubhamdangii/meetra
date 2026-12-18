@@ -12,12 +12,19 @@ const categories: Record<string, string> = {
   networking: "Networking / meetups", tech: "Technology / meetups", volunteer: "Community / volunteering",
 };
 
-export function canPrepareListing(event: ListingEvent, publicPath: string, now = Date.now()) {
+export function listingBlockers(event: ListingEvent, publicPath: string, now = Date.now()): string[] {
   const start = Date.parse(event.date), end = Date.parse(event.end), close = Date.parse(event.bookingCloses);
-  return event.active && /^\/e\/[a-z0-9][a-z0-9-]*\/$/.test(publicPath)
-    && Number.isFinite(now) && start > now && close > now && close <= start && end > start
-    && event.name.trim().length > 0 && event.city.trim().length > 0
-    && Number.isFinite(event.price) && event.price >= 0;
+  const blockers: string[] = [];
+  if (!event.active) blockers.push("Publish and activate the event.");
+  if (!/^\/e\/[a-z0-9][a-z0-9-]*\/$/.test(publicPath)) blockers.push("Create the official public event link.");
+  if (!(Number.isFinite(now) && start > now && end > start)) blockers.push("Confirm a future start and end time.");
+  if (!(close > now && close <= start)) blockers.push("Set an open booking deadline before the event.");
+  if (!event.name.trim() || !event.city.trim()) blockers.push("Complete the event title and city.");
+  if (!Number.isFinite(event.price) || event.price < 0) blockers.push("Confirm the booking fee.");
+  return blockers;
+}
+export function canPrepareListing(event: ListingEvent, publicPath: string, now = Date.now()) {
+  return listingBlockers(event, publicPath, now).length === 0;
 }
 
 export function marketplaceDraft(event: ListingEvent, venue: PublicVenue, siteUrl: string, publicPath: string, platform: Marketplace, now = Date.now()) {
@@ -47,5 +54,23 @@ export function marketplaceDraft(event: ListingEvent, venue: PublicVenue, siteUr
     "Existing landscape artwork: " + new URL("share.jpg", url).href,
     "Review before submission: verified schedule, host, audience/age rules, price and inclusions, cancellation terms, capacity allocation, artwork dimensions, and marketplace terms.",
     platform === "district" ? "District: verify configured event/ticket type and discovery category; free/RSVP and paid onboarding differ." : "BookMyShow: confirm organizer access, correct experience category, venue/schedule, ticket types and banner requirements.",
+  ].join("\n");
+}
+
+/** Editorial calendar pitch: never includes attendee identities, private meeting instructions, or a capacity promise. */
+export function editorialListingDraft(event: ListingEvent, venue: PublicVenue, siteUrl: string, publicPath: string, now = Date.now()) {
+  if (!canPrepareListing(event, publicPath, now)) return null;
+  const url = new URL(publicPath, siteUrl);
+  const dt = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(value)) + " IST";
+  return ["Subject: Local events calendar consideration — " + event.name + " · " + event.city,
+    "Hello, we are Team Minglos, a platform for small social meetups. Would you consider including this upcoming experience in your local calendar?",
+    "Event: " + event.name + " · " + event.city,
+    "Date and time: " + dt(event.date) + " to " + dt(event.end),
+    "Approved public venue: " + [venue.venue_name,venue.locality,venue.region].join(", "),
+    "Official details and booking: " + url.href,
+    "Public event artwork: " + new URL("share.jpg",url).href,
+    "Please refer readers to the official event page for pricing, inclusions, audience and current availability. No seat is guaranteed until booking is confirmed.",
+    "Thank you, Team Minglos",
+    "", "INTERNAL DRAFT — review details and remove this line before sending; request editorial consideration only. No paid placement or link guarantee."
   ].join("\n");
 }

@@ -8,7 +8,7 @@ const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const schema = html => [...html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
-const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends"];
+const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups"];
 for (const p of pages) {
   const html=read(p+"/index.html");
   assert.match(html,/<h1[ >]/);
@@ -21,6 +21,7 @@ for (const p of pages) {
 }
 const home=read("index.html");
 assert.ok(home.includes("/guides/"),"homepage guide link");
+assert.ok(read("partners/index.html").includes("/guides/host-a-meetup/"),"partner hosting guide link");
 assert.ok(schema(home).some(s=>s["@graph"]?.some(x=>x["@type"]==="Organization"&&x.name==="Minglos")));
 const llms=read("llms.txt");
 for (const p of pages) assert.ok(llms.includes(expected+"/"+p+"/"),"AI guide link: "+p);
@@ -62,7 +63,7 @@ if (mode === "production") {
     await checkShare(html, page);
     assert.match(metaImage(html), /[?&]v=5$/, "stale share image URL " + page);
   }
-  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends"]) {
+  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
     assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=6$/);

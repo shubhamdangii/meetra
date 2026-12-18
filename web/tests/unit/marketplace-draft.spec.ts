@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { canPrepareListing, marketplaceDraft, type ListingEvent } from "../../src/lib/marketplace-draft";
+import { canPrepareListing, listingBlockers, editorialListingDraft, marketplaceDraft, type ListingEvent } from "../../src/lib/marketplace-draft";
 const now = Date.parse("2026-12-18T06:00:00Z");
 const event: ListingEvent = { name: "Board Games & Chai", city: "Ahmedabad/Gandhinagar", category: "games", date: "2026-12-19T12:00:00Z", end: "2026-12-19T14:00:00Z", bookingCloses: "2026-12-19T11:00:00Z", description: "Play board games with new people.", price: 0, priceType: "free", seats: 20, confirmed: 4, pending: 2, waitlisted: 1, ref: "demo", active: true };
 const venue = { venue_name: "Example Cafe", street_address: "Public street", locality: "Ahmedabad", region: "Gujarat", postal_code: "380001" };
@@ -30,4 +30,15 @@ test("estimate is not a ticket price and a custom category stays honest", () => 
   expect(draft).toContain("Chess (select the closest available");
   expect(draft).toContain("Estimated spend ₹299 — not a confirmed ticket price");
   expect(draft).not.toContain("Chess in Ahmedabad/Gandhinagar · Ahmedabad/Gandhinagar");
+});
+
+test("readiness explains unmet requirements and editorial draft contains only public details", () => {
+  expect(listingBlockers(event,path,now)).toEqual([]);
+  expect(listingBlockers({...event,active:false},path,now)).toContain("Publish and activate the event.");
+  expect(editorialListingDraft({...event,active:false},venue,"https://minglos.in",path,now)).toBeNull();
+  const draft=editorialListingDraft(event,venue,"https://minglos.in",path,now);
+  expect(draft).toContain("https://minglos.in/e/board-games-demo/");
+  expect(draft).toContain("Local events calendar consideration");
+  expect(draft).not.toContain("Public street");
+  expect(draft).not.toContain("confirmed: 4");
 });

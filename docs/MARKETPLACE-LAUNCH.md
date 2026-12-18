@@ -28,3 +28,6 @@ District's public organizer FAQ asks for PAN for free/RSVP events, and PAN plus 
 
 No organizer account, listing, payment, or promotional slot was created by this implementation.
 The draft now includes the actual event category mapped to a suggested marketplace category, explicit booking deadline, clear estimated-vs-fixed price wording, original horizontal artwork and optional UTM referral URLs. Never use the referral URL if platform rules prohibit it. The draft never allocates seats or publishes an event. See SEO-GROWTH-PLAYBOOK.md for vetted prospect routes and outreach workflow.
+
+
+18 Dec readiness check: 26 future active approved plans, zero with assigned host or opt-in public venue. Zero ready listing candidates. Admin > event detail > Google Event SEO now lists blocking fields even before public venue is supplied. Local media copy is disabled until the same readiness gates pass. No fake events, externally reserved capacity, paid placements, or automated publication. District offers zero listing fee according to https://publish.district.in/ but review fees and settlement terms directly; BookMyShow https://in.bookmyshow.com/event-management/ requires credentials and review. Do not infer free ticketing from free listing.

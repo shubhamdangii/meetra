@@ -43,7 +43,7 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
       - name: Test marketplace drafts and conversions
-        run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts
+        run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts
       - name: Build static site
         run: npm run build
         env:

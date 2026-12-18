@@ -5,7 +5,7 @@ import { usePublicEventPath } from "../PublicEventLinks";
 import { CONFIG } from "@/lib/config";
 import { copyShareText } from "@/lib/event-sharing";
 import type { PublicVenue } from "@/lib/public-venue";
-import { canPrepareListing, marketplaceDraft, type ListingEvent, type Marketplace } from "@/lib/marketplace-draft";
+import { canPrepareListing, listingBlockers, marketplaceDraft, editorialListingDraft, type ListingEvent, type Marketplace } from "@/lib/marketplace-draft";
 
 const blank: PublicVenue = { venue_name: "", street_address: "", locality: "", region: "", postal_code: "" };
 const fields = [
@@ -68,6 +68,12 @@ export function PublicVenueEditor({ planId, eligible, event }: { planId: number;
     if (!text) return;
     setMessage(await copyShareText(text) ? "Draft copied. Confirm external inventory and review all fields before submitting." : "Clipboard unavailable. Please try again.");
   };
+  const blockers = listingBlockers(event, publicPath);
+  const copyEditorial = async () => {
+    if (!storedVenue || !eligible || busy) return;
+    const text = editorialListingDraft(event, storedVenue, CONFIG.siteUrl, publicPath);
+    if (text) setMessage(await copyShareText(text) ? "Editorial draft copied. Review and send only to a suitable calendar." : "Clipboard unavailable. Please try again.");
+  };
   return <details className="adm-note">
     <summary><b>Google Event SEO</b> · {saved ? "Public venue saved" : "Public venue not supplied"}</summary>
     <p>Only add a commercial or public venue that you have permission to show to everyone, including search engines. Never enter a private meeting point, arrival instructions, or a residential address.</p>
@@ -78,14 +84,16 @@ export function PublicVenueEditor({ planId, eligible, event }: { planId: number;
       <button type="button" className="btn btn-ink btn-sm" disabled={!confirmed} onClick={save}>Save public venue</button>
     </fieldset>
     {saved && <button type="button" className="btn btn-white btn-sm" disabled={busy || !loaded} onClick={remove}>Remove public venue</button>}
-    {saved && eligible && <div>
-      <p><b>Marketplace drafts</b> · External allocation: 0 until explicitly confirmed.</p>
+    {loaded && <div>
+      <p><b>Marketplace &amp; local media readiness</b> · External allocation: 0 until explicitly confirmed.</p>
+      {(!eligible || !storedVenue || blockers.length > 0) && <ul>{!eligible && <li>Assign an active host, verify the event and check the audience.</li>}{!storedVenue && <li>Save an explicitly approved public venue.</li>}{blockers.map(b=><li key={b}>{b}</li>)}</ul>}
       <div className="acts">
         <button type="button" disabled={!listingReady} onClick={() => copyListing("district")}>Copy District draft</button>
         <button type="button" disabled={!listingReady} onClick={() => copyListing("bookmyshow")}>Copy BookMyShow draft</button>
+        <button type="button" disabled={!listingReady} onClick={copyEditorial}>Copy local media draft</button>
       </div>
       <p><a href="https://publish.district.in/" target="_blank" rel="noopener noreferrer">District organizer</a> · <a href="https://in.bookmyshow.com/list-your-show/" target="_blank" rel="noopener noreferrer">BookMyShow organizer</a></p>
-      {!listingReady && <p>A live event, canonical page and open booking window are required.</p>}
+      <p>Before submitting, confirm external inventory, ticket terms, actual audience and publication permission.</p>
     </div>}
     {message && <p role="status">{message}</p>}
   </details>;

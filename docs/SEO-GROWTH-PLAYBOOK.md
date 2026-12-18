@@ -39,3 +39,30 @@ Admin > event detail > Google Event SEO now provides separate District and BookM
 - Review city keyword sets (Google Search Console India all devices, not precise local rank). Compare 28-day impressions/clicks, don't interpret rankings without impression data.
 - Measure actual submissions, accepted live listings, verified backlinks and referral conversions. No fake traffic.
 - Compare marketplace page views, confirmed registrations and attendance; reconcile external capacity manually until reliable integration exists.
+
+## Tasks 17–19 follow-up — 18 December 2026
+
+Search Console top-query data through 16 Dec: 49 clicks, 142 impressions; 38 clicks from the named brand query minglos. 11 other named queries generated zero clicks, including board game cafe gandhinagar (one impression, position 7). 11 clicks were hidden by query reporting. Existing city rank sets through 15 Dec: only one of the original 41 terms had impressions. Missing rank is not position zero or proof of non-indexing.
+
+Competitor observations (search results, not estimated demand or ranking audit): District Ahmedabad social mixers (https://www.district.in/events/social-mixers-this-weekend-in-ahmedabad), Meetup city friend pages (Ahmedabad, Delhi, Mumbai), Ayvro Delhi/Gurgaon (https://ayvro.in/), Unboxed Ahmedabad (https://www.unboxedclub.org/game-night.html), BookMyShow Ahmedabad Social Symphony (https://in.bookmyshow.com/events/social-symphony-ahmedabad/et2u08lf19), Let's Socialise (https://v2.letssocialise.in/). Competitors communicate format, audience, date, price, venue, clear instructions and recurring sessions. Do not copy listings or promise nonexistent formats.
+
+23 keyword variants added to existing India sets (64 total, email alerts remain disabled):
+- Minglos — Ahmedabad / Gandhinagar: speed friending ahmedabad, social mixers ahmedabad, board games ahmedabad, date night ideas ahmedabad, weekend events ahmedabad, make new friends gandhinagar
+- Minglos — Mumbai: board games mumbai, social mixers mumbai, after work meetups mumbai, date night ideas mumbai
+- Minglos — Jaipur: board games jaipur, things to do in jaipur this weekend, art workshops jaipur, cafe meetups jaipur
+- Minglos — Delhi: board games delhi, social mixers delhi, things to do in delhi this weekend, meet new people delhi, date night ideas delhi
+- Minglos — Bhilwara: things to do in bhilwara, board games bhilwara, jamming session bhilwara, music events bhilwara
+
+New crawlable guides: /guides/host-a-meetup/ and /guides/board-game-meetups/. Existing city-topic pages remain canonical; no new duplicated city pages. Partner page links to real event calendar and past stories for editorial requests.
+
+### Prioritized outreach queue (not acquired links)
+- Ahmedabad: Hyperloca https://hyperloca.com/ahmedabad/contribute and Lights Out Latte https://lightsoutlatte.com/list-your-event/ — upcoming event when ready.
+- Bhilwara: Bhilwara Live Update https://bhilwaraliveupdate.com/contact/ and Bhilwara Halchal https://apps.apple.com/in/app/bhilwara-halchal/id6745220694 — factual recap pitch for https://minglos.in/past/goransh-live/; confirm media permissions before providing photos.
+- Delhi: NCR Guide https://ncr-guide.com/add-your-event/ — free, email sign-in and editorial verification required.
+- Jaipur: My Guide Jaipur https://www.myguidejaipur.com/promote-events — ask about pricing and free editorial options first; no purchase authorized.
+- Mumbai: TownMumbai https://www.townmumbai.com/submit-event/ — paid events have a stated ₹1,000/month publication fee; do not pay for ranking links. Free events only if eligibility confirmed.
+- AllEvents https://support.allevents.in/article/11-how-to-create-an-event-on-allevents — organizer account and confirmed public event required; check booking inventory and terms before use.
+
+Recap pitch (draft): Hello, we are Team Minglos, a platform for small real-world social meetups. We have published a photo diary of Gouransh Is Live in Bhilwara at https://minglos.in/past/goransh-live/. If this local community story suits your editorial coverage, would you consider featuring it and citing the original recap? We can share approved artwork if requested. No attendance figures or guest details are claimed. Thank you, Team Minglos.
+
+Production readiness check 18 Dec: 26 future active approved events in Ahmedabad/Gandhinagar; none has an assigned host or opt-in public venue, so 0 eligible external listing candidates. No external capacity allocated; no listing published. Admin event detail now shows specific readiness blockers and supports a local-media draft alongside the existing marketplace drafts once eligible. District free/RSVP PAN; paid documents and GST where applicable per official onboarding. BookMyShow requires organizer access and review. Owner must confirm actual host, public venue, dates, allocation, and platform terms before launch.
