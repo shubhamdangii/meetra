@@ -28,4 +28,23 @@ const robots=read("robots.txt");
 const sitemap=read("sitemap.xml");
 if(mode==="staging"){assert.match(robots,/Disallow: \//);assert.ok(!sitemap.includes("<loc>"));}
 else {assert.ok(robots.includes("Sitemap: https://minglos.in/sitemap.xml"));for(const p of pages)assert.ok(sitemap.includes(expected+"/"+p+"/"),"sitemap guide: "+p);}
+// Every canonical event in the sitemap must have indexable HTML in this very export.
+if (mode === "production") {
+  const eventUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map(match => match[1])
+    .filter(url => url.startsWith(expected + "/e/"));
+  assert.ok(!sitemap.includes(expected + "/event/?"), "legacy noindex event URL in sitemap");
+  assert.equal(new Set(eventUrls).size, eventUrls.length, "duplicate event sitemap URLs");
+  for (const url of eventUrls) {
+    const pathname = new URL(url).pathname;
+    assert.match(pathname, /^\/e\/[a-z0-9][a-z0-9-]{0,119}\/$/);
+    const html = read(pathname.slice(1) + "index.html");
+    assert.match(html, /<h1[ >]/, "event heading: " + url);
+    const canonical = html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0];
+    assert.ok(canonical?.includes('href="' + url + '"'), "canonical event URL: " + url);
+    const robotsTag = html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0];
+    assert.ok(!/\bnoindex\b/i.test(robotsTag ?? ""), "noindex event: " + url);
+  }
+  console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");
+}
 console.log("Search export audit passed: "+pages.length+" guides, schema, crawl directives, sitemap, brand and AI navigation ("+mode+").");
