@@ -11,6 +11,15 @@ export function gaRoute(pathname: string): string | null {
   return Object.hasOwn(publicRoutes,first) ? publicRoutes[first] : null;
 }
 const cities = new Set(["ahmedabad","bhilwara","delhi","jaipur","mumbai"]);
+const publicTopics = new Set(["strangers","make-friends","blind-date","couples","solo","weekend"]);
+/** Keep the exact canonical landing path only for known public SEO collections. Never send event IDs, private routes, query strings or arbitrary path parts. */
+export function gaPublicPath(pathname: string): string | null {
+  const route = gaRoute(pathname);
+  if (!route) return null;
+  const match = pathname.match(/^\/meetups\/([a-z-]+)(?:\/([a-z-]+))?\/?$/);
+  if (match && cities.has(match[1]) && (!match[2] || publicTopics.has(match[2]))) return `/meetups/${match[1]}/${match[2] ? match[2] + "/" : ""}`;
+  return route === "home" ? "/" : `/${route}/`;
+}
 export const gaCity = (city?: string | null) => { const normalized = reportingCity(city); return cities.has(normalized) ? normalized : "unknown"; };
 export function gaPageCity(path: string, selected?: string | null) { const city = gaCity(conversionCity(path)); return city === "unknown" ? gaCity(selected) : city; }
 export function gaPrivacyAllowed(n: Pick<Navigator,"doNotTrack"> & {globalPrivacyControl?:boolean}) { return n.doNotTrack !== "1" && !n.globalPrivacyControl; }
@@ -25,7 +34,7 @@ export function setGaPreference(value: "allow" | "decline") {
 }
 type GAWindow = Window & {dataLayer?: unknown[]; gtag?: (...args: unknown[])=>void; "ga-disable-G-D3HJGC1K87"?:boolean};
 const gaWindow = () => window as GAWindow;
-let configured=false, currentRoute="", currentCity="unknown", source="direct_unknown";
+let configured=false, currentRoute="", currentPath="/", currentCity="unknown", source="direct_unknown";
 const signupKey="mg-ga4-signup-pending";
 export function gaSource(referrer:string, campaign:string) {
   const tag=campaign.toLowerCase().trim();
@@ -35,13 +44,15 @@ export function gaSource(referrer:string, campaign:string) {
   return conversionSource(referrer,campaign);
 }
 const medium=()=>source==="google"||source==="other_search"?"organic":source==="instagram"||source==="facebook"||source==="social"?"social":source==="direct_unknown"?"(none)":"referral";
-const params = () => ({page_location:"https://minglos.in/"+(currentRoute==="home"?"":currentRoute+"/"),page_title:currentRoute,page_referrer:"",minglos_city:currentCity,minglos_source:source,campaign_source:source==="direct_unknown"?"(direct)":source,campaign_medium:medium()});
+const params = () => ({page_location:"https://minglos.in"+currentPath,page_title:currentRoute,page_referrer:"",minglos_city:currentCity,minglos_source:source,campaign_source:source==="direct_unknown"?"(direct)":source,campaign_medium:medium()});
 export function disableGa() { if(typeof window!=="undefined") gaWindow()["ga-disable-G-D3HJGC1K87"]=true; }
 function consented() { return gaAvailable() && gaPreference()==="allow"; }
 export function configureGa(route: string, city: string) {
   if(!consented() || !gaRoute(location.pathname) || document.visibilityState!=="visible") { disableGa(); return false; }
+  const path=gaPublicPath(location.pathname);
+  if (!path || gaRoute(location.pathname)!==route) { disableGa(); return false; }
   const w=gaWindow();
-  currentRoute=route; currentCity=gaCity(city);
+  currentRoute=route; currentPath=path; currentCity=gaCity(city);
   w["ga-disable-G-D3HJGC1K87"]=false;
   if(!configured) {
     source=gaSource(document.referrer,new URLSearchParams(location.search).get("utm_source")||"");
@@ -57,7 +68,7 @@ export function configureGa(route: string, city: string) {
 }
 type AnalyticsEvent = "page_view" | "meetup_view" | "sign_up" | "seat_request" | "seat_rebook" | "seat_cancel" | "payment_confirmed" | "discover_vote" | "discover_pass" | "discover_save" | "discover_undo" | "game_start";
 export function gaEvent(event: AnalyticsEvent, city?: string | null) {
-  if(!configured || !consented() || gaRoute(location.pathname)!==currentRoute || gaWindow()["ga-disable-G-D3HJGC1K87"]) return;
+  if(!configured || !consented() || gaRoute(location.pathname)!==currentRoute || gaPublicPath(location.pathname)!==currentPath || gaWindow()["ga-disable-G-D3HJGC1K87"]) return;
   gaWindow().gtag?.("event",event,{...params(),minglos_city:gaCity(city ?? currentCity),send_to:MEASUREMENT_ID});
 }
 
@@ -67,7 +78,7 @@ export function queueGaSignup() {
   try{if(sessionStorage.getItem(signupKey+"-sent"))return;sessionStorage.setItem(signupKey,String(Date.now()));flushGaSignup();}catch{}
 }
 export function flushGaSignup() {
-  if(!configured||!consented()||gaRoute(location.pathname)!==currentRoute||gaWindow()["ga-disable-G-D3HJGC1K87"])return;
+  if(!configured||!consented()||gaRoute(location.pathname)!==currentRoute||gaPublicPath(location.pathname)!==currentPath||gaWindow()["ga-disable-G-D3HJGC1K87"])return;
   try{
     const at=Number(sessionStorage.getItem(signupKey));sessionStorage.removeItem(signupKey);
     if(at>0&&Date.now()-at>=0&&Date.now()-at<30*60_000){gaEvent("sign_up");sessionStorage.setItem(signupKey+"-sent","1");}

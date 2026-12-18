@@ -1,5 +1,5 @@
 import { test,expect } from "@playwright/test";
-import { gaRoute,gaCity,gaSource,gaPrivacyAllowed,gaPageCity } from "../../src/lib/ga4";
+import { gaRoute,gaCity,gaSource,gaPrivacyAllowed,gaPageCity,gaPublicPath } from "../../src/lib/ga4";
 test("analytics only uses allowlisted coarse public routes",()=>{
   for(const path of ["/admin/","/host/","/login/","/auth/","/ticket/","/saved/","/profile/","/play/","/santa/","/chat/","/constructor/"])expect(gaRoute(path)).toBeNull();
   expect(gaRoute("/events/private-slug/")).toBe("event");
@@ -24,4 +24,17 @@ test("city SEO landing page attribution takes priority over the browse city",()=
   expect(gaPageCity("/meetups/ahmedabad/", "mumbai")).toBe("ahmedabad");
   expect(gaPageCity("/meetups/not-live/", "mumbai")).toBe("mumbai");
   expect(gaPageCity("/games/", "bhilwara")).toBe("bhilwara");
+});
+
+test("GA landing URLs retain only allowlisted city and topic paths",()=>{
+  expect(gaPublicPath("/meetups/delhi/strangers/")).toBe("/meetups/delhi/strangers/");
+  expect(gaPublicPath("/meetups/mumbai")).toBe("/meetups/mumbai/");
+  expect(gaPublicPath("/meetups/jaipur/weekend/")).toBe("/meetups/jaipur/weekend/");
+  expect(gaPublicPath("/meetups/bengaluru/")).toBe("/explore/");
+  expect(gaPublicPath("/meetups/delhi/private-user/")).toBe("/explore/");
+  expect(gaPublicPath("/meetups/delhi/strangers/?token=secret")).toBe("/explore/");
+  expect(gaPublicPath("/e/booking-reference-123/")).toBe("/event/");
+  expect(gaPublicPath("/saved/")).toBeNull();
+  expect(gaPublicPath("/admin/")).toBeNull();
+  expect(gaPublicPath("/")).toBe("/");
 });

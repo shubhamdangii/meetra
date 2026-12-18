@@ -11,7 +11,7 @@ import { isPublicEventId, readableEventSegment } from "./public-event-path";
 import { publicAreaLabel } from "./geo";
 import { pageMeta } from "./seo";
 import { GAME_SEARCH_COPY } from "./game-search-copy";
-import { compactSearchDescription } from "./search-description";
+import { compactSearchDescription, memorySearchTitle } from "./search-description";
 import { cityPageGroups, cityWeekendGroup } from "./city-seo";
 
 export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: g.blurb, group: g.for })),
@@ -75,8 +75,8 @@ export const getPublicMemories = cache(async () => {
   });
 });
 export const memorySeo = (memory: Awaited<ReturnType<typeof getPublicMemories>>[number]) => ({
-  title: `${memory.name} · Past meetup in ${memory.city}`,
-  description: memory.id === "x1132-delhi-20261213" ? "Revisit Minglos’s December 2026 group trip from Delhi to Jibhi, Shoja and Raghupur Fort in Himachal Pradesh. Photos and guest notes when available." : `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`,
+  title: memorySearchTitle(memory.name, memory.city, memory.id),
+  description: compactSearchDescription(memory.id === "x1132-delhi-20261213" ? "Revisit Minglos’s December 2026 group trip from Delhi to Jibhi, Shoja and Raghupur Fort in Himachal Pradesh. Photos and guest notes when available." : `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`),
   path: memory.path, image: shareImagePath(`memory-${memory.id}`), alt: memory.name,
 });
 

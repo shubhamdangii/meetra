@@ -207,6 +207,8 @@ if (mode === "production") {
     const html=read(new URL(url).pathname.slice(1)+"index.html");
     assert.ok(schema(html).some(x => x["@type"]==="WebPage" && x.primaryImageOfPage?.contentUrl), "missing diary page image schema " + url);
     assert.ok(html.includes("/meetups/"), "missing past diary city link " + url);
+    const title=html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
+    assert.ok(title && title.replace(/&(?:amp|quot|apos|#x27|#39|lt|gt);/g,"x").length <= 60, "long diary title " + url);
   }
   console.log("Checked " + cityUrls.length + " city sitemap entries and " + localAdvice.size + " unique local advice sections.");
   console.log("Checked " + eventUrls.length + " canonical event sitemap entries.");

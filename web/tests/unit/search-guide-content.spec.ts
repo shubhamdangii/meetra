@@ -94,3 +94,12 @@ test("contextual guide links use existing public slugs and are reciprocal", () =
   expect(guideLocalTopics("date-night-ideas").map(topic => topic.slug).sort()).toEqual(["blind-date", "couples"]);
   expect(guideLocalTopics("free-and-affordable-meetups").map(topic => topic.slug)).toContain("solo");
 });
+
+import { memorySearchTitle } from "../../src/lib/search-description";
+test("past diary titles preserve location and fit the brand suffix",()=>{
+  const names = [memorySearchTitle("Jibhi & Shoja Mountain Escape | 3D/2N","Delhi","x1132-delhi-20261213"), memorySearchTitle("Yeh Shaam Mastani - Sunday Jamming Session","Bhilwara"), memorySearchTitle("Board Games & Chai","Ahmedabad/Gandhinagar")];
+  expect(names[0]).toBe("Jibhi, Shoja & Raghupur Fort trip recap");
+  expect(names[1]).toContain("Bhilwara recap");
+  expect(names[2]).toContain("Ahmedabad/Gandhinagar recap");
+  for (const title of names) expect(title.length+" · minglos".length).toBeLessThanOrEqual(60);
+});
