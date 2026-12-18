@@ -30,6 +30,7 @@ import { AdminTrendingGames } from "../admin/TrendingGames";
 import { AdminUsers } from "../admin/Users";
 import { AdminCities } from "../admin/Cities";
 import { useRpc } from "../admin/shared";
+import { CityOperations, useCityOperations } from "../admin/CityOperations";
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName } from "@/lib/events";
 
@@ -37,7 +38,7 @@ import { type MeetEvent, cityName } from "@/lib/events";
 
 type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games";
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games"];
-const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
+const cityTabs: Tab[] = ["dashboard", "requests", "door", "interest", "hosts"];
 const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", "trending-games": "Trending games" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
 const operations: Tab[] = ["approvals", "hosts", "host-support"];
@@ -102,11 +103,16 @@ function AdminWorkspace() {
     return () => window.removeEventListener("popstate", sync);
   }, []);
   const team = auth.team;
-  const applications = useApplicationCount(!!team);
   const isMain = !!team?.is_super;
+  const cityOps = useCityOperations(!!team && !isMain);
+  const mainApplications = useApplicationCount(!!team && isMain);
+  const applications = isMain ? mainApplications : (cityOps.data?.host_applications ?? 0);
+  const pendingSeats = !isMain ? cityOps.data?.pending ?? 0 : 0;
   const params = useMemo(() => new URLSearchParams(search), [search]);
-  const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? (isMain ? "dashboard" : "requests");
+  const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? "dashboard";
   const focusReq = params.get("req") ?? undefined;
+  const reloadCity = cityOps.reload;
+  useEffect(() => { if(team && !isMain) void reloadCity(); }, [tab, isMain, !!team, reloadCity]);
   const eventScope = isMain && tab === "events" ? readScope(params, eventKinds) : undefined;
   const requestScope = isMain && tab === "requests" ? readScope(params, requestKinds) : undefined;
   const changeView = useCallback((changes: Record<string, string | undefined>, replace = false) => {
@@ -198,11 +204,11 @@ function AdminWorkspace() {
   if (!isAdmin) return <div className="wrap">{head}<div className="setup-note" style={{ marginTop: 20 }}>This page is for the {CONFIG.brand} team only. {auth.session && retryAccessButton}</div></div>;
 
 
-  const title = tab === "hosts" && !isMain ? "Host applications" : labels[tab];
+  const title = !isMain && tab === "dashboard" ? "Overview" : tab === "hosts" && !isMain ? "Host applications" : labels[tab];
   const navButton = (k: Tab) => {
-    const label = k === "hosts" && !isMain ? "Host applications" : labels[k];
-    return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+    const label = !isMain && k === "dashboard" ? "Overview" : k === "hosts" && !isMain ? "Host applications" : labels[k];
+    return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : k === "requests" && pendingSeats > 0 ? `${label}, ${pendingSeats} pending` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+      <NavIcon tab={k} /><span>{k === "door" && isMain ? "Check-in" : label}</span>{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications}</b>}{k === "requests" && pendingSeats > 0 && <b className="admin-v2-count" aria-label={pendingSeats + " pending"}>{pendingSeats > 99 ? "99+" : pendingSeats}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
     </button>;
   };
 
@@ -250,6 +256,7 @@ function AdminWorkspace() {
             openEvents={(scope) => openScope("events", scope)}
             openRequests={(scope) => openScope("requests", scope)}
           />
+        : tab === "dashboard" && !isMain ? <CityOperations all={cityOps} cities={team!.cities} navigate={setTab}/>
         : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents
