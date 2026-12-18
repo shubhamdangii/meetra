@@ -27,3 +27,21 @@ test("list and page schema preserve canonical paths, names and order", () => {
   expect(page.publisher["@id"]).toBe(SITE_JSON_LD["@graph"][0]["@id"]);
   expect(jsonLd({name:"</script>"})).not.toContain("</script>");
 });
+
+import { GAME_SEARCH_COPY } from "../../src/lib/game-search-copy";
+import { CITY_WEEKEND_EDITORIAL } from "../../src/lib/city-weekend-editorial";
+
+test("targeted game snippets fit search limits and have unique titles", () => {
+  expect(Object.keys(GAME_SEARCH_COPY).sort()).toEqual(["house-party","secret-santa","truth-or-dare","undercover"]);
+  expect(new Set(Object.values(GAME_SEARCH_COPY).map(x=>x.title)).size).toBe(4);
+  for (const copy of Object.values(GAME_SEARCH_COPY)) {
+    expect(copy.title.length + " · minglos".length).toBeLessThanOrEqual(60);
+    expect(copy.description.length).toBeLessThanOrEqual(160);
+    expect(copy.how.length).toBeGreaterThan(80);
+  }
+});
+test("five live city weekend guides have distinct planning ideas", () => {
+  expect(Object.keys(CITY_WEEKEND_EDITORIAL).sort()).toEqual(["ahmedabad","bhilwara","delhi","jaipur","mumbai"]);
+  const paragraphs = Object.values(CITY_WEEKEND_EDITORIAL).flatMap(x=>[x.morning,x.afternoon,x.evening]);
+  expect(new Set(paragraphs).size).toBe(15);
+});

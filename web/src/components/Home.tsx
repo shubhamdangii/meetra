@@ -564,7 +564,7 @@ export function SwapHero() {
           </div>
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
-            <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
+            <Link className="btn btn-sun btn-arrow" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups <span className="btn-ic"><Arrow /></span></Link>
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
         </div>
@@ -1013,8 +1013,8 @@ export function PriceRows() {
   );
   return (
     <section className="wrap sec price-rows">
-      {col("Free plans near you", "This week · no booking fee. Extras may apply.", free, "/events/?price=free")}
-      {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99")}
+      {col("Free plans near you", "This week · no booking fee. Extras may apply.", free, "/events/?price=free&booking=open")}
+      {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99&booking=open")}
     </section>
   );
 }

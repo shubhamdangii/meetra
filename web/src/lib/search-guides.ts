@@ -17,7 +17,7 @@ export const SEARCH_GUIDES = [
     description: "Find upcoming social events by city, date, activity and budget, without relying on outdated listings.",
     sections: [
       { question: "Where can I find things to do near me this weekend?", answer: "Open Minglos Explore, choose your city and browse upcoming meetups. When weekend events are available, the city listing includes a weekend collection." },
-      { question: "Which cities does Minglos serve?", answer: "Minglos lists cities with currently published upcoming events. The city links below are generated from the public event catalogue; availability changes as new events are added." },
+      { question: "Which cities does Minglos serve?", answer: "Minglos has live city directories for Ahmedabad/Gandhinagar, Bhilwara, Delhi, Jaipur and Mumbai. An active city can have no scheduled meetups. Check its published dates before making plans." },
       { question: "How can I meet new people through activities?", answer: "Choose a recurring interest such as games, fitness, food or creative workshops. Read the event description, request a seat and attend when your booking is confirmed." },
       { question: "What if no events are listed?", answer: "Check Explore again when new plans are published, or browse another city. An empty listing does not mean a meetup is scheduled." },
     ],

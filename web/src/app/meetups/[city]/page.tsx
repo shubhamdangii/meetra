@@ -5,6 +5,7 @@ import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import { cityPageGroups } from "@/lib/city-seo";
+import { CITY_WEEKEND_EDITORIAL } from "@/lib/city-weekend-editorial";
 import styles from "./listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
 
@@ -34,6 +35,7 @@ export default async function Page({ params }: Props) {
   if (!listing) notFound();
   const groups = cityPageGroups(listing.events, listing.slug);
   const path = `/meetups/${listing.slug}/`;
+  const weekendIdeas = CITY_WEEKEND_EDITORIAL[listing.slug];
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: `Upcoming events and social meetups in ${listing.name}`, description: `Browse published Minglos meetup dates and suggested formats in ${listing.name}.`, path })) }} />
@@ -47,6 +49,7 @@ export default async function Page({ params }: Props) {
     <p>Pick an event that matches your interests, check its date, price and public meeting area, then request a seat. Confirmation and any exact venue instructions are available in Your plans when eligible.</p>
     <h3>What can I do in {listing.name} this weekend?</h3>
     <p>{groups.some(g => g.slug === "weekend") ? <>Browse <Link href={path + "weekend/"}>this weekend’s events</Link> for dates, activities and booking details.</> : <>No weekend collection is listed in this catalogue right now. Check the upcoming dates above or <Link href="/events/">Explore</Link> for newer plans.</>}</p>
+    {weekendIdeas && <section aria-label="Weekend activity ideas"><h3>{weekendIdeas.heading}</h3><p>Ideas to plan your own weekend, not confirmed Minglos events.</p><ul className={styles.events}><li><strong>Morning:</strong> {weekendIdeas.morning}</li><li><strong>Afternoon:</strong> {weekendIdeas.afternoon}</li><li><strong>Evening:</strong> {weekendIdeas.evening}</li></ul><p>{groups.some(g => g.slug === "weekend") ? <Link href={path + "weekend/"}>Check published weekend dates</Link> : <Link href="/swipe/">Suggest a weekend meetup idea</Link>} · <Link href="/guides/find-local-events/">Weekend planning guide</Link></p></section>}
     <h3>Can I come alone?</h3>
     <p>Yes. Minglos is designed for people coming solo. Check the event details for audience restrictions and guest options.</p>
     <h3>Are meetups free?</h3>

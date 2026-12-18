@@ -122,6 +122,14 @@ if (mode === "production") {
     assert.ok(fs.readFileSync(file).equals(await jpegFrom(source)), "share card differs from original artwork " + url);
     assert.ok(!fs.readFileSync(file).equals(logo), "logo used instead of artwork " + url);
   }
+  for (const id of ["undercover","truth-or-dare","secret-santa","house-party"]) {
+    const html = read(`games/${id}/index.html`);
+    assert.equal((html.match(/<h1[ >]/g) ?? []).length,1,"game initial HTML heading: "+id);
+    assert.ok(html.includes("How to play "), "game instructions missing "+id);
+    const description=html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
+    assert.ok(description.length > 50 && description.replace(/&#x27;/g,"\x27").replace(/&amp;/g,"&").length <= 160,"game snippet length "+id);
+    assert.ok(llms.includes(expected+`/games/${id}/`),"AI game navigation "+id);
+  }
   console.log("Checked " + artworkUrls.length + " game and merch previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
   const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
   for (const url of cityUrls) {
@@ -142,6 +150,7 @@ if (mode === "production") {
     assert.equal(llms.includes(cityUrl + "weekend/"), listedWeekend, "weekend AI navigation matches inventory");
     const html = read(cityPath.slice(1) + "index.html");
     assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "city WebPage schema");
+    assert.ok(html.includes("Ideas to plan your own weekend, not confirmed Minglos events."), "missing local weekend ideas "+cityUrl);
     const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
     const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
     assert.ok(title.replace(/&amp;/g, "&").length <= 60, "long city title " + cityUrl);
