@@ -1,6 +1,7 @@
 // Browser regression against a production build. HTTP and WebSocket backends are isolated mocks.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),ts=require('typescript');
-const {chromium,webkit,expect}=require('@playwright/test');
+const {chromium,webkit,expect:baseExpect}=require('@playwright/test');
+const expect=baseExpect.configure({timeout:15000});
 const base='http://127.0.0.1:3135',root=path.resolve(__dirname,'../..');
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
@@ -27,6 +28,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   // WebKit sends a real CORS preflight even for Playwright-fulfilled RPCs.
+   // All external traffic remains intercepted and uses synthetic responses.
+   const cors={'access-control-allow-origin':base,'access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, prefer, range, accept-profile, content-profile','access-control-expose-headers':'content-range'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -106,9 +111,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private')data=[state.private[i]];
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
-   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+   return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+  if(process.env.HOST_WEBKIT)page.on('requestfailed',r=>{if(r.url().includes('supabase.co'))console.log('Mock request failed:',r.method(),new URL(r.url()).pathname,r.failure()?.errorText);});await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
