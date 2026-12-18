@@ -268,9 +268,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
   const freeBooking = hasFreeBooking(e);
+  const manual = paid && e.paymentMode === "whatsapp";
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!auth.client || !myReq || !e || bookingLock.current || cancelLock.current) return;
+    if (!auth.client || !myReq || !e || manual || bookingLock.current || cancelLock.current) return;
     if (closed || e.verified !== true) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
@@ -358,7 +359,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       reportSiteMetric("event", "booking_request");
       gaEvent("seat_request",e.city);
       if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
-      toast("You’re on the waitlist ✓");
+      toast(res.data?.status === "waitlisted" ? "You’re on the waitlist ✓" : manual ? "Booking request received. We’ll contact you on WhatsApp." : "Request received ✓");
       return;
     }
     const what = full ? `a place on the waiting list${friend ? " (2 people)" : ""}` : friend ? "2 seats" : "a seat";
@@ -393,8 +394,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
-    ? lapsed ? "Request closed" : needsPay ? e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : paid ? "See price & request" : freeBooking ? "Request a free seat" : "Request a seat";
+    ? lapsed ? "Request closed" : needsPay ? manual ? "Payment via WhatsApp" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
+    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : manual ? "Book now, pay later" : paid ? "See price & request" : freeBooking ? "Request a free seat" : "Request a seat";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -474,7 +475,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         </div>
       </div>}
       <div className="book-body">
-        {!closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
+        {manual && !closed && !myReq?.paid_at && <p className="plan-note">Book now, pay later via WhatsApp. No upfront payment required. Our team will share the payment QR after approval. Your seat is confirmed after payment verification.</p>}
+        {!manual && !closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {!desktop && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
         {full && !closed && !showStatus && nextDate && <p className="plan-note"><Link href={pathFor(nextDate)}>See next available date →</Link></p>}
@@ -493,10 +495,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? manual ? "Awaiting WhatsApp payment. Your pass unlocks after payment verification." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
-              {needsPay && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
+              {needsPay && !manual && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
+              {needsPay && !manual && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
                 <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
@@ -524,9 +526,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 </fieldset>}
               </>}
               {hostTba(e) && e.verified === true && <p className="fine">Host to be announced.</p>}
-              {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
+              {paid && !full && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} {manual ? "Pay via WhatsApp QR only after approval." : "Pay only after approval."}{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in to request a seat") : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in to request a seat") : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : manual ? "Book now, pay later" : "Request a seat"}{closed || busy ? "" : " →"}</motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."
                 : paid ? "Pay only if a seat opens and you’re approved."
@@ -585,7 +587,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             {!ended && <section className={styles.detailCard} id="before" aria-labelledby="before-title">
               <h2 id="before-title">Before you go</h2>
               <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
-              <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid && " Complete payment when prompted to confirm your spot."}</p></details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares a payment QR on WhatsApp after approval." : " Complete payment when prompted to confirm your spot.")}</p></details>
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
               <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}

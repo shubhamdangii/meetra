@@ -32,9 +32,13 @@ const whatsappDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata",
 const whatsappTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | undefined }) {
+function BookingWhatsApp({ request, event, onPaid }: { request: R; event: MeetEvent | undefined; onPaid?: () => void }) {
   const { client } = useAuth();
   const [includeExactVenue, setIncludeExactVenue] = useState(false);
+  const [upiRef,setUpiRef] = useState("");
+  const [recording,setRecording] = useState(false);
+  const [receiptError,setReceiptError] = useState("");
+  const receiptLock=useRef(false);
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
@@ -78,6 +82,14 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
     return `Hey! Quick Minglos reminder 💚 ${timing}\nHope you can make it. See you there! ✨`;
   }
 
+  if(event.paymentMode==="whatsapp" && !request.paid_at && event.verified === true) {
+    const amount=rupees(event.price*100*request.party_size);
+    const draft=`Hey! Team Minglos here. Your request for ${title} is approved. Amount due: ${amount}. Please pay using the QR we share separately and send your UPI transaction reference. Your booking is confirmed after we verify payment.`;
+    return <section className="seat-v3-detail-section"><h3>WhatsApp payment</h3><p>Amount due: {amount}. Send the official QR separately. Verify the credit in your payment account before recording it; a screenshot alone is not proof.</p>{phone ? <a className="btn btn-ink btn-sm" href={link(draft)} target="_blank" rel="noopener noreferrer">Open payment message on WhatsApp</a> : <p>No valid guest WhatsApp number.</p>}
+      <label>Verified UPI transaction reference<input className="adm-search" value={upiRef} onChange={e=>setUpiRef(e.target.value)} maxLength={32} /></label>
+      <button className="btn btn-white btn-sm" disabled={recording || !/^[A-Za-z0-9]{10,32}$/.test(upiRef.trim())} onClick={async()=>{if(!client||receiptLock.current)return; if(!window.confirm(`Record ${amount} as received? Verify actual bank credit first.`))return;receiptLock.current=true;setRecording(true);setReceiptError("");try{const {error}=await client.rpc("admin_record_whatsapp_payment",{p_id:request.request_id,p_ref:request.plan_ref,p_upi_reference:upiRef.trim()});if(error)setReceiptError(error.message);else onPaid?.();}catch{setReceiptError("Could not verify the recording. Refresh before retrying.");}finally{setRecording(false);receiptLock.current=false;}}}>{recording?"Recording…":"Verify & record payment"}</button>{receiptError&&<p role="alert">{receiptError}</p>}
+    </section>;
+  }
   return <section className="seat-v3-detail-section">
     <h3>Guest WhatsApp</h3>
     {!available ? <p className="muted">WhatsApp drafts are available once the guest has a confirmed pass.</p>
@@ -350,7 +362,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} />
+            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{void load();window.dispatchEvent(new Event("city-operations-changed"));}} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
