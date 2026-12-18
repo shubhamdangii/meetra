@@ -13,13 +13,20 @@ jobs:
         with:
           node-version: 24
       - run: |
-          npx --yes lighthouse@13 https://minglos.in/ --chrome-flags="--headless" --only-categories=performance,accessibility,best-practices,seo --output=json --output-path=/tmp/mob.json --quiet
-          node <<'JS'
-          const {categories:c,audits:a}=require('/tmp/mob.json');
-          console.log('METRICS',Object.values(c).map(x=>x.score),['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','speed-index','dom-size'].map(k=>a[k]?.displayValue))
-          for(const k of ['layout-shifts','cls-culprits-insight','lcp-breakdown-insight','image-delivery-insight','render-blocking-insight','mainthread-work-breakdown','bootup-time','forced-reflow-insight','unused-javascript','long-tasks','non-composited-animations','dom-size-insight','network-requests']){
-            let d=a[k]?.details?.items||[];
-            if(k==='network-requests') d=d.filter(x=>x.resourceType!=='Script').map(x=>[x.url.split('?')[0],x.transferSize,Math.round(x.networkRequestTime),x.resourceType]).slice(0,80)
-            console.log('TRACE',k,JSON.stringify(d).replaceAll('https://minglos.in','').slice(0,k==='network-requests'?4800:1350))
-          }
+          npm install --no-save playwright-core@1
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          const browser=await chromium.launch({channel:'chrome'});
+          const p=await browser.newPage({viewport:{width:412,height:823},isMobile:true,hasTouch:true,deviceScaleFactor:1.75});
+          const cd=await p.context().newCDPSession(p);
+          await cd.send('Emulation.setCPUThrottlingRate',{rate:4});
+          await p.addInitScript(()=>{
+            new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)console.log('SHIFT',e.startTime,e.value,JSON.stringify(e.sources.map(s=>[s.node?.parentElement?.className,s.node?.className,s.previousRect.y,s.currentRect.y,s.previousRect.height,s.currentRect.height]))) })).observe({type:'layout-shift',buffered:true});
+            new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(e.duration>75)console.log('SLOW',Math.round(e.startTime),Math.round(e.duration),e.scripts.map(s=>s.invoker+' '+s.sourceURL.split('/').pop()+' '+s.sourceFunctionName+' '+Math.round(s.duration)).join(',').slice(0,250))})).observe({type:'long-animation-frame',buffered:true})
+          });
+          p.on('console',m=>{if(/^(SHIFT|SLOW)/.test(m.text()))console.log(m.text())});
+          await p.goto('https://minglos.in/');
+          await p.waitForTimeout(6500)
+          console.log('SIZES',await p.evaluate(()=>JSON.stringify([...document.querySelectorAll('main>*,.landing-below>*,.swap-text>*,.swap-grid>*,footer')].map(e=>[e.className,e.offsetTop,e.offsetHeight,e.querySelectorAll('*').length]))))
+          await browser.close()
           JS
