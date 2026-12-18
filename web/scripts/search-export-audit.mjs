@@ -8,7 +8,7 @@ const mode = process.argv[3] || "local";
 const expected = mode === "staging" ? "https://shubhamdangii.github.io/meetra-staging" : "https://minglos.in";
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const schema = html => [...html.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
-const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups"];
+const pages = ["guides","guides/first-solo-meetup","guides/find-local-events","guides/booking-prices-and-cancellations","guides/meetup-safety","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas"];
 for (const p of pages) {
   const html=read(p+"/index.html");
   assert.match(html,/<h1[ >]/);
@@ -32,6 +32,19 @@ if(mode==="staging"){assert.match(robots,/Disallow: \//);assert.ok(!sitemap.incl
 else {assert.ok(robots.includes("Sitemap: https://minglos.in/sitemap.xml"));for(const p of pages)assert.ok(sitemap.includes(expected+"/"+p+"/"),"sitemap guide: "+p);}
 // Every canonical event in the sitemap must have indexable HTML in this very export.
 if (mode === "production") {
+  const allUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  assert.equal(new Set(allUrls).size, allUrls.length, "duplicate sitemap URLs");
+  for (const url of allUrls) {
+    const parsed = new URL(url);
+    assert.equal(parsed.origin, expected, "external sitemap URL");
+    assert.ok(!parsed.search && !parsed.hash, "noncanonical sitemap URL " + url);
+    assert.ok(parsed.pathname.endsWith("/"), "missing trailing slash " + url);
+    const html = read(parsed.pathname.slice(1) + "index.html");
+    assert.ok(html.length > 100, "empty sitemap page " + url);
+    assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "non-self canonical " + url);
+    assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex sitemap page " + url);
+  }
+  console.log("Checked "+allUrls.length+" unique sitemap URLs for exported pages and self-canonicals.");
   const eventUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map(match => match[1])
     .filter(url => url.startsWith(expected + "/e/"));
@@ -63,7 +76,7 @@ if (mode === "production") {
     await checkShare(html, page);
     assert.match(metaImage(html), /[?&]v=5$/, "stale share image URL " + page);
   }
-  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups"]) {
+  for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
     assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=6$/);
@@ -108,6 +121,16 @@ if (mode === "production") {
     assert.match(html, /<h1[ >]/, "city heading: " + url);
     assert.ok(html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "city canonical: " + url);
     assert.ok(!/\bnoindex\b/i.test(html.match(/<meta\b[^>]*\bname="robots"[^>]*>/)?.[0] ?? ""), "noindex city: " + url);
+  }
+  for (const cityUrl of cityUrls.filter(url => /^\/meetups\/[^/]+\/$/.test(new URL(url).pathname))) {
+    const cityPath = new URL(cityUrl).pathname;
+    const html = read(cityPath.slice(1) + "index.html");
+    assert.ok(schema(html).some(s => s["@type"] === "WebPage"), "city WebPage schema");
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
+    const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
+    assert.ok(title.replace(/&amp;/g, "&").length <= 60, "long city title " + cityUrl);
+    assert.ok(description.length <= 160, "long city description " + cityUrl);
+    for (const [guide, topic] of [["speed-friending","strangers"],["date-night-ideas","couples"]]) assert.ok(read("guides/" + guide + "/index.html").includes(cityPath + topic + "/"), "missing guide city link");
   }
   const localAdvice = new Set();
   for (const cityUrl of cityUrls.filter(url => /^\/meetups\/[^/]+\/$/.test(new URL(url).pathname))) {

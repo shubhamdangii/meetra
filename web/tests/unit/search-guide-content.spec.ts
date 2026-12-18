@@ -4,7 +4,7 @@ import { itemList, webPage, jsonLd, SITE_JSON_LD } from "../../src/lib/seo";
 import { PUBLIC_PAGES } from "../../src/lib/public-pages";
 
 test("guide paths are unique, readable and public", () => {
-  expect(SEARCH_GUIDES.length).toBe(7);
+  expect(SEARCH_GUIDES.length).toBe(9);
   expect(new Set(SEARCH_GUIDES.map(g => g.slug)).size).toBe(SEARCH_GUIDES.length);
   expect(PUBLIC_PAGES.guides.path).toBe("/guides/");
   for (const guide of SEARCH_GUIDES) {

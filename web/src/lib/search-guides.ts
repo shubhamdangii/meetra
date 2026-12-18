@@ -79,6 +79,30 @@ export const SEARCH_GUIDES = [
       { question: "How can I find a local board-game meetup this weekend?", answer: "Browse your city’s upcoming Minglos meetups and look for games or social activities. If no date is listed, it is not a confirmed event; you can suggest a game night in Discover or play online with friends." },
     ],
   },
+  {
+    slug: "speed-friending",
+    title: "Speed friending and social mixers: what to expect",
+    description: "Learn how speed friending differs from dating, how social mixers work and what to check before joining a conversation meetup.",
+    sections: [
+      { question: "What is speed friending?", answer: "Speed friending is a friendship-focused format where people have short conversations with different participants. A group mixer may instead use shared games or discussion prompts. Neither format promises a new friend; its purpose is to make introductions easier." },
+      { question: "How is speed friending different from speed dating?", answer: "Speed friending is about meeting people socially, not finding a romantic match. Only an event explicitly described as dating should be treated as a dating format. Respect the stated audience and everyone's boundaries." },
+      { question: "What happens at a strangers conversation club?", answer: "A group might start with introductions, then pick conversation cards or rotate between tables. Try an open question about hobbies, share a small story, and listen without turning the exchange into an interview. You can pass on a prompt." },
+      { question: "How do I find a social mixer near me?", answer: "Choose your city, browse the strangers or make-friends collection and check any listed dates, venue status, audience, price and confirmation rules. A format with no date is only an idea. Discover lets you express interest without booking a seat." },
+      { question: "What should I do after a mixer?", answer: "If both people want to stay in touch, exchange details voluntarily or suggest another shared activity. Repeat a meetup you genuinely enjoy rather than feeling pressured to form a connection after one conversation." },
+    ],
+  },
+  {
+    slug: "date-night-ideas",
+    title: "Date night ideas and singles meetup formats",
+    description: "Compare couples activities, blind dates and singles mixers. Find ideas for a creative date and check the actual event's booking rules.",
+    sections: [
+      { question: "What are some date night ideas besides dinner?", answer: "Try painting together, a two-player board-game challenge, a pottery workshop or a short music session. Choose a shared interest, agree on the budget and allow enough time for travel. These are ideas, not confirmed Minglos events." },
+      { question: "How is a singles mixer different from a blind date?", answer: "A singles mixer is a group event with an explicit dating or singles focus. A blind date is an introduction to one person you have not met. Check what the listing actually offers; a regular friendship meetup is not automatically a dating event." },
+      { question: "Can couples join a Minglos meetup together?", answer: "Check the event audience and guest rules. A solo-friendly activity may have one seat per person, while some formats allow a guest or require separate requests. Do not assume that one reservation covers two people." },
+      { question: "How can I plan a first date comfortably?", answer: "Choose a public setting, agree on the activity beforehand, keep your own way home and respect boundaries. Sharing contact details or arranging a second date is always voluntary. No event guarantees a match." },
+      { question: "Where can I find date activities in my city?", answer: "Browse the couples or blind-date collection for your city. Only a published date with a matching format can be considered for booking; if none is listed, suggest an idea through Discover and check back later." },
+    ],
+  },
 ] as const;
 
 export const guidePath = (slug: string) => `/guides/${slug}/`;

@@ -10,11 +10,12 @@ export async function GET() {
   const link = (name: string, path: string) => `- [${name}](${CONFIG.siteUrl}${path})`;
   const body = [
     "# Minglos", "", "> A platform for finding social meetups and local activities, including events people can attend solo.",
-    "", "## Official information", link("Upcoming meetups", "/events/"), link("How Minglos works", "/about/"), link("Help and safety", "/safety/"), link("Meetup guides", "/guides/"), link("Past experiences", "/past/"),
+    "", "## Official information", link("Upcoming meetups", "/events/"), link("How Minglos works", "/about/"), link("Help and safety", "/safety/"), link("Meetup guides", "/guides/"), link("Past experiences", "/past/"), link("Free party games and online rooms", "/games/"), link("Host application", "/host/"),
     "", "## Guides", ...SEARCH_GUIDES.map(g => link(g.title, guidePath(g.slug))),
     "", "## Live city directories and meetup formats", ...cities.flatMap(c => [link(c.name, `/meetups/${c.slug}/`), ...citySeoTopics(c.slug).map(t => link(`${c.name}: ${t.label}`, `/meetups/${c.slug}/${t.slug}/`))]),
     "", "## Published upcoming event pages", ...cities.flatMap(c => c.events.map(e => link(`${e.name} — ${c.name}, ${e.dateLabel}`.replace(/[\[\]\r\n]/g, " "), e.path))),
-    "", "Friendship and dating are separate meetup formats. City topic pages may contain ideas rather than scheduled events. A seat request or swipe is not a confirmed booking. Minglos does not promise a match or a host or venue that has not been assigned.",
+    "", "Minglos is a social activities platform in India. Browse each city directory for published dates; a live city can have no upcoming events. Booking fees and separate expenses depend on the event.",
+    "Friendship and dating are separate meetup formats. City topic pages may contain ideas rather than scheduled events. A seat request or swipe is not a confirmed booking. Minglos does not promise a match or a host or venue that has not been assigned.",
     "", "Event schedules, pricing, seat availability and host status can change. Refer to the relevant event page for current details. Exact private venue instructions and booking records are not public.", "",
   ].join("\n");
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });

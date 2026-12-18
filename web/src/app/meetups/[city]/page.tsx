@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { shareImagePath } from "@/lib/public-pages";
-import { breadcrumbs, itemList, jsonLd, pageMeta } from "@/lib/seo";
+import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import { cityPageGroups } from "@/lib/city-seo";
 import styles from "./listing.module.css";
 import { CityEventList } from "@/components/pages/CityEventList";
@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const listing = (await getPublicMeetupCities()).find(row => row.slug === city);
   if (!listing) return { title: "Meetups unavailable", robots: { index: false } };
   return pageMeta({
-    title: `Social meetups & upcoming events in ${listing.name}`,
-    description: `Find local events, weekend meetups and things to do in ${listing.name}. Browse dates, areas and prices, choose an experience and request a seat with Minglos.`,
+    title: `Meetups & social events in ${listing.name === "Ahmedabad/Gandhinagar" ? "Ahmedabad & Gandhinagar" : listing.name}`,
+    description: listing.events.length ? `Find social meetups, weekend plans and things to do in ${listing.name}. Check dates, prices and seat requests on Minglos.` : `Explore social meetup ideas in ${listing.name}, from making friends to solo activities. Check for new dates or suggest your own plan.`,
     path: `/meetups/${listing.slug}/`, image: shareImagePath(`city-${listing.slug}`),
   });
 }
@@ -36,6 +36,7 @@ export default async function Page({ params }: Props) {
   const path = `/meetups/${listing.slug}/`;
   return <section className={`wrap page-hero ${styles.listing}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: `Upcoming events and social meetups in ${listing.name}`, description: `Browse published Minglos meetup dates and suggested formats in ${listing.name}.`, path })) }} />
     {listing.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, listing.events)) }} />}
     <h1>Upcoming events & social meetups in {listing.name}</h1>
     <p>Looking for things to do in {listing.name}? {listing.events.length ? "Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options." : "No upcoming dates are listed yet. Explore the meetup formats below, suggest an idea, or apply to host a local experience."}</p>
