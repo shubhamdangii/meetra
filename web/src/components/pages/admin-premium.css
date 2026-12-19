@@ -529,3 +529,63 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
   .admin-v2-nav .admin-v2-primary button:first-of-type {flex:1.28}
   .admin-v2-nav .admin-v2-primary button:first-of-type span {white-space:nowrap;letter-spacing:-.025em}
 }
+
+
+/* Hosts desk: constrain native select intrinsic sizes and wrap long host data.
+   Detail dialogs are portalled to body, so their class is scoped separately. */
+.admin-host-section,.admin-host-applications,.admin-host-profile {min-width:0;max-width:100%}
+.admin-host-section .v3-list-row .v3-primary small,.admin-host-applications .v3-list-row .v3-primary small {white-space:normal;overflow-wrap:anywhere}
+.admin-host-section .adm-bar>*,.admin-host-applications .adm-bar>* {min-width:0;max-width:100%}
+.admin-host-applications .apps-city>select {min-width:0;max-width:100%}
+.admin-host-form .field,.admin-host-form .field>* {min-width:0;max-width:100%}
+.admin-host-form .hf-photo {flex-wrap:wrap}
+.admin-host-detail .v3-facts>div,.admin-host-detail .acts>* {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.admin-host-detail .adm-seg button {white-space:normal}
+@media(max-width:700px) {
+  .admin-host-section .admin-host-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible}
+  .admin-host-tabs button {display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;padding:8px;white-space:normal}
+  .admin-host-tabs .admin-v2-count {margin-left:0;flex:none}
+  .admin-host-section .hosts-desk>.adm-bar,.admin-host-applications>.adm-bar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .admin-host-section .hosts-desk>.adm-bar>.adm-search,.admin-host-applications>.adm-bar>.adm-search {grid-column:1/-1;width:100%;order:-1;min-height:44px}
+  .admin-host-section .hosts-desk>.adm-bar>.btn {grid-column:1/-1;min-height:44px}
+  .admin-host-section .hosts-desk>.adm-bar>.select,.admin-host-applications>.adm-bar>.select {width:100%;min-width:0;min-height:44px;padding-inline:12px;text-overflow:ellipsis}
+  .admin-host-section .hosts-desk>.adm-bar>.select:last-child,.admin-host-applications>.adm-bar>.select {grid-column:1/-1}
+  .admin-host-section .v3-list,.admin-host-applications .v3-list {display:grid;gap:8px;background:transparent;border:0;overflow:visible}
+  .admin-host-section .v3-list-row,.admin-host-applications .v3-list-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"primary primary" "metric status" "review review";border:1px solid #e2e6dc;border-radius:12px;gap:8px;padding:12px;min-height:0;align-items:start}
+  .admin-host-section .v3-list-row>.v3-review,.admin-host-applications .v3-list-row>.v3-review {border-top:1px solid #eef0e9;padding-top:8px;text-align:right;font-size:13px}
+  .admin-host-section .v3-list-row>:nth-child(3),.admin-host-applications .v3-list-row>:nth-child(3) {text-align:right}
+  .admin-host-section .hw-row {display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px}
+  .admin-host-section .hw-row small {white-space:normal;overflow-wrap:anywhere}
+  .admin-host-section .hw-row .adm-cta {grid-column:1/-1;white-space:normal;min-height:44px}
+  .admin-host-applications .kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0;overflow:visible}
+  .admin-host-applications .kpi {min-width:0;padding:10px 8px;overflow-wrap:anywhere}
+  .admin-host-applications .kpi b {font-size:24px}
+  .admin-host-applications .toolbar2 {margin:0;min-width:0}
+  .admin-host-applications .apps-city {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+  .admin-host-applications .apps-city .select {width:100%;min-width:0}
+  .adm-modal:has(.admin-host-detail,.admin-host-form,.admin-host-approval) {min-width:0;max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top,0px));box-shadow:none}
+  .adm-modal:has(.admin-host-detail) {height:100dvh;max-height:100dvh;border-radius:0}
+  .adm-modal:has(.admin-host-detail,.admin-host-form,.admin-host-approval) .adm-modal-body {min-width:0;min-height:0;padding:14px 14px calc(18px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain}
+  .adm-modal:has(.admin-host-detail,.admin-host-form,.admin-host-approval) .adm-modal-head {flex:none;min-width:0}
+  .adm-modal:has(.admin-host-detail,.admin-host-form,.admin-host-approval) .adm-x {flex:0 0 44px;width:44px;height:44px}
+  .admin-host-detail .acts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+  .admin-host-detail .acts a,.admin-host-detail .acts button {display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;white-space:normal;border-radius:10px;padding:8px}
+  .admin-host-detail .v3-host-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-host-detail .v3-host-stats span {min-width:0;min-height:60px;justify-content:center;padding:10px}
+  .admin-host-detail .adm-seg {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .admin-host-detail .adm-seg button {min-width:0;min-height:44px;padding:6px}
+  .admin-host-detail .tbl-wrap tbody td {overflow-wrap:anywhere}
+  .admin-host-detail .v3-facts {gap:10px;padding:12px}
+  .admin-host-detail .field textarea {min-width:0;width:100%}
+  .admin-host-form {grid-template-columns:minmax(0,1fr)}
+  .admin-host-form .hf-gallery {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .admin-host-form .hf-gallery .g button {width:32px;height:32px}
+  .adm-modal:has(.admin-host-form,.admin-host-approval) .adm-row-end {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .adm-modal:has(.admin-host-form,.admin-host-approval) .adm-row-end button {min-width:0;min-height:44px;white-space:normal}
+  .admin-host-approval .pick-list button {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:360px) {
+  .admin-host-detail .v3-facts {grid-template-columns:minmax(0,1fr)}
+  .admin-host-detail .adm-seg button {font-size:12px}
+  .admin-host-applications .kpi {padding:8px 5px}
+}
