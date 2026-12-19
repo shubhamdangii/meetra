@@ -1,0 +1,22 @@
+name: Isolated theme QA
+on:
+  push:
+    branches: [qa/themes-dec19-isolated]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          ls .github/workflows
+          ls supabase/migrations | grep -Ei 'security|trending|theme|admin|mfa'
+          git grep -il 'admin_homepage_trending' supabase
+          git grep -l 'STAGING' docs | head -25
+          ls web/tests | head -35
+          ls web/public/images/template-covers | head -90
+          ls web/tests/db | head -40
