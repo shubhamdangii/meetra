@@ -1384,7 +1384,12 @@ a.host{text-decoration:none;color:inherit;display:block}
 /* notifications + host shortcut */
 .avatar-btn{position:relative}
 .avatar-badge{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--pink);color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center;border:2px solid #fff;line-height:1}
-.nt-count{color:var(--pink)!important;font-weight:800}
+.nt-count{font-weight:800}
+/* keep the unread badge whole: the round avatar must not clip it, the photo keeps its round crop */
+.avatar-btn{overflow:visible}
+.avatar-btn img{border-radius:50%}
+/* profile-incomplete marker: a clear "!" badge instead of a plain pink dot; the unread count wins when both apply */
+.avatar-btn.todo::after{content:"!";top:-5px;right:-6px;width:18px;height:18px;display:grid;place-items:center;background:var(--terra);color:#fff;font-size:11px;font-weight:900;line-height:1;border:2px solid #fff;box-sizing:border-box}
 .nt{display:grid;gap:10px}
 .nt ul{list-style:none;padding:0;display:grid;gap:8px}
 .nt li a{display:grid;gap:2px;border:1.5px solid #E0E4D8;border-radius:14px;padding:10px 12px;background:var(--paper);color:var(--ink);text-decoration:none}
@@ -1429,6 +1434,8 @@ a.host{text-decoration:none;color:inherit;display:block}
 .adm-steps ol{padding-left:20px;display:grid;gap:4px;margin:6px 0}
 .hosts-waiting{background:#FFF8DD;border:1px solid var(--bd);border-radius:16px;padding:12px;margin-bottom:14px;display:grid;gap:8px}
 .hw-row{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:12px;padding:8px 10px}
+.hw-row .adm-cta{flex:none}
+@media (max-width:560px){.hw-row{flex-wrap:wrap}.hw-row .adm-cta{flex:1 1 100%;min-height:44px}}
 .hw-row img,.hw-row .ph{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--bd);display:grid;place-items:center;background:var(--sun);font-weight:800;flex:0 0 36px}
 .hw-row .grow{flex:1;min-width:0;display:flex;flex-direction:column}
 .hw-row small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

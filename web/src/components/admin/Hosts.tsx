@@ -150,7 +150,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
   const pg = usePaged(list,10,JSON.stringify([city,event,st,qq]));
   const waitingPg = usePaged(waiting);
   return (
-    <motion.div className="admin-v3-workspace" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div className="admin-v3-workspace hosts-desk" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
         <input className="adm-search" aria-label="Search hosts" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
@@ -223,8 +223,8 @@ function HostProfile({ h }: { h: HostRow }) {
         <button className={tab === "reviews" ? "on" : ""} onClick={() => setTab("reviews")}>Reviews</button><button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>History</button></div>
       {d.error ? <LoadError label="host details" retry={d.reload} /> : !d.data ? <div className="skeleton" style={{ minHeight: 100 }} /> : tab === "events" ? (
         d.data.events.length ? <div className="tbl-wrap"><table><thead><tr><th>Event</th><th>When</th><th>Status</th><th>Booked</th><th>Came</th><th>Rating</th></tr></thead>
-          <tbody>{eventPg.items.map((e) => <tr key={e.id}><td><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td>{fmtDT(e.starts_at)}</td><td><Chip s={e.status} /></td>
-            <td className="num">{e.booked}/{e.seats}</td><td className="num">{e.attended}</td><td><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>No events with this host yet.</Empty>
+          <tbody>{eventPg.items.map((e) => <tr key={e.id}><td data-label="Event"><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td data-label="When">{fmtDT(e.starts_at)}</td><td data-label="Status"><Chip s={e.status} /></td>
+            <td className="num" data-label="Booked">{e.booked}/{e.seats}</td><td className="num" data-label="Came">{e.attended}</td><td data-label="Rating"><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>No events with this host yet.</Empty>
       ) : tab === "reviews" ? (
         d.data.reviews.length ? <ul className="adm-reviews">{reviewPg.items.map((r) => (
           <li key={r.id} className={r.hidden ? "hidden" : ""}><Stars v={r.rating} /><p>{r.comment || <i className="muted">No comment</i>}</p>

@@ -85,6 +85,7 @@
 @media (prefers-reduced-motion:reduce){.swap-hero .pol{animation:none!important;translate:none}.swap-motion-toggle{display:none}}
 
 @media (max-width: 600px) {
+  .swap-hero .hero-ctas{margin-bottom:12px}
   .swap-hero .swap-art {
     width:min(100%,352px);
     height:auto;

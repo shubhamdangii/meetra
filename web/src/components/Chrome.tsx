@@ -193,6 +193,7 @@ function CityPicker() {
                   <span className="mg-city-cover">
                     {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
                     {checked && <span className="mg-city-selected">Selected</span>}
+                    {c.is_new && <span className="city-new mg-city-new">New</span>}
                   </span>
                   <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{summary && <span className="mg-city-week">{summary}</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
                 </button>;
@@ -236,7 +237,7 @@ function AccountSlot() {
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
+      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 && !notes.unread ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
