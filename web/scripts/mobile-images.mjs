@@ -2,11 +2,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import postcss from "postcss";
+import cssnano from "next/dist/compiled/cssnano-simple/index.js";
 const root = path.resolve("public");
 // Preserve the legacy cascade order, with one same-origin request on every route.
 const styles = ['styles.css', 'mobile.css', 'spacing-explore.css', 'mobile-discovery.css', 'your-plans.css', 'customer-ux.css', 'typography.css', 'free-booking.css', 'responsive-wrap.css', 'brand.css'];
 const sheets = await Promise.all(styles.map(name => fs.readFile(path.join(root, name), "utf8")));
-await fs.writeFile(path.join(root, "site.css"), sheets.join("\n"));
+const bundle = await postcss([cssnano({preset: ["default", {mergeRules: false, discardDuplicates: false}]})])
+  .process(sheets.join("\n"), {from: undefined});
+await fs.writeFile(path.join(root, "site.css"), bundle.css);
 const folders = ["brand","events","template-covers","cities","hero","gallery","landing","recaps","gift-sports","city-experiences","event-posters","games","merch","run-club"];
 const output = path.join(root,"mobile-images");
 await fs.mkdir(output,{recursive:true});
@@ -41,7 +45,7 @@ await Promise.all(Array.from({length:4},async()=>{
     for(const width of widths){
       const dest = path.join(output,String(width),rel+".webp");
       await fs.mkdir(path.dirname(dest),{recursive:true});
-      const info=await sharp(source).autoOrient().resize({width,withoutEnlargement:true}).webp({quality:width <= 480 ? 67 : 72, effort:4}).toFile(dest);
+      const info=await sharp(source).autoOrient().resize({width,withoutEnlargement:true}).webp({quality:width <= 480 || rel.startsWith("recaps/photo-") ? 67 : 72, effort:4}).toFile(dest);
       if(info.size < sourceSize && info.width < orientedWidth) { refs.push([width,info.width]); bytes+=info.size; }
       else await fs.unlink(dest);
       // EXIF orientation can change actual width; only publish accurate descriptors.
