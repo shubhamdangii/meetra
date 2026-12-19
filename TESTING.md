@@ -455,7 +455,8 @@ Analytics counts page visits, initial-load LCP and sampled worst interaction dur
 - [x] Booking request, cancellation and re-request, waitlist, and pass denial: 9 isolated browser scenarios in `tests/audit/booking-regression.cjs`.
 - [x] iOS browser setup guidance is present in both Profile and Notifications, no premature permission prompt, and the installed-app enable path works: `tests/audit/notifications-regression.cjs`, simulated iPhone at 320px. All 18 notification scenarios passed. Optional `NOTIFICATION_SHOTS` output captures the two screens.
 - [x] Local game single-confirmation exit preserves round state: `tests/audit/games-regression.cjs`; six focused scenarios passed, including mock online Santa.
-- [x] 22 online room games and concurrent matching, private room access, membership-filtered realtime and host recovery: `tests/audit/online-game-rooms.mjs`, disposable PostgreSQL with six synthetic identities.
+- [x] 22 online room games and concurrent matching, private room access, membership-filtered realtime and host recovery: `tests/audit/online-game-rooms.mjs`, disposable PostgreSQL with six synthetic identities; all 22 games also passed a host/guest browser round at 390px and 320px, including invite, draft preservation, rejoin, chat and shared result.
+- [x] Admin seat review: verified-host and venue guard, single approval on double-click, request error recovery, waitlist retention, stale cancellation/party-size prevention and door-list refresh: seven focused isolated checks in `tests/audit/admin-desk-regression.cjs`.
 - [x] TypeScript and all 119 unit tests; production static build and search export audit (144 sitemap entries and previews).
 - [ ] Real phone / Safari WebKit notification delivery, Google login, live attendance QR, and multiple independent real phones joining a live room.
 - [ ] Live paid checkout and provider webhook verification (isolated payment and webhook checks pass; provider activation still required).
