@@ -20,7 +20,7 @@ export default function ChatPage() {
   if (!ready) return <div className="wrap" role="status">Loading chat…</div>;
   if (!session) return <div className="wrap"><h1>Community chat</h1><p>Sign in to see your event groups.</p><button className="btn btn-ink" onClick={() => requireLogin(ref ? chatHref(ref) : "/chat/")}>Sign in</button></div>;
   if (!client || !me) return <div className="wrap">Chat is unavailable. Please refresh.</div>;
-  return <div className="wrap"><Link href={ref ? "/chat/" : "/saved/"}>← {ref ? "All chats" : "Your plans"}</Link>
+  return <div className="wrap"><Link prefetch={false} href={ref ? "/chat/" : "/saved/"}>← {ref ? "All chats" : "Your plans"}</Link>
     {ref ? <RoomView key={session.user.id + ":" + ref} client={client} planRef={ref} uid={me.id} /> : <Inbox key={session.user.id} client={client} />}</div>;
 }
 
@@ -38,7 +38,7 @@ function Inbox({ client }: { client: SupabaseClient }) {
   }, [client]);
   const active = rooms?.filter(r => r.can_send) ?? [];
   const archived = rooms?.filter(r => !r.can_send) ?? [];
-  const roomLink = (r: RoomSummary) => <Link key={r.plan_ref} href={chatHref(r.plan_ref)} className={styles.room}><b>{r.title}</b><span>{r.can_send ? "Active" : "Read-only"}{r.unread ? ` · ${r.unread} unread` : ""}</span></Link>;
+  const roomLink = (r: RoomSummary) => <Link prefetch={false} key={r.plan_ref} href={chatHref(r.plan_ref)} className={styles.room}><b>{r.title}</b><span>{r.can_send ? "Active" : "Read-only"}{r.unread ? ` · ${r.unread} unread` : ""}</span></Link>;
   return <section className={styles.shell}><h1>Community chats</h1><p>Private groups for your confirmed events.</p>
     {error ? <p role="alert">Could not load your groups. Retrying…</p> : rooms === null ? <p role="status">Loading…</p> : !rooms.length ? <p>No groups yet. Your confirmed event groups will appear here.</p> : <>
       <h2 className={styles.groupHeading}>Active chats · {active.length}</h2>{active.length ? active.map(roomLink) : <p>No active chats.</p>}
@@ -189,8 +189,8 @@ function RoomView({ client, planRef, uid }: { client: SupabaseClient; planRef: s
     finally { setReportBusy(false); }
   };
   return <section className={`${styles.shell} ${styles.roomShell}`}>
-    <h1>{room.title}</h1><p><Link href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
-    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}{m.user_id!==uid&&<button className="linkish" disabled={blockBusy} onClick={()=>void toggleBlock(m.user_id)}>{blocks.includes(m.user_id)?"Unblock":"Block messages"}</button>}</li>)}</ul></details><p><Link href="/safety/">Safety &amp; support</Link> · Blocking hides messages from that person for you; it does not remove them from the group.</p>
+    <h1>{room.title}</h1><p><Link prefetch={false} href={"/event/?id=" + encodeURIComponent(planRef)}>Event details</Link> · {writable ? "Chat open until " + date(room.closes_at) : "Read-only · chat closed"}</p>
+    <details><summary>{room.members.length} members</summary><ul className={styles.members}>{room.members.map(m => <li key={m.user_id}>{m.avatar_url && <img src={m.avatar_url} alt="" width={28} height={28} loading="lazy" referrerPolicy="no-referrer" />}{m.display_name}{m.is_host ? " · Host" : ""}{m.user_id!==uid&&<button className="linkish" disabled={blockBusy} onClick={()=>void toggleBlock(m.user_id)}>{blocks.includes(m.user_id)?"Unblock":"Block messages"}</button>}</li>)}</ul></details><p><Link prefetch={false} href="/safety/">Safety &amp; support</Link> · Blocking hides messages from that person for you; it does not remove them from the group.</p>
     <div className={styles.log} ref={log} role="log" aria-label="Event chat messages" onScroll={() => {
       const el = log.current;
       if (el) {
