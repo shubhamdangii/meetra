@@ -58,6 +58,12 @@ assert.match(chrome, /meetupCities\.find\(item => item\.slug === city\)/);
 assert.doesNotMatch(chrome, /meetupCities\.map\(city => <Link/);
 assert.match(chrome, /<CityPicker footer/);
 assert.match(footer, /min-height: 28px; font-size: 14px/);
+const wave = chrome.match(/<svg className="foot-wave"[\s\S]*?<\/svg>/)[0];
+assert.equal((wave.match(/<path\b/g)||[]).length, 1, "one continuous footer colour");
+assert.match(wave, /fill="var\(--olive\)"/);
+assert.doesNotMatch(wave, /var\(--cream\)|fillOpacity/);
+assert.match(footer, /background: linear-gradient\(to bottom, transparent var\(--footer-wave-overlap\), var\(--olive\) var\(--footer-wave-overlap\)\)/);
+assert.match(footer, /--footer-wave-overlap: clamp\(32px, 4vw, 64px\)/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {
@@ -69,22 +75,26 @@ if (process.argv.includes("--browser")) {
         const page = await browser.newPage({ viewport });
         const style = css + "\n" + footer.replace(/:global\(([^)]+)\)/g,"$1");
         await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-          <style>*{box-sizing:border-box}body{margin:0;font:16px Arial;--ink:#304404;--sage:#e8eed9;--bd:#d4d8c6;--neon:#f3ff25;--paper:white}button{font:inherit}h1,h2,p{margin:0}a{color:inherit}.wrap{margin:0 15px}.foot-grid{display:grid;gap:18px}${style}</style>
+          <style>*{box-sizing:border-box}body{margin:0;font:16px Arial;--ink:#304404;--olive:#304404;--sage:#e8eed9;--bd:#d4d8c6;--neon:#f3ff25;--paper:white}button{font:inherit}h1,h2,p{margin:0}a{color:inherit}.wrap{margin:0 15px}.foot-grid{display:grid;gap:18px}.site-footer{position:relative;padding-top:100px}.foot-wave{position:absolute;left:0;width:100%;display:block;pointer-events:none}${style}</style>
           <main class="page swipePage"><div class="swipeLayout"><div><div class="stage hasCards"><div class="cardSlot"><article class="card"><div class="flipper"><div class="face"><div class="photo"><img alt="Test portrait"></div><div class="body"><div class="meta">Date to be announced</div><h2>Vision Board Party</h2><p class="summary">Bring people together for an experience.</p><p class="where"><span>Venue to be confirmed</span><span>Fee to be confirmed</span></p><div class="cardButtons"><button>The Plan</button><a>Create this</a></div></div></div></div></article></div></div></div><section class="ranking">Most wanted</section></div></main>
-          <footer class="footer site-footer"><div class="wrap"><div class="linkArea"><div class="foot-grid footLinks"><div>Minglos</div><div><h2 class="foot-heading">Explore</h2><a>This weekend</a><a>Meetups in Bhilwara</a><div class="cityPicker"><a class="cityLink">Other city meetups</a></div><a>Discover by swiping</a></div><div><h2 class="foot-heading">Help</h2><a>Contact support</a><a>Safety</a></div><div><h2 class="foot-heading">Games</h2><a>Browse all games</a></div><div><h2 class="foot-heading">Minglos</h2><a>Instagram</a></div></div></div></div></footer>`);
+          <footer class="footer site-footer">${wave}<div class="wrap"><div class="linkArea"><div class="foot-grid footLinks"><div>Minglos</div><div><h2 class="foot-heading">Explore</h2><a>This weekend</a><a>Meetups in Bhilwara</a><div class="cityPicker"><a class="cityLink">Other city meetups</a></div><a>Discover by swiping</a></div><div><h2 class="foot-heading">Help</h2><a>Contact support</a><a>Safety</a></div><div><h2 class="foot-heading">Games</h2><a>Browse all games</a></div><div><h2 class="foot-heading">Minglos</h2><a>Instagram</a></div></div></div></div></footer>`);
         const result = await page.evaluate(() => ({
           photo: document.querySelector(".photo").getBoundingClientRect().height,
           stage: document.querySelector(".stage").getBoundingClientRect().height,
           fit: getComputedStyle(document.querySelector(".photo img")).objectFit,
           scrollWidth: document.documentElement.scrollWidth,
           width: innerWidth,
-          footerLink: document.querySelector(".cityLink").getBoundingClientRect().height
+          footerLink: document.querySelector(".cityLink").getBoundingClientRect().height,
+          waveColor: getComputedStyle(document.querySelector(".foot-wave path")).fill,
+          footerGradient: getComputedStyle(document.querySelector(".site-footer")).backgroundImage
         }));
         assert.ok(result.stage >= 190 && result.stage <= viewport.height - 200, JSON.stringify(result));
         assert.ok(result.photo >= 80, JSON.stringify(result));
         assert.equal(result.fit, "cover");
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48, JSON.stringify(result));
+        assert.equal(result.waveColor, "rgb(48, 68, 4)", JSON.stringify(result));
+        assert.match(result.footerGradient, /rgba\(0, 0, 0, 0\).*rgb\(48, 68, 4\)/);
         console.log("Responsive layout", viewport, result);
         await page.close();
       }

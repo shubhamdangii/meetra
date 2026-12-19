@@ -209,9 +209,17 @@
   }
 }
 
+/* The page surface remains visible above one continuous olive wave.
+   Overlap the SVG's bottom edge throughout the animation, including its .83 scale. */
+.footer:global(.site-footer) {
+  --footer-wave-height: clamp(40px, 5vw, 80px);
+  --footer-wave-overlap: clamp(32px, 4vw, 64px);
+  background: linear-gradient(to bottom, transparent var(--footer-wave-overlap), var(--olive) var(--footer-wave-overlap));
+}
 /* Keep the entire curve inside the footer, including the high point of the wave. */
 .footer:global(.site-footer) :global(.foot-wave) {
   top: 0;
+  height: var(--footer-wave-height);
   transform-origin: center top;
   animation: tide 5s ease-in-out infinite;
 }

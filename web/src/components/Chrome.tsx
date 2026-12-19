@@ -686,10 +686,9 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
   const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
-      {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
+      {/* A single olive wave over the actual page surface, without a painted white strip. */}
       <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0H1440V96C1310 150 1160 162 996 128C842 96 736 54 586 66C424 80 318 158 156 154C78 152 30 134 0 116Z" fill="var(--cream)" fillOpacity="0.55" />
-        <path d="M0 0H1440V60C1318 116 1176 132 1008 100C856 70 752 22 596 36C430 52 326 132 166 124C86 120 34 100 0 78Z" fill="var(--cream)" />
+        <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
       </svg>
       <div className="wrap">
         <div className={footerStyles.linkArea}>
