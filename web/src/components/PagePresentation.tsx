@@ -17,7 +17,8 @@ export function PagePresentation({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const { ready, cityResolved, customLoaded } = useApp();
   const coreReady = ready && auth.ready && cityResolved && (!DATA_ROUTES.test(path) || customLoaded);
-  const [presented, setPresented] = useState<string | null>(null);
+  // The public homepage already has a complete static hero. Keep all other route gates.
+  const [presented, setPresented] = useState<string | null>(() => path === "/" ? "/" : null);
   const [hydrated, setHydrated] = useState(false);
   const [slow, setSlow] = useState(false);
   const pending = presented !== path;
