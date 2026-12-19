@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
  if(!process.env.TEST_BASE_URL)await new Promise(r=>server.listen(4198,'127.0.0.1',r));
  const c=process.env.HOST_CHROMIUM_PATH?null:(await import(process.env.CHROMIUM_MODULE)).default;
  const browser=await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||await c.executablePath(),args:c?.args||['--no-sandbox']});
- try{for(const width of [320,390,1366]){
+ try{for(const width of process.env.DISCOVER_WIDTHS?process.env.DISCOVER_WIDTHS.split(",").map(Number):[320,390,1366]){
   const context=await browser.newContext({viewport:{width,height:844},hasTouch:width<600,serviceWorkers:'block'});
   await context.routeWebSocket('**/*',s=>s.close());
   await context.route('**/*',r=>r.request().url().startsWith(process.env.TEST_BASE_URL || 'http://127.0.0.1:4198')?r.continue():r.fulfill({json:[]}));
