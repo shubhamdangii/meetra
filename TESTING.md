@@ -460,3 +460,9 @@ Analytics counts page visits, initial-load LCP and sampled worst interaction dur
 - [x] Local isolated production-mode export: TypeScript and static build; focused host completed events summary regression passed at 320, 393 and 1280 px (overview and completed screenshots).
 - [x] Mocked event history counts, party-size attendance, upcoming/draft/cancelled filters, visibility refresh, chronological sorting, and pagination over 10 completed events.
 - [ ] Exact staging build and WebKit verification pending isolated Pages workflow. No real account or user data was changed; real multi-role mutation flows and phone OS testing are not covered.
+
+## 2026-12-19 — Compact Host Profile
+- [x] Old profile layout failed height assertions on 320, 393 and 1280 px (cover approximately 162, 203 and 387 px).
+- [x] Isolated local Chromium checks: public and owner Host Profile at 320, 393 and 1280 px; long-name, bio and review cases at 320 and 820 px including four owner controls and 44px touch targets. Screenshots in HOST_SCREENSHOTS.
+- [x] Independent reviewer checked scoped layout and long-content behavior; tablet CTA alignment and review title wrapping hardened.
+- [ ] Staging WebKit and exact isolated staging publication require successful CI. Previous dashboard WebKit mock startup failed; test transport now isolated on same origin. Real authenticated physical-device checks and live mutations not run.
