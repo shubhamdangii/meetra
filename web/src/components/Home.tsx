@@ -320,7 +320,7 @@ function VisibleHosts() {
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
-            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note">{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
+            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note" style={{ minHeight: "2.7em" }}>{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
           </Link>
         </motion.div>
       ))}
