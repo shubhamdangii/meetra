@@ -99,10 +99,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const fixtureStartupRead=/^\/?[a-z0-9-]+\.supabase\.co\/rest\/v1\/(?:hidden_templates|cities|custom_plans|rpc\/event_catalog_verification|rpc\/site_cache_version)(?:\?[^ ]*)? due to access control checks\.$/;
    if(process.env.MEMORIES_WEBKIT==='1'&&fixtureStartupRead.test(e.message)){console.warn('WebKit isolated startup fixture:',e.message);return;}
    errors.push(e.message);
-  });await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Past experiences.',level:1})).toBeVisible();
+  });await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Past experiences.',level:1})).toBeVisible();if(process.env.MEMORIES_WEBKIT==='1')await page.waitForLoadState('networkidle');
   return{ctx,page,state};
  }
- async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());if(process.env.MEMORIES_WEBKIT==='1')await f.page.waitForLoadState('networkidle');await f.ctx.close()}
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
  for(const width of (process.env.MEMORIES_WEBKIT==='1'?[393]:[320,393,1366])) await check(`compact past albums ${width}px`,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
@@ -116,7 +116,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect((await rail.getByRole('link',{name:/Gouransh Is Live/}).boundingBox()).height).toBeLessThanOrEqual(215);
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.GALLERY_SCREENSHOT_DIR) await archive.screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,`compact-past-${width}.png`)});
-   await rail.getByRole('link',{name:/Gouransh Is Live/}).click();
+   if(process.env.MEMORIES_WEBKIT==='1')await p.waitForLoadState('networkidle');await rail.getByRole('link',{name:/Gouransh Is Live/}).click();
    await expect(p.getByRole('heading',{name:'Gouransh Is Live',exact:true})).toBeVisible();
    const storyboard=p.getByRole('region',{name:'Storyboard',exact:true});
    const booth=p.getByRole('region',{name:'Photo Booth',exact:true});
@@ -145,7 +145,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    if(process.env.GALLERY_SCREENSHOT_DIR) await p.locator('.diary-photo-layout').screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,`compact-album-${width}.png`)});
    await diary.getByRole('button',{name:'View all photos'}).click();
    const viewer=p.getByRole('dialog',{name:'Photo viewer'});await expect(viewer).toContainText('1 / 8');await p.keyboard.press('ArrowRight');await expect(viewer).toContainText('2 / 8');await p.keyboard.press('Escape');await expect(viewer).toHaveCount(0);
-   await p.reload();await expect(storyboard).toBeVisible();
+   if(process.env.MEMORIES_WEBKIT==='1')await p.waitForLoadState('networkidle');await p.reload();await expect(storyboard).toBeVisible();
    await close(f);
  });
  await check('compact past uploaded captions and host controls',async()=>{
