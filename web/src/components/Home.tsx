@@ -1,4 +1,5 @@
 "use client";
+import {CityCarousel} from "./CityCarousel";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
@@ -532,7 +533,8 @@ function HangingHeroCards({month}:{month:number|null}) {
   </div>;
 }
 export function SwapHero() {
-  const { month,date } = useTheme();
+  const { month,date,setting } = useTheme();
+  const {city}=useApp();
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -591,7 +593,7 @@ export function SwapHero() {
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <HangingHeroCards month={month}/>
+        <CityCarousel key={city} city={city} revision={setting?.revision} order={setting?.photo_order?.[city]}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );

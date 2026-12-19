@@ -1,0 +1,17 @@
+.swap-hero .swap-grid .swap-art.cityshot{display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center;position:relative;isolation:isolate;container-type:inline-size;min-width:0}
+.cs-print{position:relative;box-sizing:border-box;width:min(92%,440px);padding:9px;background:white;color:#24360c;border:1px solid #e0e5d9;border-radius:22px;box-shadow:0 15px 30px #19300520;transform:rotate(1.5deg)}
+.cs-print:before{content:"";position:absolute;z-index:1;left:35%;top:-10px;width:30%;height:28px;background:#edf83fc9;transform:rotate(-5deg);pointer-events:none}
+.cs-print button{background:none;cursor:pointer;padding:0;color:inherit;border:none}
+.cs-print .cs-pic{display:block;width:100%;position:relative;overflow:hidden;border-radius:15px;aspect-ratio:1.42;touch-action:pan-y}
+.cs-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.cs-pic span{position:absolute;top:10px;left:10px;border-radius:24px;background:#0009;color:white;font:600 12px var(--body);padding:5px 10px}
+.cs-footer{display:flex;align-items:center;gap:5px;padding:12px 3px 3px;font-size:15px;line-height:1.4;text-align:left}
+.cs-footer div{flex:1;min-width:0}
+.cs-footer b,.cs-footer small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-footer small{font-size:12px;color:#616b57}
+.cs-footer button{flex:none;border:1px solid #dae2d2;width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1}
+.cs-footer button:nth-of-type(2){font-size:13px}
+.cs-footer button:hover{background:#f4ff58}
+@container(max-width:400px){.cs-footer{font-size:13px;gap:3px}.cs-footer button{width:32px;height:32px}.cs-print{padding:7px}.cs-footer b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+@media(min-width:601px){.swap-hero .swap-grid .swap-art:is(.cs-loading,.cityshot){box-sizing:border-box;height:clamp(330px,36vw,465px);padding:16px 8px;align-content:center}}
+@media(max-width:600px){.swap-hero .swap-grid .swap-art:is(.cs-loading,.cityshot){height:clamp(247px,78vw,303px);aspect-ratio:auto;box-sizing:border-box;margin-block:20px 8px;padding:0}}

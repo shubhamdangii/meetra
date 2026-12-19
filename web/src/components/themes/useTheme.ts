@@ -18,7 +18,7 @@ export function useTheme() {
     const db=IS_STAGING && getSupabase();
     if(!db)return;
     try {
-      const {data,error}=await db.from("homepage_theme").select("mode,month,revision").single();
+      const {data,error}=await db.from("homepage_theme").select("*").single();
       if(error || !valid(data)) setFailed(true);
       else accept(data);
     } catch { setFailed(true); }

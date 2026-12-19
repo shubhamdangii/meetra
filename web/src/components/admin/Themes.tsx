@@ -1,4 +1,5 @@
 "use client";
+import {CityPhotoPicker} from "./CityPhotoPicker";
 import {useRef,useState} from "react";
 import {effective,months,themes,original,valid,type Setting,type ThemeMode} from "@/lib/site-themes";
 import {typeCover} from "@/lib/events";
@@ -82,5 +83,6 @@ export function AdminThemes(){
         <button className="btn btn-sun" disabled={busy||!!stale||failed||!dirty} onClick={()=>void save(choice)}>{busy?"Applying…":"Apply theme"}</button>
       </div>
     </div>
+    <CityPhotoPicker setting={setting} saved={saved}/>
   </section>;
 }
