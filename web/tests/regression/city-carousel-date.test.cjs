@@ -53,7 +53,10 @@ if(process.argv.includes('--browser')) (async()=>{
    await page.locator('#deck').scrollIntoViewIfNeeded();
    const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
    await expect(rail).toBeVisible({timeout:20000});
-   await expect(rail.locator('.circular-carousel__card').first()).toBeVisible({timeout:10000});
+   await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
+   await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
+   await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
+   await expect(rail.locator('.circular-carousel__card')).not.toHaveCount(0);
    assert.deepEqual(errors,[]);
    console.log('PASS '+width+'px: below-fold carousel loads after scroll');
    console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
