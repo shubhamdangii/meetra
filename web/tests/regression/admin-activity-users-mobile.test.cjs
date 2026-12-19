@@ -14,7 +14,7 @@ const users = '<section class="admin-user-directory"><form class="adm-bar user-d
   const page=await browser.newPage();
   for(const width of [320,360,390,430,700,768,1280]){
    await page.setViewportSize({width,height:820});
-   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><main class="admin-v2 adm-root"><div class="admin-v2-content">'+activity+users+'</div></main>');
+   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><main class="admin-v2 adm-root"><header class="admin-v2-header">Minglos admin</header><nav class="admin-v2-nav" aria-label="Admin sections"><div class="admin-v2-primary"><button>Dashboard</button><button>Activity</button></div></nav><div class="admin-v2-content">'+activity+users+'</div></main>');
    const problems=await page.evaluate(()=>[...document.querySelectorAll(".admin-activity,.activity-filters,.act-item,.act-main,.act-chg,.admin-user-directory,.user-directory-filters,.user-directory-table,.user-row-actions")].filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth+1||r.left< -1||(innerWidth<=700||!e.classList.contains('user-directory-table'))&&e.scrollWidth>e.clientWidth+1}).map(e=>[e.className,e.clientWidth,e.scrollWidth]));
    assert.deepEqual(problems,[],width+"px overflow");
    if(width<=700){
