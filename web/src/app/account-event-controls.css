@@ -97,8 +97,21 @@ nav.tabbar a.active:not(.tab-big) .tab-bg { display: none; }
 
 /* Keep the header footprint stable while local city and session data resolve. */
 @media (max-width: 820px) {
+  /* The wrapper takes the space that is left (up to 142px) and the button fills it,
+     so Safari can never push the button under the profile photo. */
+  .site-header .nav > .nav-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .site-header .nav-right .city-select {
+    flex: 0 1 142px;
+    min-width: 0;
+    display: flex;
+  }
   .site-header .nav-right .city-btn {
-    width: clamp(78px, calc(100vw - 236px), 142px);
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
   }
   .site-header .nav-right .city-label {
