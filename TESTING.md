@@ -462,3 +462,13 @@ Analytics counts page visits, initial-load LCP and sampled worst interaction dur
 - [ ] Live paid checkout and provider webhook verification (isolated payment and webhook checks pass; provider activation still required).
 
 All browser fixtures and the disposable PostgreSQL audit are isolated; no live users, payments, messages, or database records were created or modified.
+
+## Device-specific notification permission and recovery (2026-12-19 IST)
+
+- [x] Reproduced two failures on the prior export: a fresh device was suppressed by an account-wide dismissal; blocked permission had no actionable recovery in Profile.
+- [x] `tests/audit/notifications-regression.cjs`: all 24 scenarios passed against the final production-mode local export in Chromium, with isolated API and push permission fixtures. Includes global opt-in on Profile, Explore and Games, 320px and 1366px, no backdrop blur, independent devices, previous subscriptions, native permission call, Block and recovery, Admin Bell, in-app inbox, failed subscription retry, account changes, and installed-iPhone path.
+- [x] Reviewed rendered screenshots (`NOTIFICATION_SHOTS`: `notification-opt-in-320.png`, `notification-opt-in-desktop.png`, `notification-blocked.png`, `ios-profile-install.png`, `ios-inbox-install.png`); no horizontal overflow in small phone checks. Independent code review caught and resolved stale UID state and modal focus transfer.
+- [x] 120 unit tests, TypeScript, production-mode static export and SEO export audit (144 canonical sitemap URLs) passed.
+- [ ] Actual operating-system permission dialog and physical-device background push delivery, iOS Safari/WebKit and multi-phone delivery remain unverified. Browser permission and subscription responses were simulated; no permission bypass and no live user or notification writes were made.
+
+The permission decision is now browser-local per signed-in account; existing local dismissals are respected. Native permission requires a user gesture, and a blocked permission must be manually changed in browser or device settings. No database migration needed.

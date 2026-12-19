@@ -11,7 +11,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=(await import(process.env.CHROMIUM_MODULE)).default;const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,prompt=false,permission='default',grant='granted',supported=true,oldOwner=null,ios=false,standalone=false,serverRegistered=null}={}){
+ async function fixture({logged=true,verified=false,width=390,loadFail=false,meFail=false,prompt=false,permission='default',grant='granted',supported=true,oldOwner=null,ios=false,standalone=false,serverRegistered=null,freshDevice=false,route="/profile/",admin=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,prompt,serverRegistered:serverRegistered===null?oldOwner===uid[0]:serverRegistered,pushFail:false,dismissFail:false,readFail:false,clearFail:false,noteFail:false,pushCalls:[],countFail:false,countReads:0,delayNote:false,releaseNote:null,oldFinished:false,notes:[{id:1,user_id:uid[0],title:"Seat confirmed",body:"Your seat is ready",kind:"approved",link:"/event/?id=cp-1",read_at:null,created_at:new Date().toISOString()}]};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});state.channels=[];
   await ctx.routeWebSocket('**/*',socket=>socket.onMessage(raw=>{
@@ -29,6 +29,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     ch.socket.send(JSON.stringify(ch.arr?[ch.joinRef,null,ch.topic,'postgres_changes',payload]:{join_ref:ch.joinRef,ref:null,topic:ch.topic,event:'postgres_changes',payload}));
   });
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
+  if(!prompt&&!freshDevice) await ctx.addInitScript(id=>{localStorage.setItem(`minglos-notify-dismissed:${id}`, '1')},uid[0]);
   await ctx.addInitScript(({permission,grant,supported,oldOwner,ios,standalone})=>{
     if(ios){Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',configurable:true});Object.defineProperty(navigator,'standalone',{value:standalone,configurable:true});}
     window.__push={permissionCalls:0,subscribes:0,unsubscribes:0};
@@ -48,7 +49,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
-   else if(op==='my_team_access')data={is_super:false,cities:[]};
+   else if(op==='my_team_access')data=admin?{is_super:true,cities:[]}:{is_super:false,cities:[]};
+   else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
+   else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
+   else if(op==='homepage_theme')data={mode:'default',month:null,revision:0};
    else if(op==='member_notification_prompt_dismissed')data=!state.prompt;
    else if(op==='dismiss_member_notification_prompt'){status=state.dismissFail?500:200;data=null;if(!state.dismissFail)state.prompt=false;}
    else if(op==='save_push_sub'){state.pushCalls.push(body);status=state.pushFail?400:200;data=state.pushFail?{message:'Cannot register'}:null;if(!state.pushFail)state.serverRegistered=true;}
@@ -73,14 +77,68 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:{'content-range':`0-0/${state.notes.filter(n=>n.user_id===uid[i]&&!n.read_at).length}`},contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/profile/');if(logged&&!loadFail&&!meFail)await expect(page.locator('#displayName')).toBeVisible();
+  const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));await page.goto(base+route);if(route==='/profile/'&&logged&&!loadFail&&!meFail)await expect(page.locator('#displayName')).toBeVisible();
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
  async function sheet(p){await p.getByRole('button',{name:/^Your account/}).click();await p.getByRole('menuitem',{name:/Notifications/}).click();await expect(p.getByRole('dialog',{name:'Notifications',exact:true})).toBeVisible()}
- await check('opt-in opens once; Maybe later closes immediately even if preference save fails',async()=>{const f=await fixture({prompt:true}),{page:p,state:s}=f;await expect(p.getByRole('dialog',{name:'Good plans shouldn’t get lost.'})).toBeVisible();s.dismissFail=true;await p.getByRole('button',{name:'Maybe later',exact:true}).click();await expect(p.locator('.notify-opt')).toHaveCount(0);await p.reload();await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.notify-opt')).toHaveCount(0);await close(f)});
- await check('permission denied and unsupported browsers never show a misleading opt-in',async()=>{for(const opts of[{permission:'denied',prompt:true},{supported:false,prompt:true}]){const f=await fixture(opts);await expect(f.page.locator('.notify-opt')).toHaveCount(0);await expect(f.page.locator('.device-notifications [role=status]')).toContainText(opts.supported===false?'Unavailable in this browser':'Blocked');await close(f)}});
+ await check('new device prompts despite account-wide previous dismissal, without glass blur',async()=>{
+   const f=await fixture({freshDevice:true,width:320}),p=f.page;
+   await expect(p.getByRole('dialog',{name:'Stay in the loop!'})).toBeVisible();
+   expect(await p.locator('.notify-opt-bg').evaluate(el=>getComputedStyle(el).backdropFilter)).toBe('none');
+   expect(await p.evaluate(()=>window.__push.permissionCalls)).toBe(0);
+   expect(await p.locator('.notify-opt').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(48, 68, 4)');
+   await expect(p.locator('.notify-opt')).toHaveCSS('opacity','1');
+   if(process.env.NOTIFICATION_SHOTS) await p.screenshot({path:path.join(process.env.NOTIFICATION_SHOTS,'notification-opt-in-320.png')});
+   await p.getByRole('button',{name:'Not now',exact:true}).click();
+   await p.reload();await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.notify-opt')).toHaveCount(0);await close(f);
+ });
+ await check('blocked notification permission can be recovered after settings change',async()=>{
+   const f=await fixture({permission:'denied'}),p=f.page,settings=p.getByRole('region',{name:'Device notifications'});
+   await expect(settings.getByRole('status')).toContainText('blocked');
+   await expect(settings.getByText(/site settings/i)).toBeVisible();
+   await expect(settings.getByRole('button',{name:'Check permission'})).toBeEnabled();
+   await p.evaluate(()=>{Notification.permission='granted'});
+   await settings.getByRole('button',{name:'Check permission'}).click();
+   await settings.getByRole('button',{name:'Enable',exact:true}).click();
+   await expect(settings.getByRole('status')).toContainText('On for this device');
+   expect(await p.evaluate(()=>window.__push.permissionCalls)).toBe(0);expect(f.state.pushCalls).toHaveLength(1);await close(f);
+ });
+ await check('registered device is not prompted again even without a local dismissal',async()=>{
+   const f=await fixture({freshDevice:true,permission:'granted',oldOwner:uid[0]}),p=f.page;
+   await expect(p.locator('.device-notifications [role=status]')).toContainText('On for this device');
+   await expect(p.locator('.notify-opt')).toHaveCount(0);expect(f.state.pushCalls).toHaveLength(0);await close(f);
+ });
+ await check('site-wide prompt appears on Explore and Games and remains dismissed on navigation',async()=>{
+   for(const route of ['/events/','/games/']) {
+     const f=await fixture({freshDevice:true,route,width:1366}),p=f.page;
+     await expect(p.getByRole('dialog',{name:'Stay in the loop!'})).toBeVisible();
+     await expect(p.locator('.notify-opt')).toHaveCSS('opacity','1');
+     if(process.env.NOTIFICATION_SHOTS && route==='/events/') await p.screenshot({path:path.join(process.env.NOTIFICATION_SHOTS,'notification-opt-in-desktop.png')});
+     await p.getByRole('button',{name:'Not now',exact:true}).click();
+     await p.goto(base+'/profile/');await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.notify-opt')).toHaveCount(0);await close(f);
+   }
+ });
+ await check('blocking the native permission shows recovery directly in the popup and does not nag after dismissal',async()=>{
+   const f=await fixture({prompt:true,grant:'denied'}),p=f.page;
+   const dialog=p.getByRole('dialog',{name:'Stay in the loop!'});
+   await dialog.getByRole('button',{name:'Enable notifications'}).click();
+   await expect(dialog.getByRole('status')).toContainText('blocked');await expect(dialog.getByRole('button',{name:'Check permission'})).toBeEnabled();
+   expect(await p.evaluate(()=>window.__push.permissionCalls)).toBe(1);expect(f.state.pushCalls).toHaveLength(0);
+   if(process.env.NOTIFICATION_SHOTS) await dialog.screenshot({path:path.join(process.env.NOTIFICATION_SHOTS,'notification-blocked.png')});
+   await dialog.getByRole('button',{name:'Not now'}).click();await p.reload();await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.notify-opt')).toHaveCount(0);await close(f);
+ });
+ await check('admin bell offers the same blocked-permission recovery',async()=>{
+   const f=await fixture({admin:true,route:'/admin/?tab=themes',permission:'denied',width:1366}),p=f.page;
+   await p.locator('.adm-bell').click({timeout:10000});const bell=p.locator('.adm-bell-pop');
+   await expect(bell.getByRole('status')).toContainText('blocked');await expect(bell.getByText(/site settings/i)).toBeVisible();
+   await p.evaluate(()=>{Notification.permission='granted'});
+   await bell.getByRole('button',{name:'Check permission'}).click();await bell.getByRole('button',{name:'Enable',exact:true}).click();
+   await expect(bell.getByRole('status')).toHaveText('On for this device');expect(f.state.pushCalls).toHaveLength(1);await close(f);
+ });
+ await check('opt-in opens once; Not now closes immediately even if preference save fails',async()=>{const f=await fixture({prompt:true}),{page:p,state:s}=f;await expect(p.getByRole('dialog',{name:'Stay in the loop!'})).toBeVisible();s.dismissFail=true;await p.getByRole('button',{name:'Not now',exact:true}).click();await expect(p.locator('.notify-opt')).toHaveCount(0);await p.reload();await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.notify-opt')).toHaveCount(0);await close(f)});
+ await check('permission denied and unsupported browsers never show a misleading opt-in',async()=>{for(const opts of[{permission:'denied',prompt:true},{supported:false,prompt:true}]){const f=await fixture(opts);await expect(f.page.locator('.notify-opt')).toHaveCount(0);await expect(f.page.locator('.device-notifications [role=status]')).toContainText(opts.supported===false?'Unavailable in this browser':'blocked');await close(f)}});
  await check('permission dismissal keeps alerts off and allows a later retry',async()=>{const f=await fixture({grant:'default'});await f.page.getByRole('button',{name:'Enable',exact:true}).click();expect(await f.page.evaluate(()=>localStorage.getItem('minglos-push-owner'))).toBeNull();expect(f.state.pushCalls).toHaveLength(0);await expect(f.page.locator('.device-notifications [role=status]')).toContainText('Notification permission was not granted.');await expect(f.page.getByRole('button',{name:'Enable',exact:true})).toBeEnabled();await close(f)});
  await check('enable from popup registers once; all controls sync; disable stays off after reload',async()=>{const f=await fixture({prompt:true}),{page:p,state:s}=f;await p.getByRole('button',{name:'Enable notifications',exact:true}).click();await expect(p.locator('.notify-opt')).toHaveCount(0);await expect(p.locator('.device-notifications [role=status]')).toContainText('On');expect(s.pushCalls).toHaveLength(1);expect(await p.evaluate(()=>window.__push.permissionCalls)).toBe(1);await p.getByRole('button',{name:'Disable',exact:true}).click();await expect(p.locator('.device-notifications [role=status]')).toContainText('Off');await p.reload();await expect(p.locator('#displayName')).toBeVisible();await expect(p.locator('.device-notifications [role=status]')).toContainText('Off');expect(s.pushCalls).toHaveLength(1);await close(f)});
  await check('server registration failure rolls back browser subscription and permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.pushFail=true;await p.getByRole('button',{name:'Enable',exact:true}).click();await expect(p.locator('.device-notifications [role=status]')).toContainText('This device could not be registered.');await expect(p.getByRole('button',{name:'Enable',exact:true})).toBeEnabled();await expect.poll(()=>p.evaluate(()=>localStorage.getItem('__push_active'))).toBe('0');s.pushFail=false;await p.getByRole('button',{name:'Enable',exact:true}).click();await expect(p.locator('.device-notifications [role=status]')).toContainText('On');await close(f)});
@@ -123,6 +181,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('failed phone registration in the notification sheet explains failure and permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await sheet(p);const dialog=p.getByRole('dialog',{name:'Notifications'}),status=dialog.locator('.device-notifications [role=status]');s.pushFail=true;await dialog.getByRole('button',{name:'Enable',exact:true}).click();await expect(status).toHaveText('This device could not be registered.');s.pushFail=false;await dialog.getByRole('button',{name:'Enable',exact:true}).click();await expect(status).toHaveText('On for this device');await expect(dialog.getByRole('button',{name:'Disable',exact:true})).toBeEnabled();await close(f)});
  await check('unread count survives a refresh when only the count request fails',async()=>{const f=await fixture(),{page:p,state:s}=f;await sheet(p);await expect(p.getByRole('button',{name:'Mark all read',exact:true})).toBeVisible();await p.getByRole('button',{name:'Done',exact:true}).click();s.countFail=true;const before=s.countReads;await sheet(p);await expect.poll(()=>s.countReads).toBeGreaterThan(before);await expect(p.getByRole('button',{name:'Mark all read',exact:true})).toBeVisible();await expect(p.locator('.nt li.new')).toHaveCount(1);await close(f)});
  await check('an older failed load cannot replace a newer successful notification refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.delayNote=true;await sheet(p);await expect.poll(()=>typeof s.releaseNote).toBe('function');await p.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(p.locator('.nt li')).toHaveCount(1);s.releaseNote();await expect.poll(()=>s.oldFinished).toBe(true);await p.waitForTimeout(150);await expect(p.getByRole('alert').filter({hasText:'Couldn’t load notifications'})).toHaveCount(0);await close(f)});
- await check('small phone opt-in and notification sheet fit the viewport',async()=>{const f=await fixture({width:320,prompt:true}),p=f.page;await expect(p.locator('.notify-opt')).toBeVisible();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await p.getByRole('button',{name:'Maybe later',exact:true}).click();await sheet(p);expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)});
+ await check('small phone opt-in and notification sheet fit the viewport',async()=>{const f=await fixture({width:320,prompt:true}),p=f.page;await expect(p.locator('.notify-opt')).toBeVisible();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await p.getByRole('button',{name:'Not now',exact:true}).click();await sheet(p);expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);await close(f)});
  expect(errors).toEqual([]);console.log(`${passed} notification scenarios passed; all APIs mocked; no real messages sent`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
