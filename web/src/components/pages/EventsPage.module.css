@@ -41,3 +41,30 @@
   border-radius: 10px;
   font-size: 13px;
 }
+
+/* The search and filter controls remain available on empty and failed loads. */
+:global(.explore) .tools {
+  display:flex; align-items:center; gap:10px; margin:16px 0 12px;
+}
+.tools :global(.x-filter-btn) {
+  min-height:48px; border-radius:14px; box-shadow:none; color:var(--olive);
+}
+.tools :global(.x-filter-btn.set) {background:var(--olive);color:white}
+.tools :global(.x-search) {min-height:48px; border-radius:14px; background:white; box-shadow:none}
+.tools :global(.x-search:focus-within) {outline:2px solid #607238;outline-offset:1px}
+.tools :global(.clear-query) {min-width:44px;min-height:44px}
+:global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) {
+  display:flex;gap:4px; padding:4px; background:#eff3e6; width:fit-content;
+  border-radius:16px;max-width:100%;overflow:visible;
+}
+:global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) :global(button.x-quick-date) {
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700; padding:4px 16px; line-height:1.2; border:0;
+  min-height:44px; border-radius:12px; background:transparent; box-shadow:none;
+}
+:global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) :global(button.x-quick-date.on) { background:var(--olive);color:#fff }
+@media(max-width:540px){
+  :global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) {display:grid;grid-template-columns:1fr .82fr 1.28fr 1.38fr; width:100%;gap:2px}
+  :global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) :global(button.x-quick-date) {font-size:clamp(11px,3.3vw,14px);padding:4px 1px;width:100%;min-width:0;white-space:nowrap}
+  .tools :global(.x-filter-btn) {padding-inline:12px}
+}

@@ -152,6 +152,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
+  const hasCapacity = Number.isFinite(left) && Number.isFinite(e.seats) && e.seats > 0;
   const low = left > 0 && left / Math.max(1, e.seats) <= 0.25;
   const cityLabel = cityName(e.city);
   const place = city === "all" && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
@@ -172,7 +173,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const bookingDetails = !ended && (
     <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`}>
       {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
-      {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
+      {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{!hasCapacity ? "Check availability" : left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
         {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
     </div>
   );

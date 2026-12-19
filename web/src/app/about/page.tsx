@@ -1,7 +1,7 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
 import { Reveal } from "@/components/ui";
-import Link from "next/link";
 import { AnalyticsPreferences } from "@/components/GoogleAnalytics";
 
 export const metadata: Metadata = sectionMetadata("about");
@@ -47,7 +47,7 @@ export default function Page() {
           <Acc q="Meeting places">Venues are arranged for each meetup. Check whether a venue and a host have been confirmed before making travel plans.</Acc>
           <Acc q="Balanced groups & women-only plans">Check each event’s audience label. Women-only meetups are listed when available.</Acc>
           <Acc q="Your number stays private">Only the hosts of plans you request (and our team) see it. No guest lists are shared.</Acc>
-          <Acc q="Report anything">Use <a href="/safety/">Help &amp; safety</a> to contact the team during or after a plan. We review reports and can restrict access when necessary.</Acc>
+          <Acc q="Report anything">Use <Link href="/safety/#contact">Help &amp; safety</Link> to contact the team during or after a plan. We review reports and can restrict access when necessary.</Acc>
         </div>
       </section>
 

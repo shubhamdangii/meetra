@@ -19,9 +19,12 @@ export default function HostDirectory({ initialHosts }: { initialHosts: Director
   }, [initialHosts,profiles]);
   const cities = [...new Set(hosts.map(h => h.city))];
   const visible = hosts.filter(host => (!city || host.city === city) && `${host.name} ${host.city} ${host.about}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const reset = () => { setQuery(""); setCity(""); };
   return <>
     <div className={styles.filters}><label>Find a host<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name or city" /></label><label>City<select value={city} onChange={e=>setCity(e.target.value)}><option value="">All cities</option>{cities.map(c=><option key={c}>{c}</option>)}</select></label></div>
-    <p role="status">{!loaded && !hosts.length ? "Loading hosts…" : `${visible.length} host${visible.length === 1 ? "" : "s"}`}</p>
+    <div className={styles.results}><p role="status">{!loaded && !hosts.length ? "Loading hosts…" : `${visible.length} host${visible.length === 1 ? "" : "s"}`}</p>
+      {(query || city) && <button type="button" onClick={reset}>Clear filters</button>}
+    </div>
     <div className={styles.grid}>{visible.map(host => {
       const profile = profiles.find(p => p.id === host.id);
       const photo = profile?.photo_url || (host.source.endsWith("/og.png") ? "" : host.source);

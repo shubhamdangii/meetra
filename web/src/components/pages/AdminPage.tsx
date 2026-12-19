@@ -31,16 +31,20 @@ import { AdminUsers } from "../admin/Users";
 import { AdminCities } from "../admin/Cities";
 import { useRpc } from "../admin/shared";
 import { CityOperations, useCityOperations } from "../admin/CityOperations";
+import dynamic from "next/dynamic";
+const AdminThemes = dynamic(() => import("../admin/Themes").then(m => m.AdminThemes), {
+  loading: () => <p role="status">Loading themes…</p>,
+});
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName } from "@/lib/events";
 
 
 
-type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games";
-const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games"];
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games" | "themes";
+const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games", "themes"];
 const cityTabs: Tab[] = ["dashboard", "requests", "door", "interest", "hosts"];
 const cityMobileLabels: Partial<Record<Tab,string>> = {dashboard:"Overview",requests:"Requests",door:"Check-in",interest:"Interest",hosts:"Hosts"};
-const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", "trending-games": "Trending games" };
+const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", "trending-games": "Trending games", themes: "Themes" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
 const operations: Tab[] = ["approvals", "hosts", "host-support"];
 const management: Tab[] = ["users", "cities", "team", "chat", "activity"];
@@ -61,6 +65,7 @@ const paths: Record<Tab | "more", string> = {
   "host-support": "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
   users: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 7h5 M17 12h5 M17 17h5",
   merch: "M4 7h16v14H4z M8 7V5a4 4 0 0 1 8 0v2",
+  themes: "M12 3a9 9 0 1 0 0 18c3 0 3-3 2-4s0-3 2-3h2c6 0 3-11-6-11ZM7 11h1m2-4h1m4 1h1",
   "trending-games": "M3 17l6-6 4 4 8-9 M15 6h6v6",
   more: "M4 6h16 M4 12h16 M4 18h16",
 };
@@ -134,6 +139,8 @@ function AdminWorkspace() {
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [moreOpen, setMoreOpen] = useState(false);
+  const [sectionSearch, setSectionSearch] = useState("");
+  useEffect(() => { if (!moreOpen) setSectionSearch(""); }, [moreOpen]);
   const moreRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => { setMoreOpen(false); }, [tab]);
@@ -147,6 +154,7 @@ function AdminWorkspace() {
   }, [moreOpen]);
   const setTab = useCallback((t: Tab, req?: string) => {
     setMoreOpen(false);
+    setSectionSearch("");
     changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
   }, [changeView]);
   function openEvent(id: number) {
@@ -206,6 +214,16 @@ function AdminWorkspace() {
 
 
   const title = !isMain && tab === "dashboard" ? "Overview" : tab === "hosts" && !isMain ? "Host applications" : labels[tab];
+  const groups: [string, Tab[]][] = [
+    ["Operations", operations], ["Finance", ["payments"]],
+    ["Growth", ["interest", "brands", "merch", "trending-games", "themes"]],
+    ["Management", management],
+  ];
+  const term = sectionSearch.trim().toLowerCase();
+  const matches = groups.flatMap(([heading, tabs]) => {
+    const shown = tabs.filter(key => (heading+" "+labels[key]+" "+key).toLowerCase().includes(term));
+    return shown.length ? [{heading,shown}] : [];
+  });
   const navButton = (k: Tab) => {
     const label = !isMain && k === "dashboard" ? "Overview" : k === "hosts" && !isMain ? "Host applications" : labels[k];
     return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : k === "requests" && pendingSeats > 0 ? `${label}, ${pendingSeats} pending` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
@@ -231,12 +249,14 @@ function AdminWorkspace() {
           {isMain && <button ref={moreRef} type="button" className={`admin-v2-more ${!primaryTabs.includes(tab) ? "on" : ""}`} aria-expanded={moreOpen} aria-controls="admin-extra-sections" onClick={() => setMoreOpen(v => !v)}><NavIcon tab="more" /><span>More</span></button>}
         </div>
         {isMain && <div id="admin-extra-sections" className={`admin-v2-extra ${moreOpen ? "expanded" : ""}`}>
-          <p className="admin-v2-nav-label admin-v2-extra-title">More operations</p>
-          {operations.map(navButton)}
-          <p className="admin-v2-nav-label">Finance</p>{navButton("payments")}
-          <p className="admin-v2-nav-label">Growth</p>{navButton("interest")}{navButton("brands")}{navButton("merch")}{navButton("trending-games")}
-          <p className="admin-v2-nav-label">Management</p>
-          {management.map(navButton)}
+          <input className="admin-section-search" type="search" placeholder="Find more tools" aria-label="Find more admin tools"
+            value={sectionSearch} onChange={e => setSectionSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter" && matches.length === 1 && matches[0].shown.length === 1) setTab(matches[0].shown[0]); }} />
+          {!matches.length && <p role="status">No tools found. Try a different name.</p>}
+          {matches.map(({heading,shown})=><div className="admin-tool-group" key={heading}>
+            <p className="admin-v2-nav-label">{heading}</p>
+            {shown.map(navButton)}
+          </div>)}
         </div>}
         <Link className="admin-v2-exit" href="/events/">← Back to Minglos</Link>
       </nav>
@@ -247,7 +267,7 @@ function AdminWorkspace() {
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
           {isHost && <Link className="admin-host-switch btn btn-white btn-sm" href="/host/">Switch to Host desk →</Link>}
         </div>
-      {tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}

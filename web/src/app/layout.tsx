@@ -1,6 +1,7 @@
 import "@/components/approved-ux.css";
 import "./member-ui.css";
 import "./account-event-controls.css";
+import "./site-polish.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";

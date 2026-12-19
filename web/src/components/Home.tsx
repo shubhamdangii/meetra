@@ -31,6 +31,10 @@ import { DEFAULT_TRENDING_GAME, TRENDING_GAMES, trendingGame, trendingCover, typ
 import { HomepageGameCarousel } from "./HomepageGameCarousel";
 import { EXTRA_GAMES } from "@/lib/extra-games";
 import { getSupabase } from "@/lib/supabase";
+import { useTheme } from "./themes/useTheme";
+import { Charm, colors } from "./themes/Artwork";
+import { themes, months } from "@/lib/site-themes";
+import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
 
@@ -483,7 +487,7 @@ const HERO_PREVIEWS = [
   return image ? [{ type, image }] : [];
 });
 
-function HangingHeroCards() {
+function HangingHeroCards({month}:{month:number|null}) {
   const { events: publicPaths } = usePublicContentPaths();
   const { list, today } = useCityPlans();
   const { city, cities } = useApp();
@@ -491,10 +495,18 @@ function HangingHeroCards() {
   const start = useRef<{x:number;y:number} | null>(null);
   const liveCity = city === "all" || cities.some(c => c.slug === city && c.is_live);
   // A city's selection stays stable for the day. Never make a sample/past/non-local plan bookable.
+  const previews = useMemo(() => {
+    if (!month) return HERO_PREVIEWS;
+    const seasonal = themes[month-1].ideas.flatMap(type => {
+      const image = typeCover(type);
+      return image ? [{type,image}] : [];
+    });
+    return seasonal.length === 4 ? seasonal : HERO_PREVIEWS;
+  }, [month]);
   const cards = useMemo(() => selectHeroCards(
-    liveCity ? nextBookableDates(list, new Map(), now) : [], HERO_PREVIEWS,
+    liveCity ? nextBookableDates(list, new Map(), now) : [], previews,
     city + ":" + today.toISOString().slice(0, 10), e => e.id, p => p.type, e => e.eventType,
-  ), [list, liveCity, now, city, today]);
+  ), [list, liveCity, now, city, today, previews]);
   const hasLive = cards.some(card => card.kind === "event");
   return <div className="swap-art" aria-label="Featured meetup cards">
     <svg className="swap-string" viewBox="0 0 600 640" preserveAspectRatio="none" aria-hidden="true">
@@ -520,6 +532,8 @@ function HangingHeroCards() {
   </div>;
 }
 export function SwapHero() {
+  const { month,date } = useTheme();
+  const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
   const now = useEventPhaseClock(candidates);
@@ -528,6 +542,7 @@ export function SwapHero() {
   const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
   const [step, setStep] = useState(0);
   useEffect(() => {
+    if (season) return;
     let timer: number | undefined;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const advance = () => setStep((value) => value + 1);
@@ -541,18 +556,19 @@ export function SwapHero() {
     document.addEventListener("visibilitychange", schedule);
     window.addEventListener("pageshow", schedule);
     return () => { reduced.removeEventListener("change", schedule); window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
-  }, [step]);
+  }, [step, season]);
 
   const event = picks.length && step > 0 && (picks.length > 1 || step % 2 === 1)
     ? picks[(step - 1) % picks.length] : undefined;
   const intro = SWAP_INTRO[step % SWAP_INTRO.length];
-  const from = event ? (SWAP_FROM[event.cat] || SWAP_FROM.other) : intro.from;
-  const to = event ? swapPhrase(event) : intro.to;
+  const from = season ? "scrolling" : event ? (SWAP_FROM[event.cat] || SWAP_FROM.other) : intro.from;
+  const to = season ? season.phrase : event ? swapPhrase(event) : intro.to;
   return (
-    <section className="swap-hero ux-v3-hero">
+    <section className="swap-hero ux-v3-hero" data-season={month??undefined} style={month?colors(month):undefined}>
+      {month && <div className="season-sky" aria-hidden="true"><span/><span/><span/></div>}
       <div className="wrap swap-grid">
         <div className="swap-text">
-          <HeroCount />
+          {month && season ? <span className="season-label">{season.name} · {months[month-1].slice(0,3)} {date.year}</span> : <HeroCount />}
           <p className="swap-this">This week,</p>
           <div className={santaStyles.heading}>
             <h1 className="swap-h1" aria-label={SEO_H1}>
@@ -567,7 +583,7 @@ export function SwapHero() {
                 </span>
               </span>
             </h1>
-            <HeroSanta />
+            {month && month!==12 ? <a href="#deck" className={santaStyles.hanger} aria-label="See meetup plans"><Charm month={month}/></a> : <HeroSanta />}
           </div>
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
@@ -575,7 +591,7 @@ export function SwapHero() {
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <HangingHeroCards />
+        <HangingHeroCards month={month}/>
       </div>
     </section>
   );

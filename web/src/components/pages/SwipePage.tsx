@@ -72,13 +72,13 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
-          {plan.image && !imageFailed ? <img src={plan.image} {...responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px")} decoding="async" onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          {plan.image && !imageFailed ? <img src={plan.image} {...responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px")} decoding="async" fetchPriority="high" onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
           <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Meetup idea"}</span><span className={styles.photoCity}>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
         </div>
         <div className={styles.body}>
-          <div className={styles.meta}><span>{plan.time}</span><span className={styles.metaCity}>{plan.city}</span></div>
+          <div className={styles.meta}><span>{plan.href ? plan.time : "Date TBD"}</span><span className={styles.metaCity}>{plan.city}</span></div>
           <h2>{plan.title}</h2>
           <p className={styles.summary}>{plan.description}</p>
           <p className={styles.where}><span>{plan.place}</span><span className={plan.freeBooking ? "free-swipe-price" : undefined}>{plan.price}</span></p>
