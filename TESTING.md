@@ -491,3 +491,9 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] Live public_hosts read confirmed empty bios for Shivang (142) and Akshita (191) and a nonempty Simran (189) bio. Event titles verify the short fallback text; no database writes.
 - [x] Local production export and isolated Chromium `landing host introductions` at 320, 393, 1366px: 3/3 passed after reproducing the missing description. Verified text, own-bio precedence, equal card heights, and no card overflow. Screenshots: host-intros-{320,393,1366}.png.
 - [ ] Physical devices and final WebKit not tested; authenticated booking and host flows not touched.
+
+## Discover card viewport and artwork (19 Dec 2026 IST)
+- [x] Root cause: image containment left blank side panels; a fixed 420px mobile minimum deck hid the swipe actions behind fixed navigation. The deck now sizes against the visual viewport, header and navigation; image cover fills the photo area and the rounded card contains its details.
+- [x] Local Next.js static build/typecheck passed. Isolated Chromium layout checks: 8/8 at 320x568, 360x640, 393x667, 393x844, 430x740, 390x844, 1024x768, 1366x768. The loaded image fills both dimensions, all three action buttons have at least 44px height, voting note stays above navigation, and there is no horizontal overflow nor uncaught browser error. Screenshots: `discover-layout-{width}x{height}.png`.
+- [x] Independent review checked sizing and unchanged vote logic; compact empty-state layout added. Mocked 320px interaction suite passed: flip, save/pass, swipe, undo, failed vote recovery, ranking and Create This.
+- [ ] Physical iPhone Safari/Android devices, real account vote writes and host event creation not tested. No live database writes. Live publish and smoke are separate checks.
