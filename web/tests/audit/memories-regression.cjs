@@ -80,6 +80,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if(url.searchParams.has('limit')) data=data.slice(offset,offset+Number(url.searchParams.get('limit')));
    }
    else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
+   else if(op==='public_hosts')data=state.publicHosts??[];
    else if(op==='featured_reviews')data=state.featuredReviews??[];
    else if(op==='plan_reviews')data=state.notes;
    else if(op==='plan_review_summary')data=state.summary;
@@ -187,6 +188,27 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await diary.getByText('Photo captions and editing',{exact:true}).click();
    await expect(diary.getByRole('button',{name:'Edit caption for photo 1'})).toBeVisible();
    await expect(diary.getByRole('button',{name:'Remove photo 1'})).toBeVisible();
+   await close(f);
+ });
+ for(const width of [320,393,1366]) await check('landing host introductions '+width,async()=>{
+   const f=await fixture({width}),p=f.page,s=f.state;
+   const makeHost=(id,name,bio)=>({id,name,bio,city_slug:'bhilwara',photo_url:null,gallery:[],avg_rating:null,reviews:0,events:1,upcoming:0});
+   s.publicHosts=[makeHost(142,'Shivang',''),makeHost(191,'Akshita','   '),makeHost(189,'Simran','Here to explore, connect and create.')];
+   await p.goto(base+'/');
+   await p.locator('.hosts-band').scrollIntoViewIfNeeded();
+   const cards=p.locator('.hosts-band .host');
+   await expect(cards).toHaveCount(3,{timeout:20000});
+   const intro=(name)=>p.getByRole("link",{name:name+", see profile",exact:true}).locator('.host-intro-note');
+   await expect(intro('Shivang')).toHaveText('Live music & jamming.');
+   await expect(intro('Akshita')).toHaveText('Vision board meetups.');
+   await expect(intro('Simran')).toHaveText('Here to explore, connect and create.');
+   const sizes=await cards.evaluateAll(els=>els.map(e=>({height:e.getBoundingClientRect().height,overflow:e.scrollWidth-e.clientWidth})));
+   expect(sizes.every(x=>x.overflow<=1)).toBe(true);
+   expect(Math.max(...sizes.map(x=>x.height))-Math.min(...sizes.map(x=>x.height))).toBeLessThanOrEqual(2);
+   if(process.env.GALLERY_SCREENSHOT_DIR)await p.locator('.hosts-band').screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,'host-intros-'+width+'.png')});
+   s.publicHosts[0].bio='My own updated host introduction.';
+   await p.reload(); await p.locator('.hosts-band').scrollIntoViewIfNeeded();
+   await expect(intro('Shivang')).toHaveText('My own updated host introduction.');
    await close(f);
  });
  for(const width of [320,393,1366]) await check('compact real review slider '+width,async()=>{
