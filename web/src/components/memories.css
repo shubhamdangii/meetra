@@ -77,3 +77,15 @@
 }
 .diary-booth .gallery-track:is(.at-start,.at-end) { -webkit-mask-image:none;mask-image:none; }
 .diary-booth:has(.gallery-track.at-start.at-end) .gallery-foot { display:none; }
+
+/* Each visible gallery picture belongs to exactly one panel. */
+.diary-gallery-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+.diary-gallery-header h2{margin:0;font-size:19px;line-height:1.25}
+.diary-gallery-header h2 small{font-size:13px;font-weight:500;color:var(--muted)}
+.diary-photo-layout.diary-single{grid-template-columns:minmax(0,1fr)}
+.diary-single .diary-booth .gallery-track>.diary-thumb{flex-basis:140px;height:118px}
+.diary-remaining .gallery-track>.diary-thumb{flex-basis:104px;height:80px}
+.diary .diary-view-all{min-height:44px}
+.diary-booth .g-arrow{height:44px;width:44px;min-height:44px}
+.diary-timeline-row>.diary-view-all{flex:none;font-size:12px;min-width:52px}
+@media(max-width:720px){.diary-gallery-header h2{font-size:17px}.diary-single .diary-booth .gallery-track>.diary-thumb{flex-basis:102px;height:94px}.diary-remaining .gallery-track>.diary-thumb{flex-basis:84px;height:70px}}

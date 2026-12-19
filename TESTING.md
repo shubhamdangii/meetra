@@ -478,3 +478,11 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] Storyboard, Photo Booth, Photo Diary are bounded, guest photos open in the full-size viewer with navigation and Escape; refresh retains the album _(public)_ - same 3 browser scenarios, screenshots `compact-past-{320,393,1366}.png` and `compact-album-{320,393,1366}.png`.
 - [x] Uploaded captions remain visible; an attendee does not get edit controls and the authorized host check exposes caption/removal controls _(member/host)_ - isolated browser `compact past uploaded captions and host controls`, no database writes.
 - [ ] Physical devices and real host photo upload/edit/delete, payments, booking/admin notifications: not part of this layout change; no live data touched.
+
+## Production release candidate: host, reviews, and unique past photos (19 Dec 2026 IST)
+- [x] TypeScript and local production-mode Next.js static build passed.
+- [x] Isolated Chromium host regression: 6/6 — completed event summary and compact profile at 393/1280px, long profile content at 320/820px, including overflow checks.
+- [x] Isolated Chromium memories/reviews regression: 5/5 — unique compact albums at 393/1366px, uploaded captions and host controls, compact real-review slider at 393/1366px.
+- [x] Earlier staging CI WebKit passed six ordinary host dashboard/profile cases; its long-text check failed. The candidate corrects the long-text spacing and waits for layout stability; Chromium checks now pass. Final-candidate WebKit and physical devices have not been verified.
+- [x] No live data writes or database migrations. Album images are deduplicated across groups. The December 13 event had no event-linked uploads in the inspected data; unrelated imagery is not assigned to that event.
+- [ ] Production publish and live smoke verification are separate from these local candidate results.
