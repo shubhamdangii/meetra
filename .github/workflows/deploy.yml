@@ -67,6 +67,12 @@ jobs:
         run: node tests/regression/progressive-page-loading.test.cjs --browser
         env:
           SPEED_BASE_PATH: ""
+      - name: Verify resource optimization safeguards
+        run: node tests/regression/performance-resources.test.cjs
+      - name: Verify Discover full cards, touch and mouse interactions
+        run: node tests/regression/discover-viewport-performance.test.cjs
+        env:
+          SPEED_BASE_PATH: ""
       - name: Audit search export
         run: node scripts/search-export-audit.mjs out production
       - name: Require complete export before publishing
