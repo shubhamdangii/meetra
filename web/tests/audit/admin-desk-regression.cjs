@@ -128,7 +128,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(initial!==null){await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();}
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -589,7 +589,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,393,1280]) await check('host completed events summary '+width,async()=>{
-   const f=await fixture({role:'member',width,sameOriginMock:true,initial:'/'}),p=f.page;
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
    const host={id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Test'};
    const event={...f.state.plans[1],host_id:74,title:'Completed mountain meetup',display_status:'completed',seats:8,confirmed:8,attended:8,pending:0};
    const upcoming={...f.state.plans[3],host_id:74,title:'Upcoming board meetup',display_status:'active',confirmed:3,attended:0,pending:1};
@@ -644,7 +644,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,393,1280]) await check('compact host profile '+width,async()=>{
-   const f=await fixture({role:'member',width,sameOriginMock:true,initial:'/'}),p=f.page;
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
    const host={id:74,name:'Asha Verma',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Friendly meetups and weekend trips.'};
    f.state.mockHost=host;
    f.state.mockPublicHost={...host,city:'jaipur',photo_url:null,gallery:[],reviews:[{rating:5,comment:'Wonderful meetup with a lovely group.',first_name:'Guest',event:'Mountain meetup',at:new Date().toISOString()}],events:[]};
@@ -672,7 +672,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,820]) await check('compact host profile long content '+width,async()=>{
-   const f=await fixture({role:'member',width,sameOriginMock:true,initial:'/'}),p=f.page;
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
    const host={id:74,name:'AshaVermaLongNameForResponsiveHostProfileTesting',city_slug:'jaipur',status:'active',avg_rating:5,bio:'A'.repeat(250)};
    f.state.mockHost=host;
    const next=f.state.plans[3];Object.assign(next,{host_id:74,verified:true});
