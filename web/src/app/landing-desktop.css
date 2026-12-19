@@ -142,3 +142,14 @@
     contain-intrinsic-block-size:auto 360px;
   }
 }
+
+/* Far-offscreen content retains its DOM and links; let the browser skip its
+   layout/paint until near the viewport. Keep the hero/deck and desktop unchanged. */
+@media (max-width: 900px) {
+  @supports (content-visibility:auto) {
+    .landing-below :is(#how,.home-past-experiences) {
+      content-visibility:auto;
+      contain-intrinsic-block-size:auto 430px;
+    }
+  }
+}

@@ -27,6 +27,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   assert.deepEqual(Object.keys(manifest),[origin+'/storage/v1/object/public/event-media/fixture.jpg']);
   let max=0;for(const [w,name] of Object.values(manifest)[0]){
    const f=path.join(dir,'public/public-image-variants',name),buf=await fs.readFile(f);assert.ok(buf.length<fixture.length);assert.equal((await sharp(buf).metadata()).width,w);max=Math.max(max,w);
+   const a=await sharp(fixture).autoOrient().resize({width:w,withoutEnlargement:true}).flatten({background:'#fff'}).removeAlpha().raw().toBuffer();
+   const b=await sharp(buf).flatten({background:'#fff'}).removeAlpha().raw().toBuffer();
+   assert.equal(a.length,b.length);let error=0;for(let i=0;i<a.length;i++)error+=(a[i]-b[i])**2;
+   assert.ok(!error||10*Math.log10(255**2*a.length/error)>=30,'Preview quality floor preserved');
   }
   assert.ok(max>=480);assert.ok(Object.values(manifest)[0].some(([w])=>w===560||w===640),"Intermediate high-DPI mobile preview available");assert.ok(!hits.some(p=>p.endsWith('private.jpg')||p.endsWith('signed.jpg')));
   await assert.rejects(fs.stat(path.join(dir,'public/public-image-variants/stale.webp')));
