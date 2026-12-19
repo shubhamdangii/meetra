@@ -108,3 +108,23 @@
   min-height: 44px;
   padding-inline: 7px;
 }
+
+:global(main .explore .x-grid) .card:global(.card) {
+  padding:12px 12px 64px; border-radius:20px; align-content:start;
+  grid-template-rows:1fr auto; background:#fff; gap:12px; box-shadow:0 4px 14px #2834080a;
+}
+:global(main .explore .x-grid) .card .cover:global(.poster) { aspect-ratio:1/1.12; border-radius:14px }
+:global(.explore .x-grid) .card :global(.event-card-heading) {align-items:start;flex-direction:column;gap:4px}
+:global(main .explore .x-grid) .card :global(.event-card-heading h3) {flex:none; width:100%; font-size:18px;line-height:1.28}
+:global(main .explore .x-grid) .card :global(.event-card-heading .when) {font-size:12px;color:#53653c;font-weight:700}
+.card :global(.event-card-line.card-place) {font-size:13px;line-height:1.4}
+:global(main .explore .x-grid) .card .booking {padding-top:10px;gap:6px}
+.card .booking :global(.card-stats) {font-size:13px;line-height:1.35}
+:global(main .explore .x-grid) .card :global(.save-btn) {bottom:10px;left:12px;color:#304404}
+:global(main .explore .x-grid) .card :global(.save-btn.on) {color:#b71655}
+:global(main .explore .x-grid) .card :global(.x-card-action) {
+  bottom:10px;right:12px;min-height:44px;border-radius:14px;display:flex;justify-content:center;
+  background:#f1f6e5;padding:8px 16px;font-size:14px;letter-spacing:0;text-decoration:none;
+  max-width:calc(100% - 80px);text-align:center;line-height:1.3;color:var(--olive);
+}
+.card:focus-within :global(.x-card-action),.card:hover :global(.x-card-action){box-shadow:inset 0 0 0 2px #acbd91}

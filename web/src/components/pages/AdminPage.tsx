@@ -134,6 +134,8 @@ function AdminWorkspace() {
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [moreOpen, setMoreOpen] = useState(false);
+  const [sectionSearch, setSectionSearch] = useState("");
+  useEffect(() => { if (!moreOpen) setSectionSearch(""); }, [moreOpen]);
   const moreRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => { setMoreOpen(false); }, [tab]);
@@ -147,6 +149,7 @@ function AdminWorkspace() {
   }, [moreOpen]);
   const setTab = useCallback((t: Tab, req?: string) => {
     setMoreOpen(false);
+    setSectionSearch("");
     changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
   }, [changeView]);
   function openEvent(id: number) {
@@ -206,6 +209,16 @@ function AdminWorkspace() {
 
 
   const title = tab === "hosts" && !isMain ? "Host applications" : labels[tab];
+  const groups: [string, Tab[]][] = [
+    ["Operations", operations], ["Finance", ["payments"]],
+    ["Growth", ["interest", "brands", "merch", "trending-games", ...(IS_STAGING ? ["themes" as const] : [])]],
+    ["Management", management],
+  ];
+  const term = sectionSearch.trim().toLowerCase();
+  const matches = groups.flatMap(([heading, tabs]) => {
+    const shown = tabs.filter(key => (heading+" "+labels[key]+" "+key).toLowerCase().includes(term));
+    return shown.length ? [{heading,shown}] : [];
+  });
   const navButton = (k: Tab) => {
     const label = k === "hosts" && !isMain ? "Host applications" : labels[k];
     return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
@@ -231,12 +244,14 @@ function AdminWorkspace() {
           {isMain && <button ref={moreRef} type="button" className={`admin-v2-more ${!primaryTabs.includes(tab) ? "on" : ""}`} aria-expanded={moreOpen} aria-controls="admin-extra-sections" onClick={() => setMoreOpen(v => !v)}><NavIcon tab="more" /><span>More</span></button>}
         </div>
         {isMain && <div id="admin-extra-sections" className={`admin-v2-extra ${moreOpen ? "expanded" : ""}`}>
-          <p className="admin-v2-nav-label admin-v2-extra-title">More operations</p>
-          {operations.map(navButton)}
-          <p className="admin-v2-nav-label">Finance</p>{navButton("payments")}
-          <p className="admin-v2-nav-label">Growth</p>{navButton("interest")}{navButton("brands")}{navButton("merch")}{navButton("trending-games")}{IS_STAGING && navButton("themes")}
-          <p className="admin-v2-nav-label">Management</p>
-          {management.map(navButton)}
+          <input className="admin-section-search" type="search" placeholder="Find more tools" aria-label="Find more admin tools"
+            value={sectionSearch} onChange={e => setSectionSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter" && matches.length === 1 && matches[0].shown.length === 1) setTab(matches[0].shown[0]); }} />
+          {!matches.length && <p role="status">No tools found. Try a different name.</p>}
+          {matches.map(({heading,shown})=><div className="admin-tool-group" key={heading}>
+            <p className="admin-v2-nav-label">{heading}</p>
+            {shown.map(navButton)}
+          </div>)}
         </div>}
         <Link className="admin-v2-exit" href="/events/">← Back to Minglos</Link>
       </nav>

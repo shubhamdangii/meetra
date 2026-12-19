@@ -27,3 +27,11 @@
 .report{display:grid;gap:8px;}
 .report label{display:grid;gap:8px;}
 @media(max-width:480px){.shell{margin:10px auto 24px}.roomShell .log{height:clamp(120px,34dvh,320px)}.message{max-width:94%}.composer{padding:6px}.composer textarea{font-size:16px}.composer button{padding:0 12px}}
+
+.room {border-color:var(--mg-hair);box-shadow:var(--mg-lift);gap:6px;overflow-wrap:anywhere}
+.room:focus-visible,.room:hover {border-color:#879c65}
+.archive summary,.messageActions summary {min-height:36px;line-height:1.4;cursor:pointer}
+.message p {line-height:1.5}
+.messageActions summary {display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:6px}
+.composer:focus-within {border-color:#82995b;box-shadow:0 0 0 2px #e3eccc}
+.composer textarea {font-size:16px;line-height:1.4}

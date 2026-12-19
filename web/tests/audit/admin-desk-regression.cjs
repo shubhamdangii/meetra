@@ -114,6 +114,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ for (const width of [320,390,821,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
+   const f=await fixture({width,verified:true,initial:'/admin/?tab=requests'}),p=f.page;
+   if(await p.locator('.admin-v2-more').isVisible()){
+     const title=p.locator('.admin-v2-primary button span').first();
+     expect(await title.evaluate(e=>e.offsetHeight <= parseFloat(getComputedStyle(e).lineHeight)+1)).toBe(true);
+     await p.locator('.admin-v2-more').click();
+   }
+   const tools=p.getByRole('searchbox',{name:'Find more admin tools'});
+   await tools.fill('no result');
+   await expect(p.locator('.admin-v2-extra')).toContainText('No tools found');
+   await tools.fill('approval');
+   await expect(p.locator('.admin-v2-extra button')).toHaveCount(1);
+   await tools.press('Enter');
+   await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Approvals');
+   await p.goto(base+'/profile/');
+   const nav=p.getByRole('navigation',{name:'Profile sections'});
+   await expect(nav).toBeVisible();
+   for(const target of ['phone-card','profile-settings','pf-completion-title']){
+     await nav.locator('a[href="#'+target+'"]').click();
+     await expect(p.locator('#'+target)).toBeInViewport();
+   }
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
  if(process.env.THEME_QA)for(const width of [360,1366])await check('seasonal themes '+width,async()=>{
   const f=await fixture({width,verified:true,initial:'/admin/?tab=themes'}),p=f.page;
   const cards=p.locator('.mt-grid button'), apply=p.locator('.mt-actions .btn-sun');

@@ -36,7 +36,7 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
-      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','FAQ','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
@@ -55,7 +55,7 @@ try {
         const nav=p.getByRole('navigation',{name:'Main (mobile)'});
         await expect(nav).toBeVisible();
         const metrics=await footer.evaluate(el=>{
-          const charm=el.querySelector('[aria-label="Swing the nimbu-mirchi"]')?.parentElement?.getBoundingClientRect();
+          const charm=el.querySelector('[aria-label="Swing the lemon and chili charm"]')?.parentElement?.getBoundingClientRect();
           const links=[...el.querySelectorAll('.foot-grid a, .foot-grid .foot-heading')];
           return { clear: !!charm && links.every(link=>{
             const r=link.getBoundingClientRect();
@@ -255,6 +255,10 @@ try {
      await expect(p.locator('#partner-enquiry')).toBeVisible();
      await p.getByRole('button',{name:/Send enquiry/}).click();
      await expect(p.getByRole('alert').filter({hasText:'Add your name and the venue or brand name.'})).toBeVisible();
+     await p.goto(new URL('about/',base).href);
+     await p.locator('summary').filter({hasText:'Report anything'}).click();
+     const contact=p.locator('main').getByRole('link',{name:'Help & safety'});
+     await expect(contact).toHaveAttribute('href',u.pathname+'safety/#contact');
      await p.goto(new URL('guides/',base).href);
      const guides=p.locator('main a[href*="/guides/"]').filter({hasText:/./});
      await guides.first().click();
