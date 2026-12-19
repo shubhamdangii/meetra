@@ -532,9 +532,10 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero() {
+export function SwapHero({initialCity}:{initialCity?:{slug:string;name:string}}) {
   const { month,date,setting } = useTheme();
-  const {city}=useApp();
+  const {city,cities}=useApp();
+  const coverCity=city||initialCity?.slug||"";
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -593,7 +594,7 @@ export function SwapHero() {
             <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <CityCarousel key={city} city={city} revision={setting?.revision} order={setting?.photo_order?.[city]}><HangingHeroCards month={month}/></CityCarousel>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} label={cities.find(c=>c.slug===coverCity)?.name??initialCity?.name} revision={setting?.revision} order={setting?.photo_order?.[coverCity]}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );

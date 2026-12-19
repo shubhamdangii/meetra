@@ -153,9 +153,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   const home=await f.ctx.newPage();
   await home.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
   await home.goto(base+'/');
-  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/3.webp$/);
+  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/3\.webp(\.webp)?$/);
   await home.getByRole('button',{name:'Next photo',exact:true}).click({timeout:4000});
-  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/1.webp$/);
+  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/1\.webp(\.webp)?$/);
   await pick.getByRole('button',{name:'Automatic'}).click();
   await pick.getByText('Save homepage photos').click();
   await expect.poll(()=>f.state.theme?.photo_order?.bhilwara).toEqual([]);

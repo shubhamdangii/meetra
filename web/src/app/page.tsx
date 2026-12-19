@@ -1,3 +1,5 @@
+import {IS_STAGING} from "@/lib/config";
+import {readPublicRows} from "@/lib/event-seo.server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
@@ -19,11 +21,24 @@ const STEPS = [
 
 export const metadata: Metadata = pageMeta({ description: HOME_DESCRIPTION, path: "/" });
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Render the first live city's public cover with the HTML on cold visits.
+  // Never include account data or private albums in a static export.
+  const cities = IS_STAGING ? await readPublicRows<{slug:string;name:string}>("cities",
+    new URLSearchParams({select:"slug,name",is_live:"eq.true",order:"name.asc"})) : [];
+  const first=cities[0];
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
-      <SwapHero />
+      {first && <script dangerouslySetInnerHTML={{__html:`try{
+       const saved=JSON.parse(localStorage.getItem("mt-browsing-city")||"null")||JSON.parse(localStorage.getItem("mt-city")||"null");
+       if(saved && saved!==${jsonLd(first.slug)}){
+         const style=document.createElement("style");
+         style.textContent=".cs-first-visit{visibility:hidden}";
+         document.head.appendChild(style);
+       }
+    }catch{}`}}/>}
+      <SwapHero initialCity={first} />
       <WeekendScrollCard />
       <div className="landing-below">
         <LandingDiscovery />
