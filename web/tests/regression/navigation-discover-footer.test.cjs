@@ -48,9 +48,11 @@ go("/events/", "?when=weekend"); listeners.popstate();
 height = 850; window.scrollY = 0; render(location.pathname);
 listeners.wheel(); window.scrollY = 70; height = 2500; tick(); tick();
 assert.equal(window.scrollY, 70, "user scrolling cancels pending restoration");
-assert.match(css, /\.photo>img\{[^}]+object-fit:contain/);
-assert.match(css, /height:clamp\(420px,calc\(100svh/);
-assert.match(css, /height:clamp\(560px,76svh,640px\)/);
+assert.match(css, /\.photo>img\{[^}]+object-fit:cover/);
+assert.match(css, /height:var\(--discover-stage-height,clamp\(210px,calc\(100svh/);
+assert.match(css, /height:var\(--discover-stage-height,clamp\(260px,calc\(100svh/);
+assert.match(swipe, /window\.visualViewport\?\.height/);
+assert.match(swipe, /nav\.offsetHeight/);
 assert.match(swipe, /if \(!originalImage && "srcSet" in pictureSources\) setOriginalImage\(true\)/);
 assert.match(chrome, /meetupCities\.find\(item => item\.slug === city\)/);
 assert.doesNotMatch(chrome, /meetupCities\.map\(city => <Link/);
@@ -61,7 +63,7 @@ console.log("Page history restoration, responsive photo display, fallback and co
 if (process.argv.includes("--browser")) {
   (async () => {
     const { chromium } = require("playwright");
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, executablePath: process.env.HOST_CHROMIUM_PATH || undefined, args: process.env.HOST_CHROMIUM_PATH ? ["--no-sandbox"] : undefined });
     try {
       for (const viewport of [{width:320,height:568},{width:390,height:844},{width:1440,height:900}]) {
         const page = await browser.newPage({ viewport });
@@ -78,9 +80,9 @@ if (process.argv.includes("--browser")) {
           width: innerWidth,
           footerLink: document.querySelector(".cityLink").getBoundingClientRect().height
         }));
-        assert.ok(result.stage >= 420, JSON.stringify(result));
-        assert.ok(result.photo >= 240, JSON.stringify(result));
-        assert.equal(result.fit, "contain");
+        assert.ok(result.stage >= 190 && result.stage <= viewport.height - 200, JSON.stringify(result));
+        assert.ok(result.photo >= 80, JSON.stringify(result));
+        assert.equal(result.fit, "cover");
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48, JSON.stringify(result));
         console.log("Responsive layout", viewport, result);
