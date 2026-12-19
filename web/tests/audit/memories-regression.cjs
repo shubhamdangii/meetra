@@ -21,10 +21,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:flex?'no-preference':'reduce',hasTouch:width<600,serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(() => sessionStorage.setItem('mt-weekend-scroll-card','1'));
+  // Keep WebKit's intercepted API traffic same-origin; no real backend is used by this fixture.
+  if(process.env.MEMORIES_WEBKIT==='1') await ctx.addInitScript(()=>{
+   const originalFetch=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    const address=new URL(input instanceof Request?input.url:String(input),location.href);
+    if(/^[a-z0-9-]+\.supabase\.co$/i.test(address.hostname)){
+     const mock=new URL('/__mock_supabase'+address.pathname+address.search,location.origin);
+     return input instanceof Request?originalFetch(new Request(mock,input),init):originalFetch(mock,init);
+    }
+    return originalFetch(input,init);
+   };
+  });
   if(logged)await ctx.addInitScript(({s,key})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{s:session(),key:process.env.MEMORIES_AUTH_STORAGE_KEY||'sb-eqzwolwhecotwiphmjrd-auth-token'});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
-   const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+   const req=r.request(),url=new URL(req.url());if(url.origin===new URL(base).origin){if(!url.pathname.startsWith('/__mock_supabase/'))return r.continue();url.pathname=url.pathname.slice('/__mock_supabase'.length);}
    // Explicit cross-origin fixture headers: WebKit applies CORS even to intercepted requests.
    const cors={'access-control-allow-origin':new URL(base).origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
