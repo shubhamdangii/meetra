@@ -27,6 +27,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(url.origin===origin)return r.continue();
+   const cors={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -36,6 +38,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
+   else if(op==='my_host' && state.mockHost!==undefined)data=state.mockHost;
+   else if(op==='public_host' && state.mockPublicHost!==undefined)data=state.mockPublicHost;
+   else if(op==='host_my_events' && state.mockEvents!==undefined)data=state.mockEvents;
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
@@ -108,7 +113,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private')data=[state.private[i]];
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
-   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+   return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
   return{ctx,page,state};
@@ -571,17 +576,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,393,1280]) await check('host completed events summary '+width,async()=>{
-   const f=await fixture({role:'member',width,initial:'/host/?dashboard=1'}),p=f.page;
+   const f=await fixture({role:'member',width,initial:'/'}),p=f.page;
    const host={id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Test'};
    const event={...f.state.plans[1],host_id:74,title:'Completed mountain meetup',display_status:'completed',seats:8,confirmed:8,attended:8,pending:0};
    const upcoming={...f.state.plans[3],host_id:74,title:'Upcoming board meetup',display_status:'active',confirmed:3,attended:0,pending:1};
    const cancelled={...event,id:809,plan_ref:'cancelled-809',title:'Cancelled meetup',status:'cancelled',display_status:'cancelled',confirmed:0,attended:0};
    const draft={...upcoming,id:810,plan_ref:'draft-810',title:'Draft meetup',status:'draft',display_status:'draft',confirmed:0,pending:0};
    let rows=[event,upcoming,cancelled,draft];
-   await p.route('**/rpc/my_host',r=>r.fulfill({json:host}));
-   await p.route('**/rpc/host_my_events',r=>r.fulfill({json:rows}));
-   await p.route('**/rpc/event_extras',r=>r.fulfill({json:(r.request().postDataJSON().p_ids||[]).map(id=>({id,is_active:true,event_type:'Meetup',image_url:'/qa-images/p1.svg'}))}));
-   await p.reload();
+   f.state.mockHost=host; f.state.mockEvents=rows;
+   await p.goto(base+'/host/?dashboard=1');
    const stat=(label)=>p.locator('.hs-overview-stats > div').filter({has:p.getByText(label,{exact:true})}).locator('strong');
    await expect(stat('Completed events')).toHaveText('1');
    await expect(stat('Guests attended')).toHaveText('8');
@@ -608,12 +611,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.locator('.hd-ev')).toContainText('seats left');
    await p.getByLabel('My event status').selectOption('draft');
    await expect(p.locator('.hd-ev')).toContainText('Draft meetup');
-   rows=[{...event,attended:7},...rows.slice(1)];
+   f.state.mockEvents=rows=[{...event,attended:7},...rows.slice(1)];
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await p.getByRole('button',{name:'Overview',exact:true}).click();
    await expect(stat('Guests attended')).toHaveText('7');
    const older=Array.from({length:11},(_,i)=>({...event,id:900+i,plan_ref:'older-'+i,title:'Older meetup '+i,attended:0,confirmed:0,starts_at:new Date(Date.parse(event.starts_at)-(i+1)*86400000).toISOString(),ends_at:new Date(Date.parse(event.ends_at)-(i+1)*86400000).toISOString()}));
-   rows=[...rows,...older];
+   f.state.mockEvents=rows=[...rows,...older];
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await expect(stat('Completed events')).toHaveText('12');
    await p.getByRole('button',{name:/Last completed event/}).click();
