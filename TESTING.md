@@ -448,3 +448,16 @@ Release notes: review and apply the new DB migration after approval before publi
 Run `npm run test:unit`, `CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/premium-city-regression.cjs`, `PROFILE_FILTER='Booking journey tracker|pending, cancelled and refunded' CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/booking-regression.cjs`, and `PGLITE_MODULE=/path/to/pglite/dist/index.js node tests/audit/site-analytics-db.mjs`. Test the collector from a build with NEXT_PUBLIC_SITE_ANALYTICS_ENABLED=true using `tests/audit/site-analytics-browser.cjs`.
 
 Analytics counts page visits, initial-load LCP and sampled worst interaction duration (not unique users or formal INP). No member identifier, URL parameters or event ID in payload. Admin/host/login/private-pass routes excluded, DNT/GPC honored, no external tracking vendor. Roll back the collector by setting the deploy build flag false; leave aggregate data intact. No live booking, payment, venue, event details, email or WhatsApp configuration changes.
+
+## Analytics and device-notification regression follow-up (2026-12-19 IST)
+
+- [x] GA4 public city/category landing attribution and fresh-account signup deduplication across tabs: `tests/unit/ga4.spec.ts`; isolated desktop and Pixel Chromium. No account ID or raw private path sent. Deduplication is not cross-device.
+- [x] Booking request, cancellation and re-request, waitlist, and pass denial: 9 isolated browser scenarios in `tests/audit/booking-regression.cjs`.
+- [x] iOS browser setup guidance is present in both Profile and Notifications, no premature permission prompt, and the installed-app enable path works: `tests/audit/notifications-regression.cjs`, simulated iPhone at 320px. All 18 notification scenarios passed. Optional `NOTIFICATION_SHOTS` output captures the two screens.
+- [x] Local game single-confirmation exit preserves round state: `tests/audit/games-regression.cjs`; six focused scenarios passed, including mock online Santa.
+- [x] 22 online room games and concurrent matching, private room access, membership-filtered realtime and host recovery: `tests/audit/online-game-rooms.mjs`, disposable PostgreSQL with six synthetic identities.
+- [x] TypeScript and all 119 unit tests; production static build and search export audit (144 sitemap entries and previews).
+- [ ] Real phone / Safari WebKit notification delivery, Google login, live attendance QR, and multiple independent real phones joining a live room.
+- [ ] Live paid checkout and provider webhook verification (isolated payment and webhook checks pass; provider activation still required).
+
+All browser fixtures and the disposable PostgreSQL audit are isolated; no live users, payments, messages, or database records were created or modified.

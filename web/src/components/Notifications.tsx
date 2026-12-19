@@ -203,7 +203,14 @@ export function DeviceNotificationSetting() {
   const push = usePushToggle();
   const [error, setError] = useState("");
   const enabled = push.state === "on";
-  const unavailable = push.state === "install" || push.state === "unsupported";
+  // iOS browser tabs cannot request web push. Give an actionable path instead
+  // of a disabled Enable button; the installed app still uses the native prompt.
+  if (push.state === "install") {
+    return <div className="device-notifications">
+      <small role="status">To enable phone alerts: Open Minglos in Safari. Tap Share, then Add to Home Screen. Open Minglos from your Home Screen and tap Enable here.</small>
+    </div>;
+  }
+  const unavailable = push.state === "unsupported";
   const detail = push.message || error || (enabled ? "On for this device"
     : push.state === "denied" ? "Blocked by this device"
     : unavailable ? "Unavailable in this browser"
