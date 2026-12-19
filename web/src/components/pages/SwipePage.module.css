@@ -28,7 +28,7 @@
 .card{height:100%;position:relative;touch-action:pan-y;user-select:none;cursor:grab}
 .card:active{cursor:grabbing}
 .flipper{height:100%;width:100%;position:relative;transform-style:preserve-3d}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:28px;border:1px solid var(--bd);overflow:hidden;background:#fff;display:flex;flex-direction:column;box-shadow:0 22px 48px #30440422,0 3px 10px #3044040f}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(.1px);border-radius:28px;border:1px solid var(--bd);overflow:hidden;background:#fff;display:flex;flex-direction:column;box-shadow:0 22px 48px #30440422,0 3px 10px #3044040f}
 .face[aria-hidden=true]{visibility:hidden;pointer-events:none}
 .photo{position:relative;min-height:0;flex:1;background:var(--sage);overflow:hidden;display:grid;place-items:center}
 .photo>img{height:100%;width:100%;object-fit:cover;object-position:center;position:absolute;inset:0;pointer-events:none}
@@ -46,11 +46,11 @@
 .where span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .where span:last-child{flex:none;max-width:48%}
 .cardButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cardButtons>*{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 6px;border:1.5px solid var(--bd);border-radius:14px;font-size:13px;font-weight:800;text-align:center;transition:transform .15s}
+.cardButtons>*{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:10px 6px;border:1.5px solid var(--bd);border-radius:14px;font-size:13px;font-weight:800;text-align:center;transition:transform .15s}
 .cardButtons>a{background:var(--sun);border-color:var(--sun);color:var(--olive)}
 .cardButtons>*:active{transform:scale(.97)}
 
-.back{transform:rotateY(180deg);padding:20px;cursor:auto}
+.back{transform:rotateY(180deg) translateZ(.1px);padding:20px;cursor:auto}
 .backHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .backHeader button{font-size:13px;padding:8px 12px;border:1px solid var(--bd);border-radius:20px}
 .details{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;touch-action:pan-y;font-size:14px;line-height:1.6;padding-right:5px;user-select:text}
@@ -210,7 +210,7 @@
   .swipePage .tabs{max-width:440px;margin:10px 0 8px}
   .swipeLayout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:start}
   .swipeLayout>div{min-width:0}
-  .swipeLayout .stage{margin-bottom:10px;height:var(--discover-stage-height,clamp(260px,calc(100svh - 305px),540px));overflow:clip;overflow-clip-margin:22px}
+  .swipeLayout .stage{margin-bottom:10px;height:var(--discover-stage-height,clamp(260px,calc(100svh - 305px),540px))}
   .swipeLayout .body{padding:10px 14px 12px}
   .swipeLayout .body h2{margin:4px 0}
   .swipeLayout .summary{-webkit-line-clamp:1}
