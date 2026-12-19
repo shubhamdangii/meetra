@@ -50,7 +50,7 @@ listeners.wheel(); window.scrollY = 70; height = 2500; tick(); tick();
 assert.equal(window.scrollY, 70, "user scrolling cancels pending restoration");
 assert.match(css, /\.photo>img\{[^}]+object-fit:cover/);
 assert.match(css, /height:var\(--discover-stage-height,clamp\(210px,calc\(100svh/);
-assert.match(css, /height:var\(--discover-stage-height,clamp\(260px,calc\(100svh/);
+assert.match(css, /height:var\(--discover-stage-height,clamp\(390px,calc\(100svh/);
 assert.match(swipe, /window\.visualViewport\?\.height/);
 assert.match(swipe, /nav\.offsetHeight/);
 assert.match(swipe, /if \(!originalImage && "srcSet" in pictureSources\) setOriginalImage\(true\)/);
