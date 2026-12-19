@@ -191,3 +191,18 @@
 
 .bookingCard .bookingForm .icebreaker textarea { height:auto; max-height:none; resize:vertical; }
 .bookingCard .bookingForm > button[type="submit"] { min-height:48px; }
+
+/* Keep the final event details compact and fill the grid when only one card is present. */
+.finalDetailGrid { margin-top: 16px; align-items: start; }
+.finalDetailGrid > :only-child { grid-column: 1 / -1; }
+:global(body):has(.eventPage) :global(.site-footer) { margin-top: 12px; }
+.hostNameLink { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.hostNameLink:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
+.hostPreview { display: flex; align-items: center; gap: 12px; }
+.hostInitial { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #eff0db; color: #304404; font-size: 20px; font-weight: 800; }
+.hostPreview h3 { margin: 0 0 3px; font-size: 18px; }
+.hostPreview p { margin: 0; font-size: 14px; line-height: 1.5; }
+.hostPreview .hostPreviewNote { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.desktop :global(#host), .mobileHostPreview { scroll-margin-top: 88px; }
+.mobileHostPreview { padding: 16px 0; border-bottom: 1px solid var(--bd); }
+.mobileHostPreview h2 { margin: 0 0 10px; font-size: 22px; }

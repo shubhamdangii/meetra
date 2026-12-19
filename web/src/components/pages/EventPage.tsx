@@ -423,7 +423,15 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     </details>
   );
   const arrivalNote = "Meetups are for ages 18 and up. Arrive 10 minutes early.";
-  const hostDetails = !hostTba(e) && (e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} profile={currentHost?.profile ?? null} loading={!!auth.client && !currentHost} /> : hosts.map((h: any) => (
+  // An announced host is not a verified host account. Show only public event information
+  // until an active host profile is assigned; do not invent a profile or grant access.
+  const announcedHost = hostTba(e) ? e.publicHostName : undefined;
+  const hostDetails = announcedHost ? (
+    <div className={styles.hostPreview}>
+      <span className={styles.hostInitial} aria-hidden="true">{announcedHost.slice(0, 1).toUpperCase()}</span>
+      <div><h3>{announcedHost}</h3><p className="muted">Event host · {city}</p><p className={styles.hostPreviewNote}>Full host profile coming soon.</p></div>
+    </div>
+  ) : !hostTba(e) && (e.hostId ? <RealHost key={`${e.id}:${e.hostId}`} id={e.hostId} planRef={e.id} profile={currentHost?.profile ?? null} loading={!!auth.client && !currentHost} /> : hosts.map((h: any) => (
         <Reveal key={h.name} className="host-row" style={{ marginBottom: 14 }}>
           <HostAv h={h} />
           <div><span className="eyebrow">{CONFIG.brand} host · verified</span><h3>{h.name} {e.hostId && <span className="verified" aria-label="Host profile available">✓</span>}</h3><p className="muted">{h.bio}</p></div>
@@ -443,7 +451,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             <span>{publicAreaLabel(e.area, city)}</span></div>
         </div>
         <div className="meta" style={{ marginTop: 8 }}>
-          {hostTba(e) ? <span className="host-tba">🎙️ {e.publicHostName ? `Hosted by ${e.publicHostName}` : "Host not confirmed yet"}</span> : <>
+          {hostTba(e) ? <span className="host-tba">🎙️ {announcedHost ? <>Hosted by <a className={styles.hostNameLink} href="#host">{announcedHost}</a></> : "Host not confirmed yet"}</span> : <>
           <div className={styles.headingAvatars} aria-hidden="true">
             {currentHost?.profile ? <HostAv h={{ ...currentHost.profile, color: "#D8C59D" }} /> : hosts.map(h => <HostAv key={h.name} h={h} />)}
           </div>
@@ -549,7 +557,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   );
 
   return (
-    <div className={`wrap ${desktop ? styles.desktopPage : ""}`}>
+    <div className={`wrap ${styles.eventPage} ${desktop ? styles.desktopPage : ""}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
@@ -586,7 +594,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             {media && <p>{media.pastLabel}</p>}
             {photoStrip}
           </section>}
-          {(hostDetails || !ended) && <div className={styles.detailGrid}>
+          {(hostDetails || !ended) && <div className={`${styles.detailGrid} ${styles.finalDetailGrid}`}>
             {hostDetails && <section className={styles.detailCard} id="host" aria-labelledby="meet-host-title">
               <h2 id="meet-host-title">Meet your host</h2>
               {hostDetails}
@@ -613,7 +621,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               </details>}
               {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
               {whoComing}
-              {hostDetails && <details className={styles.disclosure} id="host"><summary>Host profile and reviews</summary>{hostDetails}</details>}
+              {hostDetails && (announcedHost ? <section className={styles.mobileHostPreview} id="host" aria-label="Meet your host"><h2>Meet your host</h2>{hostDetails}</section> : <details className={styles.disclosure} id="host"><summary>Host profile and reviews</summary>{hostDetails}</details>)}
               {venue}
               {!ended && <details className={styles.disclosure} id="before">
                 <summary>Before you go</summary>
