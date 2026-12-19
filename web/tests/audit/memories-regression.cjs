@@ -9,7 +9,16 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(prefix && name.startsWith(prefix+'/')) name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
+ let mockHttp=null;
+ const useHttpMock=!!(process.env.MEMORIES_WEBKIT||process.env.MEMORIES_HTTP_FIXTURE);
+ const server=http.createServer(async (req,res)=>{
+  const requestUrl=new URL(req.url,base);
+  if(requestUrl.pathname.startsWith('/__mock_supabase/')){
+   if(!mockHttp)return res.writeHead(503).end('Isolated fixture missing');
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks).toString();
+   try{await mockHttp({request:()=>({url:()=>requestUrl.href,method:()=>req.method,headers:()=>req.headers,postDataJSON:()=>body?JSON.parse(body):null}),fulfill:({status=200,headers={},contentType,body})=>{res.writeHead(status,{...headers,...(contentType?{'content-type':contentType}:{})});res.end(status===204?undefined:body);}});}catch(err){console.error('Isolated HTTP fixture failed',String(err));if(!res.headersSent)res.writeHead(500);res.end();}return;
+  }
+  let name=new URL(req.url,base).pathname;if(prefix && name.startsWith(prefix+'/')) name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE?(await import(process.env.CHROMIUM_MODULE)).default:null;const browser=process.env.MEMORIES_WEBKIT==='1'?await webkit.launch():await chromium.launch(c?{executablePath:await c.executablePath(),args:c.args}:{executablePath:process.env.HOST_CHROMIUM_PATH||undefined});const errors=[];
  async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false,flex=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,bookingStatus:'attended',bookingPaid:true,bookingRefund:null,bookingPlan:'memory-801',permissionReads:0,canEdit:false};
@@ -22,7 +31,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:flex?'no-preference':'reduce',hasTouch:width<600,serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(() => sessionStorage.setItem('mt-weekend-scroll-card','1'));
   // Keep WebKit's intercepted API traffic same-origin; no real backend is used by this fixture.
-  if(process.env.MEMORIES_WEBKIT==='1') await ctx.addInitScript(()=>{
+  if(useHttpMock) await ctx.addInitScript(()=>{
    const originalFetch=window.fetch.bind(window);
    window.fetch=(input,init)=>{
     const address=new URL(input instanceof Request?input.url:String(input),location.href);
@@ -35,7 +44,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   });
   if(logged)await ctx.addInitScript(({s,key})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{s:session(),key:process.env.MEMORIES_AUTH_STORAGE_KEY||'sb-eqzwolwhecotwiphmjrd-auth-token'});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
-  await ctx.route('**/*',async r=>{
+  const mockRoute=async r=>{
    const req=r.request(),url=new URL(req.url());if(url.origin===new URL(base).origin){if(!url.pathname.startsWith('/__mock_supabase/'))return r.continue();url.pathname=url.pathname.slice('/__mock_supabase'.length);}
    // Explicit cross-origin fixture headers: WebKit applies CORS even to intercepted requests.
    const cors={'access-control-allow-origin':new URL(base).origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
@@ -91,6 +100,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  };
+  const httpFixture=useHttpMock;
+  if(httpFixture)mockHttp=mockRoute;
+  await ctx.route('**/*',r=>{
+   if(httpFixture&&new URL(r.request().url()).pathname.startsWith('/__mock_supabase/'))return r.continue();
+   return mockRoute(r);
   });
   const page=await ctx.newPage();page.on('pageerror',e=>{
    // WebKit emits this specific access-control error for intercepted startup reads
