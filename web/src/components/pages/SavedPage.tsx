@@ -83,7 +83,7 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="wrap your-plans">
+    <div className="wrap your-plans" data-page-pending={loading || !customLoaded ? "true" : undefined}>
       <section className="yp-heading">
         <div><h1>Your plans</h1><p>Bookings, passes and saved events.</p></div>
         {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">💬 All chats</Link>}

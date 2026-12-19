@@ -250,7 +250,7 @@ export default function EventsPage() {
           </div>
         </section>
       ) : view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
-        <EventGridSkeleton count={6} className="x-grid" />
+        <div data-page-pending="true"><EventGridSkeleton count={6} className="x-grid" /></div>
       ) : visible.length ? (
         groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;

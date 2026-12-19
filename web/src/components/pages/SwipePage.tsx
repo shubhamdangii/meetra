@@ -283,7 +283,7 @@ function SwipeSession() {
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <div className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+  return <div data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
     <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>

@@ -47,9 +47,9 @@ export function HostPage() {
     return () => { auth.client?.removeChannel(ch); window.removeEventListener("online", bump); document.removeEventListener("visibilitychange", onShow); };
   }, [auth.client, uid]);
   const host = useMyHost(rev);
-  if (auth.enabled && auth.session && host === undefined) return <div className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
+  if (auth.enabled && auth.session && host === undefined) return <div data-page-pending="true" className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
   if (host === "error") return <HostLoadError label="host access" retry={() => setRev(r => r + 1)} />;
-  if (host && host.status === "active") return <Suspense fallback={<div className="skeleton" style={{minHeight:320}} />}><HostDesk key={host.id} host={host} /></Suspense>
+  if (host && host.status === "active") return <Suspense fallback={<div data-page-pending="true" className="skeleton" style={{minHeight:320}} />}><HostDesk key={host.id} host={host} /></Suspense>
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.

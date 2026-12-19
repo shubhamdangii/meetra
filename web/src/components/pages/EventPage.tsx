@@ -231,7 +231,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
 
   // real events (x…) come from the database: wait for them before saying "not found"
   if ((!e || !browsingCity) && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  if (!ready || !browsingCity || (!e && !!rawId && !customLoaded)) return <>{initialSummary && <noscript>{initialSummary}</noscript>}<div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div></>;
+  if (!ready || !browsingCity || (!e && !!rawId && !customLoaded)) return <>{initialSummary && <noscript>{initialSummary}</noscript>}<div data-page-pending="true" className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div></>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
@@ -586,7 +586,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   );
 
   return (
-    <div className={`wrap ${styles.eventPage} ${desktop ? styles.desktopPage : ""}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${desktop ? styles.desktopPage : ""}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>

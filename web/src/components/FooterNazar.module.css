@@ -246,3 +246,10 @@
 @media (hover:hover) {
   .footer .cityLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
+
+/* Touching the footer link must not leave a big white rectangle behind.
+   Retain an intentional brand-coloured ring for keyboard navigation. */
+.footer .cityLink { border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+.footer .cityLink:focus { box-shadow: none; outline: none; }
+.footer .cityLink:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; box-shadow: none; }
+.footer .cityLink[data-pointer-focus="true"] { outline:none; box-shadow:none; }

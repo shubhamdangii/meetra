@@ -323,7 +323,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   ];
 
   return (
-    <section className="hd">
+    <section className="hd" data-page-pending={!events && !loadError ? "true" : undefined}>
       <motion.div className="hd-head" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <HostPhoto h={host} className="hd-av" />
         <div className="grow">

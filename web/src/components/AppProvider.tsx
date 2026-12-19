@@ -21,6 +21,7 @@ type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
   cities: City[];
+  cityResolved: boolean;
   reloadCities: () => Promise<City[]>;
   catalogError: boolean;
   customLoaded: boolean;                // real events (from the database) have arrived
@@ -309,7 +310,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value: Ctx = {
-    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
+    ready, cities, cityResolved, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId,
     cityEventSummary: slug => {
       if (!customLoaded || planError) return null;

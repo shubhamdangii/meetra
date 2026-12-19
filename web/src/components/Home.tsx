@@ -309,7 +309,7 @@ function VisibleHosts() {
   const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
   const { data: list, loaded } = usePublicHosts(city, 10);
-  if (!loaded) return <div className="skeleton" style={{ minHeight: 220, opacity: 0.25 }} />;
+  if (!loaded) return <div data-page-pending="true" className="skeleton" style={{ minHeight: 220, opacity: 0.25 }} />;
   if (!list.length) return <div className="hosts-empty"><b>Our first {cityName(city)} hosts are joining now.</b><NotHost><span>Love bringing people together? You could be one of them.</span></NotHost></div>;
   return (
     <Gallery label="Hosts" className="on-dark">
@@ -815,7 +815,7 @@ export function GroupChat() {
           <Reveal className="chat-card">
             <div className="chat-top"><b>Straight from the tables</b><small>{loaded && reviews.length ? `${reviews.length} real reviews` : "Real reviews only"}</small></div>
             <div className="chat-body">
-              {!loaded ? <div className="skeleton" style={{ minHeight: 160, opacity: 0.4 }} /> : !reviews.length ? (
+              {!loaded ? <div data-page-pending="true" className="skeleton" style={{ minHeight: 160, opacity: 0.4 }} /> : !reviews.length ? (
                 <div className="bubble"><b>minglos</b>Real reviews land here every week. Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</div>
               ) : reviews.slice(0, 4).map((r, k) => {
                 const title = r.event_title ?? byId(r.plan_ref)?.title.split(" · ")[0] ?? "a minglos plan";
@@ -1019,7 +1019,8 @@ function VisibleReviews() {
   const { data: reviews, loaded } = useFeaturedReviews(city);
   const diaries = useDiaries(city);
   const [expanded, setExpanded] = useState<string | null>(null);
-  if (!loaded || !reviews.length) return null;
+  if (!loaded) return <span data-page-pending="true" aria-hidden="true" />;
+  if (!reviews.length) return null;
   return (
     <section className="wrap sec overheard">
       <div className="sec-head"><div><h2 className="h2">Overheard at the table.</h2><p className="muted">Real people. Real Minglos moments.</p></div></div>

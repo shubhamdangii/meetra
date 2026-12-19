@@ -46,7 +46,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
   // tab title for this host ("Meera · Host in Jaipur · minglos")
   useSeoHead(p && legacy ? { title: `${p.name} · Host in ${cityName(p.city)} · ${CONFIG.brand}`, canonical: hosts[id] ? CONFIG.siteUrl + hosts[id] : undefined } : null);
 
-  if (p === undefined || !ready) return initialSummary ?? <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 380 }} /></div>;
+  if (p === undefined || !ready) return <div data-page-pending="true">{initialSummary ?? <div className="wrap" style={{ padding: "60px 0" }}><div className="skeleton" style={{ minHeight: 380 }} /></div>}</div>;
   if (!p) return (
     <section className="wrap page-hero"><h1>This host <span className="serif">isn&apos;t here.</span></h1><p>They may have stepped back from hosting for now.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>

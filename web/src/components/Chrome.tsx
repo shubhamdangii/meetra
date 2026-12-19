@@ -140,8 +140,11 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
 };
 
 function CityPicker({ footer = false }: { footer?: boolean }) {
-  const { city, setCity, ready, cities, cityEventSummary, locateCity } = useApp();
+  const { city, setCity, ready, customLoaded, cities, cityEventSummary, locateCity, toast } = useApp();
   const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [readyCovers, setReadyCovers] = useState<Set<string>>(new Set());
+  const keyboardFocus = useRef(false);
   const [cityQuery, setCityQuery] = useState("");
   const trigger = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -150,7 +153,11 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
     if (!open) return;
     const unlock = lockScroll();
     panel.current?.focus({ preventScroll: true });
-    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
+    return () => {
+      unlock();
+      if (keyboardFocus.current) trigger.current?.focus({ preventScroll: true });
+      else trigger.current?.blur();
+    };
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
@@ -158,16 +165,47 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function close() { setOpen(false); }
-  const openPicker = () => { setCityQuery(""); setOpen(true); };
+  const openPicker = (keyboard: boolean) => {
+    keyboardFocus.current = keyboard;
+    setCityQuery("");
+    setOpening(true);
+  };
+  useEffect(() => {
+    if (!opening) return;
+    if (!customLoaded) {
+      const timer = setTimeout(() => { setOpening(false); toast("Couldn’t load cities. Please try again."); }, 10000);
+      return () => clearTimeout(timer);
+    }
+    // Warm the small city cover files before presenting the complete list.
+    let active = true;
+    const loaded = new Set<string>();
+    const finish = () => {
+      if (!active) return;
+      active = false; clearTimeout(timer);
+      setReadyCovers(new Set(loaded)); setOpening(false); setOpen(true);
+    };
+    const timer = setTimeout(finish, 3500);
+    const work = cities.filter(c => c.is_live).map(c => new Promise<void>(resolve => {
+      const cover = CITY_SELECTOR_COVERS[c.slug];
+      const src = cover ? base + "/images/cities/" + cover + "-selector.webp" : c.image_url;
+      if (!src) { resolve(); return; }
+      const photo = new Image();
+      photo.onload = () => { loaded.add(c.slug); resolve(); };
+      photo.onerror = () => resolve();
+      photo.src = src;
+    }));
+    void Promise.all(work).then(finish);
+    return () => { active = false; clearTimeout(timer); };
+  }, [opening, customLoaded, cities, base, toast]);
   return (
     <div className={footer ? footerStyles.cityPicker : "city-select"}>
       {footer ? (
-        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} aria-haspopup="dialog" aria-expanded={open} onClick={event => {
+        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} data-pointer-focus={(open || opening) && !keyboardFocus.current ? "true" : undefined} aria-haspopup="dialog" aria-expanded={open} aria-busy={opening || undefined} onClick={event => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault(); openPicker();
-        }}>Other city meetups <span aria-hidden="true">↗</span></Link>
+          event.preventDefault(); openPicker(event.detail === 0);
+        }}>{opening ? "Opening cities…" : "Other city meetups"} <span aria-hidden="true">↗︎</span></Link>
       ) : (
-        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={openPicker}>
+        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} aria-busy={opening || undefined} onClick={event => openPicker(event.detail === 0)}>
           <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
           <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
             <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
@@ -176,8 +214,9 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
           <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
-            if (e.key === "Escape") { e.preventDefault(); close(); }
+            if (e.key === "Escape") { keyboardFocus.current = true; e.preventDefault(); close(); }
             if (e.key !== "Tab") return;
+            keyboardFocus.current = true;
             const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []);
             const first = items[0], last = items[items.length - 1];
             if (!first || !last) return;
@@ -199,14 +238,14 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
                 return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
                   onClick={() => { close(); setCity(c.slug); }}>
                   <span className="mg-city-cover">
-                    {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+                    {src && readyCovers.has(c.slug) ? <img src={src} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
                     {checked && <span className="mg-city-selected">Selected</span>}
                     {c.is_new && <span className="city-new mg-city-new">New</span>}
                   </span>
                   <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{summary && <span className="mg-city-week">{summary}</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
                 </button>;
               })}
-              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
+              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : <>No cities could be loaded. <button type="button" className="linkish" onClick={() => location.reload()}>Retry</button></>}</p>}
             </div>
             <button className="mg-city-done" type="button" onClick={close}>Done</button>
           </div>
