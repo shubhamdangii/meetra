@@ -1,0 +1,44 @@
+/* Limited to the themed home hero and its discovery area. No rules match Default. */
+section.swap-hero[data-season] {
+  position:relative;isolation:isolate;overflow:hidden;color:var(--ink-season);
+  background:radial-gradient(ellipse at 76% 46%,var(--glow),transparent 57%),var(--paper-season);
+}
+.swap-hero[data-season] .swap-grid{position:relative;z-index:1}
+.swap-hero[data-season] .swap-text :is(.swap-h1,.swap-this,.hero-sub,.swap-link,.swap-from,.swap-fixed,.swap-to,.swap-word-enter){color:var(--ink-season)}
+.swap-hero[data-season] .swap-text .swap-h1{font-size:clamp(18px,7cqi,52px)!important}
+.swap-hero[data-season] .swap-to .swap-word-enter{font-style:italic;background:linear-gradient(transparent 84%,#f3ff25 84% 96%,transparent 96%)}
+.swap-hero[data-season] .swap-from s{text-decoration:line-through #ef418b .09em}
+.swap-hero[data-season] .pol figcaption{color:#304404}
+.swap-hero[data-season] .pol{border:1px solid #e7dfd0;box-shadow:0 8px 16px #482f121e}
+.season-label{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:30px;color:#304404;background:#f3ff25;font-size:clamp(10px,2.8vw,13px);font-weight:800;line-height:1.35;text-transform:uppercase;margin-bottom:12px}
+.season-label::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.swap-hero[data-season] .mg-charm{display:block;width:clamp(44px,12vw,76px);filter:drop-shadow(0 5px 3px #46210224)}
+.season-sky{position:absolute;inset:0 0 0 48%;pointer-events:none;overflow:hidden}
+.season-sky span{position:absolute;display:block;border-radius:50%;width:42%;aspect-ratio:1;top:7%;left:28%;background:linear-gradient(var(--accent-season),transparent);opacity:.58}
+.season-sky span:nth-child(2),.season-sky span:nth-child(3){top:12%;left:3%;width:11%;border-radius:100% 0;background:var(--detail);transform:rotate(25deg)}
+.season-sky span:nth-child(3){left:auto;right:4%;top:69%;transform:rotate(-145deg)}
+[data-season="2"] .season-sky,[data-season="8"] .season-sky{background:repeating-linear-gradient(45deg,#fff4 0 9px,transparent 9px 18px),repeating-linear-gradient(-45deg,#fff4 0 9px,transparent 9px 18px);mask-image:linear-gradient(110deg,transparent 5%,black)}
+[data-season="2"] .season-sky span,[data-season="8"] .season-sky span{border-radius:50% 50% 0 50%;transform:rotate(45deg)}
+[data-season="3"] .season-sky{background:radial-gradient(ellipse at 70% 32%,#00cce67d,transparent 42%),radial-gradient(ellipse at 24% 54%,#ff288b75,transparent 43%),radial-gradient(ellipse at 66% 76%,#ffad00a1,transparent 39%)}
+[data-season="3"] .season-sky span{filter:none;opacity:.35;box-shadow:2em 1em 0 -.7em #ffa700,1em -2em 0 -.8em #17cad4}
+[data-season="4"] .season-sky,[data-season="7"] .season-sky{background:repeating-radial-gradient(ellipse at 50% 220%,transparent 0 17px,#fff9 18px 19px);mask-image:linear-gradient(125deg,transparent,black)}
+[data-season="5"] .season-sky span:first-child{background:linear-gradient(#ff5e56,#ffbc57);top:1%}
+[data-season="6"] .season-sky{background:radial-gradient(ellipse 2px 6px at center,#4985a84d 70%,transparent 75%) 0 0/37px 47px;transform:skew(-10deg)}
+[data-season="6"] .season-sky span{background:white;aspect-ratio:3;box-shadow:2em -1em 0 -.6em white}
+[data-season="9"] .season-sky,[data-season="11"] .season-sky{background:radial-gradient(ellipse at center,transparent 32%,#c8733421 33% 38%,transparent 39%) 0 0/46px 46px;mask-image:linear-gradient(110deg,transparent 4%,black)}
+[data-season="10"] .season-sky,[data-season="12"] .season-sky{background:radial-gradient(circle,#fffddb 1px,#ffc053 3px,transparent 7px) 0 0/41px 30px repeat-x,radial-gradient(circle,#ffbe44 1px,transparent 2px) 0 0/67px 73px}
+[data-season="10"] .season-sky span,[data-season="12"] .season-sky span{top:-12px;left:0;width:100%;height:24px;aspect-ratio:auto;border-radius:50%;background:var(--detail);opacity:.82}
+[data-season="10"] .season-sky span+span,[data-season="12"] .season-sky span+span{display:none}
+[data-season="10"].swap-hero .swap-text .swap-to{background:none}
+[data-season="10"].swap-hero .swap-text .swap-to .swap-word-enter{background:linear-gradient(transparent 94%,#f3ff25 94%)}
+[data-season="10"].swap-hero .swap-text .hero-sub{color:#fff5e5}
+[data-season="10"].swap-hero .swap-text .swap-link{color:white}
+main:has(.swap-hero[data-season]) .landing-below #deck{background:linear-gradient(#fff,#f8f9f2)}
+@media(max-width:800px){
+  .season-sky{inset:50% 0 0}
+  .swap-hero[data-season] .swap-text .swap-h1{font-size:clamp(17px,7.1cqi,40px)!important}
+}
+@media(prefers-reduced-motion:no-preference){
+  .swap-hero[data-season] .mg-charm{transform-origin:50% 0;animation:mg-season-swing 1.7s ease-in-out 2}
+  @keyframes mg-season-swing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+}
