@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!client || !session || signupTracked.current === session.user.id || Date.now() - Date.parse(session.user.created_at) > 30*60_000) return;
     signupTracked.current = session.user.id;
     recordConversionSignup(client, me?.city_slug);
-    queueGaSignup();
+    void queueGaSignup(Date.parse(session.user.created_at));
   }, [client, session, me]);
 
   // One profile load per logged-in user: the initial session, SIGNED_IN and TOKEN_REFRESHED events all
