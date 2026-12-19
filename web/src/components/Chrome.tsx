@@ -36,7 +36,7 @@ const LINKS = [
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
   const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
-  return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+  return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
   </Link>;
@@ -75,7 +75,7 @@ function MoreMenu({ active }: { active: string }) {
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {MORE.map(([href, ic, t, s]) => <Link key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {MORE.map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -139,11 +139,18 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
   bhilwara: "bhilwara", jaipur: "jaipur", delhi: "delhi", ahmedabad: "ahmedabad", mumbai: "mumbai",
 };
 
+// Show the city list immediately. Covers load independently, with a letter
+// fallback if an image is missing or cannot be downloaded.
+function CityCover({ src, name, title }: { src?: string | null; name: string; title?: string }) {
+  const [failed, setFailed] = useState(false);
+  return src && !failed
+    ? <img src={src} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
+    : <span className="mg-city-fallback" aria-hidden="true">{name.slice(0, 1)}</span>;
+}
+
 function CityPicker({ footer = false }: { footer?: boolean }) {
-  const { city, setCity, ready, customLoaded, cities, cityEventSummary, locateCity, toast } = useApp();
+  const { city, setCity, ready, cityResolved, cities, cityEventSummary, locateCity } = useApp();
   const [open, setOpen] = useState(false);
-  const [opening, setOpening] = useState(false);
-  const [readyCovers, setReadyCovers] = useState<Set<string>>(new Set());
   const keyboardFocus = useRef(false);
   const [cityQuery, setCityQuery] = useState("");
   const trigger = useRef<HTMLElement | null>(null);
@@ -168,44 +175,17 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
   const openPicker = (keyboard: boolean) => {
     keyboardFocus.current = keyboard;
     setCityQuery("");
-    setOpening(true);
+    setOpen(true);
   };
-  useEffect(() => {
-    if (!opening) return;
-    if (!customLoaded) {
-      const timer = setTimeout(() => { setOpening(false); toast("Couldn’t load cities. Please try again."); }, 10000);
-      return () => clearTimeout(timer);
-    }
-    // Warm the small city cover files before presenting the complete list.
-    let active = true;
-    const loaded = new Set<string>();
-    const finish = () => {
-      if (!active) return;
-      active = false; clearTimeout(timer);
-      setReadyCovers(new Set(loaded)); setOpening(false); setOpen(true);
-    };
-    const timer = setTimeout(finish, 3500);
-    const work = cities.filter(c => c.is_live).map(c => new Promise<void>(resolve => {
-      const cover = CITY_SELECTOR_COVERS[c.slug];
-      const src = cover ? base + "/images/cities/" + cover + "-selector.webp" : c.image_url;
-      if (!src) { resolve(); return; }
-      const photo = new Image();
-      photo.onload = () => { loaded.add(c.slug); resolve(); };
-      photo.onerror = () => resolve();
-      photo.src = src;
-    }));
-    void Promise.all(work).then(finish);
-    return () => { active = false; clearTimeout(timer); };
-  }, [opening, customLoaded, cities, base, toast]);
   return (
     <div className={footer ? footerStyles.cityPicker : "city-select"}>
       {footer ? (
-        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} data-pointer-focus={(open || opening) && !keyboardFocus.current ? "true" : undefined} aria-haspopup="dialog" aria-expanded={open} aria-busy={opening || undefined} onClick={event => {
+        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} data-pointer-focus={open && !keyboardFocus.current ? "true" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={event => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault(); openPicker(event.detail === 0);
-        }}>{opening ? "Opening cities…" : "Other city meetups"} <span aria-hidden="true">↗︎</span></Link>
+        }}>Other city meetups <span aria-hidden="true">↗︎</span></Link>
       ) : (
-        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} aria-busy={opening || undefined} onClick={event => openPicker(event.detail === 0)}>
+        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={event => openPicker(event.detail === 0)}>
           <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
           <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
             <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
@@ -238,14 +218,14 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
                 return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
                   onClick={() => { close(); setCity(c.slug); }}>
                   <span className="mg-city-cover">
-                    {src && readyCovers.has(c.slug) ? <img src={src} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+                    <CityCover key={src ?? c.slug} src={src} name={c.name} title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} />
                     {checked && <span className="mg-city-selected">Selected</span>}
                     {c.is_new && <span className="city-new mg-city-new">New</span>}
                   </span>
                   <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{summary && <span className="mg-city-week">{summary}</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
                 </button>;
               })}
-              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : <>No cities could be loaded. <button type="button" className="linkish" onClick={() => location.reload()}>Retry</button></>}</p>}
+              {!matches.length && <p className="mg-city-empty" role="status">{!cityResolved ? "Finding cities…" : liveCities.length ? "No cities match your search." : <>No cities could be loaded. <button type="button" className="linkish" onClick={() => location.reload()}>Retry</button></>}</p>}
             </div>
             <button className="mg-city-done" type="button" onClick={close}>Done</button>
           </div>
@@ -280,7 +260,7 @@ function AccountSlot() {
   useEffect(() => { setOpen(false); }, [path]);
   if (!enabled) return null;
   if (!ready && !session) return <span className="btn btn-ink btn-sm login-btn account-placeholder" role="status" aria-label="Loading account" aria-busy="true"><span aria-hidden="true">Log in</span></span>;
-  if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
+  if (!session) return <Link prefetch={false} className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -464,7 +444,7 @@ function MobileMenu() {
               <span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button>
               {items.map(([em, t, sub, href], i) => (
                 <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.018 * Math.min(i, 5) }}>
-                  <Link href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
+                  <Link prefetch={false} href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
                 </motion.div>
               ))}
               <InstallMenuItem />
