@@ -33,7 +33,7 @@ await Promise.all(Array.from({length:4},async()=>{
     const orientedWidth = [5,6,7,8].includes(meta.orientation) ? meta.height : meta.width;
     if (!orientedWidth) continue;
     const widths = (rel.startsWith("brand/") || rel === "nimbu-mirchi.webp"
-      ? [192,320] : rel.startsWith("template-covers/") ? [224,320,480,960] : [320,480,960])
+      ? [192,320] : rel.startsWith("recaps/") ? [320,480,640] : rel.startsWith("template-covers/") ? [224,320,480,960] : [320,480,960])
       .filter(width => width < orientedWidth);
     const sourceSize=(await fs.stat(source)).size;
     const refs=[];
