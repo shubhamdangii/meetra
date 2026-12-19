@@ -70,7 +70,9 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 self.addEventListener("fetch", (e) => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(B + "/")) return;
-  if (HASHED.test(url.pathname)) {
+  // The deploy commit in the stylesheet URL identifies immutable content, just like hashed JS.
+  const versionedCss = url.pathname === B + "/site.css" && /^[0-9a-f]{12}$/.test(url.searchParams.get("v") || "");
+  if (HASHED.test(url.pathname) || versionedCss) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => save(req, r))));
   } else if (STATIC.test(url.pathname)) {
     e.respondWith(caches.open(V).then(async (c) => {
