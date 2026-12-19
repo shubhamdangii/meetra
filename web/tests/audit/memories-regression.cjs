@@ -9,7 +9,16 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(prefix && name.startsWith(prefix+'/')) name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
+ let mockHttp=null;
+ const useHttpMock=!!(process.env.MEMORIES_WEBKIT||process.env.MEMORIES_HTTP_FIXTURE);
+ const server=http.createServer(async (req,res)=>{
+  const requestUrl=new URL(req.url,base);
+  if(requestUrl.pathname.startsWith('/__mock_supabase/')){
+   if(!mockHttp)return res.writeHead(503).end('Isolated fixture missing');
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks).toString();
+   try{await mockHttp({request:()=>({url:()=>requestUrl.href,method:()=>req.method,headers:()=>req.headers,postDataJSON:()=>body?JSON.parse(body):null}),fulfill:({status=200,headers={},contentType,body})=>{res.writeHead(status,{...headers,...(contentType?{'content-type':contentType}:{})});res.end(status===204?undefined:body);}});}catch(err){console.error('Isolated HTTP fixture failed',String(err));if(!res.headersSent)res.writeHead(500);res.end();}return;
+  }
+  let name=new URL(req.url,base).pathname;if(prefix && name.startsWith(prefix+'/')) name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(3132,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE?(await import(process.env.CHROMIUM_MODULE)).default:null;const browser=process.env.MEMORIES_WEBKIT==='1'?await webkit.launch():await chromium.launch(c?{executablePath:await c.executablePath(),args:c.args}:{executablePath:process.env.HOST_CHROMIUM_PATH||undefined});const errors=[];
  async function fixture({logged=false,verified=false,width=390,loadFail=false,meFail=false,flex=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,bookingStatus:'attended',bookingPaid:true,bookingRefund:null,bookingPlan:'memory-801',permissionReads:0,canEdit:false};
@@ -21,10 +30,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:flex?'no-preference':'reduce',hasTouch:width<600,serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
   await ctx.addInitScript(() => sessionStorage.setItem('mt-weekend-scroll-card','1'));
+  // Keep WebKit's intercepted API traffic same-origin; no real backend is used by this fixture.
+  if(useHttpMock) await ctx.addInitScript(()=>{
+   const originalFetch=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    const address=new URL(input instanceof Request?input.url:String(input),location.href);
+    if(/^[a-z0-9-]+\.supabase\.co$/i.test(address.hostname)){
+     const mock=new URL('/__mock_supabase'+address.pathname+address.search,location.origin);
+     return input instanceof Request?originalFetch(new Request(mock,input),init):originalFetch(mock,init);
+    }
+    return originalFetch(input,init);
+   };
+  });
   if(logged)await ctx.addInitScript(({s,key})=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem(key,JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},{s:session(),key:process.env.MEMORIES_AUTH_STORAGE_KEY||'sb-eqzwolwhecotwiphmjrd-auth-token'});
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
-  await ctx.route('**/*',async r=>{
-   const req=r.request(),url=new URL(req.url());if(req.url().startsWith(base))return r.continue();
+  const mockRoute=async r=>{
+   const req=r.request(),url=new URL(req.url());if(url.origin===new URL(base).origin){if(!url.pathname.startsWith('/__mock_supabase/'))return r.continue();url.pathname=url.pathname.slice('/__mock_supabase'.length);}
    // Explicit cross-origin fixture headers: WebKit applies CORS even to intercepted requests.
    const cors={'access-control-allow-origin':new URL(base).origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
@@ -59,6 +80,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if(url.searchParams.has('limit')) data=data.slice(offset,offset+Number(url.searchParams.get('limit')));
    }
    else if(op==='event_photos')data=state.photos.filter(p=>p.plan_ref===url.searchParams.get('plan_ref')?.replace(/^eq\./,''));
+   else if(op==='featured_reviews')data=state.featuredReviews??[];
    else if(op==='plan_reviews')data=state.notes;
    else if(op==='plan_review_summary')data=state.summary;
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:null}];
@@ -79,6 +101,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  };
+  const httpFixture=useHttpMock;
+  if(httpFixture)mockHttp=mockRoute;
+  await ctx.route('**/*',r=>{
+   if(httpFixture&&new URL(r.request().url()).pathname.startsWith('/__mock_supabase/'))return r.continue();
+   return mockRoute(r);
   });
   const page=await ctx.newPage();page.on('pageerror',e=>{
    // WebKit emits this specific access-control error for intercepted startup reads
@@ -87,10 +115,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const fixtureStartupRead=/^\/?[a-z0-9-]+\.supabase\.co\/rest\/v1\/(?:hidden_templates|cities|custom_plans|rpc\/event_catalog_verification|rpc\/site_cache_version)(?:\?[^ ]*)? due to access control checks\.$/;
    if(process.env.MEMORIES_WEBKIT==='1'&&fixtureStartupRead.test(e.message)){console.warn('WebKit isolated startup fixture:',e.message);return;}
    errors.push(e.message);
-  });await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Past experiences.',level:1})).toBeVisible();
+  });await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+'/past/');await expect(page.getByRole('heading',{name:'Past experiences.',level:1})).toBeVisible();if(process.env.MEMORIES_WEBKIT==='1')await page.waitForLoadState('networkidle');
   return{ctx,page,state};
  }
- async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());if(process.env.MEMORIES_WEBKIT==='1')await f.page.waitForLoadState('networkidle');await f.ctx.close()}
  const save=p=>p.getByRole('button',{name:'Save',exact:true}).click();
  for(const width of (process.env.MEMORIES_WEBKIT==='1'?[393]:[320,393,1366])) await check(`compact past albums ${width}px`,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
@@ -113,8 +141,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect((await storyboard.boundingBox()).height).toBeLessThanOrEqual(245);
    expect((await booth.boundingBox()).height).toBeLessThanOrEqual(245);
    expect((await diary.boundingBox()).height).toBeLessThanOrEqual(245);
-   await expect(booth.getByRole('button',{name:/Open photo/})).toHaveCount(8);
+   await expect(storyboard.getByRole('button',{name:/Open photo/})).toHaveCount(3);
+   await expect(booth.getByRole('button',{name:/Open photo/})).toHaveCount(3);
+   await expect(diary.getByRole('button',{name:/Open photo/})).toHaveCount(2);
+   const photoLabels=await p.locator('.diary-photo-layout .diary-thumb').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')));
+   expect(photoLabels.length).toBe(8);expect(new Set(photoLabels).size).toBe(8);
+   const photoSrcs=await p.locator('.diary-photo-layout .diary-thumb img').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('src')));
+   expect(new Set(photoSrcs).size).toBe(8);
    const boothRail=booth.getByRole('region',{name:'Photo booth strip'});
+   if(await boothRail.evaluate(el=>el.scrollWidth>el.clientWidth+2)){
    await booth.getByRole('button',{name:'Scroll Photo booth strip right'}).click();
    await expect.poll(()=>boothRail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
    await booth.getByRole('button',{name:'Scroll Photo booth strip left'}).click();
@@ -128,10 +163,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
      await expect.poll(()=>boothRail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
    }
-   await expect(diary.getByRole('button',{name:'View all photos'})).toBeVisible();
+   }
+   await expect(p.getByRole('button',{name:'View all photos'})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.GALLERY_SCREENSHOT_DIR) await p.locator('.diary-photo-layout').screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,`compact-album-${width}.png`)});
-   await diary.getByRole('button',{name:'View all photos'}).click();
+   await p.getByRole('button',{name:'View all photos'}).click();
    const viewer=p.getByRole('dialog',{name:'Photo viewer'});await expect(viewer).toContainText('1 / 8');await p.keyboard.press('ArrowRight');await expect(viewer).toContainText('2 / 8');await p.keyboard.press('Escape');await expect(viewer).toHaveCount(0);
    await p.reload();await expect(storyboard).toBeVisible();
    await close(f);
@@ -139,7 +175,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('compact past uploaded captions and host controls',async()=>{
    const f=await fixture({logged:true}),{page:p,state:s}=f;
    await p.goto(base+'/past/?diary=memory-801');
-   const diary=p.getByRole('region',{name:'Photo Diary',exact:true});
+   const diary=p.locator('.diary-timeline');
+   await expect(p.getByRole('region',{name:'Photo Gallery',exact:true})).toBeVisible();
+   await expect(p.getByRole('region',{name:'Storyboard',exact:true})).toHaveCount(0);
+   await expect(p.getByRole('region',{name:'Photo Booth',exact:true})).toHaveCount(0);
+   await expect(p.locator('.diary-photo-layout .diary-thumb')).toHaveCount(2);
    await diary.getByText('Photo captions and times',{exact:true}).click();
    await expect(diary.getByText('First hello',{exact:true})).toBeVisible();
    await expect(diary.getByRole('button',{name:/Edit caption/})).toHaveCount(0);
@@ -147,6 +187,24 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await diary.getByText('Photo captions and editing',{exact:true}).click();
    await expect(diary.getByRole('button',{name:'Edit caption for photo 1'})).toBeVisible();
    await expect(diary.getByRole('button',{name:'Remove photo 1'})).toBeVisible();
+   await close(f);
+ });
+ for(const width of [320,393,1366]) await check('compact real review slider '+width,async()=>{
+   const f=await fixture({width}),p=f.page,s=f.state;
+   const original=s.plans[0];
+   s.featuredReviews=Array.from({length:5},(_,i)=>({plan_ref:i===0?original.plan_ref:'no-matching-photo-'+i,first_name:'Guest '+i,event_title:'Boards & Chai',rating:5,comment:i===0?'A lovely evening. ':('Wonderful meetup and welcoming group. ').repeat(8),created_at:new Date(Date.now()-i*1000).toISOString()}));
+   await p.goto(base+'/');await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+   await p.waitForTimeout(400);
+   await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight*0.6));
+   await expect(p.locator('.overheard .oh-card')).toHaveCount(5,{timeout:20000});
+   await expect(p.locator('.overheard .oh-card').first()).toContainText('Guest 0');
+   await expect(p.locator('.overheard .oh-card').first().locator('img')).toHaveCount(1);
+   await expect(p.locator('.overheard .oh-card').nth(1).locator('img')).toHaveCount(0);
+   const card=p.locator('.overheard .oh-card').nth(1);
+   await card.getByRole('button',{name:'Read full review'}).click();
+   await expect(card.getByRole('button',{name:'Show less'})).toBeVisible();
+   await card.getByRole('button',{name:'Show less'}).click();
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });
  for (const width of [320, 393, 1366]) {
@@ -214,14 +272,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(album).toContainText('8 photos');
      await album.click();
      await expect(page.getByRole('heading',{name:'Gouransh Is Live',exact:true})).toBeVisible();
-     const strip = page.getByRole('region',{name:'Photo Booth',exact:true}).getByRole('button',{name:/^Open photo/});
+     const strip = page.locator('.diary-photo-layout .diary-thumb');
      await expect(strip).toHaveCount(8);
      await strip.first().click();
      await expect(page.getByRole('dialog',{name:'Photo viewer'})).toContainText('1 / 8');
      if (width===1366) {
        await page.goto(base+'/past/goransh-live/');
        await expect(page.getByRole('heading',{name:'Gouransh Is Live',exact:true})).toBeVisible();
-       await expect(page.getByRole('region',{name:'Photo Booth',exact:true}).getByRole('button',{name:/^Open photo/})).toHaveCount(8);
+       await expect(page.locator('.diary-photo-layout .diary-thumb')).toHaveCount(8);
      }
      await close(f);
    });
@@ -369,7 +427,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('past archive includes hostless and photo-less listings but excludes future, declined and QA events',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans.push({...s.plans[0],id:999,plan_ref:'qa-999',title:'QA TEST ONLY internal'});await p.reload();await expect(p.locator('.diary-card')).toHaveCount(4);for(const id of ['801','802','805','899']) await expect(p.locator('.diary-card[href*="memory-'+id+'"]')).toBeVisible();for(const id of ['803','804']) await expect(p.locator('.diary-card[href*="memory-'+id+'"]')).toHaveCount(0);await expect(p.locator('.diary-card[href*="qa-999"]')).toHaveCount(0);await p.goto(base+'/past/?diary=memory-899');await expect(p.getByRole('heading',{name:'Unhosted meetup',exact:true})).toBeVisible();await expect(p.getByText('No event photos have been shared yet.')).toBeVisible();await p.goto(base+'/#past-experiences');const archive=p.getByRole('region',{name:'Past experiences.'});await expect(archive.getByRole('button',{name:/Unhosted meetup,/})).toBeVisible();await close(f)});
  await check('hosted diary, correct full rating total, next meetup and host CTA',async()=>{const f=await fixture(),p=f.page;await p.locator('.diary-card[href*="memory-801"]').click();await expect(p.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href',prefix+'/host-profile/?id=17');await expect(p.locator('.diary-rating')).toContainText('4.2');await expect(p.locator('.diary-rating')).toContainText('55 reviews');await expect(p.locator('.diary-reviews')).not.toContainText('Invalid rating');await expect(p.getByRole('link',{name:'View the next meetup',exact:true})).toHaveAttribute('href',prefix+'/event/?id=memory-804');await expect(p.getByRole('link',{name:'Host one too',exact:true})).toHaveAttribute('href',prefix+'/host/');expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
- await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('region',{name:'Storyboard',exact:true}).getByRole('button',{name:/^Open photo/}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('region',{name:'Storyboard',exact:true}).getByRole('button',{name:/^Open photo/}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
+ await check('lightbox next, previous, Escape and broken-photo fallback',async()=>{const f=await fixture(),p=f.page;await p.goto(base+'/past/?diary=memory-801');await p.getByRole('region',{name:'Photo Gallery',exact:true}).getByRole('button',{name:/^Open photo/}).first().click();await expect(p.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('ArrowRight');await expect(p.locator('.lightbox figcaption')).toContainText('2 / 2');await p.getByRole('button',{name:'Previous photo',exact:true}).click();await expect(p.locator('.lightbox figcaption')).toContainText('1 / 2');await p.keyboard.press('Escape');await expect(p.getByRole('dialog',{name:'Photo viewer'})).toHaveCount(0);await p.route('**/qa-images/p1.svg',r=>r.fulfill({status:404,body:'Missing'}));await p.reload();await expect(p.getByText('Photo unavailable',{exact:true}).first()).toBeVisible();await p.getByRole('region',{name:'Photo Gallery',exact:true}).getByRole('button',{name:/^Open photo/}).first().click();await expect(p.getByRole('button',{name:'Retry photo',exact:true})).toBeVisible();await close(f)});
  await check('memory errors show Retry instead of a fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.memoryFail=true;await p.reload();await expect(p.getByRole('button',{name:'Retry',exact:true})).toBeVisible();s.memoryFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.diary-card')).toHaveCount(4);await close(f)});
  await check('future and declined diary URLs are not rendered as completed memories',async()=>{const f=await fixture(),p=f.page;for(const ref of['memory-803','memory-804']){await p.goto(base+'/past/?diary='+ref);await expect(p.getByRole('heading',{name:'Memory not available',exact:true})).toBeVisible()}await close(f)});
  await check('assigned host details render; regular attendees do not receive photo edit controls',async()=>{const f=await fixture({logged:true}),p=f.page;await p.goto(base+'/past/?diary=memory-802');await expect(p.getByRole('link',{name:'Riya',exact:true})).toHaveAttribute('href',prefix+'/host-profile/?id=17');await expect(p.getByRole('button',{name:'📸 Add more photos',exact:true})).toHaveCount(0);expect(f.state.permissionReads).toBeGreaterThan(0);expect(f.state.reviewWrites).toHaveLength(0);await close(f)});
