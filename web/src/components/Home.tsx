@@ -588,7 +588,7 @@ export function SwapHero() {
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
             <Link prefetch={false} className="btn btn-sun btn-arrow" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups <span className="btn-ic"><Arrow /></span></Link>
-            <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
+            <Link prefetch={false} className="btn btn-white hero-swipe" href="/swipe/"><span aria-hidden="true">🔥</span> Swipe for events</Link>
           </div>
         </div>
         <HangingHeroCards month={month}/>
