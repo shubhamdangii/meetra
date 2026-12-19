@@ -269,6 +269,11 @@ function ProfileForm() {
         </div>
         <a className="btn btn-white pf-edit" href="#profile-details" onClick={(e) => { e.preventDefault(); document.getElementById("profile-details")?.scrollIntoView({ block: "start" }); document.getElementById("displayName")?.focus({ preventScroll: true }); }}>Edit profile</a>
       </section>
+      <nav className="profile-jump" aria-label="Profile sections">
+        <a href="#pf-completion-title">Score</a>
+        <a href="#phone-card">Contact</a>
+        <a href="#profile-settings">Settings</a>
+      </nav>
       {photoMsg && <p role="status" className={`form-msg ${photoMsg.includes("saved") ? "ok" : ""}`}>{photoMsg}</p>}
       {!auth.enabled && <div className="setup-note"><b>Preview only.</b> Login is off, so this form cannot be saved.</div>}
 
@@ -295,11 +300,6 @@ function ProfileForm() {
         </details>
       </section>
 
-      <nav className="profile-jump" aria-label="Profile sections">
-        <a href="#profile-details">About you</a>
-        <a href="#phone-card">Contact</a>
-        <a href="#profile-settings">Settings</a>
-      </nav>
       <form onSubmit={save} noValidate id="profile-details">
         <div className="pcard">
           <h2>About you</h2><p className="muted">Visible to other guests.</p>

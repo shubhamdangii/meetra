@@ -483,3 +483,7 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
   .admin-v2-nav .admin-v2-extra {overscroll-behavior:contain;padding:12px;max-height:calc(100dvh - 108px - env(safe-area-inset-bottom))}
   .admin-v2-extra button {scroll-margin-top:56px}
 }
+@media(max-width:380px) {
+  .admin-v2-nav .admin-v2-primary button:first-of-type {flex:1.28}
+  .admin-v2-nav .admin-v2-primary button:first-of-type span {white-space:nowrap;letter-spacing:-.025em}
+}

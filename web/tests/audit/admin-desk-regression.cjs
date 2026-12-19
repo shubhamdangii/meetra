@@ -114,9 +114,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
- for (const width of [360,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
+ for (const width of [320,390,821,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
    const f=await fixture({width,verified:true,initial:'/admin/?tab=requests'}),p=f.page;
-   if(width<600)await p.locator('.admin-v2-more').click();
+   if(await p.locator('.admin-v2-more').isVisible()){
+     const title=p.locator('.admin-v2-primary button span').first();
+     expect(await title.evaluate(e=>e.offsetHeight <= parseFloat(getComputedStyle(e).lineHeight)+1)).toBe(true);
+     await p.locator('.admin-v2-more').click();
+   }
    const tools=p.getByRole('searchbox',{name:'Find more admin tools'});
    await tools.fill('no result');
    await expect(p.locator('.admin-v2-extra')).toContainText('No tools found');
@@ -127,7 +131,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.goto(base+'/profile/');
    const nav=p.getByRole('navigation',{name:'Profile sections'});
    await expect(nav).toBeVisible();
-   for(const target of ['phone-card','profile-settings','profile-details']){
+   for(const target of ['phone-card','profile-settings','pf-completion-title']){
      await nav.locator('a[href="#'+target+'"]').click();
      await expect(p.locator('#'+target)).toBeInViewport();
    }

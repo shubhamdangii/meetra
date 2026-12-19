@@ -1,6 +1,7 @@
 import {chromium} from "@playwright/test";
 import fs from "node:fs";
-const root="http://localhost:3100/meetra";
+const prefix=process.env.QA_BASE_PATH==="/meetra-staging"?"/meetra-staging":"/meetra";
+const root="http://localhost:3100"+prefix;
 const browser=await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 try {
  console.log("AUDIT suites",fs.readdirSync("tests/audit").join(","));
@@ -21,7 +22,7 @@ try {
     try{
      await p.goto(root+"/"+(path?path+"/":""),{waitUntil:"domcontentloaded",timeout:12000});
      await p.waitForTimeout(450);
-     const data=await p.evaluate(()=>{
+     const data=await p.evaluate(prefix=>{
       const results=[];
       if(document.documentElement.scrollWidth>innerWidth+2)results.push("overflow "+document.documentElement.scrollWidth);
       if(!document.body.innerText.trim())results.push("blank");
@@ -31,15 +32,15 @@ try {
        if(!b.width||!b.height||el.closest('[aria-hidden=true]')||getComputedStyle(el).visibility==='hidden')continue;
        const label=el.tagName+"."+String(el.className).slice(0,32);
        if(el.tagName==="IMG"){if(!el.hasAttribute("alt"))results.push("alt "+label);continue}
-       if(el.tagName==="A"&&el.origin===location.origin&&el.pathname.startsWith("/meetra/"))links.push(el.pathname);
+       if(el.tagName==="A"&&el.origin===location.origin&&el.pathname.startsWith(prefix+"/"))links.push(el.pathname);
        if(!(el.innerText?.trim()||el.ariaLabel||el.title||el.placeholder||el.labels?.length||el.querySelector("img[alt],svg title")||el.hasAttribute("aria-labelledby")))results.push("name "+label);
        if(b.height<24&&b.width<24)results.push("tiny "+label);
        if(el.clientWidth&&el.scrollWidth>el.clientWidth+4&&getComputedStyle(el).overflowX==="hidden")results.push("clip "+label);
       }
       return {results:[...new Set(results)],links:[...new Set(links)]};
-     });
+     },prefix);
      for(const key of data.results)report(key);
-     for(const link of data.links)if(!fs.existsSync("out"+decodeURIComponent(link.slice(7))))report("missing "+link);
+     for(const link of data.links)if(!fs.existsSync("out"+decodeURIComponent(link.slice(prefix.length))))report("missing "+link);
     }catch(e){report("failed "+e.message.slice(0,70))}
    }
   }));
