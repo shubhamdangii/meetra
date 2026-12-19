@@ -20,8 +20,6 @@ const bhilwaraPhotos = bhilwaraMeetupPhotos.map(src => ({ src, caption: "Past Bh
 
 function CityArchive({ city }: { city: string }) {
   const { rows, loading, error, reload } = useHostedMemories(city, true);
-  const [grid,setGrid]=useState(false);
-  const [gallery,setGallery]=useState<number|null>(null);
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   if (error) return <div role="alert"><p>{error}</p><button type="button" className="btn btn-white" onClick={reload}>Retry</button></div>;
   if (loading) return <p role="status">Loading past experiences…</p>;
@@ -29,10 +27,9 @@ function CityArchive({ city }: { city: string }) {
   const cityLabel = cityName(city);
   const { albums, listings } = selectPastHighlights(rows ?? [], city);
   const communityPhotos = city === "bhilwara";
-  const photos = [...albums.map(row=>({src:row.cover,caption:row.title+" · "+cityLabel+" · "+dateFormat.format(new Date(row.starts_at)),ref:row.plan_ref,memory:true,albumRef:row.plan_ref,count:row.photos})),...(communityPhotos?bhilwaraPhotos.map(photo=>({...photo,ref:"",memory:true,count:0})):[])];
   const cards = albums.map(row => (
     <Link key={row.plan_ref} className={styles.card} href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
-      <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} loading="lazy" decoding="async" draggable={false} /></div>
+      <div className={styles.picture}><MemoryImage src={row.cover} alt={`Photo from ${row.title}`} sizes="(max-width: 600px) 160px, 220px" loading="lazy" decoding="async" draggable={false} /></div>
       <div className={styles.caption}>
         <time dateTime={row.starts_at}>{dateFormat.format(new Date(row.starts_at))}</time>
         <strong>{row.title}</strong>
@@ -42,24 +39,14 @@ function CityArchive({ city }: { city: string }) {
   ));
   if (communityPhotos) cards.push(
     <button key="bhilwara-community" type="button" className={styles.card} onClick={() => setPhotoIndex(0)}>
-      <div className={styles.picture}><MemoryImage src={bhilwaraPhotos[0].src} alt="Photo from an earlier Bhilwara meetup" loading="lazy" decoding="async" draggable={false} /></div>
+      <div className={styles.picture}><MemoryImage src={bhilwaraPhotos[0].src} alt="Photo from an earlier Bhilwara meetup" sizes="(max-width: 600px) 160px, 220px" loading="lazy" decoding="async" draggable={false} /></div>
       <div className={styles.caption}><strong>Earlier Bhilwara meetups</strong><span>View photos · {bhilwaraPhotos.length} photos</span></div>
     </button>,
   );
 
   return <section className={styles.group} aria-label={`Past experiences: ${cityLabel}`}>
-    <h3>{cityLabel}</h3>
-    {photos.length>0 && <div className="mg-gallery-switch" role="group" aria-label="Gallery layout">
-      <button type="button" aria-pressed={!grid} onClick={()=>setGrid(false)}>Carousel</button>
-      <button type="button" aria-pressed={grid} onClick={()=>setGrid(true)}>Photo grid</button>
-    </div>}
-    <Lightbox photos={photos} index={gallery} onIndex={setGallery} />
-    {grid && photos.length ? <div className="mg-mosaic">{photos.map((photo,i)=>
-      <div key={photo.ref||i}><button type="button" aria-label={"Enlarge "+photo.caption} onClick={()=>setGallery(i)}>
-        <MemoryImage src={photo.src} alt={photo.caption} loading="lazy" decoding="async" />
-        <span className="mg-photo-tag">{photo.ref ? photo.count+" photo"+(photo.count===1?"":"s") : "Community photo"}</span>
-      </button>{photo.ref && <Link href={"/past/?diary="+encodeURIComponent(photo.ref)}>{photo.caption} ↗</Link>}</div>
-    )}</div> : cards.length > 1
+    <div className={styles.groupHead}><h3>{cityLabel}</h3>{albums.length + listings.length > 0 && <Link href={`/past/?city=${encodeURIComponent(city)}`} className={styles.allLink}>See all past experiences →</Link>}</div>
+    {cards.length > 1
       ? <Gallery className={styles.carousel} label={`Past event photos in ${cityLabel}`}>{cards}</Gallery>
       : cards.length === 1
         ? <div className={styles.single}>{cards}</div>
@@ -68,7 +55,7 @@ function CityArchive({ city }: { city: string }) {
           <p>{listings.length ? "In the meantime, you can browse past listings below." : "Find an upcoming meetup and make a new memory."}</p>
           {listings.length === 0 && <Link href="/events/" className="btn btn-white">Explore meetups →</Link>}
         </div>}
-    {listings.length > 0 && <div className={styles.listings}>
+    {listings.length > 0 && !cards.length && <div className={styles.listings}>
       <h4>Recent past listings</h4>
       <ul>{listings.slice(0, 3).map(row => (
         <li key={row.plan_ref}><Link href={`/past/?diary=${encodeURIComponent(row.plan_ref)}`}>
@@ -76,7 +63,6 @@ function CityArchive({ city }: { city: string }) {
         </Link></li>
       ))}</ul>
     </div>}
-    {albums.length + listings.length > 0 && <Link href={`/past/?city=${encodeURIComponent(city)}`} className="btn btn-white">See all past experiences</Link>}
     {communityPhotos && <Lightbox photos={bhilwaraPhotos.map(photo=>({...photo,memory:true}))} index={photoIndex} onIndex={setPhotoIndex} />}
   </section>;
 }

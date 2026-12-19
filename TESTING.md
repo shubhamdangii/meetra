@@ -448,3 +448,9 @@ Release notes: review and apply the new DB migration after approval before publi
 Run `npm run test:unit`, `CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/premium-city-regression.cjs`, `PROFILE_FILTER='Booking journey tracker|pending, cancelled and refunded' CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/booking-regression.cjs`, and `PGLITE_MODULE=/path/to/pglite/dist/index.js node tests/audit/site-analytics-db.mjs`. Test the collector from a build with NEXT_PUBLIC_SITE_ANALYTICS_ENABLED=true using `tests/audit/site-analytics-browser.cjs`.
 
 Analytics counts page visits, initial-load LCP and sampled worst interaction duration (not unique users or formal INP). No member identifier, URL parameters or event ID in payload. Admin/host/login/private-pass routes excluded, DNT/GPC honored, no external tracking vendor. Roll back the collector by setting the deploy build flag false; leave aggregate data intact. No live booking, payment, venue, event details, email or WhatsApp configuration changes.
+
+## Compact past experiences (19 Dec 2026, staging-only)
+- [x] Landing archive has one compact horizontal album rail, no grid toggle; city and album links work at 320, 393 and 1366px _(public)_ - local isolated Chromium `compact past albums` (3/3).
+- [x] Storyboard, Photo Booth, Photo Diary are bounded, guest photos open in the full-size viewer with navigation and Escape; refresh retains the album _(public)_ - same 3 browser scenarios, screenshots `compact-past-{320,393,1366}.png` and `compact-album-{320,393,1366}.png`.
+- [x] Uploaded captions remain visible; an attendee does not get edit controls and the authorized host check exposes caption/removal controls _(member/host)_ - isolated browser `compact past uploaded captions and host controls`, no database writes.
+- [ ] Physical devices and real host photo upload/edit/delete, payments, booking/admin notifications: not part of this layout change; no live data touched.
