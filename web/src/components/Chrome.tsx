@@ -144,7 +144,7 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
 function CityCover({ src, name, title }: { src?: string | null; name: string; title?: string }) {
   const [failed, setFailed] = useState(false);
   return src && !failed
-    ? <img src={src} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
+    ? <img src={src} {...responsiveImage(src,"(max-width:600px) 140px, 180px")} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
     : <span className="mg-city-fallback" aria-hidden="true">{name.slice(0, 1)}</span>;
 }
 
@@ -185,7 +185,7 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
           event.preventDefault(); openPicker(event.detail === 0);
         }}>Other city meetups <span aria-hidden="true">↗︎</span></Link>
       ) : (
-        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={event => openPicker(event.detail === 0)}>
+        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? undefined : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={event => openPicker(event.detail === 0)}>
           <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
           <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
             <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>

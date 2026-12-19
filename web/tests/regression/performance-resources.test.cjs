@@ -5,6 +5,10 @@ assert.match(swiper,/setInterval\(refresh,10000\)/);
 assert.match(swiper,/setRevision\(v=>v\+1\)/,'own vote refresh remains immediate');
 assert.doesNotMatch(swiper,/className=\{\`\$\{styles.ghost\}[\s\S]{0,250}<img/);
 assert.match(images,/\[96,160,224,320,480,720,960\]/);
+assert.match(images,/\[96,128,160,192\]/);
+assert.match(read('src/components/CityCarousel.tsx'),/min\(297px, calc\(92vw - 45px\)\)/);
+assert.match(read('src/components/Home.tsx'),/lazy\(\(\) => import\(".\/vendor\/reactbits\/CircularCarousel"\)\)/);
+assert.match(read('src/components/Home.tsx'),/near && ready && customLoaded \? landingCards/);
 for(const f of ['src/components/plans.tsx','src/components/pages/LoginPage.tsx']){
  assert.doesNotMatch(read(f),/^import QRCode from/m);assert.match(read(f),/import\("qrcode"\)/);
 }

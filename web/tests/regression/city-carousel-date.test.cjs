@@ -50,7 +50,21 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(footer.locator('time')).toHaveText('13 Dec 2026');
    await expect(footer).toContainText('Dated meetup second');
    await photo.press('ArrowLeft');await expect(footer.locator('time')).toHaveText('6 Dec 2026');
+   await page.locator('#deck').scrollIntoViewIfNeeded();
+   const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
+   await expect(rail).toBeVisible({timeout:20000});
+   await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
+   await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
+   await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
+   await expect(rail.locator('.circular-carousel__card')).not.toHaveCount(0);
+   for(const selector of ['#how','.home-past-experiences']){
+    const section=page.locator(selector);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.locator('h2').first()).toBeVisible();
+    assert.ok(await section.evaluate(el=>el.getBoundingClientRect().height>0),'Deferred section renders when scrolled');
+   }
    assert.deepEqual(errors,[]);
+   console.log('PASS '+width+'px: below-fold carousel loads after scroll');
    console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
    await ctx.close();
   }

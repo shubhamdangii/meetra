@@ -1,12 +1,14 @@
 "use client";
 
-import Image from "next/image";
+import { responsiveImage } from "@/lib/responsive-images";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import styles from "./GiftSurprise.module.css";
 
-const giftArt = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/green-surprise-gift.webp";
+const originalGift = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/green-surprise-gift.webp";
+// The shimmer mask and both clipped layers use one identical, small asset.
+const giftArt = responsiveImage(originalGift).srcSet?.split(", ").find(item => item.endsWith(" 192w"))?.split(" ")[0] ?? originalGift;
 
 const roasts = [
   { title: "I’m empty too. Just like your life.", detail: "You thought there was a coupon in here? Fair. How about chai, good company, and a reason to get off the couch?" },
@@ -85,8 +87,8 @@ export default function GiftSurprise() {
             <span ref={paper} className={styles.paper} onAnimationEnd={event => {
               if (event.target === event.currentTarget && revealTimer.current !== null) reveal();
             }} />
-            <Image className={styles.base} src={giftArt} width={256} height={256} loading="lazy" unoptimized alt="" />
-            <Image className={styles.lid} src={giftArt} width={256} height={256} loading="lazy" unoptimized alt="" />
+            <img className={styles.base} src={giftArt} width={256} height={256} loading="lazy" decoding="async" alt="" />
+            <img className={styles.lid} src={giftArt} width={256} height={256} loading="lazy" decoding="async" alt="" />
             <span className={styles.shimmer} style={{ "--gift-mask": `url("${giftArt}")` } as CSSProperties} />
           </span>
         </span>

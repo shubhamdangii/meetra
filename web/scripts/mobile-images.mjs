@@ -11,7 +11,6 @@ const sheets = await Promise.all(styles.map(name => fs.readFile(path.join(root, 
 const bundle = await postcss([cssnano({preset: ["default", {mergeRules: false, discardDuplicates: false}]})])
   .process(sheets.join("\n"), {from: undefined});
 await fs.writeFile(path.join(root, "site.css"), bundle.css);
-const folders = ["brand","events","template-covers","cities","hero","gallery","landing","recaps","gift-sports","city-experiences","event-posters","games","merch","run-club"];
 const output = path.join(root,"mobile-images");
 await fs.mkdir(output,{recursive:true});
 const jobs = [];
@@ -24,8 +23,7 @@ async function scan(dir) {
     else if (/\.(png|jpe?g|webp)$/i.test(entry.name)) jobs.push(file);
   }
 }
-for(const folder of folders) await scan(path.join(root,"images",folder));
-jobs.push(path.join(root,"images","nimbu-mirchi.webp"));
+await scan(path.join(root,"images"));
 let total=0, originals=0, count=0, mobileBytes=0;
 const manifest = {};
 await Promise.all(Array.from({length:4},async()=>{
@@ -36,7 +34,7 @@ await Promise.all(Array.from({length:4},async()=>{
     if(!meta.width || meta.pages>1) continue;
     const orientedWidth = [5,6,7,8].includes(meta.orientation) ? meta.height : meta.width;
     if (!orientedWidth) continue;
-    const widths = (rel.startsWith("brand/") || rel === "nimbu-mirchi.webp"
+    const widths = (["landing-santa.webp","green-surprise-gift.webp"].includes(rel) ? [96,128,160,192] : rel.startsWith("brand/") || rel === "nimbu-mirchi.webp"
       ? [192,320] : rel.startsWith("recaps/") ? [320,480,640] : rel.startsWith("template-covers/") ? [96,160,224,320,480,720,960] : [320,480,960])
       .filter(width => width < orientedWidth);
     const sourceSize=(await fs.stat(source)).size;
