@@ -614,7 +614,7 @@ export function Header() {
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
-              <Link scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
+              <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
