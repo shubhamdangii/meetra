@@ -520,3 +520,7 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] `web/tests/audit/admin-desk-regression.cjs` filtered host completed-events summary: 320/393/1280px pass with isolated backend fixtures, no live account mutations. Local typecheck and Next static export pass. Independent review completed; city retry and lazy dashboard failure recovery retained.
 - [ ] Full live authenticated booking, payment, push and multi-role lifecycle not run: this release changes loading/UI only and does not create bookings or notify admins.
 - Live route speed scan records browser navigation timings separately from connection establishment; actual-user field data unavailable because CrUX key is not configured. HTTP 429 on burst scan excluded from speed medians; retry scan runs with lower concurrency.
+
+### Landing hero carousel event dates — 2026-12-19
+- [x] Fail-first source check, then passing check and TypeScript typecheck. Removed previous, pause and next controls; recorded dates display in India time; unknown dates omitted. Photo lightbox, swipe, keyboard and automatic rotation retained; reduced motion and focus respected. Independent review applied.
+- Deployment workflow runs Chromium regression at 320, 390 and 1366 px with isolated dated fixture data; no live records changed. Local browser download was unavailable (HTTP 403), so the browser gate runs in CI.
