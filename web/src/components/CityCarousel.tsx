@@ -4,7 +4,11 @@ import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,type Shot} from "@/lib/cityPhotos";
 import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
 function carouselImage(src:string,width:number){
- return {src:thumbnail(src),...responsiveImage(src,"(max-width:600px) 79vw, "+width+"px")};
+ const attrs=responsiveImage(src,"(max-width:600px) 79vw, "+width+"px");
+ if(!attrs.srcSet)return {src};
+ // Preview resolution is capped at 720px; the lightbox uses the original photo.
+ const choices=attrs.srcSet.split(", ").filter(item=>parseInt(item.slice(item.lastIndexOf(" ")+1),10)<=720);
+ return choices.length?{src:thumbnail(src),srcSet:choices.join(", "),sizes:attrs.sizes}: {src,...attrs};
 }
 import {Lightbox} from "./Photos";
 import "./city-carousel.css";

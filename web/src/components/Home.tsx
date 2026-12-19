@@ -615,10 +615,16 @@ function useEventPhaseClock(events: MeetEvent[]) {
     const schedule = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const current = Date.now();
-      setNow(current);
-      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime(), bookingClosesAt(event).getTime()])
-        .filter((at) => at > current).sort((a, b) => a - b)[0];
-      if (next) timer = window.setTimeout(schedule, Math.max(50, next - current + 80));
+      let last = 0, next = Infinity;
+      for (const event of events) {
+        for (const boundary of [startsAt(event), endsAt(event), bookingClosesAt(event)]) {
+          const at = boundary.getTime();
+          if (at > current) next = Math.min(next, at);
+          else if (at <= current) last = Math.max(last, at);
+        }
+      }
+      setNow(previous => previous < last || previous > current ? current : previous);
+      if (Number.isFinite(next)) timer = window.setTimeout(schedule, Math.min(2_147_483_647, Math.max(50, next - current + 80)));
     };
     const onVisible = () => { if (!document.hidden) schedule(); };
     schedule(); document.addEventListener("visibilitychange", onVisible);

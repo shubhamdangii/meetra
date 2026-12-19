@@ -87,8 +87,24 @@ jobs:
           name: community-chat-qa
           path: /tmp/minglos-chat-qa
           if-no-files-found: ignore
+      - name: Verify multiplayer ready, rematch and legacy rooms
+        run: |
+          node tests/audit/online-ready-browser.cjs
+          GAME_BROWSER=webkit node tests/audit/online-ready-browser.cjs
+        env:
+          GAME_BASE_PATH: ""
+          GAME_SCREENSHOTS: /tmp/minglos-game-qa
+      - name: Save multiplayer QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiplayer-qa
+          path: /tmp/minglos-game-qa
+          if-no-files-found: ignore
       - name: Verify resource optimization safeguards
-        run: node tests/regression/performance-resources.test.cjs
+        run: |
+          node tests/regression/performance-resources.test.cjs
+          node tests/regression/phase-clock-performance.test.cjs
       - name: Verify Discover full cards, touch and mouse interactions
         run: node tests/regression/discover-viewport-performance.test.cjs
         env:

@@ -7,7 +7,7 @@ import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
@@ -168,7 +168,7 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
-  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
+  const liveCities = (open ? cities : []).filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function close() { setOpen(false); }
@@ -658,6 +658,12 @@ function FooterNazar() {
 
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
   const { city, ready } = useApp();
+  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} />;
+}
+
+const FooterContent = memo(function FooterContent({ city, ready, meetupCities }: {
+  city: string; ready: boolean; meetupCities: { slug: string; name: string }[];
+}) {
   const localMeetupCity = meetupCities.find(item => item.slug === city);
   const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
   const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
@@ -701,5 +707,4 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
       <FooterNazar />
     </footer>
   );
-}
-
+});

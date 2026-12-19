@@ -529,3 +529,8 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] Shared room feed test failed first on missing subscription helper and then passed: 20 cards share one RPC and timer, account/client isolation, revoked room visibility, rejected/malformed responses, background pause, overlapping poll suppression and cleanup. TypeScript passed. Independent review applied.
 - Preserve chat reading position when loading older messages, keep message heights and long names within the viewport, and help the focused composer remain visible with the mobile keyboard. No membership, blocking, moderation or message API changes.
 - Production browser gate runs mocked two-account chat delivery, history, report, read-only access and guest denial on Chromium and WebKit at 320/393/1366px. Screenshots captured by CI. No live messages or database changes; physical keyboard and actual devices are not verified.
+
+### Performance and multiplayer follow-up (19 December 2026)
+- Stable city predicate, deferred catalogue rendering, event-boundary clock, closed-picker work avoided, memoized footer, bounded preview derivatives. Existing progressive rendering, navigation, event date and image safeguards remain CI gates.
+- Shared room reads serialized per session; stale responses invalidated when a player acts. Ready/rematch UI is capability-gated by the server room view. Legacy rooms continue using the original start/reopen actions.
+- The new isolated Chromium/WebKit browser gate covers two user sessions, ready/unready, start, rematch, legacy backend, responsive layout, and errors. SQL activation is separate and not claimed by the fixture.
