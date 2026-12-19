@@ -2,7 +2,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import QRCode from "qrcode";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
@@ -102,8 +101,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!wa || !auth.client) return;
+    let active = true; setQr(null);
     setWaState("waiting"); setWaMsg("");
-    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 }).then(setQr).catch(() => setQr(null));
+    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 })).then(url => { if (active) setQr(url); }).catch(() => { if (active) setQr(null); });
     const tick = setInterval(() => setLeft(Math.max(0, Math.round((new Date(wa.expiresAt).getTime() - Date.now()) / 1000))), 1000);
     const check = async () => {
       const { data, error } = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: wa.id, secret: wa.secret } });
@@ -118,7 +118,7 @@ export default function LoginPage() {
       else { setWaState("error"); setWaMsg(data.error || 'That code was already used. Tap "Get a new code".'); }
     };
     polling.current = setInterval(check, 2500); check();
-    return () => { clearInterval(tick); if (polling.current) clearInterval(polling.current); };
+    return () => { active = false; clearInterval(tick); if (polling.current) clearInterval(polling.current); };
   }, [wa, auth.client]);
 
   // Back from direct Google login: #id_token=…&state=… (or #error=…). Check the state, then let Supabase verify the token.
