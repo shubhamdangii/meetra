@@ -2,7 +2,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import QRCode from "qrcode";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
@@ -102,15 +101,16 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!wa || !auth.client) return;
+    let active = true; setQr(null);
     setWaState("waiting"); setWaMsg("");
-    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 }).then(setQr).catch(() => setQr(null));
+    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 })).then(url => { if (active) setQr(url); }).catch(() => { if (active) setQr(null); });
     const tick = setInterval(() => setLeft(Math.max(0, Math.round((new Date(wa.expiresAt).getTime() - Date.now()) / 1000))), 1000);
     const check = async () => {
       const { data, error } = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: wa.id, secret: wa.secret } });
       if (error && !data) return;
       if (!data || data.status === "pending") return;
       if (polling.current) clearInterval(polling.current);
-      saveWa(null);
+      active = false; setQr(null); saveWa(null);
       if (data.status === "done" && data.session) {
         setWaState("done"); setWaMsg("Got your message. Logging you in…");
         await auth.client!.auth.setSession(data.session);   // AuthProvider sees the new session and redirects
@@ -118,7 +118,7 @@ export default function LoginPage() {
       else { setWaState("error"); setWaMsg(data.error || 'That code was already used. Tap "Get a new code".'); }
     };
     polling.current = setInterval(check, 2500); check();
-    return () => { clearInterval(tick); if (polling.current) clearInterval(polling.current); };
+    return () => { active = false; clearInterval(tick); if (polling.current) clearInterval(polling.current); };
   }, [wa, auth.client]);
 
   // Back from direct Google login: #id_token=…&state=… (or #error=…). Check the state, then let Supabase verify the token.
@@ -214,7 +214,7 @@ export default function LoginPage() {
                 <p>Tap the button. WhatsApp opens with your code already typed. Just press <b>Send</b> and come back here.</p>
                 <a className="provider wa" href={wa.waLink} target="_blank" rel="noopener noreferrer"><WaIcon /> Open WhatsApp &amp; send</a>
                 <motion.div className="wa-code" initial={{ scale: 0.9 }} animate={{ scale: 1 }}><small>Your message</small><b>LOGIN {wa.code}</b><small>to {wa.waNumber}</small></motion.div>
-                {qr && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
+                {waState === "waiting" && qr && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
                 {waState === "waiting" && <p className="wa-wait"><span className="spinner" aria-hidden="true" /> Waiting for your message… ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</p>}
                 <p className={`form-msg ${waState === "done" ? "ok" : "err"}`} role="status">{waMsg}</p>
                 <p style={{ marginTop: 14, fontSize: 14, display: "flex", gap: 16, flexWrap: "wrap" }}>
