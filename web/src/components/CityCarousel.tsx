@@ -4,7 +4,7 @@ import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,type Shot} from "@/lib/cityPhotos";
 import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
 function carouselImage(src:string,width:number){
- const attrs=responsiveImage(src,"(max-width:600px) 79vw, "+width+"px");
+ const attrs=responsiveImage(src,"(max-width:600px) min(297px, calc(92vw - 45px)), "+width+"px");
  if(!attrs.srcSet)return {src};
  // Preview resolution is capped at 720px; the lightbox uses the original photo.
  const choices=attrs.srcSet.split(", ").filter(item=>parseInt(item.slice(item.lastIndexOf(" ")+1),10)<=720);

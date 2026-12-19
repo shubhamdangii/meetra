@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { responsiveImage } from "@/lib/responsive-images";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import styles from "./HeroSanta.module.css";
@@ -103,7 +103,7 @@ export function HeroSanta() {
       <button ref={ornament} type="button" className={styles.ornament}
         aria-label="Open Santa’s Christmas card" aria-haspopup="dialog"
         disabled={loading || falling || hidden} aria-hidden={loading || hidden || undefined} onClick={tapSanta}>
-        <Image src={ornamentSrc} alt="" width={137} height={240} unoptimized />
+        <img src={ornamentSrc} {...responsiveImage(ornamentSrc, "(max-width:720px) clamp(56px, 17vw, 74px), 88px")} alt="" width={137} height={240} loading="lazy" decoding="async" />
       </button>
       <span className="sr" role="status">{hidden ? "Santa is taking a five-minute break." : ""}</span>
     </span>
