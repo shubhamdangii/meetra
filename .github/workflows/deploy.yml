@@ -47,7 +47,7 @@ jobs:
       - name: Test customer booking rules and landing carousel
         run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts
       - name: Install browser for admin mobile regression
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Verify admin Hosts responsive layout
         run: node tests/regression/admin-hosts-mobile.test.cjs
       - name: Verify carousel stops animating at rest
@@ -71,6 +71,22 @@ jobs:
         run: node tests/regression/city-carousel-date.test.cjs --browser
         env:
           SPEED_BASE_PATH: ""
+      - name: Verify shared community chat room requests
+        run: node tests/audit/community-chat-entry-regression.cjs
+      - name: Verify community chat on Chromium and WebKit
+        run: |
+          node tests/audit/community-chat-browser.cjs
+          CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
+        env:
+          CHAT_BASE_PATH: ""
+          CHAT_SCREENSHOTS: /tmp/minglos-chat-qa
+      - name: Save chat QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-chat-qa
+          path: /tmp/minglos-chat-qa
+          if-no-files-found: ignore
       - name: Verify resource optimization safeguards
         run: node tests/regression/performance-resources.test.cjs
       - name: Verify Discover full cards, touch and mouse interactions

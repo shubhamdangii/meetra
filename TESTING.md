@@ -524,3 +524,8 @@ The permission decision is now browser-local per signed-in account; existing loc
 ### Landing hero carousel event dates — 2026-12-19
 - [x] Fail-first source check, then passing check and TypeScript typecheck. Removed previous, pause and next controls; recorded dates display in India time; unknown dates omitted. Photo lightbox, swipe, keyboard and automatic rotation retained; reduced motion and focus respected. Independent review applied.
 - Deployment workflow runs Chromium regression at 320, 390 and 1366 px with isolated dated fixture data; no live records changed. Local browser download was unavailable (HTTP 403), so the browser gate runs in CI.
+
+### Community chat pending follow-up — 19 Dec 2026 IST
+- [x] Shared room feed test failed first on missing subscription helper and then passed: 20 cards share one RPC and timer, account/client isolation, revoked room visibility, rejected/malformed responses, background pause, overlapping poll suppression and cleanup. TypeScript passed. Independent review applied.
+- Preserve chat reading position when loading older messages, keep message heights and long names within the viewport, and help the focused composer remain visible with the mobile keyboard. No membership, blocking, moderation or message API changes.
+- Production browser gate runs mocked two-account chat delivery, history, report, read-only access and guest denial on Chromium and WebKit at 320/393/1366px. Screenshots captured by CI. No live messages or database changes; physical keyboard and actual devices are not verified.
