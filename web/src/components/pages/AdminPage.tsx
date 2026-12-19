@@ -30,15 +30,21 @@ import { AdminTrendingGames } from "../admin/TrendingGames";
 import { AdminUsers } from "../admin/Users";
 import { AdminCities } from "../admin/Cities";
 import { useRpc } from "../admin/shared";
+import dynamic from "next/dynamic";
+import { IS_STAGING } from "@/lib/config";
+const AdminThemes = dynamic(() => import("../admin/Themes").then(m => m.AdminThemes), {
+  loading: () => <p role="status">Loading themes…</p>,
+});
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName } from "@/lib/events";
 
 
 
-type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games";
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games" | "themes";
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games"];
+if (IS_STAGING) mainTabs.push("themes");
 const cityTabs: Tab[] = ["requests", "door", "interest", "hosts"];
-const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", "trending-games": "Trending games" };
+const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", merch: "Merchandise", themes: "Themes", "trending-games": "Trending games" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
 const operations: Tab[] = ["approvals", "hosts", "host-support"];
 const management: Tab[] = ["users", "cities", "team", "chat", "activity"];
@@ -59,6 +65,7 @@ const paths: Record<Tab | "more", string> = {
   "host-support": "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
   users: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 7h5 M17 12h5 M17 17h5",
   merch: "M4 7h16v14H4z M8 7V5a4 4 0 0 1 8 0v2",
+  themes: "M12 3a9 9 0 1 0 0 18c3 0 3-3 2-4s0-3 2-3h2c6 0 3-11-6-11ZM7 11h1m2-4h1m4 1h1",
   "trending-games": "M3 17l6-6 4 4 8-9 M15 6h6v6",
   more: "M4 6h16 M4 12h16 M4 18h16",
 };
@@ -227,7 +234,7 @@ function AdminWorkspace() {
           <p className="admin-v2-nav-label admin-v2-extra-title">More operations</p>
           {operations.map(navButton)}
           <p className="admin-v2-nav-label">Finance</p>{navButton("payments")}
-          <p className="admin-v2-nav-label">Growth</p>{navButton("interest")}{navButton("brands")}{navButton("merch")}{navButton("trending-games")}
+          <p className="admin-v2-nav-label">Growth</p>{navButton("interest")}{navButton("brands")}{navButton("merch")}{navButton("trending-games")}{IS_STAGING && navButton("themes")}
           <p className="admin-v2-nav-label">Management</p>
           {management.map(navButton)}
         </div>}
@@ -240,7 +247,7 @@ function AdminWorkspace() {
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
           {isHost && <Link className="admin-host-switch btn btn-white btn-sm" href="/host/">Switch to Host desk →</Link>}
         </div>
-      {tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+      {tab === "themes" && isMain && IS_STAGING ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}

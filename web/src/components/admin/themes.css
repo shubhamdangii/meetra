@@ -1,0 +1,48 @@
+.mg-themes{color:#304404;max-width:1050px;margin:auto;min-width:0}
+.mg-themes :is(h2,h3,p){margin:0;letter-spacing:normal}
+.mg-themes h2{font-size:clamp(22px,3vw,32px);margin:4px 0}
+.mg-themes p{font-size:14px;line-height:1.5;color:#526044}
+.mg-themes small{font-size:11px;font-weight:800;letter-spacing:.08em}
+.mt-live,.mt-actions,.mt-library{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px}
+.mt-live a,.mt-actions p button{text-decoration:underline;text-underline-offset:3px;color:#304404;font-weight:700;font-size:14px}
+.mt-mode{display:grid;grid-template-columns:repeat(3,1fr);background:#ebefdF;padding:5px;gap:3px;margin:22px 0 8px;border-radius:18px}
+.mt-mode button{background:transparent;font-weight:700;font-size:clamp(12px,2vw,15px);color:#435330;min-height:44px;border-radius:14px;padding:0 3px}
+.mt-mode button[aria-pressed=true],.mt-art small{background:#304404;color:#fff}
+.mt-preview,.mt-art{background:radial-gradient(ellipse at 75% 40%,var(--glow),transparent 70%),var(--paper-season);color:var(--ink-season)}
+.mt-preview{border:1px solid #dce3ce;border-radius:22px;padding:clamp(15px,3vw,34px);margin:17px 0 24px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px;overflow:hidden}
+.mt-preview h3{font-size:clamp(21px,2.6vw,38px);letter-spacing:-.045em;line-height:1.14;color:inherit;margin:10px 0 16px}
+.mt-preview s{text-decoration:line-through #ef4387 3px}
+.mt-preview i{border-bottom:3px solid #eff72c}
+.mt-preview div>span{display:inline-block;border-radius:30px;background:#f3ff25;color:#304404;font-size:12px;font-weight:750;padding:8px 14px}
+.mt-prints{display:flex;align-items:center;justify-content:center;position:relative;padding:20px 0 8px}
+.mt-prints figure{margin:0;width:32%;max-width:140px;padding:5px;background:white;box-shadow:0 5px 15px #41260222;transform:rotate(-7deg)}
+.mt-prints figure:nth-child(2){transform:translateY(8%) rotate(3deg);z-index:1}
+.mt-prints figure:nth-child(3){transform:rotate(7deg)}
+.mt-prints img{display:block;width:100%;aspect-ratio:1.3;object-fit:cover}
+.mt-prints figcaption{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;color:#304404;font-size:11px;padding:4px 0}
+.mt-prints .mg-charm{position:absolute;right:0;top:-12px;width:46px}
+.mt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,45%),1fr));gap:12px;margin:14px 0}
+.mt-grid button{background:white;border:1px solid #dce3ce;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;padding:0;text-align:left;position:relative;min-width:0;color:#304404}
+.mt-grid button[aria-pressed=true]{outline:3px solid #486213;outline-offset:1px}
+.mt-grid button[aria-pressed=true]::after{content:"✓";position:absolute;top:7px;right:6px;border-radius:50%;background:#304404;color:white;text-align:center;width:22px;line-height:22px}
+.mt-art{width:100%;height:80px;display:grid;place-items:center;position:relative}
+.mt-art small{position:absolute;left:4px;top:5px;border-radius:12px;padding:2px 5px;font-size:10px;letter-spacing:0}
+.mt-art svg{width:46px;filter:drop-shadow(0 4px 3px #0001)}
+.mt-title{display:block;font-size:12px;padding:10px;line-height:1.35}
+.mt-title b{display:block;font-size:14px;margin-top:2px}
+.mt-actions{position:sticky;bottom:8px;z-index:5;padding:12px;background:#fff;border:1px solid #dce3ce;border-radius:18px;box-shadow:0 6px 22px #30440416}
+.mt-actions>div{display:flex;gap:8px;flex-wrap:wrap}
+.mt-actions .btn{font-size:14px;min-height:44px;padding:8px 14px}
+.mg-themes button:disabled{opacity:.56;cursor:default}
+.mg-themes button:focus-visible{outline:3px solid #bc2360;outline-offset:2px}
+@media(max-width:700px){
+ .mt-preview{grid-template-columns:1fr}
+ .mt-prints{width:min(95%,315px);margin:auto}
+ .mt-actions{bottom:calc(86px + env(safe-area-inset-bottom));padding:9px}
+ .mt-actions>div{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .mt-actions .btn{padding:6px;font-size:12px;white-space:normal;line-height:1.25}
+ .mt-grid{gap:9px}
+ .mt-title b{font-size:13px}
+ .mt-library h3{font-size:18px}
+}
+.mt-grid button{scroll-margin-bottom:210px}
