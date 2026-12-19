@@ -12,11 +12,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: 52a170ccffb4ba655c671dff198b8f0f159a8e0b
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: |
-          ls .github/workflows
-          ls supabase/migrations | grep -Ei 'security|trending|theme|admin|mfa'
-          git grep -il 'admin_homepage_trending' supabase
-          git grep -l 'STAGING' docs | head -25
-          ls web/tests | head -35
-          ls web/public/images/template-covers | head -90
-          ls web/tests/db | head -40
+          npm install --prefix /tmp/db @electric-sql/pglite@0.3.14 --no-audit
+          PGLITE_MODULE=/tmp/db/node_modules/@electric-sql/pglite/dist/index.js node web/tests/audit/homepage-theme-db.mjs
+      - working-directory: web
+        run: |
+          npm ci --no-fund --no-audit
+          npm run typecheck
+          npm run test:unit -- site-themes
+          npm run build
+          HOST_CHROMIUM_PATH=/usr/bin/google-chrome ADMIN_TEST_BASE_PATH=/meetra-staging PROFILE_FILTER='seasonal themes' THEME_QA=1 node tests/audit/admin-desk-regression.cjs
+        env:
+          NEXT_PUBLIC_APP_ENV: staging
+          NEXT_PUBLIC_SUPABASE_URL: https://xzpujadspyhrtassekkd.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_isolated_test_only
+          NEXT_PUBLIC_SITE_URL: https://shubhamdangii.github.io/meetra-staging
+          NEXT_PUBLIC_BASE_PATH: /meetra-staging
