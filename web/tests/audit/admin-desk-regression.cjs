@@ -9,9 +9,18 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
+ let mockHttp=null;
+ const useHttpMock=!!(process.env.HOST_WEBKIT||process.env.HOST_HTTP_FIXTURE);
+ const server=http.createServer(async (req,res)=>{
+  const requestUrl=new URL(req.url,origin);
+  if(requestUrl.pathname.startsWith('/__mock_supabase/')){
+   if(!mockHttp)return res.writeHead(503).end('Isolated fixture missing');
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks).toString();
+   try{await mockHttp({request:()=>({url:()=>requestUrl.href,method:()=>req.method,headers:()=>req.headers,postDataJSON:()=>body?JSON.parse(body):null}),fulfill:({status=200,headers={},contentType,body})=>{res.writeHead(status,{...headers,...(contentType?{'content-type':contentType}:{})});res.end(status===204?undefined:body);}});}catch(err){console.error('Isolated HTTP fixture failed',String(err));if(!res.headersSent)res.writeHead(500);res.end();}return;
+  }
+  let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];
- async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
+ async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,sameOriginMock=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
@@ -23,10 +32,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  // Isolate the browser's fake API from WebKit's cross-origin network interception.
+  // Actual application fetch logic still runs; no target request can reach Supabase.
+  if(sameOriginMock)await ctx.addInitScript(()=>{
+   const originalFetch=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    const address=new URL(input instanceof Request?input.url:String(input),location.href);
+    if(/^[a-z0-9-]+\.supabase\.co$/i.test(address.hostname)){
+     const mock=new URL('/__mock_supabase'+address.pathname+address.search,location.origin);
+     return input instanceof Request?originalFetch(new Request(mock,input),init):originalFetch(mock,init);
+    }
+    return originalFetch(input,init);
+   };
+  });
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-xzpujadspyhrtassekkd-auth-token',JSON.stringify(s));localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
-  await ctx.route('**/*',async r=>{
-   const req=r.request(),url=new URL(req.url());if(url.origin===origin)return r.continue();
+  const mockRoute=async r=>{
+   const req=r.request(),url=new URL(req.url());if(url.origin===origin){if(!url.pathname.startsWith('/__mock_supabase/'))return r.continue();url.pathname=url.pathname.slice('/__mock_supabase'.length);}
+   const cors={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -36,8 +60,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
-   else if(op==='city_admin_operations')data={pending:0,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
+   else if(op==='my_host' && state.mockHost!==undefined)data=state.mockHost;
+   else if(op==='public_host' && state.mockPublicHost!==undefined)data=state.mockPublicHost;
+   else if(op==='host_my_events' && state.mockEvents!==undefined)data=state.mockEvents;
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
+   else if(op==='city_admin_operations')data={pending:0,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
+   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
@@ -73,7 +101,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
    else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
-   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
@@ -110,9 +137,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private')data=[state.private[i]];
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
-   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+   return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  };
+  const httpFixture=useHttpMock&&sameOriginMock;
+  if(httpFixture)mockHttp=mockRoute;
+  await ctx.route('**/*',r=>{
+   if(httpFixture&&new URL(r.request().url()).pathname.startsWith('/__mock_supabase/'))return r.continue();
+   return mockRoute(r);
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(initial!==null){await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();}
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
@@ -558,6 +591,107 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    failAccess = false;
    await retry.click();
    await expect(p.getByText('Host Studio · Verified host', {exact:true})).toBeVisible();
+   await close(f);
+ });
+ for(const width of [320,393,1280]) await check('host completed events summary '+width,async()=>{
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
+   const host={id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Test'};
+   const event={...f.state.plans[1],host_id:74,title:'Completed mountain meetup',display_status:'completed',seats:8,confirmed:8,attended:8,pending:0};
+   const upcoming={...f.state.plans[3],host_id:74,title:'Upcoming board meetup',display_status:'active',confirmed:3,attended:0,pending:1};
+   const cancelled={...event,id:809,plan_ref:'cancelled-809',title:'Cancelled meetup',status:'cancelled',display_status:'cancelled',confirmed:0,attended:0};
+   const draft={...upcoming,id:810,plan_ref:'draft-810',title:'Draft meetup',status:'draft',display_status:'draft',confirmed:0,pending:0};
+   let rows=[event,upcoming,cancelled,draft];
+   f.state.mockHost=host; f.state.mockEvents=rows;
+   await p.goto(base+'/host/?dashboard=1');
+   await expect(p.locator('.hd-head')).toBeVisible({timeout:20000});
+   const stat=(label)=>p.locator('.hs-overview-stats > div').filter({has:p.getByText(label,{exact:true})}).locator('strong');
+   await expect(stat('Completed events')).toHaveText('1');
+   await expect(stat('Guests attended')).toHaveText('8');
+   await expect(stat('Upcoming events')).toHaveText('1');
+   await expect(stat('Confirmed upcoming guests')).toHaveText('3');
+   const save=async(name)=>{if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,name+'-'+width+'.png')});};
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await save('overview');
+   await p.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:/My events/}).click();
+   const completed=p.locator('.hs-event-counts').getByRole('button',{name:/Completed/});
+   await expect(completed).toContainText('1');
+   await completed.click();
+   await expect(p.locator('.hd-ev')).toHaveCount(1);
+   await expect(p.locator('.hd-ev')).toContainText('8 guests attended');
+   await expect(p.locator('.hd-ev')).not.toContainText(/seats left|who.s coming/i);
+   await expect(p.locator('.hd-group-heading')).toContainText('Completed');
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await save('completed');
+   await p.getByLabel('My event status').selectOption('cancelled');
+   await expect(p.locator('.hd-ev')).toHaveCount(1);
+   await expect(p.locator('.hd-group-heading')).toContainText('Cancelled');
+   await p.getByLabel('My event status').selectOption('active');
+   await expect(p.locator('.hd-ev')).toHaveCount(1);
+   await expect(p.locator('.hd-ev')).toContainText('seats left');
+   await p.getByLabel('My event status').selectOption('draft');
+   await expect(p.locator('.hd-ev')).toContainText('Draft meetup');
+   f.state.mockEvents=rows=[{...event,attended:7},...rows.slice(1)];
+   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await p.getByRole('button',{name:'Overview',exact:true}).click();
+   await expect(stat('Guests attended')).toHaveText('7');
+   const older=Array.from({length:11},(_,i)=>({...event,id:900+i,plan_ref:'older-'+i,title:'Older meetup '+i,attended:0,confirmed:0,starts_at:new Date(Date.parse(event.starts_at)-(i+1)*86400000).toISOString(),ends_at:new Date(Date.parse(event.ends_at)-(i+1)*86400000).toISOString()}));
+   f.state.mockEvents=rows=[...rows,...older];
+   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await expect(stat('Completed events')).toHaveText('12');
+   await p.getByRole('button',{name:/Last completed event/}).click();
+   await expect(p.locator('.hd-ev')).toHaveCount(10);
+   await expect(p.locator('.hd-ev').first()).toContainText('Completed mountain meetup');
+   await p.getByLabel('Sort events').selectOption('soon');
+   await expect(p.locator('.hd-ev').first()).toContainText('Older meetup 10');
+   await p.getByLabel('Sort events').selectOption('recent');
+   await expect(p.locator('.hd-ev').first()).toContainText('Completed mountain meetup');
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ for(const width of [320,393,1280]) await check('compact host profile '+width,async()=>{
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
+   const host={id:74,name:'Asha Verma',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Friendly meetups and weekend trips.'};
+   f.state.mockHost=host;
+   f.state.mockPublicHost={...host,city:'jaipur',photo_url:null,gallery:[],reviews:[{rating:5,comment:'Wonderful meetup with a lovely group.',first_name:'Guest',event:'Mountain meetup',at:new Date().toISOString()}],events:[]};
+   await p.goto(base+'/host-profile/?id=74');
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:15000});
+   await expect(p.getByRole('link',{name:'Edit host profile'})).toBeVisible();
+   await expect(p.getByRole('link',{name:'Host Dashboard',exact:true}).last()).toBeVisible();
+   const measure=()=>p.locator('.hp2').evaluate(el=>{const r=x=>el.querySelector(x).getBoundingClientRect();return {cover:r('.hp2-cover').height,avatar:r('.hp2-av').width,head:r('.hp2-head').height,stats:r('.hp2-stats').height,statsBottom:r('.hp2-stats').bottom,overflow:document.documentElement.scrollWidth-innerWidth}});
+   await expect.poll(async()=>Math.abs(await p.locator('.hp2-av').evaluate(e=>e.getBoundingClientRect().width-e.offsetWidth)),{timeout:5000}).toBeLessThan(1);
+   const m=await measure();
+   console.log('PROFILE_LAYOUT',width,JSON.stringify(m));
+   if(width<600){expect(m.cover).toBeLessThanOrEqual(140);expect(m.avatar).toBeLessThanOrEqual(80);expect(m.head).toBeLessThanOrEqual(180);expect(m.stats).toBeLessThanOrEqual(160);}
+   else expect(m.cover).toBeLessThanOrEqual(245);
+   expect(m.overflow).toBeLessThanOrEqual(1);
+   await expect(p.locator('.hp2-stat')).toHaveCount(4);
+   await expect(p.locator('.hp2-list')).toContainText('Wonderful meetup');
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-own-'+width+'.png')});
+   f.state.mockHost=null;
+   await p.reload();
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:15000});
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'Edit host profile'})).toHaveCount(0);
+   await expect(p.locator('.hp2-cta').getByRole('button',{name:/Share/})).toBeVisible();
+   expect((await measure()).overflow).toBeLessThanOrEqual(1);
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-public-'+width+'.png')});
+   await close(f);
+ });
+ for(const width of [320,820]) await check('compact host profile long content '+width,async()=>{
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
+   const host={id:74,name:'AshaVermaLongNameForResponsiveHostProfileTesting',city_slug:'jaipur',status:'active',avg_rating:5,bio:'A'.repeat(250)};
+   f.state.mockHost=host;
+   const next=f.state.plans[3];Object.assign(next,{host_id:74,verified:true});
+   f.state.mockPublicHost={...host,city:'jaipur',photo_url:null,gallery:[],reviews:[{rating:5,comment:'R'.repeat(250),first_name:'LongReviewNameWithoutSpaces',event:'Mountain meetup',at:new Date().toISOString()}],events:[]};
+   await p.goto(base+'/host-profile/?id=74');
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:20000});
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'Edit host profile'})).toBeVisible();
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'See plans'})).toBeVisible();
+   const measureChecks=()=>p.locator('.hp2').evaluate(el=>{
+     const r=el.getBoundingClientRect(), selectors='.hp2-id h1,.hp2 .mg-breadcrumb [aria-current],.hp2-bio p,.hp2-list .top b,.hp2-list p,.hp2-cta .btn,.hp2-stat';
+     return [...el.querySelectorAll(selectors)].map(e=>{const b=e.getBoundingClientRect();return {outside:b.left<r.left-1||b.right>r.right+1,overflow:e.scrollWidth>e.clientWidth+1,short:e.matches('.hp2-cta .btn')&&b.height<43.5};});
+   });
+   await expect.poll(async()=> (await measureChecks()).every(c=>!c.outside&&!c.overflow&&!c.short),{timeout:5000}).toBe(true);
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-long-'+width+'.png')});
    await close(f);
  });
  for(const width of [390,1280]) await check('host studio mock '+width,async()=>{
