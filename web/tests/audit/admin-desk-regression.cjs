@@ -71,6 +71,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
    else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
+   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
@@ -647,8 +648,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
- await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(p.locator('.rq-st')).toContainText('Approved');await close(f)});
- await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;s.updateFail=true;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();s.updateFail=false;await p.getByRole('button',{name:'Approve',exact:true}).click();await expect(p.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
+ await check('approval stays blocked until a verified host and meeting details are present',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Assign a verified host before approving requests/)).toBeVisible();expect(s.updates).toHaveLength(0);Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:false});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Confirm the event’s venue and meeting point/)).toBeVisible();expect(s.updates).toHaveLength(0);await close(f)});
+ await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await d.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(d.locator('.rq-st')).toContainText('Approved');expect(s.seats[0].status).toBe('approved');await close(f)});
+ await check('seat update error retains request and unlocks retry',async()=>{const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});s.updateFail=true;await d.getByRole('button',{name:'Approve',exact:true}).click();await expect(d.getByText("Couldn't update: Unavailable",{exact:true})).toBeVisible();expect(s.seats[0].status).toBe('pending');s.updateFail=false;await d.getByRole('button',{name:'Approve',exact:true}).click();await expect(d.locator('.rq-st')).toContainText('Approved');expect(s.updates.length).toBe(2);await close(f)});
  await check('WhatsApp drafts on mobile follow the approved booking with current timing and venue release',async()=>{
    const f=await fixture({width:390}),{page:p,state:s,ctx}=f;
    Object.assign(s.plans[3],{host_id:17,host_name:'Riya',price:0,price_type:'free'});
@@ -743,12 +745,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('a guest cancellation or party size change wins over a stale approval',async()=>{
    for(const change of [{status:'cancelled'},{party_size:3}]){
-     const f=await fixture(),{page:p,state:s}=f;
+     const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();
      await expect(p.locator('.rq-id')).toContainText('Test Guest');
+     await p.getByRole('button',{name:/Review request for Test Guest/}).click();
      Object.assign(s.seats[0],change);
      await p.getByRole('button',{name:'Approve',exact:true}).click();
-     await expect(p.getByText(/Request changed. Review the refreshed list/)).toBeVisible();
+     await expect(p.getByText(/Request changed. Review the refreshed list/).filter({visible:true}).first()).toBeVisible();
      expect(s.seats[0].status).toBe(change.status??'pending');
+     expect(s.seats[0].party_size).toBe(change.party_size??1);
+     expect(s.updates).toHaveLength(1);
      await close(f);
    }
  });
