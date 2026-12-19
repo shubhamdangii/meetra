@@ -240,5 +240,5 @@
 }
 
 @media(min-width:821px) and (max-height:740px){.swipePage{padding-top:6px}.swipePage .heading h1{font-size:clamp(29px,3vw,34px)}.swipePage .tabs{margin:6px 0}.swipePage .tabs button{padding:8px}.swipeLayout .body h2{font-size:24px}.swipeLayout .where{display:none}.swipeLayout .body{padding:6px 10px 8px}.swipeLayout .cardButtons{margin-top:6px}.swipeLayout .cardButtons>*{min-height:36px}.swipeLayout .summary{font-size:12px}.swipeLayout .actions{gap:6px}.swipeLayout .stage{margin-bottom:8px;height:var(--discover-stage-height,clamp(340px,calc(100svh - 270px),500px))}}
-@media(min-width:821px) and (max-width:899px){.swipeLayout .photo{min-height:200px}.swipeLayout .body{padding:8px 12px 10px}}
+@media(min-width:821px) and (max-width:899px){.swipeLayout .photo{min-height:200px}.swipeLayout .body{padding:8px 12px 10px}.swipeLayout .ghostMid{transform:translateY(4px) scale(.98)}.swipeLayout .ghostBack{transform:translateY(7px) scale(.96)}}
 @media(min-width:821px) and (max-height:650px){.swipePage .heading .eyebrow{display:none}.swipePage .heading h1{margin-top:0}.swipePage .tabs button{padding:6px}.swipeLayout .vote{min-height:32px}.swipeLayout .intro{margin-bottom:4px}}
