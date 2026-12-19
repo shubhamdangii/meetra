@@ -588,7 +588,7 @@ export function SwapHero() {
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
             <Link prefetch={false} className="btn btn-sun hero-explore" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups</Link>
-            <Link prefetch={false} className="btn btn-white hero-swipe" href="/swipe/"><span className="swipe-cue" aria-hidden="true"><i /><i /></span>Swipe right for events</Link>
+            <SwipeToEvents />
           </div>
         </div>
         <HangingHeroCards month={month}/>
@@ -1183,4 +1183,60 @@ export function HomepageTrendingGames() {
       {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
+}
+
+/* Hero slider: the page opens only when the card is dragged to the right.
+   A tap only nudges the card; keyboard Enter opens it, and screen readers also get a hidden plain link. */
+function SwipeToEvents() {
+  const router = useRouter();
+  const track = useRef<HTMLAnchorElement>(null);
+  const drag = useRef<{ id: number; x0: number; y0: number; max: number; active: boolean } | null>(null);
+  const opened = useRef(false);
+  const dragged = useRef(false);
+  const [x, setX] = useState(0);
+  const [held, setHeld] = useState(false);
+  const [nudge, setNudge] = useState(0);
+  const open = () => { if (opened.current) return; opened.current = true; buzz(); router.push("/swipe/"); };
+  return (<>
+    <Link
+      ref={track}
+      prefetch={false}
+      href="/swipe/"
+      className={`btn btn-white hero-swipe${held ? " is-dragging" : ""}${x > 0 ? " is-moved" : ""}`}
+      aria-label="Swipe right for events"
+      style={{ "--swipe-x": `${x}px` } as CSSProperties}
+      onClick={e => { if (e.detail !== 0) { e.preventDefault(); if (!dragged.current && !x) setNudge(n => n + 1); } dragged.current = false; }}
+      onDragStart={e => e.preventDefault()}
+      onPointerDown={e => {
+        dragged.current = false;
+        if (e.button !== 0 || opened.current) return;
+        const el = track.current, knob = el?.querySelector<HTMLElement>(".swipe-knob");
+        if (!el || !knob) return;
+        drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, max: Math.max(0, el.clientWidth - knob.offsetWidth - 2 * knob.offsetLeft), active: false };
+      }}
+      onPointerMove={e => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+        if (!d.active) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return; }
+          if (dx < 6) return;
+          d.active = true; dragged.current = true; setHeld(true); e.currentTarget.setPointerCapture(e.pointerId);
+        }
+        setX(Math.min(d.max, Math.max(0, dx)));
+      }}
+      onPointerUp={e => {
+        const d = drag.current; drag.current = null; setHeld(false);
+        if (!d || d.id !== e.pointerId || !d.active) return;
+        const dx = Math.min(d.max, Math.max(0, e.clientX - d.x0));
+        if (d.max && dx >= d.max * 0.7) { setX(d.max); open(); } else setX(0);
+      }}
+      onPointerCancel={() => { drag.current = null; setHeld(false); setX(0); }}
+    >
+      <span className="swipe-knob" key={nudge} data-nudge={nudge > 0 || undefined} aria-hidden="true"><span className="swipe-cue"><i /><i /></span></span>
+      <span className="swipe-label">Swipe right for events</span>
+      <span className="swipe-arrows" aria-hidden="true">›››</span>
+    </Link>
+    <Link prefetch={false} href="/swipe/" className="visually-hidden">Open Discover meetup ideas</Link>
+  </>);
 }
