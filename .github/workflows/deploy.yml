@@ -67,6 +67,10 @@ jobs:
         run: node tests/regression/progressive-page-loading.test.cjs --browser
         env:
           SPEED_BASE_PATH: ""
+      - name: Verify landing carousel event date
+        run: node tests/regression/city-carousel-date.test.cjs --browser
+        env:
+          SPEED_BASE_PATH: ""
       - name: Verify resource optimization safeguards
         run: node tests/regression/performance-resources.test.cjs
       - name: Verify Discover full cards, touch and mouse interactions
