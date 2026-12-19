@@ -183,7 +183,7 @@ export default function LoginPage() {
             <div className="setup-note"><b>Login didn&apos;t finish.</b> {errText ? errText.replace(/\+/g, " ") : "Google sent you back, but this browser blocked the last step."}<br />
               Try again. If it keeps happening: turn off ad/tracker blocking for this site (in Brave: the lion icon → Shields off), or use Chrome or an incognito window.</div>
           )}
-          {auth.enabled && inApp && !auth.session && (
+          {auth.enabled && CONFIG.loginWithGoogle && inApp && !auth.session && (
             <div className="setup-note"><b>Open this page in Chrome or Safari to log in.</b> Google blocks login inside Instagram and WhatsApp.
               Tap <b>⋮</b> or <b>…</b> at the top → <b>Open in browser</b>.{" "}
               <button type="button" className="btn btn-white btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard?.writeText(window.location.href).then(() => setMsg("Link copied. Paste it in Chrome or Safari."), () => {}); }}>Copy link</button>
@@ -201,10 +201,10 @@ export default function LoginPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
-                <p>Log in to request seats. New here? Google creates your account in one tap, or sign up with email.</p>
+                <p>Log in to request seats and view your passes. New here? Sign up below.</p>
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                {auth.enabled && <><div className="or">or use email</div><EmailBox showTypingNote={!desktop} /></>}
-                {CONFIG.loginWithGoogle && showWa && <div className="or">or</div>}
+                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox showTypingNote={!desktop} /></>}
+                {auth.enabled && showWa && <div className="or">or</div>}
                 {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
               </motion.section>

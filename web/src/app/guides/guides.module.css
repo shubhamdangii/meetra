@@ -15,3 +15,11 @@
 .guideList li { border: 1px solid rgba(80,80,55,.22); border-radius: 18px; background: var(--paper); padding: 1.1rem; }
 .guideList h2 { font-size: 1.18rem; }
 @media (max-width: 600px) { .guideList { grid-template-columns: 1fr; } }
+
+.guideList li { position:relative; border-color:var(--mg-hair); padding:20px; box-shadow:var(--mg-lift) }
+.guideList h2 {display:flex;align-items:flex-start;gap:14px;justify-content:space-between}
+.guideList h2::after {content:"↗";border-radius:50%;display:grid;place-items:center;flex:0 0 32px;height:32px;background:#eef5d9;color:var(--olive)}
+.guide .guideList h2 a {text-decoration:none}
+.guideList h2 a::after {content:"";position:absolute;inset:0}
+.guideList li:hover,.guideList li:focus-within {border-color:#87a05d}
+.guideList p {font-size:15px;line-height:1.55;color:#475933}

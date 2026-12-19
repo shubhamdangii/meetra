@@ -23,14 +23,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
-  if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
+  if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-xzpujadspyhrtassekkd-auth-token',JSON.stringify(s));localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
   await ctx.route('**/*',async r=>{
    const req=r.request(),url=new URL(req.url());if(url.origin===origin)return r.continue();
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
-   if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
+   if(op==='homepage_theme')data=state.theme||{mode:'default',month:null,revision:0};
+   else if(op==='admin_set_homepage_theme')data=state.theme={mode:body.p_mode,month:body.p_month,revision:body.p_revision+1};
+   else if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
@@ -114,6 +116,55 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ for (const width of [320,390,821,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
+   const f=await fixture({width,verified:true,initial:'/admin/?tab=requests'}),p=f.page;
+   if(await p.locator('.admin-v2-more').isVisible()){
+     const title=p.locator('.admin-v2-primary button span').first();
+     expect(await title.evaluate(e=>e.offsetHeight <= parseFloat(getComputedStyle(e).lineHeight)+1)).toBe(true);
+     await p.locator('.admin-v2-more').click();
+   }
+   const tools=p.getByRole('searchbox',{name:'Find more admin tools'});
+   await tools.fill('no result');
+   await expect(p.locator('.admin-v2-extra')).toContainText('No tools found');
+   await tools.fill('approval');
+   await expect(p.locator('.admin-v2-extra button')).toHaveCount(1);
+   await tools.press('Enter');
+   await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Approvals');
+   await p.goto(base+'/profile/');
+   const nav=p.getByRole('navigation',{name:'Profile sections'});
+   await expect(nav).toBeVisible();
+   for(const target of ['phone-card','profile-settings','pf-completion-title']){
+     await nav.locator('a[href="#'+target+'"]').click();
+     await expect(p.locator('#'+target)).toBeInViewport();
+   }
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ if(process.env.THEME_QA)for(const width of [360,1366])await check('seasonal themes '+width,async()=>{
+  const f=await fixture({width,verified:true,initial:'/admin/?tab=themes'}),p=f.page;
+  const cards=p.locator('.mt-grid button'), apply=p.locator('.mt-actions .btn-sun');
+  await expect(cards).toHaveCount(12);
+  const home=await f.ctx.newPage();await home.goto(base+'/');
+  const hero=home.locator('.swap-hero');
+  await expect(hero).toBeVisible();
+  await expect(hero).not.toHaveAttribute('data-season',/./);
+  for(let m=1;m<=12;m++){
+   await cards.nth(m-1).click({timeout:4000});
+   expect(f.state.theme?.revision||0).toEqual(m-1);
+   await apply.click({timeout:4000});
+   await expect(hero).toHaveAttribute('data-season',String(m));
+   await expect(hero.locator('.season-label')).toBeVisible();
+   for(const page of [p,home])expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await p.locator('.mt-mode button').nth(1).click();
+  await apply.click();
+  await expect(p.locator('.mt-live')).toContainText('Automatic');
+  await expect(hero).toHaveAttribute('data-season',String(new Date(Date.now()+19800000).getUTCMonth()+1));
+  await p.locator('.mt-actions .btn-white').click();
+  await expect(hero).not.toHaveAttribute('data-season',/./);
+  await expect(p.locator('.mt-live')).toContainText('Original Minglos');
+  await close(f);
+ });
  for(const width of [320,390,768,1366]) await check('merchandise queue responsive filtering and saved status at '+width,async()=>{
    const f=await fixture({width,initial:'/'}),p=f.page;
    const rows=Array.from({length:55},(_,i)=>({id:i+1,item:i===1?'board-games-tote':'sunrise-trek-cap',colour:'Ink',size:'One size',member_name:'Member '+(i+1),phone:i<2?'+919000000001':null,contact_ok:i!==1,fulfilment_status:i===1?'contacted':'interested',created_at:new Date().toISOString(),total_count:55}));
