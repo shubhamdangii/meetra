@@ -15,7 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { isSoloEvent } from "@/lib/tribes";
 import { cancellationNotice } from "@/lib/booking-cancellation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
 import { matchesBrowsingCity } from "@/lib/browsing-city";
@@ -92,6 +92,33 @@ function subscribeDesktopEvent(onChange: () => void) {
   const media = window.matchMedia(desktopEventQuery);
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
+}
+
+// Match the portrait to the title + booking card, not the browser's viewport height.
+function DesktopEventHero({ children, hasPoster }: { children: React.ReactNode; hasPoster: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const hero = root.current;
+    const book = hero?.querySelector<HTMLElement>("#book");
+    const column = hero?.querySelector<HTMLElement>("[data-event-booking]");
+    if (!hero || !book || !column || !hero.querySelector('img[src*="/template-covers/vision-board/"]')) return;
+    let raf = 0;
+    const fit = () => {
+      const available = hero.clientWidth;
+      const height = book.getBoundingClientRect().bottom - column.getBoundingClientRect().top;
+      if (!available || height <= 0) return;
+      // Keep enough room for the form even on narrower laptop displays.
+      const width = Math.round(Math.min(available * 0.46, height * 3 / 4));
+      if (hero.style.getPropertyValue("--event-portrait-width") !== width + "px")
+        hero.style.setProperty("--event-portrait-width", width + "px");
+    };
+    const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+    fit();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(hero); resize.observe(book); resize.observe(column);
+    return () => { resize.disconnect(); cancelAnimationFrame(raf); };
+  }, [hasPoster]);
+  return <div ref={root} className={styles.desktopHero} data-has-poster={hasPoster}>{children}</div>;
 }
 
 export default function EventPage({ eventId, initialSummary, publicVenue }: { eventId?: string; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null }) {
@@ -597,9 +624,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       </div>
       {desktop ? (
         <div className={styles.desktop}>
-          <div className={styles.desktopHero} data-has-poster={!!poster}>
+          <DesktopEventHero key={e.id} hasPoster={!!poster}>
             {poster && <div className={styles.desktopPoster}>{poster}</div>}
-            <div className={styles.desktopBooking}>
+            <div className={styles.desktopBooking} data-event-booking>
               {heading}
               {booking}
               <nav className={styles.detailLinks} aria-label="Event section links">
@@ -608,7 +635,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 {!ended && <a href="#before">Before you go</a>}
               </nav>
             </div>
-          </div>
+          </DesktopEventHero>
           <div className={styles.detailGrid} id="event-details">
             <section className={styles.detailCard} aria-labelledby="expect-title">
               <h2 id="expect-title">What to expect</h2>

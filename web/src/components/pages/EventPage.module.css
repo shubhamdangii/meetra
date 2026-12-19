@@ -100,6 +100,10 @@
   gap: clamp(24px, 3vw, 48px);
   align-items: start;
 }
+/* The portrait must follow the booking content, not 80svh (which changes with browser zoom). */
+.desktopHero:has(.desktopPoster img[src*="/template-covers/vision-board/"]) {
+  grid-template-columns: minmax(0, min(46%, var(--event-portrait-width, 480px))) minmax(0, 1fr);
+}
 .desktopHero[data-has-poster="false"] { grid-template-columns: minmax(0, 680px); }
 .desktopPoster, .desktopBooking { min-width: 0; }
 .desktopPoster :global(.ev-hero) { border-radius: 18px; box-shadow: var(--sh); }
