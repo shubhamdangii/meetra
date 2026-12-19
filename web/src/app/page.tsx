@@ -28,6 +28,13 @@ export default async function HomePage() {
   const cities = IS_STAGING ? await readPublicRows<{slug:string;name:string}>("cities",
     new URLSearchParams({select:"slug,name",is_live:"eq.true",order:"name.asc"})) : [];
   const first=cities[0];
+  // Use only public recap keys for first paint. Live settings take over on
+  // hydration, including a switch back to automatic after the export.
+  const [snapshot]=first ? await readPublicRows<{photo_order?:Record<string,string[]>}>(
+    "homepage_theme", new URLSearchParams({select:"photo_order"})) : [];
+  const savedOrder=snapshot?.photo_order?.[first?.slug];
+  const initialOrder=Array.isArray(savedOrder) && savedOrder.every(key=>/^recap-[0-9]+$/.test(key))
+    ? savedOrder : undefined;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
@@ -39,7 +46,7 @@ export default async function HomePage() {
          document.head.appendChild(style);
        }
     }catch{}`}}/>}
-      <SwapHero initialCity={first} />
+      <SwapHero initialCity={first} initialOrder={initialOrder} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
         <Suspense fallback={null}><LandingDiscovery /></Suspense>
