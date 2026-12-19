@@ -407,6 +407,31 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const subtitle = subtitleParts.join(" · ");
   const galleryLabel = media?.pastLabel ?? `Photos from ${e.title}`;
   const photoStrip = gallery.length > 1 && <PhotoStrip photos={gallery.map((src) => ({ src }))} label={galleryLabel} />;
+  const visionBoardDetails = !ended && e.id === "x1133-bhilwara-20261224";
+  const introText = visionBoardDetails
+    ? e.blurb.replace("Your ₹999 ticket includes a canvas, photos for your vision board, Fevicol (glue), all other craft materials, snacks and beverages. ", "")
+    : e.blurb;
+  const workshopInclusions = visionBoardDetails && (
+    <section className={styles.workshopInclusions} aria-labelledby="workshop-inclusions-title">
+      <figure className={styles.workshopPhoto}>
+        <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/vision-board-workshop-inspiration.webp`}
+          alt="Vision board collage with cut-out photographs, craft supplies, snacks and drinks"
+          width={960} height={720} loading="lazy" decoding="async" />
+        <figcaption>Workshop inspiration · illustrative image</figcaption>
+      </figure>
+      <div className={styles.workshopCopy}>
+        <h3 id="workshop-inclusions-title">What’s included in ₹{e.price.toLocaleString("en-IN")}</h3>
+        <ul>
+          <li>Canvas for your vision board</li>
+          <li>Photos and collage materials</li>
+          <li>Fevicol and all craft supplies</li>
+          <li>Snacks and beverages</li>
+          <li>Your finished vision board to take home</li>
+        </ul>
+        <p>Just bring yourself. All materials are provided.</p>
+      </div>
+    </section>
+  );
   const agenda = e.steps.length > 0 && (
     <ol className="timeline">
       {e.steps.map((step, i) => (
@@ -583,7 +608,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           <div className={styles.detailGrid} id="event-details">
             <section className={styles.detailCard} aria-labelledby="expect-title">
               <h2 id="expect-title">What to expect</h2>
-              <EventIntro key={e.id} text={e.blurb} desktop />
+              <EventIntro key={e.id} text={introText} desktop />
+              {workshopInclusions}
               {agenda}
               {whoComing}
             </section>
@@ -614,7 +640,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           <div className={`ev-layout ${styles.layout}`}>
             <div>
               {poster}
-              <EventIntro key={e.id} text={e.blurb} />
+              <EventIntro key={e.id} text={introText} />
+              {workshopInclusions}
               {photoStrip && <details className={styles.disclosure} id="photos">
                 <summary>{media?.pastLabel ?? (recap.length ? "Event photos" : "Photos from past meetups")}</summary>
                 {photoStrip}

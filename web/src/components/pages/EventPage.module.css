@@ -220,3 +220,35 @@
   .toolbar .actions {width:100%}
   .toolbar .actions button {flex:1 1 auto;justify-content:center}
 }
+
+/* A compact, event-specific inclusion card; the image is inspiration, not past-event photography. */
+.workshopInclusions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 16px 0 20px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  color: var(--ink);
+}
+.workshopPhoto { margin: 0; min-width: 0; }
+.workshopPhoto img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.workshopPhoto figcaption { margin-top: 7px; color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+.workshopCopy { min-width: 0; }
+.workshopCopy h3 { margin: 0 0 10px; font-size: 21px; line-height: 1.25; letter-spacing: -.025em; }
+.workshopCopy ul { list-style: disc; padding-left: 19px; margin: 0; display: grid; gap: 7px; }
+.workshopCopy li { font-size: 14px; line-height: 1.45; padding-left: 2px; }
+.workshopCopy li::marker { color: #304404; }
+.workshopCopy p { font-size: 13px; margin: 12px 0 0; line-height: 1.5; color: var(--ink-2); }
+@media (min-width: 1024px) {
+  .workshopInclusions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 18px; padding: 16px; }
+}
