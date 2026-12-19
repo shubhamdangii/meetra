@@ -486,3 +486,8 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] Earlier staging CI WebKit passed six ordinary host dashboard/profile cases; its long-text check failed. The candidate corrects the long-text spacing and waits for layout stability; Chromium checks now pass. Final-candidate WebKit and physical devices have not been verified.
 - [x] No live data writes or database migrations. Album images are deduplicated across groups. The December 13 event had no event-linked uploads in the inspected data; unrelated imagery is not assigned to that event.
 - [ ] Production publish and live smoke verification are separate from these local candidate results.
+
+## Landing host introductions (19 Dec 2026 IST)
+- [x] Live public_hosts read confirmed empty bios for Shivang (142) and Akshita (191) and a nonempty Simran (189) bio. Event titles verify the short fallback text; no database writes.
+- [x] Local production export and isolated Chromium `landing host introductions` at 320, 393, 1366px: 3/3 passed after reproducing the missing description. Verified text, own-bio precedence, equal card heights, and no card overflow. Screenshots: host-intros-{320,393,1366}.png.
+- [ ] Physical devices and final WebKit not tested; authenticated booking and host flows not touched.

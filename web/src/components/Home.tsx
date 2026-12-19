@@ -300,6 +300,11 @@ export function Hosts() {
   const [ref, near] = useNearby<HTMLDivElement>(650);
   return near ? <VisibleHosts /> : <div ref={ref} style={{ minHeight: 220 }} />;
 }
+// Public event-based introductions, used only until these hosts add their own bio.
+const hostIntroFallback: Partial<Record<number, string>> = {
+  142: "Live music & jamming.",
+  191: "Vision board meetups.",
+};
 function VisibleHosts() {
   const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
@@ -315,7 +320,7 @@ function VisibleHosts() {
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
-            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
+            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note" style={{ minHeight: "2.7em" }}>{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
           </Link>
         </motion.div>
       ))}
