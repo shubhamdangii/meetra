@@ -38,3 +38,10 @@ for(const width of [390,1366]){
  await page.close();
 }
 }finally{await browser.close()}
+if(verify){
+ for(const key of ["delhi/15","ahmedabad/3","gouransh-live-bhilwara/1"]){
+  const res=await fetch(url+"images/recaps/"+key+".webp");
+  assert.ok(res.ok && res.headers.get('content-type')?.startsWith("image/"),key);
+  console.log("PASS published cover",key);
+ }
+}

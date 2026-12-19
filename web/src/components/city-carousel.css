@@ -13,5 +13,7 @@
 .cs-footer button:nth-of-type(2){font-size:13px}
 .cs-footer button:hover{background:#f4ff58}
 @container(max-width:400px){.cs-footer{font-size:13px;gap:3px}.cs-footer button{width:32px;height:32px}.cs-print{padding:7px}.cs-footer b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
-@media(min-width:601px){.swap-hero .swap-grid .swap-art:is(.cs-loading,.cityshot){box-sizing:border-box;height:clamp(330px,36vw,465px);padding:16px 8px;align-content:center}}
-@media(max-width:600px){.swap-hero .swap-grid .swap-art:is(.cs-loading,.cityshot){height:clamp(247px,78vw,303px);aspect-ratio:auto;box-sizing:border-box;margin-block:20px 8px;padding:0}}
+@media(min-width:601px){.swap-hero .swap-grid :is(.swap-art.cs-loading,.swap-art.cityshot,.cs-original){box-sizing:border-box;height:clamp(330px,36vw,465px);padding:16px 8px;align-content:center}}
+@media(max-width:600px){.swap-hero .swap-grid :is(.swap-art.cs-loading,.swap-art.cityshot,.cs-original){height:clamp(247px,78vw,303px);aspect-ratio:auto;box-sizing:border-box;margin-block:20px 8px;padding:0}}
+
+.cs-original{width:100%;min-width:0;display:grid;align-items:center}.cs-original .swap-art{max-width:100%}

@@ -31,6 +31,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
    if(op==='homepage_theme')data=state.theme||{mode:'default',month:null,revision:0};
+   else if(op==='city_carousel_photos')data=[];
+   else if(op==='admin_set_city_carousel')data=state.theme={mode:'default',month:null,photo_order:{[body.p_city]:body.p_keys},revision:body.p_revision+1};
    else if(op==='admin_set_homepage_theme')data=state.theme={mode:body.p_mode,month:body.p_month,revision:body.p_revision+1};
    else if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
@@ -137,6 +139,27 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
+ });
+ if(process.env.THEME_QA)for(const width of [390,1366])await check("city photos "+width,async()=>{
+  const f=await fixture({width,verified:true,initial:'/admin/?tab=themes'}),p=f.page;
+  await p.getByLabel('Photo city').selectOption('bhilwara',{timeout:8000});
+  const pick=p.locator('.cs-admin');
+  await pick.getByRole('button',{name:'Manual'}).click({timeout:6000});
+  await expect(pick.locator('.cs-options button')).toHaveCount(15);
+  await pick.locator('.cs-options button').nth(2).click();
+  await pick.locator('.cs-options button').first().click();
+  await pick.getByText('Save homepage photos').click();
+  await expect.poll(()=>f.state.theme?.photo_order?.bhilwara).toEqual(['recap-3','recap-1']);
+  const home=await f.ctx.newPage();
+  await home.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
+  await home.goto(base+'/');
+  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/3.webp$/);
+  await home.getByRole('button',{name:'Next photo',exact:true}).click({timeout:4000});
+  await expect(home.locator('.cityshot img')).toHaveAttribute('src',/1.webp$/);
+  await pick.getByRole('button',{name:'Automatic'}).click();
+  await pick.getByText('Save homepage photos').click();
+  await expect.poll(()=>f.state.theme?.photo_order?.bhilwara).toEqual([]);
+  await close(f);
  });
  if(process.env.THEME_QA)for(const width of [360,1366])await check('seasonal themes '+width,async()=>{
   const f=await fixture({width,verified:true,initial:'/admin/?tab=themes'}),p=f.page;

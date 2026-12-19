@@ -25,7 +25,8 @@ begin
  if not exists(select from public.cities where slug=p_city) or p_keys is null or cardinality(p_keys)>5
     or cardinality(p_keys)<>(select count(distinct k) from unnest(p_keys) k)
     or exists(select from unnest(p_keys) k where not (
-       (p_city='bhilwara' and k ~ '^recap-([1-9]|1[0-5])$') or
+       (p_city='ahmedabad' and k ~ '^recap-[1-8]$') or
+       (p_city in ('bhilwara','delhi') and k ~ '^recap-([1-9]|1[0-5])$') or
        exists (select from public.photo_diaries(p_city) d join public.event_photos p using(plan_ref)
                where d.city_slug=p_city and d.starts_at<=now() and 'photo-'||p.id=k)
     )) then raise exception 'Check photo selection and city'; end if;
