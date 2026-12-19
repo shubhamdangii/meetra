@@ -15,7 +15,8 @@ import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeCover, startsAt, runningCover } from "@/lib/events";
-import { MemoryImage, useHostedMemories } from "./Diary";
+import { MemoryImage, useDiaries, useHostedMemories } from "./Diary";
+import { pastEventPhoto } from "@/lib/pastEventPhotos";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
@@ -1001,26 +1002,35 @@ function VisibleReviews() {
   const { events: publicPaths } = usePublicContentPaths();
   const { city, byId } = useApp();
   const { data: reviews, loaded } = useFeaturedReviews(city);
+  const diaries = useDiaries(city);
+  const [expanded, setExpanded] = useState<string | null>(null);
   if (!loaded || !reviews.length) return null;
   return (
     <section className="wrap sec overheard">
-      <div className="sec-head"><div><span className="eyebrow">Overheard at the table</span><h2 className="h2">Come alone. <span className="serif">Leave with a group chat.</span></h2></div></div>
+      <div className="sec-head"><div><h2 className="h2">Overheard at the table.</h2><p className="muted">Real people. Real Minglos moments.</p></div></div>
       <Gallery label="Reviews" auto={7200}>
-          {reviews.map((r, k) => {
-            const e = byId(r.plan_ref);
-            const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
-            return (
-              <motion.figure key={r.first_name + r.created_at} className="oh-card" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55, ease, delay: Math.min(k, 3) * 0.08 }}>
-                <div className="oh-top">
-                  <blockquote>“{r.comment}”</blockquote>
-                </div>
-                <figcaption>
-                  <span><b>{r.first_name}</b> · {title}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></span>
-                  <Link href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
-                </figcaption>
-              </motion.figure>
-            );
-          })}
+        {reviews.map((r, k) => {
+          const e = byId(r.plan_ref);
+          const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
+          const photo = pastEventPhoto(r.plan_ref, diaries?.find(d => d.plan_ref === r.plan_ref)?.cover);
+          const id = r.first_name + r.created_at + k;
+          const comment = r.comment ?? "";
+          const long = comment.length > 155, open = expanded === id;
+          return (
+            <figure key={id} className="oh-card">
+              <span className="oh-stars" aria-label={`${r.rating} out of 5`}>{"★".repeat(Math.max(0, Math.min(5, r.rating)))}</span>
+              <div className="oh-top">
+                <blockquote>“{long && !open ? comment.slice(0, 155).trimEnd() + "…" : comment}”</blockquote>
+                {photo && <MemoryImage className="oh-thumb" src={photo} alt="" sizes="64px" loading="lazy" decoding="async" />}
+              </div>
+              {long && <button type="button" className="oh-read" aria-expanded={open} onClick={()=>setExpanded(open ? null : id)}>{open ? "Show less" : "Read full review"}</button>}
+              <figcaption>
+                <span><b>{r.first_name}</b>{title}</span>
+                <Link href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
+              </figcaption>
+            </figure>
+          );
+        })}
       </Gallery>
     </section>
   );
