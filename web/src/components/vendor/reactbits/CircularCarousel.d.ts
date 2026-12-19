@@ -7,6 +7,8 @@ export type CarouselController = {
 
 type CarouselItem = {
   src: string;
+  srcSet?: string;
+  sizes?: string;
   title: string;
   fallback?: string;
   subtitle?: string;

@@ -91,12 +91,19 @@
 }
 .shimmer {
   mask: var(--gift-mask) center / 100% 100% no-repeat;
-  background: linear-gradient(115deg, transparent 42%, #ecffccaa 49%, transparent 56%) 100% 0 / 245% 100% no-repeat;
+  overflow: hidden;
+}
+.shimmer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 245%;
+  background: linear-gradient(115deg, transparent 42%, #ecffccaa 49%, transparent 56%);
   animation: gift-shimmer 5s ease-in-out infinite;
 }
 @keyframes gift-shimmer {
-  0%, 67% { background-position: 100% 0; }
-  89%, 100% { background-position: 0 0; }
+  0%, 67% { transform: translateX(-59.184%); }
+  89%, 100% { transform: translateX(0); }
 }
 .flash {
   opacity: 0;
@@ -144,7 +151,7 @@
 .note p { margin: 0 0 1.1rem; color: #e2f3d9; line-height: 1.45; }
 .cta { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .95rem; border-radius: 999px; background: #bdf879; color: #132e1d; font-weight: 850; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
-  .shimmer, .dialog[open], .button[data-unwrapping="false"] .trigger,
+  .shimmer::before, .dialog[open], .button[data-unwrapping="false"] .trigger,
   .button[data-unwrapping="true"] :is(.lid,.paper,.flash) { animation: none; }
   .parcel, .inside { transition: none; }
 }

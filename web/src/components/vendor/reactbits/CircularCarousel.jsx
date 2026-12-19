@@ -237,7 +237,9 @@ const CircularCarousel = ({
   }, [count, along, gap, curveValue, layout.spread]);
 
   const tiles = useMemo(() => {
-    const total = curveValue > 0.001 ? TILES : 1;
+    // Small cards keep the same circular path with fewer curved image strips.
+    const strips = cardW <= 200 ? 2 : TILES;
+    const total = curveValue > 0.001 ? strips : 1;
     const length = along / total;
     const bend = curveValue > 0.001 ? radius / curveValue : 0;
     return Array.from({ length: total }, (_, index) => {
@@ -255,7 +257,7 @@ const CircularCarousel = ({
           : `translate3d(${shift}px, 0px, ${depth}px) rotateY(${turn}deg)`;
       return { index, total, start, end, size: end - start, move };
     });
-  }, [along, axis, curveValue, layout.inward, radius]);
+  }, [along, axis, cardW, curveValue, layout.inward, radius]);
 
   const rootRef = useRef(null);
   const stageRef = useRef(null);
@@ -337,7 +339,7 @@ const CircularCarousel = ({
   incomingRef.current = incoming;
   const listRef = useRef(list);
   listRef.current = list;
-  const sourcesKey = incoming.map(item => item.src).join('|');
+  const sourcesKey = incoming.map(item => [item.src, item.srcSet, item.sizes].join(' ')).join('|');
 
   useEffect(() => {
     let cancelled = false;
@@ -348,13 +350,15 @@ const CircularCarousel = ({
       setLeaving(null);
       setList(next);
     }
-    const sources = next.slice(0, preloadCards).map(item => item.src);
-    const load = src =>
+    const sources = next.slice(0, preloadCards);
+    const load = ({src, srcSet, sizes}) =>
       !src ? Promise.resolve() : new Promise(resolve => {
         const image = new Image();
         image.decoding = 'async';
         image.onload = () => (image.decode ? image.decode().then(resolve, resolve) : resolve());
         image.onerror = resolve;
+        if (sizes) image.sizes = sizes;
+        if (srcSet) image.srcset = srcSet;
         image.src = src;
       });
     const timeout = new Promise(resolve => setTimeout(resolve, 2400));
@@ -884,7 +888,7 @@ const CircularCarousel = ({
         >
           {item.src ? <img
             className="circular-carousel__photo"
-            src={item.src}
+            sizes={item.sizes} srcSet={item.srcSet} src={item.src}
             alt=""
             draggable={false}
             decoding="async"
@@ -895,7 +899,7 @@ const CircularCarousel = ({
             <img
               key={`leaving-${leaving.id}`}
               className="circular-carousel__photo circular-carousel__photo--leaving"
-              src={gone.src}
+              sizes={gone.sizes} srcSet={gone.srcSet} src={gone.src}
               alt=""
               draggable={false}
               decoding="async"

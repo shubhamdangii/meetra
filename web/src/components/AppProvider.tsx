@@ -30,6 +30,7 @@ type Ctx = {
   cityEventSummary: (citySlug: string) => string | null;
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
+  locateCity?: () => void;
   city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
   isSaved: (id: string) => boolean; toggleSave: (id: string, showEmptyCard?: boolean) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
@@ -44,7 +45,7 @@ type Ctx = {
 const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error("useApp outside AppProvider"); return c; };
 
-async function loadEventCatalogue(from: string) {
+async function fetchEventCatalogue(from: string) {
   const sb = getSupabase()!;
   const [plans, flags] = await Promise.all([
     sb.from("custom_plans").select("*").gte("starts_on", from),
@@ -56,6 +57,16 @@ async function loadEventCatalogue(from: string) {
   return { data: plans.data?.map(p => ({ ...p, verified: byRef.get(p.plan_ref)?.ready === true,
     completedVerified: byRef.get(p.plan_ref)?.completed === true })) as CustomPlan[] | undefined,
     error: plans.error || flags.error };
+}
+
+// Share only concurrent requests, never stale booking or verification data.
+const catalogueInflight = new Map<string, ReturnType<typeof fetchEventCatalogue>>();
+function loadEventCatalogue(from: string) {
+  const pending=catalogueInflight.get(from);
+  if(pending) return pending;
+  const request=fetchEventCatalogue(from).finally(()=>{ if(catalogueInflight.get(from)===request) catalogueInflight.delete(from); });
+  catalogueInflight.set(from,request);
+  return request;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -124,7 +135,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       latitude: c.latitude ?? null, longitude: c.longitude ?? null,
       activated_at: c.activated_at ?? null, is_new: !!c.is_new,
     })).filter((c) => !!c.slug);
-    setCities(rows); setCityCatalog(rows); return rows;
+    setCities(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows); setCityCatalog(rows); return rows;
   }, []);
 
   // Everything that depends on the date or the visitor's browser starts after mount.
@@ -171,27 +182,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => { sb.removeChannel(ch); };
   }, [reloadCities]);
 
-  useEffect(() => {
-    if (!mayPromptForLocation || !ready || !cities.length || !mayAutoLocate(cities, manualCityRef.current) || store.get("mt-geo", "") || !("geolocation" in navigator)) return;
-    let cancelled = false;
-    store.set("mt-geo", "asked");
+  const toast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(null), negativeNotice.test(msg) ? 5000 : 3000);
+  }, []);
+
+  const canLocate = ready && mayPromptForLocation && !!cities.length && mayAutoLocate(cities, manualCity);
+  const locationRequest = useRef(0);
+  const locate = useCallback((explicit: boolean) => {
+    if (!canLocate || !("geolocation" in navigator)) return;
+    const request = ++locationRequest.current;
     navigator.geolocation.getCurrentPosition((pos) => {
-      if (cancelled || !mayAutoLocate(cities, manualCityRef.current)) return;
+      if (request !== locationRequest.current || !mayAutoLocate(cities, manualCityRef.current)) return;
+      store.set("mt-geo", "asked");
       const { latitude: la, longitude: lo } = pos.coords;
       const km = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
       const near = cities.filter((c) => c.is_live && c.latitude != null && c.longitude != null).map((c) => [c.slug, km(la, lo, c.latitude!, c.longitude!)] as const).sort((x, y) => x[1] - y[1])[0];
       if (near && near[1] <= NEAR_KM) { setCityState(near[0]); store.set("mt-city", near[0]); }
       else setSoon(true);
-    }, () => {}, { maximumAge: 6e5, timeout: 15000 });
-    return () => { cancelled = true; };
-  }, [ready, cities, mayPromptForLocation]);
+    }, () => {
+      if (explicit && request === locationRequest.current) toast("Location unavailable. Choose your city manually.");
+    }, { maximumAge: 6e5, timeout: 15000 });
+  }, [canLocate, cities, toast]);
+
+  useEffect(() => {
+    if (!canLocate) return;
+    const request = locationRequest.current;
+    if (!store.get("mt-geo", "") && navigator.permissions?.query) void navigator.permissions.query({ name: "geolocation" }).then(status => {
+      if (status.state === "granted" && request === locationRequest.current) locate(false);
+    }).catch(() => { /* The city picker still supports explicit requests. */ });
+    return () => { locationRequest.current++; };
+  }, [canLocate, locate]);
   useEffect(() => { if (profileCity) setSoon(false); }, [profileCity]);
 
   const [hiddenKeys, setHidden] = useState<Set<string>>(new Set());
   const reloadHidden = useCallback(() => {
     getSupabase()?.from("hidden_templates").select("key").then(({ data }) => setHidden(new Set(((data ?? []) as { key: string }[]).map((r) => r.key))));
   }, []);
-  useEffect(() => { reloadHidden(); }, [reloadHidden]);
+  const eventDetailPage = /^\/(?:e\/|event(?:\/|$))/.test(path ?? "");
+  useEffect(() => { if (!eventDetailPage || CONFIG.samplePlans) reloadHidden(); }, [reloadHidden,eventDetailPage]);
 
   // Admin "Refresh everyone's cache": when the site version in the database changes, this browser drops its saved
   // copies of the site (pages, code, photos) and reloads once. Logins and personal choices (city, saved plans) stay.
@@ -222,6 +252,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
   const index = useMemo(() => new Map(data.all.map((e) => [e.id, e])), [data]);
+  const byId=useCallback((id:string)=>index.get(id),[index]);
   const [eventClock, setEventClock] = useState(0);
   useEffect(() => {
     if (!ready) return;
@@ -236,8 +267,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const sb = getSupabase(); if (!sb) return;
+    let lastRefresh = 0;
     const refresh = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || Date.now()-lastRefresh<1500) return;
+      lastRefresh=Date.now();
       const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
       loadEventCatalogue(from).then(({ data, error }) => { setPlanError(!!error); if (data) setCustom((prev) => (JSON.stringify(prev) === JSON.stringify(data) ? prev : (data as CustomPlan[]))); }, () => {});
     };
@@ -245,14 +278,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
   }, [ready]);
-  const adminData = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.map((x) => x.slug)).all : []), [ready, today, custom, hiddenKeys, cities]);
-  const adminIndex = useMemo(() => new Map(adminData.map((e) => [e.id, e])), [adminData]);
-
-  const toast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMsg(null), negativeNotice.test(msg) ? 5000 : 3000);
-  }, []);
+  // Only build the unfiltered catalogue when a consumer needs admin data.
+  const adminCatalogue = useMemo(() => {
+    let all: MeetEvent[] | undefined;
+    let index: Map<string, MeetEvent> | undefined;
+    function getAll() {
+      all ??= ready ? buildEvents(today, custom, hiddenKeys, cities.map(x => x.slug)).all : [];
+      return all;
+    }
+    return {
+      getAll,
+      byId(id: string) {
+        index ??= new Map(getAll().map(e => [e.id, e]));
+        return index.get(id);
+      },
+    };
+  }, [ready, today, custom, hiddenKeys, cities]);
 
   const showPlanReaction = (reaction: PlanReaction) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -267,16 +308,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value: Ctx = {
     ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
-    byId: (id) => index.get(id),
+    byId,
     cityEventSummary: slug => {
       if (!customLoaded || planError) return null;
       const { live, upcoming } = cityCounts[slug] ?? { live: 0, upcoming: 0 };
       return live && upcoming ? `${live} live · ${upcoming} upcoming`
         : live ? `${live} live` : upcoming ? `${upcoming} upcoming` : "No scheduled events yet";
     },
-    adminAll: adminData, adminById: (id) => adminIndex.get(id),
+    get adminAll() { return adminCatalogue.getAll(); }, adminById: adminCatalogue.byId,
     city,
     setCity: selectCity,
+    locateCity: canLocate && typeof navigator !== "undefined" && "geolocation" in navigator ? () => locate(true) : undefined,
     inCity: (e) => city === "all" || e.city === city,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,

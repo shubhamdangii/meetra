@@ -8,7 +8,6 @@ section.swap-hero[data-season] {
 .swap-hero[data-season] .swap-text .swap-h1{font-size:clamp(18px,7cqi,52px)!important}
 .swap-hero[data-season] .swap-to .swap-word-enter{font-style:italic;background:linear-gradient(transparent 84%,#f3ff25 84% 96%,transparent 96%)}
 .swap-hero[data-season] .swap-from s{text-decoration:line-through #ef418b .09em}
-.swap-hero[data-season] .pol figcaption{color:#304404}
 .swap-hero[data-season] .pol{border:1px solid #e7dfd0;box-shadow:0 8px 16px #482f121e}
 .season-label{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:30px;color:#304404;background:#f3ff25;font-size:clamp(10px,2.8vw,13px);font-weight:800;line-height:1.35;text-transform:uppercase;margin-bottom:12px}
 .season-label::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}

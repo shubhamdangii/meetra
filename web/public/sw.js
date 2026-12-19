@@ -1,6 +1,6 @@
 // minglos service worker: makes the site installable and quick to reopen.
 // Pages and page data: network first and always revalidated (the host tells browsers "keep for 10 minutes", we ignore that),
-// cached copy only when offline. Site code (hashed file names): cache first. Icons + photos: show the saved copy, refresh it in the background.
+// cached copy only when offline. Site code (hashed file names): cache first. Generated mobile images: cache first per build. Other icons + photos: show the saved copy, refresh it in the background.
 // Never touches Supabase or any other site.
 // BUILD is stamped on every deploy by scripts/fix-export.mjs ("<unix seconds>-<commit>"), so every deploy gets a new worker and a new cache.
 const BUILD = "__BUILD__";
@@ -52,7 +52,7 @@ self.addEventListener("notificationclick", e => {
   })());
 });
 const HASHED = new RegExp("^" + esc + "/_next/static/");            // file name changes with every build, so a saved copy is never wrong
-const STATIC = new RegExp("^" + esc + "/(icons|images)/");           // same name can hold a new file after a deploy
+const STATIC = new RegExp("^" + esc + "/(icons|images|mobile-images)/");           // same name can hold a new file after a deploy
 const DATA = new RegExp("^" + esc + "/(?:.*/)?__next\\.[^/]*\\.txt$");   // page data the site fetches when you tap between pages
 const save = (req, r) => { if (r.ok) { const copy = r.clone(); caches.open(V).then((c) => c.put(req, copy)); } return r; };
 // ask the server, not the phone's own 10-minute copy (a "not changed" answer is tiny)
@@ -70,11 +70,14 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 self.addEventListener("fetch", (e) => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(B + "/")) return;
-  if (HASHED.test(url.pathname)) {
+  // The bundled legacy sheet is versioned by the deployment commit, like Next assets.
+  const versionedSheet = url.pathname === B + "/site.css" && /^[a-f0-9]{12}$/.test(url.searchParams.get("v") || "");
+  if (versionedSheet || HASHED.test(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => save(req, r))));
   } else if (STATIC.test(url.pathname)) {
     e.respondWith(caches.open(V).then(async (c) => {
       const hit = await c.match(req);
+      if (hit && url.pathname.startsWith(B + "/mobile-images/")) return hit;
       const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(req, r.clone()); return r; });
       if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
       return net.catch(async () => (await caches.match(req)) || Response.error());
