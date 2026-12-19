@@ -46,7 +46,7 @@ export default async function HomePage() {
       <SwapHero initialCity={first} initialTheme={initialTheme} initialTime={Date.now()} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
-        <Suspense fallback={null}><LandingDiscovery /></Suspense>
+        <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
         <Suspense fallback={null}><HomepageTrendingGames /></Suspense>
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>
