@@ -190,7 +190,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,393,1366]) await check('compact real review slider '+width,async()=>{
-   const f=await fixture({width}),p=f.page,s=f.state;
+   const f=await fixture({width,flex:true}),p=f.page,s=f.state;
    const original=s.plans[0];
    s.featuredReviews=Array.from({length:5},(_,i)=>({plan_ref:i===0?original.plan_ref:'no-matching-photo-'+i,first_name:'Guest '+i,event_title:'Boards & Chai',rating:5,comment:i===0?'A lovely evening. ':('Wonderful meetup and welcoming group. ').repeat(8),created_at:new Date(Date.now()-i*1000).toISOString()}));
    await p.goto(base+'/');await p.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
@@ -199,7 +199,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.locator('.overheard .oh-card')).toHaveCount(5,{timeout:20000});
    await expect(p.locator('.overheard .oh-card').first()).toContainText('Guest 0');
    await expect(p.locator('.overheard .oh-card').first().locator('img')).toHaveCount(1);
-   await expect(p.locator('.overheard .oh-card').nth(1).locator('img')).toHaveCount(0);
+   await expect(p.locator('.overheard .oh-card .oh-thumb')).toHaveCount(5);
+   await expect(p.locator('.overheard .oh-card').nth(1).locator('img')).toHaveAttribute('alt','Minglos');
+   const rail=p.getByRole('region',{name:'Reviews',exact:true});
+   await p.mouse.move(0,0);
+   await expect.poll(()=>rail.evaluate(el=>el.scrollLeft),{timeout:9000}).toBeGreaterThan(0);
+   if(process.env.GALLERY_SCREENSHOT_DIR) await p.locator('.overheard').screenshot({path:path.join(process.env.GALLERY_SCREENSHOT_DIR,'reviews-'+width+'.png')});
    const card=p.locator('.overheard .oh-card').nth(1);
    await card.getByRole('button',{name:'Read full review'}).click();
    await expect(card.getByRole('button',{name:'Show less'})).toBeVisible();
