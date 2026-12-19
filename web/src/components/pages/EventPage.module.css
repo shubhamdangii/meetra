@@ -143,3 +143,17 @@
 .faq p { padding-bottom: 10px; color: var(--ink-2); }
 
 .memoryPhoto { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 460px; object-fit: cover; }
+
+.toolbar { flex-wrap:wrap }
+.toolbar .actions {flex-wrap:wrap;max-width:100%}
+.toolbar .actions button, .toolbar nav a { min-height:44px;display:inline-flex;align-items:center }
+.retry {
+  display:grid;gap:10px;justify-items:start;line-height:1.5;
+  padding:14px;border-radius:14px;background:#fff6e5;color:#653c05;
+}
+.retry button {min-height:44px;border-radius:12px;font-weight:750;padding:8px 20px;background:white;border:1px solid #e2cea7}
+@media(max-width:359px){
+  .toolbar nav {flex-basis:100%}
+  .toolbar .actions {width:100%}
+  .toolbar .actions button {flex:1 1 auto;justify-content:center}
+}

@@ -118,7 +118,7 @@ export default function EventsPage() {
     document.addEventListener("keydown", onKey);
     return () => { clearTimeout(t); unlock(); document.removeEventListener("keydown", onKey); btn?.focus(); };
   }, [open]);
-  if (catalogError) return <section className="wrap page-hero" role="alert"><h1>Plans couldn’t load</h1><p>Check your connection and try again.</p><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
+
   const WHEN_L: Record<string, string> = { all: "All dates", today: "Today", tomorrow: "Tomorrow", weekend: "This weekend", week: "This week", next: "Next week", later: "Later" };
   const AUD_L: Record<string, string> = { all: "Any audience", mixed: "Open to everyone", women: "Women only", men: "Men only" };
   const PART_L: Record<string, string> = { all: "Any time", day: "Day", night: "Night" };
@@ -163,10 +163,10 @@ export default function EventsPage() {
           <h1>Come Alone Club <span className="serif">{selected?.name}</span></h1>
           {selected && <a className="linkish" href="#past-solo">Past events in {selected.name} ↓</a>}
         </> : <h1>Explore <span className="serif">meetups.</span></h1>}
-        <p>Find a meetup that fits your day. Choose a plan, request a seat, then wait for confirmation.</p>
+        <p>Pick a date, request a seat and wait for confirmation.</p>
       </section>
 
-      <div className="x-bar">
+      <div className={`x-bar ${styles.tools}`}>
         <div className="srch-bar x-search">
           <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <label htmlFor="explore-search" className="sr">Search plans</label>
@@ -191,7 +191,7 @@ export default function EventsPage() {
                   <option value="">Any date</option>
                   {ready && Array.from({ length: 28 }, (_, i) => {
                     const d = addDays(today, i), key = fmtDay(d), n = perDay[key] || 0;
-                    return <option key={key} value={key}>{i === 0 ? "Today · " : ""}{key} · {n} {n === 1 ? "meetup" : "meetups"}</option>;
+                    return <option key={key} value={key}>{i === 0 ? "Today · " : ""}{key}{!catalogError && customLoaded ? ` · ${n} ${n === 1 ? "meetup" : "meetups"}` : ""}</option>;
                   })}
                 </select></label>
                 <p className="fine">Choose a date in the next 28 days or a date range above.</p>
@@ -203,7 +203,7 @@ export default function EventsPage() {
               {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
               <div className="x-panel-foot">
                 <button type="button" className="x-clear" onClick={clearAll}>Clear all</button>
-                <button type="button" className="btn btn-sun" onClick={() => setOpen(false)}>Show {list.length} {list.length === 1 ? "date" : "dates"}</button>
+                <button type="button" className="btn btn-sun" onClick={() => setOpen(false)}>{catalogError || !customLoaded ? "Apply filters" : `Show ${list.length} ${list.length === 1 ? "date" : "dates"}`}</button>
               </div>
             </motion.div>
           </>
@@ -217,9 +217,9 @@ export default function EventsPage() {
         </div>
       )}
 
-      <div className="x-quick-dates" role="group" aria-label="Quick date filters">
+      <div className={`x-quick-dates ${styles.dates}`} role="group" aria-label="Quick date filters">
         {([["all", "All dates"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "This weekend"]] as const).map(([value, label]) => (
-          <button key={value} type="button" className={`x-quick-date${!date && when === value ? " on" : ""}`} aria-pressed={!date && when === value} onClick={() => setWhen(value)}>{label}</button>
+          <button key={value} type="button" className={`x-quick-date${!date && when === value ? " on" : ""}`} aria-label={label} aria-pressed={!date && when === value} onClick={() => setWhen(value)}>{value === "weekend" ? "Weekend" : label}</button>
         ))}
       </div>
 
@@ -227,11 +227,10 @@ export default function EventsPage() {
         <button type="button" className={`x-quick-date${solo ? " on" : ""}`} aria-pressed={solo} onClick={() => setParam("solo", solo ? "" : "1")}>Come Alone Club</button>
         <button type="button" className={`x-quick-date${tribe ? " on" : ""}`} aria-pressed={tribe} onClick={() => setParam("tribe", tribe ? "" : "1")}>My tribe</button>
         <button type="button" className={`x-quick-date free-quick-filter${price === "free" ? " on" : ""}`} aria-pressed={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>Free booking</button>
-        <button type="button" className="x-quick-date" onClick={() => setOpen(true)}>All categories &amp; filters</button>
       </div>
       {tribe && !prefs.items.length && <p role="status">{prefs.busy ? "Loading your interests…" : prefs.error || "Choose interests to personalise these plans."} <Link href="/profile/#my-tribe">Find My Tribe →</Link></p>}
       <div className="x-results">
-        <span role="status">{ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{view === "map" ? " · public locations, private arrival instructions" : ""}</span>
+        <span role="status">{!catalogError && ready && customLoaded ? groupDates && view === "list" && displayPlans.length !== list.length ? `${displayPlans.length} meetups · ${list.length} available dates` : `${list.length} event date${list.length === 1 ? "" : "s"}` : ""}{!catalogError && view === "map" ? " · public locations, private arrival instructions" : ""}</span>
         <div className="x-view" role="tablist" aria-label="View">
           <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => { setView("list"); setParam("view", ""); }} aria-label="List view">List
           </button>
@@ -239,9 +238,18 @@ export default function EventsPage() {
           </button>
         </div>
       </div>
-      {view === "map" && ready && list.length > 0 && <PlansMap list={list} />}
+      {!catalogError && view === "map" && ready && list.length > 0 && <PlansMap list={list} />}
 
-      {view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
+      {catalogError ? (
+        <section className={styles.empty} role="alert" aria-labelledby="explore-error">
+          <h2 id="explore-error">Plans couldn’t load</h2>
+          <p>Check your connection and retry. Your search and filters will stay in place.</p>
+          <div className={styles.actions}>
+            <button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button>
+            {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}
+          </div>
+        </section>
+      ) : view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <EventGridSkeleton count={6} className="x-grid" />
       ) : visible.length ? (
         groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
@@ -275,7 +283,7 @@ export default function EventsPage() {
           </div>
         </section>
       )}
-      {ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
+      {!catalogError && ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
       {solo && selected && <PastSolo key={selected.slug} city={selected.slug} />}

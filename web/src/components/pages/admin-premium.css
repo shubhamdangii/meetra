@@ -466,3 +466,20 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
 .admin-security-session-action:focus-visible{outline:2px solid #405327;outline-offset:2px}
 .admin-security-sessions-hint{font-size:12px;color:#65725d;line-height:1.4}
 @media(max-width:380px){.admin-security-session-row{gap:7px;padding:9px 8px}.admin-security-session-action{padding:7px 8px}}
+
+/* The same tool groups are searchable on desktop and inside the mobile More sheet. */
+.admin-v2-extra .admin-tool-group {display:contents}
+.admin-v2-nav .admin-section-search {
+  width:100%; min-width:0; min-height:44px; background:#f6f8f2; color:#23331c;
+  border:1px solid #d2ddca; border-radius:12px; font:inherit; font-size:14px; padding:8px 12px;
+  margin-top:12px; grid-column:1/-1;
+}
+.admin-v2-nav .admin-section-search:focus {outline:2px solid #52683a;outline-offset:1px}
+.admin-v2-nav .admin-v2-extra p[role=status] {grid-column:1/-1;padding:10px;font-size:14px}
+.admin-v2-nav .admin-v2-extra button {line-height:1.3;overflow-wrap:anywhere}
+.admin-v2-nav .admin-v2-extra .admin-v2-nav-label {color:#566951}
+@media(max-width:960px){
+  .admin-v2-nav .admin-section-search {margin:0 0 4px;font-size:16px;position:sticky;top:0;z-index:2}
+  .admin-v2-nav .admin-v2-extra {overscroll-behavior:contain;padding:12px;max-height:calc(100dvh - 108px - env(safe-area-inset-bottom))}
+  .admin-v2-extra button {scroll-margin-top:56px}
+}

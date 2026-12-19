@@ -1,10 +1,21 @@
 import { chromium, expect } from "@playwright/test";
 const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
-const root = "http://localhost:3100/meetra";
+const root = "http://localhost:3100"+(process.env.QA_BASE_PATH === "/meetra-staging" ? "/meetra-staging" : "/meetra");
 try {
  for (const width of [390,1366]) {
   const ctx = await browser.newContext({viewport:{width,height:740},serviceWorkers:"block"});
-  await ctx.route("**/*",r=>r.request().url().startsWith(root+"/") ? r.continue() : r.abort());
+  // A failed catalogue is a different state from a successful empty search.
+  let offline = true;
+  await ctx.routeWebSocket("**/*", socket => socket.close());
+  await ctx.route("**/*",r=>{
+    const url = new URL(r.request().url());
+    if(url.href.startsWith(root+"/")) return r.continue();
+    if(url.pathname.startsWith("/rest/v1/")){
+      if(offline) return r.fulfill({status:400,json:{message:"Catalogue unavailable"}});
+      return r.fulfill({json:url.pathname.endsWith("/cities") ? [{slug:"jaipur",name:"Jaipur",is_live:true}] : []});
+    }
+    return r.abort();
+  });
   const page = await ctx.newPage();
   page.setDefaultTimeout(9000);
   await page.goto(root+"/guides/");
@@ -47,6 +58,12 @@ try {
   await top();
   console.log("Navigation and single game exit passed",width);
   await page.goto(root+"/events/?q=zz-no-match-9832&when=tomorrow");
+  await expect(page.locator("#explore-error")).toContainText("Plans couldn’t load");
+  await expect(page.locator("#explore-empty-title")).toHaveCount(0);
+  await expect(page.locator("#explore-search")).toHaveValue("zz-no-match-9832");
+  offline = false;
+  await page.getByRole("button",{name:"Retry",exact:true}).click();
+  await expect(page).toHaveURL(/when=tomorrow/);
   await expect(page.locator("#explore-empty-title")).toContainText(/No meetups match|No upcoming meetups/);
   await page.getByRole("button",{name:"Browse all dates",exact:true}).click();
   await expect(page).not.toHaveURL(/when=/);

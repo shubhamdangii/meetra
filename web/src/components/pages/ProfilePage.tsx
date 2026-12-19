@@ -295,6 +295,11 @@ function ProfileForm() {
         </details>
       </section>
 
+      <nav className="profile-jump" aria-label="Profile sections">
+        <a href="#profile-details">About you</a>
+        <a href="#phone-card">Contact</a>
+        <a href="#profile-settings">Settings</a>
+      </nav>
       <form onSubmit={save} noValidate id="profile-details">
         <div className="pcard">
           <h2>About you</h2><p className="muted">Visible to other guests.</p>
@@ -374,7 +379,7 @@ function ProfileForm() {
           <div id="invite"><InviteCard inv={invites} /></div>
         </details>
       )}
-      <h2 className="pf-settings-heading">Account settings</h2>
+      <h2 id="profile-settings" className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
       <FamiliarFacesSettings />
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">

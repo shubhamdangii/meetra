@@ -36,7 +36,7 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
-      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','FAQ','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
@@ -55,7 +55,7 @@ try {
         const nav=p.getByRole('navigation',{name:'Main (mobile)'});
         await expect(nav).toBeVisible();
         const metrics=await footer.evaluate(el=>{
-          const charm=el.querySelector('[aria-label="Swing the nimbu-mirchi"]')?.parentElement?.getBoundingClientRect();
+          const charm=el.querySelector('[aria-label="Swing the lemon and chili charm"]')?.parentElement?.getBoundingClientRect();
           const links=[...el.querySelectorAll('.foot-grid a, .foot-grid .foot-heading')];
           return { clear: !!charm && links.every(link=>{
             const r=link.getBoundingClientRect();

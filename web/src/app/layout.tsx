@@ -1,6 +1,7 @@
 import "@/components/approved-ux.css";
 import "./member-ui.css";
 import "./account-event-controls.css";
+import "./site-polish.css";
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
@@ -81,7 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
-        {IS_STAGING && <div role="status" style={{padding:"8px 16px",textAlign:"center",background:"#f9dc84",color:"#392500",fontWeight:700,fontSize:13}}>STAGING · Test environment — no live bookings or payments</div>}
+        {IS_STAGING && <div role="status" className="stage-notice">STAGING · Test environment <span>— no live bookings or payments</span></div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>

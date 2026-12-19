@@ -44,9 +44,11 @@ export function Logo({ className = "logo", animated = false, onDark = false }: {
 const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
 
 /** Desktop nav: secondary pages grouped under "More" so the bar stays clean. */
-const MORE_KEYS = ["swipe", "past", "games"];
+const MORE_KEYS = ["past", "games"];
 const MORE = [
-  ["/swipe/", "🔥", "Discover", "Swipe through plans"], ["/past/", "📸", "Past nights", "Photo diaries"], ["/games/", "🎲", "Party games", "Decks, Mafia, Undercover…"],
+  ["/past/", "📸", "Past nights", "Photo diaries"], ["/games/", "🎲", "Party games", "Decks, Mafia, Undercover…"],
+  ["/hosts/", "🎙️", "Meet the hosts", "Find a host in your city"],
+  ["/guides/", "📖", "Meetup guides", "Tips for your first meetup"], ["/safety/", "💬", "Help & safety", "Support and FAQs"],
   ["/partners/", "🤝", "For brands & venues", "Host a series, sponsor, partner"], ["/about/", "💬", "How it works", "Safety, payments, rules"],
 ] as const;
 function MoreMenu({ active }: { active: string }) {
@@ -57,7 +59,7 @@ function MoreMenu({ active }: { active: string }) {
   const path = usePathname();
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); }, [open]);
   useEffect(() => { setOpen(false); }, [path]);
-  const on = MORE_KEYS.includes(active) || /^\/(partners|about)/.test(path ?? "");
+  const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety)/.test(path ?? "");
   return (
     <div className="more-nav" ref={ref}>
       <button ref={trigger} type="button" className={on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>More <span aria-hidden="true">▾</span></button>
@@ -96,7 +98,7 @@ function activeKey(path: string) {
   if (p === "/" ) return "home";
   if (p.startsWith("/event") || p.startsWith("/e/") || p.startsWith("/meetups/")) return "events";
   if (p.startsWith("/ticket")) return "saved";
-  if (p.startsWith("/host")) return "host";
+  if (p.startsWith("/host/")) return "host";
   if (p.startsWith("/profile") || p.startsWith("/login") || p.startsWith("/admin")) return "me";
   if (p.startsWith("/game")) return "games";
   return LINKS.find((l) => p.startsWith(l.href))?.key ?? "";
@@ -159,7 +161,8 @@ function CityPicker() {
     <div className="city-select">
       <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setCityQuery(""); setOpen(true); }}>
         <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span className="city-label">{selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
+        <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
+          <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
       </button>
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
@@ -387,6 +390,9 @@ function MobileMenu() {
     ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
+    ["🎙️", "Meet the hosts", "Find a host in your city", "/hosts/"],
+    ["📖", "Meetup guides", "Tips for your first meetup", "/guides/"],
+    ["💬", "Help & safety", "Support and FAQs", "/safety/"],
     ...(!isHost && hostSt !== undefined ? [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host Dashboard", "Your host status", "/host/"]] : []),
     ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
   ];
@@ -407,8 +413,8 @@ function MobileMenu() {
               >
               <span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button>
               {items.map(([em, t, sub, href], i) => (
-                <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i + 0.08 }}>
-                  <Link href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span>{em}</span><b>{t}<small>{sub}</small></b><i>→</i></Link>
+                <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.018 * Math.min(i, 5) }}>
+                  <Link href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
                 </motion.div>
               ))}
               <InstallMenuItem />
