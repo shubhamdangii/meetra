@@ -3,7 +3,6 @@
 // my seat requests from the database, the door pass with its QR code,
 // the calendar button and the bring-a-friend invite.
 import { motion } from "framer-motion";
-import QRCode from "qrcode";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -94,6 +93,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
       if (!client) throw new Error();
       const { data, error } = await client.rpc("my_door_token", { p_id: reqId });
       if (error || !data) throw new Error();
+      const { default: QRCode } = await import("qrcode");
       return QRCode.toString("MINGLOS-V2:" + data, { type: "svg", margin: 4, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } });
     }
     generate().then(v => { if (active) setSvg(v); }).catch(() => { if (active) setSvg(""); });
