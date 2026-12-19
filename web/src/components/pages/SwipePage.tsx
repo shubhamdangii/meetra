@@ -282,6 +282,43 @@ function SwipeSession() {
   const ranked=[...counts].filter(r=>r.positive_votes>0 && plans.some(p=>p.id===r.plan_ref)).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab !== "swipe" || catalogError) return;
+    const stage = stageRef.current, actions = actionsRef.current;
+    if (!stage || !actions) return;
+    const nav = document.querySelector<HTMLElement>(".tabbar");
+    const header = document.querySelector<HTMLElement>(".site-header");
+    let frame = 0;
+    const measure = () => {
+      if (!stage.offsetWidth) return;
+      const mobile = window.matchMedia("(max-width: 820px)").matches;
+      const viewport = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+      // Reserve the bottom bar even when its scroll animation temporarily hides it.
+      const navSpace = nav && getComputedStyle(nav).display !== "none"
+        ? nav.offsetHeight + (parseFloat(getComputedStyle(nav).bottom) || 0) : 0;
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      const gaps = (parseFloat(getComputedStyle(stage).marginBottom) || 0)
+        + (parseFloat(getComputedStyle(actions).marginTop) || 0) + 12;
+      const height = Math.floor(Math.max(mobile ? 190 : 260, Math.min(mobile ? 480 : 540,
+        viewport - navSpace - top - actions.offsetHeight - gaps - 24)));
+      const value = `${height}px`;
+      if (stage.style.getPropertyValue("--discover-stage-height") !== value)
+        stage.style.setProperty("--discover-stage-height", value);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    for (const el of [stage.parentElement, actions, nav, header]) if (el) observer?.observe(el);
+    window.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("resize", schedule);
+    measure();
+    return () => {
+      cancelAnimationFrame(frame); observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
+    };
+  }, [tab, catalogError]);
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
   return <div className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
     <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
@@ -296,7 +333,7 @@ function SwipeSession() {
       <span>Swipe left to pass · right to vote</span>
       <button type="button" className={styles.vote} disabled={!top||busy||!loaded} onClick={() => top && void decide(top.id,"right","gesture")} aria-label="Vote for this meetup">Vote <span aria-hidden="true">→</span></button>
     </div>
-    <div className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
+    <div ref={stageRef} className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
         {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" loading="lazy" fetchPriority="low" alt="" draggable={false} /> : null}</div>)}
@@ -309,7 +346,7 @@ function SwipeSession() {
         </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded||!customLoaded ? <div role="status" aria-label="Loading plans" className="skeleton swipe-loading" /> : <><span>✦</span><h2>{plans.length ? "You’re all caught up." : "No cards here yet."}</h2><p>{history.length ? "Undo your last choice or suggest something new." : "Suggest a meetup you’d like to join or browse upcoming plans."}</p><div className={styles.emptyButtons}><button type="button" onClick={() => setTab("idea")}>💡 Add an idea</button><Link href="/events/">Explore plans ↗</Link></div></>}</div>}
       </AnimatePresence>
     </div>
-    <div className={styles.actions}>
+    <div ref={actionsRef} className={styles.actions}>
       <button type="button" disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice">
         <ActionIcon name="undo" />Undo
       </button>
