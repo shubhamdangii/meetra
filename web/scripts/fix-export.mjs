@@ -47,3 +47,30 @@ if (fs.existsSync(swFile)) {
   if (stamped !== src) fs.writeFileSync(swFile, stamped);
   console.log("sw.js stamped " + stamp);
 }
+
+// Let the browser discover the existing hero fonts and main stylesheet with the
+// HTML. Preserve stylesheet order, script execution and the selected photo.
+if (fs.existsSync(path.join(out,"index.html"))) {
+  const index = path.join(out, "index.html");
+  const html = fs.readFileSync(index, "utf8");
+  const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+  const hints = new Set();
+  const css = html.match(/<link rel="preload" href="[^"]*\/site\.css[^"]*" as="style"\s*\/>/)?.[0];
+  if (css) hints.add(css);
+  for (const [,href] of html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"/g)) {
+    if (!href.startsWith(base + "/_next/static/chunks/")) continue;
+    const data = fs.readFileSync(path.join(out, href.slice(base.length)), "utf8");
+    for (const [face] of data.matchAll(/@font-face\{[^}]*\}/g)) {
+      if (!face.includes("Plus Jakarta Sans;") || !face.includes("unicode-range:U+??,")) continue;
+      const font = face.match(/url\(\.\.\/media\/([\w.-]+\.woff2)\)/)?.[1];
+      if (font && fs.existsSync(path.join(out, "_next/static/media",font))) {
+        hints.add(`<link rel="preload" href="${base}/_next/static/media/${font}" as="font" type="font/woff2" crossorigin="anonymous"/>`);
+      }
+    }
+  }
+  const early = [...hints].join("");
+  if (early && !html.includes(early)) {
+    const updated = html.replace(css || "", "").replace(/<link rel="stylesheet"/, early + '<link rel="stylesheet"');
+    fs.writeFileSync(index, updated);
+  }
+}

@@ -131,3 +131,11 @@
 }
 
 /* Crawlable city navigation, without a new popup or location permission. */
+
+/* Keep distant sections in the document while the browser renders the hero. */
+@supports (content-visibility:auto) {
+  .landing-below :is(.hosts-band,.trip-sec,.price-rows,.laptop-final) {
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto 360px;
+  }
+}

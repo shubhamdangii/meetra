@@ -1,5 +1,5 @@
 export type ThemeMode = "default" | "automatic" | "manual";
-export type Setting = { mode: ThemeMode; month: number | null; revision: number };
+export type Setting = { mode: ThemeMode; month: number | null; revision: number; photo_order?: Record<string,string[]> };
 export const original: Setting = { mode: "default", month: null, revision: 0 };
 export const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 function palette(name:string, phrase:string, paper:string, glow:string, accent:string, detail:string, ideas:string[]) {
