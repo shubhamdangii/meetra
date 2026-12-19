@@ -230,11 +230,11 @@ function SwipeSession() {
       } catch { if (active) setRankError(true); }
       finally { fetching = false; }
     }
-    void refresh(); const timer=setInterval(refresh,5000);
+    void refresh(); const timer=setInterval(refresh,10000);
     document.addEventListener("visibilitychange",refresh);
     return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
   }, [refs,revision,auth.client]);
-  const remaining = plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items));
+  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items]);
   const top = remaining[0];
   const topId = useRef(top?.id); topId.current=top?.id;
   function remember(id: string, choice?: Choice) {
@@ -301,7 +301,7 @@ function SwipeSession() {
       const top = stage.getBoundingClientRect().top + window.scrollY;
       const gaps = (parseFloat(getComputedStyle(stage).marginBottom) || 0)
         + (parseFloat(getComputedStyle(actions).marginTop) || 0) + 12;
-      const height = Math.floor(Math.max(mobile ? 190 : 260, Math.min(mobile ? 480 : 540,
+      const height = Math.floor(Math.max(mobile ? 210 : viewport <= 740 ? 340 : 390, Math.min(mobile ? 480 : 540,
         viewport - navSpace - top - actions.offsetHeight - gaps - 24)));
       const value = `${height}px`;
       if (stage.style.getPropertyValue("--discover-stage-height") !== value)
@@ -335,8 +335,7 @@ function SwipeSession() {
     </div>
     <div ref={stageRef} className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
-      {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
-        {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" loading="lazy" fetchPriority="low" alt="" draggable={false} /> : null}</div>)}
+      {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true" />)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {showCards ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
           initial={{opacity:0,y:reduced?0:14,scale:.96}} animate={{opacity:1,y:0,scale:1,x:0,rotate:0}}
@@ -366,7 +365,7 @@ function SwipeSession() {
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}
       {hasRankingCity&&rankReady&&!rankError&&!ranked.length&&<p className={styles.noVotes}>No right swipes in the last 30 days. Your next vote could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
-        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} {...responsiveImage(plan.image, "80px")} decoding="async" alt="" loading="lazy"/>}
+        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} {...responsiveImage(plan.image, "45px")} decoding="async" alt="" loading="lazy"/>}
         <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small>{!plan.href && <small>{row.positive_votes>=DEMAND_TARGET?"Planning target reached · team review":`${row.positive_votes}/${DEMAND_TARGET} planning target`}</small>}</div>
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>
