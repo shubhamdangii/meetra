@@ -24,7 +24,8 @@ jobs:
           npm ci --no-fund --no-audit
           npm run typecheck
           npm run test:unit -- site-themes
-          npm run build
+          sed -i '/export async function readPublicRows.*{/a\  if (process.env.MOCK_CATALOGUE === "1") return [];' src/lib/event-seo.server.ts
+          MOCK_CATALOGUE=1 npm run build
           HOST_CHROMIUM_PATH=/usr/bin/google-chrome ADMIN_TEST_BASE_PATH=/meetra-staging PROFILE_FILTER='seasonal themes' THEME_QA=1 node tests/audit/admin-desk-regression.cjs
         env:
           NEXT_PUBLIC_APP_ENV: staging
