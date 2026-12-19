@@ -61,7 +61,7 @@ await Promise.all(Array.from({length:4},async()=>{
    const actual=[5,6,7,8].includes(m.orientation)?m.height:m.width;
    const id=createHash("sha256").update(source).digest("hex").slice(0,32);
    const variants=[];
-   for(const w of [...new Set([160,320,480,720,960].map(x=>Math.min(x,actual)))].sort((a,b)=>a-b)){
+   for(const w of [...new Set([160,320,480,560,640,720,960].map(x=>Math.min(x,actual)))].sort((a,b)=>a-b)){
     const resized=await sharp(raw,{limitInputPixels:40_000_000}).autoOrient().resize({width:w,withoutEnlargement:true}).png().toBuffer();
     const jpeg=await sharp(resized).webp({quality:76,alphaQuality:100,effort:4}).toBuffer();
     if(jpeg.length>=raw.length)continue;

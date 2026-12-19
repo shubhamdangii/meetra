@@ -28,7 +28,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   let max=0;for(const [w,name] of Object.values(manifest)[0]){
    const f=path.join(dir,'public/public-image-variants',name),buf=await fs.readFile(f);assert.ok(buf.length<fixture.length);assert.equal((await sharp(buf).metadata()).width,w);max=Math.max(max,w);
   }
-  assert.ok(max>=480);assert.ok(!hits.some(p=>p.endsWith('private.jpg')||p.endsWith('signed.jpg')));
+  assert.ok(max>=480);assert.ok(Object.values(manifest)[0].some(([w])=>w===560||w===640),"Intermediate high-DPI mobile preview available");assert.ok(!hits.some(p=>p.endsWith('private.jpg')||p.endsWith('signed.jpg')));
   await assert.rejects(fs.stat(path.join(dir,'public/public-image-variants/stale.webp')));
   console.log('PASS representative public image fixture, responsive outputs, private/signed exclusions and stale derivative cleanup');
  }finally{await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true});}
