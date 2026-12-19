@@ -255,6 +255,10 @@ try {
      await expect(p.locator('#partner-enquiry')).toBeVisible();
      await p.getByRole('button',{name:/Send enquiry/}).click();
      await expect(p.getByRole('alert').filter({hasText:'Add your name and the venue or brand name.'})).toBeVisible();
+     await p.goto(new URL('about/',base).href);
+     await p.locator('summary').filter({hasText:'Report anything'}).click();
+     const contact=p.locator('main').getByRole('link',{name:'Help & safety'});
+     await expect(contact).toHaveAttribute('href',u.pathname+'safety/#contact');
      await p.goto(new URL('guides/',base).href);
      const guides=p.locator('main a[href*="/guides/"]').filter({hasText:/./});
      await guides.first().click();

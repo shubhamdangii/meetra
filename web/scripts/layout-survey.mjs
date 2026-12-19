@@ -33,7 +33,7 @@ try {
        const label=el.tagName+"."+String(el.className).slice(0,32);
        if(el.tagName==="IMG"){if(!el.hasAttribute("alt"))results.push("alt "+label);continue}
        if(el.tagName==="A"&&el.origin===location.origin&&el.pathname.startsWith(prefix+"/"))links.push(el.pathname);
-       if(!(el.innerText?.trim()||el.ariaLabel||el.title||el.placeholder||el.labels?.length||el.querySelector("img[alt],svg title")||el.hasAttribute("aria-labelledby")))results.push("name "+label);
+       if(!(el.innerText?.trim()||(el.closest("details:not([open])")&&el.textContent?.trim())||el.ariaLabel||el.title||el.placeholder||el.labels?.length||el.querySelector("img[alt],svg title")||el.hasAttribute("aria-labelledby")))results.push("name "+label);
        if(b.height<24&&b.width<24)results.push("tiny "+label);
        if(el.clientWidth&&el.scrollWidth>el.clientWidth+4&&getComputedStyle(el).overflowX==="hidden")results.push("clip "+label);
       }
