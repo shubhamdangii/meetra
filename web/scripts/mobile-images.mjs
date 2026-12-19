@@ -33,7 +33,7 @@ await Promise.all(Array.from({length:4},async()=>{
     const orientedWidth = [5,6,7,8].includes(meta.orientation) ? meta.height : meta.width;
     if (!orientedWidth) continue;
     const widths = (rel.startsWith("brand/") || rel === "nimbu-mirchi.webp"
-      ? [192,320] : rel.startsWith("recaps/") ? [320,480,640] : rel.startsWith("template-covers/") ? [224,320,480,960] : [320,480,960])
+      ? [192,320] : rel.startsWith("recaps/") ? [320,480,576,640] : rel.startsWith("template-covers/") ? [224,320,480,960] : [320,480,960])
       .filter(width => width < orientedWidth);
     const sourceSize=(await fs.stat(source)).size;
     const refs=[];
@@ -41,7 +41,7 @@ await Promise.all(Array.from({length:4},async()=>{
     for(const width of widths){
       const dest = path.join(output,String(width),rel+".webp");
       await fs.mkdir(path.dirname(dest),{recursive:true});
-      const info=await sharp(source).autoOrient().resize({width,withoutEnlargement:true}).webp({quality:width <= 480 ? 67 : 72, effort:4}).toFile(dest);
+      const info=await sharp(source).autoOrient().resize({width,withoutEnlargement:true}).webp({quality:width <= 480 || rel.startsWith("recaps/photo-") ? 67 : 72, effort:4}).toFile(dest);
       if(info.size < sourceSize && info.width < orientedWidth) { refs.push([width,info.width]); bytes+=info.size; }
       else await fs.unlink(dest);
       // EXIF orientation can change actual width; only publish accurate descriptors.
