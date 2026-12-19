@@ -50,6 +50,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify admin Hosts responsive layout
         run: node tests/regression/admin-hosts-mobile.test.cjs
+      - name: Verify carousel stops animating at rest
+        run: node tests/regression/carousel-idle.test.cjs
+      - name: Verify Activity and User Management mobile layouts
+        run: node tests/regression/admin-activity-users-mobile.test.cjs
       - name: Optimize published photos in disposable checkout
         run: node scripts/optimize-deploy-images.mjs public
       - name: Build static site

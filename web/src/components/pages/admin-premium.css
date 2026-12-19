@@ -589,3 +589,23 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
   .admin-host-detail .adm-seg button {font-size:12px}
   .admin-host-applications .kpi {padding:8px 5px}
 }
+
+/* Read-only activity / audit log: avoid cramped field comparisons on phones. */
+.admin-activity,.admin-activity .act-main,.admin-activity .act-chg {min-width:0;max-width:100%}
+.admin-activity .act-top small,.admin-activity .act-chg p,.admin-activity .act-chg span {overflow-wrap:anywhere}
+.admin-activity .activity-filters>* {min-width:0;max-width:100%}
+@media(max-width:700px) {
+  .admin-activity .activity-filters {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:16px}
+  .admin-activity .activity-filters select {grid-column:1/-1;width:100%}
+  .admin-activity .activity-filters :is(input,select,button) {min-height:44px}
+  .admin-activity .activity-filters input {width:100%;font-size:16px}
+  .admin-activity .act-item {padding:12px 10px;gap:9px;min-height:64px}
+  .admin-activity .act-top {gap:5px 8px}
+  .admin-activity .act-top small {flex-basis:100%;line-height:1.4}
+  .admin-activity .act-chg {padding:10px;gap:10px;margin-top:6px}
+  .admin-activity .act-chg div {grid-template-columns:minmax(0,1fr);gap:4px;border-bottom:1px solid #e2e6dc;padding-bottom:7px}
+  .admin-activity .act-chg div:last-child {border:0;padding-bottom:0}
+  .admin-activity .pager {gap:6px}
+  .admin-activity .pager button {min-height:44px;padding-inline:11px}
+  .admin-activity .pager span {text-align:center;overflow-wrap:anywhere}
+}

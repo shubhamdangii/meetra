@@ -118,7 +118,7 @@ const PRESETS = {
 };
 
 const INTRO_LENGTH = { assemble: 1500, rise: 1400, spin: 1800, none: 0 };
-const TILES = 8;
+const TILES = 4;
 const OVERLAP = 2.5;
 const DRAG_THRESHOLD = 5;
 const SPRING = 118;
@@ -525,7 +525,15 @@ const CircularCarousel = ({
         state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / tau));
         state.angle += state.velocity * dt;
         if (cruise === 0 && s.snap && Math.abs(state.velocity) < SETTLE_SPEED) {
-          state.target = nearest(state.angle);
+          // At rest do not re-arm the spring on every frame. It otherwise alternates
+          // between a zero-distance target and a settled target indefinitely.
+          const target = nearest(state.angle);
+          if (Math.abs(target - state.angle) >= 0.004 || Math.abs(state.velocity) >= 0.03) {
+            state.target = target;
+          } else {
+            state.angle = target;
+            state.velocity = 0;
+          }
         }
         busy = busy || cruise !== 0 || Math.abs(state.velocity) > 0.01 || state.target !== null;
       }
@@ -541,7 +549,7 @@ const CircularCarousel = ({
         state.stepAt = 0;
       }
 
-      if (now < state.holdUntil) busy = true;
+      if (s.autoplay !== 'off' && now < state.holdUntil) busy = true;
 
       const ease = 1 - Math.exp(-dt / 0.35);
       const aimYaw = state.pointer.inside ? state.pointer.x * s.parallax * 9 : 0;

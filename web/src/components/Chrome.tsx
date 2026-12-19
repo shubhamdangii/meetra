@@ -568,11 +568,11 @@ function FooterNazar() {
 }
 
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link href="/swipe/">Discover by swiping</Link><Link href="/past/">Past experiences</Link><Link href="/hosts/">Meet the hosts</Link></>;
-  const games = <><Link href="/games/" className="foot-more">Browse all games →</Link><Link href="/play/">Online rooms</Link><Link href="/santa/">Secret Santa</Link></>;
-  const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">Common questions</Link><Link href="/about/">How it works</Link><Link href="/guides/">Meetup guides</Link></>;
+  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link prefetch={false} key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
+  const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
+  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
-  const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
+  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
       {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
@@ -585,12 +585,12 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
         <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div><Logo onDark /><p>{CONFIG.tagline}</p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
-              <Link href="/events/">Find a meetup</Link>
-              <Link href="/saved/">Your plans &amp; passes</Link>
+              <Link prefetch={false} href="/events/">Find a meetup</Link>
+              <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
             </nav>
           </div>
           <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link href="/safety/#contact">Contact support</Link><Link href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/safety/#contact">Contact support</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
@@ -599,8 +599,8 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
         </motion.div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Made with chai.</span><span className={footerStyles.legal}>
-          <Link href="/about/#terms">Terms</Link>
-          <Link href="/about/#privacy">Privacy</Link>
+          <Link prefetch={false} href="/about/#terms">Terms</Link>
+          <Link prefetch={false} href="/about/#privacy">Privacy</Link>
           <button type="button" onClick={() => {
             document.getElementById("main")?.focus({ preventScroll: true });
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });

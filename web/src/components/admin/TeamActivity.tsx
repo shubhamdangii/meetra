@@ -130,11 +130,11 @@ export function AdminActivity() {
   const pg = usePaged(list,10,JSON.stringify([ent,q]));
   let last = "";
   return (
-    <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.section className="admin-activity" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <p className="adm-note">Every admin action is recorded here and can&apos;t be edited or deleted. Tap an entry to see what changed.</p>
-      <div className="adm-bar"><select className="select" aria-label="Activity category" value={ent} onChange={e=>setEnt(e.target.value as typeof ent)}>{ENT.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div>
-      <div className="adm-bar"><input className="adm-search" placeholder="Search who or what…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn btn-white btn-sm" onClick={a.reload} aria-label="Refresh">↻</button></div>
+      <div className="adm-bar activity-filters"><select className="select" aria-label="Activity category" value={ent} onChange={e=>setEnt(e.target.value as typeof ent)}>{ENT.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
+        <input className="adm-search" aria-label="Search activity" placeholder="Search who or what…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn btn-white btn-sm" onClick={a.reload} aria-label="Refresh activity">Refresh</button></div>
       {a.error ? <LoadError label="activity" retry={a.reload} /> : !a.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>Nothing recorded yet.</Empty> : (
         <div className="act-list">{pg.items.map((x) => {
           const head = dayKey(x.at) !== last ? (last = dayKey(x.at), <h4 key={"d" + x.id} className="act-day">{dayLabel(x.at)}</h4>) : null;
