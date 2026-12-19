@@ -110,7 +110,10 @@ if (mode === "production") {
   let eventLogoFallbacks = 0;
   for (const url of eventUrls) {
     const pathname = new URL(url).pathname;
-    assert.match(pathname, /^\/e\/[a-z0-9][a-z0-9-]{0,119}\/$/);
+    assert.match(pathname, /^\/e\/[a-z0-9][a-z0-9-]{0,119}\/[a-z0-9][a-z0-9-]{0,119}\/$/);
+    const slug = pathname.split("/").filter(Boolean).at(-1);
+    const legacy = read(`e/${slug}/index.html`);
+    assert.ok(legacy.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0]?.includes('href="' + url + '"'), "legacy alias points to city canonical " + url);
     const html = read(pathname.slice(1) + "index.html");
     assert.match(html, /<h1[ >]/, "event heading: " + url);
     const canonical = html.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0];
