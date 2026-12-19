@@ -2,12 +2,12 @@
 // App-wide state: today's events, chosen city, saved plans, requested seats, toasts.
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { absUrl, store } from "@/lib/store";
-import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
+import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate, matchesBrowsingCity } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
 import { useAuth } from "./AuthProvider";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
@@ -21,6 +21,7 @@ type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
   cities: City[];
+  cityResolved: boolean;
   reloadCities: () => Promise<City[]>;
   catalogError: boolean;
   customLoaded: boolean;                // real events (from the database) have arrived
@@ -31,7 +32,7 @@ type Ctx = {
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   locateCity?: () => void;
-  city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
+  city: string; setCity: (c: string, options?: { stayOnPage?: boolean }) => void; inCity: (e: MeetEvent) => boolean;
   isSaved: (id: string) => boolean; toggleSave: (id: string, showEmptyCard?: boolean) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
   toast: (msg: string) => void;
@@ -79,14 +80,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cityError, setCityError] = useState(false);
   const [planError, setPlanError] = useState(false);
-  const [customLoaded, setCustomLoaded] = useState(false);
+  const [plansLoaded, setCustomLoaded] = useState(false);
+  const [cityResolved, setCityResolved] = useState(false);
+  const customLoaded = plansLoaded && cityResolved;
   const [today, setToday] = useState(() => new Date(0));
   const [browserCity, setCityState] = useState(CONFIG.defaultCity);
   const [manualCity, setManualCity] = useState<string | null>(null);
   const manualCityRef = useRef<string | null>(null);
   const [cities, setCities] = useState<City[]>([]);
   const city = resolveBrowsingCity(cities, manualCity, profileCity, browserCity);
-  const selectCity = (slug: string) => {
+  const inCity = useCallback((event: MeetEvent) => matchesBrowsingCity(city, event.city), [city]);
+  const selectCity = (slug: string, options?: { stayOnPage?: boolean }) => {
     chooseBrowsingCity(cities, slug, (chosen) => {
       manualCityRef.current = chosen;
       setManualCity(chosen);
@@ -97,7 +101,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, () => {
       // Explore already filters its catalogue from this context. Keep its URL,
       // search/filter state and scroll position when a different city is picked.
-      if (path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
+      if (!options?.stayOnPage && path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
     });
   };
   const [saved, setSaved] = useState<string[]>([]);
@@ -163,15 +167,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const selected = loadedCities.some((x) => x.slug === chosen && x.is_live) ? chosen : first;
       setCityState(selected); if (selected) store.set("mt-city", selected);
     };
-    reloadCities().then(selectedCity).catch(() => setCityError(true));
+    reloadCities().then(selectedCity).catch(() => { if (alive) setCityError(true); }).finally(() => { if (alive) setCityResolved(true); });
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     if (!sb) { setPlanError(true); setCustomLoaded(true); }
     else loadEventCatalogue(from).then(({ data, error }) => {
       if (!alive) return;
-      setPlanError(!!error);
-      if (data) setCustom(data);
-      setCustomLoaded(true);
+      startTransition(() => {
+        setPlanError(!!error);
+        if (data) setCustom(data);
+        setCustomLoaded(true);
+      });
     }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
     return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
   }, [reloadCities]);
@@ -257,7 +263,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const refresh = () => setEventClock(Date.now());
-    refresh();
     const timer = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
@@ -307,7 +312,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value: Ctx = {
-    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
+    ready, cities, cityResolved, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId,
     cityEventSummary: slug => {
       if (!customLoaded || planError) return null;
@@ -319,7 +324,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     city,
     setCity: selectCity,
     locateCity: canLocate && typeof navigator !== "undefined" && "geolocation" in navigator ? () => locate(true) : undefined,
-    inCity: (e) => city === "all" || e.city === city,
+    inCity,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
     toggleSave: (id, showEmptyCard) => {

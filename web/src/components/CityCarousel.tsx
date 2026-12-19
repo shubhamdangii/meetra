@@ -2,7 +2,10 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,type Shot} from "@/lib/cityPhotos";
-import {carouselImage} from "@/lib/responsive-images";
+import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
+function carouselImage(src:string,width:number){
+ return {src:thumbnail(src,width).src,...responsiveImage(src,"(max-width:600px) 79vw, "+width+"px")};
+}
 import {Lightbox} from "./Photos";
 import "./city-carousel.css";
 
