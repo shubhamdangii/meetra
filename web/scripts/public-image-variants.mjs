@@ -63,14 +63,21 @@ await Promise.all(Array.from({length:4},async()=>{
    const variants=[];
    for(const w of [...new Set([160,320,480,560,640,720,960].map(x=>Math.min(x,actual)))].sort((a,b)=>a-b)){
     const resized=await sharp(raw,{limitInputPixels:40_000_000}).autoOrient().resize({width:w,withoutEnlargement:true}).png().toBuffer();
-    const jpeg=await sharp(resized).webp({quality:76,alphaQuality:100,effort:4}).toBuffer();
-    if(jpeg.length>=raw.length)continue;
     const normalize=bytes=>sharp(bytes).flatten({background:"#fff"}).removeAlpha().raw().toBuffer();
-    const [a,b]=await Promise.all([normalize(resized),normalize(jpeg)]);
-    if(a.length!==b.length)continue;
-    let error=0;for(let i=0;i<a.length;i++)error+=(a[i]-b[i])**2;
-    const score=error?10*Math.log10(255**2*a.length/error):99;
-    if(score<30)continue;
+    const a=await normalize(resized);
+    const encode=async quality=>{
+     const bytes=await sharp(resized).webp({quality,alphaQuality:100,effort:5}).toBuffer();
+     const b=await normalize(bytes);
+     if(a.length!==b.length)return {bytes,score:0};
+     let error=0;for(let i=0;i<a.length;i++)error+=(a[i]-b[i])**2;
+     return {bytes,score:error?10*Math.log10(255**2*a.length/error):99};
+    };
+    // Mid-size carousel previews can use a smaller encode only when it still
+    // clears a stricter quality floor. Otherwise keep the existing quality.
+    let candidate=w>=480&&w<=720?await encode(68):null;
+    if(!candidate||candidate.score<30.5)candidate=await encode(76);
+    const {bytes:jpeg,score}=candidate;
+    if(jpeg.length>=raw.length||score<30)continue;
     stats.minPreviewPsnr=Math.min(stats.minPreviewPsnr,score);
     const name=id+"-"+w+".webp";
     await fs.writeFile(path.join(root,name),jpeg);
