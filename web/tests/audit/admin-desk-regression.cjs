@@ -152,6 +152,18 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await apply.click({timeout:4000});
    await expect(hero).toHaveAttribute('data-season',String(m));
    await expect(hero.locator('.season-label')).toBeVisible();
+   // Each season retains the original light-on-berry and dark-on-neon pairings.
+   const captions=await hero.locator('.pol figcaption').evaluateAll(nodes=>nodes.map(node=>{
+     const style=getComputedStyle(node);
+     const luminance=value=>value.match(/[0-9.]+/g).slice(0,3).reduce((sum,c,i)=>{
+       const n=Number(c)/255;
+       return sum+[.2126,.7152,.0722][i]*(n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+     },0);
+     const a=luminance(style.color),b=luminance(style.backgroundColor);
+     return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+   }));
+   expect(captions).toHaveLength(4);
+   expect(Math.min(...captions)).toBeGreaterThanOrEqual(4.5);
    for(const page of [p,home])expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   }
   await p.locator('.mt-mode button').nth(1).click();

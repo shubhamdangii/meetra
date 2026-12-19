@@ -13,5 +13,8 @@ test("hybrid typography is loaded after legacy styles and preserves the original
   expect(layout).toContain("Manrope({");
   expect(layout).toContain("Inter({");
   expect(layout).toContain("${brand.variable} ${display.variable} ${body.variable} ${hand.variable}");
-  expect(layout.indexOf("typography.css?v=1")).toBeGreaterThan(layout.indexOf("customer-ux.css?v=3"));
+  expect(layout).toContain("/site.css?v=");
+  const bundle = readFileSync("scripts/mobile-images.mjs", "utf8");
+  expect(bundle.indexOf("'customer-ux.css'")).toBeGreaterThanOrEqual(0);
+  expect(bundle.indexOf("'typography.css'")).toBeGreaterThan(bundle.indexOf("'customer-ux.css'"));
 });

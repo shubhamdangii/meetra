@@ -182,3 +182,9 @@
   .hanger[data-santa-state="falling"]::before,
   .hanger[data-santa-state="falling"] .ornament { animation: none; }
 }
+
+/* The seasonal type is slightly smaller. Keep both title lines in the same footprint. */
+.heading :global(.swap-h1) { min-block-size:clamp(47.2px,18.172cqi,136.88px) }
+@media (max-width:800px) {
+  .heading :global(.swap-h1) { min-block-size:clamp(44.84px,19.352cqi,94.4px) }
+}

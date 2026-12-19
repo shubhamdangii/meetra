@@ -5,6 +5,7 @@ import "./memories.css";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { CONFIG } from "@/lib/config";
+import { responsiveImage } from "@/lib/responsive-images";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,10 +24,10 @@ type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "catego
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
 
-export function MemoryImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
+export function MemoryImage({ src, alt, sizes, srcSet, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
-  return failed ? <span className="memory-photo-unavailable" role="img" aria-label={alt || "Meetup photo unavailable"}>Photo unavailable</span> : <img {...props} src={src} alt={alt || "Meetup photo"} onError={() => setFailed(true)} />;
+  return failed ? <span className="memory-photo-unavailable" role="img" aria-label={alt || "Meetup photo unavailable"}>Photo unavailable</span> : <img {...props} {...(srcSet ? { srcSet, sizes } : typeof src === "string" ? responsiveImage(src, sizes ?? "(max-width: 600px) 100vw, 680px") : {})} src={src} alt={alt || "Meetup photo"} onError={() => setFailed(true)} />;
 }
 
 /** Host / team: add photos to a plan's diary. */
