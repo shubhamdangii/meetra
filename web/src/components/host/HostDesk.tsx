@@ -97,7 +97,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [guestRef, setGuestRef] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [order, setOrder] = useState("soon");
+  const [order, setOrder] = useState("smart");
   const [limit, setLimit] = useState(10);
   const [step, setStep] = useState(0);
   const [dirty, setDirty] = useState(false);
@@ -295,6 +295,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const live = (events ?? []).filter((e) => e.display_status === "active");
   const upcoming = live.filter(e => new Date(e.ends_at).getTime() > now).sort((a,b) => a.starts_at.localeCompare(b.starts_at));
   const next = upcoming[0];
+  const completed = (events ?? []).filter(e => e.display_status === "completed").sort((a,b) => b.ends_at.localeCompare(a.ends_at));
+  const cancelled = (events ?? []).filter(e => e.display_status === "cancelled");
+  const attended = completed.reduce((n,e) => n + (e.attended ?? 0), 0);
   const visibilityUnknown = (events ?? []).some(e => e.display_status === "visibility_unknown");
   const guestEvents = (events ?? []).filter(e => e.status === "approved" || e.status === "cancelled");
   const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); };
@@ -302,7 +305,11 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); };
   const duplicate = (e: HE) => void editEvent(e, true);
   const visible = sortHostEvents((events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter || (filter === "inactive" && e.display_status === "hidden")) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))), order === "recent");
-  const displayed = visible.slice(0,limit);
+  // Default history is newest completed first, before pagination; explicit sort options still work.
+  const newestCompleted = order === "smart" ? visible.filter(e => e.display_status === "completed").sort((a,b) => b.ends_at.localeCompare(a.ends_at)) : [];
+  let completedIndex = 0;
+  const ordered = order === "smart" ? visible.map(e => e.display_status === "completed" ? newestCompleted[completedIndex++] : e) : visible;
+  const displayed = ordered.slice(0,limit);
   const doorPlans = useMemo(() => all.filter((x) => x.hostId === host.id && x.day >= -1 && x.day <= 1), [all, host.id]);
   useEffect(() => { reloadCustom(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const groups: [string, HE[]][] = [
@@ -310,7 +317,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     ["Needs your attention", displayed.filter((e) => e.status === "draft")],
     ["Waiting for the team", displayed.filter((e) => e.status === "pending")],
     ["Visibility not confirmed", displayed.filter(e=>e.display_status==="visibility_unknown")],
-    ["Past & cancelled", displayed.filter((e) => ["completed", "cancelled"].includes(e.display_status))],
+    ["Completed", displayed.filter(e => e.display_status === "completed")],
+    ["Cancelled", displayed.filter(e => e.display_status === "cancelled")],
     ["Hidden", displayed.filter(e=>e.display_status==="inactive" || e.display_status==="hidden")],
   ];
 
@@ -335,6 +343,16 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       {tab === "overview" && <>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
+        <div className="hs-stats hs-overview-stats">{[
+          ["Completed events", completed.length], ["Guests attended", attended],
+          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)],
+          ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length],
+          ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
+        ].map(([label,value]) => <div key={label}><strong>{label === "Host rating" || totalEvents !== null && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
+        <div className="hs-overview-summary">
+          <button type="button" className="btn btn-white btn-sm" onClick={showMyEvents}>Total events · {totalEvents ?? "—"} →</button>
+          {!loadError && completed[0] && <button type="button" className="hs-latest-completed" onClick={()=>{showMyEvents();setOrder("smart");setFilter("completed");}}><span>Last completed event</span><strong>{completed[0].title}</strong><small>{completed[0].attended ?? 0} {(completed[0].attended ?? 0) === 1 ? "guest" : "guests"} attended · View history →</small></button>}
+        </div>
         <div className="hs-overview-grid">
           {!events ? <div className="skeleton hs-next-placeholder" aria-label="Loading next event" /> : next ? (
             <article className="hs-next">
@@ -350,18 +368,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
               </div>
             </article>
           ) : !loadError && !visibilityUnknown ? (
-            <div className="hs-next-empty"><h3>No upcoming events</h3><p>Create a meetup or browse your drafts and past events.</p><button className="btn btn-white btn-sm" onClick={() => setTab("events")}>Open My events</button></div>
+            <div className="hs-next-empty"><h3>No upcoming events</h3><p>Create a meetup or browse your drafts and past events.</p><button className="btn btn-white btn-sm" onClick={showMyEvents}>Open My events</button></div>
           ) : null}
         </div>
-        <div className="hs-row">
-          <button type="button" className="btn btn-white btn-sm" onClick={showMyEvents}>
-            Total events · {totalEvents ?? "—"} →
-          </button>
-          <small className="muted">All statuses, including saved drafts and past events</small>
-        </div>
-        <div className="hs-stats hs-overview-stats">{[
-          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)], ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length], ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
-        ].map(([label,value]) => <div key={label}><strong>{label === "Host rating" || totalEvents !== null && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
       </>}
       {(tab==="door" || tab==="guests") && <button type="button" className="btn btn-white btn-sm" onClick={() => setTab("events")}>‹ My events</button>}
       <AnimatePresence>{tab==="door" && (
@@ -383,9 +392,9 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       {tab==="events" && <section className="hs-event-filters" aria-label="My events controls">
         <div className="hs-events-head"><div><h3>My events</h3><p className="muted">Manage your events, guests and registration posters.</p></div><button className="btn btn-sun" onClick={openCreate}>＋ Create an event</button></div>
         <div className="hs-event-counts" aria-label="Event counts">{[
-          ["active","Upcoming / live",live.length],["pending","Pending",(events??[]).filter(e=>e.status==="pending").length],["draft","Drafts",(events??[]).filter(e=>e.status==="draft").length],
+          ["active","Upcoming / live",live.length],["completed","Completed",completed.length],["pending","Pending",(events??[]).filter(e=>e.status==="pending").length],["draft","Drafts",(events??[]).filter(e=>e.status==="draft").length],["cancelled","Cancelled",cancelled.length],
         ].map(([value,label,count])=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>{setFilter(filter===value?"all":String(value));setQuery("");}}><strong>{events&&!loadError&&(value!=="active"||!visibilityUnknown)?count:"—"}</strong><small>{label}</small></button>)}</div>
-        <div className="hs-row"><input aria-label="Search my events" placeholder="Search your events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="My event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"],["visibility_unknown","Visibility unconfirmed"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div>
+        <div className="hs-row"><input aria-label="Search my events" placeholder="Search your events" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="My event status" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","All events"],["active","Upcoming / live"],["draft","Drafts"],["pending","Pending approval"],["completed","Completed"],["cancelled","Cancelled"],["inactive","Hidden"],["visibility_unknown","Visibility unconfirmed"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><select aria-label="Sort events" value={order} onChange={e=>setOrder(e.target.value)}><option value="smart">Upcoming, then recent past</option><option value="soon">Earliest first</option><option value="recent">Latest first</option></select></div>
         {Object.keys(localDrafts).length>0&&<button type="button" className="pill hs-device-link" onClick={()=>document.getElementById("host-device-drafts")?.scrollIntoView({block:"start",behavior:"smooth"})}>Resume saved device drafts ({Object.keys(localDrafts).length})</button>}
       </section>}
       {tab==="events" && <>
@@ -414,11 +423,12 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   </div></div>
                 {rejected && e.req_remark && <p className="hd-remark">💬 The team said: “{e.req_remark}”</p>}
                 {e.status === "pending" && <p className="muted" style={{ fontSize: 13 }}>⏳ {e.req_no} · the team is checking it.</p>}
-                {(e.display_status === "active" || e.display_status === "completed") && (
+                {e.display_status === "active" && (
                   <div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div>
                     <small><b>{e.confirmed}/{e.seats}</b> confirmed · {Math.max(0, e.seats - e.confirmed)} seats left{e.attended ? ` · ${e.attended} checked in` : ""}{e.pending ? ` · ${e.pending} new requests` : ""}<WaitCount planRef={e.plan_ref} /></small></div>
                 )}
-                {(e.display_status === "active" || e.display_status === "completed") && <div className="hd-who"><span>Who&apos;s coming</span><WhoComing planRef={e.plan_ref} seats={e.seats} /></div>}
+                {e.display_status === "completed" && <div className="hs-completed-attendance"><strong>{e.attended ?? 0} {(e.attended ?? 0) === 1 ? "guest" : "guests"} attended</strong><small>{e.confirmed ?? 0} confirmed</small></div>}
+                {e.display_status === "active" && <div className="hd-who"><span>Who&apos;s coming</span><WhoComing planRef={e.plan_ref} seats={e.seats} /></div>}
                 <div className="acts">
                   {e.status === "draft" && <><button onClick={() => void editEvent(e)}>Edit</button>
                     <button className="ok" onClick={() => send(e)}>{rejected ? "Send again" : "Send to the team"}</button>
@@ -489,3 +499,4 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
     </section>
   );
 }
+
