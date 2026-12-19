@@ -176,21 +176,18 @@ export function ScrollFX() {
       raf = 0;
       if (document.hidden) return;
       const quiet = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches;
-      document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])")
-        // Only touch a heading once React has hydrated it: changing server HTML before that makes React
-        // report a hydration mismatch (pages like Explore hydrate later than the layout). Not-yet-hydrated
-        // headings are simply picked up by the next check (scroll or the half-second tick).
-        .forEach((el) => {
-          if (!isHydrated(el)) return;
-          const top = el.getBoundingClientRect().top;
-          const state = headingRevealState(top, window.innerHeight, el.hasAttribute("data-fx-pending"), quiet);
-          if (state === "visible") {
-            el.setAttribute("data-fx", "");
-          } else if (state === "pending") {
-            // Only hide elements that were genuinely below the viewport, never newly visible headings.
-            el.setAttribute("data-fx-pending", "");
-          }
-        });
+      const targets = document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])");
+      // Small screens and reduced motion show all headings, regardless of geometry.
+      // On desktop, finish all layout reads before changing any attributes.
+      const height = quiet ? 0 : window.innerHeight;
+      const changes: [Element, "visible" | "pending"][] = [];
+      targets.forEach(el => {
+        if (!isHydrated(el)) return;
+        const pending = el.hasAttribute("data-fx-pending");
+        const state = quiet ? "visible" : headingRevealState(el.getBoundingClientRect().top, height, pending, false);
+        if (state === "visible" || (state === "pending" && !pending)) changes.push([el,state]);
+      });
+      changes.forEach(([el,state]) => el.setAttribute(state === "visible" ? "data-fx" : "data-fx-pending", ""));
     };
     const onScroll = () => { if (!raf && !window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches) raf = requestAnimationFrame(reveal); };
     reveal();

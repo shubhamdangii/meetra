@@ -109,7 +109,18 @@ export function FitLine({ as: Tag = "span", className = "", min = 10, group, flo
       // real text width (sub-pixel), not scrollWidth: a 0.4px overflow still shows "…"
       const rg = document.createRange(); rg.selectNodeContents(el);
       const over = () => rg.getBoundingClientRect().width > el.getBoundingClientRect().width - 0.75;
-      while (over() && fs > min) { fs -= 0.5; el.style.fontSize = `${fs}px`; }
+      // Find the same largest fitting half-pixel step with logarithmic layout reads.
+      if (fs > min && over()) {
+        let lo = 1, hi = Math.ceil((fs - min) * 2);
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          el.style.fontSize = (fs - mid / 2) + "px";
+          if (over()) lo = mid + 1;
+          else hi = mid;
+        }
+        fs -= lo / 2;
+        el.style.fontSize = fs + "px";
+      }
       el.dataset.fit = String(fs);
       if (group) fitGroup(group);
     };

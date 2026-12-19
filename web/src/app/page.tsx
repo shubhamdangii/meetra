@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import {IS_STAGING} from "@/lib/config";
 import {readPublicRows} from "@/lib/event-seo.server";
 import type { Metadata } from "next";
@@ -39,16 +40,16 @@ export default async function HomePage() {
        }
     }catch{}`}}/>}
       <SwapHero initialCity={first} />
-      <WeekendScrollCard />
+      <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
-        <LandingDiscovery />
-        <HomepageTrendingGames />
-        <CommunityDiscovery />
-        <FamiliarFaces />
-        <LaptopCategories />
-        <PriceRows />
-        <TripBanner />
-        <Overheard />
+        <Suspense fallback={null}><LandingDiscovery /></Suspense>
+        <Suspense fallback={null}><HomepageTrendingGames /></Suspense>
+        <Suspense fallback={null}><CommunityDiscovery /></Suspense>
+        <Suspense fallback={null}><FamiliarFaces /></Suspense>
+        <Suspense fallback={null}><LaptopCategories /></Suspense>
+        <Suspense fallback={null}><PriceRows /></Suspense>
+        <Suspense fallback={null}><TripBanner /></Suspense>
+        <Suspense fallback={null}><Overheard /></Suspense>
 
         <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
           <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
@@ -66,13 +67,13 @@ export default async function HomePage() {
           </Reveal>
         </section>
 
-        <PastExperiences />
+        <Suspense fallback={null}><PastExperiences /></Suspense>
         <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
           <h2 id="laptop-final-heading">Your next connection starts here.</h2>
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
         </section>
       </div>
-      <GiftSurprise />
+      <Suspense fallback={null}><GiftSurprise /></Suspense>
     </>
   );
 }
