@@ -7,20 +7,20 @@ to the service role. It retries safe failures, avoids duplicate claims and
 skips superseded jobs (e.g. immediate approval sends the latest status instead
 of a stale waitlist email).
 
-Update the existing authorized sender, not a new relay. Add the global
-bookingWaitlistTemplate(job) function from booking-waitlist-template.js.
-In the sender's existing template-selection path, select this function's result
-for the requested and waitlisted kinds; when it returns null fall back to
-the existing payment, confirmation, decline and cancellation template.
-Pass subject, body and htmlBody to the existing Gmail send call. Preserve the
-existing claim/finish outcome handling, polling trigger and secrets. Do not
-send a second message, change recipients or create a second trigger.
+The live booking-email Edge Function performs template selection. Its source
+lives in `supabase/functions/booking-email/` and imports the ESM copy of
+`booking-waitlist-template.js`. For requested and waitlisted jobs it returns
+the branded subject, plain body, and htmlBody. Other booking statuses keep
+their existing copy. The existing Apps Script Code.gs sender passes
+`htmlBody` only when present, using the existing MailApp sender, claim/finish
+handling, polling trigger and secrets. No second dispatcher is needed.
 
-The template deliberately does not claim that an approval, payment or QR pass
-has already happened. Its URL points to Your plans, not directly to checkout.
-No production relay updates or test sends are performed by installing this
-source into Git; the operator must update the authorized relay project and
-verify the updated template with a controlled test booking.
+The template does not claim approval, payment or QR pass has happened.
+The approved test action renders a dummy request, prefixes its subject
+with [TEST], and creates no booking. The test was successfully executed
+with a temporary, explicitly approved admin recipient override; that
+override was removed afterward. Future test runs use the configured
+BOOKING_EMAIL_TEST_RECIPIENT. Do not run the claimant for a test.
 
 ## Scheduled event reminders (separate from booking email)
 Apply the new migration only after review. It defaults to disabled. Deploy
