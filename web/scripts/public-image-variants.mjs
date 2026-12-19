@@ -28,6 +28,8 @@ function add(value){
   }catch{}
 }
 const root="public/public-image-variants";
+// Remove derivatives from a previous build (including another project).
+await fs.rm(root,{recursive:true,force:true});
 await fs.mkdir(root,{recursive:true});
 for(const [resource,query,field] of [
  ["event_type_images","select=id,url&order=id.asc","url"],
