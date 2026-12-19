@@ -448,3 +448,27 @@ Release notes: review and apply the new DB migration after approval before publi
 Run `npm run test:unit`, `CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/premium-city-regression.cjs`, `PROFILE_FILTER='Booking journey tracker|pending, cancelled and refunded' CHROMIUM_MODULE=/path/to/chromium/build/index.js node tests/audit/booking-regression.cjs`, and `PGLITE_MODULE=/path/to/pglite/dist/index.js node tests/audit/site-analytics-db.mjs`. Test the collector from a build with NEXT_PUBLIC_SITE_ANALYTICS_ENABLED=true using `tests/audit/site-analytics-browser.cjs`.
 
 Analytics counts page visits, initial-load LCP and sampled worst interaction duration (not unique users or formal INP). No member identifier, URL parameters or event ID in payload. Admin/host/login/private-pass routes excluded, DNT/GPC honored, no external tracking vendor. Roll back the collector by setting the deploy build flag false; leave aggregate data intact. No live booking, payment, venue, event details, email or WhatsApp configuration changes.
+
+## Analytics and device-notification regression follow-up (2026-12-19 IST)
+
+- [x] GA4 public city/category landing attribution and fresh-account signup deduplication across tabs: `tests/unit/ga4.spec.ts`; isolated desktop and Pixel Chromium. No account ID or raw private path sent. Deduplication is not cross-device.
+- [x] Booking request, cancellation and re-request, waitlist, and pass denial: 9 isolated browser scenarios in `tests/audit/booking-regression.cjs`.
+- [x] iOS browser setup guidance is present in both Profile and Notifications, no premature permission prompt, and the installed-app enable path works: `tests/audit/notifications-regression.cjs`, simulated iPhone at 320px. All 18 notification scenarios passed. Optional `NOTIFICATION_SHOTS` output captures the two screens.
+- [x] Local game single-confirmation exit preserves round state: `tests/audit/games-regression.cjs`; six focused scenarios passed, including mock online Santa.
+- [x] 22 online room games and concurrent matching, private room access, membership-filtered realtime and host recovery: `tests/audit/online-game-rooms.mjs`, disposable PostgreSQL with six synthetic identities; all 22 games also passed a host/guest browser round at 390px and 320px, including invite, draft preservation, rejoin, chat and shared result.
+- [x] Admin seat review: verified-host and venue guard, single approval on double-click, request error recovery, waitlist retention, stale cancellation/party-size prevention and door-list refresh: seven focused isolated checks in `tests/audit/admin-desk-regression.cjs`.
+- [x] TypeScript and all 119 unit tests; production static build and search export audit (144 sitemap entries and previews).
+- [ ] Real phone / Safari WebKit notification delivery, Google login, live attendance QR, and multiple independent real phones joining a live room.
+- [ ] Live paid checkout and provider webhook verification (isolated payment and webhook checks pass; provider activation still required).
+
+All browser fixtures and the disposable PostgreSQL audit are isolated; no live users, payments, messages, or database records were created or modified.
+
+## Device-specific notification permission and recovery (2026-12-19 IST)
+
+- [x] Reproduced two failures on the prior export: a fresh device was suppressed by an account-wide dismissal; blocked permission had no actionable recovery in Profile.
+- [x] `tests/audit/notifications-regression.cjs`: all 24 scenarios passed against the final production-mode local export in Chromium, with isolated API and push permission fixtures. Includes global opt-in on Profile, Explore and Games, 320px and 1366px, no backdrop blur, independent devices, previous subscriptions, native permission call, Block and recovery, Admin Bell, in-app inbox, failed subscription retry, account changes, and installed-iPhone path.
+- [x] Reviewed rendered screenshots (`NOTIFICATION_SHOTS`: `notification-opt-in-320.png`, `notification-opt-in-desktop.png`, `notification-blocked.png`, `ios-profile-install.png`, `ios-inbox-install.png`); no horizontal overflow in small phone checks. Independent code review caught and resolved stale UID state and modal focus transfer.
+- [x] 120 unit tests, TypeScript, production-mode static export and SEO export audit (144 canonical sitemap URLs) passed.
+- [ ] Actual operating-system permission dialog and physical-device background push delivery, iOS Safari/WebKit and multi-phone delivery remain unverified. Browser permission and subscription responses were simulated; no permission bypass and no live user or notification writes were made.
+
+The permission decision is now browser-local per signed-in account; existing local dismissals are respected. Native permission requires a user gesture, and a blocked permission must be manually changed in browser or device settings. No database migration needed.

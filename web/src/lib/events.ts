@@ -49,9 +49,11 @@ export const eventImages = (key: string): string[] => {
 export type MeetEvent = {
   id: string; key: string; city: string; date: Date; day: number; title: string;
   cat: string; time: string; end: string; area: string; hosts: string[];
+  paymentMode?: "online" | "whatsapp";
   price: number; priceType: "free" | "reservation" | "per person" | "estimate";
   seats: number; left: number; emoji: string; pal: number; pattern: string;
   blurb: string; steps: string[]; tags: string[]; image: string | null;
+  publicHostName?: string; // Public attribution only; never grants host readiness or access.
   startInstant?: string; endInstant?: string; hostId?: number; bookingClosesAt?: Date;   // real events from the admin desk only
   verified?: boolean; completedVerified?: boolean;
   eventType?: string | null;                 // folder name in public/images/events
@@ -95,6 +97,7 @@ const PAST_DAYS = 35, AHEAD_DAYS = 28;
 /** A plan added from the admin page (table custom_plans). */
 export type CustomPlan = {
   id: number; city_slug: string; title: string; category: string; starts_on: string; time_label: string; end_label: string | null;
+  payment_mode?: "online" | "whatsapp";
   area: string; price: number; price_type: MeetEvent["priceType"]; seats: number; emoji: string; blurb: string;
   steps: string[]; tags: string[]; host_name: string | null; status: string;
   verified?: boolean; completedVerified?: boolean;
@@ -145,7 +148,8 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
     all.push({
       id, key: `x${c.id}`, city: c.city_slug, date: d, day: diff(d), title: c.title, cat: c.category,
       time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_id && c.host_name ? c.host_name : "tba"],
-      price: c.price, priceType: c.price_type, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
+      publicHostName: c.host_id ? undefined : /^Hosted by ([^.!?\n]{1,80})\.\s/i.exec(c.blurb ?? "")?.[1].trim(),
+      price: c.price, priceType: c.price_type, paymentMode: c.payment_mode, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
       tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], image: imgSrc(eventCoverPath(c.event_type, c.city_slug, c.image_url, c.category, c.title)), eventType: c.event_type ?? null,
@@ -175,7 +179,7 @@ export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)
 export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.startsWith("x") && isPublicEventTitle(e.title);
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
-export const hostLine = (e: MeetEvent) => (hostTba(e) ? "Host to be announced" : `Hosted by ${hostNames(e)}`);
+export const hostLine = (e: MeetEvent) => (hostTba(e) ? (e.publicHostName ? `Hosted by ${e.publicHostName}` : "Host to be announced") : `Hosted by ${hostNames(e)}`);
 const RUN_COVERS = ["/images/template-covers/run-and-coffee/2.webp"];
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {
@@ -252,7 +256,7 @@ export function runningCover(e: MeetEvent): string | null {
 /** Same zero-fee rule as booking checkout and the price filter. Extras are not included. */
 export const hasFreeBooking = (e: Pick<MeetEvent, "priceType" | "price">) => e.priceType === "free" || e.price === 0;
 export const bookingPriceText = (e: MeetEvent) => hasFreeBooking(e) ? "Free booking" : priceShort(e);
-export const bookingPriceLabel = (e: MeetEvent) => hasFreeBooking(e) ? "Venue expenses may apply" : priceLabel(e);
+export const bookingPriceLabel = (e: MeetEvent) => hasFreeBooking(e) ? "Venue expenses may apply" : e.paymentMode === "whatsapp" ? "per person · Pay later" : priceLabel(e);
 export const priceShort = (e: MeetEvent) =>
   e.priceType === "free" ? "₹0" : e.priceType === "estimate" ? `~₹${e.price.toLocaleString("en-IN")}` : `₹${e.price.toLocaleString("en-IN")}`;
 export const priceLabel = (e: MeetEvent) =>

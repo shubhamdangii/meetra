@@ -169,35 +169,52 @@ export function ScrollFX() {
   const path = usePathname();
   useEffect(() => {
     // Reveal anything whose top is above 90% of the screen - including headings you flung past
-    // and ones re-created after a filter change. Checked on scroll and every half second.
-    document.documentElement.classList.add("fx-ready");
+    // and ones re-created after a filter change. Checked on scroll and periodically on desktop.
+    const media = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)");
     let raf = 0;
     const reveal = () => {
       raf = 0;
-      if (document.hidden) return;
-      const quiet = window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches;
+      if (document.hidden || media.matches) return;
+      const changes: [Element, string][] = [];
       document.querySelectorAll(".h2:not([data-fx]), .group-head:not([data-fx]), .eyebrow:not([data-fx]), .faq-big h2:not([data-fx]), .cta-band h2:not([data-fx]), .page-hero h1:not([data-fx])")
         // Only touch a heading once React has hydrated it: changing server HTML before that makes React
         // report a hydration mismatch (pages like Explore hydrate later than the layout). Not-yet-hydrated
-        // headings are simply picked up by the next check (scroll or the half-second tick).
+        // headings are simply picked up by the next check (scroll or the timer).
         .forEach((el) => {
           if (!isHydrated(el)) return;
           const top = el.getBoundingClientRect().top;
-          const state = headingRevealState(top, window.innerHeight, el.hasAttribute("data-fx-pending"), quiet);
+          const state = headingRevealState(top, window.innerHeight, el.hasAttribute("data-fx-pending"), false);
           if (state === "visible") {
-            el.setAttribute("data-fx", "");
+            changes.push([el, "data-fx"]);
           } else if (state === "pending") {
             // Only hide elements that were genuinely below the viewport, never newly visible headings.
-            el.setAttribute("data-fx-pending", "");
+            changes.push([el, "data-fx-pending"]);
           }
         });
+      for (const [el, attr] of changes) el.setAttribute(attr, "");
     };
-    const onScroll = () => { if (!raf && !window.matchMedia("(max-width: 820px), (prefers-reduced-motion: reduce)").matches) raf = requestAnimationFrame(reveal); };
-    reveal();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    const tick = setInterval(reveal, window.matchMedia("(max-width: 820px)").matches ? 1600 : 800);
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); clearInterval(tick); if (raf) cancelAnimationFrame(raf); };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(reveal); };
+    let tick = 0;
+    const stop = () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.clearInterval(tick);
+      cancelAnimationFrame(raf);
+      raf = 0;
+      document.documentElement.classList.remove("fx-ready");
+    };
+    const sync = () => {
+      stop();
+      if (media.matches) return;
+      document.documentElement.classList.add("fx-ready");
+      reveal();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("resize", onScroll);
+      tick = window.setInterval(reveal, 800);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => { media.removeEventListener("change", sync); stop(); };
   }, [path]);
   return null;
 }

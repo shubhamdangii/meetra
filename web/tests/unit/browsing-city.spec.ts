@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { resolveBrowsingCity, mayAutoLocate, chooseBrowsingCity } from "../../src/lib/browsing-city";
+import { resolveBrowsingCity, mayAutoLocate, chooseBrowsingCity, matchesBrowsingCity } from "../../src/lib/browsing-city";
 const cities = [
   {slug:"ahmedabad",is_live:true}, {slug:"bhilwara",is_live:true},
   {slug:"delhi",is_live:true}, {slug:"paused",is_live:false},
@@ -36,4 +36,12 @@ test("invalid and paused cities do not save or navigate",()=>{
     expect(chooseBrowsingCity(cities,slug,c=>calls.push(c),()=>calls.push("home"))).toBe(false);
   }
   expect(calls).toEqual([]);
+});
+
+test("only the selected city can show an event or collection",()=>{
+  expect(matchesBrowsingCity("ahmedabad","bhilwara")).toBe(false);
+  expect(matchesBrowsingCity("bhilwara","bhilwara")).toBe(true);
+  expect(matchesBrowsingCity("","bhilwara")).toBe(false);
+  expect(matchesBrowsingCity("all","bhilwara")).toBe(false);
+  expect(matchesBrowsingCity("all","all")).toBe(false);
 });

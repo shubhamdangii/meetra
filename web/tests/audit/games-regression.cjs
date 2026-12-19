@@ -68,7 +68,7 @@ async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(pro
     await start('trivia');
     const round = page.locator('.gm-play');
     const question = await round.locator('h2').first().textContent();
-    const dialog = page.getByRole('alertdialog', { name: 'Are you sure you want to exit?' });
+    const dialog = page.getByRole('alertdialog', { name: 'Exit this game now?' });
     await page.goBack();
     await expect(dialog).toBeVisible();
     await page.evaluate(() => {
@@ -86,15 +86,8 @@ async function check(name, fn) { if (process.env.GAMES_FILTER && !new RegExp(pro
     await button('Keep playing').click();
     await expect(round.locator('h2').first()).toHaveText(question);
 
-    const finalPrompt = page.getByRole('alertdialog', { name: 'Exit this game now?' });
     await page.goBack();
-    await dialog.getByRole('button', { name: 'Continue to exit' }).click();
-    await finalPrompt.getByRole('button', { name: 'Keep playing' }).click();
-    await expect(round.locator('h2').first()).toHaveText(question);
-
-    await page.goBack();
-    await dialog.getByRole('button', { name: 'Continue to exit' }).click();
-    await finalPrompt.getByRole('button', { name: 'Exit game' }).click();
+    await dialog.getByRole('button', { name: 'Exit game' }).click();
     await expect(page).toHaveURL(base + '/games/');
     await page.goto(base + '/game/?id=trivia');
     await expect(page.locator('.gm-play h2').first()).toHaveText(question);

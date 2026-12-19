@@ -1,4 +1,6 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
+import { gaEvent } from "@/lib/ga4";
 import { AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -70,7 +72,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
-          {plan.image && !imageFailed ? <img src={plan.image} onError={() => setImageFailed(true)} alt={plan.title} fetchPriority="high" draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          {plan.image && !imageFailed ? <img src={plan.image} {...responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px")} decoding="async" fetchPriority="high" onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
           <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Meetup idea"}</span><span className={styles.photoCity}>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
@@ -249,6 +251,7 @@ function SwipeSession() {
         if (!alive.current) return;
         setRevision(v=>v+1);
       } else if(addedSave) toggleSave(id);
+      gaEvent(d==="left"?"discover_pass":source==="gesture"?"discover_vote":"discover_save",city);
       setDirection(d); remember(id,{direction:d,source,addedSave}); setHistory(h=>[...h,id]);
       if (source === "gesture") {
         setMessage(d === "right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added.");
@@ -268,6 +271,7 @@ function SwipeSession() {
         if(error) throw error; if (!alive.current) return; setRevision(v=>v+1);
       }
       if (choices[id]?.addedSave && isSaved(id)) toggleSave(id);
+      gaEvent("discover_undo",city);
       remember(id); setHistory(h=>h.slice(0,-1)); setMessage("Last choice undone.");
     } catch { if (!alive.current) return; setMessage("Couldn’t undo. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
@@ -293,7 +297,7 @@ function SwipeSession() {
     <div className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
-        {p.image ? <img src={p.image} alt="" draggable={false} /> : null}</div>)}
+        {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" alt="" draggable={false} /> : null}</div>)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {showCards ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
           initial={{opacity:0,y:reduced?0:14,scale:.96}} animate={{opacity:1,y:0,scale:1,x:0,rotate:0}}
@@ -323,7 +327,7 @@ function SwipeSession() {
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}
       {hasRankingCity&&rankReady&&!rankError&&!ranked.length&&<p className={styles.noVotes}>No right swipes in the last 30 days. Your next vote could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
-        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} alt="" loading="lazy"/>}
+        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} {...responsiveImage(plan.image, "80px")} decoding="async" alt="" loading="lazy"/>}
         <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small>{!plan.href && <small>{row.positive_votes>=DEMAND_TARGET?"Planning target reached · team review":`${row.positive_votes}/${DEMAND_TARGET} planning target`}</small>}</div>
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>

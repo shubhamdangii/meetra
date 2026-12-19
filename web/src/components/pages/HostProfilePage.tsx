@@ -36,7 +36,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
   const { hosts } = usePublicContentPaths();
   const host = useHostIdentity();
   const isOwn = host?.status === "active" && host.id === id;
-  const { all, ready } = useApp();
+  const { all, ready, inCity } = useApp();
   const [p, setP] = useState<Profile | null | undefined>(undefined);
   useEffect(() => {
     const sb = getSupabase();
@@ -52,7 +52,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>
   );
 
-  const upcoming = all.filter((e) => e.hostId === p.id && e.day >= 0 && isDiscoveryEvent(e));
+  const upcoming = all.filter((e) => inCity(e) && e.hostId === p.id && e.day >= 0 && isDiscoveryEvent(e));
   const count = p.reviews.length;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, p.reviews.filter((r) => r.rating === s).length] as const);
   const past = p.events.filter((e) => !e.upcoming && e.status === "approved" && all.some(x => x.id === e.plan_ref && isDiscoveryEvent(x) && x.completedVerified === true));

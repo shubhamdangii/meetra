@@ -1,6 +1,5 @@
 "use client";
 import {useEffect, useState, useCallback, useRef} from "react";
-import { IS_STAGING } from "@/lib/config";
 import { getSupabase } from "@/lib/supabase";
 import { effective, indiaDate, original, valid, type Setting } from "@/lib/site-themes";
 
@@ -15,7 +14,7 @@ export function useTheme() {
     setSetting(prev=>prev && prev.revision>=value.revision ? prev : value);
   },[]);
   const refresh=useCallback(async()=>{
-    const db=IS_STAGING && getSupabase();
+    const db=getSupabase();
     if(!db)return;
     try {
       const {data,error}=await db.from("homepage_theme").select("mode,month,revision").single();
@@ -24,7 +23,7 @@ export function useTheme() {
     } catch { setFailed(true); }
   },[accept]);
   useEffect(()=>{
-    const db=IS_STAGING && getSupabase();
+    const db=getSupabase();
     if(!db)return;
     let stopped=false, connected=false, clock=0;
     const tick=()=>{

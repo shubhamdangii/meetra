@@ -32,9 +32,13 @@ const whatsappDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata",
 const whatsappTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | undefined }) {
+function BookingWhatsApp({ request, event, onPaid }: { request: R; event: MeetEvent | undefined; onPaid?: () => void }) {
   const { client } = useAuth();
   const [includeExactVenue, setIncludeExactVenue] = useState(false);
+  const [upiRef,setUpiRef] = useState("");
+  const [recording,setRecording] = useState(false);
+  const [receiptError,setReceiptError] = useState("");
+  const receiptLock=useRef(false);
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
@@ -78,6 +82,14 @@ function BookingWhatsApp({ request, event }: { request: R; event: MeetEvent | un
     return `Hey! Quick Minglos reminder 💚 ${timing}\nHope you can make it. See you there! ✨`;
   }
 
+  if(event.paymentMode==="whatsapp" && !request.paid_at && event.verified === true) {
+    const amount=rupees(event.price*100*request.party_size);
+    const draft=`Hey! Team Minglos here. Your request for ${title} is approved. Amount due: ${amount}. Please pay using the QR we share separately and send your UPI transaction reference. Your booking is confirmed after we verify payment.`;
+    return <section className="seat-v3-detail-section"><h3>WhatsApp payment</h3><p>Amount due: {amount}. Send the official QR separately. Verify the credit in your payment account before recording it; a screenshot alone is not proof.</p>{phone ? <a className="btn btn-ink btn-sm" href={link(draft)} target="_blank" rel="noopener noreferrer">Open payment message on WhatsApp</a> : <p>No valid guest WhatsApp number.</p>}
+      <label>Verified UPI transaction reference<input className="adm-search" value={upiRef} onChange={e=>setUpiRef(e.target.value)} maxLength={32} /></label>
+      <button className="btn btn-white btn-sm" disabled={recording || !/^[A-Za-z0-9]{10,32}$/.test(upiRef.trim())} onClick={async()=>{if(!client||receiptLock.current)return; if(!window.confirm(`Record ${amount} as received? Verify actual bank credit first.`))return;receiptLock.current=true;setRecording(true);setReceiptError("");try{const {error}=await client.rpc("admin_record_whatsapp_payment",{p_id:request.request_id,p_ref:request.plan_ref,p_upi_reference:upiRef.trim()});if(error)setReceiptError(error.message);else onPaid?.();}catch{setReceiptError("Could not verify the recording. Refresh before retrying.");}finally{setRecording(false);receiptLock.current=false;}}}>{recording?"Recording…":"Verify & record payment"}</button>{receiptError&&<p role="alert">{receiptError}</p>}
+    </section>;
+  }
   return <section className="seat-v3-detail-section">
     <h3>Guest WhatsApp</h3>
     {!available ? <p className="muted">WhatsApp drafts are available once the guest has a confirmed pass.</p>
@@ -216,6 +228,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   };
   const capacity = useRpc<SeatReviewAvailability[]>("seat_review_availability", { p_ref: review?.plan_ref }, !!review);
   const availability = capacity.data?.[0];
+  const reviewEvent = review ? evOf(review) : undefined;
+  const approvalBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
   const refreshCapacity=capacity.reload;
   useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden)void refreshCapacity();},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity]);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setApprovedDraft(null); setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
@@ -260,6 +274,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       if (s === "approved") {
         const event = evOf(r);
         if (event?.key.startsWith("x") && hostTba(event)) return notify("Assign a verified host before confirming this seat.", true);
+        if (event?.key.startsWith("x") && event.verified === false) return notify("Confirm the host and meeting details before approving this request.", true);
       }
       if (s==="declined" && !(await confirm({title:`Decline ${r.full_name || r.display_name}?`,body:"They get a 'Not this time' notification for this plan.",danger:true,ok:"Decline"}))) return;
       const {data,error}=await auth.client.rpc("review_event_seat_request", {p_id:r.request_id,p_ref:r.plan_ref,p_expected_status:r.status,p_party_size:r.party_size,p_decision:s,p_reason:s==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
@@ -269,7 +284,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       notify(seatReviewMessage(data?.outcome), !["approved","declined","waitlisted","kept"].includes(data?.outcome??""));
       setDeclining(false);setReason("");
     } catch { notify("Couldn’t confirm the change. Refresh the request status before retrying.", true); }
-    finally { actionLock.current = false; setUpdating(false); void load();void refreshCapacity(); }
+    finally { actionLock.current = false; setUpdating(false); void load();void refreshCapacity();window.dispatchEvent(new Event("city-operations-changed")); }
   }
 
   async function remindHost(r:R) {
@@ -350,7 +365,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} />
+            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{void load();window.dispatchEvent(new Event("city-operations-changed"));}} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
@@ -366,12 +381,13 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             </section>
           </div>
           <div className="seat-v3-detail-footer">
+            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock}</p>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
             {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}
-              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve</button>}
+              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !!approvalBlock || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve</button>}
               </div>{declining&&<div><label>Decline reason (internal)<select className="select" value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={updating||!reason} onClick={()=>setTo(review,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={updating} onClick={()=>setDeclining(false)}>Cancel</button></div>}</> : <p className="muted">{capacity.loading?"Checking availability…":"No actions available for this request."}</p>}
             {updating && <p role="status" className="muted">Updating request…</p>}
           </div>

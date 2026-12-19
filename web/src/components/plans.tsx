@@ -21,7 +21,8 @@ export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party
  *  so a seat the team just approved shows up without a page reload. */
 export function useLiveRefresh(load: () => void, everyMs = 20000) {
   useEffect(() => {
-    const onShow = () => { if (!document.hidden) load(); };
+    let last=0;
+    const onShow = () => { const now=Date.now(); if (!document.hidden && now-last>750) {last=now;load();} };
     document.addEventListener("visibilitychange", onShow); window.addEventListener("focus", onShow);
     const t = setInterval(onShow, everyMs);
     return () => { document.removeEventListener("visibilitychange", onShow); window.removeEventListener("focus", onShow); clearInterval(t); };

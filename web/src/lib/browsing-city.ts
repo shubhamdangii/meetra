@@ -21,3 +21,8 @@ export function chooseBrowsingCity(cities: readonly CityChoice[], slug: unknown,
   goHome();
   return true;
 }
+
+/** Discovery and public event links must match the selected browsing city, never "all". */
+export function matchesBrowsingCity(selected: string, eventCity: string): boolean {
+  return !!selected && selected !== "all" && selected === eventCity;
+}

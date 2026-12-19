@@ -1,10 +1,11 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { MyEventPhotoAlbums } from "../EventPhotoAlbums";
 import "../memories.css";
 function PlanPlaceholder() {
-  return <div role="status" aria-label="Loading plans" className="mg-placeholder"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>;
+  return <div role="status" aria-label="Loading plans" className="mg-placeholder" style={{minHeight: 200}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>;
 }
 
 // /saved/ - "Your plans": seat requests with their status, door passes,
@@ -181,7 +182,7 @@ function MemoryPreviews({ photos, title }: { photos: string[]; title: string }) 
     <div className="history-photos" role="group" aria-label={`Photos from ${title}`}>
       {photos.slice(0,4).map((src,i) => <button key={i} type="button" aria-label={`Open photo ${i+1} of ${photos.length} from ${title}`} onClick={()=>setIndex(i)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" loading="lazy" />
+        <img src={src} {...responsiveImage(src, "(max-width: 600px) 24vw, 160px")} decoding="async" alt="" loading="lazy" />
         {i === 3 && photos.length > 4 && <span>+{photos.length-4}</span>}
       </button>)}
     </div>
@@ -239,15 +240,16 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const paymentLock = useRef(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
+  const manual = e.paymentMode === "whatsapp";
   const paymentOpen = !IS_STAGING && e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
-    : unpaid ? (IS_STAGING ? "Payment pending" : paymentOpen ? "Payment required" : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
+    : unpaid ? (IS_STAGING ? "Payment pending" : paymentOpen ? (manual ? "Pay later · WhatsApp" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!auth.client || !r || paymentLock.current) return;
+    if (!auth.client || !r || manual || paymentLock.current) return;
     if (IS_STAGING) return toast("Real payments are disabled in staging.");
     if (e.verified !== true || bookingState(e) !== "open") return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
@@ -267,7 +269,8 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{IS_STAGING ? "Real checkout is disabled in staging." : e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
-      {!past && unpaid && paymentOpen && (
+      {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share the QR via WhatsApp. Your pass unlocks after payment verification.</p>}
+      {!past && unpaid && paymentOpen && !manual && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>
       )}
@@ -282,7 +285,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Once a seat opens, our team will review your request. Please also check your Spam, Junk or Promotions folder for email updates.</p>}
       {!past && r?.status==="pending" && <WaitlistOffer requestId={r.id}/>}
-      {!past && r?.status === "pending" && <p className="plan-note">Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder.</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">{manual ? "Your seat is not confirmed yet. Once approved, our team will contact you on WhatsApp with payment details." : "Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder."}</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}

@@ -19,6 +19,7 @@ type Ref = {
   decided_by: string | null; decided_note: string | null; customer_name: string | null; plan_title: string | null;
   created_at: string; decided_at: string | null; processed_at: string | null; mine: boolean;
 };
+type Growth = { members_30d: number; repeat_members_30d: number; manual_receipts: number; manual_amount: number; unfinished_online_amount: number };
 type Sum = { collected: number; successful: number; failed: number; refunded: number; refunds_done: number; pending_refunds: number; pending_amount: number; net: number };
 
 export const rs = (paise: number | null | undefined) => `₹${((paise ?? 0) / 100).toLocaleString("en-IN", { minimumFractionDigits: paise && paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -36,6 +37,7 @@ const methodName = (m: string | null) => (m ? ({ upi: "UPI", card: "Card", netba
 
 export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => void }) {
   const sum = useRpc<Sum>("admin_payments_summary");
+  const growth = useRpc<Growth>("admin_booking_growth_summary");
   const pays = useRpc<Pay[]>("admin_payments", { p_limit: 1000 });
   const refs = useRpc<Ref[]>("admin_refunds", { p_limit: 1000 });
   const [view, setView] = useState<"tx" | "refunds">("tx");
@@ -52,7 +54,7 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
   const [refundQ, setRefundQ] = useState("");
   const [sel, setSel] = useState<Pay | null>(null);
   const call = useCall(); const checking = useRef(false);
-  const reload = () => { sum.reload(); pays.reload(); refs.reload(); };
+  const reload = () => { sum.reload(); pays.reload(); refs.reload(); growth.reload(); };
   // fresh numbers when the admin comes back (the other admin may have approved meanwhile); one reload per return
   const reloadRef = useRef(reload); reloadRef.current = reload;
   useEffect(() => {
@@ -89,6 +91,17 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
         <div className="v3-metrics dash-cards">{[cards[0],cards[5],cards[4]].map(([,v,l,money])=><button type="button" className="dash-card payment-summary-card" key={l} onClick={() => { if (l.startsWith("Pending refunds")) { setView("refunds"); setRst("open"); } else { setView("tx"); setSt("all"); } }}><b>{money ? rs(v) : v}</b><small>{l}</small></button>)}</div>
         <details className="v3-more-metrics"><summary>More payment statistics</summary><div className="dash-cards v3-metrics">{[cards[1],cards[2],cards[3]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div></details>
       </div>}
+      <details className="v3-more-metrics"><summary>Rebooking &amp; amount tracking</summary>
+        {growth.error ? <LoadError label="booking growth" retry={growth.reload} /> : !growth.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : <>
+          <div className="dash-cards v3-metrics">
+            <div className="dash-card"><b>{growth.data.members_30d}</b><small>Approved or attended members · last 30 days</small></div>
+            <div className="dash-card"><b>{growth.data.repeat_members_30d}</b><small>Members with multiple distinct approved or attended plans · last 30 days</small></div>
+            <div className="dash-card"><b>{rs(growth.data.manual_amount)}</b><small>Verified manual UPI receipts ({growth.data.manual_receipts}) · all time, gross</small></div>
+            <div className="dash-card"><b>{rs(growth.data.unfinished_online_amount)}</b><small>Unfinished online orders · not money collected</small></div>
+          </div>
+          <p>Online collections and refunds above are Razorpay only. Manual receipts are recorded gross, not bank settlement or net after refunds. Repeat members measure distinct plans, not cancellation retries.</p>
+        </>}
+      </details>
       <div className="adm-seg v3-tabs">
         <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data?.length ?? "…"}</small></button>
         <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data?.length ?? "…"}</small></button>

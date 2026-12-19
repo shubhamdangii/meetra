@@ -38,6 +38,10 @@ main:has(.swap-hero[data-season]) .landing-below #deck{background:linear-gradien
   .season-sky{inset:50% 0 0}
   .swap-hero[data-season] .swap-text .swap-h1{font-size:clamp(17px,7.1cqi,40px)!important}
 }
+@media(max-width:600px){
+  /* Phones: hang the garland from the top of the photo cards (art height + 30px hero bottom padding), never over the buttons. */
+  .season-sky{inset:auto 0 0;height:calc(min(100vw - 32px,352px) / 1.28 + 30px)}
+}
 @media(prefers-reduced-motion:no-preference){
   .swap-hero[data-season] .mg-charm{transform-origin:50% 0;animation:mg-season-swing 1.7s ease-in-out 2}
   @keyframes mg-season-swing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}

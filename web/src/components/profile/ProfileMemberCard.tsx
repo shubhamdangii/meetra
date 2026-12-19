@@ -81,7 +81,7 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
         <button type="button" className="btn btn-white" onClick={() => setFlipped(value => !value)}>
           {flipped ? "Show front" : "Show back"}
         </button>
-        {showCanvas && <p className={styles.hint}>Drag the card to swing it. Tap to flip.</p>}
+        <p className={styles.hint} style={{ visibility: showCanvas ? "visible" : "hidden" }} aria-hidden={!showCanvas}>Drag the card to swing it. Tap to flip.</p>
       </div>
       <div ref={stage} className={styles.stage} data-motion-ready={showCanvas}>
         <div className={showCanvas ? styles.screenReaderCard : styles.fallback}>

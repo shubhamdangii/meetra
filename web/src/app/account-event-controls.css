@@ -3,6 +3,24 @@
 .device-notifications { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-block: 8px; }
 .device-notifications small { color: var(--muted); }
 .device-notifications button { min-height: 44px; }
+.notification-recovery { width: 100%; display: grid; gap: 8px; text-align: start; }
+.notification-recovery p { font-size: 13px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.notification-recovery button { justify-self: start; min-height: 44px; }
+/* Solid, mobile-first notification card. No glass or backdrop blur. */
+.notify-opt-bg.notify-opt-bg { background: rgba(16, 22, 9, .68); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 16px; }
+.notify-opt.notify-opt { background: #304404; color: #fffbe5; border: 1px solid #8c9a59; width: min(380px, 100%); padding: 30px 24px 18px; border-radius: 20px; box-shadow: 0 10px 32px rgba(0,0,0,.22); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; }
+.notify-opt.notify-opt:focus-visible { outline: 2px solid #eff79b; outline-offset: 2px; }
+.notify-opt.notify-opt h2 { color: #fffbe5; font-size: clamp(24px, 6vw, 30px); }
+.notify-opt.notify-opt p { color: #e7edc8; }
+.notify-opt.notify-opt .notify-opt-x, .notify-opt.notify-opt .notify-opt-later { color: #fffbe5; min-height: 44px; }
+.notify-opt.notify-opt .notify-opt-x { width: 44px; }
+.notify-opt.notify-opt .btn-ink { background: #eff79b; color: #304404; border-color: transparent; min-height: 48px; }
+.notify-opt.notify-opt .notify-opt-mark { background: #eff79b; border-radius: 14px; }
+.notify-opt.notify-opt .notify-opt-error { color: #fff4dc; background: #812018; border-radius: 8px; padding: 8px; }
+.notify-opt.notify-opt .notification-recovery { padding: 12px; background: #263706; border-radius: 12px; }
+.notify-opt.notify-opt .notification-recovery p { margin: 0; }
+.notify-opt.notify-opt .notification-recovery button { width: 100%; }
+@media (max-width: 360px) { .notify-opt.notify-opt { padding-inline: 18px; } }
 
 /* A phone number and its country code share one focus ring. */
 .field .phone-row > input { min-width: 0; flex: 1; width: auto; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; letter-spacing: .015em; }
@@ -22,3 +40,95 @@
   .event-cover-choices .img-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .type-pick .img-add { align-items: flex-start; }
 }
+
+/* Keep the visual indicator small and give each plan a separate hit area. */
+.landing-below #deck .flow-dots.landing-carousel-dots { flex-wrap: wrap; gap: 0; justify-content: center; }
+#deck .landing-carousel-dots button {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 34px;
+  background: transparent;
+  transition: none;
+}
+#deck .landing-carousel-dots button::after {
+  inset: 50% auto auto 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: #737e62;
+}
+#deck .landing-carousel-dots button.on::after { width: 20px; background: #354819; }
+@media (max-width: 820px) {
+  nav.crumbs a, .creator-actions .creator-secondary, .mg-host-help a,
+  .fine.login-legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .creator-actions .creator-secondary { min-height: 44px; }
+  #deck .deck-info p, .swap-hero .swap-motion-toggle { color: #505c43; }
+  .swap-hero .hero-ctas .swap-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+  .field :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: max(16px, 1rem);
+  }
+}
+@media (max-width: 380px) {
+  .swap-hero .swap-text .hero-ctas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .swap-hero .swap-text .hero-ctas :is(.btn, .swap-link) { justify-content: center; white-space: normal; }
+  #deck .deck-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #deck .deck-tabs .pill { padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; }
+}
+#deck .landing-carousel-dots button:focus-visible,
+#deck .deck-tabs button:focus-visible,
+.swap-hero .hero-ctas a:focus-visible { outline: 3px solid #314c18; outline-offset: 1px; }
+
+/* Cover both the icon and the active label on the dark mobile bar. */
+nav.tabbar a.active:not(.tab-big) {
+  background: #ebf6be;
+  color: #263c07;
+  border-radius: 18px;
+}
+nav.tabbar a.active:not(.tab-big) .tab-bg { display: none; }
+
+/* Keep the header footprint stable while local city and session data resolve. */
+@media (max-width: 820px) {
+  /* The wrapper takes the space that is left (up to 142px) and the button fills it,
+     so Safari can never push the button under the profile photo. */
+  .site-header .nav > .nav-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .site-header .nav-right .city-select {
+    flex: 0 1 142px;
+    min-width: 0;
+    display: flex;
+  }
+  .site-header .nav-right .city-btn {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .site-header .nav-right .city-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .swap-hero .swap-text > .tag {
+    max-width: 100%;
+    min-height: 34px;
+    line-height: 1.25;
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .landing-below #deck .deck-fan.deck-preview {
+    height: clamp(180px, 52vw, 244px);
+    margin-block: 3px 0;
+  }
+}
+.landing-below .game-preview { min-height: 155px; }

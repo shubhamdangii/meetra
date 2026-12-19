@@ -51,6 +51,7 @@ function useNotificationsState() {
     return () => { ++generation.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [uid, load]);
   const toastRef = useRef(toast); toastRef.current = toast;
+  const refreshMeRef = useRef(auth.refreshMe); refreshMeRef.current = auth.refreshMe;
   useEffect(() => {
     if (!auth.client || !uid) return;
     const ch = auth.client.channel(`notes-${uid}`)
@@ -65,7 +66,9 @@ function useNotificationsState() {
         void loadCount().catch(() => {});
         const toastKey = `${uid}:${n.id}`; if (toastedNotes.has(toastKey)) return; toastedNotes.add(toastKey); if (toastedNotes.size > 500) toastedNotes.delete(toastedNotes.values().next().value!);
         toastRef.current(n.title);
-        if (/approved|checked_in/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨"], 12); }
+        // An actual city assignment also updates the signed-in member’s role navigation.
+        if (n.kind === "subadmin_assigned") void refreshMeRef.current().catch(() => {});
+        if (/approved|checked_in|subadmin_assigned/.test(n.kind)) { buzz(60); burst(innerWidth / 2, innerHeight / 3, ["🎉", "✨"], 12); }
       }).subscribe(status => { if (status === "SUBSCRIBED" && current.current === uid) void load(); });
     return () => { void auth.client?.removeChannel(ch); };
   }, [auth.client, uid, load, loadCount]);
@@ -104,8 +107,10 @@ const pushChanged = () => window.dispatchEvent(new Event("minglos-push-change"))
 const PUSH_OWNER = "minglos-push-owner";
 const owner = () => { try { return localStorage.getItem(PUSH_OWNER); } catch { return null; } };
 const setOwner = (uid: string | null) => { try { uid ? localStorage.setItem(PUSH_OWNER, uid) : localStorage.removeItem(PUSH_OWNER); } catch {} };
+export function rememberNotificationChoice(uid: string) { try { localStorage.setItem(`minglos-notify-dismissed:${uid}`, "1"); } catch {} }
+function isIosDevice() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
 function supportState(): PushState | null {
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ios = isIosDevice();
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (ios && !standalone) return "install";
   if (!window.isSecureContext || !("Notification" in window) || !("serviceWorker" in navigator)
@@ -117,7 +122,10 @@ export function usePushToggle() {
   const auth = useAuth(), uid = auth.me?.id;
   const active = useRef(uid); active.current = uid;
   const generation = useRef(0);
-  const [state, setState] = useState<PushState>("unknown"), [busy, setBusy] = useState(pushBusy);
+  const [snapshot, setSnapshot] = useState<{ uid?: string; state: PushState }>({ state: "unknown" });
+  const state = snapshot.uid === uid ? snapshot.state : "unknown";
+  const setState = useCallback((next: PushState) => setSnapshot({ uid, state: next }), [uid]);
+  const [busy, setBusy] = useState(pushBusy);
   const [message, setMessage] = useState("");
   const refresh = useCallback(async (): Promise<PushState> => {
     const mine = ++generation.current;
@@ -135,7 +143,7 @@ export function usePushToggle() {
       if (error) return finish("error");
       return finish(data === true ? "on" : "off");
     } catch { return finish("error"); }
-  }, [uid, auth.client]);
+  }, [uid, auth.client, setState]);
   useEffect(() => {
     setMessage("");
     const sync = () => { setBusy(pushBusy); if (!pushBusy) void refresh(); };
@@ -153,7 +161,7 @@ export function usePushToggle() {
       if (unsupported) { setState(unsupported); return false; }
       // Request browser permission directly from a click: Safari requires a user gesture.
       const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); setMessage(perm === "denied" ? "Device notification permission is blocked." : "Notification permission was not granted."); return false; }
+      if (perm !== "granted") { if (perm === "denied") rememberNotificationChoice(uid); setState(perm === "denied" ? "denied" : "off"); setMessage(perm === "denied" ? "" : "Notification permission was not granted."); return false; }
       stage = "worker";
       let reg = await navigator.serviceWorker.getRegistration(`${BASE}/`);
       if (!reg) reg = await navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/`, updateViaCache: "none" });
@@ -172,7 +180,7 @@ export function usePushToggle() {
       stage = "server";
       const { error } = await auth.client.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
       if (error || active.current !== uid) throw error || new Error("Account changed");
-      setOwner(uid); setState("on"); setMessage(""); return true;
+      setOwner(uid); rememberNotificationChoice(uid); setState("on"); setMessage(""); return true;
     } catch {
       if (created) { try { await created.unsubscribe(); } catch {} }
       if (active.current === uid) {
@@ -184,11 +192,11 @@ export function usePushToggle() {
       }
       return false;
     } finally { pushBusy = false; pushChanged(); }
-  }, [auth.client, auth.session, uid]);
+  }, [auth.client, auth.session, uid, setState]);
   const disable = useCallback(async () => {
     if (pushBusy || !uid || !auth.client) return false;
     pushBusy = true; ++generation.current; setMessage(""); pushChanged();
-    try { return await disconnectDevicePush(auth.client); }
+    try { const ok = await disconnectDevicePush(auth.client); if (ok) rememberNotificationChoice(uid); return ok; }
     finally { pushBusy = false; pushChanged(); }
   }, [auth.client, uid]);
   return { state, busy, message, enable, disable, refresh, syncExisting: refresh };
@@ -196,19 +204,35 @@ export function usePushToggle() {
 
 const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
 
+export function NotificationPermissionRecovery({ busy, refresh }: { busy: boolean; refresh: () => Promise<PushState> }) {
+  const ios = typeof navigator !== "undefined" && isIosDevice();
+  return <div className="notification-recovery">
+    <small role="status">Notifications are blocked on this device.</small>
+    <p>{ios ? "Open iPhone Settings → Notifications → Minglos and turn on Allow Notifications." : "Open site settings using the icon beside the browser address. Set Notifications to Allow. On Android, also check that browser notifications are allowed in phone Settings."}</p>
+    <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => void refresh()}>Check permission</button>
+  </div>;
+}
+
 export function DeviceNotificationSetting() {
   const push = usePushToggle();
   const [error, setError] = useState("");
   const enabled = push.state === "on";
-  const unavailable = push.state === "install" || push.state === "unsupported";
+  // iOS browser tabs cannot request web push. Give an actionable path instead
+  // of a disabled Enable button; the installed app still uses the native prompt.
+  if (push.state === "install") {
+    return <div className="device-notifications">
+      <small role="status">To enable phone alerts: Open Minglos in Safari. Tap Share, then Add to Home Screen. Open Minglos from your Home Screen and tap Enable here.</small>
+    </div>;
+  }
+  if (push.state === "denied") return <div className="device-notifications"><NotificationPermissionRecovery busy={push.busy} refresh={push.refresh} /></div>;
+  const unavailable = push.state === "unsupported";
   const detail = push.message || error || (enabled ? "On for this device"
-    : push.state === "denied" ? "Blocked by this device"
     : unavailable ? "Unavailable in this browser"
     : push.state === "unknown" ? "Checking…" : "Off for this device");
   return <div className="device-notifications">
     <small role="status">{detail}</small>
     <button className={`btn btn-sm ${enabled ? "btn-white" : "btn-ink"}`} type="button"
-      disabled={push.busy || push.state === "unknown" || push.state === "denied" || unavailable}
+      disabled={push.busy || push.state === "unknown" || unavailable}
       onClick={async () => {
         setError("");
         if (enabled) {

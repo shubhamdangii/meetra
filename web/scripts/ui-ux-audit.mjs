@@ -1,10 +1,11 @@
-// Read-only smoke test of an exact locally served staging export. Never submit a booking/account form.
+// Read-only smoke test of a locally served export. Never submit a booking/account form.
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 const base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
 const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
 const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
+const local = u.pathname === '/meetra/';
 const failures = [];
 async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
@@ -19,8 +20,24 @@ async function open(ctx, path) {
 }
 async function context(width) {
   const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+  if (local) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
+    if (local && url.origin !== u.origin) {
+      if (!url.pathname.startsWith('/rest/v1/')) return r.abort();
+      const endpoint = url.pathname.split('/').pop();
+      const start = new Date(Date.now()+2*86400000).toISOString();
+      const sample = {
+        cities:[{slug:'ahmedabad',name:'Ahmedabad / Gandhinagar',is_live:true,timezone:'Asia/Kolkata'}],
+        homepage_theme:{mode:'default',month:null,revision:0},
+        custom_plans:[{id:985,title:'Board Games & Chai',plan_ref:'ui-audit-demo',city_slug:'ahmedabad',
+          category:'other',status:'approved',is_active:true,starts_on:start.slice(0,10),starts_at:start,
+          ends_at:new Date(Date.parse(start)+7200000).toISOString(),hidden:false,price:0,seats:10,
+          area:'Riverfront',price_type:'free',time_label:'5:30 PM',end_label:'7:30 PM',capacity:10,
+          starts_time:'17:30',steps:[],tags:[]}],
+      };
+      return r.fulfill({json:sample[endpoint]??[]});
+    }
     return ['minglos.in','www.minglos.in'].includes(url.hostname) || (url.hostname.endsWith('.supabase.co') && url.origin!=='https://xzpujadspyhrtassekkd.supabase.co') ? r.abort() : r.continue();
   });
   return ctx;
@@ -88,7 +105,7 @@ try {
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
      await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
+     await expect(p.locator('.login-typing-note:visible')).toContainText(local ? 'Log in to find your next meetup.' : 'Log in kar lo');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}
@@ -140,6 +157,7 @@ try {
     const cards=p.locator('.card-free-booking');
     // Some staging cities may have no free dates: in this case unit coverage is authoritative.
     await expect(p.locator('[role=status]').filter({hasText:/event dates?|available dates/}).first()).toBeVisible({timeout:30000});
+    if (local) await expect(cards.first()).toBeVisible();
     if (!(await cards.count())) console.log('No free dates in the staging city; price formatting covered by unit tests.');
     for (const card of await cards.all()) {
       await expect(card).toContainText('Free booking');

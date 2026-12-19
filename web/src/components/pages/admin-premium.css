@@ -372,7 +372,29 @@ body:has(.adm-modal-bg .v3-detail) .toast {z-index:180}
 .v3-host-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .v3-host-stats span {min-width:0;overflow-wrap:anywhere}
 .v3-interest-filters {margin-top:12px}
-@media(max-width:380px){.v3-host-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+ .v3-host-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v3-host-stats span{min-width:0}
+ /* host filters: full-width search, then the three filters as two equal columns */
+ .hosts-desk>.adm-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .hosts-desk>.adm-bar>.adm-search{grid-column:1/-1;order:-1;min-height:44px}
+ .hosts-desk>.adm-bar>.btn{grid-column:1/-1;min-height:44px}
+ .hosts-desk>.adm-bar>.select{width:100%;min-width:0;min-height:44px}
+ .hosts-desk>.adm-bar>.select:last-child{grid-column:1/-1}
+ .admin-v3-workspace .kpis{flex-wrap:nowrap;overflow:visible}
+ .admin-v3-workspace .kpis>*{flex:1 1 0;min-width:0}
+ /* host detail drawer is outside .adm-root, so give its events table the same card layout here */
+ .v3-detail>*,.v3-detail>div>*{min-width:0;max-width:100%}
+ .v3-detail .v3-host-stats{display:grid}
+ .v3-detail .tbl-wrap{overflow:visible;border:0;background:none;box-shadow:none;border-radius:0}
+ .v3-detail .tbl-wrap table,.v3-detail .tbl-wrap tbody{display:block;width:100%}
+ .v3-detail .tbl-wrap thead{display:none}
+ .v3-detail .tbl-wrap tbody tr{display:grid;grid-template-columns:1fr;gap:2px;background:#fff;border:1px solid #e2e6dc;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+ .v3-detail .tbl-wrap tbody td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;border:0;text-align:right;min-width:0;max-width:none;white-space:normal}
+ .v3-detail .tbl-wrap tbody td::before{content:attr(data-label);flex:0 0 auto;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#67745a;text-align:left}
+ .v3-detail .tbl-wrap tbody td:first-child{display:block;text-align:left;padding-bottom:8px;border-bottom:1px dashed #e0e4d8;margin-bottom:2px}
+ .v3-detail .tbl-wrap tbody td:first-child::before{display:none}
+}
 .admin-v2 .v3-payment-summary .v3-metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 .v3-more-metrics {margin-top:8px;color:#405327}
 .v3-more-metrics summary {font-size:13px;font-weight:700;cursor:pointer;padding:9px 0}
@@ -466,6 +488,26 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
 .admin-security-session-action:focus-visible{outline:2px solid #405327;outline-offset:2px}
 .admin-security-sessions-hint{font-size:12px;color:#65725d;line-height:1.4}
 @media(max-width:380px){.admin-security-session-row{gap:7px;padding:9px 8px}.admin-security-session-action{padding:7px 8px}}
+
+/* City workspace: five equal, single-line tabs. Badges cannot resize the bar. */
+.admin-v2-city-mobile-label { display:none; }
+@media (max-width:900px) {
+  .admin-v2-city { --city-nav-height:72px; }
+  .admin-v2-city .admin-v2-nav {
+    box-sizing:border-box; height:calc(var(--city-nav-height) + env(safe-area-inset-bottom));
+    padding:5px max(5px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
+    transform:translateZ(0);
+  }
+  .admin-v2-city .admin-v2-primary { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; height:100%; }
+  .admin-v2-city .admin-v2-primary button {
+    display:grid; grid-template-rows:24px 16px; align-content:center; justify-items:center;
+    gap:3px; min-height:0; height:100%; min-width:0; padding:5px 1px; font-size:11px; line-height:16px;
+  }
+  .admin-v2-city .admin-v2-primary button .admin-v2-city-label { display:none; }
+  .admin-v2-city .admin-v2-primary button .admin-v2-city-mobile-label { display:block; white-space:nowrap; overflow-wrap:normal; }
+  .admin-v2-city .admin-v2-primary button .admin-v2-count { top:2px; right:2px; min-width:16px; padding:1px 3px; line-height:14px; font-size:9px; }
+  .admin-v2-city .admin-v2-content { padding-bottom:calc(var(--city-nav-height) + 24px + env(safe-area-inset-bottom)); }
+}
 
 /* The same tool groups are searchable on desktop and inside the mobile More sheet. */
 .admin-v2-extra .admin-tool-group {display:contents}

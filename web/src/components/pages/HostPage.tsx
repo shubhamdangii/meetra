@@ -1,4 +1,5 @@
 "use client";
+import { responsiveImage } from "@/lib/responsive-images";
 // /host/: approved hosts get their Host desk; everyone else sees a short host application
 // (name, city, mobile, optional email / Instagram / reason). No event details are asked for.
 import { AnimatePresence, motion } from "framer-motion";
@@ -260,13 +261,13 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
                   {realPlans.length ? <>
                     {realPlans.map((plan, i) => <figure className={`creator-photo creator-photo-${i + 1}`} key={plan.id}>
-                      <img src={plan.image!} alt={plan.title} loading={i === 0 ? "eager" : "lazy"} />
+                      <img src={plan.image!} {...responsiveImage(plan.image!, "(max-width: 600px) 90vw, 480px")} decoding="async" alt={plan.title} loading={i === 0 ? "eager" : "lazy"} />
                       <figcaption>{plan.title}</figcaption>
                     </figure>)}
                   </> : <div className="creator-visual-note"><span aria-hidden="true">✳</span><b>Good plans start with one idea.</b><small>Bring your people together in {cityName}.</small></div>}
@@ -292,7 +293,7 @@ function HostApply({ rev }: { rev: number }) {
               {realPlans.length > 0 && <section className="creator-section creator-plans" aria-labelledby="creator-plans-title">
                 <div className="creator-section-heading"><span className="eyebrow">Made for meeting in real life</span><h2 id="creator-plans-title">A few ways to bring people together.</h2><p>Recent plans listed in {cityName}. Your first one can be completely your own.</p></div>
                 <div className="creator-plan-grid">{realPlans.map((plan) => <Link href={`/event/?id=${encodeURIComponent(plan.id)}`} className="creator-plan-card" key={plan.id}>
-                  <img src={plan.image!} alt="" loading="lazy" /><span>{plan.cat}</span><b>{plan.title}</b><small>{plan.area}{plan.time ? ` · ${plan.time}` : ""}</small>
+                  <img src={plan.image!} {...responsiveImage(plan.image!, "(max-width: 600px) 44vw, 280px")} decoding="async" alt="" loading="lazy" /><span>{plan.cat}</span><b>{plan.title}</b><small>{plan.area}{plan.time ? ` · ${plan.time}` : ""}</small>
                 </Link>)}</div>
               </section>}
 

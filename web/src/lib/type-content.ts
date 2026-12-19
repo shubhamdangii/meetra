@@ -1,5 +1,10 @@
 // Editable default copy for formerly empty event-type templates. No venue or inclusion claims.
 export const TYPE_CONTENT: Record<string, {blurb:string; steps:string[]; tags:string}> = {
+  "Vision Board": {
+    blurb: "Turn your goals into a personal visual collage and meet others in a relaxed creative workshop. Venue, materials and charges will be confirmed for each meetup.",
+    steps: ["Meet the group and reflect on your goals", "Create a personal vision board", "Share your board if you feel comfortable"],
+    tags: "Come solo, Creative workshop, Goal setting"
+  },
   "Acoustic Jam": {
     "blurb": "An easygoing acoustic music circle for listeners and musicians. Exact venue and charges will be confirmed before the event.",
     "steps": [

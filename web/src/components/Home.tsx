@@ -1,5 +1,6 @@
 "use client";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
+import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
@@ -295,6 +296,10 @@ export function ExplorePreview() {
 }
 
 export function Hosts() {
+  const [ref, near] = useNearby<HTMLDivElement>(650);
+  return near ? <VisibleHosts /> : <div ref={ref} style={{ minHeight: 220 }} />;
+}
+function VisibleHosts() {
   const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
   const { data: list, loaded } = usePublicHosts(city, 10);
@@ -508,16 +513,16 @@ function HangingHeroCards({month}:{month:number|null}) {
       <path d="M560 30C520 140 380 120 330 210S420 360 300 420 90 430 60 560" />
     </svg>
     {cards.map((card, index) => {
-      if (card.kind === "soon") return <figure key={"soon-" + card.item.type} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
-        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
+      if (card.kind === "soon") return <figure key={"slot-" + index} className={`pol pol-${index} pol-soon`} aria-label={`${card.item.type} · Coming soon`}>
+        <div className="pol-preview-media"><img src={card.item.image} {...responsiveImage(card.item.image, "(max-width: 600px) min(calc(37vw - 12px), 119px), (max-width: 800px) 126px, 180px")} width={440} height={440} alt="" loading="eager" decoding="async" /><span className="pol-soon-label">Coming soon</span></div>
         <figcaption>{card.item.type}</figcaption>
       </figure>;
       const event = card.item;
       const image = coverOf(event);
-      return <figure key={event.id} className={`pol pol-${index}`}>
-        <Link className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
+      return <figure key={"slot-" + index} className={`pol pol-${index}`}>
+        <Link prefetch={false} className="pol-event-link" href={publicPaths[event.id] ?? eventUrl(event)} aria-label={`Find ${event.title}`} onPointerDown={e => { start.current = {x:e.clientX,y:e.clientY}; }}
           onClick={e => { if (e.detail && start.current && Math.hypot(e.clientX-start.current.x,e.clientY-start.current.y)>12) e.preventDefault(); }}>
-          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 42vw, 300px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
+          {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) min(calc(37vw - 12px), 119px), (max-width: 800px) 126px, 180px")} width={440} height={440} alt="" loading="eager" decoding="async" /> : <span className="pol-preview-emoji" aria-hidden="true">{event.emoji}</span>}
           <span className="pol-quip">{event.area}</span>
         </Link>
         <figcaption>{event.title}</figcaption>
@@ -539,17 +544,19 @@ export function SwapHero() {
   useEffect(() => {
     if (season) return;
     let timer: number | undefined;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const advance = () => setStep((value) => value + 1);
     const schedule = () => {
       window.clearTimeout(timer);
-      if (document.hidden) return;
+      if (document.hidden || reduced.matches) return;
       timer = window.setTimeout(advance, SWAP_INTERVAL_MS);
     };
     schedule();
+    reduced.addEventListener("change", schedule);
     document.addEventListener("visibilitychange", schedule);
     window.addEventListener("pageshow", schedule);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
-  }, [step,season]);
+    return () => { reduced.removeEventListener("change", schedule); window.clearTimeout(timer); document.removeEventListener("visibilitychange", schedule); window.removeEventListener("pageshow", schedule); };
+  }, [step, season]);
 
   const event = picks.length && step > 0 && (picks.length > 1 || step % 2 === 1)
     ? picks[(step - 1) % picks.length] : undefined;
@@ -580,8 +587,8 @@ export function SwapHero() {
           </div>
           <p className="hero-sub">Find local social meetups, weekend events and things to do near you. Pick a date, request a seat and meet people in real life.</p>
           <div className="hero-ctas">
-            <Link className="btn btn-sun btn-arrow" href="/events/">Explore meetups <span className="btn-ic"><Arrow /></span></Link>
-            <a className="swap-link" href="#how">How it works <span aria-hidden="true">↓</span></a>
+            <Link prefetch={false} className="btn btn-sun hero-explore" href={picks.length ? "/events/?booking=open" : "/events/"}>Explore meetups</Link>
+            <Link prefetch={false} className="btn btn-white hero-swipe" href="/swipe/"><span className="swipe-cue" aria-hidden="true"><i /><i /></span>Swipe right for events</Link>
           </div>
         </div>
         <HangingHeroCards month={month}/>
@@ -696,7 +703,27 @@ function useLandingCarouselCounts(cards: LandingCard[], now: number) {
   return usePlanCounts(refs);
 }
 
+// Mount costly controls only when their reserved space approaches the viewport.
+function useNearby<T extends HTMLElement>(margin: number) {
+  const ref = useRef<T>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !("IntersectionObserver" in window)) { setNear(true); return; }
+    const watcher = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        watcher.disconnect();
+        setNear(true);
+      }
+    }, { rootMargin: `${margin}px 0px` });
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [margin]);
+  return [ref, near] as const;
+}
+
 export function Deck() {
+  const [preview, near] = useNearby<HTMLDivElement>(80);
   const { catalogError, customLoaded, city } = useApp();
   const { ready, list, today } = useCityPlans();
   const [when, setWhen] = useState("all");
@@ -705,7 +732,7 @@ export function Deck() {
   const dates = filterLandingEvents(candidates, today, now, "", "all", when, true);
   const prefs = useTribes();
   const cards = landingCards(dates, now, when === "all", prefs.items);
-  const counts = useLandingCarouselCounts(cards, now);
+  const counts = useLandingCarouselCounts(near ? cards : [], now);
   return <section className="deck-sec" id="deck">
     <div className="wrap">
       <div className="deck-head">
@@ -717,7 +744,7 @@ export function Deck() {
           className={`pill ${when === value ? "on" : ""}`} onClick={() => { setWhen(value); buzz(); }}>{label}</button>)}
       </div>
       {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div>
-        : !ready || !customLoaded ? <div className="deck-fan"><div className="skeleton deck-skel" /></div>
+        : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
         : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link href="/events/">See every plan</Link></Empty></div>
         : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
             cards={cards} related={list} today={today} city={city} counts={counts} now={now} />}
@@ -748,7 +775,7 @@ export function Moods() {
         return (
           <Reveal key={cat} delay={k * 0.06}>
             <Link className="mood-row" href={`/events/?cat=${cat}`}>
-              <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} alt="" loading="lazy" /></span>}{" "}{b}</span>
+              <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} {...responsiveImage(pic, "160px")} alt="" loading="lazy" decoding="async" /></span>}{" "}{b}</span>
               <span className="mood-meta"><span>{names}</span><span className="mood-go"><Arrow up /></span></span>
             </Link>
           </Reveal>
@@ -823,7 +850,7 @@ export function HostBandPhoto() {
     ?? list.find((e) => e.image)?.image
     ?? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Supper%20Club/IMG_1874.jpg`;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={photo} alt="A minglos host welcoming guests around the table" loading="lazy" decoding="async" />;
+  return <img src={photo} {...responsiveImage(photo, "(max-width: 600px) 90vw, 480px")} alt="A minglos host welcoming guests around the table" loading="lazy" decoding="async" />;
 }
 
 /* =========================================================
@@ -967,6 +994,10 @@ export function LaptopCategories() {
 
 /* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
 export function Overheard() {
+  const [ref, near] = useNearby<HTMLDivElement>(800);
+  return near ? <VisibleReviews /> : <div ref={ref} aria-hidden="true" />;
+}
+function VisibleReviews() {
   const { events: publicPaths } = usePublicContentPaths();
   const { city, byId } = useApp();
   const { data: reviews, loaded } = useFeaturedReviews(city);
@@ -1029,8 +1060,8 @@ export function PriceRows() {
   );
   return (
     <section className="wrap sec price-rows">
-      {col("Free plans near you", "This week · no booking fee. Extras may apply.", free, "/events/?price=free")}
-      {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99")}
+      {col("Free plans near you", "This week · no booking fee. Extras may apply.", free, "/events/?price=free&booking=open")}
+      {col("₹99 plans", "Less than a coffee and cake.", cheap, "/events/?price=99&booking=open")}
     </section>
   );
 }
@@ -1072,7 +1103,7 @@ export function BeenThere() {
         {rows.slice(0, 10).map((e) => (
           <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} loading="lazy" />
+            <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} sizes="(max-width: 600px) 75vw, 440px" loading="lazy" decoding="async" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
             <b>{short(e.title)}</b><small>{new Date(e.starts_at).getDate()} {MON[new Date(e.starts_at).getMonth()]} · {e.area}</small>
           </Link>
@@ -1089,9 +1120,11 @@ const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.
 const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
 
 export function HomepageTrendingGames() {
+  const [section, near] = useNearby<HTMLElement>(400);
   const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
   const [ranks, setRanks] = useState<TrendingRank[]>([]);
   useEffect(() => {
+    if (!near) return;
     let active = true, version = 0;
     const sb = getSupabase();
     if (!sb) return;
@@ -1114,7 +1147,7 @@ export function HomepageTrendingGames() {
     const visible = () => { if (!document.hidden) void load(); };
     document.addEventListener("visibilitychange", visible);
     return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, []);
+  }, [near]);
   const game = trendingGame(featured)!;
   const isSanta = game.id === DEFAULT_TRENDING_GAME;
   const rankedPicks = ranks
@@ -1128,7 +1161,7 @@ export function HomepageTrendingGames() {
   const cover = trendingCover(game.id);
   const gameHref = gamePath(game.id);
   return (
-    <section className="wrap trend-sec" aria-labelledby="trend-h">
+    <section ref={section} className="wrap trend-sec" aria-labelledby="trend-h">
       <Reveal className="trend">
         {isSanta && <span className="trend-snow" aria-hidden="true">
           {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
@@ -1144,10 +1177,10 @@ export function HomepageTrendingGames() {
         </div>
         <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} {...responsiveImage(cover, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />
+          <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
         </Link>
       </Reveal>
-      <HomepageGameCarousel games={carouselGames} />
+      {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
 }

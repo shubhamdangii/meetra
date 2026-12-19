@@ -81,7 +81,7 @@ export function useCall() {
     if (!auth.client) return;
     try {
       const { data, error } = await auth.client.rpc(fn, args);
-      if (error) { if (error.message.includes("Recent authenticator verification required")) window.dispatchEvent(new Event("admin-security-verify")); toast("⚠️ " + error.message); return undefined; }
+      if (error) { if (error.message.includes("Recent authenticator verification required")) window.dispatchEvent(new Event("admin-security-verify")); else if (error.code === "42501") window.dispatchEvent(new Event("admin-security-recheck")); toast("⚠️ " + error.message); return undefined; }
       if (okMsg) toast(okMsg);
       return (data ?? true) as T;
     } catch {

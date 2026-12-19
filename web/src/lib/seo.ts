@@ -2,15 +2,16 @@
 // share preview for WhatsApp and other apps. The site address comes from
 // metadataBase in the root layout, so paths here are relative ("/events/").
 import type { Metadata } from "next";
+import { brandPreviewPath } from "./brand-share";
 import { CONFIG } from "./config";
 
-export const LIVE_CITIES = "Ahmedabad, Jaipur & Bhilwara";   // the live cities (update when a city goes live)
+export const LIVE_CITIES = "Ahmedabad/Gandhinagar, Bhilwara, Delhi, Jaipur & Mumbai";   // the live cities (update when a city goes live)
 export const HOME_TITLE = "Minglos – Social Meetups, Events & Things to Do Near You";
 export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, board games, group dinners and new experiences. Come solo, meet new people and make friends with Minglos.`;
 
-export const SHARE_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
+export const SHARE_IMAGE = { url: CONFIG.siteUrl + brandPreviewPath("home"), width: 1200, height: 630, type: "image/jpeg", alt: `${CONFIG.brand}: hosted meetups for people coming solo` };
 export const OPEN_GRAPH: NonNullable<Metadata["openGraph"]> = { type: "website", siteName: "Minglos", locale: "en_IN", images: [SHARE_IMAGE] };
-export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [SHARE_IMAGE.url] };
+export const TWITTER: NonNullable<Metadata["twitter"]> = { card: "summary_large_image", images: [{ url: SHARE_IMAGE.url, alt: SHARE_IMAGE.alt }] };
 
 /** Title, description, canonical URL and share tags for a public page. path is the page's own address, e.g. "/events/".
  * Omit the title for the home page. */
@@ -23,7 +24,7 @@ export function pageMeta(o: { title?: string; description: string; path: string;
     ...(process.env.NEXT_PUBLIC_APP_ENV === "staging" ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: CONFIG.siteUrl + o.path },
     openGraph: { ...OPEN_GRAPH, title: full, description: o.description, url: CONFIG.siteUrl + o.path, images: [image] },
-    twitter: { ...TWITTER, title: full, description: o.description, images: [image.url] },
+    twitter: { ...TWITTER, title: full, description: o.description, images: [{ url: image.url, alt: image.alt }] },
   };
 }
 

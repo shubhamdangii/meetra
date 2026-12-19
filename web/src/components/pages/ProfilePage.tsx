@@ -241,7 +241,7 @@ function ProfileForm() {
 
   if (!loaded && auth.enabled) return <section className="wrap page-hero" aria-busy={!msg}>
     {(msg && !msg.ok) || (auth.ready && auth.session && !me) ? <div role="alert"><p>{msg?.text || "Couldn’t load your account. Check your connection and retry."}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
-    : <div role="status" aria-label="Loading profile" className="mg-placeholder"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
+    : <div role="status" aria-label="Loading profile" className="mg-placeholder" style={{minHeight: "55vh"}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
   </section>;
   const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";

@@ -259,6 +259,9 @@
    "IMG_1892.jpg",
    "IMG_1899.jpg"
   ],
+  "Vision Board": [
+   "cover.webp"
+  ],
   "Volunteer Drive": [
    "cover.webp"
   ],
@@ -781,6 +784,9 @@
    "3.webp",
    "4.webp",
    "5.webp"
+  ],
+  "vision-board": [
+   "1.webp"
   ]
  }
 }

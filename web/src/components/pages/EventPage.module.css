@@ -5,7 +5,7 @@
 .toolbar { justify-content: space-between; gap: 6px; padding: 10px 0 12px; }
 .toolbar nav { padding: 0; gap: 5px; font-size: 13px; }
 .actions { gap: 6px; flex-shrink: 0; }
-.actions button { min-height: 40px; padding: 7px 12px; gap: 5px; font-size: 13px; }
+.actions button { min-height: 44px; min-width: 44px; padding: 7px 12px; gap: 5px; font-size: 13px; }
 .heading:global(.ev-head) { margin-bottom: 16px; overflow-wrap: anywhere; }
 .heading:global(.ev-head) h1 { font-size: clamp(29px, 8vw, 50px); line-height: 1.1; text-wrap: balance; letter-spacing: -.035em; }
 .heading :global(.meta) { gap: 6px; font-size: 13px; font-weight: 500; }
@@ -32,7 +32,7 @@
 .layout .bookingCard:global(.book) { position: static; max-height: none; overflow: visible; }
 .intro { margin: 17px 0 12px; max-width: 64ch; color: var(--ink-2); font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
 .intro p { white-space: pre-line; }
-.intro button { color: var(--terra); font-weight: 700; font-size: 14px; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; }
+.intro button { color: var(--terra); font-weight: 700; font-size: 14px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .layout :global(.ev-sec) { padding: 24px 0; }
 .layout :global(.ev-sec) h2 { font-size: clamp(23px, 3vw, 28px); line-height: 1.2; margin-bottom: 14px; }
 .layout :global(.timeline) li { padding: 4px 0 20px 46px; min-height: 36px; }
@@ -68,7 +68,7 @@
 }
 
 .disclosure { border-bottom: 1px solid var(--bd); padding: 8px 0; min-width: 0; }
-.disclosure summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 700; }
+.disclosure summary { cursor: pointer; min-height: 44px; padding: 8px 0; font-weight: 700; }
 .disclosure[open] > :last-child { margin-bottom: 8px; }
 .disclosure p, .location p { color: var(--ink-2); }
 .location { margin-bottom: 8px; }
@@ -104,6 +104,15 @@
 .desktopPoster, .desktopBooking { min-width: 0; }
 .desktopPoster :global(.ev-hero) { border-radius: 18px; box-shadow: var(--sh); }
 .desktopPoster :global(.poster) { aspect-ratio: 4/5; }
+/* Vision board artwork is portrait. Override the global landscape hero frame
+   only on desktop for this artwork; keep the full image visible. */
+.desktopPoster :global(.ev-hero) :global(.poster):has(> img[src*="/template-covers/vision-board/"]) {
+  aspect-ratio: 3 / 4;
+  max-height: none;
+}
+.desktopPoster :global(.ev-hero) :global(.poster) > img[src*="/template-covers/vision-board/"] {
+  object-fit: contain;
+}
 .desktopPoster .portraitPoster { max-width: none; }
 .desktopBooking .heading:global(.ev-head) { margin: 0 0 12px; }
 .desktopBooking .heading:global(.ev-head) h1 { font-size: clamp(30px, 3.3vw, 54px); line-height: 1.12; text-wrap: pretty; letter-spacing: -.035em; }
@@ -144,6 +153,60 @@
 
 .memoryPhoto { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 460px; object-fit: cover; }
 
+/* Reserve space while availability and the account state load; keep the actual booking form unchanged. */
+.bookingLoading { min-block-size: 92px; display: flex; align-items: center; }
+.bookingLoading[data-signed-in="true"] { min-block-size: 176px; }
+
+/* Booking details: one alignment grid, no repeated payment paragraphs. */
+.bookingCard:global(.book) { border-radius: 20px; overflow: hidden; }
+.bookingCard .manualPrice:global(.book-top) { display:flex; justify-content:space-between; align-items:center; flex-wrap:nowrap; padding:15px 18px; gap:12px; border-radius:19px 19px 0 0; }
+.manualPrice .fee { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.manualPrice .fee :global(.amt) { font-size:clamp(28px,7vw,36px); line-height:1; letter-spacing:-.045em; }
+.manualPrice .fee small { font-size:12px; line-height:1.25; }
+.manualPrice .availability { display:flex; flex-direction:column; align-items:flex-end; gap:5px; text-align:right; min-width:0; }
+.manualPrice .availability small { font-size:12px; line-height:1.3; }
+.payLaterTag { display:inline-block; border:1px solid currentColor; padding:3px 9px; font-size:11px; line-height:1.4; border-radius:99px; font-weight:700; white-space:nowrap; }
+.bookingCard :global(.book-body) { padding:16px 18px 18px; display:flex; flex-direction:column; gap:14px; }
+.bookingCard .paymentHint { display:flex; align-items:flex-start; gap:10px; padding:11px 12px; color:var(--ink); background:#f5f6ed; border:1px solid #e4e8d8; border-radius:12px; margin:0; }
+.paymentIcon { flex:0 0 23px; width:23px; height:23px; color:#304404; }
+.paymentIcon svg { width:100%; height:100%; }
+.paymentHint strong { display:block; margin:0 0 3px; font-size:14px; line-height:1.35; }
+.paymentHint p { margin:0; padding:0; font-size:13px; line-height:1.5; color:var(--ink-2); }
+.bookingCard .cutoff { margin:0; padding:0 0 12px; border-bottom:1px solid var(--bd); font-size:12px; line-height:1.4; }
+.bookingCard .bookingForm { display:flex; flex-direction:column; gap:14px; margin:0; }
+.bookingForm :global(.field), .bookingForm :global(.check), .bookingForm > p, .bookingForm .companion { margin:0; }
+.bookingForm :global(.field) label { display:block; margin:0 0 7px; font-size:14px; line-height:1.45; }
+.bookingForm .icebreaker textarea { display:block; width:100%; box-sizing:border-box; min-height:74px; padding:10px 12px; font-size:16px; line-height:1.45; border-radius:12px; }
+.bookingForm :global(.check) { display:flex; align-items:center; min-height:44px; gap:9px; font-size:14px; line-height:1.4; }
+.bookingForm :global(.check) input { flex-shrink:0; margin:0; }
+.bookingForm > button[type="submit"] { min-height:48px; margin:0; padding:12px 16px; border-radius:14px; font-size:15px; line-height:1.35; }
+.bookingForm .totalRow { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--bd); padding-top:12px; gap:12px; font-size:14px; }
+.bookingForm > p { font-size:14px; line-height:1.5; }
+@media (max-width:720px) {
+  .bookingCard :global(.book-body) { padding:14px 16px 16px; gap:12px; }
+  .bookingCard .manualPrice:global(.book-top) { padding:14px 16px; }
+  .bookingCard .bookingForm { gap:12px; }
+  .bookingCard .paymentHint { padding:10px; }
+}
+
+.bookingCard .bookingForm .icebreaker textarea { height:auto; max-height:none; resize:vertical; }
+.bookingCard .bookingForm > button[type="submit"] { min-height:48px; }
+
+/* Keep the final event details compact and fill the grid when only one card is present. */
+.finalDetailGrid { margin-top: 16px; align-items: start; }
+.finalDetailGrid > :only-child { grid-column: 1 / -1; }
+:global(body):has(.eventPage) :global(.site-footer) { margin-top: 12px; }
+.hostNameLink { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.hostNameLink:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
+.hostPreview { display: flex; align-items: center; gap: 12px; }
+.hostInitial { flex: 0 0 44px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #eff0db; color: #304404; font-size: 20px; font-weight: 800; }
+.hostPreview h3 { margin: 0 0 3px; font-size: 18px; }
+.hostPreview p { margin: 0; font-size: 14px; line-height: 1.5; }
+.hostPreview .hostPreviewNote { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.desktop :global(#host), .mobileHostPreview { scroll-margin-top: 88px; }
+.mobileHostPreview { padding: 16px 0; border-bottom: 1px solid var(--bd); }
+.mobileHostPreview h2 { margin: 0 0 10px; font-size: 22px; }
+
 .toolbar { flex-wrap:wrap }
 .toolbar .actions {flex-wrap:wrap;max-width:100%}
 .toolbar .actions button, .toolbar nav a { min-height:44px;display:inline-flex;align-items:center }
@@ -156,4 +219,36 @@
   .toolbar nav {flex-basis:100%}
   .toolbar .actions {width:100%}
   .toolbar .actions button {flex:1 1 auto;justify-content:center}
+}
+
+/* A compact, event-specific inclusion card; the image is inspiration, not past-event photography. */
+.workshopInclusions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 16px 0 20px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  color: var(--ink);
+}
+.workshopPhoto { margin: 0; min-width: 0; }
+.workshopPhoto img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.workshopPhoto figcaption { margin-top: 7px; color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+.workshopCopy { min-width: 0; }
+.workshopCopy h3 { margin: 0 0 10px; font-size: 21px; line-height: 1.25; letter-spacing: -.025em; }
+.workshopCopy ul { list-style: disc; padding-left: 19px; margin: 0; display: grid; gap: 7px; }
+.workshopCopy li { font-size: 14px; line-height: 1.45; padding-left: 2px; }
+.workshopCopy li::marker { color: #304404; }
+.workshopCopy p { font-size: 13px; margin: 12px 0 0; line-height: 1.5; color: var(--ink-2); }
+@media (min-width: 1024px) {
+  .workshopInclusions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 18px; padding: 16px; }
 }

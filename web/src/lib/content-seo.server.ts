@@ -11,12 +11,15 @@ import { isPublicEventTitle } from "./events";
 import { isPublicEventId, readableEventSegment } from "./public-event-path";
 import { publicAreaLabel } from "./geo";
 import { pageMeta } from "./seo";
+import { GAME_SEARCH_COPY } from "./game-search-copy";
+import { compactSearchDescription, memorySearchTitle } from "./search-description";
+import { cityPageGroups, cityWeekendGroup } from "./city-seo";
 
 export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: g.blurb, group: g.for })),
   ...PARTY.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players })),
   ...EXTRA_GAMES.map(g => ({ id: g.id, name: g.name, summary: g.line, group: g.players }))];
 export const gameSeo = (game: typeof gamePages[number]) => ({
-  title: `Play ${game.name} · Free party game`, description: `${game.summary} Play with friends on Minglos. ${game.group}.`, path: gamePath(game.id),
+  title: GAME_SEARCH_COPY[game.id]?.title ?? `Play ${game.name} · Free party game`, description: GAME_SEARCH_COPY[game.id]?.description ?? compactSearchDescription(`${game.summary} Play with friends on Minglos. ${game.group}.`), path: gamePath(game.id),
   image: shareImagePath(`game-${game.id}`), alt: game.name,
 });
 export const merchSeo = (item: typeof MERCH[number]) => ({
@@ -69,12 +72,12 @@ export const getPublicMemories = cache(async () => {
     if (!Number.isFinite(date.getTime())) return [];
     const segment = readableEventSegment(name, id);
     const detail = `${new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(date)} IST · ${publicAreaLabel(area, city)}`;
-    return [{ id, segment, name, city, detail, path: `/past/${segment}/`, source: publicSeoImage(pastEventPhoto(id, covers.get(id))) }];
+    return [{ id, segment, name, city, citySlug: city_slug, detail, path: `/past/${segment}/`, source: publicSeoImage(pastEventPhoto(id, covers.get(id))) }];
   });
 });
 export const memorySeo = (memory: Awaited<ReturnType<typeof getPublicMemories>>[number]) => ({
-  title: `${memory.name} · Past meetup in ${memory.city}`,
-  description: `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`,
+  title: memorySearchTitle(memory.name, memory.city, memory.id),
+  description: compactSearchDescription(memory.id === "x1132-delhi-20261213" ? "Revisit Minglos’s December 2026 group trip from Delhi to Jibhi, Shoja and Raghupur Fort in Himachal Pradesh. Photos and guest notes when available." : `Revisit ${memory.name} in ${memory.city}. See the meetup details, photos and guest feedback when available.`),
   path: memory.path, image: shareImagePath(`memory-${memory.id}`), alt: memory.name,
 });
 
@@ -88,6 +91,9 @@ export const shareSources = cache(async () => new Map<string, string>([
   ...gamePages.map((game): [string, string] => [`game-${game.id}`, `/images/games/${game.id}.webp`]),
   ...MERCH.map((item): [string, string] => [`merch-${item.id}`, `/images/merch/${item.id}-cover.webp`]),
   ...(await getPublicHosts()).map((host): [string, string] => [`host-${host.id}`, host.source]),
-  ...(await getPublicMeetupCities()).map((city): [string, string] => [`city-${city.slug}`, city.events[0].image]),
+  ...(await getPublicMeetupCities()).flatMap(city => [
+    [`city-${city.slug}`, city.events[0]?.image ?? publicSeoImage(null)] as [string, string],
+    ...[...cityPageGroups(city.events, city.slug), cityWeekendGroup(city.events)].map((group): [string, string] => [`city-${city.slug}-${group.slug}`, group.events[0]?.image ?? publicSeoImage(null)]),
+  ]),
   ...(await getPublicMemories()).map((memory): [string, string] => [`memory-${memory.id}`, memory.source]),
 ]));

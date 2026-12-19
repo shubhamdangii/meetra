@@ -91,7 +91,7 @@ export function AdminCities() {
   };
 
   return <section className="city-admin">
-    <div className="city-admin-title"><div><span className="eyebrow">Locations</span><h2>Manage cities</h2><p className="muted">Active cities appear in the selector and can be used for new events.</p></div>
+    <div className="city-admin-title"><div><span className="eyebrow">Locations</span><h2>Manage cities</h2><p className="muted">Active cities appear in the selector and can be used for new events. Inactive cities are hidden from the public selector.</p></div>
       <button type="button" className="btn btn-ink btn-sm" onClick={() => startEdit()}>＋ Add city</button></div>
     {editing ? <form className="city-admin-form" onSubmit={save}>
       <h3>{editSlug ? `Edit ${draft.name}` : "Add a city"}</h3>

@@ -2,7 +2,9 @@ const assert = require('node:assert/strict');
 const { bookingWaitlistTemplate: template } = require('./booking-waitlist-template.js');
 for (const kind of ['requested','waitlisted']) {
   const result = template({ kind, title: 'Chugli Club <script>evil</script>\nNew line' });
-  assert.match(result.subject, /waitlist/i);
+  assert.match(result.subject, kind === 'requested' ? /booking request received/i : /waitlist/i);
+  if (kind === 'requested') assert.doesNotMatch(result.htmlBody, /ON THE WAITLIST/);
+  else assert.match(result.htmlBody, /ON THE WAITLIST/);
   assert.match(result.body, /Spam, Junk or Promotions/);
   assert.match(result.body, /not confirmed yet/);
   assert.match(result.htmlBody, /Spam, Junk or Promotions/);
