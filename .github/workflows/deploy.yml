@@ -54,6 +54,8 @@ jobs:
         run: node tests/regression/carousel-idle.test.cjs
       - name: Verify Activity and User Management mobile layouts
         run: node tests/regression/admin-activity-users-mobile.test.cjs
+      - name: Verify navigation restoration, Discover and city footer
+        run: node tests/regression/navigation-discover-footer.test.cjs --browser
       - name: Optimize published photos in disposable checkout
         run: node scripts/optimize-deploy-images.mjs public
       - name: Build static site

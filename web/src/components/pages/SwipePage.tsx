@@ -50,6 +50,8 @@ function validChoices(value: unknown): Record<string, Choice> {
 function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolean; votes: number; onSwipe: (d: Direction) => void; create: () => void }) {
   const [flipped, setFlipped] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [originalImage, setOriginalImage] = useState(false);
+  const pictureSources = plan.image ? responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px") : {};
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-180, 180], [-9, 9]);
   const yes = useTransform(x, [25, 100], [0, 1]);
@@ -72,7 +74,7 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
-          {plan.image && !imageFailed ? <img src={plan.image} {...responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px")} decoding="async" fetchPriority="high" onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          {plan.image && !imageFailed ? <img key={originalImage ? "original" : "responsive"} src={plan.image} {...(originalImage ? {} : pictureSources)} decoding="async" fetchPriority="high" onError={() => { if (!originalImage && "srcSet" in pictureSources) setOriginalImage(true); else setImageFailed(true); }} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
           <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Meetup idea"}</span><span className={styles.photoCity}>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
@@ -297,7 +299,7 @@ function SwipeSession() {
     <div className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
-        {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" alt="" draggable={false} /> : null}</div>)}
+        {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" loading="lazy" fetchPriority="low" alt="" draggable={false} /> : null}</div>)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {showCards ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
           initial={{opacity:0,y:reduced?0:14,scale:.96}} animate={{opacity:1,y:0,scale:1,x:0,rotate:0}}

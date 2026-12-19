@@ -139,11 +139,11 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
   bhilwara: "bhilwara", jaipur: "jaipur", delhi: "delhi", ahmedabad: "ahmedabad", mumbai: "mumbai",
 };
 
-function CityPicker() {
+function CityPicker({ footer = false }: { footer?: boolean }) {
   const { city, setCity, ready, cities, cityEventSummary, locateCity } = useApp();
   const [open, setOpen] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -158,13 +158,21 @@ function CityPicker() {
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function close() { setOpen(false); }
+  const openPicker = () => { setCityQuery(""); setOpen(true); };
   return (
-    <div className="city-select">
-      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setCityQuery(""); setOpen(true); }}>
-        <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
-          <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
-      </button>
+    <div className={footer ? footerStyles.cityPicker : "city-select"}>
+      {footer ? (
+        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} aria-haspopup="dialog" aria-expanded={open} onClick={event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault(); openPicker();
+        }}>Other city meetups <span aria-hidden="true">↗</span></Link>
+      ) : (
+        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={openPicker}>
+          <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
+          <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
+            <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
+        </button>
+      )}
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
           <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
@@ -431,10 +439,67 @@ function MobileMenu() {
 
 function usePageStart(path: string) {
   const previous = useRef(path);
-  const traversal = useRef<string | null>(null);
+  const activePath = useRef("");
+  const positions = useRef(new Map<string, number>());
+  const traversal = useRef<{ href: string; y: number | undefined } | null>(null);
   const frame = useRef(0);
+  const restoreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoring = useRef(false);
+  const key = () => location.pathname + location.search;
+  function remember() {
+    if (restoring.current || traversal.current || activePath.current !== location.pathname) return;
+    const k = key();
+    positions.current.delete(k);
+    positions.current.set(k, window.scrollY);
+    if (positions.current.size > 80) {
+      const oldest = positions.current.keys().next().value;
+      if (oldest !== undefined) positions.current.delete(oldest);
+    }
+  }
+  function cancelRestore() {
+    if (restoreTimer.current !== null) clearTimeout(restoreTimer.current);
+    restoreTimer.current = null;
+    restoring.current = false;
+    cancelAnimationFrame(frame.current);
+  }
+  function restore(y: number) {
+    cancelRestore();
+    restoring.current = true;
+    const target = Math.max(0, y);
+    const deadline = performance.now() + 3500;
+    let settled = 0;
+    const retry = () => {
+      if (!restoring.current) return;
+      const max = Math.max(0, (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight);
+      const reachable = max >= target - 2;
+      if (reachable || performance.now() >= deadline) {
+        const next = Math.min(target, max);
+        if (Math.abs(window.scrollY - next) > 2) {
+          window.scrollTo({ top: next, behavior: "instant" });
+          settled = 0;
+        } else {
+          settled++;
+        }
+      } else settled = 0;
+      // Next's router and an asynchronously rendered grid may change the height
+      // after the first paint. Wait briefly for the saved position to settle.
+      if (settled >= 3 || performance.now() >= deadline) {
+        cancelRestore();
+        remember();
+      } else restoreTimer.current = setTimeout(retry, 100);
+    };
+    retry();
+  }
   useLayoutEffect(() => {
-    const onHistory = () => { cancelAnimationFrame(frame.current); traversal.current = location.href; };
+    activePath.current = location.pathname;
+    const onHistory = () => {
+      cancelRestore();
+      if (location.pathname === activePath.current || location.hash) {
+        traversal.current = null;
+        return;
+      }
+      traversal.current = { href: location.href, y: positions.current.get(key()) };
+    };
     function onLink(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
           event.defaultPrevented || !(event.target instanceof Element)) return;
@@ -442,10 +507,10 @@ function usePageStart(path: string) {
       if (!a || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
       const to = new URL(a.href, location.href);
       if (to.origin !== location.origin || to.hash || a.getAttribute("aria-disabled") === "true") return;
+      cancelRestore();
       traversal.current = null;
-      cancelAnimationFrame(frame.current);
+      remember();
       if (!a.closest("header,nav,footer,.sheet,.account-menu,.more-pop")) return;
-      // Smooth scrolling is only used for re-selecting the current page.
       if (to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) {
         const animate = window.scrollY > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         frame.current = requestAnimationFrame(() => {
@@ -453,23 +518,42 @@ function usePageStart(path: string) {
         });
       }
     }
+    const interrupt = () => { if (restoring.current) { cancelRestore(); remember(); } };
+    const onKey = (event: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) interrupt();
+    };
     window.addEventListener("popstate", onHistory, true);
+    window.addEventListener("scroll", remember, { passive: true });
+    window.addEventListener("wheel", interrupt, { passive: true });
+    window.addEventListener("touchstart", interrupt, { passive: true });
+    window.addEventListener("pointerdown", interrupt, { passive: true });
+    window.addEventListener("keydown", onKey);
     document.addEventListener("click", onLink, true);
     return () => {
-      cancelAnimationFrame(frame.current);
+      cancelRestore();
       window.removeEventListener("popstate", onHistory, true);
+      window.removeEventListener("scroll", remember);
+      window.removeEventListener("wheel", interrupt);
+      window.removeEventListener("touchstart", interrupt);
+      window.removeEventListener("pointerdown", interrupt);
+      window.removeEventListener("keydown", onKey);
       document.removeEventListener("click", onLink, true);
     };
   }, []);
   useLayoutEffect(() => {
     if (previous.current === path) return;
     previous.current = path;
-    const restoring = traversal.current === location.href;
+    activePath.current = location.pathname;
+    const back = traversal.current;
     traversal.current = null;
-    if (restoring || location.hash) return;
-    // Reset before paint instead of briefly showing the new page at the old scroll offset.
-    cancelAnimationFrame(frame.current);
+    cancelRestore();
+    if (location.hash) return;
+    if (back?.href === location.href) {
+      if (back.y !== undefined) restore(back.y);
+      return; // A previously unseen entry is left to the browser's native restoration.
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
+    remember();
   }, [path]);
 }
 
@@ -554,7 +638,9 @@ function FooterNazar() {
 }
 
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
-  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link prefetch={false} key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
+  const { city, ready } = useApp();
+  const localMeetupCity = meetupCities.find(item => item.slug === city);
+  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
   const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
   const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
