@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DiaryCards, DiaryView, useHostedMemories } from "../Diary";
 import { useApp } from "../AppProvider";
+import { CityScope } from "../CityScope";
 import { cityName } from "@/lib/events";
 import { Empty, MemoryGridSkeleton } from "../ui";
 
@@ -17,7 +18,8 @@ export default function PastPage() {
 function PastList({ requestedCity }: { requestedCity: string | null }) {
   const { city } = useApp();
   const selectedCity = requestedCity && /^[a-z0-9-]+$/.test(requestedCity) && requestedCity !== "all" ? requestedCity : city;
-  return <CityPastList key={selectedCity} city={selectedCity} />;
+  if (!selectedCity) return <div className="wrap"><MemoryGridSkeleton count={6} /></div>;
+  return <CityScope targetCity={selectedCity}><CityPastList key={selectedCity} city={selectedCity} /></CityScope>;
 }
 
 function CityPastList({ city }: { city: string }) {

@@ -9,6 +9,7 @@ import { CITY_WEEKEND_EDITORIAL } from "@/lib/city-weekend-editorial";
 import { citySearchCopy } from "@/lib/city-search-copy";
 import { getPublicMemories } from "@/lib/content-seo.server";
 import styles from "./listing.module.css";
+import { CityScope } from "@/components/CityScope";
 import { CityEventList } from "@/components/pages/CityEventList";
 
 type Props = { params: Promise<{ city: string }> };
@@ -40,10 +41,11 @@ export default async function Page({ params }: Props) {
   const neighbourhood = CITY_NEIGHBOURHOOD_GUIDE[listing.slug];
   const weekendIdeas = CITY_WEEKEND_EDITORIAL[listing.slug];
   const localMemories = memories.filter(memory => memory.citySlug === listing.slug).slice(-4).reverse();
-  return <section className={`wrap page-hero ${styles.listing}`}>
+  return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: `Upcoming events and social meetups in ${listing.name}`, description: `Browse published Minglos meetup dates and suggested formats in ${listing.name}.`, path })) }} />
     {listing.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, listing.events)) }} />}
+    <CityScope targetCity={listing.slug}><section className={`wrap page-hero ${styles.listing}`}>
     <h1>Upcoming events & social meetups in {listing.name}</h1>
     <p>Looking for things to do in {listing.name}? {listing.events.length ? "Choose from real Minglos meetups below, from small group activities to new experiences. Come solo or check the event page for guest options." : "No upcoming dates are listed yet. Explore the meetup formats below, suggest an idea, or apply to host a local experience."}</p>
     {groups.length > 0 && <nav aria-label="Find meetups by interest"><p>Explore local events: {groups.map((group, i) => <span key={group.slug}>{i > 0 && " · "}<Link href={path + group.slug + "/"}>{group.label}</Link></span>)}</p></nav>}
@@ -71,5 +73,5 @@ export default async function Page({ params }: Props) {
     {cities.length > 1 && <nav aria-label="Other cities"><h2>Meetups in other cities</h2><ul>
       {cities.filter(row => row.slug !== city).map(row => <li key={row.slug}><Link href={`/meetups/${row.slug}/`}>{row.name}</Link></li>)}
     </ul></nav>}
-  </section>;
+    </section></CityScope></>;
 }

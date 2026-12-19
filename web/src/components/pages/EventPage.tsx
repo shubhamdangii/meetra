@@ -17,6 +17,8 @@ import { isSoloEvent } from "@/lib/tribes";
 import { cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
+import { CityMismatch } from "../CityScope";
+import { matchesBrowsingCity } from "@/lib/browsing-city";
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
@@ -101,7 +103,7 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
 
 function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null }) {
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
-  const { ready, customLoaded, catalogError, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
+  const { ready, customLoaded, catalogError, city: browsingCity, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
   const router = useRouter();
 
@@ -192,7 +194,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
     io.observe(el); return () => io.disconnect();
-  }, [e?.id, ready, desktop]);
+  }, [e?.id, ready, desktop, browsingCity]);
 
   // Don't display guessed availability or allow a request until live counts have loaded.
   const [countsError, setCountsError] = useState(false);
@@ -228,14 +230,16 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   }, [myReq, auth.client, e]);
 
   // real events (x…) come from the database: wait for them before saying "not found"
-  if (!e && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  if (!ready || (!e && !!rawId && !customLoaded)) return initialSummary ?? <div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div>;
+  if ((!e || !browsingCity) && catalogError) return <section className="wrap page-hero" role="alert"><h1>Meetup details couldn’t load</h1><button type="button" className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
+  if (!ready || !browsingCity || (!e && !!rawId && !customLoaded)) return <>{initialSummary && <noscript>{initialSummary}</noscript>}<div className="wrap" style={{ padding: "32px 0 60px" }}><PageContentSkeleton /></div></>;
   if (!e) return (
     <section className="wrap page-hero">
       <h1>This plan has <span className="serif">wandered off.</span></h1><p>It may have finished or been renamed.</p>
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/events/">See what&apos;s on →</Link></div>
     </section>
   );
+
+  if (!matchesBrowsingCity(browsingCity, e.city)) return <CityMismatch targetCity={e.city} />;
 
   const phase = eventPhase(e, clock);
   const ended = phase === "ended";

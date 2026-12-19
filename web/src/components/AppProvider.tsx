@@ -7,7 +7,7 @@ import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
 import { absUrl, store } from "@/lib/store";
-import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate } from "@/lib/browsing-city";
+import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate, matchesBrowsingCity } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
 import { useAuth } from "./AuthProvider";
 import { PlanReactionCard, type PlanReaction } from "./PlanReactionCard";
@@ -31,7 +31,7 @@ type Ctx = {
   /** Admin screens only: events of EVERY city, paused ones too (the public lists stay live-only). */
   adminAll: MeetEvent[]; adminById: (id: string) => MeetEvent | undefined;
   locateCity?: () => void;
-  city: string; setCity: (c: string) => void; inCity: (e: MeetEvent) => boolean;
+  city: string; setCity: (c: string, options?: { stayOnPage?: boolean }) => void; inCity: (e: MeetEvent) => boolean;
   isSaved: (id: string) => boolean; toggleSave: (id: string, showEmptyCard?: boolean) => void; savedIds: string[];
   requests: Req[]; addRequest: (r: Req) => void;
   toast: (msg: string) => void;
@@ -86,7 +86,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const manualCityRef = useRef<string | null>(null);
   const [cities, setCities] = useState<City[]>([]);
   const city = resolveBrowsingCity(cities, manualCity, profileCity, browserCity);
-  const selectCity = (slug: string) => {
+  const selectCity = (slug: string, options?: { stayOnPage?: boolean }) => {
     chooseBrowsingCity(cities, slug, (chosen) => {
       manualCityRef.current = chosen;
       setManualCity(chosen);
@@ -97,7 +97,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, () => {
       // Explore already filters its catalogue from this context. Keep its URL,
       // search/filter state and scroll position when a different city is picked.
-      if (path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
+      if (!options?.stayOnPage && path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
     });
   };
   const [saved, setSaved] = useState<string[]>([]);
@@ -319,7 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     city,
     setCity: selectCity,
     locateCity: canLocate && typeof navigator !== "undefined" && "geolocation" in navigator ? () => locate(true) : undefined,
-    inCity: (e) => city === "all" || e.city === city,
+    inCity: (e) => matchesBrowsingCity(city, e.city),
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
     toggleSave: (id, showEmptyCard) => {

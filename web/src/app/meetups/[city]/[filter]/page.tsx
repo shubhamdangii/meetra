@@ -7,6 +7,7 @@ import { citySeoTopics, localTopicIdea, localTopicPlanning } from "@/lib/city-to
 import { breadcrumbs, itemList, jsonLd, pageMeta, webPage } from "@/lib/seo";
 import styles from "../listing.module.css";
 import { shareImagePath } from "@/lib/public-pages";
+import { CityScope } from "@/components/CityScope";
 import { CityEventList } from "@/components/pages/CityEventList";
 import { topicSearchCopy, topicGuideSlugs } from "@/lib/city-search-copy";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
@@ -43,10 +44,11 @@ export default async function Page({ params }: Props) {
   if (!data) notFound();
   const { listing, group, path, title, topic } = data;
   const local = topic && localTopicPlanning(listing.slug, topic.slug);
-  return <section className={`wrap page-hero ${styles.listing}`}>
+  return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
     {group.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />}
     {topic && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: title, description: topic.description, path })) }} />}
+    <CityScope targetCity={listing.slug}><section className={`wrap page-hero ${styles.listing}`}>
     <h1>{title}</h1><p>{group.slug === "weekend" && !group.events.length ? "No meetup dates are published for this weekend yet. Browse future dates or suggest an idea for your city." : topic?.intro ?? "Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs."}</p>
     <h2>{topic ? "Upcoming matching meetups" : "Available dates"}</h2><CityEventList events={group.events} generatedAt={Date.now()} />
     {group.slug === "weekend" && <p><Link href="/guides/find-local-events/">How to find weekend plans</Link> · <Link href="/swipe/">Vote for future meetup ideas</Link></p>}
@@ -61,5 +63,5 @@ export default async function Page({ params }: Props) {
       <nav aria-label="More meetup topics"><h2>Explore more in {listing.name}</h2><ul>{citySeoTopics(listing.slug).filter(item => item.slug !== topic.slug).map(item => <li key={item.slug}><Link href={`/meetups/${listing.slug}/${item.slug}/`}>{item.label}</Link></li>)}</ul></nav>
     </>}
     <p><Link href={`/meetups/${listing.slug}/`}>All meetups in {listing.name}</Link> · <Link href="/events/">Explore all cities</Link></p>
-  </section>;
+    </section></CityScope></>;
 }
