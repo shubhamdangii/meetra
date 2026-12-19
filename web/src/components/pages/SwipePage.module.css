@@ -218,13 +218,13 @@
   .swipeLayout .ghostMid{transform:translateY(4px) scale(.98)}
   .swipeLayout .ghostBack{transform:translateY(7px) scale(.96)}
   .swipeLayout .actions{margin-top:0}
-  .swipeLayout .ranking{position:sticky;top:88px;margin-top:0;border:1px solid var(--bd);padding:18px;border-radius:26px;background:#fff;box-shadow:0 12px 32px #30440412;min-width:0}
-  .swipeLayout .rankHeading h2{font-size:30px;line-height:1.15}
-  .swipeLayout .rankNote{margin:6px 0 12px}
-  .swipeLayout .rankList{gap:8px}
-  .swipeLayout .rankList li{padding:8px 10px}
+  .swipeLayout .ranking{position:sticky;top:88px;margin-top:0;border:1px solid var(--bd);padding:12px;border-radius:26px;background:#fff;box-shadow:0 12px 32px #30440412;min-width:0}
+  .swipeLayout .rankHeading h2{font-size:27px;line-height:1.15}
+  .swipeLayout .rankNote{margin:4px 0 8px}
+  .swipeLayout .rankList{gap:5px}
+  .swipeLayout .rankList li{padding:5px 8px}
   .swipeLayout .rankList img{width:44px;height:44px}
-  .swipeLayout .rankText>div:first-child{font-size:14px}
+  .swipeLayout .rankText>div:first-child{font-size:14px;gap:2px}
   .swipeLayout .rankText small{font-size:11px}
 }
 @media(max-width:820px){
