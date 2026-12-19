@@ -86,6 +86,8 @@
   .landing-below .laptop-final h2 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.2; margin: 0; color: #fff; }
   .landing-below :is(a,button,select):focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
   .landing-below .laptop-final a:focus-visible { outline-color: white; }
+  /* Match the landing surface through its footer spacing at desktop widths. */
+  #main:has(.landing-below) + .site-footer { margin-top: 0; border-top: 28px solid var(--landing-bg); --footer-surface: var(--landing-bg); }
 }
 
 /* Compact phone layout: larger circular carousel, readable host profiles, no empty space before the footer. */
@@ -114,7 +116,7 @@
   .landing-below .hosts-band .gallery:has(.gallery-track.at-start.at-end) .gallery-foot { display: none; }
   .landing-below .home-past-experiences { padding-block: 22px 12px; }
   #main:has(.landing-below) { padding-bottom: 0; }
-  #main:has(.landing-below) + .site-footer { margin-top: 0; border-top: 12px solid var(--landing-bg); --footer-surface: var(--landing-bg); padding-bottom: 24px; }
+  #main:has(.landing-below) + .site-footer { margin-top: 12px; padding-bottom: 24px; }
 }
 
 /* The floating bottom navigation needs one clearance, not both body and footer padding. */
