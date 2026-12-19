@@ -4002,3 +4002,12 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 /* Host profile controls must stay within the 320px grid even with long names. */
 .hp2 .hp2-head .hp2-cta .btn{min-width:0;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .hp2 .hp2-review-title,.hp2 .hp2-list .top b{max-width:100%;overflow-wrap:anywhere}
+
+/* Review cards: consistent square visual, compact horizontal auto-scroll. */
+.overheard .oh-card{flex:0 0 270px;min-width:0;min-height:174px;gap:8px;padding:12px}
+.overheard .oh-top{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:start;gap:10px}
+.overheard .oh-top .oh-thumb{grid-column:1;grid-row:1;width:64px;height:64px;border-radius:9px;object-fit:cover}
+.overheard .oh-top .oh-brand-thumb{object-fit:contain;padding:7px;background:#eef1e8}
+.overheard .oh-top blockquote{grid-column:2;grid-row:1;margin:0;font-size:13px;line-height:1.45}
+.overheard .oh-read{min-height:32px}
+@media(max-width:600px){.overheard .oh-card{flex-basis:clamp(222px,76vw,266px);min-height:166px;padding:11px}.overheard .oh-top{grid-template-columns:56px minmax(0,1fr);gap:8px}.overheard .oh-top .oh-thumb{width:56px;height:56px}}
