@@ -1,10 +1,16 @@
+import remoteManifest from "./public-image-variants.json";
+const remoteEntries = remoteManifest as Record<string, [number,string][]>;
 import manifest from "./mobile-image-manifest.json";
 const entries = manifest as Record<string, number[][]>;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /** Only use responsive derivatives that the build actually generated. Remote/user uploads keep their URL. */
 export function responsiveImage(src: string, sizes = "(max-width: 600px) 48vw, 360px") {
   const prefix = base + "/images/";
-  if (!src.startsWith(prefix)) return {};
+  if (!src.startsWith(prefix)) {
+    const variants = Object.hasOwn(remoteEntries,src) ? remoteEntries[src] : undefined;
+    if(!variants?.length) return {};
+    return { srcSet: variants.map(([width,name]) => base+"/public-image-variants/"+name+" "+width+"w").join(", "), sizes };
+  }
   try {
     const relative = decodeURIComponent(src.slice(prefix.length));
     const variants = entries[relative];
@@ -18,7 +24,11 @@ export function responsiveImage(src: string, sizes = "(max-width: 600px) 48vw, 3
 /** Carousel tiles share one image URL for preloading and rendering. 480px is enough for its cards. */
 export function carouselImage(src:string) {
   const prefix=base+"/images/";
-  if(!src.startsWith(prefix)) return src;
+  if(!src.startsWith(prefix)) {
+    const variants = Object.hasOwn(remoteEntries,src) ? remoteEntries[src] : undefined;
+    const chosen = variants?.filter(([width])=>width<=480).at(-1) ?? variants?.[0];
+    return chosen ? base+"/public-image-variants/"+chosen[1] : src;
+  }
   try {
     const relative=decodeURIComponent(src.slice(prefix.length));
     const variant=entries[relative]?.find(([requested])=>requested===480);

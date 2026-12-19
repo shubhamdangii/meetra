@@ -144,7 +144,7 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
 function CityCover({ src, name, title }: { src?: string | null; name: string; title?: string }) {
   const [failed, setFailed] = useState(false);
   return src && !failed
-    ? <img src={src} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
+    ? <img src={src} {...responsiveImage(src,"(max-width:600px) 140px, 180px")} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
     : <span className="mg-city-fallback" aria-hidden="true">{name.slice(0, 1)}</span>;
 }
 

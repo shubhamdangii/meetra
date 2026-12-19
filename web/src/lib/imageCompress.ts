@@ -4,10 +4,10 @@
 
 export type PhotoKind = "event" | "gallery" | "host" | "avatar";
 const PRESETS: Record<PhotoKind, { max: number; square?: boolean; targetKB: number }> = {
-  event:   { max: 1280, targetKB: 220 },            // event cards + event page gallery
-  gallery: { max: 1200, targetKB: 200 },            // host gallery
-  host:    { max: 640, targetKB: 100 },             // host profile photo
-  avatar:  { max: 448, square: true, targetKB: 65 }, // member profile photo (round)
+  event:   { max: 1280, targetKB: 120 },            // event cards + event page gallery
+  gallery: { max: 1200, targetKB: 130 },            // host gallery
+  host:    { max: 640, targetKB: 65 },             // host profile photo
+  avatar:  { max: 448, square: true, targetKB: 35 }, // member profile photo (round)
 };
 /** Biggest original we accept (phone camera photos are often 5 to 15 MB). */
 export const MAX_ORIGINAL_MB = 25;
@@ -44,7 +44,6 @@ export async function compressImage(file: File, kind: PhotoKind): Promise<Compre
   if (p.square) { const s = Math.min(sw, sh); sx = (sw - s) / 2; sy = (sh - s) / 2; sw = sh = s; }
 
   const type = canWebp() ? "image/webp" : "image/jpeg";
-  const ext = type === "image/webp" ? "webp" : "jpg";
   let scale = Math.min(1, p.max / Math.max(sw, sh));
   let best: Blob | null = null, w = 0, h = 0;
   // shrink quality first, then dimensions, until it fits the target size
@@ -62,5 +61,6 @@ export async function compressImage(file: File, kind: PhotoKind): Promise<Compre
     if (best!.size <= p.targetKB * 1024) break;
     scale *= 0.8;
   }
-  return { blob: best!, type, ext, width: w, height: h, beforeKB: Math.round(file.size / 1024), afterKB: Math.round(best!.size / 1024) };
+  const actualType = best!.type || type;
+  return { blob: best!, type:actualType, ext:actualType === "image/webp" ? "webp" : actualType === "image/png" ? "png" : "jpg", width: w, height: h, beforeKB: Math.round(file.size / 1024), afterKB: Math.round(best!.size / 1024) };
 }
