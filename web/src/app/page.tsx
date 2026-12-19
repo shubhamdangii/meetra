@@ -1,3 +1,4 @@
+import { valid, type Setting } from "@/lib/site-themes";
 import { Suspense } from "react";
 
 import {readPublicRows} from "@/lib/event-seo.server";
@@ -28,13 +29,9 @@ export default async function HomePage() {
   const cities = await readPublicRows<{slug:string;name:string}>("cities",
     new URLSearchParams({select:"slug,name",is_live:"eq.true",order:"name.asc"}));
   const first=cities[0];
-  // Use only public recap keys for first paint. Live settings take over on
-  // hydration, including a switch back to automatic after the export.
-  const [snapshot]=first ? await readPublicRows<{photo_order?:Record<string,string[]>}>(
-    "homepage_theme", new URLSearchParams({select:"photo_order"})) : [];
-  const savedOrder=snapshot?.photo_order?.[first?.slug];
-  const initialOrder=Array.isArray(savedOrder) && savedOrder.every(key=>/^(recap|photo)-[0-9]+$/.test(key))
-    ? savedOrder : undefined;
+  const [snapshot]=await readPublicRows<Setting>("homepage_theme",
+    new URLSearchParams({select:"mode,month,revision,photo_order"}));
+  const initialTheme=valid(snapshot)?snapshot:undefined;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
@@ -46,10 +43,10 @@ export default async function HomePage() {
          document.head.appendChild(style);
        }
     }catch{}`}}/>}
-      <SwapHero initialCity={first} initialOrder={initialOrder} />
+      <SwapHero initialCity={first} initialTheme={initialTheme} initialTime={Date.now()} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
-        <Suspense fallback={null}><LandingDiscovery /></Suspense>
+        <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
         <Suspense fallback={null}><HomepageTrendingGames /></Suspense>
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>

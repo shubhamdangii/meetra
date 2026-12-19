@@ -35,7 +35,7 @@ import { EXTRA_GAMES } from "@/lib/extra-games";
 import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "./themes/useTheme";
 import { Charm, colors } from "./themes/Artwork";
-import { themes, months } from "@/lib/site-themes";
+import { themes, months, type Setting } from "@/lib/site-themes";
 import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
@@ -538,12 +538,11 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero({initialCity,initialOrder}:{initialCity?:{slug:string;name:string};initialOrder?:string[]}) {
-  const { month,date,setting } = useTheme();
+export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialTheme?:Setting;initialTime?:number}) {
+  const { month,date,setting } = useTheme(initialTheme,initialTime);
   const {city,cities}=useApp();
   const coverCity=city||initialCity?.slug||"";
-  const coverOrder=setting ? setting.photo_order?.[coverCity]
-    : (initialCity?.slug===coverCity ? initialOrder : undefined);
+  const coverOrder=setting?.photo_order?.[coverCity];
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
