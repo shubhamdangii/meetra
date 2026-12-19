@@ -198,7 +198,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
         {!compact && bookingDetails}</>}
       </div>
       {compact && bookingDetails}
-      <Link className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
+      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );
 }

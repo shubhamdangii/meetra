@@ -223,8 +223,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reloadHidden = useCallback(() => {
     getSupabase()?.from("hidden_templates").select("key").then(({ data }) => setHidden(new Set(((data ?? []) as { key: string }[]).map((r) => r.key))));
   }, []);
-  const eventDetailPage = /^\/(?:e\/|event(?:\/|$))/.test(path ?? "");
-  useEffect(() => { if (!eventDetailPage || CONFIG.samplePlans) reloadHidden(); }, [reloadHidden,eventDetailPage]);
+  // Only sample catalogues and the two template-management desks consume hidden keys.
+  // Guest visits should not issue a request for admin template visibility.
+  const templateManagerPage = /^\/(?:admin|host)(?:\/|$)/.test(path ?? "");
+  useEffect(() => { if (CONFIG.samplePlans || templateManagerPage) reloadHidden(); }, [reloadHidden, templateManagerPage]);
 
   // Admin "Refresh everyone's cache": when the site version in the database changes, this browser drops its saved
   // copies of the site (pages, code, photos) and reloads once. Logins and personal choices (city, saved plans) stay.

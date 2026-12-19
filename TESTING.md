@@ -499,3 +499,10 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [ ] Physical iPhone Safari/Android devices, real account vote writes and host event creation not tested. No live database writes. Live publish and smoke are separate checks.
 - [x] Follow-up: the 390px isolated interaction suite passed including malformed rankings, idea submission, city switch, and account isolation. On laptops the ranking now fits all five rows at 1024x768; the flip-card faces are separated by a minimal Z offset to restore pointer hits (isolated real mouse regression).
 - [x] Updated production `tests/regression/navigation-discover-footer.test.cjs --browser` to require image cover and viewport-dependent sizing rather than the retired fixed oversized card; history restoration, image fallback, city footer and Chromium at 320x568, 390x844, 1440x900 passed.
+
+
+### 2026-12-19 — Progressive page loading / performance
+- Before: live Explore initially showed only the full-screen Loading Minglos overlay; a source regression failed against the root layout with PagePresentation, and the baseline static HTML included the blocking overlay.
+- Remove the root presentation gate; retain each page's own loading/error and authentication guards. Disable automatic speculative Next Link prefetch in shared cards, home and desktop nav. Skip hidden-template RPC on public routes unless sample plans enabled; preserve management routes.
+- Local Next static export succeeded. New regression passed on Chromium at 393×667 and 1366×768 across Explore, Discover, Login, Host, Saved and Admin (12 checks), with catalogue calls intentionally held pending. Desktop navigation remained visible; hidden-template RPC is absent on public routes and retained in admin/host. Navigation/Discover/footer regression and default-config checks passed. No real user data changed.
+- Production export workflow runs the new browser regression before publishing to the custom domain. Local build used a synchronized subset of source and a /meetra path; production workflow verifies the complete root-path export. Physical phone timing and measured production speed gains are not yet verified.

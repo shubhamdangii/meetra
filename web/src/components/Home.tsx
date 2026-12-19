@@ -89,7 +89,7 @@ export function HeroStack() {
             onDragStart={() => { dragged.current = true; }}
             onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 50 || Math.abs(info.velocity.x) > 400) { setTurn((x) => x + 1); buzz(12); } setTimeout(() => { dragged.current = false; }, 50); }}
             whileDrag={{ scale: 1.05, rotate: 0, cursor: "grabbing" }}>
-            <Link href={publicPaths[e.id] ?? eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
+            <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
               <Poster e={e} />
               <div className="sc-body"><FitLine className="meta">{relDay(e.date, today)} · {e.time} · {e.area}</FitLine><FitLine as="h3">{e.title}</FitLine><FitLine className="meta by-line">{hostLine(e)}</FitLine></div>
             </Link>
@@ -283,16 +283,16 @@ export function ExplorePreview() {
             const more = `/events/?when=${b.w}${cat !== "all" ? `&cat=${cat}` : ""}${price !== "all" ? `&price=${price}` : ""}`;
             return (
               <motion.div key={b.t + cat + q + price} className="group" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <div className="group-head"><h3>{b.em} {b.t}</h3><span>{fmt(items[0].date)}{items.length > 1 ? " – " + fmt(items[items.length - 1].date) : ""} · <Link href={more} style={{ textDecoration: "underline" }}>{items.length} plans</Link></span></div>
+                <div className="group-head"><h3>{b.em} {b.t}</h3><span>{fmt(items[0].date)}{items.length > 1 ? " – " + fmt(items[items.length - 1].date) : ""} · <Link prefetch={false} href={more} style={{ textDecoration: "underline" }}>{items.length} plans</Link></span></div>
                 <div className="grid">{items.slice(0, 4).map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
-                {items.length > 4 && <div className="more-row"><Link className="btn btn-white btn-sm" href={more}>See all {items.length} plans →</Link></div>}
+                {items.length > 4 && <div className="more-row"><Link prefetch={false} className="btn btn-white btn-sm" href={more}>See all {items.length} plans →</Link></div>}
               </motion.div>
             );
           })}
           {!list.length && <Empty key="empty" title="Nothing matches that.">Try another category or search.</Empty>}
         </AnimatePresence>
       )}
-      {ready && <div className="more-row"><Link className="btn btn-white" href="/events/">See every plan, day by day →</Link></div>}
+      {ready && <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See every plan, day by day →</Link></div>}
     </section>
   );
 }
@@ -317,7 +317,7 @@ function VisibleHosts() {
       {list.map((h, i) => (
         <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
           transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.25, ease }} whileHover={{ y: -2 }}>
-          <Link href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
+          <Link prefetch={false} href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
@@ -698,12 +698,12 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     <div className={desktop ? "laptop-plan-actions" : "deck-nav"}>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Previous plan" disabled={cards.length < 2}
         onClick={() => carousel.current?.stepBy(-1)}>←</button>
-      <Link href={href(card)} className={desktop ? "btn btn-sun btn-sm" : "btn btn-pink"}>{action} <Arrow /></Link>
+      <Link prefetch={false} href={href(card)} className={desktop ? "btn btn-sun btn-sm" : "btn btn-pink"}>{action} <Arrow /></Link>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Next plan" disabled={cards.length < 2}
         onClick={() => carousel.current?.stepBy(1)}>→</button>
     </div>
     {event && open && related.some(e => e.id !== event.id && eventSeriesKey(e) === eventSeriesKey(event) && bookingState(e, now) === "open") &&
-      <Link className="deck-more-dates" href={href(card) + "#more-dates-heading"}>More dates for {short(event.title)}</Link>}
+      <Link prefetch={false} className="deck-more-dates" href={href(card) + "#more-dates-heading"}>More dates for {short(event.title)}</Link>}
   </div>;
 }
 
@@ -755,10 +755,10 @@ export function Deck() {
       </div>
       {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div>
         : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
-        : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link href="/events/">See every plan</Link></Empty></div>
+        : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link prefetch={false} href="/events/">See every plan</Link></Empty></div>
         : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
             cards={cards} related={list} today={today} city={city} counts={counts} now={now} />}
-      <div className="more-row"><Link className="btn btn-white" href="/events/">See all meetups</Link></div>
+      <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See all meetups</Link></div>
     </div>
   </section>;
 }
@@ -784,7 +784,7 @@ export function Moods() {
         const [a, b] = MOOD[cat];
         return (
           <Reveal key={cat} delay={k * 0.06}>
-            <Link className="mood-row" href={`/events/?cat=${cat}`}>
+            <Link prefetch={false} className="mood-row" href={`/events/?cat=${cat}`}>
               <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} {...responsiveImage(pic, "160px")} alt="" loading="lazy" decoding="async" /></span>}{" "}{b}</span>
               <span className="mood-meta"><span>{names}</span><span className="mood-go"><Arrow up /></span></span>
             </Link>
@@ -888,15 +888,15 @@ export function PlanSearch() {
             <input id="ps-q" type="search" placeholder="Search plans" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
             {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("ps-q")?.focus(); }}>×</button>}
             <button type="submit" className="btn btn-sun btn-sm">Search</button>
-            <Link href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+            <Link prefetch={false} href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
           </form>
         </div>
       </div>
         {cats.length > 0 && (
         <div className="wrap ps-cats-wrap">
             <nav className="ps-cats" aria-label="Kinds of plans">
-              <Link href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
-              {cats.map((c) => <Link key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
+              <Link prefetch={false} href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
+              {cats.map((c) => <Link prefetch={false} key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
             </nav>
         </div>
       )}
@@ -960,15 +960,15 @@ function DesktopDiscovery() {
           <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option>
         </select></label>
         <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
-        <Link className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+        <Link prefetch={false} className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
       </form>
       <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
-        <Link className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
+        <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
-    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
+    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link prefetch={false} href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
       : cards.length ? <LandingCarouselRail desktop
@@ -990,11 +990,11 @@ export function LaptopCategories() {
   const entries = [["food", "Food & cafés", "Good food, better company.", "🍽"], ["games", "Games & talk", "Play, laugh and connect.", "🎲"], ["sports", "Sports", "Move and meet new people.", "🏸"], ["night", "Nightlife", "Make an evening of it.", "🌙"]];
   if (!laptop || !ready) return null;
   return <section className="wrap laptop-categories" aria-labelledby="laptop-categories-heading">
-    <div className="laptop-section-heading"><h2 id="laptop-categories-heading">Find your kind of meetup</h2><Link href="/events/">Explore all <Arrow /></Link></div>
+    <div className="laptop-section-heading"><h2 id="laptop-categories-heading">Find your kind of meetup</h2><Link prefetch={false} href="/events/">Explore all <Arrow /></Link></div>
     <div className="laptop-category-grid">{entries.map(([cat, title, desc, icon]) => {
       const event = list.find(e => e.cat === cat);
       const image = event && coverOf(event);
-      return <Link className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
+      return <Link prefetch={false} className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
         <div><h3>{title}</h3><p>{desc}</p><Arrow /></div>
         {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" /> : <span aria-hidden="true">{icon}</span>}
       </Link>;
@@ -1047,7 +1047,7 @@ function VisibleReviews() {
               {long && <button type="button" className="oh-read" aria-expanded={open} onClick={()=>setExpanded(open ? null : id)}>{open ? "Show less" : "Read full review"}</button>}
               <figcaption>
                 <span><b>{r.first_name}</b>{title}</span>
-                <Link href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
+                <Link prefetch={false} href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
               </figcaption>
             </figure>
           );
@@ -1065,7 +1065,7 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
   const phase = eventPhase(e, now);
   const state = phase === "live" ? "live" : phase === "ended" ? "ended" : "";
   return (
-    <Link href={publicPaths[e.id] ?? eventUrl(e)} className="pr-row">
+    <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} className="pr-row">
       <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "96px")} alt="" loading="lazy" decoding="async" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className={`pr-price${hasFreeBooking(e) && !soldOut ? " free-row-price" : ""}`}>{soldOut ? "Waitlist" : hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)}</span>
@@ -1085,7 +1085,7 @@ export function PriceRows() {
   if (!free.length && !cheap.length) return null;
   const col = (t: string, sub: string, items: MeetEvent[], href: string) => !items.length ? null : (
     <Reveal className="pr-col">
-      <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link href={href}>See all</Link></div>
+      <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link prefetch={false} href={href}>See all</Link></div>
       {items.map((e) => <PlanRow key={e.id} e={e} now={now} soldOut={isSoldOut(e, counts)} />)}
     </Reveal>
   );
@@ -1108,7 +1108,7 @@ export function TripBanner() {
     <section className="wrap sec trip-sec">
       <div className="sec-head"><div><span className="eyebrow">Worth the trip</span><h2 className="h2">Out of town. <span className="serif">Plan ahead.</span></h2></div></div>
       <Reveal>
-        <Link href={publicPaths[e.id] ?? eventUrl(e)} className="trip-banner">
+        <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} className="trip-banner">
           {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
           <span className="trip-shade" aria-hidden="true" />
           <span className="trip-txt">
@@ -1129,10 +1129,10 @@ export function BeenThere() {
   if (!ready) return null;
   return (
     <section className="wrap sec been">
-      <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
+      <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link prefetch={false} className="btn btn-white" href="/past/">Past nights</Link></div>
       {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <div className="skeleton" style={{ minHeight: 220 }} /> : rows?.length ? <Gallery label="Past plans">
         {rows.slice(0, 10).map((e) => (
-          <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
+          <Link prefetch={false} key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} sizes="(max-width: 600px) 75vw, 440px" loading="lazy" decoding="async" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
@@ -1202,11 +1202,11 @@ export function HomepageTrendingGames() {
           <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
           <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
           <div className="trend-ctas">
-            <Link className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
-            <Link className="trend-link" href={isSanta ? "/santa/" : `/play/?game=${game.id}`}>Play online with friends</Link>
+            <Link prefetch={false} className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
+            <Link prefetch={false} className="trend-link" href={isSanta ? "/santa/" : `/play/?game=${game.id}`}>Play online with friends</Link>
           </div>
         </div>
-        <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
+        <Link prefetch={false} href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
         </Link>
