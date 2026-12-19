@@ -4,10 +4,11 @@ import { responsiveImage } from "@/lib/responsive-images";
 // (name, city, mobile, optional email / Instagram / reason). No event details are asked for.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
-import { HostDesk, useMyHost } from "../host/HostDesk";
+import { useMyHost } from "../host/useMyHost";
+const HostDesk = lazy(() => import("../host/HostDesk").then(m => ({ default: m.HostDesk })));
 import { WhatsAppDone } from "../ui";
 import { CONFIG } from "@/lib/config";
 import { whatsappLink } from "@/lib/events";
@@ -49,13 +50,22 @@ export function HostPage() {
   const host = useMyHost(rev);
   if (auth.enabled && auth.session && host === undefined) return <div data-page-pending="true" className="skeleton" style={{ minHeight: 320, marginBottom: 40 }} />;
   if (host === "error") return <HostLoadError label="host access" retry={() => setRev(r => r + 1)} />;
-  if (host && host.status === "active") return <Suspense fallback={<div data-page-pending="true" className="skeleton" style={{minHeight:320}} />}><HostDesk key={host.id} host={host} /></Suspense>
+  if (host && host.status === "active") return <HostDeskBoundary key={host.id}><Suspense fallback={<div data-page-pending="true" className="skeleton" style={{minHeight:320}} />}><HostDesk key={host.id} host={host} /></Suspense></HostDeskBoundary>
   if (host) return (
     <div className="wrap"><div className="setup-note" style={{ margin: "40px auto", maxWidth: 520 }}>
       <b>Your host access is paused.</b> The minglos team has switched your host profile off for now, so the Host desk is closed.
       Email the team at {CONFIG.email} if you think this is a mistake.</div></div>
   );
   return <HostApply key={auth.session?.user.id ?? "guest"} rev={rev} />;
+}
+
+// A failed chunk download should offer recovery rather than strand the host.
+class HostDeskBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed ? <HostLoadError label="host dashboard" retry={() => window.location.reload()} /> : this.props.children;
+  }
 }
 
 function HostLoadError({ label, retry }: { label: string; retry: () => void }) {
