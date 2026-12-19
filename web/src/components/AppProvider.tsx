@@ -79,7 +79,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cityError, setCityError] = useState(false);
   const [planError, setPlanError] = useState(false);
-  const [customLoaded, setCustomLoaded] = useState(false);
+  const [plansLoaded, setCustomLoaded] = useState(false);
+  const [cityResolved, setCityResolved] = useState(false);
+  const customLoaded = plansLoaded && cityResolved;
   const [today, setToday] = useState(() => new Date(0));
   const [browserCity, setCityState] = useState(CONFIG.defaultCity);
   const [manualCity, setManualCity] = useState<string | null>(null);
@@ -163,7 +165,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const selected = loadedCities.some((x) => x.slug === chosen && x.is_live) ? chosen : first;
       setCityState(selected); if (selected) store.set("mt-city", selected);
     };
-    reloadCities().then(selectedCity).catch(() => setCityError(true));
+    reloadCities().then(selectedCity).catch(() => { if (alive) setCityError(true); }).finally(() => { if (alive) setCityResolved(true); });
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     if (!sb) { setPlanError(true); setCustomLoaded(true); }

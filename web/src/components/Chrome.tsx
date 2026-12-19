@@ -431,23 +431,10 @@ function MobileMenu() {
 
 function usePageStart(path: string) {
   const previous = useRef(path);
-  const pending = useRef<{ destination: string; y: number } | null>(null);
-  const frame = useRef(0);
-  function toTop(y: number, samePage = false) {
-    cancelAnimationFrame(frame.current);
-    const animate = y > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Limit travel on long pages. The router can reset scroll before layout.
-    const start = animate ? (samePage ? y : Math.min(y, window.innerHeight * 0.7)) : 0;
-    window.scrollTo({ top: start, behavior: "instant" });
-    frame.current = requestAnimationFrame(() => {
-      if (location.hash) return;
-      if (animate && !window.scrollY) window.scrollTo({ top: start, behavior: "instant" });
-      window.scrollTo({ top: 0, behavior: animate ? "smooth" : "instant" });
-    });
-  }
   const traversal = useRef<string | null>(null);
+  const frame = useRef(0);
   useLayoutEffect(() => {
-    const onHistory = () => { cancelAnimationFrame(frame.current); pending.current = null; traversal.current = location.href; };
+    const onHistory = () => { cancelAnimationFrame(frame.current); traversal.current = location.href; };
     function onLink(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
           event.defaultPrevented || !(event.target instanceof Element)) return;
@@ -456,15 +443,14 @@ function usePageStart(path: string) {
       const to = new URL(a.href, location.href);
       if (to.origin !== location.origin || to.hash || a.getAttribute("aria-disabled") === "true") return;
       traversal.current = null;
-      pending.current = null;
       cancelAnimationFrame(frame.current);
       if (!a.closest("header,nav,footer,.sheet,.account-menu,.more-pop")) return;
-      const destination = to.pathname.replace(/\/$/, "");
-      const y = window.scrollY;
-      if (destination === location.pathname.replace(/\/$/, "")) {
-        toTop(y, true);
-      } else {
-        pending.current = { destination, y };
+      // Smooth scrolling is only used for re-selecting the current page.
+      if (to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) {
+        const animate = window.scrollY > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        frame.current = requestAnimationFrame(() => {
+          if (!location.hash) window.scrollTo({ top: 0, behavior: animate ? "smooth" : "instant" });
+        });
       }
     }
     window.addEventListener("popstate", onHistory, true);
@@ -480,10 +466,10 @@ function usePageStart(path: string) {
     previous.current = path;
     const restoring = traversal.current === location.href;
     traversal.current = null;
-    const click = pending.current;
-    pending.current = null;
     if (restoring || location.hash) return;
-    toTop(click?.destination === location.pathname.replace(/\/$/, "") ? click.y : 0);
+    // Reset before paint instead of briefly showing the new page at the old scroll offset.
+    cancelAnimationFrame(frame.current);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, [path]);
 }
 
