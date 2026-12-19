@@ -454,3 +454,9 @@ Analytics counts page visits, initial-load LCP and sampled worst interaction dur
 - [x] Storyboard, Photo Booth, Photo Diary are bounded, guest photos open in the full-size viewer with navigation and Escape; refresh retains the album _(public)_ - same 3 browser scenarios, screenshots `compact-past-{320,393,1366}.png` and `compact-album-{320,393,1366}.png`.
 - [x] Uploaded captions remain visible; an attendee does not get edit controls and the authorized host check exposes caption/removal controls _(member/host)_ - isolated browser `compact past uploaded captions and host controls`, no database writes.
 - [ ] Physical devices and real host photo upload/edit/delete, payments, booking/admin notifications: not part of this layout change; no live data touched.
+
+## 2026-12-19 — Host completed event history and mobile layout
+- [x] Existing release regression: missing Completed events statistic reproduced in Chromium.
+- [x] Local isolated production-mode export: TypeScript and static build; focused host completed events summary regression passed at 320, 393 and 1280 px (overview and completed screenshots).
+- [x] Mocked event history counts, party-size attendance, upcoming/draft/cancelled filters, visibility refresh, chronological sorting, and pagination over 10 completed events.
+- [ ] Exact staging build and WebKit verification pending isolated Pages workflow. No real account or user data was changed; real multi-role mutation flows and phone OS testing are not covered.
