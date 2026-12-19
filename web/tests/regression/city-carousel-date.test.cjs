@@ -50,7 +50,12 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(footer.locator('time')).toHaveText('13 Dec 2026');
    await expect(footer).toContainText('Dated meetup second');
    await photo.press('ArrowLeft');await expect(footer.locator('time')).toHaveText('6 Dec 2026');
+   await page.locator('#deck').scrollIntoViewIfNeeded();
+   const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
+   await expect(rail).toBeVisible({timeout:20000});
+   await expect(rail.locator('.circular-carousel__card').first()).toBeVisible({timeout:10000});
    assert.deepEqual(errors,[]);
+   console.log('PASS '+width+'px: below-fold carousel loads after scroll');
    console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
    await ctx.close();
   }
