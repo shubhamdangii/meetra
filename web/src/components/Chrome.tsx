@@ -686,8 +686,9 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
   const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
-      {/* A single olive wave over the actual page surface, without a painted white strip. */}
+      {/* Two green wave layers over the page surface, with no white separator. */}
       <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 65C34 87 86 107 166 111C326 119 430 39 596 23C752 9 856 57 1008 87C1176 119 1318 103 1440 47V170H0Z" fill="#9DAA78" />
         <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
       </svg>
       <div className="wrap">

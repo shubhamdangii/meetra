@@ -58,11 +58,13 @@ assert.match(chrome, /meetupCities\.find\(item => item\.slug === city\)/);
 assert.doesNotMatch(chrome, /meetupCities\.map\(city => <Link/);
 assert.match(chrome, /<CityPicker footer/);
 assert.match(footer, /min-height: 28px; font-size: 14px/);
+const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
 const wave = chrome.match(/<svg className="foot-wave"[\s\S]*?<\/svg>/)[0];
-assert.equal((wave.match(/<path\b/g)||[]).length, 1, "one continuous footer colour");
+assert.equal((wave.match(/<path\b/g)||[]).length, 2, "two green wave layers");
+assert.match(wave, /fill="#9DAA78"/);
 assert.match(wave, /fill="var\(--olive\)"/);
 assert.doesNotMatch(wave, /var\(--cream\)|fillOpacity/);
-assert.match(footer, /background: linear-gradient\(to bottom, transparent var\(--footer-wave-overlap\), var\(--olive\) var\(--footer-wave-overlap\)\)/);
+assert.match(footer, /background: linear-gradient\(to bottom, var\(--footer-surface, transparent\) var\(--footer-wave-overlap\), var\(--olive\) var\(--footer-wave-overlap\)\)/);
 assert.match(footer, /--footer-wave-overlap: clamp\(32px, 4vw, 64px\)/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
@@ -85,7 +87,7 @@ if (process.argv.includes("--browser")) {
           scrollWidth: document.documentElement.scrollWidth,
           width: innerWidth,
           footerLink: document.querySelector(".cityLink").getBoundingClientRect().height,
-          waveColor: getComputedStyle(document.querySelector(".foot-wave path")).fill,
+          waveColors: [...document.querySelectorAll(".foot-wave path")].map(path => getComputedStyle(path).fill),
           footerGradient: getComputedStyle(document.querySelector(".site-footer")).backgroundImage
         }));
         assert.ok(result.stage >= 190 && result.stage <= viewport.height - 200, JSON.stringify(result));
@@ -93,11 +95,26 @@ if (process.argv.includes("--browser")) {
         assert.equal(result.fit, "cover");
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48, JSON.stringify(result));
-        assert.equal(result.waveColor, "rgb(48, 68, 4)", JSON.stringify(result));
+        assert.deepEqual(result.waveColors, ["rgb(157, 170, 120)", "rgb(48, 68, 4)"], JSON.stringify(result));
         assert.match(result.footerGradient, /rgba\(0, 0, 0, 0\).*rgb\(48, 68, 4\)/);
         console.log("Responsive layout", viewport, result);
         await page.close();
       }
+      // Reproduce the reported desktop landing seam with the actual landing CSS.
+      const page = await browser.newPage({ viewport: {width:1440,height:900} });
+      await page.setContent(`<!doctype html><style>*{box-sizing:border-box}body{margin:0;background:white;--olive:#304404}.site-footer{position:relative;margin-top:28px;padding:100px 0 24px}.foot-wave{position:absolute;inset-inline:0;width:100%}${footer.replace(/:global\(([^)]+)\)/g,"$1")}${landing}</style>
+      <main id="main"><div class="landing-below">Landing content</div></main><footer class="footer site-footer">${wave.replace("className=", "class=")}<div>Footer content</div></footer>`);
+      const seam = await page.evaluate(() => {
+        const landing = document.querySelector(".landing-below"), el = document.querySelector(".site-footer"), style = getComputedStyle(el);
+        return { landing: getComputedStyle(landing).backgroundColor, border: style.borderTopColor, margin: style.marginTop, gradient: style.backgroundImage, gap: el.getBoundingClientRect().top - landing.getBoundingClientRect().bottom };
+      });
+      assert.equal(seam.landing, "rgb(251, 247, 238)");
+      assert.equal(seam.border, seam.landing);
+      assert.equal(seam.margin, "0px");
+      assert.equal(seam.gap, 0);
+      assert.match(seam.gradient, /rgb\(251, 247, 238\).*rgb\(48, 68, 4\)/);
+      console.log("Desktop landing footer seamless cream-to-two-green transition:", seam);
+      await page.close();
     } finally { await browser.close(); }
   })().catch(error => { console.error(error); process.exitCode = 1; });
 }

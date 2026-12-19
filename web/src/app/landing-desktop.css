@@ -9,7 +9,8 @@
 .landing-below .laptop-categories { display: none; }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .landing-below { --landing-bg: #fbf7ee; --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 18px 0 32px; }
+  :root { --landing-bg: #fbf7ee; }
+  .landing-below { --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 18px 0 32px; }
   .landing-below .wrap { width: min(1200px, calc(100% - 80px)); max-width: 1200px; margin-inline: auto; }
   .landing-below .laptop-discovery, .landing-below .laptop-categories { display: block; }
   .landing-below .laptop-discovery { scroll-margin-top: 100px; }
@@ -113,7 +114,7 @@
   .landing-below .hosts-band .gallery:has(.gallery-track.at-start.at-end) .gallery-foot { display: none; }
   .landing-below .home-past-experiences { padding-block: 22px 12px; }
   #main:has(.landing-below) { padding-bottom: 0; }
-  #main:has(.landing-below) + .site-footer { margin-top: 12px; padding-bottom: 24px; }
+  #main:has(.landing-below) + .site-footer { margin-top: 0; border-top: 12px solid var(--landing-bg); --footer-surface: var(--landing-bg); padding-bottom: 24px; }
 }
 
 /* The floating bottom navigation needs one clearance, not both body and footer padding. */
