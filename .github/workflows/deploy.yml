@@ -82,7 +82,7 @@ jobs:
           CHAT_SCREENSHOTS: /tmp/minglos-chat-qa
       - name: Save chat QA screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: community-chat-qa
           path: /tmp/minglos-chat-qa
@@ -96,7 +96,7 @@ jobs:
           GAME_SCREENSHOTS: /tmp/minglos-game-qa
       - name: Save multiplayer QA screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: multiplayer-qa
           path: /tmp/minglos-game-qa
