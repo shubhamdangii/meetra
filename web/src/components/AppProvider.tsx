@@ -159,7 +159,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     manualCityRef.current = store.get<string | null>(BROWSING_CITY_KEY, null);
     setManualCity(manualCityRef.current);
-    setReady(true);
+    startTransition(() => setReady(true));
     const selectedCity = (loadedCities: City[]) => {
       if (!alive) return;
       const chosen = store.get("mt-city", "");
