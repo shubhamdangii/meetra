@@ -1,5 +1,5 @@
 import remoteManifest from "./public-image-variants.json";
-const remoteEntries = remoteManifest as Record<string, [number,string][]>;
+const remoteEntries = remoteManifest as unknown as Record<string, [number,string][]>;
 import manifest from "./mobile-image-manifest.json";
 const entries = manifest as Record<string, number[][]>;
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
