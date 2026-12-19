@@ -112,7 +112,7 @@ export const getPublicEventSeo = cache(async () => {
     const segment = plan && slugs.get(plan.id);
     if (!segment || !isPublicEventId(segment)) return [];
     const legacySegment = readableEventSegment(event.title, event.id);
-    const path = indexedEventPath(segment);
+    const path = indexedEventPath(segment, event.city);
     const dateLabel = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" }).format(start);
     const availability = eventOfferAvailability(event.seats, counts.get(event.id) ?? null, bookingState(event, now) === "open");
     const validFrom = eventOfferValidFrom(plan?.approved_at ?? null, start.toISOString());
@@ -148,7 +148,7 @@ export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[numbe
 
 export function publicEventMetadata(event: PublicEventSeo) {
   const revision = createHash("sha256").update(`v6:${event.image}:${event.lastModified ?? ""}`).digest("hex").slice(0, 12);
-  const shareImage = `${CONFIG.siteUrl}${event.path}share.jpg?v=${revision}`;
+  const shareImage = `${CONFIG.siteUrl}${indexedEventPath(event.segment)}share.jpg?v=${revision}`;
   const meta = pageMeta({ title: `${event.name} · ${event.city} · ${event.dateLabel}`, description: event.description, path: event.path });
   return {
     ...meta,

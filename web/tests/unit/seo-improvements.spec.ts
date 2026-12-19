@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { canonicalEventTarget } from "../../src/lib/public-event-path";
+import { canonicalEventTarget, indexedEventPath } from "../../src/lib/public-event-path";
 import { eventOfferAvailability, eventOfferValidFrom } from "../../src/lib/event-offer-seo";
 import { cityBrowseGroups, upcomingWeekendWindow } from "../../src/lib/city-seo";
 
@@ -39,4 +39,13 @@ test("weekend is calculated in IST and listings include only genuine active even
   expect(groups.map(g=>g.slug)).toEqual(["weekend","games"]);
   expect(groups[0].events).toHaveLength(1);
   expect(groups[1].events).toHaveLength(2);
+});
+
+test("city event links are canonical while old links preserve tracking and anchors", () => {
+  const path = indexedEventPath("manifest-2027-vision-board-party", "bhilwara");
+  expect(path).toBe("/e/bhilwara/manifest-2027-vision-board-party/");
+  expect(canonicalEventTarget("https://minglos.in", path, "https://minglos.in/e/manifest-2027-vision-board-party/?utm_source=share#book")).toBe("https://minglos.in" + path + "?utm_source=share#book");
+  expect(canonicalEventTarget("https://minglos.in", path, "https://minglos.in" + path)).toBeNull();
+  expect(canonicalEventTarget("https://minglos.in", "/e/bhilwara/../event/", "https://minglos.in/")).toBeNull();
+  expect(indexedEventPath("manifest-2027-vision-board-party")).toBe("/e/manifest-2027-vision-board-party/");
 });

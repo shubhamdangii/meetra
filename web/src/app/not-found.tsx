@@ -17,9 +17,11 @@ export default function NotFound() {
     if (BASE && !p.startsWith(BASE + "/")) p = BASE + (p.startsWith("/") ? p : "/" + p);
     const [seg, id, ...rest] = p.slice(BASE.length).split("/").filter(Boolean);
     // Old indexed links can fall out of the build. The existing event route still handles their IDs.
-    const eventId = id ? eventIdFromSegment(id) : "";
-    if (seg === "e" && id && !rest.length && isPublicEventId(eventId)) {
-      if (id.includes("--") || /^x[0-9]+-/.test(id)) {
+    const eventSegment = seg === "e" && rest.length === 1 ? rest[0] : id;
+    const expectedCity = seg === "e" && rest.length === 1 ? id : null;
+    const eventId = eventSegment ? eventIdFromSegment(eventSegment) : "";
+    if (seg === "e" && eventSegment && rest.length <= 1 && isPublicEventId(eventId)) {
+      if (!expectedCity && (eventSegment.includes("--") || /^x[0-9]+-/.test(eventSegment))) {
         window.location.replace(BASE + eventUrl(eventId) + hash);
         return;
       }
@@ -27,10 +29,10 @@ export default function NotFound() {
       const sb = getSupabase();
       if (sb) {
         let active = true;
-        void sb.from("event_public_links").select("plan:custom_plans(plan_ref)").eq("slug", id).maybeSingle()
+        void sb.from("event_public_links").select("plan:custom_plans(plan_ref,city_slug)").eq("slug", eventSegment).maybeSingle()
           .then(({ data }) => {
-            const plan = data?.plan as { plan_ref: string | null } | null | undefined;
-            if (active && plan?.plan_ref) window.location.replace(BASE + eventUrl(plan.plan_ref) + hash);
+            const plan = data?.plan as { plan_ref: string | null; city_slug: string | null } | null | undefined;
+            if (active && plan?.plan_ref && (!expectedCity || plan.city_slug === expectedCity)) window.location.replace(BASE + eventUrl(plan.plan_ref) + hash);
             else if (active) setPath(pathname + search);
           }, () => { if (active) setPath(pathname + search); });
         return () => { active = false; };

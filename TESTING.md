@@ -472,3 +472,9 @@ All browser fixtures and the disposable PostgreSQL audit are isolated; no live u
 - [ ] Actual operating-system permission dialog and physical-device background push delivery, iOS Safari/WebKit and multi-phone delivery remain unverified. Browser permission and subscription responses were simulated; no permission bypass and no live user or notification writes were made.
 
 The permission decision is now browser-local per signed-in account; existing local dismissals are respected. Native permission requires a user gesture, and a blocked permission must be manually changed in browser or device settings. No database migration needed.
+
+## Compact past experiences (19 Dec 2026, staging-only)
+- [x] Landing archive has one compact horizontal album rail, no grid toggle; city and album links work at 320, 393 and 1366px _(public)_ - local isolated Chromium `compact past albums` (3/3).
+- [x] Storyboard, Photo Booth, Photo Diary are bounded, guest photos open in the full-size viewer with navigation and Escape; refresh retains the album _(public)_ - same 3 browser scenarios, screenshots `compact-past-{320,393,1366}.png` and `compact-album-{320,393,1366}.png`.
+- [x] Uploaded captions remain visible; an attendee does not get edit controls and the authorized host check exposes caption/removal controls _(member/host)_ - isolated browser `compact past uploaded captions and host controls`, no database writes.
+- [ ] Physical devices and real host photo upload/edit/delete, payments, booking/admin notifications: not part of this layout change; no live data touched.

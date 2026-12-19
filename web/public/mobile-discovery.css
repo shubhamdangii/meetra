@@ -88,7 +88,7 @@
   .swap-hero .hero-ctas{margin-bottom:12px}
   .swap-hero .swap-text .hero-ctas{grid-template-columns:minmax(0,1fr);gap:10px}
   .swap-hero .swap-text .hero-ctas>.btn{width:100%;justify-content:center}
-  .swap-hero .hero-ctas .hero-swipe{width:100%;min-height:50px;justify-content:center;gap:8px;font-size:15px;color:var(--olive,#304404);border:1.5px solid #304404}
+  .swap-hero .hero-ctas .btn.hero-swipe{width:100%;min-height:54px;padding:0 14px 0 60px;font-size:15px;white-space:nowrap}
   .swap-hero .swap-art {
     width:min(100%,352px);
     height:auto;
