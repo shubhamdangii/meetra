@@ -52,11 +52,11 @@ export function CityCarousel({city,initial,label,revision,order,children}:{city:
  useEffect(()=>{go(0);open(null)},[revision]);
  useEffect(()=>{
    if(n<2||!visible||!play||zoom!==null)return;
-   const id=setInterval(()=>{if(!document.hidden)go(x=>(x+1)%n)},6500);
+   const id=setInterval(()=>{if(!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},6500);
    return ()=>clearInterval(id);
- },[n,play,visible,zoom]);
+ },[n,play,visible,zoom,i]);
  if(!p)return rows?<div className="cs-original">{children}</div>:<div className="swap-art cs-loading" aria-hidden="true"/>;
- const move=(delta:number)=>{setPlay(false);go((i+delta+n)%n)};
+ const move=(delta:number)=>{go((i+delta+n)%n)};
  return <div ref={root} className={"swap-art cityshot"+(initial?" cs-first-visit":"")} role="region" aria-label="City meetup photos"
    onKeyDown={e=>{if(zoom===null&&["ArrowRight","ArrowLeft"].includes(e.key))move(e.key==="ArrowRight"?1:-1)}}>
   <div className="cs-print">
@@ -67,10 +67,10 @@ export function CityCarousel({city,initial,label,revision,order,children}:{city:
       onError={()=>setRows(r=>(r??fallback).filter(x=>x.key!==p.key))}/>
     {n>1&&<span>{i+1} / {n}</span>}
    </button>
-   <div className="cs-footer"><div><b>{p.caption}</b><small>{label||cityName(city)}{p.day&&" · "+new Date(p.day).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"})}</small></div>
-   {n>1&&<><button aria-label="Previous photo" onClick={()=>move(-1)}>‹</button>
-   <button aria-label={play?"Pause slideshow":"Play slideshow"} onClick={()=>setPlay(!play)}>{play?"Ⅱ":"▶"}</button>
-   <button aria-label="Next photo" onClick={()=>move(1)}>›</button></>}</div>
+   <div className="cs-footer">
+    <div><b>{p.caption}</b><small>{label||cityName(city)}</small></div>
+    {p.day && <time className="cs-date" dateTime={p.day}>{new Date(p.day).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"})}</time>}
+   </div>
   </div>
   <Lightbox photos={list} index={zoom!==null&&zoom<n?zoom:null} onIndex={v=>{open(v);if(v!==null)go(v)}}/>
  </div>
