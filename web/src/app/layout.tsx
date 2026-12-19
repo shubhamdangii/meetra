@@ -13,7 +13,6 @@ import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
-import { PagePresentation } from "@/components/PagePresentation";
 import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { NotificationsProvider } from "@/components/Notifications";
@@ -87,11 +86,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <SiteAnalytics />
             <GoogleAnalytics />
             <ScrollUpFX />
-            <PagePresentation>
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
             <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
-            </PagePresentation>
             <PwaSetup />
             <InstallBanner />
           </NotificationsProvider>
