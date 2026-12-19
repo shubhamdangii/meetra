@@ -8,7 +8,7 @@ const isolated=process.env.GAME_TEST_DATABASE_URL;
 const temp=isolated?null:await mkdtemp(path.join(tmpdir(),'minglos-online-'));
 const {default:EmbeddedPostgres}=isolated?{}:await import(process.env.PG_EMBEDDED_MODULE||'embedded-postgres');
 const pg=isolated?null:new EmbeddedPostgres({databaseDir:temp,port:55473,persistent:false,postgresFlags:['-c','unix_socket_directories=','-h','127.0.0.1'],onLog:()=>{},onError:console.error});
-const {Client}=await import('pg');
+const {default:pgModule}=await import('pg'); const {Client}=pgModule;
 // Never accept a live or non-loopback database URL for this destructive fixture.
 if(isolated && !['127.0.0.1','localhost'].includes(new URL(isolated).hostname))throw Error('Local database required');
 const clients=[];
