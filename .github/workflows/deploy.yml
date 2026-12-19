@@ -46,6 +46,10 @@ jobs:
         run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts conversion-report.spec.ts weekend-seo.spec.ts ga4.spec.ts seo-improvements.spec.ts browsing-city.spec.ts
       - name: Test customer booking rules and landing carousel
         run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts
+      - name: Install browser for admin mobile regression
+        run: npx playwright install --with-deps chromium
+      - name: Verify admin Hosts responsive layout
+        run: node tests/regression/admin-hosts-mobile.test.cjs
       - name: Optimize published photos in disposable checkout
         run: node scripts/optimize-deploy-images.mjs public
       - name: Build static site

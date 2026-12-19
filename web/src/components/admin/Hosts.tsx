@@ -64,7 +64,7 @@ export function HostForm({ value, onChange }: { value: HostFormValue; onChange: 
     setBusy(null);
   }
   return (
-    <div className="adm-form">
+    <div className="adm-form admin-host-form">
       <div className="field"><label>Name *</label><input value={value.name} maxLength={60} onChange={(e) => set("name", e.target.value)} /></div>
       <div className="field"><label>City *</label><select value={value.city_slug} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
       <div className="field"><label>WhatsApp number</label><input inputMode="numeric" maxLength={10} placeholder="98xxxxxxxx" value={value.phone} onChange={(e) => set("phone", e.target.value.replace(/\D/g, ""))} /></div>
@@ -97,8 +97,8 @@ export function HostForm({ value, onChange }: { value: HostFormValue; onChange: 
 export function AdminHostsDesk({ goApprovals, applications = 0 }: { applications?: number; goApprovals: (req?: string) => void }) {
   const [sub, setSub] = useState<"hosts" | "apps">("hosts");
   return (
-    <section>
-      <div className="adm-seg" style={{ marginBottom: 14 }}>
+    <section className="admin-host-section">
+      <div className="adm-seg admin-host-tabs" style={{ marginBottom: 14 }}>
         <button className={sub === "hosts" ? "on" : ""} onClick={() => setSub("hosts")}>🎙️ Hosts</button>
         <button className={sub === "apps" ? "on" : ""} onClick={() => setSub("apps")}>📝 Applications {applications > 0 && <b className="admin-v2-count" aria-label={applications + " new applications"}>{applications}</b>}</button>
       </div>
@@ -186,7 +186,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
           <div className="adm-row-end"><button className="btn btn-white btn-sm" onClick={() => setForm(null)}>Close</button><button className="btn btn-ink btn-sm" onClick={submit}>Save</button></div>
         </>}
       </Modal>
-      <Modal drawer open={!!view} onClose={() => setView(null)} wide title={view ? `${view.name} · ${cityName(view.city_slug)}` : ""}>{view && <div className="v3-detail">
+      <Modal drawer open={!!view} onClose={() => setView(null)} wide title={view ? `${view.name} · ${cityName(view.city_slug)}` : ""}>{view && <div className="v3-detail admin-host-detail">
         <div className="acts" style={{ marginBottom: 12 }}>
           <Link href={`/host-profile/?id=${view.id}`}>Public profile ↗</Link>
           {view.pending_req ? <button onClick={() => { setView(null); goApprovals(view.pending_req!); }}>⏳ {view.pending_req} pending →</button> : <>
@@ -212,7 +212,7 @@ function HostProfile({ h }: { h: HostRow }) {
   const reviewPg=usePaged(d.data?.reviews ?? []);
   const historyPg=usePaged(d.data?.history ?? []);
   return (
-    <div>
+    <div className="admin-host-profile">
       <div className="adm-stats big v3-host-stats">
         <span><b>{h.total_events}</b>total events</span><span><b>{h.active_events}</b>live now</span><span><b>{h.upcoming_events}</b>upcoming</span>
         <span><b>{h.completed_events}</b>completed</span><span><b>{h.bookings}</b>bookings</span><span><b>{h.cities.length}</b>{h.cities.map(cityName).join(", ")}</span></div>

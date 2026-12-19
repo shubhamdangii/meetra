@@ -61,7 +61,7 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
 
   return (
     <Modal open={!!app} onClose={onClose} wide title={app ? `Make ${name} a host` : ""}>
-      {app && <>
+      {app && <div className="admin-host-approval">
         <p className="adm-note">Their host profile is built from their own profile. Pick the event they&apos;ll host. One main admin is enough: they become a host as soon as you press the button, and the event is theirs.</p>
         <div className="pick-list" role="radiogroup" aria-label="Event for this host">
           {hasOwn && opt(choice.kind === "applicant", () => setChoice({ kind: "applicant" }),
@@ -82,7 +82,7 @@ export function ApproveHostDialog({ app, onClose, onSent }: { app: HostApp | nul
           <button className="btn btn-white btn-sm" onClick={onClose}>Close</button>
           <button className="btn btn-ink btn-sm" disabled={busy} onClick={send}>{busy ? "Saving…" : "Make them a host 🎙️"}</button>
         </div>
-      </>}
+      </div>}
     </Modal>
   );
 }
