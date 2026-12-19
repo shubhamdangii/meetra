@@ -4,7 +4,12 @@ import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,type Shot} from "@/lib/cityPhotos";
 import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
 function carouselImage(src:string,width:number){
- return {src:thumbnail(src,width).src,...responsiveImage(src,"(max-width:600px) 79vw, "+width+"px")};
+ const fallback=thumbnail(src,width).src;
+ const {srcSet}=responsiveImage(src);
+ if(!srcSet)return {src};
+ // Compact preview only. Opening a photo still uses the full gallery asset.
+ const choices=srcSet.split(", ").filter(item=>parseInt(item.slice(item.lastIndexOf(" ")+1),10)<=480);
+ return choices.length ? {src:fallback,srcSet:choices.join(", "),sizes:width+"px"} : {src};
 }
 import {Lightbox} from "./Photos";
 import "./city-carousel.css";
