@@ -122,7 +122,8 @@ try {
  step('assign after host account requests a seat');
  const late=await createEvent('late assignment',null,96);
  try {
-  const seat=await request(host,late);
+  await login('requestingHost','qa-host');
+  const seat=await request(sessions.requestingHost,late);
   assert.equal(seat.status,'pending');
   const check=()=>rpc(admin,'stg_host_check',{p_ref:late.plan_ref});
   assert.equal((await check()).assigned,false);
