@@ -39,9 +39,12 @@ async function login(role,slug){
 }
 async function createEvent(label,host,offset,price=0){
  const hostId=host?(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email=$1",[roles[host]+'@example.invalid']))[0].id:null;
- const rs=await q(`insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url)
- values($1,'ahmedabad','games',(now()+$3::int*interval '1 hour')::date,'6 pm','Staging only',$4,case when $4::integer=0 then 'free' else 'reservation' end,2,'🎲','Synthetic audit only. Not an actual event. This meetup is for isolated booking and permission testing.',array['Request a seat','Review requests','Practice chat'],array['Staging'],'approved',$2,now()+$3::int*interval '1 hour',now()+($3::int+2)*interval '1 hour',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'), 'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref`,[run+' '+label,hostId,offset,price]);
+ await q("begin");
+ const rs=await q(`insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,is_active,host_id,starts_at,ends_at,event_type,image_url)
+ values($1,'ahmedabad','games',(now()+$3::int*interval '1 hour')::date,'6 pm','Staging only',$4,case when $4::integer=0 then 'free' else 'reservation' end,2,'🎲','Synthetic audit only. Not an actual event. This meetup is for isolated booking and permission testing.',array['Request a seat','Review requests','Practice chat'],array['Staging'],'approved',false,$2,now()+$3::int*interval '1 hour',now()+($3::int+2)*interval '1 hour',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'), 'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref`,[run+' '+label,hostId,offset,price]);
  await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address - not a real venue','Staging landmark','Practice check-in desk')",[rs[0].id]);
+ await q("update public.custom_plans set is_active=true where id=$1",[rs[0].id]);
+ await q("commit");
  return rs[0];
 }
 const request=async(a,e,status='pending')=>unwrap(await a.client.from('plan_requests').insert({plan_ref:e.plan_ref,party_size:1,icebreaker:'Q: Why join?\nA: Synthetic QA seat request',status}).select('id,status,party_size').single());
@@ -87,6 +90,7 @@ try {
   if(i%5===1)console.log('UI', (await p.locator('body').innerText()).split('\n').filter(x=>/unavailable|could not|sandbox|unconfirmed/i.test(x)).slice(-4).map(x=>x.slice(0,95)));
   for(const page of ctx.pages())for(const frame of page.frames()){
    const u=new URL(frame.url()||'about:blank');
+   if(i===1)console.log('UI frame',u.hostname);
    if(!/^https:\/\/(sandbox|payments-test|test|payments-test-web|payments)\.cashfree\.com$/.test(u.origin))continue;
    if(i%4===1)console.log('Gateway',u.hostname,(await frame.locator('body').innerText({timeout:1500}).catch(()=>'')).replace(/\d{5,}|[\w-]{22,}/g,'...').slice(0,390));
    if(submitted)continue;
@@ -113,6 +117,6 @@ try {
  console.log('PASS paid, door token and visible QR after reload');
 } catch(err){console.log('FAIL',phase,clean(err.message).replace(/[\w-]{24,}/g,'...'));process.exitCode=1}
 finally{
- if(e)await q("update public.custom_plans set is_active=false where id=$1 and title=$2",[e.id,run+' sandbox']);
+ if(!e)await q('rollback');if(e)await q("update public.custom_plans set is_active=false where id=$1 and title=$2",[e.id,run+' sandbox']);
  await browser?.close();await db.end();
 }
