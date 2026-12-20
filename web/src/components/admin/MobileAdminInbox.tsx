@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import { useRpc } from "./shared";
+import { useNotifications } from "../Notifications";
 import styles from "./MobileAdminInbox.module.css";
 
 type Queue = { count: number; oldest_at: string | null };
@@ -29,6 +30,9 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const [mobile, setMobile] = useState(false);
   const [open, setOpen] = useState(false);
   const { data, error, loading, reload } = useRpc<Inbox>("admin_mobile_inbox", undefined, mobile);
+  const { list } = useNotifications();
+  const unreadApplication = list.find(note => note.kind === "team_host_application" && !note.read_at);
+  const applicationAlertId = unreadApplication?.id;
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLAnchorElement>(null);
@@ -60,6 +64,10 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   }, [mobile, reload]);
 
   useEffect(() => {
+    if (mobile && applicationAlertId && !document.hidden) void reload();
+  }, [mobile, applicationAlertId, reload]);
+
+  useEffect(() => {
     const panel = dialog.current;
     if (!open || !panel) return;
     panel.showModal();
@@ -89,7 +97,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const verificationNeeded = error?.includes("Admin access required");
   return <>
     <Link href="/admin/" prefetch={false} ref={trigger} className={open ? "active" : undefined}
-      aria-label={count ? `Account, ${count} items to review` : "Account"}
+      aria-label={count ? `Account, ${count} items to review` : applicationAlertId ? "Account, new host application alert" : "Account"}
       aria-haspopup="dialog" aria-expanded={open} onClick={event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
@@ -97,7 +105,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
         void reload();
       }}>
       <span>{icon}</span><b>Account</b>
-      {!!count && <i className={styles.badge} aria-hidden="true">{count > 99 ? "99+" : count}</i>}
+      {!!(count || applicationAlertId) && <i className={styles.badge} aria-hidden="true">{count ? (count > 99 ? "99+" : count) : "•"}</i>}
     </Link>
     {open && createPortal(<dialog ref={dialog} className={styles.sheet} aria-labelledby="mobile-admin-inbox-title"
       onCancel={event => { event.preventDefault(); close(); }}

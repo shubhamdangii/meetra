@@ -9,9 +9,9 @@ const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bi
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3135,'127.0.0.1',r));
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace('; upgrade-insecure-requests',''):d)})});await new Promise(r=>server.listen(3135,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,height=844,role="main",loadFail=false,meFail=false,inboxUnlocked=false,ownsHost=false,initial="/admin/?tab=requests"}={}){
+ async function fixture({logged=true,verified=false,width=390,height=844,role="main",loadFail=false,meFail=false,inboxUnlocked=false,applicationAlert=false,ownsHost=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.locked=!inboxUnlocked;state.inboxCalls=0;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
@@ -39,6 +39,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='GET')data={...session().user,factors:[{id:'test-factor',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'}]};
    else if(op==='my_host')data=ownsHost?{id:17,status:'active'}:null;
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
+   else if(op==='admin_notifications'&&applicationAlert){
+    const notice={id:218,kind:'team_host_application',title:'New host application',body:'A host application is ready to review in the Admin desk.',link:'/admin/?tab=hosts&inbox=1',read_at:null,created_at:new Date(now).toISOString()};
+    if(req.method()==='HEAD')return r.fulfill({status:200,headers:{'content-range':'0-0/1'}});
+    data=[notice];
+   }
    else if(op==='admin_mobile_inbox'){
     state.inboxCalls++;
     if(state.role==='member'||state.locked){status=403;data={message:'Admin access required',code:'42501'};}
@@ -154,6 +159,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   f.state.locked=true;await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account',exact:true}).click();
   await expect(dialog.getByRole('link',{name:'Unlock the Admin desk'})).toHaveAttribute('href','/admin/');
+  await close(f);
+ });
+ await check('mobile host application alert appears outside the locked admin inbox',async()=>{
+  const f=await fixture({initial:'/events/',applicationAlert:true}),p=f.page;
+  const bar=p.getByRole('navigation',{name:'Main (mobile)'});
+  await expect(p.getByRole('button',{name:'Your account, 1 unread notification',exact:true})).toBeVisible();
+  await bar.getByRole('link',{name:'Account, new host application alert',exact:true}).click();
+  const dialog=p.getByRole('dialog',{name:'Admin inbox'});
+  await expect(dialog.getByRole('link',{name:'Unlock the Admin desk',exact:true})).toBeVisible();
+  await expect(dialog.getByText('Nothing waiting')).toHaveCount(0);
   await close(f);
  });
  await check('mobile member keeps the normal Account link and makes no inbox request',async()=>{
