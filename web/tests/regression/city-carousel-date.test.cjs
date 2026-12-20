@@ -158,12 +158,14 @@ if(process.argv.includes('--browser')) (async()=>{
   await expect(sleigh).toHaveCSS('pointer-events','none');
   const flights=await sleigh.evaluate(el=>new Promise((resolve,reject)=>{
    const observed=new Set(), starts=[];
-   const timeout=setTimeout(()=>reject(new Error('Santa did not fly three times')),11000);
+   const timeout=setTimeout(()=>reject(new Error('Santa did not fly three times')),17000);
    function sample(now){
     const flight=el.getAnimations()[0];
     if(flight&&!observed.has(flight)){
      observed.add(flight);
-     starts.push({now,entry:flight.effect.getKeyframes()[0].transform});
+     const frames=flight.effect.getKeyframes();
+     const art=[...el.querySelectorAll('img')].map(img=>img.getAnimations()[0]?.effect.getKeyframes().map(frame=>frame.transform));
+     starts.push({now,entry:frames[0].transform,frames:frames.length,art});
     }
     if(starts.length===3){clearTimeout(timeout);resolve(starts);return;}
     requestAnimationFrame(sample);
@@ -171,15 +173,20 @@ if(process.argv.includes('--browser')) (async()=>{
    requestAnimationFrame(sample);
   }));
   assert.ok(new Set(flights.map(flight=>flight.entry)).size>1,'sleigh changes its approach');
-  for(let i=1;i<flights.length;i++) assert.ok(Math.abs(flights[i].now-flights[i-1].now-3000)<350,'sleigh starts a new pass every three seconds');
+  for(const flight of flights){
+   assert.ok(flight.frames>3,'sleigh follows a sampled curve');
+   assert.equal(flight.art.length,2);
+   for(const animation of flight.art) assert.ok(new Set(animation).size>1,'each part of the illustration moves');
+  }
+  for(let i=1;i<flights.length;i++) assert.ok(Math.abs(flights[i].now-flights[i-1].now-6000)<350,'sleigh starts a new pass every six seconds');
   await seasonalPage.emulateMedia({reducedMotion:'reduce'});
   await expect(sleigh).toBeHidden();
   await seasonalPage.clock.setFixedTime(new Date('2026-12-27T00:00:00+05:30'));
   await seasonalPage.emulateMedia({reducedMotion:'no-preference'});
   await seasonalPage.reload({waitUntil:'domcontentloaded'});
   await expect(sleigh).toHaveCSS('opacity','0');
-  await expect(sleigh.locator('img')).not.toHaveAttribute('src',/santa-sleigh/);
-  console.log('PASS seasonal sleigh: changing approaches, three-second cadence, reduced motion and IST expiry');
+  assert.deepEqual(await sleigh.locator('img').evaluateAll(images=>images.map(image=>image.getAttribute('src'))),[null,null]);
+  console.log('PASS seasonal sleigh: curved approaches, animated artwork, six-second cadence, reduced motion and IST expiry');
   await motion.close();
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

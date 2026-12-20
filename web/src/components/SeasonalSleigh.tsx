@@ -6,7 +6,8 @@ import styles from "./SeasonalSleigh.module.css";
 const ASSET = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/seasonal/santa-sleigh.webp";
 // End of December 26 in India.
 const END = Date.parse("2026-12-27T00:00:00+05:30");
-const INTERVAL = 3_000;
+const INTERVAL = 6_000;
+const LAST_FLIGHT_KEY = "minglos-seasonal-sleigh-last-start";
 const EDGES = ["left", "right", "top", "bottom"] as const;
 type Point = [number, number];
 
@@ -24,26 +25,57 @@ function position([x, y]: Point, tilt: number) {
   return `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${tilt}deg)`;
 }
 
+function curvedPath(start: Point, end: Point, width: number, height: number) {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const length = Math.hypot(dx, dy);
+  const bend = Math.min(width, height) * (0.16 + Math.random() * 0.14) * (Math.random() < 0.5 ? -1 : 1);
+  const centerX = (start[0] + end[0]) / 2;
+  const centerY = (start[1] + end[1]) / 2;
+  const midX = Math.max(width * 0.16, Math.min(width * 0.84, centerX - dy / length * bend));
+  const midY = Math.max(height * 0.16, Math.min(height * 0.84, centerY + dx / length * bend));
+  const controlX = 2 * midX - centerX;
+  const controlY = 2 * midY - centerY;
+  const direction = dx >= 0 ? 1 : -1;
+  return Array.from({ length: 17 }, (_, index) => {
+    const t = index / 16;
+    const u = 1 - t;
+    const point: Point = [
+      u * u * start[0] + 2 * u * t * controlX + t * t * end[0],
+      u * u * start[1] + 2 * u * t * controlY + t * t * end[1],
+    ];
+    const tangentX = u * (controlX - start[0]) + t * (end[0] - controlX);
+    const tangentY = u * (controlY - start[1]) + t * (end[1] - controlY);
+    const angle = Math.atan2(direction * tangentY, direction * tangentX) * 180 / Math.PI;
+    return { point, tilt: Math.max(-78, Math.min(78, angle)) };
+  });
+}
+
+function flightTime() {
+  return performance.timeOrigin + performance.now();
+}
+
 export default function SeasonalSleigh() {
   const sleigh = useRef<HTMLDivElement>(null);
-  const artwork = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     const container = sleigh.current;
-    const artworkImage = artwork.current;
-    if (!container || !artworkImage || Date.now() >= END) return;
+    if (!container || Date.now() >= END) return;
     const sprite = container;
-    const image = artworkImage;
+    const images = Array.from(sprite.querySelectorAll("img"));
 
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let flight: Animation | undefined;
     let startTimer: number | undefined;
-    let interval: number | undefined;
     let expiryTimer: number | undefined;
     let sequence = 0;
     let previousEdge: typeof EDGES[number] | undefined;
     let target: { point: Point; tilt: number } | undefined;
     let escaping = false;
+    let lastStarted = 0;
+    try {
+      lastStarted = Math.min(flightTime(), Number(window.sessionStorage.getItem(LAST_FLIGHT_KEY)) || 0);
+    } catch { /* The in-page timer still works without storage. */ }
 
     function stopFlight() {
       if (flight) {
@@ -52,12 +84,12 @@ export default function SeasonalSleigh() {
       }
       flight = undefined;
       target = undefined;
+      delete sprite.dataset.flying;
     }
 
     function stop() {
       sequence++;
       window.clearTimeout(startTimer);
-      window.clearInterval(interval);
       stopFlight();
     }
 
@@ -75,22 +107,17 @@ export default function SeasonalSleigh() {
 
       const start = edgePoint(entry, width, height, margin);
       const end = edgePoint(exit, width, height, margin);
-      const middle: Point = [
-        Math.max(width * 0.12, Math.min(width * 0.88, (start[0] + end[0]) / 2)),
-        Math.max(height * 0.12, Math.min(height * 0.88, (start[1] + end[1]) / 2)),
-      ];
-      const right = end[0] >= start[0];
-      const direction = right ? 1 : -1;
-      const startTilt = Math.atan2(direction * (middle[1] - start[1]), direction * (middle[0] - start[0])) * 180 / Math.PI;
-      const endTilt = Math.atan2(direction * (end[1] - middle[1]), direction * (end[0] - middle[0])) * 180 / Math.PI;
-      sprite.dataset.facing = right ? "right" : "left";
-      target = { point: end, tilt: endTilt };
+      const path = curvedPath(start, end, width, height);
+      sprite.dataset.facing = end[0] >= start[0] ? "right" : "left";
+      sprite.dataset.flying = "";
+      target = path[path.length - 1];
       escaping = false;
-      flight = sprite.animate([
-        { transform: position(start, startTilt), opacity: 1 },
-        { transform: position(middle, (startTilt + endTilt) / 2), opacity: 1 },
-        { transform: position(end, endTilt), opacity: 1 },
-      ], { duration: 2_520, fill: "none" });
+      flight = sprite.animate(path.map(({ point, tilt }) => ({
+        transform: position(point, tilt), opacity: 1,
+      })), { duration: 2_850, fill: "none" });
+      lastStarted = flightTime();
+      try { window.sessionStorage.setItem(LAST_FLIGHT_KEY, String(lastStarted)); }
+      catch { /* The in-page timer still works without storage. */ }
       flight.onfinish = stopFlight;
     }
 
@@ -112,18 +139,26 @@ export default function SeasonalSleigh() {
       flight.onfinish = stopFlight;
     }
 
+    function schedule(minimumDelay = 0) {
+      const delay = Math.max(minimumDelay, lastStarted + INTERVAL - flightTime());
+      startTimer = window.setTimeout(() => {
+        if (motion.matches || document.hidden || Date.now() >= END) return;
+        fly();
+        schedule();
+      }, delay);
+    }
+
     async function refresh() {
       stop();
       if (motion.matches || document.hidden || Date.now() >= END) return;
       const current = sequence;
-      if (!image.getAttribute("src")) image.src = ASSET;
-      try { await image.decode(); }
+      for (const image of images) {
+        if (!image.getAttribute("src")) image.src = ASSET;
+      }
+      try { await Promise.all(images.map(image => image.decode())); }
       catch { return; }
       if (current !== sequence || Date.now() >= END) return;
-      startTimer = window.setTimeout(() => {
-        fly();
-        interval = window.setInterval(fly, INTERVAL);
-      }, 750);
+      schedule(lastStarted ? 0 : 750);
     }
 
     function armExpiry() {
@@ -151,8 +186,12 @@ export default function SeasonalSleigh() {
   return <div className={styles.overlay} aria-hidden="true">
     <div ref={sleigh} className={styles.sleigh} data-seasonal-sleigh>
       {/* Rocío Lezcano, LottieFiles asset S9p5Oa4vIP (Lottie Simple License). */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={artwork} alt="" width={760} height={177} decoding="async" />
+      <div className={styles.art}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.reindeer} alt="" width={760} height={177} decoding="async" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.santa} alt="" width={760} height={177} decoding="async" />
+      </div>
     </div>
   </div>;
 }
