@@ -16,7 +16,7 @@ const canPromote = (row: Row) => !!row.user_id && row.email_verified && !row.ban
 const deliveryState = (state: string | undefined, channel: "email" | "whatsapp") =>
   state === "pending" ? "Queued for delivery" : state === "disabled" ? "Sending is disabled" : state === "skipped" ? (channel === "email" ? "No verified email" : "No host-update WhatsApp consent") : "No new message";
 const size = 20;
-const roles = [["all","All roles"],["user","Normal users"],["host","Hosts"],["sub_admin","Sub-admins"],["main_admin","Main admins"],["no_profile","No member profile"],["restore","Host reapproval needed"]];
+const roles = [["all","All roles"],["today","Joined today (IST)"],["user","Normal users"],["host","Hosts"],["sub_admin","Sub-admins"],["main_admin","Main admins"],["no_profile","No member profile"],["restore","Host reapproval needed"]];
 function Roles({ row }: { row: Row }) {
   return <span className="user-role-list">
     {row.main_admin && <span className="user-role">Main admin</span>}
@@ -27,10 +27,10 @@ function Roles({ row }: { row: Row }) {
     {row.banned && <span className="user-role attention">Banned</span>}
   </span>;
 }
-export function AdminUsers({ openHosts, openTeam }: { openHosts: () => void; openTeam: () => void }) {
+export function AdminUsers({ openHosts, openTeam, todayFirst = false }: { openHosts: () => void; openTeam: () => void; todayFirst?: boolean }) {
   const [input,setInput] = useState("");
   const [search,setSearch] = useState("");
-  const [role,setRole] = useState("all");
+  const [role,setRole] = useState(todayFirst ? "today" : "all");
   const [page,setPage] = useState(0);
   const [selected,setSelected] = useState<Row|null>(null);
   const [reason,setReason] = useState("");

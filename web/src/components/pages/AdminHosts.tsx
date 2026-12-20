@@ -67,7 +67,7 @@ const callSuggestions = [
               ["Reschedule", "Could we reschedule your host call? Please share a convenient day and time in IST."]
             ];
 
-export function AdminHosts() {
+export function AdminHosts({ pendingOnly = false }: { pendingOnly?: boolean } = {}) {
   const auth = useAuth();
   const { toast, confirm } = useApp();
   // the admin chooses a city here; the public navbar city never limits this list (default: all cities)
@@ -123,9 +123,9 @@ export function AdminHosts() {
   const openList = inCityRows.filter((r) => !closedSt.includes(r.status));
   const closedList = inCityRows.filter((r) => closedSt.includes(r.status));
   const [query,setQuery]=useState("");
-  const [stage,setStage]=useState("open");
+  const [stage,setStage]=useState(pendingOnly ? "applied" : "open");
   const [selected,setSelected]=useState<number|null>(null);
-  const list = [...openList, ...closedList].filter(r=>(stage==="all" || (stage==="open" ? !closedSt.includes(r.status) : applicationStage(r.status)===stage)) && [r.full_name,r.display_name,r.plan_title,r.email].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())));
+  const list = [...openList, ...closedList].filter(r=>(!pendingOnly || stage!=="applied" || !r.pending_req) && (stage==="all" || (stage==="open" ? !closedSt.includes(r.status) : applicationStage(r.status)===stage)) && [r.full_name,r.display_name,r.plan_title,r.email].some(v=>v?.toLowerCase().includes(query.trim().toLowerCase())));
   const pg=usePaged(list,10,JSON.stringify([scope.effectiveCity,cityOptions,stage,query]));
   const r=inCityRows.find(r=>r.id===selected);
   const count = (s: string) => inCityRows.filter((r) => applicationStage(r.status) === s).length;

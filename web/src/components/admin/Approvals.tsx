@@ -16,17 +16,17 @@ export type Req = {
 };
 const ACTION: Record<string, string> = { create: "New", update: "Change", cancel: "Cancel", delete: "Remove", activate: "Activate", deactivate: "Deactivate", add_sub_admin: "Add sub-admin", remove_sub_admin: "Remove sub-admin", refund: "Refund" };
 const ENTITY: Record<string, string> = { event: "🚀 Event", host: "🎙️ Host", team: "👥 Team", refund: "💳 Refund" };
-const TABS = [["all", "All"], ["pending", "Waiting"], ["approved", "Approved"], ["rejected", "Rejected"]] as const;
+const TABS = [["all", "All"], ["pending", "Waiting"], ["waiting_for_me", "Waiting for me"], ["approved", "Approved"], ["rejected", "Rejected"]] as const;
 /** One tab per kind of change, so events, hosts, payments and team changes are never mixed up. */
 const KINDS = [["", "All"], ["event", "🚀 Events"], ["host", "🎙️ Hosts"], ["refund", "💳 Payments"], ["team", "👥 Team"], ["brand", "🤝 Brands"]] as const;
 type Lead = { id: number; name: string; company: string; kind: string; city_slug: string | null; status: string; created_at: string };
 const LEAD_ST: Record<string, string> = { new: "New", talking: "Talking", won: "Deal done", not_now: "Not now" };
 
-export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string; onChanged?: () => void; goBrands?: () => void }) {
+export function AdminApprovals({ focus, onChanged, goBrands, waitingForMe = false }: { focus?: string; waitingForMe?: boolean; onChanged?: () => void; goBrands?: () => void }) {
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const app = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("pending"); const [kind, setKind] = useState<string>("");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>(waitingForMe ? "waiting_for_me" : "pending"); const [kind, setKind] = useState<string>("");
   const [edit, setEdit] = useState<{ req: Req; ev?: EventFormValue; host?: HostFormValue; reason?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const actionLock = useRef(false);
   const [pending, setPending] = useState(false);
@@ -48,7 +48,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   const total = r.data?.total ?? 0;
   const pg = serverPage(list, total, paging);
   useEffect(() => { if (r.data && paging.page > pg.pages) paging.setPage(pg.pages); }, [r.data, paging.page, pg.pages]);
-  const count = (t: string) => t === "all" ? Object.values(r.data?.counts ?? {}).reduce((a,b) => a+b,0) : r.data?.counts[t] ?? 0;
+  const count = (t: string) => t === "all" ? r.data?.all_count ?? 0 : r.data?.counts[t] ?? 0;
   const leads = useRpc<Lead[]>("admin_partner_leads", undefined, kind === "brand");
   const kindCount = (k: string) => k === "brand" ? (leads.data ?? []).filter((x) => ["new", "talking"].includes(x.status)).length : k ? r.data?.kinds[k] ?? 0 : r.data?.all_count ?? 0;
   const brandList = (leads.data ?? []).filter(x => !q.trim() || [x.name, x.company, x.kind, x.city_slug].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
@@ -56,7 +56,7 @@ export function AdminApprovals({ focus, onChanged, goBrands }: { focus?: string;
   useEffect(() => { brandPg.setPage(1); }, [q, kind]);
   const openReq = list.find(x => x.id === openId) ?? (focusReq?.id === openId ? focusReq : undefined);
   const loc = useEventExtras(openReq?.entity === "event" && openReq.target_id ? [openReq.target_id] : null).get(openReq?.target_id ?? -1);
-  const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); };
+  const done = () => { r.reload(); hs.reload(); app.reloadCustom?.(); onChanged?.(); window.dispatchEvent(new Event("admin-security-recheck")); };
 
   async function runAction(action: () => Promise<void>) {
     if (actionLock.current) return;

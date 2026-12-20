@@ -94,15 +94,15 @@ export function HostForm({ value, onChange }: { value: HostFormValue; onChange: 
   );
 }
 
-export function AdminHostsDesk({ goApprovals, applications = 0 }: { applications?: number; goApprovals: (req?: string) => void }) {
-  const [sub, setSub] = useState<"hosts" | "apps">("hosts");
+export function AdminHostsDesk({ goApprovals, applications = 0, showApplications = false }: { applications?: number; showApplications?: boolean; goApprovals: (req?: string) => void }) {
+  const [sub, setSub] = useState<"hosts" | "apps">(showApplications ? "apps" : "hosts");
   return (
     <section className="admin-host-section">
       <div className="adm-seg admin-host-tabs" style={{ marginBottom: 14 }}>
         <button className={sub === "hosts" ? "on" : ""} onClick={() => setSub("hosts")}>🎙️ Hosts</button>
         <button className={sub === "apps" ? "on" : ""} onClick={() => setSub("apps")}>📝 Applications {applications > 0 && <b className="admin-v2-count" aria-label={applications + " new applications"}>{applications}</b>}</button>
       </div>
-      {sub === "hosts" ? <HostsList goApprovals={goApprovals} /> : <HostApplications />}
+      {sub === "hosts" ? <HostsList goApprovals={goApprovals} /> : <HostApplications pendingOnly={showApplications} />}
     </section>
   );
 }

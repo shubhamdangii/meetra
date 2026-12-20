@@ -9,6 +9,7 @@ import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { MobileAdminInbox } from "./admin/MobileAdminInbox";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
@@ -331,7 +332,7 @@ function ProfileNudge() {
 }
 
 function TabBar({ active }: { active: string }) {
-  const { session, enabled, ready } = useAuth();
+  const { session, enabled, ready, team } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
   const [typing, setTyping] = useState(false);
@@ -387,6 +388,7 @@ function TabBar({ active }: { active: string }) {
     <nav onFocus={() => setReading(false)} className={`tabbar${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
+        if (t.key === "me" && session && team) return <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
         return (
           <Link prefetch={false} scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}

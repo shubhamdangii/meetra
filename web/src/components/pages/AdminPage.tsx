@@ -117,6 +117,7 @@ function AdminWorkspace() {
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? "dashboard";
   const focusReq = params.get("req") ?? undefined;
+  const fromInbox = params.get("inbox") === "1";
   const reloadCity = cityOps.reload;
   useEffect(() => { if(team && !isMain) void reloadCity(); }, [tab, isMain, !!team, reloadCity]);
   const eventScope = isMain && tab === "events" ? readScope(params, eventKinds) : undefined;
@@ -155,7 +156,7 @@ function AdminWorkspace() {
   const setTab = useCallback((t: Tab, req?: string) => {
     setMoreOpen(false);
     setSectionSearch("");
-    changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
+    changeView({ tab: t, req, inbox: undefined, filter: undefined, from: undefined, to: undefined, event: undefined });
   }, [changeView]);
   function openEvent(id: number) {
     changeView({ tab: "events", event: String(id), req: undefined, filter: undefined, from: undefined, to: undefined });
@@ -267,7 +268,7 @@ function AdminWorkspace() {
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
           {isHost && <Link className="admin-host-switch btn btn-white btn-sm" href="/host/">Switch to Host desk →</Link>}
         </div>
-      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers key={String(fromInbox)} todayFirst={fromInbox} openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}
@@ -278,7 +279,7 @@ function AdminWorkspace() {
             openRequests={(scope) => openScope("requests", scope)}
           />
         : tab === "dashboard" && !isMain ? <CityOperations all={cityOps} cities={team!.cities} navigate={setTab}/>
-        : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
+        : tab === "approvals" && isMain ? <AdminApprovals key={String(fromInbox)} waitingForMe={fromInbox} focus={focusReq} goBrands={() => setTab("brands")} />
         : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents
             dashboardScope={eventScope}
@@ -287,7 +288,7 @@ function AdminWorkspace() {
             selectEvent={(id) => changeView({ event: id ? String(id) : undefined }, true)}
             goApprovals={(r) => setTab("approvals", r)}
           />
-        : tab === "hosts" ? (isMain ? <AdminHostsDesk applications={applications} goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
+        : tab === "hosts" ? (isMain ? <AdminHostsDesk key={String(fromInbox)} showApplications={fromInbox} applications={applications} goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts key={String(fromInbox)} pendingOnly={fromInbox} />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />

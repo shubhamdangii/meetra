@@ -11,9 +11,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(3135,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
- async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
+ async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,inboxUnlocked=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.role=role;state.locked=true;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
+  state.role=role;state.locked=!inboxUnlocked;state.inboxCalls=0;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -38,6 +38,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='admin_security_sessions'||op==='admin_security_history')data=[];
    else if(url.pathname.endsWith('/user')&&req.method()==='GET')data={...session().user,factors:[{id:'test-factor',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'}]};
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
+   else if(op==='admin_mobile_inbox'){
+    state.inboxCalls++;
+    if(state.role==='member'||state.locked){status=403;data={message:'Admin access required',code:'42501'};}
+    else {const queue=count=>({count,oldest_at:new Date(now-7200000).toISOString()});
+      data={seats:queue(3),hosts:queue(2),...(state.role==='main'?{approvals:queue(1),members:queue(4)}:{})};}
+   }
+   else if(op==='admin_approvals_page')data={items:[],total:0,counts:{waiting_for_me:1},kinds:{},all_count:0,focus:null};
+   else if(op==='admin_user_directory')data={rows:[],total:0};
    else if(op==='admin_dashboard'){state.adminCalls++;data={approvals:{waiting_for_me:0}};}
    else if(op==='admin_seat_requests_page'){state.adminCalls++;status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:{items:state.seats,total:state.seats.length,expired_items:[],expired_total:0,requested_seats:state.seats.reduce((n,x)=>n+x.party_size,0),confirmed_seats:0,counts:{pending:state.seats.length},all_count:state.seats.length,events:[]};}
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
@@ -113,6 +121,42 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await close(f);
  });
  await check('normal member cannot see admin workspace',async()=>{const f=await fixture({role:'member'});await f.page.waitForTimeout(1500);expect(f.state.adminCalls).toBe(0);await expect(f.page.getByRole('button',{name:'Admin security',exact:true})).toHaveCount(0);await close(f)});
+ await check('mobile admin inbox displays scoped counts and opens the pending applications',async()=>{
+  const f=await fixture({initial:'/events/',inboxUnlocked:true}),p=f.page;
+  const bar=p.getByRole('navigation',{name:'Main (mobile)'});
+  await bar.getByRole('link',{name:'Account, 6 items to review'}).click();
+  const inbox=p.getByRole('dialog',{name:'Admin inbox'});
+  await expect(inbox.getByRole('link',{name:/New members today.*4/})).toBeVisible();
+  await inbox.getByRole('link',{name:/Host applications.*2/}).click();
+  await expect(p.getByLabel('Application status')).toHaveValue('applied');
+  await p.goto(base+'/events/');
+  await bar.getByRole('link',{name:'Account, 6 items to review'}).click();
+  await inbox.getByRole('link',{name:/New members today.*4/}).click();
+  await expect(p.getByLabel('Filter by role')).toHaveValue('today');
+  await p.goto(base+'/events/');
+  await bar.getByRole('link',{name:'Account, 6 items to review'}).click();
+  await inbox.getByRole('link',{name:/Approvals.*1/}).click();
+  await expect(p.getByRole('tab',{name:/Waiting for me/})).toHaveAttribute('aria-selected','true');
+  await close(f);
+ });
+ await check('mobile city inbox hides global metrics and locked admins see no counts',async()=>{
+  const f=await fixture({initial:'/events/',role:'city',inboxUnlocked:true}),p=f.page;
+  await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account, 5 items to review'}).click();
+  const dialog=p.getByRole('dialog',{name:'Admin inbox'});
+  await expect(dialog.getByText('Assigned cities')).toBeVisible();
+  await expect(dialog.getByRole('link',{name:/Approvals|New members/})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Close admin inbox'}).click();
+  f.state.locked=true;await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account',exact:true}).click();
+  await expect(dialog.getByText('Unlock the Admin desk to see live counts.')).toBeVisible();
+  await close(f);
+ });
+ await check('mobile member keeps the normal Account link and makes no inbox request',async()=>{
+  const f=await fixture({initial:'/events/',role:'member'}),p=f.page;
+  await expect(p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/profile/');
+  expect(f.state.inboxCalls).toBe(0);
+  await close(f);
+ });
  console.log(passed+' browser checks passed');
  } finally {await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exit(1)});
