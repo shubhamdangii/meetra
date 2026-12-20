@@ -39,6 +39,12 @@ async function login(role,slug){
 }
 async function createEvent(label,host,offset,price=0){
  const hostId=host?(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email=$1",[roles[host]+'@example.invalid']))[0].id:null;
+ const busyHost=hostId ?? (await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-host2@example.invalid' and h.city_slug='ahmedabad' and h.status='active'"))[0].id;
+ const available=await q(`select n from generate_series($1::int,$1::int+168,4) n where not exists (
+ select from public.custom_plans where host_id=$2 and is_active and deleted_at is null
+ and starts_at<now()+(n+3)*interval '1 hour' and ends_at>now()+(n-1)*interval '1 hour') order by n limit 1`,[offset,busyHost]);
+ assert.ok(available.length,'No open QA host slot');
+ offset=available[0].n;
  await q("begin");
  const rs=await q(`insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,is_active,host_id,starts_at,ends_at,event_type,image_url)
  values($1,'ahmedabad','games',(now()+$3::int*interval '1 hour')::date,'6 pm','Staging only',$4,case when $4::integer=0 then 'free' else 'reservation' end,2,'🎲','Synthetic audit only. Not an actual event. This meetup is for isolated booking and permission testing.',array['Request a seat','Review requests','Practice chat'],array['Staging'],'approved',false,$2,now()+$3::int*interval '1 hour',now()+($3::int+2)*interval '1 hour',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'), 'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref`,[run+' '+label,hostId,offset,price]);
@@ -66,7 +72,7 @@ try {
  await login('host','qa-host3');
  const {member:m,host}=sessions, p=m.page;
  step('synthetic event');
- e=await createEvent('sandbox','host3',72,50);
+ e=await createEvent('sandbox','host3',120,50);
  step('booking');
  const r=await request(m,e);
  assert.equal(r.status,'pending');
