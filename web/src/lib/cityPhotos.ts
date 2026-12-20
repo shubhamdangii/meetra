@@ -1,5 +1,6 @@
 import covers from "./carousel-covers.json";
 const snapshots=covers as Record<string,Shot[]>;
+const meetupDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
 import {getSupabase} from "./supabase";
 import {pastEventPhoto} from "./pastEventPhotos";
 import {eventAlbumPhotos,GOURANSH_LIVE_PLAN_REF,bhilwaraMeetupPhotos} from "./eventAlbums";
@@ -49,7 +50,7 @@ export function landingShots(selectedCity: string, liveCities: readonly string[]
   const candidates = [...curated, ...cities.flatMap(city => localShots(city).map(shot => ({ ...shot, city }))), ...diaries];
   for (const shot of candidates) {
     const time = shot.day ? Date.parse(shot.day) : NaN;
-    const day = Number.isFinite(time) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(time) : "";
+    const day = Number.isFinite(time) ? meetupDay.format(time) : "";
     const event = [shot.city, shot.caption.trim().toLowerCase(), day].join("|");
     if (seen.has(event)) continue;
     seen.add(event);

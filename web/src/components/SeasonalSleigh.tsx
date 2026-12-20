@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { afterWindowLoad } from "@/lib/after-window-load";
 import { responsiveImage } from "@/lib/responsive-images";
 import styles from "./SeasonalSleigh.module.css";
 
@@ -176,13 +177,14 @@ export default function SeasonalSleigh() {
       else expiryTimer = window.setTimeout(armExpiry, Math.min(remaining, 2_147_483_647));
     }
 
-    void refresh();
+    const stopInitialRefresh = afterWindowLoad(() => void refresh());
     armExpiry();
     window.addEventListener("pointermove", moveAway, { passive: true });
     window.addEventListener("pointerdown", moveAway, { passive: true });
     document.addEventListener("visibilitychange", refresh);
     motion.addEventListener("change", refresh);
     return () => {
+      stopInitialRefresh();
       stop();
       window.clearTimeout(expiryTimer);
       window.removeEventListener("pointermove", moveAway);

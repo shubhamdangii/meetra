@@ -69,8 +69,9 @@ export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Indian meetup calendar dates are represented as local date-only values.
+const indiaDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 const indiaDay = (instant: Date) => {
-  const [y,m,d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant)
+  const [y,m,d] = indiaDayFormat.formatToParts(instant)
     .reduce((out, part) => { const i = ["year","month","day"].indexOf(part.type); if (i >= 0) out[i] = Number(part.value); return out; }, [] as number[]);
   return new Date(y,m-1,d);
 };

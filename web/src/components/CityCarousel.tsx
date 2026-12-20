@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {afterWindowLoad} from "@/lib/after-window-load";
 import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,landingShots,publicDiaryCovers,type LandingShot,type Shot} from "@/lib/cityPhotos";
 import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
@@ -39,8 +40,10 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
  },[city,liveCitySlugs,rows,order,diaries,failed]);
  useEffect(()=>{
    let active=true;
-   void publicDiaryCovers().then(shots=>{if(active)setDiaries(shots)}).catch(()=>{});
-   return ()=>{active=false};
+   const cancel = afterWindowLoad(() => {
+     void publicDiaryCovers().then(shots=>{if(active)setDiaries(shots)}).catch(()=>{});
+   });
+   return ()=>{active=false;cancel()};
  },[revision]);
  const n=list.length,i=n?index%n:0,p=list[i];
  const source=p?.src,nextSource=n>1?list[(i+1)%n].src:undefined;

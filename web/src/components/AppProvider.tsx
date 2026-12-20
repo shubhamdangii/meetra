@@ -6,6 +6,7 @@ import { startTransition, createContext, useCallback, useContext, useEffect, use
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
+import { afterWindowLoad } from "@/lib/after-window-load";
 import { absUrl, store } from "@/lib/store";
 import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate, matchesBrowsingCity } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
@@ -251,11 +252,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         window.location.reload();
       } catch {} finally { busy = false; }
     };
-    check();
-    const onShow = () => { if (document.visibilityState === "visible") check(); };
+    const stopInitialCheck = afterWindowLoad(check);
+    const onShow = () => { if (document.visibilityState === "visible") { stopInitialCheck(); void check(); } };
     document.addEventListener("visibilitychange", onShow);
     const t = setInterval(check, 5 * 60_000);
-    return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
+    return () => { stopInitialCheck(); document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
