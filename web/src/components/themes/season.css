@@ -47,3 +47,79 @@ main:has(.swap-hero[data-season]) .landing-below #deck{background:linear-gradien
   .swap-hero[data-season] .mg-charm{transform-origin:50% 0;animation:mg-season-swing 1.7s ease-in-out 2}
   @keyframes mg-season-swing{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
 }
+
+/* Christmas V2 — decorative surfaces only. Every existing layout, carousel,
+   CTA, photo and hit target stays in the original flow. No added JS or images. */
+.swap-hero[data-season="12"]{
+  background:radial-gradient(ellipse at 76% 46%,#ffe4c9 0,transparent 56%),var(--paper-season);
+}
+.swap-hero[data-season="12"] .swap-from s{ text-decoration-color:#b7253b }
+[data-season="12"] .season-sky{
+  background:radial-gradient(circle,#fff8d6 1px,#fbc65b 2px,transparent 5px) 0 0/41px 30px repeat-x,
+    radial-gradient(circle,#d2913940 1px,transparent 2px) 0 0/67px 73px;
+}
+[data-season="12"] .season-sky span:first-child{
+  top:-13px;height:24px;background:#225940;opacity:.9;
+}
+/* Two small decorative sparkle layers, not a fixed full-screen particle canvas. */
+[data-season="12"] .season-sky span:nth-child(2),
+[data-season="12"] .season-sky span:nth-child(3){
+  display:block;width:42px;height:42px;aspect-ratio:auto;border-radius:0;
+  top:20%;left:3%;transform:none;opacity:.67;
+  background:
+    linear-gradient(90deg,transparent 48%,#cb922c 48% 52%,transparent 52%) center/2px 27px no-repeat,
+    linear-gradient(0deg,transparent 48%,#cb922c 48% 52%,transparent 52%) center/27px 2px no-repeat,
+    linear-gradient(45deg,transparent 48%,#cb922c 48% 52%,transparent 52%) center/20px 20px no-repeat,
+    linear-gradient(-45deg,transparent 48%,#cb922c 48% 52%,transparent 52%) center/20px 20px no-repeat;
+}
+[data-season="12"] .season-sky span:nth-child(3){
+  top:76%;left:auto;right:2%;width:32px;height:32px;opacity:.5;
+}
+/* The lights are in their own narrow layer: opacity/transform only and finite. */
+[data-season="12"] .season-sky::after{
+  content:"";position:absolute;inset:0 0 auto;height:30px;pointer-events:none;
+  background:radial-gradient(circle,#fffdeb 2px,#ffd68b 3px,transparent 6px) 0 0/82px 30px repeat-x;
+  opacity:.7;
+}
+/* Quiet ribbon accents at section boundaries, no new elements or layout space.
+   Exclude #deck and all carousel containers from transforms or overlays. */
+main:has(.swap-hero[data-season="12"]) .landing-below :is(.trend-sec,#how,.home-past-experiences){
+  position:relative;
+}
+main:has(.swap-hero[data-season="12"]) .landing-below :is(.trend-sec,#how,.home-past-experiences)::before{
+  content:"";position:absolute;pointer-events:none;z-index:0;inset:0 2px auto;height:3px;
+  border-radius:3px;
+  background:repeating-linear-gradient(125deg,#aa2540 0 7px,#fff4dc 7px 14px,#286347 14px 21px,#fff4dc 21px 28px);
+  transform-origin:left center;
+  opacity:.75;
+}
+@media(max-width:600px){
+  [data-season="12"] .season-sky span:nth-child(2){left:1%;top:23%;width:25px;height:25px;opacity:.5}
+  [data-season="12"] .season-sky span:nth-child(3){right:1%;top:78%;width:25px;height:25px;opacity:.4}
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-season="12"] .season-sky::after{animation:mg-christmas-twinkle 1.25s ease-in-out 2 alternate both;animation-delay:1.2s}
+  @keyframes mg-christmas-twinkle{from{opacity:.35}to{opacity:1}}
+  @supports (animation-timeline:view()){
+    [data-season="12"] .season-sky{view-timeline-name:--mg-christmas-sky;view-timeline-axis:block}
+    [data-season="12"] .season-sky span:nth-child(2),
+    [data-season="12"] .season-sky span:nth-child(3){
+      animation:mg-christmas-drift linear both;
+      animation-timeline:--mg-christmas-sky;
+      animation-range:exit 0% exit 100%;
+    }
+    @keyframes mg-christmas-drift{from{transform:translateY(0) rotate(0)}to{transform:translateY(34px) rotate(16deg)}}
+    main:has(.swap-hero[data-season="12"]) .landing-below :is(.trend-sec,#how,.home-past-experiences){
+      view-timeline-name:--mg-christmas-ribbon;view-timeline-axis:block;
+    }
+    main:has(.swap-hero[data-season="12"]) .landing-below :is(.trend-sec,#how,.home-past-experiences)::before{
+      animation:mg-christmas-ribbon linear both;
+      animation-timeline:--mg-christmas-ribbon;
+      animation-range:entry 0% entry 65%;
+    }
+    @keyframes mg-christmas-ribbon{from{transform:scaleX(.15);opacity:.2}to{transform:scaleX(1);opacity:.75}}
+  }
+}
+@media(forced-colors:active){
+  main:has(.swap-hero[data-season="12"]) .landing-below :is(.trend-sec,#how,.home-past-experiences)::before{display:none}
+}
