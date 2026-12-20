@@ -19,7 +19,7 @@ import { EventLibrary, type DashboardEventScope } from "../EventLibrary";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
 import { useEffect, useRef } from "react";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
@@ -220,7 +220,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       {value.category === "other" && <div className="field"><label>Your category *</label><input aria-label="Your category *" {...errorAttrs("Your category *")} value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus />{fieldError("Your category *")}</div>}
       {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
-        {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
+        {!cityHosts.length && <small className="muted">No eligible hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
       <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
@@ -283,7 +283,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   const [hist, setHist] = useState<AdminEvent | null>(null);
   const setOpen = (event: AdminEvent | null) => selectEvent(event?.id ?? null);
   const openNow = ev.data?.find((event) => event.id === eventId) ?? null;
-  const hosts = hs.data ?? [];
+  const eligible = useRpc<number[]>("stg_host_check", {}, IS_STAGING);
+  const hosts = (hs.data ?? []).filter(h => !IS_STAGING || eligible.data?.includes(h.id));
   const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null, ev.data);
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });
   const auth = useAuth();
@@ -315,7 +316,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     .sort((a, b) => { const now = Date.now(), pa = new Date(a.ends_at).getTime() < now, pb = new Date(b.ends_at).getTime() < now;
       return pa !== pb ? (pa ? 1 : -1) : (pa ? -1 : 1) * a.starts_at.localeCompare(b.starts_at); }), [ev.data, city, host, st, qq, extras]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, (ev.data ?? []).filter((e) => f === "all" || (f === "active" ? e.display_status === "active" && extras.get(e.id)?.is_active !== false : e.display_status === f)).length])), [ev.data, extras]);
-  const refresh = () => { ev.reload(); hs.reload(); reloadCustom?.(); };
+  const refresh = () => { ev.reload(); hs.reload(); if (IS_STAGING) void eligible.reload(); reloadCustom?.(); };
   const refreshRef = useRef(refresh); refreshRef.current = refresh;
   useEffect(() => {
     const tick = () => { if (document.visibilityState === "visible") refreshRef.current(); };
@@ -400,6 +401,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
+      {eligible.error && <p role="alert">Host verification unavailable. <button onClick={eligible.reload}>Retry</button></p>}
       {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
       {needsHost.length > 0 && <div className="adm-note" role="status"><b>{needsHost.length} upcoming/live events need a host.</b> Assign an approved host and confirm the venue and activity costs before attendance. <button className="btn btn-white btn-sm" onClick={() => {setView("list");setCity("");setHost("team");setSt("active");setQ("");}}>Review unassigned events</button></div>}
       {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}

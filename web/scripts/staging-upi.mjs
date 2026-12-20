@@ -113,6 +113,22 @@ try {
  await p.locator('.pass-qr .qr svg').waitFor({timeout:18000});
  await p.reload();await p.locator('.pass-qr .qr svg').waitFor({timeout:18000});
  console.log('PASS paid, door token and visible QR after reload');
+ step('assign after host account requests a seat');
+ const late=await createEvent('late assignment',null,96);
+ try {
+  const seat=await request(host,late);
+  assert.equal(seat.status,'pending');
+  const check=()=>rpc(admin,'stg_host_check',{p_ref:late.plan_ref});
+  assert.equal((await check()).assigned,false);
+  assert.ok((await host.client.rpc('stg_host_check')).error);
+  const target=(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-host2@example.invalid' and h.city_slug='ahmedabad' and h.status='active'"))[0];
+  assert.ok(target && (await rpc(admin,'stg_host_check')).includes(Number(target.id)));
+  await rpc(admin,'admin_submit_request',{p_entity:'event',p_action:'update',p_target:late.id,p_payload:{host_id:Number(target.id)},p_note:'Assign staging QA host'});
+  const after=await check();
+  assert.equal(after.assigned,true);assert.equal(after.ready,true,after.reason);
+  assert.equal((await review(admin,late,seat,'approved')).outcome,'approved');
+  console.log('PASS hostless event, host account request, admin assignment and admin approval');
+ } finally {await q("update public.custom_plans set is_active=false where id=$1 and title=$2",[late.id,run+' late assignment']);}
 } catch(err){console.log('FAIL',phase,clean(err.message).replace(/[\w-]{24,}/g,'...'));process.exitCode=1}
 finally{
  if(!e)await q('rollback');if(e)await q("update public.custom_plans set is_active=false where id=$1 and title=$2",[e.id,run+' sandbox']);

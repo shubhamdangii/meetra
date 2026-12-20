@@ -66,3 +66,28 @@ end $fn$;
 revoke all on function public.stg_upi(bigint,text,text,bigint) from public,anon;
 grant execute on function public.stg_upi(bigint,text,text,bigint) to authenticated;
 notify pgrst,'reload schema';
+
+-- Staging only. Same host criteria as private.event_ready, with actionable reasons.
+create or replace function public.stg_host_check(p_ref text default null)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare ids bigint[]; c public.custom_plans; reasons text[] := '{}';
+begin
+ if private.is_admin() is not true then raise exception 'Admin only' using errcode='42501'; end if;
+ select coalesce(array_agg(h.id),'{}') into ids from public.host_profiles h
+ join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id
+ where h.status='active' and h.deleted_at is null and not u.is_banned and not coalesce(h.account_reapproval_required,false);
+ if p_ref is null then return to_jsonb(ids); end if;
+ select * into strict c from public.custom_plans where plan_ref=p_ref;
+ if c.host_id is null then reasons:=array_append(reasons,'Assign a host in Events.');
+ elsif not (c.host_id=any(ids)) or not exists(select from public.host_profiles h where h.id=c.host_id and h.city_slug=c.city_slug) then
+ reasons:=array_append(reasons,'The assigned profile needs an active, linked host account in this city. Reassign it in Events.');
+ end if;
+ if not exists(select from public.event_locations l where l.plan_id=c.id and (nullif(trim(l.address),'') is not null or (nullif(trim(l.maps_url),'') is not null and private.valid_maps_url(l.maps_url)))) then
+ reasons:=array_append(reasons,'Add an address or valid Maps link.'); end if;
+ if not exists(select from public.event_locations l where l.plan_id=c.id and nullif(trim(l.meeting_point),'') is not null) then
+ reasons:=array_append(reasons,'Add a meeting point in Events.'); end if;
+ if not private.event_ready(c) and cardinality(reasons)=0 then reasons:=array_append(reasons,'Check event publication and required details.'); end if;
+ return jsonb_build_object('ready',private.event_ready(c),'reason',array_to_string(reasons,' '),'name',c.host_name,'assigned',c.host_id is not null);
+end $$;
+revoke all on function public.stg_host_check(text) from public,anon;
+grant execute on function public.stg_host_check(text) to authenticated;

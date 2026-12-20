@@ -231,9 +231,19 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const capacity = useRpc<SeatReviewAvailability[]>("seat_review_availability", { p_ref: review?.plan_ref }, !!review);
   const availability = capacity.data?.[0];
   const reviewEvent = review ? evOf(review) : undefined;
-  const approvalBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
+  const fallbackBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
+  const checkHost = IS_STAGING && !!review && !!reviewEvent?.key.startsWith("x");
+  const {data: checked, error: checkError, reload: refreshHost} =
+    useRpc<{ready:boolean;reason:string;name:string|null;assigned:boolean}>("stg_host_check", {p_ref:review?.plan_ref}, checkHost);
+  const approvalBlock = !checkHost ? fallbackBlock : checkError ? "Unable to verify this event. Retry verification." :
+    !checked ? "Checking host and meeting details…" : checked.ready ? null : checked.reason || "Check the event details.";
+  useEffect(() => {
+    if (!checkHost) return;
+    window.addEventListener("focus",refreshHost);
+    return () => window.removeEventListener("focus",refreshHost);
+  },[checkHost,refreshHost]);
   const refreshCapacity=capacity.reload;
-  useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden)void refreshCapacity();},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity]);
+  useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden){void refreshCapacity(); if(checkHost) void refreshHost();}},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity,checkHost,refreshHost]);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setApprovedDraft(null); setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
   const closeReview = () => { if (actionLock.current) return; setApprovedDraft(null); setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
   useEffect(() => {
@@ -274,9 +284,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
     const notify = (text: string, error = false) => { setFeedback({ text, error }); };
     try {
       if (s === "approved") {
-        const event = evOf(r);
-        if (event?.key.startsWith("x") && hostTba(event)) return notify("Assign a verified host before confirming this seat.", true);
-        if (event?.key.startsWith("x") && event.verified === false) return notify("Confirm the host and meeting details before approving this request.", true);
+        if (approvalBlock) return notify(approvalBlock,true);
       }
       if (s==="declined" && !(await confirm({title:`Decline ${r.full_name || r.display_name}?`,body:"They get a 'Not this time' notification for this plan.",danger:true,ok:"Decline"}))) return;
       const {data,error}=await auth.client.rpc("review_event_seat_request", {p_id:r.request_id,p_ref:r.plan_ref,p_expected_status:r.status,p_party_size:r.party_size,p_decision:s,p_reason:s==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
@@ -358,7 +366,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
         {review && <div className="seat-v3-detail">
           <div className="seat-v3-detail-scroll">
             <div className="seat-v3-detail-person">{avatar(review)}<div><h2 tabIndex={-1} ref={reviewHeading}>{review.full_name || review.display_name}</h2><small>Request #{review.request_id} · {review.party_size} {review.party_size === 1 ? "seat" : "seats"}</small></div>{chip(review)}</div>
-            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {hostOf(review)}</p><p className="seat-capacity">Capacity: <b>{availability?.capacity??"—"}</b> seats · <b>{availability?.available_seats??"—"}</b> available {capacity.error && <button type="button" className="adm-link" onClick={capacity.reload}>Retry availability</button>}</p>{availability&&!availability.review_open&&<p>Booking review is closed.</p>}{review.status==="waitlisted"&&<p>Waiting for enough seats and earlier requests. No action needed.</p>}{availability?.review_open&&onCapacity&&<button type="button" className="adm-link" disabled={updating} onClick={()=>onCapacity(review.plan_ref)}>Manage event capacity ↗</button>}{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
+            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {checked ? (checked.assigned ? checked.name || "Assigned host" : "Host pending") : hostOf(review)}</p><p className="seat-capacity">Capacity: <b>{availability?.capacity??"—"}</b> seats · <b>{availability?.available_seats??"—"}</b> available {capacity.error && <button type="button" className="adm-link" onClick={capacity.reload}>Retry availability</button>}</p>{availability&&!availability.review_open&&<p>Booking review is closed.</p>}{review.status==="waitlisted"&&<p>Waiting for enough seats and earlier requests. No action needed.</p>}{availability?.review_open&&onCapacity&&<button type="button" className="adm-link" disabled={updating} onClick={()=>onCapacity(review.plan_ref)}>Manage event capacity ↗</button>}{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
             <section className="seat-v3-detail-section"><h3>Booking details</h3><dl className="seat-v3-detail-facts">
               <div><dt>Requested</dt><dd>{fmtDT(review.requested_at)}</dd></div>
               <div><dt>Profile score</dt><dd><span className="score-pill">{review.profile_score}</span> / 100</dd></div>
@@ -383,7 +391,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             </section>
           </div>
           <div className="seat-v3-detail-footer">
-            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock}</p>}
+            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock} {checkHost && <button type="button" className="adm-link" onClick={refreshHost}>Recheck</button>}</p>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
             {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
