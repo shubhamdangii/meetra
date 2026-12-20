@@ -544,6 +544,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
   const {city,cities}=useApp();
   const coverCity=city||initialCity?.slug||"";
   const coverOrder=setting?.photo_order?.[coverCity];
+  const liveCitySlugs=useMemo(()=>cities.map(c=>c.slug),[cities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -602,7 +603,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
             <SwipeToEvents />
           </div>
         </div>
-        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} label={cities.find(c=>c.slug===coverCity)?.name??initialCity?.name} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
@@ -642,8 +643,8 @@ function carouselBadge(card: LandingCard, now: number) {
   return phase === "ended" ? "Ended" : "Upcoming";
 }
 
-function LandingCarouselRail({ cards, related, today, city, counts, now, desktop = false }: {
-  cards: LandingCard[]; related: MeetEvent[]; today: Date; city: string; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
+function LandingCarouselRail({ cards, related, today, counts, now, desktop = false }: {
+  cards: LandingCard[]; related: MeetEvent[]; today: Date; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
 }) {
   const carousel = useRef<CarouselController>(null);
   const router = useRouter();
@@ -653,8 +654,6 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
   const card = cards[front] ?? cards[0];
   const sparse = cards.length < 5;
   const event = card.kind === "event" ? card.event : null;
-  const eventCity = event ? cityName(event.city) : city !== "all" ? cityName(city) : "";
-  const place = event ? (city === "all" && event.area && event.area !== eventCity ? `${event.area} · ${eventCity}` : event.area || eventCity) : eventCity;
   const open = event && bookingState(event, now) === "open";
   const href = (item: LandingCard) => {
     if (item.kind !== "event") return item.kind === "host" ? "/host/" : "/swipe/";
@@ -680,7 +679,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
         preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} minCardWidth={desktop ? 0 : 95} aspectRatio={0.8}
         gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
-        controllerRef={carousel} ariaLabel="Meetups and plan ideas"
+        controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
           shown.current = index; setFront(index);
@@ -694,8 +693,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
         className={index === front ? "on" : ""} onClick={() => carousel.current?.focusIndex(index)} />)}
     </div>}
     <div className={desktop ? "laptop-event-body" : "deck-info"}>
-      <h3 className="event-card-line" title={card.title}>{card.title}</h3>
-      {place && <p className="event-card-line" title={place}>{place}</p>}
+      <h3 className="visually-hidden">{card.title}</h3>
       {event ? <>
         <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
         <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
@@ -763,7 +761,7 @@ export function Deck() {
         : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
         : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link prefetch={false} href="/events/">See every plan</Link></Empty></div>
         : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
-            cards={cards} related={list} today={today} city={city} counts={counts} now={now} />}
+            cards={cards} related={list} today={today} counts={counts} now={now} />}
       <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See all meetups</Link></div>
     </div>
   </section>;
@@ -979,7 +977,7 @@ function DesktopDiscovery() {
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
       : cards.length ? <LandingCarouselRail desktop
         key={JSON.stringify([city, query.trim(), when, category, cards.map(card => card.id)])}
-        cards={cards} related={list} today={today} city={city} counts={counts} now={now}
+        cards={cards} related={list} today={today} counts={counts} now={now}
       /> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
   </section>;
 }

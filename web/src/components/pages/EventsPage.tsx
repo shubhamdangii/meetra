@@ -157,7 +157,7 @@ export default function EventsPage() {
   );
 
   return (
-    <div className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
+    <div data-compact-footer className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
       <section className="x-hero">
         {solo ? <>
           <h1>Come Alone Club <span className="serif">{selected?.name}</span></h1>

@@ -1,7 +1,7 @@
 "use client";
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {cityName} from "@/lib/events";
-import {localShots,cityPhotos,selectShots,type Shot} from "@/lib/cityPhotos";
+import {localShots,cityPhotos,selectShots,landingShots,publicDiaryCovers,type LandingShot,type Shot} from "@/lib/cityPhotos";
 import {responsiveImage,carouselImage as thumbnail} from "@/lib/responsive-images";
 function carouselImage(src:string,width:number){
  const attrs=responsiveImage(src,"(max-width:600px) min(297px, calc(92vw - 45px)), "+width+"px");
@@ -13,8 +13,10 @@ function carouselImage(src:string,width:number){
 import {Lightbox} from "./Photos";
 import "./city-carousel.css";
 
-export function CityCarousel({city,initial,label,revision,order,children}:{city:string;initial:boolean;label?:string;revision?:number;order?:string[];children:ReactNode}){
+export function CityCarousel({city,initial,liveCitySlugs,revision,order,children}:{city:string;initial:boolean;liveCitySlugs:string[];revision?:number;order?:string[];children:ReactNode}){
  const [rows,setRows]=useState<Shot[]|null>(null);
+ const [diaries,setDiaries]=useState<LandingShot[]>([]);
+ const [failed,setFailed]=useState<string[]>([]);
  const [index,go]=useState(0),[zoom,open]=useState<number|null>(null);
  const [play,setPlay]=useState(false),[visible,show]=useState(false);
  useEffect(()=>{
@@ -29,8 +31,15 @@ export function CityCarousel({city,initial,label,revision,order,children}:{city:
    }catch{/* Storage may be disabled. */}
  },[city,initial]);
  const root=useRef<HTMLDivElement>(null),start=useRef(0),drag=useRef(false);
- const fallback=localShots(city);
- const list=selectShots(rows??fallback,order);
+ const list=useMemo(()=>{
+   const curated=city ? selectShots(rows??localShots(city),order).map(shot=>({...shot,city})) : [];
+   return landingShots(city,liveCitySlugs,curated,diaries).filter(shot=>!failed.includes(shot.src));
+ },[city,liveCitySlugs,rows,order,diaries,failed]);
+ useEffect(()=>{
+   let active=true;
+   void publicDiaryCovers().then(shots=>{if(active)setDiaries(shots)}).catch(()=>{});
+   return ()=>{active=false};
+ },[revision]);
  const n=list.length,i=n?index%n:0,p=list[i];
  useEffect(()=>{
    const mq=matchMedia("(prefers-reduced-motion: reduce)");
@@ -59,20 +68,20 @@ export function CityCarousel({city,initial,label,revision,order,children}:{city:
    const id=setInterval(()=>{if(!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},6500);
    return ()=>clearInterval(id);
  },[n,play,visible,zoom,i]);
- if(!p)return rows?<div className="cs-original">{children}</div>:<div className="swap-art cs-loading" aria-hidden="true"/>;
+ if(!p)return <div className="cs-original">{children}</div>;
  const move=(delta:number)=>{go((i+delta+n)%n)};
- return <div ref={root} className={"swap-art cityshot"+(initial?" cs-first-visit":"")} role="region" aria-label="City meetup photos"
+ return <div ref={root} className={"swap-art cityshot"+(initial?" cs-first-visit":"")} role="region" aria-label="Meetup photos from all cities"
    onKeyDown={e=>{if(zoom===null&&["ArrowRight","ArrowLeft"].includes(e.key))move(e.key==="ArrowRight"?1:-1)}}>
   <div className="cs-print">
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
     <img draggable={false} {...carouselImage(p.src,425)} fetchPriority="high" decoding="async" alt={p.caption}
-      onError={()=>setRows(r=>(r??fallback).filter(x=>x.key!==p.key))}/>
+      onError={()=>setFailed(previous=>[...previous,p.src])}/>
     {n>1&&<span>{i+1} / {n}</span>}
    </button>
    <div className="cs-footer">
-    <div><b>{p.caption}</b><small>{label||cityName(city)}</small></div>
+    <div><b>{p.caption}</b><small>{cityName(p.city)}</small></div>
     {p.day && <time className="cs-date" dateTime={p.day}>{new Date(p.day).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"})}</time>}
    </div>
   </div>

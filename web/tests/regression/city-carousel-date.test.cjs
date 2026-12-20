@@ -35,7 +35,7 @@ if(process.argv.includes('--browser')) (async()=>{
    await ctx.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
-    return r.fulfill({json:op==='homepage_theme'?{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['date-1','date-2']}}:op==='cities'?[{slug:'bhilwara',name:'Bhilwara',is_live:true}]:op==='city_carousel_photos'?[{key:'date-1',src:base+'/images/recaps/gouransh-live-bhilwara/1.webp',caption:'Dated meetup first',day:'2026-12-06'},{key:'date-2',src:base+'/images/recaps/gouransh-live-bhilwara/2.webp',caption:'Dated meetup second',day:'2026-12-13'}]:[]});
+    return r.fulfill({json:op==='homepage_theme'?{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['date-1','date-2']}}:op==='cities'?[{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'delhi',name:'Delhi',is_live:true}]:op==='photo_diaries'?[{plan_ref:'delhi-photo-fixture',title:'Delhi meetup photo',city_slug:'delhi',starts_at:'2026-12-20T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/3.webp'}]:op==='city_carousel_photos'?[{key:'date-1',src:base+'/images/recaps/gouransh-live-bhilwara/1.webp',caption:'Dated meetup first',day:'2026-12-06'},{key:'date-2',src:base+'/images/recaps/gouransh-live-bhilwara/2.webp',caption:'Dated meetup second',day:'2026-12-13'}]:[]});
    });
    await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -47,16 +47,23 @@ if(process.argv.includes('--browser')) (async()=>{
    const dateFits=await footer.evaluate(el=>{const r=el.getBoundingClientRect(),d=el.querySelector('time').getBoundingClientRect(),caption=el.querySelector('div').getBoundingClientRect();return d.left>=caption.right-1&&d.right<=r.right+1&&d.bottom<=r.bottom+1});
    assert.ok(dateFits,'event date fits without overlapping caption');
    await photo.focus();await photo.press('ArrowRight');
+   await expect(footer.locator('small')).toHaveText('Delhi');
+   await photo.press('ArrowRight');
    await expect(footer.locator('time')).toHaveText('13 Dec 2026');
    await expect(footer).toContainText('Dated meetup second');
-   await photo.press('ArrowLeft');await expect(footer.locator('time')).toHaveText('6 Dec 2026');
+   const slideCount = Number((await photo.locator('span').innerText()).split('/')[1]);
+   for (let step=0; step<slideCount && !(await footer.innerText()).includes('Delhi meetup photo'); step++) await photo.press('ArrowRight');
+   await expect(footer).toContainText('Delhi meetup photo');
+   await expect(footer.locator('time')).toHaveText('20 Dec 2026');
    await page.locator('#deck').scrollIntoViewIfNeeded();
    const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
    await expect(rail).toBeVisible({timeout:20000});
    await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
    await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
-   await expect(rail.locator('.circular-carousel__card')).not.toHaveCount(0);
+   const cards=rail.locator('.circular-carousel__card');
+   await expect(cards).not.toHaveCount(0);
+   await expect(rail.locator('.circular-carousel__front-title')).toHaveCount(Math.min(3,await cards.count()));
    for(const selector of ['#how','.home-past-experiences']){
     const section=page.locator(selector);
     await section.scrollIntoViewIfNeeded();

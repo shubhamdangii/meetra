@@ -204,6 +204,7 @@ const CircularCarousel = ({
   innerShade = 0.6,
   cornerRadius = 12,
   captions = false,
+  frontCardTitles = false,
   onChange,
   onItemClick,
   preloadCards = 16,
@@ -968,6 +969,9 @@ const CircularCarousel = ({
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
+                  {frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 1 &&
+                    <span aria-hidden="true" className="circular-carousel__front-title"
+                      style={{ width: cardW, left: -cardW / 2, top: cardH / 2 }}>{item.title}</span>}
                   {item.badge && <span aria-hidden="true" className="circular-carousel__status"
                     style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>

@@ -143,3 +143,13 @@ main .ticket-wrap :is(button.btn,a.btn) {min-height:44px}
   body:has(.tabbar) main .mobile-book { bottom:calc(80px + env(safe-area-inset-bottom)) }
   body:has(.tabbar.reading) main .mobile-book {bottom:calc(10px + env(safe-area-inset-bottom))}
 }
+
+main .explore { padding-bottom:20px; }
+
+#main:has([data-compact-footer]) + .site-footer { margin-top: 14px; }
+#profile-personality > summary > span { margin-inline-start: auto; }
+.settings-info-row { display:flex; align-items:center; gap:6px; }
+.settings-info-row > :is(h2,h3) { margin:0; }
+.settings-info { flex:none; display:inline-grid; place-items:center; width:44px; height:44px; padding:0; color:var(--olive); background:none; }
+.settings-info > span { display:grid; place-items:center; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; font:bold 12px/1 sans-serif; }
+.settings-info-copy { margin:0 0 10px; }

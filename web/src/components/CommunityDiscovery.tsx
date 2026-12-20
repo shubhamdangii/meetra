@@ -6,6 +6,7 @@ import { TRIBES, validTribes, isSoloEvent } from "@/lib/tribes";
 import { useApp } from "./AppProvider";
 import { bookingState } from "@/lib/events";
 import "./community-discovery.css";
+import { SettingsInfo } from "./SettingsInfo";
 
 // Share only concurrent reads for the same signed-in account/client; do not cache private results.
 const privateReads = new WeakMap<object, Map<string, Promise<unknown>>>();
@@ -103,7 +104,7 @@ export function SavedAlertPreference(){
   try{const {data,error}=await auth.client.rpc("set_saved_alert_preference",{p_enabled:!enabled});if(error)throw error;setEnabled(data===true);setMessage("Preference saved.");}
   catch{setMessage("Could not save preference. Retry.");}finally{setBusy(false);}
  }
- return <section className="pf-extra" aria-label="Optional notifications"><div><h3>Saved event alerts</h3><p>Control optional seat-opening notifications across your account. Important booking and security updates stay on.</p>{message&&<small role="status">{message} {enabled===null&&<button className="linkish" onClick={()=>setRevision(x=>x+1)}>Retry</button>}</small>}</div><button className="btn btn-white btn-sm" disabled={busy||enabled===null} aria-pressed={enabled===true} onClick={()=>void update()}>{busy?"Saving…":enabled===null?"Checking…":enabled?"On · Turn off":"Off · Turn on"}</button></section>;
+ return <section className="pf-extra" aria-label="Optional notifications"><div><SettingsInfo title="Saved event alerts" heading="h3"><p>Control optional seat-opening notifications across your account. Important booking and security updates stay on.</p></SettingsInfo>{message&&<small role="status">{message} {enabled===null&&<button className="linkish" onClick={()=>setRevision(x=>x+1)}>Retry</button>}</small>}</div><button className="btn btn-white btn-sm" disabled={busy||enabled===null} aria-pressed={enabled===true} onClick={()=>void update()}>{busy?"Saving…":enabled===null?"Checking…":enabled?"On · Turn off":"Off · Turn on"}</button></section>;
 }
 
 export function WaitlistOffer({requestId}:{requestId:number}){

@@ -70,7 +70,12 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     dragConstraints={{ left: 0, right: 0 }} dragElastic={0.8} dragSnapToOrigin onDragEnd={dragEnd}
     onDragStartCapture={e => e.preventDefault()} onPointerDown={e => {
       if (!busy && e.isPrimary && e.button === 0 && e.target instanceof Element && !e.target.closest("button,a,[data-scroll]")) controls.start(e);
-    }} aria-label={`${plan.title} plan card`}>
+    }} tabIndex={busy ? -1 : 0} aria-keyshortcuts="ArrowLeft ArrowRight"
+    onKeyDown={event => {
+      if (busy || event.target !== event.currentTarget || event.repeat || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      onSwipe(event.key === "ArrowRight" ? "right" : "left");
+    }} aria-label={`${plan.title} plan card. Use left arrow to pass or right arrow to vote.`}>
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
@@ -320,7 +325,7 @@ function SwipeSession() {
     };
   }, [tab, catalogError]);
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <div data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+  return <div data-compact-footer data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
     <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
@@ -329,10 +334,6 @@ function SwipeSession() {
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
     <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
-    <div className={styles.intro}>
-      <span>Swipe left to pass · right to vote</span>
-      <button type="button" className={styles.vote} disabled={!top||busy||!loaded} onClick={() => top && void decide(top.id,"right","gesture")} aria-label="Vote for this meetup">Vote <span aria-hidden="true">→</span></button>
-    </div>
     <div ref={stageRef} className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
       {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true" />)}

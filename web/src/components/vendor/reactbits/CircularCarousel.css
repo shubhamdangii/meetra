@@ -290,3 +290,20 @@
 .landing-carousel .deck-nav {
   margin-top: 8px;
 }
+
+.circular-carousel__front-title {
+  position:absolute;
+  box-sizing:border-box;
+  transform:translateY(-100%) translateZ(3px);
+  backface-visibility:hidden;
+  pointer-events:none;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  padding:7px 7px 8px;
+  border-radius:0 0 var(--cc-radius) var(--cc-radius);
+  background:rgba(26,37,9,.92);
+  color:#fff;
+  font:750 clamp(10px, 2.7vw, 14px)/1.2 var(--body,sans-serif);
+  text-align:center;
+}
