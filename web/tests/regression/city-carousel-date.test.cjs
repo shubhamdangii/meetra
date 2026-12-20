@@ -51,7 +51,32 @@ if(process.argv.includes('--browser')) (async()=>{
    });
    await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const splitCss=fs.existsSync(path.join(out,'site-home.css'));
+   if(base==='/meetra-staging')assert.ok(splitCss,'homepage first-paint stylesheet generated');
+   let unblockCss=()=>{};
+   if(splitCss){
+    const pending=new Promise(resolve=>{unblockCss=resolve});
+    await page.route('**/site.css?*',async route=>{await pending;await route.continue()});
+   }
    await page.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
+   if(splitCss){
+     try {
+       await expect(page.locator('.cityshot .cs-footer')).toContainText('Dated meetup first',{timeout:20000});
+       await page.evaluate(()=>document.fonts.ready);
+       const snapshot=()=>page.evaluate(()=>{
+        const selectors=['.site-header','.site-header .logo','.site-header .city-btn','.swap-hero','.swap-grid','.swap-text','.swap-h1','.hero-sub','.hero-ctas','.hero-explore','.cityshot','.cs-print','.cs-pic','.cs-footer','.cs-date','.tabbar'];
+        const props=['display','position','fontFamily','fontSize','fontWeight','lineHeight','color','backgroundColor','backgroundImage','borderRadius','borderTopWidth','paddingTop','paddingRight','paddingBottom','paddingLeft','marginTop','marginBottom','gap','boxShadow','textAlign','overflow','width','height'];
+        return Object.fromEntries(selectors.map(sel=>{const el=document.querySelector(sel);if(!el)return [sel,null];const style=getComputedStyle(el);return [sel,Object.fromEntries(props.map(key=>[key,style[key]]))]}));
+       });
+       const before=await snapshot();
+       unblockCss();
+       await page.waitForFunction(()=>[...document.querySelectorAll('link')].some(l=>l.href.includes('/site.css?')&&l.media==='all'&&l.sheet));
+       await page.evaluate(()=>document.fonts.ready);
+       const after=await snapshot();
+       assert.deepEqual(before,after,'first-paint critical CSS matches complete CSS at '+width+'px');
+       console.log('PASS '+width+'px first-paint and full CSS computed styles match');
+     }finally{unblockCss();}
+   }
    const footer=page.locator('.cityshot .cs-footer'),photo=page.locator('.cityshot .cs-pic');
    await expect(footer).toContainText('Dated meetup first',{timeout:20000});
    await expect(footer.locator('time')).toHaveText('6 Dec 2026');

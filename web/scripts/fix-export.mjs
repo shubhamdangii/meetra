@@ -3,6 +3,7 @@
 // This copies each file to the flat name so instant page-to-page navigation works on GitHub Pages.
 import fs from "node:fs";
 import path from "node:path";
+import postcss from "postcss";
 
 const out = path.resolve(process.argv[2] ?? "out");
 let copied = 0;
@@ -72,5 +73,43 @@ if (fs.existsSync(path.join(out,"index.html"))) {
   if (early && !html.includes(early)) {
     const updated = html.replace(css || "", "").replace(/<link rel="stylesheet"/, early + '<link rel="stylesheet"');
     fs.writeFileSync(index, updated);
+  }
+}
+
+// A smaller first-paint stylesheet for the static homepage. This is a conservative
+// subset of the exact existing cascade, not a redesign. The complete stylesheet
+// still loads and is applied in its original position, for all interactive states.
+if (fs.existsSync(path.join(out,"index.html")) && fs.existsSync(path.join(out,"site.css"))) {
+  const index=path.join(out,"index.html"), original=fs.readFileSync(index,"utf8");
+  const fullLink=original.match(/<link rel="stylesheet" href="([^"]*\/site\.css[^"]*)"\s*\/>/);
+  if(fullLink){
+    const classes=new Set([...original.matchAll(/\bclass="([^"]*)"/g)].flatMap(m=>m[1].split(/\s+/)));
+    // Desktop layout and interactive controls may be mounted after hydration.
+    const homePrefix=/^(?:swap-|hero-|deck-|laptop-|city-|cs-|site-|tabbar|plan-search|plan-|trend-|home-|footer|nav-|lb-|modal|popup|toast|gallery|pol-|brand-|card-|btn|pill|skeleton|sr$|fx-|how-|host-|community-|solo-|tribe-|gift-|nudge|drawer|sheet|dialog)/;
+    const root=postcss.parse(fs.readFileSync(path.join(out,"site.css"),"utf8"));
+    root.walkRules(rule=>{
+      let parent=rule.parent;
+      while(parent&&parent.type!=="root"){
+        if(parent.type==="atrule"&&/keyframes$/i.test(parent.name))return;
+        parent=parent.parent;
+      }
+      const selected=rule.selectors.some(selector=>{
+        const names=[...selector.matchAll(/\.([a-zA-Z_-][\w-]*)/g)].map(m=>m[1]);
+        return !names.length || names.some(name=>classes.has(name)||homePrefix.test(name));
+      });
+      if(!selected)rule.remove();
+    });
+    // Empty media/support wrappers are not required.
+    root.walkAtRules(at=>{if(at.nodes&&at.nodes.length===0)at.remove()});
+    const critical=root.toString(), fullSize=fs.statSync(path.join(out,"site.css")).size;
+    if(Buffer.byteLength(critical)<fullSize*.85){
+      fs.writeFileSync(path.join(out,"site-home.css"),critical);
+      const href=fullLink[1], criticalHref=href.replace("/site.css","/site-home.css");
+      const updated=original.replace(/<link rel="preload" href="[^"]*\/site\.css[^"]*" as="style"\s*\/>/g,
+        '<link rel="preload" href="'+criticalHref+'" as="style"/>')
+        .replace(fullLink[0],'<link rel="stylesheet" href="'+criticalHref+'"/><link rel="stylesheet" href="'+href+'" media="print" fetchpriority="low" onload="this.media=\'all\'"/><noscript><link rel="stylesheet" href="'+href+'"/></noscript>');
+      fs.writeFileSync(index,updated);
+      console.log("Homepage first-paint CSS:",Buffer.byteLength(critical),"of",fullSize,"bytes; full stylesheet retained");
+    }
   }
 }
