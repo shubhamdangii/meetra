@@ -64,7 +64,10 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(footer.locator('time')).toHaveText('13 Dec 2026');
    await expect(footer).toContainText('Dated meetup second');
    await expect(photo.locator('span')).toHaveCount(0);
-   for (let step=0; step<20 && !(await footer.locator('time').textContent()).includes('20 Dec 2026'); step++) await photo.press('ArrowRight');
+   for (let step=0; step<40; step++) {
+     if ((await footer.locator('time').allTextContents()).some(date=>date.includes('20 Dec 2026'))) break;
+     await photo.press('ArrowRight');
+   }
    await expect(footer.locator('b')).toHaveText('Jibhi & Shoja');
    await expect(footer.locator('b')).toHaveCSS('white-space','nowrap');
    await expect(footer.locator('time')).toHaveText('20 Dec 2026');
