@@ -88,10 +88,25 @@ try {
  await p.setViewportSize({width:390,height:844});
  await p.goto(base+'saved/');
  const card=p.locator('article').filter({hasText:run});
- await card.getByAltText('Demo QR',{exact:false}).waitFor({timeout:18000});
+ const image=card.getByAltText('PhonePe UPI payment QR');
+ await image.waitFor({timeout:18000});
+ const read=await rpc(m,'stg_upi',{p_id:r.id,p_action:'read'});
+ assert.ok(read.uri?.startsWith('upi://pay?'));
+ assert.ok((await host.client.rpc('stg_upi',{p_action:'read',p_id:r.id})).error);
+ const {default:QRCode}=await import('qrcode');
+ const expected=QRCode.create(read.uri,{errorCorrectionLevel:'M'}).modules;
+ const matches=await image.evaluate(async(img,{bits,n})=>{
+   await img.decode();
+   const cv=document.createElement('canvas');cv.width=cv.height=img.naturalWidth;
+   const ctx=cv.getContext('2d');ctx.drawImage(img,0,0);
+   const unit=cv.width/(n+8);
+   return bits.every((bit,i)=>Number(ctx.getImageData(Math.floor((i%n+4.5)*unit),Math.floor((Math.floor(i/n)+4.5)*unit),1,1).data[0]<128)===bit);
+ },{bits:Array.from(expected.data),n:expected.size});
+ assert.ok(matches,'QR pixels do not match staging config');
+ console.log('PASS mobile PhonePe QR matches private config and other user denied');
  assert.ok((await card.innerText()).includes('₹50'));
  const utr=String(Date.now()).slice(-12);
- const submit=card.getByRole('button',{name:'Submit test UTR'});
+ const submit=card.getByRole('button',{name:'Submit UTR'});
  await card.getByPlaceholder('12 digits').fill('123');
  assert.ok(await submit.isDisabled());
  await card.getByPlaceholder('12 digits').fill(utr);
@@ -100,6 +115,7 @@ try {
  assert.ok(!await token());
  console.log('PASS QR amount, short UTR blocked, pending verification, pass locked');
  const act=(a,action,value=utr)=>a.client.rpc('stg_upi',{p_action:action,p_id:r.id,p_utr:value,p_paise:5000});
+ assert.ok(!(await rpc(m,'stg_upi',{p_id:r.id,p_action:'read'})).uri);
  assert.ok((await act(m,'confirm')).error);
  assert.ok((await act(host,'review')).error);
  assert.ok((await act(m,'submit')).error);
