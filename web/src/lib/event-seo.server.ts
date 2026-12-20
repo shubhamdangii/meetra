@@ -26,6 +26,8 @@ export async function readPublicRows<T>(resource: string, params?: URLSearchPara
       cache: "force-cache",
       signal: AbortSignal.timeout(15_000),
     });
+    // The isolated staging database may not have the optional public venue table yet.
+    if (IS_STAGING && resource === "event_public_venues" && res.status === 404) return [];
     if (!res.ok) throw new Error(`Could not export public SEO catalogue (${resource}, HTTP ${res.status})`);
     const page: T[] = await res.json();
     rows.push(...page);
