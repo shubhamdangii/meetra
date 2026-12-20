@@ -152,7 +152,7 @@ export default function SeasonalSleigh() {
     <div ref={sleigh} className={styles.sleigh} data-seasonal-sleigh>
       {/* Rocío Lezcano, LottieFiles asset S9p5Oa4vIP (Lottie Simple License). */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={artwork} alt="" width={760} height={177} draggable={false} decoding="async" />
+      <img ref={artwork} alt="" width={760} height={177} decoding="async" />
     </div>
   </div>;
 }
