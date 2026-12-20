@@ -551,7 +551,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
-  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
+  const picks = useMemo(() => onePerKind(nextBookableDates(candidates, counts, now), 5), [candidates, counts, now]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (season) return;
@@ -877,7 +877,7 @@ export function PlanSearch() {
   const { list: cityPlans } = useCityPlans();
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
-  const list = cityPlans.filter(e => isExploreEvent(e, now));
+  const list = useMemo(() => cityPlans.filter(e => isExploreEvent(e, now)), [cityPlans, now]);
   const router = useRouter();
   const [q, setQ] = useState("");
   const counts = useMemo(() => { const m: Record<string, number> = {}; for (const e of list) m[e.cat] = (m[e.cat] ?? 0) + 1; return m; }, [list]);
