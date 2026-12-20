@@ -100,7 +100,13 @@ if(process.argv.includes('--browser')) (async()=>{
    await carousel.getByRole('button',{name:'Next plan'}).click();
    await expect(carousel.getByRole('link',{name:'Discover ideas'})).toBeVisible();
    const gift=page.getByRole('button',{name:'Unwrap the surprise gift'});
-   await expect(page.locator('.trend-heading').getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(1);
+   await expect(gift).toHaveCount(1);
+   await expect(gift).toHaveCSS('position','fixed');
+   await expect(page.locator('.trend-sec').getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0);
+   assert.ok(await gift.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>innerWidth/2 && r.top>innerHeight/2 && r.right<=innerWidth && r.bottom<=innerHeight;
+   }), 'gift floats at the lower right');
    await gift.click();
    const surprise=page.getByRole('dialog').filter({hasText:'Surprise!'});
    await expect(surprise).toBeVisible();

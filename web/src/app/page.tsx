@@ -7,6 +7,7 @@ import Link from "next/link";
 import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
 import { CommunityDiscovery } from "@/components/CommunityDiscovery";
 import { FamiliarFaces } from "@/components/FamiliarFaces";
+import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
 import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, HomepageTrendingGames, TripBanner } from "@/components/Home";
@@ -76,6 +77,7 @@ export default async function HomePage() {
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
         </section>
       </div>
+      <Suspense fallback={null}><GiftSurprise /></Suspense>
     </>
   );
 }

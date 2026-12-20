@@ -38,7 +38,6 @@ import { Charm, colors } from "./themes/Artwork";
 import { themes, months, type Setting } from "@/lib/site-themes";
 import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
-import GiftSurprise from "./GiftSurprise";
 import santaStyles from "./HeroSanta.module.css";
 
 import type { CarouselController } from "./vendor/reactbits/CircularCarousel";
@@ -1222,10 +1221,7 @@ export function HomepageTrendingGames() {
         </span>}
         <div className="trend-txt">
           <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <div className="trend-heading">
-            <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
-            <GiftSurprise />
-          </div>
+          <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
           <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
           <div className="trend-ctas">
             <Link prefetch={false} className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
