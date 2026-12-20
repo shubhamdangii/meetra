@@ -41,7 +41,7 @@ async function createEvent(label,host,offset,price=0){
  const hostId=host?(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email=$1",[roles[host]+'@example.invalid']))[0].id:null;
  const busyHost=hostId ?? (await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-host2@example.invalid' and h.city_slug='ahmedabad' and h.status='active'"))[0].id;
  const available=await q(`select n from generate_series($1::int,$1::int+168,4) n where not exists (
- select from public.custom_plans where host_id=$2 and is_active and deleted_at is null
+ select from public.custom_plans where host_id=$2
  and starts_at<now()+(n+3)*interval '1 hour' and ends_at>now()+(n-1)*interval '1 hour') order by n limit 1`,[offset,busyHost]);
  assert.ok(available.length,'No open QA host slot');
  offset=available[0].n;
