@@ -302,7 +302,7 @@
   white-space:nowrap;
   padding:7px 7px 8px;
   border-radius:0 0 var(--cc-radius) var(--cc-radius);
-  background:#fff;
+  background:var(--neon,#f3ff25);
   color:#141414;
   border-top:1px solid #181818;
   font:800 clamp(11px, 3.2vw, 16px)/1.2 var(--body,sans-serif);

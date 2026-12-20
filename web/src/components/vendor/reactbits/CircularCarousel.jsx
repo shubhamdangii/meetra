@@ -969,7 +969,7 @@ const CircularCarousel = ({
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
-                  {frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 1 &&
+                  {frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2 &&
                     <span aria-hidden="true" className="circular-carousel__front-title"
                       style={{ width: cardW, left: -cardW / 2, top: cardH / 2 }}>{item.title}</span>}
                   {item.badge && <span aria-hidden="true" className="circular-carousel__status"

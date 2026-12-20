@@ -65,7 +65,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
  useEffect(()=>{go(0);open(null)},[revision]);
  useEffect(()=>{
    if(n<2||!visible||!play||zoom!==null)return;
-   const id=setInterval(()=>{if(!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},6500);
+   const id=setInterval(()=>{if(!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},2500);
    return ()=>clearInterval(id);
  },[n,play,visible,zoom,i]);
  if(!p)return <div className="cs-original">{children}</div>;

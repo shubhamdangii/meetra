@@ -8,7 +8,7 @@ assert.doesNotMatch(footer,/<button|Previous photo|Next photo|Pause slideshow|Pl
 assert.match(footer,/<time[^>]*dateTime=\{p\.day\}/,'event date is semantic and uses recorded day');
 assert.match(footer,/p\.day\s*&&/,'unknown dates are not fabricated');
 assert.match(src,/timeZone:"Asia\/Kolkata"/,'event date uses India time');
-assert.match(src,/setInterval\(/,'automatic rotation retained');
+assert.match(src,/setInterval\([^\n]*,2500\)/,'photo rotates every 2.5 seconds');
 assert.match(src,/ArrowRight/,'keyboard navigation retained');
 assert.match(src,/onPointerUp/,'swipe retained');
 assert.match(src,/<Lightbox photos=\{list\}/,'photo lightbox retained');
@@ -73,8 +73,9 @@ if(process.argv.includes('--browser')) (async()=>{
    const cards=rail.locator('.circular-carousel__card');
    await expect(cards).toHaveCount(10);
    const titles=rail.locator('.circular-carousel__front-title');
-   await expect(titles).toHaveCount(3);
-   await expect(titles.first()).toHaveCSS('background-color','rgb(255, 255, 255)');
+   await expect(titles).toHaveCount(5);
+   await expect(titles.first()).toHaveCSS('background-color','rgb(243, 255, 37)');
+   await expect(titles.first()).toHaveCSS('color','rgb(20, 20, 20)');
    for(const selector of ['#how','.home-past-experiences']){
     const section=page.locator(selector);
     await section.scrollIntoViewIfNeeded();
