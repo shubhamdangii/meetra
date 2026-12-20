@@ -11,11 +11,11 @@ import { usePublicContentPaths } from "./PublicEventLinks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
-import { eventAlbumPhotos } from "@/lib/eventAlbums";
+import { bhilwaraMeetupPhotos, eventAlbumPhotos } from "@/lib/eventAlbums";
 import { Lightbox, type Photo } from "./Photos";
 import { Gallery } from "./fx";
 import { compressImage } from "@/lib/imageCompress";
-import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, typePhotos, type MeetEvent } from "@/lib/events";
 import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
 
@@ -186,20 +186,39 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
   return { rows, loading: rows === null, error: error || catalog.error, reload: () => { catalog.reload(); setRevision(v => v+1); } };
 }
 
-export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
+// Reuse existing public gallery photos for the Solo archive only. The activity
+// match is illustrative; these files are never added to an event's own album.
+const communityPhotoType: Record<string, string> = {
+  books: "Books & Bites",
+  chai: "2AM Deep Talks",
+  music: "Open Mic",
+  night: "Open Mic",
+  games: "Boards & Chai",
+};
+
+function soloCommunityCover(row: DiaryRow, index: number) {
+  const photos = [...typePhotos(row.event_type), ...typePhotos(communityPhotoType[row.category])].filter(isPastEventPhoto);
+  return photos.length ? photos[index % photos.length] : bhilwaraMeetupPhotos[index % bhilwaraMeetupPhotos.length];
+}
+
+export function DiaryCards({ rows, showCommunityCovers = false }: { rows: DiaryRow[]; showCommunityCovers?: boolean }) {
   const { memories } = usePublicContentPaths();
   return (
     <div className="diaries">
-      {rows.map((d, i) => (
-        <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
-          <Link className="diary-card" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {d.cover ? <MemoryImage src={d.cover} alt="" loading="lazy" /> : <span className="memory-photo-unavailable">No photos yet</span>}
-            <span className="dc-n">{d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : d.photoSource === "album" ? "Event photo" : "Event listing"}</span>
-            <div><small>{DAY(new Date(d.starts_at))} · {cityName(d.city_slug)}</small><b>{d.title}</b></div>
-          </Link>
-        </motion.div>
-      ))}
+      {rows.map((d, i) => {
+        const communityCover = !d.cover && showCommunityCovers ? soloCommunityCover(d, i) : undefined;
+        const cover = d.cover || communityCover;
+        return (
+          <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
+            <Link className="diary-card" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {cover ? <MemoryImage src={cover} alt={communityCover ? "Photo from another Minglos meetup" : ""} loading="lazy" /> : <span className="memory-photo-unavailable">No photos yet</span>}
+              <span className="dc-n">{communityCover ? "Community photo" : d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : d.photoSource === "album" ? "Event photo" : "Event listing"}</span>
+              <div><small>{DAY(new Date(d.starts_at))} · {cityName(d.city_slug)}</small><b>{d.title}</b></div>
+            </Link>
+          </motion.div>
+        );
+      })}
     </div>
   );
 }

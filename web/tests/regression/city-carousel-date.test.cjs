@@ -43,6 +43,10 @@ if(process.argv.includes('--browser')) (async()=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
     if(op==='custom_plans' && u.searchParams.has('ends_at')) return r.fulfill({json:archiveRows});
+    if(op==='photo_diaries' && u.searchParams.has('order')) return r.fulfill({json:[{
+      plan_ref:'x1132-delhi-20261213',title:'Jibhi & Shoja Mountain Escape',city_slug:'delhi',
+      starts_at:'2026-12-13T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/4.webp',photos:2,
+    }]});
     return r.fulfill({json:op==='homepage_theme'?{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['date-1','date-2']}}:op==='cities'?[{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'delhi',name:'Delhi',is_live:true}]:op==='photo_diaries'?[{plan_ref:'delhi-photo-fixture',title:'Jibhi & Shoja Mountain Escape | 3D/2N',city_slug:'delhi',starts_at:'2026-12-20T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/3.webp'}]:op==='city_carousel_photos'?[{key:'date-1',src:base+'/images/recaps/gouransh-live-bhilwara/1.webp',caption:'Dated meetup first',day:'2026-12-06'},{key:'date-2',src:base+'/images/recaps/gouransh-live-bhilwara/2.webp',caption:'Dated meetup second',day:'2026-12-13'}]:[]});
    });
    await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
@@ -72,10 +76,17 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
    const cards=rail.locator('.circular-carousel__card');
    await expect(cards).toHaveCount(10);
-   const titles=rail.locator('.circular-carousel__front-title');
-   await expect(titles).toHaveCount(5);
-   await expect(titles.first()).toHaveCSS('background-color','rgb(243, 255, 37)');
-   await expect(titles.first()).toHaveCSS('color','rgb(20, 20, 20)');
+   const titledCards=cards.and(rail.locator('[data-front-title]'));
+   await expect(titledCards).toHaveCount(5);
+   const titleStrips=titledCards.locator('.circular-carousel__front-title');
+   await expect(titleStrips.first()).toHaveCSS('background-color','rgb(243, 255, 37)');
+   await expect(titleStrips.first()).toHaveCSS('color','rgb(20, 20, 20)');
+   assert.ok(await rail.evaluate(el => [...el.querySelectorAll('.circular-carousel__front-title')].every(title => {
+     const surface=title.parentElement, frame=surface.parentElement, photo=frame.querySelector('.circular-carousel__photo');
+     return frame.classList.contains('circular-carousel__frame') && getComputedStyle(frame).overflow==='hidden'
+       && surface.style.left===photo.style.left && surface.style.top===photo.style.top
+       && surface.style.width===photo.style.width && surface.style.height===photo.style.height;
+   })), 'neon captions share the curved photo tiles and stay clipped within each card');
    for(const selector of ['#how','.home-past-experiences']){
     const section=page.locator(selector);
     await section.scrollIntoViewIfNeeded();
@@ -89,6 +100,14 @@ if(process.argv.includes('--browser')) (async()=>{
     const archive=page.getByRole('region',{name:'Past Solo Meetups'});
     await expect(archive.getByText('Jibhi & Shoja Mountain Escape')).toBeVisible();
     await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
+    await expect(archive.getByText('Community photo', {exact:true})).toHaveCount(1);
+    const communityCover=archive.getByRole('img', {name:'Photo from another Minglos meetup'});
+    await expect(communityCover).toHaveCount(1);
+    await communityCover.scrollIntoViewIfNeeded();
+    await expect.poll(()=>communityCover.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+    const tripCard=archive.getByRole('link').filter({hasText:'Jibhi & Shoja Mountain Escape'});
+    await expect(tripCard.getByText('2 photos')).toBeVisible();
+    await expect(tripCard.getByRole('img')).toHaveAttribute('src',/gouransh-live-bhilwara\/4\.webp/);
     await expect(archive.getByText('Future Solo meetup')).toHaveCount(0);
     await expect(archive.getByText('Group meetup only')).toHaveCount(0);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city'))),'bhilwara');

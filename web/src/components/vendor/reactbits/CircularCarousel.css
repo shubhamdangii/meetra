@@ -291,17 +291,21 @@
   margin-top: 8px;
 }
 
+/* Use the same offset and tile clipping as the photo, including rounded edges. */
+.circular-carousel__title-surface {
+  position:absolute;
+  pointer-events:none;
+}
+
 .circular-carousel__front-title {
   position:absolute;
+  inset:auto 0 0;
   box-sizing:border-box;
-  transform:translateY(-100%) translateZ(3px);
-  backface-visibility:hidden;
   pointer-events:none;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
   padding:7px 7px 8px;
-  border-radius:0 0 var(--cc-radius) var(--cc-radius);
   background:var(--neon,#f3ff25);
   color:#141414;
   border-top:1px solid #181818;

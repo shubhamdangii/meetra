@@ -861,7 +861,7 @@ const CircularCarousel = ({
   const current = itemAt(list[active] || list[0], active);
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
 
-  const renderTile = (item, tile, back, index) => {
+  const renderTile = (item, tile, back, index, showTitle = false) => {
     const strip = back ? tile.total - 1 - tile.index : tile.index;
     const first = strip === 0;
     const last = strip === tile.total - 1;
@@ -915,6 +915,11 @@ const CircularCarousel = ({
           )}
           {back && <div className="circular-carousel__inner" />}
           <div className="circular-carousel__shade" />
+          {showTitle && (
+            <div className="circular-carousel__title-surface" style={photoStyle}>
+              <span className="circular-carousel__front-title">{item.title}</span>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -954,6 +959,7 @@ const CircularCarousel = ({
             <div ref={ringRef} className="circular-carousel__ring">
               {list.map((loaded, index) => {
                 const item = itemAt(loaded, index);
+                const showTitle = frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2;
                 return (
                 <div
                   key={index}
@@ -963,15 +969,13 @@ const CircularCarousel = ({
                   className="circular-carousel__card"
                   data-cc-index={index}
                   data-tone={item.tone}
+                  data-front-title={showTitle ? "" : undefined}
                   role="group"
                   aria-roledescription="slide"
                   aria-label={`${item.title || item.alt || `Image ${index + 1}`}${item.badge ? `, ${item.badge}` : ""}, ${index + 1} of ${count}`}
                 >
-                  {tiles.map(tile => renderTile(item, tile, false, index))}
+                  {tiles.map(tile => renderTile(item, tile, false, index, showTitle))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
-                  {frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2 &&
-                    <span aria-hidden="true" className="circular-carousel__front-title"
-                      style={{ width: cardW, left: -cardW / 2, top: cardH / 2 }}>{item.title}</span>}
                   {item.badge && <span aria-hidden="true" className="circular-carousel__status"
                     style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>

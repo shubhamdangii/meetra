@@ -301,7 +301,7 @@ function PastSolo() {
     {error ? <div role="alert">{error} <button className="btn btn-white" onClick={reload}>Retry</button></div>
       : loading ? <p role="status">Loading past events…</p>
       : rows?.length ? <>
-        <DiaryCards rows={rows.slice(0,limit)} />
+        <DiaryCards rows={rows.slice(0,limit)} showCommunityCovers />
         {rows.length > limit && <button className="btn btn-white" onClick={()=>setLimit(n=>n+8)}>More past events</button>}
       </> : <p>No past Solo meetups to show yet.</p>}
   </section>;
