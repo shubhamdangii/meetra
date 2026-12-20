@@ -41,6 +41,8 @@ export async function publicDiaryCovers(): Promise<LandingShot[]> {
   });
 }
 
+// Reuse the locale formatter: constructing one per photo is expensive on mobile.
+let eventDayFormatter: Intl.DateTimeFormat | undefined;
 export function landingShots(selectedCity: string, liveCities: readonly string[], curated: LandingShot[], diaries: LandingShot[]) {
   const cities = [...new Set([selectedCity, ...(liveCities.length ? liveCities : Object.keys(snapshots)), ...diaries.map(shot => shot.city)])]
     .filter(city => city && city !== "all");
@@ -49,7 +51,7 @@ export function landingShots(selectedCity: string, liveCities: readonly string[]
   const candidates = [...curated, ...cities.flatMap(city => localShots(city).map(shot => ({ ...shot, city }))), ...diaries];
   for (const shot of candidates) {
     const time = shot.day ? Date.parse(shot.day) : NaN;
-    const day = Number.isFinite(time) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(time) : "";
+    const day = Number.isFinite(time) ? (eventDayFormatter ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" })).format(time) : "";
     const event = [shot.city, shot.caption.trim().toLowerCase(), day].join("|");
     if (seen.has(event)) continue;
     seen.add(event);

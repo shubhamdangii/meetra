@@ -12,6 +12,24 @@ assert.match(read('src/components/Home.tsx'),/near && ready && customLoaded \? l
 for(const f of ['src/components/plans.tsx','src/components/pages/LoginPage.tsx']){
  assert.doesNotMatch(read(f),/^import QRCode from/m);assert.match(read(f),/import\("qrcode"\)/);
 }
+// Verify date deduplication and alternating city order remain identical across IST midnight.
+const cityPhotos=read('src/lib/cityPhotos.ts');
+const source=cityPhotos.slice(cityPhotos.indexOf('let eventDayFormatter:'),cityPhotos.length);
+const impl=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+const fixture=[{key:'a1',src:'/a',caption:'Same meetup',day:'2026-12-19T18:29:00Z',city:'a'},
+ {key:'a2',src:'/b',caption:'Same meetup',day:'2026-12-19T18:30:00Z',city:'a'},
+ {key:'a3',src:'/c',caption:'Same meetup',day:'2026-12-20T00:00:00Z',city:'a'},
+ {key:'a4',src:'/d',caption:'No date',day:null,city:'a'},
+ {key:'b1',src:'/e',caption:'Other meetup',day:'2026-12-20',city:'b'}];
+let created=0;
+function CountingFormatter(...args){created++;return new Intl.DateTimeFormat(...args);}
+const api={};
+new Function('exports','snapshots','localShots','Intl',impl)(api,{},()=>[],{DateTimeFormat:CountingFormatter});
+const actual=api.landingShots('a',['a','b'],fixture,[]);
+assert.deepEqual(actual.map(p=>p.key),['a1','b1','a2','a4']);
+assert.deepEqual(api.landingShots('a',['a','b'],fixture,[]),actual);
+assert.equal(created,1,'one locale formatter shared across photos and renders');
+console.log('IST event deduplication and carousel ordering unchanged: PASS');
 async function run(){
  const src=read('src/components/CommunityDiscovery.tsx');
  const fn=ts.transpileModule(src.slice(src.indexOf('const privateReads'),src.indexOf('export function useTribes')), {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
