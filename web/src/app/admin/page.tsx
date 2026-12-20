@@ -1,3 +1,4 @@
+import "@/app/route-styles/workspaces.css";
 import type { Metadata } from "next";
 import AdminPage from "@/components/pages/AdminPage";
 

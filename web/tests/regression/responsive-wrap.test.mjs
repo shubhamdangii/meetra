@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--no-sandbox"] });
 const base = new URL("../../", import.meta.url);
-const cssPaths = ["public/styles.css", "public/mobile.css", "public/spacing-explore.css", "public/mobile-discovery.css","public/your-plans.css","public/customer-ux.css","public/typography.css","public/free-booking.css","src/app/landing-desktop.css","src/components/host/host-studio.css","src/components/pages/admin-premium.css","public/responsive-wrap.css"];
+const cssPaths = ["src/app/route-styles/workspaces.css","public/styles.css", "public/mobile.css", "public/spacing-explore.css", "public/mobile-discovery.css","public/your-plans.css","public/customer-ux.css","public/typography.css","public/free-booking.css","src/app/landing-desktop.css","src/components/host/host-studio.css","src/components/pages/admin-premium.css","public/responsive-wrap.css"];
 const css = (await Promise.all(cssPaths.map(p => readFile(new URL(p, base), "utf8")))).join("\n");
 const labels = ["All meetups","Free booking","Food & cafés","Sports","Games & talk","Nightlife","City outings","Art","Chai","Music","Books","Workshops","Bhajan & Bhakti","Fitness & yoga","Film","Trips","Tech","Dance","Comedy","Networking","Volunteering"];
 const buttons = labels.map(l => "<button>"+l+"</button>");

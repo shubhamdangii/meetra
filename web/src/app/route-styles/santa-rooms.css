@@ -1,0 +1,119 @@
+.wrap.santa{padding-bottom:48px;max-width:880px}
+.santa .back-btn{margin-top:18px}
+.santa-head{padding:clamp(24px,4vw,44px) 0 18px}
+.santa-head .eyebrow{color:var(--muted)}
+.santa-head h1{font-size:clamp(32px,4.6vw,56px);line-height:1.04;margin:10px 0 10px;text-wrap:balance}
+.santa-head h1 .serif{color:var(--olive)}
+.santa-head p{color:var(--muted);max-width:560px}
+.santa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:start}
+.santa-card{display:flex;flex-direction:column;gap:12px;margin-top:18px;padding:22px;border-radius:26px;background:var(--paper);border:1px solid var(--bd);box-shadow:var(--sh)}
+.santa-grid .santa-card{margin-top:0}
+.santa-card h2{font-size:22px;letter-spacing:-.03em}
+.santa-card .btn{align-self:flex-start}
+.santa-field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13px}
+.santa-field small{font-weight:500;color:var(--muted)}
+.santa-field input,.santa-field select,.santa-cap{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--faded);background:var(--paper);font-size:16px;font-weight:500;width:100%}
+.santa-field input:focus,.santa-field select:focus,.santa-cap:focus{outline:0;border-color:var(--olive);box-shadow:0 0 0 3px rgba(94,107,59,.18)}
+.santa-check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.santa-check input{width:20px;height:20px;accent-color:var(--olive)}
+.santa-err{margin:8px 0;padding:12px 16px;border-radius:14px;background:#F6E1D8;color:#7A2F22;font-weight:600}
+.santa-mine{margin-top:28px}
+.santa-mine h2{font-size:22px;margin-bottom:10px}
+.santa-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:10px 16px;border-top:1px solid var(--bd)}
+.santa-row:hover{background:var(--sage-2)}
+.santa-row small{color:var(--muted)}
+.santa-count{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px;border-radius:26px;background:var(--sage);text-align:center}
+.santa-count .eyebrow{color:var(--muted)}
+.santa-count>span:last-child{color:var(--muted);font-size:14px}
+.santa-count.done b{font-family:var(--display);font-size:24px;letter-spacing:-.03em}
+.santa-digits{display:flex;gap:10px}
+.santa-digits span{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:10px 6px;border-radius:16px;background:var(--cream)}
+.santa-digits b{font-family:var(--display);font-weight:800;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.santa-digits small{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.santa-code{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;border-radius:18px;background:var(--sage-2)}
+.santa-code span{font-size:13px;font-weight:700;color:var(--muted)}
+.santa-code b{font-family:var(--display);font-size:26px;letter-spacing:.12em}
+.santa-players{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.santa-players li{display:flex;justify-content:space-between;align-items:center;min-height:48px;border-top:1px solid var(--bd)}
+.santa-x{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--muted)}
+.santa-x:hover{background:var(--sage-2);color:var(--terra)}
+.santa-me{align-items:center;text-align:center;background:var(--tint);border:0}
+.santa-me .btn{align-self:center}
+.santa-me .eyebrow{color:var(--muted)}
+.santa-name{font-family:var(--serif)!important;font-style:italic;font-weight:500;font-size:clamp(34px,6vw,52px)!important;color:var(--terra);letter-spacing:-.02em}
+.santa-mysanta{color:var(--muted);font-size:14px}
+.santa-mysanta b{color:var(--ink)}
+.santa-pairs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}
+.santa-pairs li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--cream)}
+.santa-pairs li span[aria-hidden]{color:var(--terra);font-weight:800}
+.santa-inline{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.santa-inline .santa-field{flex:1 1 240px}
+.santa-del{align-self:flex-start;min-height:44px;font-weight:700;color:var(--terra);text-decoration:underline;text-underline-offset:4px}
+.santa-upload{display:flex;flex-direction:column;gap:10px}
+.santa-upload .btn{cursor:pointer}
+.santa-upload .is-busy{opacity:.7;pointer-events:none}
+.santa-empty{color:var(--muted)}
+.santa-posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}
+.santa-post{margin:0;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:var(--cream);border:1px solid var(--bd)}
+.santa-post img,.santa-post video{width:100%;aspect-ratio:4/5;object-fit:cover;background:var(--sage)}
+.santa-missing{display:grid;place-items:center;aspect-ratio:4/5;color:var(--muted);background:var(--sage-2)}
+.santa-post figcaption{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px}
+.santa-post figcaption small{color:var(--muted)}
+.santa-post figcaption p{font-size:14px}
+.santa-votes{display:flex;flex-wrap:wrap;gap:6px}
+.santa-votes .pill{min-height:44px;padding:0 12px;font-size:13px}
+.santa-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.santa-cat{padding:16px;border-radius:18px;background:var(--cream)}
+.santa-cat h3{font-size:17px;margin-bottom:8px}
+.santa-cat ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.santa-cat li b{display:block}
+.santa-cat li small{display:block;color:var(--muted);font-size:12px}
+.santa-cat li span{font-size:13px;font-weight:700;color:var(--olive)}
+.santa-host{background:transparent;box-shadow:none}
+@media (max-width:420px){.santa-digits{gap:6px}.santa-digits span{min-width:56px}}
+.santa-count{background:var(--olive);color:#fff}
+.santa-count .eyebrow,.santa-count>span:last-child{color:rgba(255,255,255,.8)}
+.santa-digits span{background:rgba(255,255,255,.1)}
+.santa-digits b{color:var(--neon)}
+.santa-digits small{color:rgba(255,255,255,.75)}
+.santa-me{background:var(--neon)}
+.santa-name{font-family:var(--display)!important;font-weight:800;color:var(--olive)}
+.santa-room-panel{gap:16px}
+.santa-room-title{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.santa-room-title h2{margin:2px 0 0}
+.santa-room-pill{padding:7px 10px;border-radius:99px;background:#f0f1e9;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.santa-room-pill.in_progress{background:#fff4d0;color:#71570a}
+.santa-room-pill.completed{background:#e9f3e5;color:#356c3c}
+.santa-room-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.santa-room-metrics>div{display:grid;gap:3px;padding:12px;border:1px solid var(--bd);border-radius:15px;background:#fff}
+.santa-room-metrics b{font-size:21px;color:var(--olive)}
+.santa-room-metrics small{font-size:10px;color:var(--muted)}
+.santa-window-status{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:13px;font-size:12px;font-weight:750;color:var(--muted)}
+.santa-window-status.open{background:#f1f6e8;color:#446b35;border-color:#d5e1c5}
+.santa-window-status small{margin-left:auto;font-size:10px;font-weight:600}
+.santa-live-dot{width:8px;height:8px;border-radius:50%;background:#aaa}
+.santa-window-status.open .santa-live-dot{background:#51a54e;box-shadow:0 0 0 4px rgba(81,165,78,.12)}
+.santa-window-actions{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.santa-window-actions .santa-field{margin:0;min-width:130px}
+.santa-window-actions select{min-height:40px}
+.santa-requests h3,.santa-roster h3,.santa-next-round h3{font-size:15px;margin:0 0 6px}
+.santa-request{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--bd)}
+.santa-request>span{display:grid;gap:3px}
+.santa-request>span b{font-size:13px}
+.santa-request>span small{font-size:10px;color:var(--muted)}
+.santa-request>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.santa-roster .santa-players li{gap:8px;flex-wrap:wrap;padding:7px 0}
+.santa-roster-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.santa-roster-actions .linkish{font-size:10px;font-weight:750}
+.santa-presence{display:inline-flex;vertical-align:middle;margin-left:5px;padding:3px 7px;border-radius:99px;background:#edf4e8;color:#477144;font-size:9px;font-style:normal;font-weight:800;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
+.santa-presence.disconnected{background:#fff1d4;color:#8a6420}
+.santa-presence.left,.santa-presence.removed{background:#f3e9e8;color:#9b4f51}
+.santa-presence.next-round{background:#e9eafa;color:#545f9e}
+.santa-next-round{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;padding-top:13px;border-top:1px solid var(--bd)}
+.santa-next-round h3{grid-column:1/-1;margin-bottom:0}
+.santa-next-round .santa-field{margin:0}
+.santa-late-state{border-color:#dce3cb;background:linear-gradient(140deg,#fff 0%,#f7f8ef 100%)}
+.santa-late-state h2{margin:1px 0 0;font-size:21px}
+.santa-late-state p{margin:0;color:var(--muted);font-size:13px}
+@media(max-width:620px){.santa-room-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.santa-request{align-items:flex-start;flex-direction:column}.santa-request>div{justify-content:flex-start}.santa-roster .santa-players li{align-items:flex-start;flex-direction:column}.santa-roster-actions{justify-content:flex-start}.santa-next-round{grid-template-columns:1fr}.santa-next-round h3{grid-column:1}.santa-next-round .btn{justify-self:start}}
+@media(prefers-reduced-motion:reduce){.santa-live-dot{box-shadow:none}}

@@ -12,6 +12,23 @@ assert.match(read('src/components/Home.tsx'),/near && ready && customLoaded \? l
 for(const f of ['src/components/plans.tsx','src/components/pages/LoginPage.tsx']){
  assert.doesNotMatch(read(f),/^import QRCode from/m);assert.match(read(f),/import\("qrcode"\)/);
 }
+// Route styles must arrive with the static route, including for visitors without JavaScript.
+function exportedCss(route){
+ const html=read(`out/${route}index.html`);
+ return [...html.matchAll(/<link rel="stylesheet" href="[^"]*\/(_next\/static\/chunks\/[^"]+\.css)"/g)]
+  .map(([,file])=>read(`out/${file}`)).join("");
+}
+const homeCss=read('out/site.css')+exportedCss('');
+for(const [route,selector] of [
+ ['admin/','.adm-tabs'],['host/','.creator-live-stats'],['host/shared/','.ci-frame'],
+ ['host-profile/','.hp2-verified'],['games/trivia/','.gm-stage'],
+ ['santa/','.santa-room-metrics'],['merch/','.mx-grid'],
+]){
+ assert.ok(!homeCss.includes(selector+'{'),`${selector} stays off the homepage`);
+ assert.ok(exportedCss(route).includes(selector+'{'),`${route} exports ${selector}`);
+}
+console.log('Route styles load with their static page and stay out of the homepage: PASS');
+
 async function run(){
  const src=read('src/components/CommunityDiscovery.tsx');
  const fn=ts.transpileModule(src.slice(src.indexOf('const privateReads'),src.indexOf('export function useTribes')), {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;

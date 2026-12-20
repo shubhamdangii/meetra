@@ -1,3 +1,4 @@
+import "@/app/route-styles/host-profile.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import HostProfilePage from "@/components/pages/HostProfilePage";

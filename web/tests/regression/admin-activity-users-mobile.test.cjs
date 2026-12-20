@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
-const css = ["public/styles.css","public/mobile.css","src/app/member-ui.css","src/components/pages/admin-premium.css","src/components/admin/users.css"].map(p=>fs.readFileSync(path.join(root,p),"utf8")).join("\n");
+const css = ["src/app/route-styles/workspaces.css","public/styles.css","public/mobile.css","src/app/member-ui.css","src/components/pages/admin-premium.css","src/components/admin/users.css"].map(p=>fs.readFileSync(path.join(root,p),"utf8")).join("\n");
 const long = "very-long-account-identifier-".repeat(5)+"@example.test";
 const select = '<select class="select"><option>Ahmedabad and Gandhinagar</option></select>';
 const activity = '<section class="admin-activity"><p class="adm-note">Every action is recorded here.</p><div class="adm-bar activity-filters">'+select+'<input class="adm-search" placeholder="Search activity"><button class="btn btn-white btn-sm">Refresh</button></div><div class="act-list"><button class="act-item open"><span class="act-ic">✓</span><span class="act-main"><span class="act-top"><span class="act-pill">Updated</span><small>3:15 PM · '+long+'</small></span><b>Event details changed</b><div class="act-chg"><div><b>previous_meeting_instructions</b><span><s>'+long+'</s> → '+long+'</span></div><p>'+long+'</p></div></span></button></div><div class="pager"><button>Previous</button><span>Page 12 of 50</span><button>Next</button></div></section>';

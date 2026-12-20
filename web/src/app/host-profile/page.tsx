@@ -1,3 +1,4 @@
+import "@/app/route-styles/host-profile.css";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import { brandPreviewPath } from "@/lib/brand-share";
