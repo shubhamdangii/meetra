@@ -148,5 +148,38 @@ if(process.argv.includes('--browser')) (async()=>{
    console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
    await ctx.close();
   }
+  const motion=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
+  await motion.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.fulfill({json:[]}));
+  await motion.routeWebSocket('**/*',s=>s.close());
+  const seasonalPage=await motion.newPage();
+  await seasonalPage.clock.setFixedTime(new Date('2026-12-20T12:00:00+05:30'));
+  await seasonalPage.goto(origin+base+'/events/',{waitUntil:'domcontentloaded'});
+  const sleigh=seasonalPage.locator('[data-seasonal-sleigh]');
+  await expect(sleigh).toHaveCSS('pointer-events','none');
+  const flights=await sleigh.evaluate(el=>new Promise((resolve,reject)=>{
+   const observed=new Set(), starts=[];
+   const timeout=setTimeout(()=>reject(new Error('Santa did not fly three times')),11000);
+   function sample(now){
+    const flight=el.getAnimations()[0];
+    if(flight&&!observed.has(flight)){
+     observed.add(flight);
+     starts.push({now,entry:flight.effect.getKeyframes()[0].transform});
+    }
+    if(starts.length===3){clearTimeout(timeout);resolve(starts);return;}
+    requestAnimationFrame(sample);
+   }
+   requestAnimationFrame(sample);
+  }));
+  assert.ok(new Set(flights.map(flight=>flight.entry)).size>1,'sleigh changes its approach');
+  for(let i=1;i<flights.length;i++) assert.ok(Math.abs(flights[i].now-flights[i-1].now-3000)<350,'sleigh starts a new pass every three seconds');
+  await seasonalPage.emulateMedia({reducedMotion:'reduce'});
+  await expect(sleigh).toBeHidden();
+  await seasonalPage.clock.setFixedTime(new Date('2026-12-27T00:00:00+05:30'));
+  await seasonalPage.emulateMedia({reducedMotion:'no-preference'});
+  await seasonalPage.reload({waitUntil:'domcontentloaded'});
+  await expect(sleigh).toHaveCSS('opacity','0');
+  await expect(sleigh.locator('img')).not.toHaveAttribute('src',/santa-sleigh/);
+  console.log('PASS seasonal sleigh: changing approaches, three-second cadence, reduced motion and IST expiry');
+  await motion.close();
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -10,6 +10,7 @@ import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
+import SeasonalSleigh from "@/components/SeasonalSleigh";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
@@ -95,6 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </AppProvider>
           </PublicEventLinks>
         </AuthProvider>
+        <SeasonalSleigh />
       </body>
     </html>
   );
