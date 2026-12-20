@@ -437,7 +437,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     const name = hostId ? hosts.find((h) => String(h.id) === hostId)?.name ?? "host" : "no host yet";
     const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: e.id, p_payload: { host_id: hostId ? Number(hostId) : null }, p_note: `Assign host: ${name}` });
     if (error) return toast("⚠️ " + error.message);
-    toast(`${data} done ✓ The new host is set`); setHostFor(null); onChange?.();
+    toast(`${data} · Check event details before approving seats.`); setHostFor(null); onChange?.();
   }
 
   function openQuick(e: LibEvent, kind: "time" | "place") {
@@ -699,7 +699,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                   <span className="lib-av" aria-hidden="true">{initials(h.name)}</span><span className="nm">{h.name}</span>{cur ? <em>Current ✓</em> : <i aria-hidden="true">›</i>}
                 </motion.button>;
               })}
-              {!list.length && <p className="muted">No active hosts in {cityName(hostFor.city_slug)} yet. Add one in the Hosts tab.</p>}
+              {!list.length && <p className="muted">No eligible hosts in {cityName(hostFor.city_slug)}. Check the host’s linked account in Hosts.</p>}
               {hostFor.host_id != null && <button type="button" className="lib-nohost" onClick={() => assignHost(hostFor, "")}>Remove host (show &quot;Host announced soon&quot;)</button>}
             </div>
           </>;
