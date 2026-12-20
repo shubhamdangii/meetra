@@ -1,0 +1,27 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sleigh {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: clamp(156px, 46vw, 300px);
+  aspect-ratio: 1832 / 426;
+  opacity: 0;
+}
+
+.sleigh img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: scaleX(-1);
+  filter: drop-shadow(0 3px 3px #25311140);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay { display: none; }
+}
