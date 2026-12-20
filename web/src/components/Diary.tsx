@@ -171,7 +171,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
-      if (soloOnly && !isPastSoloEvent(p.plan_ref, p.tags ?? [])) return [];
+      if (soloOnly && !isPastSoloEvent(p.tags ?? [])) return [];
       if (!isPublicEventTitle(p.title) || p.is_active === false || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);

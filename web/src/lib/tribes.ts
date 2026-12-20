@@ -9,10 +9,10 @@ export const TRIBES = [
 ] as const;
 export const SOLO_TAG = "Come Alone Club";
 
-// Historical trip predates the Solo tag. The exception belongs to the public
-// archive and does not change the trip's booking policy.
-export function isPastSoloEvent(planRef: string, tags: string[]) {
-  return planRef === "x1132-delhi-20261213" || isSoloEvent({ tags });
+// Older listings can carry the Solo friendly label instead of the Club tag.
+// Use both in the archive while keeping upcoming booking eligibility unchanged.
+export function isPastSoloEvent(tags: string[]) {
+  return isSoloEvent({ tags }) || tags.some(tag => tag.trim().toLowerCase() === "solo friendly");
 }
 export function isSoloEvent(e: { tags: string[] }) {
   return e.tags.some(t => t.trim().toLowerCase() === SOLO_TAG.toLowerCase());

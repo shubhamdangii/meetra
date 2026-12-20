@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { landingCards, landingCardTone } from "../../src/lib/landing-carousel";
-import { isPastSoloEvent } from "../../src/lib/tribes";
+import { isPastSoloEvent, isSoloEvent } from "../../src/lib/tribes";
 import type { MeetEvent } from "../../src/lib/events";
 
 const now = Date.parse("2026-12-12T12:00:00Z");
@@ -55,8 +55,9 @@ test("interests rank upcoming cards without moving live cards or changing the de
 });
 
 
-test("the completed Jibhi trip is recognized in the Solo archive without changing future booking eligibility", () => {
-  expect(isPastSoloEvent("x1132-delhi-20261213", [])).toBe(true);
-  expect(isPastSoloEvent("new-solo-event", ["Come Alone Club"])).toBe(true);
-  expect(isPastSoloEvent("unmarked-trip", [])).toBe(false);
+test("the past Solo archive includes both Club and older Solo friendly events", () => {
+  expect(isPastSoloEvent(["Come Alone Club", "Mountains"])).toBe(true);
+  expect(isPastSoloEvent([" Solo friendly ", "Coffee"])).toBe(true);
+  expect(isPastSoloEvent(["Small group"])).toBe(false);
+  expect(isSoloEvent({ tags: ["Solo friendly"] })).toBe(false);
 });

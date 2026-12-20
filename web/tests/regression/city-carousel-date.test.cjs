@@ -33,8 +33,8 @@ if(process.argv.includes('--browser')) (async()=>{
    const ctx=await browser.newContext({...(width<600?devices['Pixel 7']:{}),viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',s=>s.close());
    const archiveRows=[
-    ['x1132-delhi-20261213','Jibhi & Shoja Mountain Escape','delhi',[]],
-    ['x-solo-jaipur','Solo meetup in Jaipur','jaipur',['Come Alone Club']],
+    ['x1132-delhi-20261213','Jibhi & Shoja Mountain Escape','delhi',['Come Alone Club']],
+    ['x-solo-jaipur','Solo meetup in Jaipur','jaipur',['Solo friendly']],
     ['x-solo-new','Future Solo meetup','mumbai',['Come Alone Club']],
     ['x-group-only','Group meetup only','bhilwara',[]],
    ].map(([plan_ref,title,city_slug,tags])=>({plan_ref,title,city_slug,tags,category:'other',status:'approved',is_active:true,
