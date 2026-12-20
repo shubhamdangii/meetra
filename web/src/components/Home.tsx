@@ -1,11 +1,9 @@
 "use client";
 import {CityCarousel} from "./CityCarousel";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
-import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -16,8 +14,7 @@ import { CONFIG } from "@/lib/config";
 import { CATEGORIES, REVIEWS } from "@/lib/data";
 import { NotHost } from "./host/useIsHost";
 import { DOW, MON, PRICE_BANDS, bookingClosesAt, bookingState, endsAt, isExploreEvent, eventPhase, eventSeriesKey, priceOk, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, type MeetEvent, cityName, eventUrl, hostLine, hostNames, momentPhotos, relDay, typeCover, startsAt, runningCover } from "@/lib/events";
-import { MemoryImage, useDiaries, useHostedMemories } from "./Diary";
-import { pastEventPhoto } from "@/lib/pastEventPhotos";
+import { MemoryImage, useHostedMemories } from "./Diary";
 import { PhotoStrip } from "./Photos";
 import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHost } from "@/lib/publicData";
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
@@ -29,10 +26,6 @@ import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-c
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
-import { DEFAULT_TRENDING_GAME, TRENDING_GAMES, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
-import { HomepageGameCarousel } from "./HomepageGameCarousel";
-import { EXTRA_GAMES } from "@/lib/extra-games";
-import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "./themes/useTheme";
 import { Charm, colors } from "./themes/Artwork";
 import { themes, months, type Setting } from "@/lib/site-themes";
@@ -40,6 +33,7 @@ import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
 
+import { useNearby } from "./useNearby";
 import type { CarouselController } from "./vendor/reactbits/CircularCarousel";
 const CircularCarousel = lazy(() => import("./vendor/reactbits/CircularCarousel"));
 
@@ -736,25 +730,6 @@ function useLandingCarouselCounts(cards: LandingCard[], now: number) {
   return usePlanCounts(refs);
 }
 
-// Mount costly controls only when their reserved space approaches the viewport.
-function useNearby<T extends HTMLElement>(margin: number) {
-  const ref = useRef<T>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || !("IntersectionObserver" in window)) { setNear(true); return; }
-    const watcher = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        watcher.disconnect();
-        setNear(true);
-      }
-    }, { rootMargin: `${margin}px 0px` });
-    watcher.observe(node);
-    return () => watcher.disconnect();
-  }, [margin]);
-  return [ref, near] as const;
-}
-
 export function Deck() {
   const [preview, near] = useNearby<HTMLDivElement>(80);
   const { catalogError, customLoaded, city } = useApp();
@@ -1024,61 +999,6 @@ export function LaptopCategories() {
   </section>;
 }
 
-/* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
-export function Overheard() {
-  const [ref, near] = useNearby<HTMLDivElement>(800);
-  return near ? <VisibleReviews /> : <div ref={ref} aria-hidden="true" />;
-}
-function ReviewThumbnail({ photo, cover }: { photo: string | null; cover: string | null }) {
-  const brand = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/compact.webp`;
-  const preferred = photo || cover || brand;
-  const [src, setSrc] = useState(preferred);
-  useEffect(() => setSrc(preferred), [preferred]);
-  return <img className={`oh-thumb${src === brand ? " oh-brand-thumb" : ""}`}
-    src={src} alt={src === brand ? "Minglos" : src === photo ? "Photo from this event" : "Event cover"}
-    {...responsiveImage(src, "72px")} width={72} height={72} loading="lazy" decoding="async"
-    onError={() => { if (src !== brand) setSrc(brand); }} />;
-}
-function VisibleReviews() {
-  const { events: publicPaths } = usePublicContentPaths();
-  const { city, byId } = useApp();
-  const { data: reviews, loaded } = useFeaturedReviews(city);
-  const diaries = useDiaries(city);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  if (!loaded) return <span data-page-pending="true" aria-hidden="true" />;
-  if (!reviews.length) return null;
-  return (
-    <section className="wrap sec overheard">
-      <div className="sec-head"><div><h2 className="h2">Overheard at the table.</h2><p className="muted">Real people. Real Minglos moments.</p></div></div>
-      <Gallery label="Reviews" auto={3500}>
-        {reviews.map((r, k) => {
-          const e = byId(r.plan_ref);
-          const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
-          const photo = pastEventPhoto(r.plan_ref, diaries?.find(d => d.plan_ref === r.plan_ref)?.cover);
-          const cover = e ? coverOf(e) : null;
-          const id = r.first_name + r.created_at + k;
-          const comment = r.comment ?? "";
-          const long = comment.length > 95, open = expanded === id;
-          return (
-            <figure key={id} className="oh-card">
-              <span className="oh-stars" aria-label={`${r.rating} out of 5`}>{"★".repeat(Math.max(0, Math.min(5, r.rating)))}</span>
-              <div className="oh-top">
-                <blockquote>“{long && !open ? comment.slice(0, 95).trimEnd() + "…" : comment}”</blockquote>
-                <ReviewThumbnail photo={photo} cover={cover} />
-              </div>
-              {long && <button type="button" className="oh-read" aria-expanded={open} onClick={()=>setExpanded(open ? null : id)}>{open ? "Show less" : "Read full review"}</button>}
-              <figcaption>
-                <span><b>{r.first_name}</b>{title}</span>
-                <Link prefetch={false} href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
-              </figcaption>
-            </figure>
-          );
-        })}
-      </Gallery>
-    </section>
-  );
-}
-
 /* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
 function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: boolean }) {
   const { events: publicPaths } = usePublicContentPaths();
@@ -1162,78 +1082,6 @@ export function BeenThere() {
           </Link>
         ))}
       </Gallery> : <div className="been-empty">Real photos from hosted meetups will appear here.</div>}
-    </section>
-  );
-}
-
-/* ---------- Trending games ---------- */
-// Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
-const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
-const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.id, game.name]));
-const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
-
-export function HomepageTrendingGames() {
-  const [section, near] = useNearby<HTMLElement>(400);
-  const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
-  const [ranks, setRanks] = useState<TrendingRank[]>([]);
-  useEffect(() => {
-    if (!near) return;
-    let active = true, version = 0;
-    const sb = getSupabase();
-    if (!sb) return;
-    const load = async () => {
-      const current = ++version;
-      const [picked, counts] = await Promise.allSettled([
-        sb.rpc("homepage_trending_game"),
-        sb.rpc("game_play_counts"),
-      ]);
-      if (!active || current !== version) return;
-      if (picked.status === "fulfilled" && !picked.value.error && trendingGame(picked.value.data)) {
-        setFeatured(picked.value.data as string);
-      }
-      if (counts.status === "fulfilled" && !counts.value.error && Array.isArray(counts.value.data)) {
-        setRanks(counts.value.data as TrendingRank[]);
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, 60000);
-    const visible = () => { if (!document.hidden) void load(); };
-    document.addEventListener("visibilitychange", visible);
-    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [near]);
-  const game = trendingGame(featured)!;
-  const isSanta = game.id === DEFAULT_TRENDING_GAME;
-  const rankedPicks = ranks
-    .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
-    .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
-    .map(row => row.game_id);
-  const carouselGames = [...new Set([...EXTRA_GAMES.map(game => game.id), ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
-    .filter(id => id !== game.id && homeGames.has(id))
-    .map(id => ({ id, name: homeGames.get(id)! }));
-  carouselGames.push({ id: game.id, name: game.name });
-  const cover = trendingCover(game.id);
-  const gameHref = gamePath(game.id);
-  return (
-    <section ref={section} className="wrap trend-sec" aria-labelledby="trend-h">
-      <Reveal className="trend">
-        {isSanta && <span className="trend-snow" aria-hidden="true">
-          {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
-        </span>}
-        <div className="trend-txt">
-          <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
-          <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
-          <div className="trend-ctas">
-            <Link prefetch={false} className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
-            <Link prefetch={false} className="trend-link" href={isSanta ? "/santa/" : `/play/?game=${game.id}`}>Play online with friends</Link>
-          </div>
-        </div>
-        <Link prefetch={false} href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
-        </Link>
-      </Reveal>
-      {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
 }

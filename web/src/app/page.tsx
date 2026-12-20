@@ -10,7 +10,10 @@ import { FamiliarFaces } from "@/components/FamiliarFaces";
 import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
-import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, HomepageTrendingGames, TripBanner } from "@/components/Home";
+import { Hosts, HowItWorks, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, TripBanner } from "@/components/Home";
+import { DeferredHomepageReviews, DeferredHomepageTrending } from "@/components/DeferredHomepageSections";
+import { HomepageTrendingPromo } from "@/components/HomepageTrendingPromo";
+import { DEFAULT_TRENDING_GAME, trendingGame } from "@/lib/trending-games";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
 import { NotHost } from "@/components/host/useIsHost";
@@ -47,13 +50,15 @@ export default async function HomePage() {
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
         <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
-        <Suspense fallback={null}><HomepageTrendingGames /></Suspense>
+        <DeferredHomepageTrending>
+          <HomepageTrendingPromo game={trendingGame(DEFAULT_TRENDING_GAME)!} />
+        </DeferredHomepageTrending>
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>
         <Suspense fallback={null}><LaptopCategories /></Suspense>
         <Suspense fallback={null}><PriceRows /></Suspense>
         <Suspense fallback={null}><TripBanner /></Suspense>
-        <Suspense fallback={null}><Overheard /></Suspense>
+        <DeferredHomepageReviews />
 
         <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
           <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
