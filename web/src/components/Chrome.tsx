@@ -695,7 +695,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
           come solo<i>.</i>
         </motion.div>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Made with chai.</span><span className={footerStyles.legal}>
+        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/about/#terms">Terms</Link>
           <Link prefetch={false} href="/about/#privacy">Privacy</Link>
           <button type="button" onClick={() => {
