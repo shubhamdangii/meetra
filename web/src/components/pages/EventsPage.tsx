@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { PRICE_BANDS, cityName, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
+import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
@@ -24,6 +24,7 @@ export default function EventsPage() {
   const params = useSearchParams();
   const prefs = useTribes();
   const solo = params.get("solo") === "1", tribe = params.get("tribe") === "1";
+  const clubArchive = solo && params.get("club") === "1";
   const [q, setQuery] = useState(params.get("q") ?? "");
   useEffect(() => { setQuery(new URLSearchParams(window.location.search).get("q") ?? ""); }, [params]);
   const setQ = (v: string) => { setQuery(v); setParam("q", v); };
@@ -49,6 +50,7 @@ export default function EventsPage() {
   const setParam = (k: string, v: string) => {
     const u = new URLSearchParams(window.location.search);
     (k !== "q" && v === "all") || !v ? u.delete(k) : u.set(k, v);
+    if (k === "solo" && v !== "1") u.delete("club");
     window.history.replaceState(null, "", window.location.pathname + (u.size ? "?" + u : ""));
   };
 
@@ -161,7 +163,7 @@ export default function EventsPage() {
       <section className="x-hero">
         {solo ? <>
           <h1>Come Alone Club <span className="serif">{selected?.name}</span></h1>
-          {selected && <a className="linkish" href="#past-solo">Past events in {selected.name} ↓</a>}
+          {clubArchive && <a className="linkish" href="#past-solo">Past solo meetups ↓</a>}
         </> : <h1>Explore <span className="serif">meetups.</span></h1>}
         <p>Pick a date, request a seat and wait for confirmation.</p>
       </section>
@@ -286,22 +288,22 @@ export default function EventsPage() {
       {!catalogError && ready && view === "list" && !date && (groupDates && prefs.items.length ? personalisedCards.length > visibleCards.length : days.length > shownDays) && (
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
-      {solo && selected && <PastSolo key={selected.slug} city={selected.slug} />}
+      {clubArchive && <PastSolo />}
     </div>
   );
 }
 
-function PastSolo({city}: {city:string}) {
-  const { rows, loading, error, reload } = useHostedMemories(city, true, true);
+function PastSolo() {
+  const { rows, loading, error, reload } = useHostedMemories("all", true, true);
   const [limit, setLimit] = useState(8);
   return <section id="past-solo" className={filterStyles.history} aria-labelledby="past-solo-title">
-    <h2 id="past-solo-title">Past Come Alone Club events · {cityName(city)}</h2>
+    <h2 id="past-solo-title">Past Solo Meetups</h2>
     {error ? <div role="alert">{error} <button className="btn btn-white" onClick={reload}>Retry</button></div>
       : loading ? <p role="status">Loading past events…</p>
       : rows?.length ? <>
         <DiaryCards rows={rows.slice(0,limit)} />
         {rows.length > limit && <button className="btn btn-white" onClick={()=>setLimit(n=>n+8)}>More past events</button>}
-      </> : <p>No past Come Alone Club events in {cityName(city)} yet.</p>}
+      </> : <p>No past Solo meetups to show yet.</p>}
   </section>;
 }
 

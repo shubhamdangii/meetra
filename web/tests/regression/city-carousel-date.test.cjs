@@ -32,10 +32,18 @@ if(process.argv.includes('--browser')) (async()=>{
   for(const width of [320,390,1366]){
    const ctx=await browser.newContext({...(width<600?devices['Pixel 7']:{}),viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',s=>s.close());
+   const archiveRows=[
+    ['x1132-delhi-20261213','Jibhi & Shoja Mountain Escape','delhi',[]],
+    ['x-solo-jaipur','Solo meetup in Jaipur','jaipur',['Come Alone Club']],
+    ['x-solo-new','Future Solo meetup','mumbai',['Come Alone Club']],
+    ['x-group-only','Group meetup only','bhilwara',[]],
+   ].map(([plan_ref,title,city_slug,tags])=>({plan_ref,title,city_slug,tags,category:'other',status:'approved',is_active:true,
+     starts_at:'2026-12-13T00:00:00Z',ends_at:plan_ref==='x-solo-new'?'2099-12-15T00:00:00Z':'2026-12-15T00:00:00Z'}));
    await ctx.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
-    return r.fulfill({json:op==='homepage_theme'?{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['date-1','date-2']}}:op==='cities'?[{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'delhi',name:'Delhi',is_live:true}]:op==='photo_diaries'?[{plan_ref:'delhi-photo-fixture',title:'Delhi meetup photo',city_slug:'delhi',starts_at:'2026-12-20T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/3.webp'}]:op==='city_carousel_photos'?[{key:'date-1',src:base+'/images/recaps/gouransh-live-bhilwara/1.webp',caption:'Dated meetup first',day:'2026-12-06'},{key:'date-2',src:base+'/images/recaps/gouransh-live-bhilwara/2.webp',caption:'Dated meetup second',day:'2026-12-13'}]:[]});
+    if(op==='custom_plans' && u.searchParams.has('ends_at')) return r.fulfill({json:archiveRows});
+    return r.fulfill({json:op==='homepage_theme'?{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['date-1','date-2']}}:op==='cities'?[{slug:'bhilwara',name:'Bhilwara',is_live:true},{slug:'delhi',name:'Delhi',is_live:true}]:op==='photo_diaries'?[{plan_ref:'delhi-photo-fixture',title:'Jibhi & Shoja Mountain Escape | 3D/2N',city_slug:'delhi',starts_at:'2026-12-20T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/3.webp'}]:op==='city_carousel_photos'?[{key:'date-1',src:base+'/images/recaps/gouransh-live-bhilwara/1.webp',caption:'Dated meetup first',day:'2026-12-06'},{key:'date-2',src:base+'/images/recaps/gouransh-live-bhilwara/2.webp',caption:'Dated meetup second',day:'2026-12-13'}]:[]});
    });
    await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -51,9 +59,10 @@ if(process.argv.includes('--browser')) (async()=>{
    await photo.press('ArrowRight');
    await expect(footer.locator('time')).toHaveText('13 Dec 2026');
    await expect(footer).toContainText('Dated meetup second');
-   const slideCount = Number((await photo.locator('span').innerText()).split('/')[1]);
-   for (let step=0; step<slideCount && !(await footer.innerText()).includes('Delhi meetup photo'); step++) await photo.press('ArrowRight');
-   await expect(footer).toContainText('Delhi meetup photo');
+   await expect(photo.locator('span')).toHaveCount(0);
+   for (let step=0; step<20 && !(await footer.locator('time').textContent()).includes('20 Dec 2026'); step++) await photo.press('ArrowRight');
+   await expect(footer.locator('b')).toHaveText('Jibhi & Shoja');
+   await expect(footer.locator('b')).toHaveCSS('white-space','nowrap');
    await expect(footer.locator('time')).toHaveText('20 Dec 2026');
    await page.locator('#deck').scrollIntoViewIfNeeded();
    const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
@@ -62,13 +71,32 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
    const cards=rail.locator('.circular-carousel__card');
-   await expect(cards).not.toHaveCount(0);
-   await expect(rail.locator('.circular-carousel__front-title')).toHaveCount(Math.min(3,await cards.count()));
+   await expect(cards).toHaveCount(10);
+   const titles=rail.locator('.circular-carousel__front-title');
+   await expect(titles).toHaveCount(3);
+   await expect(titles.first()).toHaveCSS('background-color','rgb(255, 255, 255)');
    for(const selector of ['#how','.home-past-experiences']){
     const section=page.locator(selector);
     await section.scrollIntoViewIfNeeded();
     await expect(section.locator('h2').first()).toBeVisible();
     assert.ok(await section.evaluate(el=>el.getBoundingClientRect().height>0),'Deferred section renders when scrolled');
+   }
+   if(width===390){
+    const clubLink=page.locator('.solo-club a');
+    await expect(clubLink).toHaveAttribute('href',/solo=1.*club=1/);
+    await clubLink.click();
+    const archive=page.getByRole('region',{name:'Past Solo Meetups'});
+    await expect(archive.getByText('Jibhi & Shoja Mountain Escape')).toBeVisible();
+    await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
+    await expect(archive.getByText('Future Solo meetup')).toHaveCount(0);
+    await expect(archive.getByText('Group meetup only')).toHaveCount(0);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city'))),'bhilwara');
+    await page.getByRole('group',{name:'Quick category filters'}).getByRole('button',{name:'Come Alone Club'}).click();
+    await expect(archive).toHaveCount(0);
+    await page.goto(origin+base+'/events/?solo=1');
+    await expect(page.getByRole('heading',{name:/Come Alone Club/})).toBeVisible();
+    await expect(archive).toHaveCount(0);
+    console.log('PASS Solo archive is cross-city and restricted to the homepage club entry');
    }
    assert.deepEqual(errors,[]);
    console.log('PASS '+width+'px: below-fold carousel loads after scroll');

@@ -20,7 +20,7 @@ import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
 
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "listing" };
-import { isSoloEvent } from "@/lib/tribes";
+import { isPastSoloEvent } from "@/lib/tribes";
 type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { tags?: string[] | null; ends_at: string; host_id: number | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
@@ -171,7 +171,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
-      if (soloOnly && (p.city_slug !== city || !isSoloEvent({ tags: p.tags ?? [] }))) return [];
+      if (soloOnly && !isPastSoloEvent(p.plan_ref, p.tags ?? [])) return [];
       if (!isPublicEventTitle(p.title) || p.is_active === false || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);

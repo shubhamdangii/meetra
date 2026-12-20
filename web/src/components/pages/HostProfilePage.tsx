@@ -91,25 +91,24 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
           </div>
         </section>
 
-        <section className="hp2-stats" aria-label="Host stats">
-          {([
-            [avg ? avg.toFixed(1) : "New", avg ? `rating · ${count} review${count > 1 ? "s" : ""}` : "no reviews yet", "★"],
-            [String(hosted), hosted === 1 ? "verified recent meetup" : "verified recent meetups", "🎙️"],
-            [String(upcoming.length), "coming up", "📅"],
-            [cityLabel, "home city", "📍"],
-          ] as const).map(([v, l, ic], i) => (
-            <motion.div key={l} className="hp2-stat" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.06 }}>
-              <span aria-hidden="true">{ic}</span><b>{v}</b><small>{l}</small>
-            </motion.div>
-          ))}
-        </section>
-
         {p.bio && <section className="hp2-bio"><h2>About {p.name.split(" ")[0]}</h2><p>{p.bio}</p></section>}
 
         <section className="hp2-sec" id="plans">
           <div className="hp2-h"><h2>Upcoming plans</h2>{upcoming.length > 0 && <span>{upcoming.length}</span>}</div>
           {upcoming.length ? <div className="grid">{upcoming.map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
             : <div className="hp2-empty"><span aria-hidden="true">🗓️</span><b>No plans on the calendar right now.</b><p>New dates are added every week. <Link href="/events/">Browse all plans →</Link></p></div>}
+        </section>
+
+        <section className="hp2-stats" aria-label="Host stats">
+          {([
+            [avg ? avg.toFixed(1) : "New", avg ? `rating · ${count} review${count > 1 ? "s" : ""}` : "no reviews yet", "★"],
+            [String(hosted), hosted === 1 ? "verified recent meetup" : "verified recent meetups", "🎙️"],
+            [String(upcoming.length), "coming up", "📅"],
+          ] as const).map(([v, l, ic], i) => (
+            <motion.div key={l} className="hp2-stat" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + i * 0.06 }}>
+              <span aria-hidden="true">{ic}</span><b>{v}</b><small>{l}</small>
+            </motion.div>
+          ))}
         </section>
 
         {p.gallery.length > 0 && (

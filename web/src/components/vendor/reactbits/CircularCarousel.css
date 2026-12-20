@@ -302,8 +302,9 @@
   white-space:nowrap;
   padding:7px 7px 8px;
   border-radius:0 0 var(--cc-radius) var(--cc-radius);
-  background:rgba(26,37,9,.92);
-  color:#fff;
-  font:750 clamp(10px, 2.7vw, 14px)/1.2 var(--body,sans-serif);
+  background:#fff;
+  color:#141414;
+  border-top:1px solid #181818;
+  font:800 clamp(11px, 3.2vw, 16px)/1.2 var(--body,sans-serif);
   text-align:center;
 }

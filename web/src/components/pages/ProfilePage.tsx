@@ -381,14 +381,17 @@ function ProfileForm() {
       )}
       <h2 id="profile-settings" className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
-      <FamiliarFacesSettings />
+      {auth.session && <details className="pf-extra pf-preferences">
+        <summary><b>Event and privacy preferences</b></summary>
+        <FamiliarFacesSettings />
+        <BookingWhatsAppSettings />
+        <SavedAlertPreference />
+      </details>}
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <h2 id="notify-settings-title">Device notifications</h2>
         <DeviceNotificationSetting />
       </section>}
 
-      {auth.session && <BookingWhatsAppSettings />}
-      {auth.session && <SavedAlertPreference />}
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>

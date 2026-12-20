@@ -78,10 +78,9 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
     <img draggable={false} {...carouselImage(p.src,425)} fetchPriority="high" decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
-    {n>1&&<span>{i+1} / {n}</span>}
    </button>
    <div className="cs-footer">
-    <div><b>{p.caption}</b><small>{cityName(p.city)}</small></div>
+    <div><b title={p.caption}>{/^Jibhi\s*(?:&|and|[-–])\s*Shoja\b/i.test(p.caption) ? "Jibhi & Shoja" : p.caption}</b><small>{cityName(p.city)}</small></div>
     {p.day && <time className="cs-date" dateTime={p.day}>{new Date(p.day).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"})}</time>}
    </div>
   </div>

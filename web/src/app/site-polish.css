@@ -153,3 +153,20 @@ main .explore { padding-bottom:20px; }
 .settings-info { flex:none; display:inline-grid; place-items:center; width:44px; height:44px; padding:0; color:var(--olive); background:none; }
 .settings-info > span { display:grid; place-items:center; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; font:bold 12px/1 sans-serif; }
 .settings-info-copy { margin:0 0 10px; }
+
+/* Keep public host identity and next plans close together. */
+main .hp2 .hp2-cover { height:clamp(104px,19vw,205px); min-height:0; aspect-ratio:auto; }
+main .hp2 .hp2-head { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 0 4px; }
+main .hp2 .hp2-photo { align-self:center; margin-top:0; }
+main .hp2 .hp2-av { width:clamp(60px,10vw,88px); height:clamp(60px,10vw,88px); }
+main .hp2 .hp2-id { min-width:0; }
+main .hp2 .hp2-id h1 { overflow-wrap:anywhere; font-size:clamp(23px,4vw,38px); }
+main .hp2 .hp2-bio { padding:12px 14px; margin-top:10px; }
+main .hp2 .hp2-sec { padding-top:20px; }
+main .hp2 .hp2-stats { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-block:12px 4px; }
+main .hp2 .hp2-stat { padding:10px 6px; min-width:0; }
+main .hp2 .hp2-stat small { overflow-wrap:anywhere; }
+@media(max-width:640px) {
+  main .hp2 .hp2-head { grid-template-columns:auto minmax(0,1fr); gap:8px 12px; }
+  main .hp2 .hp2-cta { grid-column:1/-1; justify-content:flex-start; flex-wrap:wrap; gap:8px; }
+}

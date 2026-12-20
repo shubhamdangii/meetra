@@ -8,6 +8,12 @@ export const TRIBES = [
   { id: "creative", name: "Creative souls", icon: "🎨", categories: ["art","film","music","dance","workshop","books"] },
 ] as const;
 export const SOLO_TAG = "Come Alone Club";
+
+// Historical trip predates the Solo tag. The exception belongs to the public
+// archive and does not change the trip's booking policy.
+export function isPastSoloEvent(planRef: string, tags: string[]) {
+  return planRef === "x1132-delhi-20261213" || isSoloEvent({ tags });
+}
 export function isSoloEvent(e: { tags: string[] }) {
   return e.tags.some(t => t.trim().toLowerCase() === SOLO_TAG.toLowerCase());
 }

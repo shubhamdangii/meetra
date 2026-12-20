@@ -145,3 +145,19 @@
   .login-layout .provider-google{transition:none}
   .login-layout .provider-google:not(:disabled):hover{transform:none}
 }
+
+/* Tight account layout with full-size controls. */
+.pf-premium .pf-page-title { margin-bottom:12px; }
+.pf-premium .pf-top { padding:12px; gap:10px; margin-bottom:8px; }
+.pf-premium .pf-av { width:60px; height:60px; }
+.pf-premium .pf-who { min-width:0; }
+.pf-premium .pf-who small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pf-premium .profile-jump { margin-block:10px; }
+.pf-premium :is(.pcard,.pf-extra,.pf-completion) { padding:12px 14px; margin-block:10px; }
+.pf-premium .pf-preferences .pf-extra { margin-block:8px 0; }
+.pf-premium .pf-settings-heading { margin-top:18px; }
+@media(max-width:560px) {
+  .pf-premium .pf-top { grid-template-columns:auto minmax(0,1fr) auto; }
+  .pf-premium .pf-av { width:48px; height:48px; font-size:24px; }
+  .pf-premium .pf-edit { grid-column:auto; width:auto; padding:8px; font-size:12px; }
+}

@@ -20,8 +20,7 @@ const ideas = [
   ["Stargazing Trip", "Stargazing Trip"],
 ] as const;
 
-const minimumCards = 12;
-const maximumEvents = 15;
+const carouselSize = 10;
 
 export function landingCardTone(card: LandingCard, now: number): "live" | "color" | "muted" {
   if (card.kind !== "event") return "muted";
@@ -42,9 +41,9 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
       distinct.add(key);
       cards.push({ id: event.id, kind: "event", title: event.title, event });
     }
-    if (cards.length === maximumEvents) break;
+    if (cards.length === carouselSize) break;
   }
-  if (!fill || cards.length >= minimumCards) return cards;
+  if (!fill || cards.length >= carouselSize) return cards;
   const shownTypes = new Set(ranked.flatMap(e => [e.eventType, e.title].filter(Boolean).map(t => t!.toLowerCase())));
   const ideasByType = new Map<string, LandingCard>();
   for (const [title, type] of ideas) {
@@ -53,11 +52,11 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
   for (const type of DISCOVER_TYPES) {
     const key = type.toLowerCase();
     if (!shownTypes.has(key) && !ideasByType.has(key)) ideasByType.set(key, { id: `idea:${type}`, kind: "idea", title: type, type });
-    if (ideasByType.size >= minimumCards) break;
+    if (ideasByType.size >= carouselSize) break;
   }
   return [
     ...cards,
-    ...[...ideasByType.values()].slice(0, minimumCards - cards.length - 1),
+    ...[...ideasByType.values()].slice(0, carouselSize - cards.length - 1),
     { id: "host", kind: "host", title: "Want to host?", type: "Life & Lunch" },
   ];
 }
