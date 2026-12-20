@@ -9,6 +9,12 @@ create table if not exists private.stg_upi_reviews (
 alter table private.stg_upi_reviews enable row level security;
 revoke all on private.stg_upi_reviews from public,anon,authenticated;
 
+create table if not exists private.stg_phonepe_config (
+ singleton boolean primary key check(singleton), uri text not null check(uri like 'upi://pay?pa=%')
+);
+alter table private.stg_phonepe_config enable row level security;
+revoke all on private.stg_phonepe_config from public,anon,authenticated;
+
 create or replace function public.stg_upi(p_id bigint,p_action text,p_utr text default null,p_paise bigint default null)
 returns jsonb language plpgsql security definer set search_path='' as $fn$
 declare
@@ -37,6 +43,10 @@ begin
  amount:=c.price::bigint*100*r.party_size;
  select * into receipt from private.stg_upi_reviews where request_id=r.id for update;
  if p_action in ('read','review') then
+   if p_action='read' and receipt.utr is null then
+     if now()>=least(c.booking_closes_at,c.starts_at-interval '2 hours') or exists(select from public.payments where request_id=r.id and status in ('paid','created') and rzp_order_id not like 'pending_%') then raise exception 'Checkout unavailable'; end if;
+     return jsonb_build_object('paise',amount,'uri',(select uri from private.stg_phonepe_config where singleton));
+   end if;
    return jsonb_build_object('utr',receipt.utr,'paise',amount);
  end if;
  if p_utr is null or p_utr !~ '^[0-9]{12}$' or p_paise is distinct from amount then raise exception 'Check reference and amount'; end if;
@@ -57,7 +67,7 @@ begin
  if pay->>'rzp_order_id' not like 'pending_%' or (pay->>'amount')::bigint is distinct from amount then raise exception 'Checkout conflict'; end if;
  oid_text:='order_STGUPI'||(pay->>'id');
  perform public.payment_attach_order((pay->>'id')::bigint,r.user_id,oid_text);
- result:=public.payment_finalize_capture(oid_text,'pay_STGUPI'||(pay->>'id'),amount::int,'INR','{"method":"upi_test"}'::jsonb);
+ result:=public.payment_finalize_capture(oid_text,'pay_STGUPI'||(pay->>'id'),amount::int,'INR','{"method":"upi_manual_staging"}'::jsonb);
  if result->>'payment_status' is distinct from 'paid' or (result#>>'{request,id}')::bigint is distinct from r.id or result#>>'{request,paid_at}' is null then raise exception 'Payment was not recorded'; end if;
  update private.stg_upi_reviews set reviewed_by=who,reviewed_at=now() where request_id=r.id;
  return jsonb_build_object('verified',true);
