@@ -63,6 +63,8 @@ jobs:
         env:
           NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
+      - name: Verify the mobile account menu and admin inbox on WebKit
+        run: HOST_WEBKIT=1 PROFILE_FILTER='mobile (host logout|admin|city|member)' node tests/audit/admin-security-v2-browser.cjs
       - name: Verify progressive page rendering with slow data
         run: node tests/regression/progressive-page-loading.test.cjs --browser
         env:

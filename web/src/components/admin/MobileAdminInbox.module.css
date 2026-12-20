@@ -7,6 +7,7 @@
 .close{width:44px;height:44px;flex:none;border:1px solid #e3e7d8;border-radius:50%;background:#f5f7ef;color:inherit;font-size:24px}
 .scope,.notice{font-size:13px;color:#556044;margin:0 0 14px}
 .scope{font-weight:700}
+.notice a{color:inherit;font-weight:800;text-decoration:underline}
 .notice button{min-height:35px;text-decoration:underline;color:inherit;background:none;border:0;font:inherit}
 .label{margin:12px 0 6px;font-size:12px;font-weight:850;text-transform:uppercase;letter-spacing:.07em;color:#556044}
 .rows{border:1px solid #e3e7d8;border-radius:17px;overflow:hidden}

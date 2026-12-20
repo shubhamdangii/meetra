@@ -3,13 +3,13 @@ import { responsiveImage } from "@/lib/responsive-images";
 // Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MobileAdminInbox } from "./admin/MobileAdminInbox";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
@@ -23,6 +23,8 @@ import { store } from "@/lib/store";
 import { buzz } from "./fx";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "./host/host-navigation.css";
+
+const MobileAdminInbox = dynamic(() => import("./admin/MobileAdminInbox").then(module => module.MobileAdminInbox));
 
 const LINKS = [
   { key: "events", href: "/events/", label: "Explore", icon: "🔍" },
@@ -244,7 +246,7 @@ function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | 
 }
 
 function AccountSlot() {
-  const { enabled, ready, session, me, logout, team } = useAuth();
+  const { enabled, ready, session, me, logout, loggingOut, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
@@ -283,27 +285,39 @@ function AccountSlot() {
               const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
               items[next].focus();
             }}>
-            <div className="acct-head">
-              <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
-              <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
-              <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
+            <div className="acct-menu-items">
+              <div className="acct-head">
+                <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
+                <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
+                <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
+              </div>
+              {isHost && <div className="acct-host-section" role="group" aria-label="Host workspace">
+                <div className="acct-host-label"><span aria-hidden="true">✓</span> Verified Host</div>
+                <Link className="acct-host-main" href={HOST_DASHBOARD} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="dashboard"/><span><b>Host Dashboard</b><small>Manage events, guests &amp; QR posters</small></span><i aria-hidden="true">›</i></Link>
+                {hostProfileHref && <Link href={hostProfileHref} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My Host Profile</span><i aria-hidden="true">›</i></Link>}
+                <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
+              </div>}
+              {isHost && <div className="acct-section-label">Personal account</div>}
+              <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
+              <div className="acct-divider" />
+              <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
+              <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
+              <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
+              <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
+              {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
-            {isHost && <div className="acct-host-section" role="group" aria-label="Host workspace">
-              <div className="acct-host-label"><span aria-hidden="true">✓</span> Verified Host</div>
-              <Link className="acct-host-main" href={HOST_DASHBOARD} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="dashboard"/><span><b>Host Dashboard</b><small>Manage events, guests &amp; QR posters</small></span><i aria-hidden="true">›</i></Link>
-              {hostProfileHref && <Link href={hostProfileHref} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My Host Profile</span><i aria-hidden="true">›</i></Link>}
-              <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
-            </div>}
-            {isHost && <div className="acct-section-label">Personal account</div>}
-            <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
-            <div className="acct-divider" />
-            <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
-            <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
-            <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
-            <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-            {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
-            <div className="acct-divider" />
-            <button role="menuitem" className="acct-logout" onClick={async () => { setOpen(false); await logout(); toast("Logged out ✓ See you soon"); }}><MenuIcon name="logout"/><span>Log out</span></button>
+            <div className="acct-menu-footer">
+              <div className="acct-divider" />
+              <button role="menuitem" className="acct-logout" disabled={loggingOut} onClick={async () => {
+                try {
+                  await logout();
+                  setOpen(false);
+                  toast("Logged out ✓ See you soon");
+                } catch {
+                  toast("Couldn’t log out. Please try again.");
+                }
+              }}><MenuIcon name="logout"/><span>{loggingOut ? "Logging out…" : "Log out"}</span></button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

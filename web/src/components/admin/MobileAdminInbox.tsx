@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import { useRpc } from "./shared";
@@ -98,7 +99,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
       <span>{icon}</span><b>Account</b>
       {!!count && <i className={styles.badge} aria-hidden="true">{count > 99 ? "99+" : count}</i>}
     </Link>
-    {open && <dialog ref={dialog} className={styles.sheet} aria-labelledby="mobile-admin-inbox-title"
+    {open && createPortal(<dialog ref={dialog} className={styles.sheet} aria-labelledby="mobile-admin-inbox-title"
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => {
         if (event.target !== event.currentTarget) return;
@@ -110,7 +111,9 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
         <button ref={closeButton} className={styles.close} aria-label="Close admin inbox" onClick={close}>×</button>
       </div>
       <p className={styles.scope}>{main ? "All cities" : "Assigned cities"}</p>
-      {verificationNeeded && <p className={styles.notice} role="status">Unlock the Admin desk to see live counts.</p>}
+      {verificationNeeded && <p className={styles.notice} role="status">
+        <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Unlock the Admin desk</Link> to see live counts.
+      </p>}
       {!data && !error && loading && <p className={styles.notice} role="status">Loading live counts…</p>}
       {error && !verificationNeeded && <div className={styles.notice} role="status">Couldn’t load counts. <button type="button" onClick={() => void reload()}>Retry</button></div>}
       <p className={styles.label}>Needs your attention</p>
@@ -122,14 +125,14 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
       </div></>}
       <div className={styles.footer}><Link href="/profile/" prefetch={false} onClick={close}>My profile</Link>
         <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Full admin desk</Link></div>
-    </dialog>}
+    </dialog>, document.body)}
   </>;
 }
 
 function InboxRow({ label, href, path, queue, onClick, activity = false }: {
   label: string; href: string; path: string; queue?: Queue; onClick: (event: MouseEvent<HTMLAnchorElement>) => void; activity?: boolean;
 }) {
-  const detail = activity ? "Sign-ups since midnight IST" : queue?.count === 0 ? "Nothing waiting" : waitingSince(queue?.oldest_at);
+  const detail = activity ? "Sign-ups since midnight IST" : !queue ? "Open queue" : queue.count === 0 ? "Nothing waiting" : waitingSince(queue.oldest_at);
   return <Link href={href} prefetch={false} onClick={onClick} className={styles.row}>
     <span className={styles.tile} aria-hidden="true"><svg viewBox="0 0 24 24"><path d={path} /></svg></span>
     <span><strong>{label}</strong><small>{detail}</small></span>

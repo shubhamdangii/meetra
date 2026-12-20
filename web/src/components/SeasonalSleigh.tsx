@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { responsiveImage } from "@/lib/responsive-images";
 import styles from "./SeasonalSleigh.module.css";
 
 const ASSET = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/seasonal/santa-sleigh.webp";
+const artworkSizes = responsiveImage(ASSET, "(max-width: 340px) 156px, (max-width: 652px) 46vw, 300px");
+// The overlay is small even on desktop. Keep the original as a fallback for builds without derivatives.
+const artworkSrcSet = artworkSizes.srcSet?.split(", ").filter(candidate => !candidate.startsWith(ASSET + " ")).join(", ");
 // End of December 26 in India.
 const END = Date.parse("2026-12-27T00:00:00+05:30");
 const INTERVAL = 6_000;
@@ -153,7 +157,12 @@ export default function SeasonalSleigh() {
       if (motion.matches || document.hidden || Date.now() >= END) return;
       const current = sequence;
       for (const image of images) {
-        if (!image.getAttribute("src")) image.src = ASSET;
+        if (image.getAttribute("src")) continue;
+        if (artworkSizes.sizes && artworkSrcSet) {
+          image.sizes = artworkSizes.sizes;
+          image.srcset = artworkSrcSet;
+        }
+        image.src = ASSET;
       }
       try { await Promise.all(images.map(image => image.decode())); }
       catch { return; }
@@ -188,9 +197,9 @@ export default function SeasonalSleigh() {
       {/* Rocío Lezcano, LottieFiles asset S9p5Oa4vIP (Lottie Simple License). */}
       <div className={styles.art}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={styles.reindeer} alt="" width={760} height={177} decoding="async" />
+        <img className={styles.reindeer} alt="" width={760} height={177} decoding="async" fetchPriority="low" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={styles.santa} alt="" width={760} height={177} decoding="async" />
+        <img className={styles.santa} alt="" width={760} height={177} decoding="async" fetchPriority="low" />
       </div>
     </div>
   </div>;
