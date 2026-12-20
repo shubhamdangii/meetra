@@ -280,7 +280,6 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
   async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !myReq || !e || manual || bookingLock.current || cancelLock.current) return;
-    if (IS_STAGING) return toast("Real payments are disabled in staging.");
     if (closed || e.verified !== true) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
     try {
@@ -405,7 +404,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
-    ? lapsed ? "Request closed" : needsPay ? manual ? "Payment via WhatsApp" : !IS_STAGING && e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
+    ? lapsed ? "Request closed" : needsPay ? manual ? "Payment via WhatsApp" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
     : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : manual ? "Book now, pay later" : paid ? "See price & request" : freeBooking ? "Request a free seat" : "Request a seat";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
@@ -539,11 +538,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? IS_STAGING ? "Payment pending. Real checkout is disabled in staging." : manual ? "Awaiting WhatsApp payment. Your pass unlocks after payment verification." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? manual ? "Awaiting WhatsApp payment. Your pass unlocks after payment verification." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && !manual && !IS_STAGING && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
-              {needsPay && !manual && !IS_STAGING && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
-                <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
+              {needsPay && !manual && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
+              {needsPay && !manual && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>{IS_STAGING ? "Cashfree sandbox · Test only, no real charge" : "UPI, QR, cards, netbanking or wallets via Razorpay."}</small>
+                <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : IS_STAGING ? "Test Cashfree checkout →" : "Pay & confirm my seat →"}</motion.button></div>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>

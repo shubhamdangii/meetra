@@ -63,7 +63,10 @@ const CSP = [
   "base-uri 'self'",
   "form-action 'self'",
   "upgrade-insecure-requests",
-].join("; ");
+].map(rule => IS_STAGING
+  ? rule.replace(/https:\/\/(?:api|checkout|\*)\.razorpay\.com/g, host =>
+      host.includes("checkout") ? "https://sdk.cashfree.com" : "https://*.cashfree.com")
+  : rule).join("; ");
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [events, hosts, memories, cities] = await Promise.all([getPublicEventSeo(), getPublicHosts(), getPublicMemories(), getPublicMeetupCities()]);

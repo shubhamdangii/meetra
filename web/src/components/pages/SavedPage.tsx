@@ -56,7 +56,7 @@ export default function SavedPage() {
   const cancelled = (rows ?? []).filter(r => r.status === "cancelled");
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
-  const actionNeeded = IS_STAGING ? [] : live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
+  const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
   const coming = live.filter(({ e }) => !actionNeeded.some(x => x.e.id === e.id));
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
@@ -241,16 +241,15 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
   const manual = e.paymentMode === "whatsapp";
-  const paymentOpen = !IS_STAGING && e.verified === true && bookingState(e, now) === "open";
+  const paymentOpen = e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
-    : unpaid ? (IS_STAGING ? "Payment pending" : paymentOpen ? (manual ? "Pay later · WhatsApp" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
+    : unpaid ? (paymentOpen ? (manual ? "Pay later · WhatsApp" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
   async function pay(ev: React.MouseEvent<HTMLButtonElement>) {
     if (!auth.client || !r || manual || paymentLock.current) return;
-    if (IS_STAGING) return toast("Real payments are disabled in staging.");
     if (e.verified !== true || bookingState(e) !== "open") return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
     const btn = ev.currentTarget; paymentLock.current = true; setPaying(true);
     try {
@@ -268,11 +267,11 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
-      {!past && unpaid && !paymentOpen && <p className="plan-note">{IS_STAGING ? "Real checkout is disabled in staging." : e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
+      {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share the QR via WhatsApp. Your pass unlocks after payment verification.</p>}
       {!past && unpaid && paymentOpen && !manual && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
-          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>
+          <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : IS_STAGING ? `Test Cashfree · ${amount} →` : `Pay ${amount} to confirm →`}</button><small>{IS_STAGING ? "Cashfree sandbox · Test only, no real charge" : "Secure checkout via Razorpay"}</small></div>
       )}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && confirmed && <div className="plan-acts">
