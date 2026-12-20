@@ -19,6 +19,8 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
  const [failed,setFailed]=useState<string[]>([]);
  const [index,go]=useState(0),[zoom,open]=useState<number|null>(null);
  const [play,setPlay]=useState(false),[visible,show]=useState(false);
+ const [readySrc,setReadySrc]=useState<string>();
+ const photo=useRef<HTMLImageElement>(null);
  useEffect(()=>{
    if(!initial)return;
    try{
@@ -41,6 +43,20 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    return ()=>{active=false};
  },[revision]);
  const n=list.length,i=n?index%n:0,p=list[i];
+ const source=p?.src,nextSource=n>1?list[(i+1)%n].src:undefined;
+ useEffect(()=>{
+   const image=photo.current;
+   if(!image||!source)return;
+   let active=true;
+   const ready=()=>{
+     void image.decode().catch(()=>{ /* A loaded image may still be paintable after a decode rejection. */ }).then(()=>{
+       if(active&&image.naturalWidth>0)setReadySrc(source);
+     });
+   };
+   if(image.complete)ready();
+   else image.addEventListener("load",ready,{once:true});
+   return ()=>{active=false;image.removeEventListener("load",ready);};
+ },[source]);
  useEffect(()=>{
    const mq=matchMedia("(prefers-reduced-motion: reduce)");
    const sync=()=>setPlay(!mq.matches);
@@ -64,10 +80,19 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
  },[city,initial,revision??0]);
  useEffect(()=>{go(0);open(null)},[revision]);
  useEffect(()=>{
-   if(n<2||!visible||!play||zoom!==null)return;
-   const id=setInterval(()=>{if(!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},2500);
+   if(!source||readySrc!==source||!nextSource||!visible||!play||zoom!==null)return;
+   const nextImage=new Image();
+   nextImage.fetchPriority="low";
+   const preview=carouselImage(nextSource,425);
+   if(preview.sizes&&preview.srcSet){
+     nextImage.sizes=preview.sizes;
+     nextImage.srcset=preview.srcSet;
+   }
+   nextImage.src=preview.src;
+   // Keep the current photo on screen when the next download takes longer than a turn.
+   const id=setInterval(()=>{if(nextImage.complete&&!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},2500);
    return ()=>clearInterval(id);
- },[n,play,visible,zoom,i]);
+ },[n,play,visible,zoom,i,source,readySrc,nextSource]);
  if(!p)return <div className="cs-original">{children}</div>;
  const move=(delta:number)=>{go((i+delta+n)%n)};
  return <div ref={root} className={"swap-art cityshot"+(initial?" cs-first-visit":"")} role="region" aria-label="Meetup photos from all cities"
@@ -76,7 +101,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
-    <img draggable={false} {...carouselImage(p.src,425)} fetchPriority="high" decoding="async" alt={p.caption}
+    <img key={p.src} ref={photo} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"auto"} decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
    </button>
    <div className="cs-footer">

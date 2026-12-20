@@ -148,6 +148,58 @@ if(process.argv.includes('--browser')) (async()=>{
    console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
    await ctx.close();
   }
+  const slow=await browser.newContext({...(safari?devices['iPhone 13']:devices['Pixel 7']),viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
+  const covers=['first','second'].map(name=>({name,src:base+'/qa-carousel-'+name+'.svg'}));
+  const gates=covers.map(()=>{let release;const pending=new Promise(resolve=>{release=resolve});return {pending,release,requested:false};});
+  await slow.routeWebSocket('**/*',s=>s.close());
+  await slow.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
+  await slow.route('**/*',async r=>{
+   const u=new URL(r.request().url());
+   if(u.origin===origin){
+    const i=covers.findIndex(c=>c.src===u.pathname);
+    if(i<0)return r.continue();
+    gates[i].requested=true;
+    await gates[i].pending;
+    return r.fulfill({contentType:'image/svg+xml',headers:{'Cache-Control':'public, max-age=600'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="450"><rect width="640" height="450" fill="olive"/></svg>'});
+   }
+   const op=u.pathname.split('/').pop();
+   if(op==='cities')return r.fulfill({json:[{slug:'bhilwara',name:'Bhilwara',is_live:true}]});
+   if(op==='city_carousel_photos')return r.fulfill({json:covers.map(({name,src})=>({key:'slow-'+name,src,caption:'Slow fixture '+name,day:'2026-12-06'}))});
+   return r.fulfill({json:[]});
+  });
+  try{
+   const page=await slow.newPage();
+   await page.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
+   const photo=page.locator('.cityshot .cs-pic');
+   const image=photo.locator('img');
+   await expect(image).toHaveAttribute('alt','Slow fixture first',{timeout:15000});
+   await photo.scrollIntoViewIfNeeded();
+   await expect.poll(()=>gates[0].requested).toBe(true);
+   await page.waitForTimeout(2750);
+   await expect(image).toHaveAttribute('alt','Slow fixture first');
+   assert.equal(gates[1].requested,false,'the next slide waits until the first image loads');
+   gates[0].release();
+   await expect.poll(()=>image.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+   await expect.poll(()=>gates[1].requested).toBe(true);
+   await page.waitForTimeout(2750);
+   await expect(image).toHaveAttribute('alt','Slow fixture first');
+   gates[1].release();
+   await expect(image).toHaveAttribute('alt','Slow fixture second',{timeout:6000});
+   const rect=await photo.boundingBox();
+   await page.mouse.move(rect.x+rect.width*.25,rect.y+rect.height/2);
+   await page.mouse.down();
+   await page.mouse.move(rect.x+rect.width*.75,rect.y+rect.height/2,{steps:5});
+   await page.mouse.up();
+   await expect(image).toHaveAttribute('alt','Slow fixture first');
+   await photo.click();
+   const lightbox=page.getByRole('dialog',{name:'Photo viewer'});
+   await expect(lightbox).toBeVisible();
+   await expect(lightbox.locator('img')).toHaveAttribute('src',covers[0].src);
+   console.log('PASS slow hero photos keep their place, preserve swipe and open the original in the lightbox');
+  }finally{
+   gates.forEach(gate=>gate.release());
+   await slow.close();
+  }
   const motion=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
   await motion.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.fulfill({json:[]}));
   await motion.routeWebSocket('**/*',s=>s.close());
