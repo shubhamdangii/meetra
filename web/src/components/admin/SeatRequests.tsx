@@ -1,4 +1,5 @@
 "use client";
+import { MerchantQR } from "../MerchantQR";
 // Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
 // The assigned host or admin can approve or decline. The waiting list moves by itself, first in first out (database queue),
 // and requests still open at the booking cutoff expire: they get their own section and can't be changed.
@@ -11,7 +12,7 @@ import { hasDoorPass } from "../plans";
 import { type MeetEvent, addressDropAt, endsAt, eventUrl, hostNames, hostTba, relDay, startsAt } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
@@ -82,6 +83,7 @@ function BookingWhatsApp({ request, event, onPaid }: { request: R; event: MeetEv
     return `Hey! Quick Minglos reminder 💚 ${timing}\nHope you can make it. See you there! ✨`;
   }
 
+  if(IS_STAGING && event.price > 0 && event.priceType !== "free" && !request.paid_at && event.verified === true) return <MerchantQR key={request.request_id} id={request.request_id} admin onPaid={onPaid} />;
   if(event.paymentMode==="whatsapp" && !request.paid_at && event.verified === true) {
     const amount=rupees(event.price*100*request.party_size);
     const draft=`Hey! Team Minglos here. Your request for ${title} is approved. Amount due: ${amount}. Please pay using the QR we share separately and send your UPI transaction reference. Your booking is confirmed after we verify payment.`;

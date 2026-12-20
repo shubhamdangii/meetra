@@ -1,4 +1,5 @@
 "use client";
+import { MerchantQR } from "../MerchantQR";
 import { responsiveImage } from "@/lib/responsive-images";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { CommunityChatLink } from "../chat/CommunityChatLink";
@@ -240,7 +241,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const paymentLock = useRef(false);
   const st = r ? STATUS_UI[r.status] : null;
   const unpaid = needsPayment(e, r);
-  const manual = e.paymentMode === "whatsapp";
+  const manual = !IS_STAGING && e.paymentMode === "whatsapp";
   const paymentOpen = e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
@@ -269,7 +270,8 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share the QR via WhatsApp. Your pass unlocks after payment verification.</p>}
-      {!past && unpaid && paymentOpen && !manual && (
+      {IS_STAGING && !past && unpaid && paymentOpen && r && <MerchantQR key={r.id} id={r.id} />}
+      {!IS_STAGING && !past && unpaid && paymentOpen && !manual && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : IS_STAGING ? `Test Cashfree · ${amount} →` : `Pay ${amount} to confirm →`}</button><small>{IS_STAGING ? "Cashfree sandbox · Test only, no real charge" : "Secure checkout via Razorpay"}</small></div>
       )}
