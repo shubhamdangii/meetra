@@ -46,9 +46,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    else if(op==='admin_mobile_inbox'){
     state.inboxCalls++;
-    if(state.role==='member'||state.locked){status=403;data={message:'Admin access required',code:'42501'};}
-    else {const queue=count=>({count,oldest_at:new Date(now-7200000).toISOString()});
-      data={seats:queue(3),hosts:queue(2),...(state.role==='main'?{approvals:queue(1),members:queue(4)}:{})};}
+    if(state.role==='member'){status=403;data={message:'Admin access required',code:'42501'};}
+    else {const queue=count=>({count,oldest_at:state.locked?null:new Date(now-7200000).toISOString()});
+      data={unlocked:!state.locked,seats:queue(3),hosts:queue(2),...(state.role==='main'?{approvals:queue(1),members:queue(4)}:{})};}
    }
    else if(op==='admin_approvals_page')data={items:[],total:0,counts:{waiting_for_me:1},kinds:{},all_count:0,focus:null};
    else if(op==='admin_user_directory')data={rows:[],total:0};
@@ -149,16 +149,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await expect(p.getByRole('tab',{name:/Waiting for me/})).toHaveAttribute('aria-selected','true');
   await close(f);
  });
- await check('mobile city inbox hides global metrics and locked admins see no counts',async()=>{
-  const f=await fixture({initial:'/events/',role:'city',inboxUnlocked:true}),p=f.page;
+ await check('mobile city inbox shows assigned-city badges before verification',async()=>{
+  const f=await fixture({initial:'/events/',role:'city'}),p=f.page;
   await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account, 5 items to review'}).click();
   const dialog=p.getByRole('dialog',{name:'Admin inbox'});
   await expect(dialog.getByText('Assigned cities')).toBeVisible();
   await expect(dialog.getByRole('link',{name:/Approvals|New members/})).toHaveCount(0);
-  await dialog.getByRole('button',{name:'Close admin inbox'}).click();
-  f.state.locked=true;await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Account',exact:true}).click();
   await expect(dialog.getByRole('link',{name:'Unlock the Admin desk'})).toHaveAttribute('href','/admin/');
+  await expect(dialog.getByRole('link',{name:/Seat requests.*3/})).toBeVisible();
+  await expect(dialog.getByRole('link',{name:/Host applications.*2/})).toBeVisible();
   await close(f);
  });
  await check('mobile host application alert appears outside the locked admin inbox',async()=>{
@@ -167,23 +166,31 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await expect(p.getByRole('button',{name:'Your account, 1 unread notification',exact:true})).toBeVisible();
   const popup=p.getByRole('complementary',{name:'Host application pop-up'});
   await expect(popup).toBeVisible();
-  await bar.getByRole('link',{name:'Account, new host application alert',exact:true}).click();
+  await bar.getByRole('link',{name:'Account, 6 items to review',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'Admin inbox'});
   await expect(dialog.getByRole('link',{name:'Unlock the Admin desk',exact:true})).toBeVisible();
-  await expect(dialog.getByText('Nothing waiting')).toHaveCount(0);
+  await expect(dialog.getByRole('link',{name:/Seat requests.*3/})).toBeVisible();
+  await expect(dialog.getByRole('link',{name:/Host applications.*2/})).toBeVisible();
+  await expect(dialog.getByRole('link',{name:/Approvals.*1/})).toBeVisible();
+  await expect(dialog.getByRole('link',{name:/New members today.*4/})).toBeVisible();
+  await expect(dialog.getByText(/Oldest waiting/)).toHaveCount(0);
   await expect(dialog.getByRole('complementary',{name:'Host application pop-up'}).getByRole('link',{name:'Review application'})).toHaveAttribute('href','/admin/?tab=hosts&inbox=1');
   await popup.getByRole('button',{name:'Dismiss host application pop-up'}).click();
   await expect(popup).toHaveCount(0);
   await p.reload();
   await expect(p.getByRole('button',{name:'Your account, 1 unread notification',exact:true})).toBeVisible();
   await expect(popup).toHaveCount(0);
+  await bar.getByRole('link',{name:'Account, 6 items to review',exact:true}).click();
+  await dialog.getByRole('link',{name:/Host applications.*2/}).click();
+  await expect(p.getByRole('heading',{name:'Unlock admin access'})).toBeVisible();
+  expect(f.state.adminCalls).toBe(0);
   await close(f);
  });
  await check('mobile host application pop-up catches up with the inbox already open',async()=>{
   const f=await fixture({initial:'/events/'}),p=f.page;
   const bar=p.getByRole('navigation',{name:'Main (mobile)'});
-  await expect(bar.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('aria-haspopup','dialog');
-  await bar.getByRole('link',{name:'Account',exact:true}).click();
+  await expect(bar.getByRole('link',{name:'Account, 6 items to review',exact:true})).toHaveAttribute('aria-haspopup','dialog');
+  await bar.getByRole('link',{name:'Account, 6 items to review',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'Admin inbox'});
   await expect(dialog.getByRole('link',{name:'Unlock the Admin desk',exact:true})).toBeVisible();
   f.state.applicationAlert=true;

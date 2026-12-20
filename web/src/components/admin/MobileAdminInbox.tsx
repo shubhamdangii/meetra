@@ -9,7 +9,7 @@ import { useNotifications } from "../Notifications";
 import styles from "./MobileAdminInbox.module.css";
 
 type Queue = { count: number; oldest_at: string | null };
-type Inbox = { seats: Queue; hosts: Queue; approvals?: Queue; members?: Queue };
+type Inbox = { unlocked: boolean; seats: Queue; hosts: Queue; approvals?: Queue; members?: Queue };
 const routes = [
   ["seats", "Seat requests", "/admin/?tab=requests", "M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v2m0 2v2m0 2v2"],
   ["hosts", "Host applications", "/admin/?tab=hosts&inbox=1", "M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0zm-3 5v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"],
@@ -94,7 +94,8 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
     }
   }
 
-  const verificationNeeded = error?.includes("Admin access required");
+  const verificationNeeded = data?.unlocked === false;
+  const accessDenied = error?.includes("Admin access required");
   return <>
     <Link href="/admin/" prefetch={false} ref={trigger} className={open ? "active" : undefined}
       aria-label={count ? `Account, ${count} items to review` : applicationAlertId ? "Account, new host application alert" : "Account"}
@@ -121,10 +122,11 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
       <p className={styles.scope}>{main ? "All cities" : "Assigned cities"}</p>
       <div ref={setHostAlertTarget} />
       {verificationNeeded && <p className={styles.notice} role="status">
-        <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Unlock the Admin desk</Link> to see live counts.
+        <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Unlock the Admin desk</Link> to review requests and member details.
       </p>}
+      {accessDenied && <p className={styles.notice} role="status">Admin counts are unavailable for this account.</p>}
       {!data && !error && loading && <p className={styles.notice} role="status">Loading live counts…</p>}
-      {error && !verificationNeeded && <div className={styles.notice} role="status">Couldn’t load counts. <button type="button" onClick={() => void reload()}>Retry</button></div>}
+      {error && !accessDenied && <div className={styles.notice} role="status">Couldn’t load counts. <button type="button" onClick={() => void reload()}>Retry</button></div>}
       <p className={styles.label}>Needs your attention</p>
       <div className={styles.rows}>{routes.slice(0, main ? 3 : 2).map(([key, label, href, path]) =>
         <InboxRow key={key} label={label} href={href} path={path} queue={data?.[key]} onClick={openAdminPage} />)}
