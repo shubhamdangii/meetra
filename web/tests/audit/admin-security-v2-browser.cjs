@@ -13,7 +13,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const c=process.env.HOST_WEBKIT?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:await c.executablePath(),args:c.args});const errors=[];
  async function fixture({logged=true,verified=false,width=390,height=844,role="main",loadFail=false,meFail=false,inboxUnlocked=false,applicationAlert=false,ownsHost=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
-  state.role=role;state.locked=!inboxUnlocked;state.inboxCalls=0;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
+  state.role=role;state.applicationAlert=applicationAlert;state.locked=!inboxUnlocked;state.inboxCalls=0;state.securityFail=false;state.adminCalls=0;state.expires=Date.now()+1800000;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
   state.plans=[plan(801,-2*86400000),plan(802,-3*86400000,17),{...plan(803,-4*86400000),status:'declined'},plan(804,3*86400000),{...plan(805,-2*86400000),image_url:'/images/events/Boards/cover.webp'}];
@@ -39,7 +39,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='GET')data={...session().user,factors:[{id:'test-factor',factor_type:'totp',status:'verified',friendly_name:'Test authenticator'}]};
    else if(op==='my_host')data=ownsHost?{id:17,status:'active'}:null;
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
-   else if(op==='admin_notifications'&&applicationAlert){
+   else if(op==='admin_notifications'&&state.applicationAlert){
     const notice={id:218,kind:'team_host_application',title:'New host application',body:'A host application is ready to review in the Admin desk.',link:'/admin/?tab=hosts&inbox=1',read_at:null,created_at:new Date(now).toISOString()};
     if(req.method()==='HEAD')return r.fulfill({status:200,headers:{'content-range':'0-0/1'}});
     data=[notice];
@@ -165,10 +165,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   const f=await fixture({initial:'/events/',applicationAlert:true}),p=f.page;
   const bar=p.getByRole('navigation',{name:'Main (mobile)'});
   await expect(p.getByRole('button',{name:'Your account, 1 unread notification',exact:true})).toBeVisible();
+  const popup=p.getByRole('complementary',{name:'Host application pop-up'});
+  await expect(popup).toBeVisible();
   await bar.getByRole('link',{name:'Account, new host application alert',exact:true}).click();
   const dialog=p.getByRole('dialog',{name:'Admin inbox'});
   await expect(dialog.getByRole('link',{name:'Unlock the Admin desk',exact:true})).toBeVisible();
   await expect(dialog.getByText('Nothing waiting')).toHaveCount(0);
+  await expect(dialog.getByRole('complementary',{name:'Host application pop-up'}).getByRole('link',{name:'Review application'})).toHaveAttribute('href','/admin/?tab=hosts&inbox=1');
+  await popup.getByRole('button',{name:'Dismiss host application pop-up'}).click();
+  await expect(popup).toHaveCount(0);
+  await p.reload();
+  await expect(p.getByRole('button',{name:'Your account, 1 unread notification',exact:true})).toBeVisible();
+  await expect(popup).toHaveCount(0);
+  await close(f);
+ });
+ await check('mobile host application pop-up catches up with the inbox already open',async()=>{
+  const f=await fixture({initial:'/events/'}),p=f.page;
+  const bar=p.getByRole('navigation',{name:'Main (mobile)'});
+  await expect(bar.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('aria-haspopup','dialog');
+  await bar.getByRole('link',{name:'Account',exact:true}).click();
+  const dialog=p.getByRole('dialog',{name:'Admin inbox'});
+  await expect(dialog.getByRole('link',{name:'Unlock the Admin desk',exact:true})).toBeVisible();
+  f.state.applicationAlert=true;
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(dialog.getByRole('complementary',{name:'Host application pop-up'})).toBeVisible();
   await close(f);
  });
  await check('mobile member keeps the normal Account link and makes no inbox request',async()=>{

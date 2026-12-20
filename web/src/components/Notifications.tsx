@@ -3,6 +3,8 @@ import { notePeriod } from "@/lib/member-time";
 // Member notifications (seat approved, waitlisted, checked in…; admins also get approval requests).
 // Loads once, then listens live (Supabase Realtime). A new one pops a toast on any page.
 import Link from "next/link";
+import { createPortal } from "react-dom";
+import alertStyles from "./HostApplicationAlert.module.css";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -13,6 +15,7 @@ import { disconnectDevicePush } from "@/lib/push-device";
 import { CONFIG } from "@/lib/config";
 
 export type Note = { id: number; kind: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string };
+const HOST_APPLICATION_ALERT = "team_host_application";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const b64ToBytes = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
 
@@ -50,6 +53,17 @@ function useNotificationsState() {
     window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { ++generation.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [uid, load]);
+  const isTeam = !!auth.team;
+  useEffect(() => {
+    if (!isTeam || !uid) return;
+    const refresh = () => { if (!document.hidden) void load(); };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isTeam, uid, load]);
   const toastRef = useRef(toast); toastRef.current = toast;
   const refreshMeRef = useRef(auth.refreshMe); refreshMeRef.current = auth.refreshMe;
   useEffect(() => {
@@ -64,6 +78,7 @@ function useNotificationsState() {
         seen.current.add(n.id); arriving.current.set(n.id,n);
         setSnapshot(s => ({ uid, list: [n, ...(s.uid === uid ? s.list : []).filter(x => x.id !== n.id)].slice(0,30), unread: s.uid === uid ? s.unread : 0 }));
         void loadCount().catch(() => {});
+        if (n.kind === HOST_APPLICATION_ALERT) return;
         const toastKey = `${uid}:${n.id}`; if (toastedNotes.has(toastKey)) return; toastedNotes.add(toastKey); if (toastedNotes.size > 500) toastedNotes.delete(toastedNotes.values().next().value!);
         toastRef.current(n.title);
         // An actual city assignment also updates the signed-in member’s role navigation.
@@ -87,18 +102,65 @@ function useNotificationsState() {
       if (current.current === uid) { setSnapshot({ uid, list: [], unread: 0 }); setError(""); await load(); } return true;
     } catch { if (current.current === uid) setError("Couldn’t clear notifications. Please retry."); return false; }
   };
-  return { list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
+  return { uid, isTeam, list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
 }
 
-const NotificationsContext = createContext<ReturnType<typeof useNotificationsState> | null>(null);
+const NotificationsContext = createContext<(ReturnType<typeof useNotificationsState> & {
+  setHostAlertTarget: (target: HTMLDivElement | null) => void;
+}) | null>(null);
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const value = useNotificationsState();
-  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+  const [hostAlertTarget, setHostAlertTarget] = useState<HTMLDivElement | null>(null);
+  return <NotificationsContext.Provider value={{ ...value, setHostAlertTarget }}>
+    {children}
+    <HostApplicationPopup target={hostAlertTarget} />
+  </NotificationsContext.Provider>;
 }
 export function useNotifications() {
   const value = useContext(NotificationsContext);
   if (!value) throw new Error("useNotifications must be used inside NotificationsProvider");
   return value;
+}
+
+function HostApplicationPopup({ target }: { target: HTMLDivElement | null }) {
+  const { uid, isTeam, list } = useNotifications();
+  const latest = list.find(note => note.kind === HOST_APPLICATION_ALERT && !note.read_at);
+  const [popup, setPopup] = useState<{ uid: string; note: Note } | null>(null);
+  const shown = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    if (!uid || !isTeam || !latest) return;
+    const key = `minglos-host-application-popup:${uid}`;
+    const show = () => {
+      if (document.hidden) return;
+      let previous = shown.current.get(uid) ?? 0;
+      try { previous = Math.max(previous, Number(sessionStorage.getItem(key)) || 0); }
+      catch { /* The in-memory receipt still prevents repeats. */ }
+      if (latest.id <= previous) return;
+      shown.current.set(uid, latest.id);
+      try { sessionStorage.setItem(key, String(latest.id)); }
+      catch { /* Some browsers may disable storage. */ }
+      setPopup({ uid, note: latest });
+    };
+    show();
+    document.addEventListener("visibilitychange", show);
+    return () => document.removeEventListener("visibilitychange", show);
+  }, [uid, isTeam, latest]);
+
+  if (!isTeam || !popup || popup.uid !== uid) return null;
+  const close = () => setPopup(null);
+  const href = safeReturnPath(popup.note.link, "/admin/?tab=hosts&inbox=1");
+  return createPortal(
+    <aside aria-label="Host application pop-up" className={`${alertStyles.popup} ${target ? alertStyles.inInbox : ""}`}>
+      <div role="status">
+        <strong>New host application</strong>
+        <p>A host application is ready for review.</p>
+      </div>
+      <a href={BASE + href}>Review application</a>
+      <button type="button" onClick={close} aria-label="Dismiss host application pop-up">×</button>
+    </aside>,
+    target ?? document.body,
+  );
 }
 
 export type PushState = "unknown" | "on" | "off" | "unsupported" | "install" | "denied" | "error";

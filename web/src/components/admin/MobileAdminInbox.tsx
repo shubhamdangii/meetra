@@ -30,7 +30,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const [mobile, setMobile] = useState(false);
   const [open, setOpen] = useState(false);
   const { data, error, loading, reload } = useRpc<Inbox>("admin_mobile_inbox", undefined, mobile);
-  const { list } = useNotifications();
+  const { list, setHostAlertTarget } = useNotifications();
   const unreadApplication = list.find(note => note.kind === "team_host_application" && !note.read_at);
   const applicationAlertId = unreadApplication?.id;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -119,6 +119,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
         <button ref={closeButton} className={styles.close} aria-label="Close admin inbox" onClick={close}>×</button>
       </div>
       <p className={styles.scope}>{main ? "All cities" : "Assigned cities"}</p>
+      <div ref={setHostAlertTarget} />
       {verificationNeeded && <p className={styles.notice} role="status">
         <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Unlock the Admin desk</Link> to see live counts.
       </p>}

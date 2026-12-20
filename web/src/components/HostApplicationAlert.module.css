@@ -1,0 +1,48 @@
+.popup {
+  position: fixed;
+  z-index: 90;
+  top: calc(74px + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: min(360px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 13px 48px 12px 15px;
+  border: 1px solid #cbd8ad;
+  border-radius: 16px;
+  background: #f2f8df;
+  color: #293e08;
+  box-shadow: 0 12px 32px #293e0830;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.inInbox {
+  position: relative;
+  inset: auto;
+  width: auto;
+  margin-bottom: 12px;
+  box-shadow: none;
+}
+
+.popup p { margin: 3px 0 4px; }
+
+.popup a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 750;
+}
+
+.popup button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+}
