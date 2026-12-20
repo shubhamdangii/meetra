@@ -29,6 +29,7 @@ const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-han
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   metadataBase: new URL(CONFIG.siteUrl),   // share and canonical links become full https://minglos.in addresses
   title: { default: HOME_TITLE, template: `%s · ${CONFIG.brand}` },
   description: HOME_DESCRIPTION,
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
+        <div role="status" style={{background:"#304404",color:"#fff",textAlign:"center",padding:"4px 8px",fontSize:12}}>STAGING · Test environment — no live bookings or payments</div>
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
@@ -84,13 +86,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ScrollProgress />
             <ScrollFX />
             <SiteAnalytics />
-            <GoogleAnalytics />
+            
             <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
             <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
-            <PwaSetup />
-            <InstallBanner />
+            
+            
           </NotificationsProvider>
           </AppProvider>
           </PublicEventLinks>
