@@ -14,7 +14,7 @@ assert.match(src,/onPointerUp/,'swipe retained');
 assert.match(src,/<Lightbox photos=\{list\}/,'photo lightbox retained');
 console.log('PASS landing hero city carousel date, no previous/pause/next buttons, swipe, keyboard, autoplay and lightbox preserved');
 if(process.argv.includes('--browser')) (async()=>{
- const http=require('node:http'),{chromium,devices}=require('playwright'),{expect}=require('@playwright/test');
+ const http=require('node:http'),{chromium,devices,webkit}=require('playwright'),{expect}=require('@playwright/test');
  const out=path.join(root,'out'),base=process.env.SPEED_BASE_PATH??'';
  const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
  const server=http.createServer((req,res)=>{
@@ -28,9 +28,10 @@ if(process.argv.includes('--browser')) (async()=>{
  const origin='http://127.0.0.1:'+server.address().port;
  let browser;
  try{
-  browser=await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+  const safari=process.env.CAROUSEL_BROWSER==='webkit';
+  browser=safari?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
   for(const width of [320,390,1366]){
-   const ctx=await browser.newContext({...(width<600?devices['Pixel 7']:{}),viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+   const ctx=await browser.newContext({...(width<600?devices[safari?'iPhone 13':'Pixel 7']:{}),viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
    await ctx.routeWebSocket('**/*',s=>s.close());
    const archiveRows=[
     ['x1132-delhi-20261213','Jibhi & Shoja Mountain Escape','delhi',['Come Alone Club']],
@@ -87,6 +88,24 @@ if(process.argv.includes('--browser')) (async()=>{
        && surface.style.left===photo.style.left && surface.style.top===photo.style.top
        && surface.style.width===photo.style.width && surface.style.height===photo.style.height;
    })), 'neon captions share the curved photo tiles and stay clipped within each card');
+   const carousel=page.locator('#deck .landing-carousel');
+   const position=async label=>carousel.getByRole('link',{name:label}).evaluate(el=>{
+    const rect=el.getBoundingClientRect(),container=el.closest('.landing-carousel').getBoundingClientRect();
+    return {top:Math.round(rect.top-container.top),left:Math.round(rect.left-container.left),width:Math.round(rect.width)};
+   });
+   const idea=await position('Discover ideas');
+   await carousel.getByRole('button',{name:/^Plan \d+: Want to host/}).click();
+   await expect(carousel.getByRole('link',{name:'Become a host'})).toBeVisible();
+   assert.deepEqual(await position('Become a host'),idea,'changing caption length keeps the action stationary');
+   await carousel.getByRole('button',{name:'Next plan'}).click();
+   await expect(carousel.getByRole('link',{name:'Discover ideas'})).toBeVisible();
+   const gift=page.getByRole('button',{name:'Unwrap the surprise gift'});
+   await expect(page.locator('.trend-heading').getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(1);
+   await gift.click();
+   const surprise=page.getByRole('dialog').filter({hasText:'Surprise!'});
+   await expect(surprise).toBeVisible();
+   await surprise.getByRole('button',{name:'Close surprise'}).click();
+   await expect(surprise).toBeHidden();
    for(const selector of ['#how','.home-past-experiences']){
     const section=page.locator(selector);
     await section.scrollIntoViewIfNeeded();

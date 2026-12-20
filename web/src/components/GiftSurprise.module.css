@@ -1,9 +1,6 @@
 .button {
-  position: fixed;
-  right: max(1.05rem, calc(.7rem + env(safe-area-inset-right)));
-  bottom: max(1.3rem, calc(.7rem + env(safe-area-inset-bottom)));
-  z-index: 39;
-  width: clamp(3.65rem, 17vw, 5.05rem);
+  flex: none;
+  width: clamp(44px, 13vw, 58px);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -15,10 +12,6 @@
 }
 .button[data-unwrapping="false"] .trigger { animation: hover-gift 3.8s ease-in-out infinite; }
 @keyframes hover-gift { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
-@media (max-width: 820px) {
-  .button { bottom: calc(7.25rem + env(safe-area-inset-bottom)); }
-}
-
 .trigger {
   position: relative;
   display: grid;

@@ -3096,6 +3096,7 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .trend::before{content:"";position:absolute;inset:auto -10% -55% auto;width:420px;height:420px;border-radius:50%;background:rgba(154,91,64,.12);z-index:-1}
 .trend-tag{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--paper);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--terra)}
 .trend-tag b{width:8px;height:8px;border-radius:50%;background:var(--terra);animation:trend-pulse 1.8s ease-in-out infinite}
+.trend-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 @keyframes trend-pulse{50%{transform:scale(1.6);opacity:.45}}
 .trend h2{font-size:clamp(30px,4.4vw,60px);line-height:1.02;letter-spacing:-.045em;margin:16px 0 12px;text-wrap:balance}
 .trend h2 .serif{color:var(--terra)}

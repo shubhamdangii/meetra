@@ -38,6 +38,7 @@ import { Charm, colors } from "./themes/Artwork";
 import { themes, months, type Setting } from "@/lib/site-themes";
 import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
+import GiftSurprise from "./GiftSurprise";
 import santaStyles from "./HeroSanta.module.css";
 
 import type { CarouselController } from "./vendor/reactbits/CircularCarousel";
@@ -643,6 +644,20 @@ function carouselBadge(card: LandingCard, now: number) {
   return phase === "ended" ? "Ended" : "Upcoming";
 }
 
+function LandingPlanSummary({ card, today, now, counts }: {
+  card: LandingCard; today: Date; now: number; counts: ReadonlyMap<string, PlanCount>;
+}) {
+  if (card.kind !== "event") {
+    return <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>;
+  }
+  const { event } = card;
+  return <>
+    <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
+    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
+    {bookingState(event, now) === "open" && <LandingSeatCount event={event} counts={counts} />}
+  </>;
+}
+
 function LandingCarouselRail({ cards, related, today, counts, now, desktop = false }: {
   cards: LandingCard[]; related: MeetEvent[]; today: Date; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
 }) {
@@ -662,6 +677,8 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   const action = card.kind === "host" ? "Become a host" : card.kind === "idea" ? "Discover ideas"
     : !open || !event ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
     : hasFreeBooking(event) ? "Request a free seat" : desktop ? "View details" : "Request a seat";
+  const dateLinks = cards.filter(item => item.kind === "event" && bookingState(item.event, now) === "open" &&
+    related.some(other => other.id !== item.event.id && eventSeriesKey(other) === eventSeriesKey(item.event) && bookingState(other, now) === "open"));
 
   return <div className={desktop ? "laptop-plan-carousel landing-carousel" : "landing-carousel"}
     onPointerDownCapture={primeCarouselSound} onPointerUpCapture={primeCarouselSound}
@@ -692,13 +709,12 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
         aria-label={`Plan ${index + 1}: ${short(item.title)}`} aria-current={index === front || undefined}
         className={index === front ? "on" : ""} onClick={() => carousel.current?.focusIndex(index)} />)}
     </div>}
-    <div className={desktop ? "laptop-event-body" : "deck-info"}>
-      <h3 className="visually-hidden">{card.title}</h3>
-      {event ? <>
-        <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-        <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
-        {open && <LandingSeatCount event={event} counts={counts} />}
-      </> : <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>}
+    <div className="landing-plan-summaries">
+      {cards.map(item => <div key={item.id} className={desktop ? "laptop-event-body" : "deck-info"}
+        aria-hidden={item !== card || undefined}>
+        {item === card && <h3 className="visually-hidden">{item.title}</h3>}
+        <LandingPlanSummary card={item} today={today} now={now} counts={counts} />
+      </div>)}
     </div>
     <div className={desktop ? "laptop-plan-actions" : "deck-nav"}>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Previous plan" disabled={cards.length < 2}
@@ -707,8 +723,11 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Next plan" disabled={cards.length < 2}
         onClick={() => carousel.current?.stepBy(1)}>→</button>
     </div>
-    {event && open && related.some(e => e.id !== event.id && eventSeriesKey(e) === eventSeriesKey(event) && bookingState(e, now) === "open") &&
-      <Link prefetch={false} className="deck-more-dates" href={href(card) + "#more-dates-heading"}>More dates for {short(event.title)}</Link>}
+    {dateLinks.length > 0 && <div className="landing-plan-date-links">
+      {dateLinks.map(item => item === card
+        ? <Link prefetch={false} key={item.id} className="deck-more-dates" href={href(item) + "#more-dates-heading"}>More dates for {short(item.title)}</Link>
+        : <span className="deck-more-dates" key={item.id} aria-hidden="true">More dates for {short(item.title)}</span>)}
+    </div>}
   </div>;
 }
 
@@ -1203,7 +1222,10 @@ export function HomepageTrendingGames() {
         </span>}
         <div className="trend-txt">
           <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
+          <div className="trend-heading">
+            <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
+            <GiftSurprise />
+          </div>
           <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
           <div className="trend-ctas">
             <Link prefetch={false} className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
