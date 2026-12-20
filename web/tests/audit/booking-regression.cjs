@@ -1384,6 +1384,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await deck.getByRole('tab',{name:'All',exact:true}).tap();
      await expect(deck.locator('.circular-carousel__card')).toHaveCount(2);
    }
+   await p.locator('#how').scrollIntoViewIfNeeded();
    await expect(p.locator('.overheard .oh-card')).toBeVisible();
    const aboveReviews=width===430?'.trip-banner':'.price-rows .pr-col:last-child';
    for(const selector of [aboveReviews,'.overheard .oh-card']){

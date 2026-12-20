@@ -33,6 +33,12 @@ export const TEMPLATE_TYPE: Record<string, string> = {
 };
 /** Discover: an event type with no date yet ("idea"). Swipes on it are stored as plan_ref "idea-<type-slug>-<city>". */
 export const typeSlug = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+// A title can share a slug with another type. Keep the original first-match order.
+const eventTypeBySlug = new Map<string, string>();
+for (const name of EVENT_TYPES) {
+  const slug = typeSlug(name);
+  if (!eventTypeBySlug.has(slug)) eventTypeBySlug.set(slug, name);
+}
 export const ideaRef = (type: string, city: string) => `idea-${typeSlug(type)}-${city}`;
 /** "idea-uno-chaos-ahmedabad" → { type: "UNO Chaos", city: "ahmedabad" } (null for normal plans) */
 export const ideaFromRef = (ref: string): { type: string; city: string } | null => {
@@ -160,9 +166,9 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
   });
   // A real event added from an example plan (same plan, city and day) replaces that day's example copy: one card, never two.
   const norm = (e: MeetEvent) => `${e.city}|${ymd(e.date)}|${e.title.split(" · ")[0].trim().toLowerCase()}`;
-  const realDays = new Set(all.filter((e) => e.key.startsWith("x")).map(norm));
+  const realDays = CONFIG.samplePlans ? new Set(all.filter((e) => e.key.startsWith("x")).map(norm)) : null;
   const seen = new Set<string>();
-  const list = all.filter((e) => (e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
+  const list = all.filter((e) => (!realDays || e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
   list.sort((a, b) => a.date.getTime() - b.date.getTime() || mins(a.time) - mins(b.time));
   return { all: list, upcoming: list.filter((e) => e.day >= 0 || endsAt(e).getTime() > Date.now()), past: list.filter((e) => e.day < 0 && endsAt(e).getTime() <= Date.now()).reverse() };
 }
@@ -224,8 +230,9 @@ export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPa
 
 /** Public cover slots use only the illustrated catalogue. Stored photo URLs remain in the source data. */
 export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null, category = "other", title = ""): string | null {
-  const titledType = EVENT_TYPES.find(name => typeSlug(name) === typeSlug(title.split(" · ")[0]));
-  const resolvedType = type && typeCoverPath(type) ? type : titledType || type || "";
+  const resolvedType = type && typeCoverPath(type)
+    ? type
+    : eventTypeBySlug.get(typeSlug(title.split(" · ", 1)[0])) || type || "";
   const covers = eventCoverChoices(resolvedType, category, city);
   return covers.find(option => option.src === current)?.src ?? covers[0]?.src ?? null;
 }
