@@ -1094,7 +1094,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check('admin UX audit: seat capacity and payment filters use isolated server facts',async()=>{
    const f=await fixture({width:1280}),p=f.page;
-   await p.route('**/rpc/plan_counts',r=>r.fulfill({json:[{plan_ref:'memory-804',approved_seats:5,waitlisted:0,interested:0,skipped:0}]}));
+   f.state.availableSeats=7; // seat_review_availability is the review drawer's authoritative fixture.
    await p.getByRole('button',{name:/Review request for Test Guest/}).click();
    await expect(p.locator('.seat-capacity')).toContainText('12 seats');
    await expect(p.locator('.seat-capacity')).toContainText('7 available');
