@@ -610,10 +610,16 @@ function useEventPhaseClock(events: MeetEvent[]) {
     const schedule = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const current = Date.now();
-      setNow(current);
-      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime(), bookingClosesAt(event).getTime()])
-        .filter((at) => at > current).sort((a, b) => a - b)[0];
-      if (next) timer = window.setTimeout(schedule, Math.max(50, next - current + 80));
+      let last = 0, next = Infinity;
+      for (const event of events) {
+        for (const boundary of [startsAt(event), endsAt(event), bookingClosesAt(event)]) {
+          const at = boundary.getTime();
+          if (at > current) next = Math.min(next, at);
+          else if (at <= current) last = Math.max(last, at);
+        }
+      }
+      setNow(previous => previous < last || previous > current ? current : previous);
+      if (Number.isFinite(next)) timer = window.setTimeout(schedule, Math.min(2_147_483_647, Math.max(50, next - current + 80)));
     };
     const onVisible = () => { if (!document.hidden) schedule(); };
     schedule(); document.addEventListener("visibilitychange", onVisible);
@@ -980,6 +986,10 @@ function LandingSeatCount({ event, counts }: { event: MeetEvent; counts: Readonl
 }
 
 export function LaptopCategories() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisibleLaptopCategories /> : <div ref={marker} aria-hidden="true" />;
+}
+function VisibleLaptopCategories() {
   const laptop = useLaptopLanding();
   const { list, ready } = useCityPlans();
   const entries = [["food", "Food & cafés", "Good food, better company.", "🍽"], ["games", "Games & talk", "Play, laugh and connect.", "🎲"], ["sports", "Sports", "Move and meet new people.", "🏸"], ["night", "Nightlife", "Make an evening of it.", "🌙"]];
@@ -1047,6 +1057,10 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
   );
 }
 export function PriceRows() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisiblePriceRows /> : <div ref={marker} aria-hidden="true" />;
+}
+function VisiblePriceRows() {
   const { ready, list, today } = useCityPlans();
   const now = useEventPhaseClock(list);
   const refs = useMemo(() => list.filter((e) => e.day < 7 && bookingState(e, now) === "open").map((e) => e.id), [list, now]);
@@ -1073,6 +1087,10 @@ export function PriceRows() {
 
 /* ---------- "Worth the trip": the next out-of-town plan as a wide banner ---------- */
 export function TripBanner() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisibleTripBanner /> : <div ref={marker} aria-hidden="true" />;
+}
+function VisibleTripBanner() {
   const { events: publicPaths } = usePublicContentPaths();
   const { ready, list, today } = useCityPlans();
   const e = ready ? list.find((x) => x.cat === "trips") : undefined;
