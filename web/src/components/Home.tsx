@@ -8,7 +8,7 @@ import Link from "next/link";
 import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -29,17 +29,18 @@ import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
 import { DEFAULT_TRENDING_GAME, TRENDING_GAMES, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
-import { HomepageGameCarousel } from "./HomepageGameCarousel";
+const HomepageGameCarousel=lazy(()=>import("./HomepageGameCarousel").then(m=>({default:m.HomepageGameCarousel})));
 import { EXTRA_GAMES } from "@/lib/extra-games";
 import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "./themes/useTheme";
 import { Charm, colors } from "./themes/Artwork";
-import { themes, months } from "@/lib/site-themes";
+import { themes, months, type Setting } from "@/lib/site-themes";
 import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
 
-import CircularCarousel, { type CarouselController } from "./vendor/reactbits/CircularCarousel";
+import type { CarouselController } from "./vendor/reactbits/CircularCarousel";
+const CircularCarousel=lazy(()=>import("./vendor/reactbits/CircularCarousel"));
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -532,10 +533,11 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero() {
-  const { month,date,setting } = useTheme();
+export function SwapHero({initialCity,initialLiveCities=[],initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialLiveCities?:string[];initialTheme?:Setting;initialTime?:number}) {
+  const { month,date,setting } = useTheme(initialTheme,initialTime);
   const {city,cities} = useApp();
-  const liveCitySlugs=useMemo(()=>cities.filter(c=>c.is_live).map(c=>c.slug),[cities]);
+  const coverCity=city||initialCity?.slug||"";
+  const liveCitySlugs=useMemo(()=>cities.length?cities.filter(c=>c.is_live).map(c=>c.slug):initialLiveCities,[cities,initialLiveCities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -594,7 +596,7 @@ export function SwapHero() {
             <SwipeToEvents />
           </div>
         </div>
-        <CityCarousel key={city} city={city} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision}><HangingHeroCards month={month}/></CityCarousel>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
@@ -655,7 +657,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
     onClickCapture={primeCarouselSound} onKeyDownCapture={primeCarouselSound}
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
-      <CircularCarousel
+      <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
           src: carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
           title: short(item.title),
@@ -672,7 +674,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
           shown.current = index; setFront(index);
         }}
         onItemClick={(_, index, centered) => { if (centered && cards[index]) router.push(href(cards[index])); }}
-      />
+      /></Suspense>
     </div>
     {cards.length > 1 && <div className="flow-dots landing-carousel-dots" aria-label="Plans">
       {cards.map((item, index) => <button key={item.id} type="button"
@@ -1183,7 +1185,7 @@ export function HomepageTrendingGames() {
           <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
         </Link>
       </Reveal>
-      {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
+      {near ? <Suspense fallback={<div className="game-preview" aria-hidden="true" />}><HomepageGameCarousel games={carouselGames} /></Suspense> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
 }
