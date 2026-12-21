@@ -16,6 +16,7 @@ import { HomepageTrendingPromo } from "@/components/HomepageTrendingPromo";
 import { DEFAULT_TRENDING_GAME, trendingGame } from "@/lib/trending-games";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
+import "./landing-premium-v5.css";
 import { NotHost } from "@/components/host/useIsHost";
 
 const STEPS = [
