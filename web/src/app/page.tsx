@@ -1,3 +1,6 @@
+import { readPublicRows } from "@/lib/event-seo.server";
+import { valid, type Setting } from "@/lib/site-themes";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME_DESCRIPTION, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib/seo";
@@ -20,21 +23,26 @@ const STEPS = [
 
 export const metadata: Metadata = pageMeta({ description: HOME_DESCRIPTION, path: "/" });
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [cities, settings] = await Promise.all([
+    readPublicRows<{slug:string;name:string}>("cities", new URLSearchParams({select:"slug,name",is_live:"eq.true",order:"name.asc"})),
+    readPublicRows<Setting>("homepage_theme",new URLSearchParams({select:"mode,month,revision"}))
+  ]);
+  const initialTheme=valid(settings[0])?settings[0]:undefined;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
-      <SwapHero />
-      <WeekendScrollCard />
+      <SwapHero initialCity={cities[0]} initialLiveCities={cities.map(c=>c.slug)} initialTheme={initialTheme} initialTime={Date.now()} />
+      <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
-        <LandingDiscovery />
-        <HomepageTrendingGames />
-        <CommunityDiscovery />
-        <FamiliarFaces />
-        <LaptopCategories />
-        <PriceRows />
-        <TripBanner />
-        <Overheard />
+        <Suspense fallback={null}><LandingDiscovery /></Suspense>
+        <Suspense fallback={null}><HomepageTrendingGames /></Suspense>
+        <Suspense fallback={null}><CommunityDiscovery /></Suspense>
+        <Suspense fallback={null}><FamiliarFaces /></Suspense>
+        <Suspense fallback={null}><LaptopCategories /></Suspense>
+        <Suspense fallback={null}><PriceRows /></Suspense>
+        <Suspense fallback={null}><TripBanner /></Suspense>
+        <Suspense fallback={null}><Overheard /></Suspense>
 
         <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
           <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
@@ -52,13 +60,13 @@ export default function HomePage() {
           </Reveal>
         </section>
 
-        <PastExperiences />
+        <Suspense fallback={null}><PastExperiences /></Suspense>
         <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
           <h2 id="laptop-final-heading">Your next connection starts here.</h2>
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
         </section>
       </div>
-      <GiftSurprise />
+      <Suspense fallback={null}><GiftSurprise /></Suspense>
     </>
   );
 }
