@@ -104,7 +104,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
-    <img key={p.src} ref={photo} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"auto"} decoding="async" alt={p.caption}
+    <img key={p.src} ref={photo} width={425} height={274} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"auto"} decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
    </button>
    <div className="cs-footer">
