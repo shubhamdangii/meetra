@@ -1,4 +1,5 @@
 "use client";
+import { CityCarousel } from "./CityCarousel";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
@@ -532,7 +533,9 @@ function HangingHeroCards({month}:{month:number|null}) {
   </div>;
 }
 export function SwapHero() {
-  const { month,date } = useTheme();
+  const { month,date,setting } = useTheme();
+  const {city,cities} = useApp();
+  const liveCitySlugs=useMemo(()=>cities.filter(c=>c.is_live).map(c=>c.slug),[cities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -591,7 +594,7 @@ export function SwapHero() {
             <SwipeToEvents />
           </div>
         </div>
-        <HangingHeroCards month={month}/>
+        <CityCarousel key={city} city={city} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
@@ -660,7 +663,7 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} minCardWidth={desktop ? 0 : 95} aspectRatio={0.8}
+        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 212} minCardWidth={desktop ? 0 : 108} aspectRatio={0.8}
         gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas"
