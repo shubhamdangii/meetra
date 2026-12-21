@@ -11,8 +11,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 (async()=>{
  const server=http.createServer((req,res)=>{let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];
- async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
+ async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests",themeRevision=0}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
+  state.theme={mode:"default",month:null,revision:themeRevision};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
   const plan=(id,offset,host=null)=>({id,plan_ref:`memory-${id}`,title:'Boards & Chai',city_slug:'jaipur',category:'other',status:'approved',is_active:true,deleted_at:null,created_by:uid[1],host_id:host,starts_on:new Date(now+offset).toISOString().slice(0,10),starts_at:new Date(now+offset).toISOString(),ends_at:new Date(now+offset+7200000).toISOString(),time_label:'5 PM',end_label:'7 PM',booking_closes_at:new Date(now+offset-3600000).toISOString(),price:199,price_type:'reservation',seats:12,area:'City café',blurb:'A friendly meetup for people coming solo.',steps:['Meet','Play'],tags:['Hosted'],image_url:`/qa-images/photo-${id}.svg`,event_type:'Boards & Chai'});
@@ -183,7 +184,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  if(process.env.THEME_QA)for(const width of [360,1366])await check('seasonal themes '+width,async()=>{
-  const f=await fixture({width,verified:true,initial:'/admin/?tab=themes'}),p=f.page;
+  const baseRevision=1_000_000_000; // Newer than any normal exported theme snapshot.
+  const f=await fixture({width,verified:true,initial:'/admin/?tab=themes',themeRevision:baseRevision}),p=f.page;
   const cards=p.locator('.mt-grid button'), apply=p.locator('.mt-actions .btn-sun');
   await expect(cards).toHaveCount(12);
   const home=await f.ctx.newPage();await home.goto(base+'/');
@@ -192,7 +194,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await expect(hero).not.toHaveAttribute('data-season',/./);
   for(let m=1;m<=12;m++){
    await cards.nth(m-1).click({timeout:4000});
-   expect(f.state.theme?.revision||0).toEqual(m-1);
+   expect(f.state.theme?.revision).toEqual(baseRevision+m-1);
    await apply.click({timeout:4000});
    await expect(hero).toHaveAttribute('data-season',String(m));
    await expect(hero.locator('.season-label')).toBeVisible();
