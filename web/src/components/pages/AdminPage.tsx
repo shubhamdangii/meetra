@@ -4,6 +4,7 @@ import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
 // so hiding the page is only a convenience, not the protection.
 import "./admin-premium.css";
+import "./admin-responsive.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -227,7 +228,7 @@ function AdminWorkspace() {
   const navButton = (k: Tab) => {
     const label = !isMain && k === "dashboard" ? "Overview" : k === "hosts" && !isMain ? "Host applications" : labels[k];
     return <button key={k} type="button" aria-current={tab === k ? "page" : undefined} aria-label={k === "hosts" && applications ? `${label}, ${applications} new applications` : k === "approvals" && waiting > 0 ? `${label}, ${waiting} waiting` : k === "requests" && pendingSeats > 0 ? `${label}, ${pendingSeats} pending` : label} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-      <NavIcon tab={k} /><span className={!isMain ? "admin-v2-city-label" : undefined}>{k === "door" && isMain ? "Check-in" : label}</span>{!isMain && <span className="admin-v2-city-mobile-label" aria-hidden="true">{cityMobileLabels[k] ?? label}</span>}{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications > 99 ? "99+" : applications}</b>}{k === "requests" && pendingSeats > 0 && <b className="admin-v2-count" aria-label={pendingSeats + " pending"}>{pendingSeats > 99 ? "99+" : pendingSeats}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
+      <NavIcon tab={k} /><span className={!isMain ? "admin-v2-city-label" : "admin-v2-main-label"}>{k === "door" && isMain ? "Check-in" : label}</span>{!isMain && <span className="admin-v2-city-mobile-label" aria-hidden="true">{cityMobileLabels[k] ?? label}</span>}{isMain && <span className="admin-v2-main-mobile-label" aria-hidden="true">{k === "requests" ? "Requests" : k === "door" ? "Check-in" : label}</span>}{k === "hosts" && applications > 0 && <b className="admin-v2-count">{applications > 99 ? "99+" : applications}</b>}{k === "requests" && pendingSeats > 0 && <b className="admin-v2-count" aria-label={pendingSeats + " pending"}>{pendingSeats > 99 ? "99+" : pendingSeats}</b>}{k === "approvals" && waiting > 0 && <b className="admin-v2-count" aria-label={waiting + " waiting"}>{waiting > 99 ? "99+" : waiting}</b>}
     </button>;
   };
 
