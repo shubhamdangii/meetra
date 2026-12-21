@@ -121,3 +121,9 @@
 @media (prefers-reduced-motion:reduce) {
  .swap-hero.ux-v3-hero .cityshot *, .landing-below .trend * { scroll-behavior:auto; }
 }
+
+/* Reserve the same hero space on the server, on empty cities and after hydration. */
+.swap-hero.ux-v3-hero .swap-grid :is(.cityshot,.cs-original) { box-sizing:border-box; height:clamp(315px,32vw,440px); padding:12px 16px; }
+.swap-hero.ux-v3-hero .cs-footer { min-height:48px; box-sizing:border-box; }
+.swap-hero.ux-v3-hero .cs-controls { min-height:44px; }
+@media(max-width:900px) { .swap-hero.ux-v3-hero .swap-grid :is(.cityshot,.cs-original) { height:clamp(238px,72vw,350px); padding:7px 14px; } }
