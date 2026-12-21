@@ -2,10 +2,11 @@
 // App-wide state: today's events, chosen city, saved plans, requested seats, toasts.
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
+import { afterWindowLoad } from "@/lib/after-window-load";
 import { absUrl, store } from "@/lib/store";
 import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate, matchesBrowsingCity } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
@@ -155,7 +156,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     manualCityRef.current = store.get<string | null>(BROWSING_CITY_KEY, null);
     setManualCity(manualCityRef.current);
-    setReady(true);
+    startTransition(() => setReady(true));
     const selectedCity = (loadedCities: City[]) => {
       if (!alive) return;
       const chosen = store.get("mt-city", "");
@@ -169,9 +170,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!sb) { setPlanError(true); setCustomLoaded(true); }
     else loadEventCatalogue(from).then(({ data, error }) => {
       if (!alive) return;
-      setPlanError(!!error);
-      if (data) setCustom(data);
-      setCustomLoaded(true);
+      startTransition(() => { setPlanError(!!error); if (data) setCustom(data); setCustomLoaded(true); });
     }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
     return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
   }, [reloadCities]);
@@ -243,11 +242,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         window.location.reload();
       } catch {} finally { busy = false; }
     };
-    check();
-    const onShow = () => { if (document.visibilityState === "visible") check(); };
+    const stopInitialCheck = afterWindowLoad(check);
+    const onShow = () => { if (document.visibilityState === "visible") { stopInitialCheck(); void check(); } };
     document.addEventListener("visibilitychange", onShow);
     const t = setInterval(check, 5 * 60_000);
-    return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
+    return () => { stopInitialCheck(); document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
