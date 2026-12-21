@@ -105,7 +105,7 @@ try {
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
      await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText(local ? 'Log in to find your next meetup.' : 'Log in kar lo');
+     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}
