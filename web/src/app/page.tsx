@@ -9,6 +9,7 @@ import PastExperiences from "@/components/PastExperiences";
 import { Hosts, HowItWorks, Overheard, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, HomepageTrendingGames, TripBanner } from "@/components/Home";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
+import "./landing-premium-v5.css";
 import { NotHost } from "@/components/host/useIsHost";
 
 const STEPS = [
