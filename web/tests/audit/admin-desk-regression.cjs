@@ -149,6 +149,48 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ // All admin sections share the same shell; verify navigation and overflow with isolated RPC data.
+ for(const width of [320,390,768,1024,1280,1440]) await check('admin responsive V4 main sections '+width,async()=>{
+   const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
+   try {
+     await p.route('**/rpc/admin_homepage_trending',r=>r.fulfill({json:{mode:'manual',manual_game:'secret-santa',effective_game:'secret-santa',revision:0,updated_at:new Date().toISOString(),rankings:[]}}));
+     const sections=[['dashboard','Dashboard'],['events','Events'],['requests','Seat requests'],['door','Door check-in'],['approvals','Approvals'],['payments','Payments'],['hosts','Hosts'],['host-support','Host support'],['interest','Interest'],['brands','Brand enquiries'],['merch','Merchandise'],['trending-games','Trending games'],['themes','Themes'],['users','User management'],['cities','Cities'],['team','Team'],['chat','Chat reports'],['activity','Activity']];
+     for(const [key,title] of sections){
+       await p.goto(base+'/admin/?tab='+key);
+       await expect(p.locator('.admin-v2-pagehead h1')).toHaveText(title);
+       await p.locator('.admin-v2-content').waitFor({state:'visible'});
+       await p.waitForTimeout(200);
+       expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),key+' at '+width).toBeLessThanOrEqual(1);
+       if(width<=1024){
+         const bar=p.locator('.admin-v2-nav'),more=p.locator('.admin-v2-more');
+         await expect(more).toBeVisible();
+         const b=await bar.boundingBox();
+         expect(Math.abs(b.y+b.height-844),key+' bottom nav').toBeLessThanOrEqual(2);
+         const widths=await p.locator('.admin-v2-primary button').evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().width));
+         expect(Math.max(...widths)-Math.min(...widths)).toBeLessThanOrEqual(1);
+         await more.click();
+         await expect(p.getByRole('searchbox',{name:'Find more admin tools'})).toBeVisible();
+         await more.click();
+       }
+       if(process.env.ADMIN_RESPONSIVE_SHOTS && [390,768,1440].includes(width)){
+         fs.mkdirSync(process.env.ADMIN_RESPONSIVE_SHOTS,{recursive:true});
+         await p.screenshot({path:path.join(process.env.ADMIN_RESPONSIVE_SHOTS,key+'-'+width+'.png'),fullPage:true});
+       }
+     }
+   } finally {await close(f)}
+ });
+ for(const width of [320,390,768,1024,1280,1440]) await check('admin responsive V4 city sections '+width,async()=>{
+   const f=await fixture({width,role:'city',initial:'/admin/?tab=dashboard'}),p=f.page;
+   try{
+     for(const [key,title] of [['dashboard','Overview'],['requests','Seat requests'],['door','Door check-in'],['interest','Interest'],['hosts','Host applications']]){
+       await p.goto(base+'/admin/?tab='+key);await expect(p.locator('.admin-v2-pagehead h1')).toHaveText(title);
+       await p.waitForTimeout(200);
+       expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),key+' at '+width).toBeLessThanOrEqual(1);
+       await expect(p.locator('.admin-v2-primary button')).toHaveCount(5);
+       await expect(p.locator('.admin-v2-more')).toHaveCount(0);
+     }
+   }finally{await close(f)}
+ });
  for (const width of [320,390,821,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
    const f=await fixture({width,verified:true,initial:'/admin/?tab=requests'}),p=f.page;
    if(await p.locator('.admin-v2-more').isVisible()){
