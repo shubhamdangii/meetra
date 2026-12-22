@@ -20,7 +20,7 @@ export default function Page() {
         <h2 style={{marginTop: "1.5rem"}}>Privacy and safety</h2>
         <p>For account deletion, write from your registered email. For a conduct concern, see <Link href="/safety/#report">how to report an incident</Link>.</p>
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>
-        <p>For questions, write to <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> or visit <Link href="/safety/#contact">Help &amp; safety</Link>.</p>
+        <p>Call <a href="tel:+918398822403">+91 83988 22403</a>, email <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> or visit <Link href="/safety/#contact">Help &amp; safety</Link>.</p>
         <nav aria-label="Customer information" style={{display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "2rem"}}>
           <Link href="/about/">How Minglos works</Link>
           <Link href="/delivery/">Pass delivery</Link>
