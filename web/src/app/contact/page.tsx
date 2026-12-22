@@ -15,7 +15,7 @@ export default function Page() {
       </section>
       <section className="sec" style={{maxWidth: 760, margin: "0 auto", lineHeight: 1.7, overflowWrap: "anywhere"}}>
         <h2 style={{marginTop: "1.5rem"}}>Bookings and payments</h2>
-        <p>Minglos is operated by AKASH. For a booking question, include the event name, date and booking reference. For a payment issue, add the amount in INR and transaction reference. Never send a PIN, OTP, password or full card number.</p>
+        <p>Minglos is operated by AKASH as an individual. Independent hosts organise events listed on Minglos. For paid events, Minglos collects the booking payment on behalf of the host and settles with the host later. For a booking question, include the event name, date and booking reference. For a payment issue, add the amount in INR and transaction reference. Never send a PIN, OTP, password or full card number.</p>
         <p><Link href="/saved/">Check your booking</Link> · <Link href="/refunds/">Review refund rules</Link></p>
         <h2 style={{marginTop: "1.5rem"}}>Privacy and safety</h2>
         <p>For account deletion, write from your registered email. For a conduct concern, see <Link href="/safety/#report">how to report an incident</Link>.</p>

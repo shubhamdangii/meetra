@@ -18,10 +18,10 @@ export default function Page() {
         <p>Requesting a seat is free. Paid reservations become payable after approval. Review the event price, inclusions, date and venue status before paying.</p>
         <h2 style={{marginTop: "1.5rem"}}>Guest cancellation</h2>
         <p>To cancel, open <Link href="/saved/">Your plans</Link> and choose the cancellation option. Paid reservations are non-refundable once paid subject to applicable law.</p>
-        <h2 style={{marginTop: "1.5rem"}}>Event cancelled by Minglos</h2>
-        <p>If Minglos cancels a plan, you receive a full refund. Contact support with the event name and booking reference if you need help with a cancellation or refund.</p>
+        <h2 style={{marginTop: "1.5rem"}}>If the organiser cancels</h2>
+        <p>If Minglos or the host cancels the event, Minglos initiates a full refund within 3–5 working days of cancellation. This is when the refund is started. The date the money reaches your account depends on your bank or payment provider. Check <Link href="/saved/">Your plans</Link> for updates. If there is no update after five working days, email support with your event name and booking reference.</p>
         <h2 style={{marginTop: "1.5rem"}}>Payment problems</h2>
-        <p>If your account was debited but your booking is not confirmed, check Your plans before retrying. For a missing confirmation or duplicate debit, send support the event name, amount, payment date and transaction reference. Do not share your card details, bank password, UPI PIN or OTP. Ask support to check whether the payment was received and confirm the expected reversal or refund date. Bank processing times can vary.</p>
+        <p>If your account was debited but your booking is not confirmed, check Your plans before retrying. For a missing confirmation or duplicate debit, send support the event name, amount, payment date and transaction reference. Do not share your card details, bank password, UPI PIN or OTP. The event cancellation timeline above does not apply to failed debits. Ask support to check whether the payment was received and confirm the expected reversal or refund date. Bank processing times can vary.</p>
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>
         <p>For questions, write to <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> or visit <Link href="/safety/#contact">Help &amp; safety</Link>.</p>
         <nav aria-label="Customer information" style={{display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "2rem"}}>
