@@ -78,8 +78,9 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    const load=()=>{if(!document.hidden)void cityPhotos(city).then(r=>{
      if(active)setRows(r);
    }).catch(()=>{if(active)setRows(old=>old??localShots(city))})};
-   load();document.addEventListener("visibilitychange",load);
-   return ()=>{active=false;document.removeEventListener("visibilitychange",load)};
+   const cancel=afterWindowLoad(load);
+   document.addEventListener("visibilitychange",load);
+   return ()=>{active=false;cancel();document.removeEventListener("visibilitychange",load)};
  },[city,initial,revision??0]);
  useEffect(()=>{go(0);open(null)},[revision]);
  useEffect(()=>{
@@ -93,7 +94,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    }
    nextImage.src=preview.src;
    // Keep the current photo on screen when the next download takes longer than a turn.
-   const id=setInterval(()=>{if(nextImage.complete&&!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},2500);
+   const id=setInterval(()=>{if(nextImage.complete&&!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},6500);
    return ()=>clearInterval(id);
  },[n,play,visible,zoom,i,source,readySrc,nextSource]);
  if(!p)return <div className="cs-original">{children}</div>;
@@ -104,7 +105,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
-    <img key={p.src} ref={photo} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"auto"} decoding="async" alt={p.caption}
+    <img key={p.src} ref={photo} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"low"} decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
    </button>
    <div className="cs-footer">
