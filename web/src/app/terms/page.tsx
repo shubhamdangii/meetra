@@ -15,7 +15,7 @@ export default function Page() {
       </section>
       <section className="sec" style={{maxWidth: 760, margin: "0 auto", lineHeight: 1.7, overflowWrap: "anywhere"}}>
         <h2 style={{marginTop: "1.5rem"}}>About Minglos</h2>
-        <p>Minglos is operated by AKASH. It is a platform for discovering and booking community meetups, including group dinners, games, sports and other activities.</p>
+        <p>Minglos is operated by AKASH as an individual. Independent hosts organise events listed on Minglos. For paid events, Minglos collects the booking payment on behalf of the host and settles with the host later. It is a platform for discovering and booking community meetups, including group dinners, games, sports and other activities.</p>
         <h2 style={{marginTop: "1.5rem"}}>Booking and participation</h2>
         <p>You must be 18 or older to create an account, request a seat or host. Review the event description, date, venue status, price, inclusions and any additional costs before requesting a seat. A seat request is not a confirmed reservation. For paid events, complete the payment after approval; free events do not require a booking fee.</p>
         <h2 style={{marginTop: "1.5rem"}}>Service delivery</h2>
