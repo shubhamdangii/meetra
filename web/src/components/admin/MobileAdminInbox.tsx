@@ -10,6 +10,11 @@ import styles from "./MobileAdminInbox.module.css";
 
 type Queue = { count: number; oldest_at: string | null };
 type Inbox = { unlocked: boolean; seats: Queue; hosts: Queue; approvals?: Queue; members?: Queue };
+function isQueue(value: unknown): value is Queue {
+  if (!value || typeof value !== "object") return false;
+  const q = value as Partial<Queue>;
+  return typeof q.count === "number" && Number.isFinite(q.count) && q.count >= 0 && (q.oldest_at === null || typeof q.oldest_at === "string");
+}
 const routes = [
   ["seats", "Seat requests", "/admin/?tab=requests", "M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v2m0 2v2m0 2v2"],
   ["hosts", "Host applications", "/admin/?tab=hosts&inbox=1", "M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0zm-3 5v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"],
@@ -36,7 +41,10 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLAnchorElement>(null);
-  const count = data ? data.seats.count + data.hosts.count + (data.approvals?.count ?? 0) : null;
+  // RPC payloads can be incomplete during a schema rollout or transient server issue.
+  // Do not fabricate zero counts or crash the admin workspace.
+  const malformed = !!data && (typeof data.unlocked !== "boolean" || !isQueue(data.seats) || !isQueue(data.hosts) || (main && !isQueue(data.approvals) && data.unlocked === true));
+  const count = data && !malformed && data.unlocked ? data.seats.count + data.hosts.count + (main && isQueue(data.approvals) ? data.approvals.count : 0) : null;
 
   useEffect(() => {
     const media = matchMedia("(max-width: 820px)");
@@ -126,13 +134,13 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
       </p>}
       {accessDenied && <p className={styles.notice} role="status">Admin counts are unavailable for this account.</p>}
       {!data && !error && loading && <p className={styles.notice} role="status">Loading live counts…</p>}
-      {error && !accessDenied && <div className={styles.notice} role="status">Couldn’t load counts. <button type="button" onClick={() => void reload()}>Retry</button></div>}
+      {(error || malformed) && !accessDenied && <div className={styles.notice} role="status">Couldn’t load counts. <button type="button" onClick={() => void reload()}>Retry</button></div>}
       <p className={styles.label}>Needs your attention</p>
       <div className={styles.rows}>{routes.slice(0, main ? 3 : 2).map(([key, label, href, path]) =>
-        <InboxRow key={key} label={label} href={href} path={path} queue={data?.[key]} onClick={openAdminPage} />)}
+        <InboxRow key={key} label={label} href={href} path={path} queue={isQueue(data?.[key]) ? data![key] : undefined} onClick={openAdminPage} />)}
       </div>
       {main && <><p className={styles.label}>Activity</p><div className={styles.rows}>
-        <InboxRow label={routes[3][1]} href={routes[3][2]} path={routes[3][3]} queue={data?.members} onClick={openAdminPage} activity />
+        <InboxRow label={routes[3][1]} href={routes[3][2]} path={routes[3][3]} queue={isQueue(data?.members) ? data!.members : undefined} onClick={openAdminPage} activity />
       </div></>}
       <div className={styles.footer}><Link href="/profile/" prefetch={false} onClick={close}>My profile</Link>
         <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Full admin desk</Link></div>
@@ -151,3 +159,4 @@ function InboxRow({ label, href, path, queue, onClick, activity = false }: {
     <span className={styles.chevron} aria-hidden="true" />
   </Link>;
 }
+

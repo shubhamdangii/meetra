@@ -67,6 +67,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='city_admin_operations')data={pending:0,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
    else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
+   else if(op==='admin_mobile_inbox')data={unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},...(state.role==='main'?{approvals:{count:0,oldest_at:null},members:{count:0,oldest_at:null}}:{})};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
@@ -149,6 +150,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ // A missing or malformed queue response must not take down the entire admin page.
+ await check('admin responsive V4 mobile inbox malformed data does not crash',async()=>{
+   const f=await fixture({width:390,initial:null}),p=f.page;
+   try {
+     await p.route('**/rpc/admin_mobile_inbox',r=>r.fulfill({json:[]}));
+     const received=p.waitForResponse(r=>r.url().includes('/rpc/admin_mobile_inbox'));
+     await p.goto(base+'/admin/?tab=dashboard');await received;
+     await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
+     await p.waitForTimeout(300);
+     await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
+     expect(errors).toEqual([]);
+   } finally {await close(f)}
+ });
  // All admin sections share the same shell; verify navigation and overflow with isolated RPC data.
  for(const width of [320,390,768,1024,1280,1440]) await check('admin responsive V4 main sections '+width,async()=>{
    const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
