@@ -1244,6 +1244,40 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      await close(f);
    }
  });
+ await check('admin UX audit: V7 event workspace host save and scoped bookings and payments',async()=>{
+  for(const width of [390,1280]){
+    const f=await fixture({width}),p=f.page,st=f.state,e=st.adminEvents[0];
+    Object.assign(e,{status:'approved',display_status:'active',host_id:null,host_name:null});
+    await p.route('**/rpc/admin_hosts',r=>r.fulfill({json:[{id:17,name:'Riya',city_slug:'jaipur',status:'active'},{id:18,name:'Other city',city_slug:'delhi',status:'active'}]}));
+    await p.goto(base+'/admin/?tab=events&event='+e.id);
+    const d=p.getByRole('dialog',{name:'Future meetup',exact:true});
+    await expect(d.locator('.event-manage-metrics')).toContainText('Pending requests');
+    await expect(d.getByRole('combobox',{name:'Choose event host'})).toBeVisible();
+    await expect(d.getByRole('option',{name:'Other city'})).toHaveCount(0);
+    await d.getByRole('combobox',{name:'Choose event host'}).selectOption('17');
+    await d.getByRole('button',{name:'Save host'}).dblclick();
+    await expect.poll(()=>st.submits.length).toBe(1);
+    expect(st.submits[0]).toMatchObject({p_action:'update',p_target:e.id,p_payload:{host_id:17}});
+    await expect(d.getByRole('button',{name:'Saved',exact:true})).toBeDisabled();
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    await p.screenshot({path:'test-results/event-v7-manage-'+width+'.png'});
+    await d.getByRole('button',{name:/Seat requests \(/}).click();
+    await expect(p.getByRole('button',{name:/Back to event/})).toBeVisible();
+    await expect(p).toHaveURL(/plan=memory-804/);
+    await p.getByRole('button',{name:'Reset filters'}).click();
+    await expect(p).toHaveURL(/plan=memory-804/);
+    await p.getByRole('button',{name:/Back to event/}).click();
+    await expect(d).toBeVisible();
+    await d.getByRole('button',{name:/^Payments/}).click();
+    await expect(p.getByText('Payments and refunds for this event only. Global totals are available under View all.')).toBeVisible();
+    await expect(p.locator('.v3-payment-summary')).toHaveCount(0);
+    await p.getByRole('button',{name:/Back to event/}).click();
+    await expect(d).toBeVisible();
+    await d.getByRole('button',{name:'Edit cover image',exact:true}).click();
+    await expect(p.getByRole('dialog',{name:'Edit live event: Future meetup'}).getByRole('button',{name:/Upload cover image/})).toBeVisible();
+    await close(f);
+  }
+ });
  await check('admin UX audit: seat capacity and payment filters use isolated server facts',async()=>{
    const f=await fixture({width:1280}),p=f.page;
    f.state.availableSeats=7; // seat_review_availability is the review drawer's authoritative fixture.

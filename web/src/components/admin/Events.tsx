@@ -222,6 +222,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="cover">Cover image</h4>}
       <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
@@ -264,7 +265,7 @@ function statusWord(e: AdminEvent): StatusWord {
   return e.is_active === false ? "hidden" : "live";
 }
 
-export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent, goRequests, goPayments, createRequested, unassignedRequested, consumeShortcut }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void; goRequests?: (ref: string) => void; goPayments?: (ref: string) => void; createRequested?: boolean; unassignedRequested?: boolean; consumeShortcut?: () => void }) {
+export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent, goRequests, goPayments, createRequested, unassignedRequested, consumeShortcut }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void; goRequests?: (ref: string, id: number) => void; goPayments?: (ref: string, id: number) => void; createRequested?: boolean; unassignedRequested?: boolean; consumeShortcut?: () => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast, adminById } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -277,7 +278,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
   const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
   useEffect(()=>{
-    if(createRequested){setView("cards");setErr(null);setEdit({mode:"new",f:blankEvent(CONFIG.defaultCity)});consumeShortcut?.();}
+    if(createRequested){setView("cards");setErr(null);setEditorTarget(null);setEdit({mode:"new",f:blankEvent(CONFIG.defaultCity)});consumeShortcut?.();}
     else if(unassignedRequested){setView("list");setCity("");setHost("team");setSt("active");setQ("");consumeShortcut?.();}
   },[createRequested,unassignedRequested]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
@@ -292,8 +293,11 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   const auth = useAuth();
   const editLock = useRef(false);
   const [publishNote, setPublishNote] = useState("");
+  const [editorTarget,setEditorTarget]=useState<string|null>(null);
+  useEffect(()=>{if(!edit||!editorTarget)return;const t=setTimeout(()=>document.querySelector(`.event-editor-v6 [data-editor-section="${editorTarget}"]`)?.scrollIntoView({block:"start",behavior:"instant"}),150);return()=>clearTimeout(t);},[edit?.ev?.id,editorTarget]);
+  function closeEditor(){if(saveLock.current)return;const prev=edit?.ev;setEdit(null);setEditorTarget(null);if(prev)setOpen(prev);}
   const [published, setPublished] = useState<{ title: string; ref: string } | null>(null);
-  async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish") {
+  async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish", focus?:string) {
     if (!auth.client || editLock.current) return;
     editLock.current = true;
     try {
@@ -304,7 +308,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       const full = { ...e, ...detail };
       const f = eventToForm(full);
       const problem = mode === "publish" ? validateEvent(f, { publish: true }) : null;
-      setErr(problem); setPublishNote(""); setOpen(null);
+      setErr(problem); setPublishNote(""); setEditorTarget(focus??null);setOpen(null);
       setEdit({ mode: problem ? "draft" : mode, ev: full, f });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
     finally { editLock.current = false; }
@@ -348,7 +352,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       if (note === null) return setBusy(false);
       const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "update", p_target: edit.ev.id, p_payload: diff, p_note: note }, "Saved ✓ Live now");
       setBusy(false); if (!no) return;
-      setEdit(null); refresh(); return;
+      setEdit(null); setOpen(edit.ev); refresh(); return;
     }
     // a new event repeated on several days (alarm-style): one draft per date, each published
     const more = edit.mode === "new" ? expandRepeat(edit.f, rep).slice(1) : [];
@@ -409,7 +413,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}
       {view === "cards" ? <>
         <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
-          onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
+          onCreateNew={() => { setErr(null);setEditorTarget(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
           onEdit={(e, m) => { void openEditor(e, m); }} />
         {!dashboardScope && <EventActivity />}
       </> : <>
@@ -451,42 +455,64 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       </Modal>
       <Modal open={!!openNow} onClose={() => setOpen(null)} wide title={openNow ? openNow.title : ""}>
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
-          <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
-                {e.status==="approved" && new Date(e.ends_at).getTime() > Date.now() && <div className="event-next-action"><b>{!e.host_id ? "Next: assign a host" : adminById(e.plan_ref)?.verified !== true ? "Next: confirm venue and meeting details" : "Ready to manage requests"}</b><p className="muted">{adminById(e.plan_ref)?.verified !== true ? "Host and venue must be confirmed before seat approval." : "Review seat requests and payments from this event."}</p><div className="acts">{adminById(e.plan_ref)?.verified !== true && <button className="ev-detail-primary" onClick={() => void openEditor(e,"change")}>{e.host_id ? "Confirm event details" : "Assign host & venue"}</button>}{goRequests && <button onClick={() => goRequests(e.plan_ref)}>Seat requests ({e.pending})</button>}{goPayments && <button onClick={() => goPayments(e.plan_ref)}>Payments</button>}</div></div>}
-                {e.status==="approved" && <p className="adm-note">Venue review: {e.area}. Confirm this is the actual meeting area for {e.title}. {e.price_type==="free" ? "₹0 is the booking fee only; add confirmed activity charges or an estimated total to the description." : "Check inclusions and any additional venue charges."}</p>}
-                <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
-                  <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
-                  <span className={`ev-pill p-${statusWord(withX(e))}`}>{statusWord(withX(e)) === "live" && adminById(e.plan_ref)?.verified !== true ? "Live · confirmation pending" : STATUS_LABEL[statusWord(withX(e))]}</span></div>
-                <div className="adm-meta"><span>🗓 {fmtDT(e.starts_at)} to {fmtDT(e.ends_at)}</span><span>⏱ Booking closes {fmtDT(e.booking_closes_at)}</span>
-                  <span>💸 ₹{e.price} {e.price_type}</span></div>
-                <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>
-                  <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {Math.max(0,e.seats-e.confirmed)} seats left · {e.waitlisted} waiting</small></div>
-                {e.display_status === "completed" && <CompletedEventSummary event={e} />}
-                {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
-                {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
-                {statusWord(withX(e)) === "live" && !e.pending_req && Date.now() < Math.min(new Date(e.starts_at).getTime(),new Date(e.booking_closes_at || e.starts_at).getTime()) && <CapacityAction key={e.plan_ref} planRef={e.plan_ref} capacity={e.seats} onChanged={refresh} />}
-                <p className="ev-detail-label">Event actions</p>
-                <div className="acts">
-                  {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
-                    <button className="ev-detail-primary" onClick={() => { void openEditor(e, "publish"); }}>Publish</button><button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button className="ev-detail-primary" onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
-                    <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
-                    <button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
-                </div>
-                {auth.team?.is_super && e.status === "approved" && new Date(e.ends_at).getTime() > Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified === true && withX(e).audience === "mixed"} event={{ name: e.title, city: cityName(e.city_slug), category: e.category, categoryOther: e.category_other, active: withX(e).is_active === true, date: e.starts_at, end: e.ends_at, bookingCloses: e.booking_closes_at, description: e.blurb, price: e.price, priceType: e.price_type, seats: e.seats, confirmed: e.confirmed, pending: e.pending, waitlisted: e.waitlisted, ref: e.plan_ref }} />}
-                <p className="ev-detail-label">Event photos & site</p>
-                {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <p className="muted">Cover: edit event to upload or replace. Past meetup photos become available once the event ends.</p>}
-                {auth.team?.is_super && ["draft","approved"].includes(e.status) && new Date(e.ends_at).getTime()>Date.now() && <EventPreviewPhotos key={e.plan_ref} planRef={e.plan_ref} planId={e.id} />}
-                {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
-                <div className="acts">
-                  {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
-                  {e.status === "approved" && new Date(e.ends_at).getTime() <= Date.now() && <EventPhotoAlbumButton planRef={e.plan_ref} />}
-                  {e.status === "approved" && new Date(e.ends_at).getTime() <= Date.now() && <><DiaryUploader planRef={e.plan_ref} label="Add actual meetup photos" /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
-                  <button onClick={() => { setOpen(null); setHist(e); }}>History</button>
-                </div>
+          <div className="event-manage-v7">
+            <header className="event-manage-head">
+              <div><span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span><h2>{e.emoji} {e.title}</h2><p>{e.area}, {cityName(e.city_slug)}</p><p>{fmtDT(e.starts_at)} – {fmtDT(e.ends_at)}</p></div>
+              <div className="event-manage-price"><b>{e.price_type==="free"?"Free":`₹${e.price}`}</b><small>{e.price_type==="free"?"Booking fee":e.price_type}</small></div>
+            </header>
+            <div className="event-manage-metrics" aria-label="Booking summary">
+              <div><b>{e.confirmed}/{e.seats}</b><small>Confirmed seats</small></div><div><b>{Math.max(0,e.seats-e.confirmed)}</b><small>Seats available</small></div><div><b>{e.pending}</b><small>Pending requests</small></div><div><b>{e.waitlisted}</b><small>Waiting list</small></div>
+            </div>
+            <div className="event-manage-progress" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><i style={{width:`${pct}%`}}/></div>
+            <nav className="event-manage-jump" aria-label="Event management sections">{[["setup","Event & host"],["bookings","Bookings"],["photos","Photos & sharing"],["settings","Settings"]].map(([key,label])=><button key={key} type="button" onClick={x=>x.currentTarget.closest(".event-manage-v7")?.querySelector(`[data-manage-section="${key}"]`)?.scrollIntoView({block:"start",behavior:"instant"})}>{label}</button>)}</nav>
+            <section className="event-manage-panel" data-manage-section="setup">
+              <h3>Event &amp; host</h3>
+              <div className="event-manage-info"><div><small>Host</small><b>{e.host_name || "Not assigned"}</b></div><div><small>Booking closes</small><b>{fmtDT(e.booking_closes_at)}</b></div></div>
+              {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <>
+                <p className="event-manage-stage"><b>{!e.host_id?"Assign a host to get started":adminById(e.plan_ref)?.verified!==true?"Confirm venue and meeting details":"Ready to manage bookings"}</b><small>{adminById(e.plan_ref)?.verified!==true?"Host and venue must be confirmed before seat approval.":"Host and venue are confirmed."}</small></p>
+                {!e.pending_req && <QuickEventHost key={`${e.id}:${e.host_id??""}`} event={e} hosts={hosts} onChanged={refresh}/>}
+                <p className="muted">Venue: {e.area}. {e.price_type==="free"?"₹0 is the booking fee; clarify any activity charges.":"Check inclusions and additional venue charges."}</p>
+              </>}
+              {e.pending_req && <button className="adm-req-link" onClick={()=>goApprovals(e.pending_req!)}>⏳ {e.pending_req} waiting for approval →</button>}
+              <div className="acts">
+                {e.status==="draft" && <><button onClick={()=>void openEditor(e,"draft")}>Edit</button><button className="ev-detail-primary" onClick={()=>void openEditor(e,"publish")}>Publish</button></>}
+                {["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <button className="ev-detail-primary" onClick={()=>void openEditor(e,"change")}>✏️ Edit event</button>}
+                {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && !e.pending_req && <button onClick={()=>void openEditor(e,"change","location")}>Confirm venue &amp; details</button>}
+              </div>
+            </section>
+            <section className="event-manage-panel" data-manage-section="bookings">
+              <h3>Bookings &amp; payments</h3>
+              {e.status==="approved" ? <><div className="event-manage-action-grid">
+                {goRequests && <button type="button" onClick={()=>goRequests(e.plan_ref,e.id)}><b>Seat requests ({e.pending})</b><small>Review or manage bookings</small><span aria-hidden="true">›</span></button>}
+                {goPayments && <button type="button" onClick={()=>goPayments(e.plan_ref,e.id)}><b>Payments</b><small>Transactions and refunds</small><span aria-hidden="true">›</span></button>}
+              </div>
+              {statusWord(withX(e))==="live" && !e.pending_req && Date.now()<Math.min(new Date(e.starts_at).getTime(),new Date(e.booking_closes_at||e.starts_at).getTime()) && <CapacityAction key={e.plan_ref} planRef={e.plan_ref} capacity={e.seats} onChanged={refresh}/>}
+              {e.display_status==="completed" && <CompletedEventSummary event={e}/>}</> : <p className="muted">Bookings become available after the event is published.</p>}
+            </section>
+            <section className="event-manage-panel" data-manage-section="photos">
+              <h3>Photos &amp; sharing</h3>
+              {["draft","approved"].includes(e.status) && new Date(e.ends_at).getTime()>Date.now() && <>
+                <p className="muted">Cover image: shown on the event card. Preview photos: optional promotional images, not meetup memories.</p>
+                {!e.pending_req && <button type="button" className="btn btn-white btn-sm" onClick={()=>void openEditor(e,e.status==="draft"?"draft":"change","cover")}>Edit cover image</button>}
+                {auth.team?.is_super && <EventPreviewPhotos key={e.plan_ref} planRef={e.plan_ref} planId={e.id}/>}
+              </>}
+              {e.status==="approved" && new Date(e.ends_at).getTime()<=Date.now() && <><p className="muted">Event completed. Upload real meetup photos here.</p><EventPhotoAlbumButton planRef={e.plan_ref}/><DiaryUploader planRef={e.plan_ref} label="Add actual meetup photos"/><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
+              {withX(e).is_active===true && <RegistrationPoster key={e.plan_ref} event={withX(e)}/>}
+              {e.status!=="draft" && e.status!=="pending" && <div className="acts"><Link href={`/event/?id=${e.plan_ref}`}>View on site</Link><CopyPlanLink planRef={e.plan_ref}/></div>}
+            </section>
+            <section className="event-manage-panel" data-manage-section="settings">
+              <h3>Visibility &amp; settings</h3>
+              {auth.team?.is_super && e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified===true && withX(e).audience==="mixed"} event={{ name:e.title,city:cityName(e.city_slug),category:e.category,categoryOther:e.category_other,active:withX(e).is_active===true,date:e.starts_at,end:e.ends_at,bookingCloses:e.booking_closes_at,description:e.blurb,price:e.price,priceType:e.price_type,seats:e.seats,confirmed:e.confirmed,pending:e.pending,waitlisted:e.waitlisted,ref:e.plan_ref }}/>}
+              {e.cancel_reason && e.status==="cancelled" && <p className="muted">Cancelled: {e.cancel_reason}</p>}
+              <div className="acts">
+                {e.status==="draft" && <button className="ev-detail-danger" onClick={()=>{setOpen(null);act(e,"discard");}}>Discard</button>}
+                {["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={()=>{setOpen(null);showHide(withX(e));}}>{withX(e).is_active===false?"🟢 Show on the site":"⏸ Hide from the site"}</button><button className="ev-detail-danger" onClick={()=>{setOpen(null);act(e,"cancel");}}>✕ Cancel event</button></>}
+                <button onClick={()=>{setOpen(null);setHist(e);}}>History</button>
+              </div>
+            </section>
           </div>); })()}
       </Modal>
-      <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
+      <Modal open={!!edit} onClose={closeEditor} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
         {edit && <div className="event-editor-v6">
           {edit.mode !== "publish" && <div className="event-editor-intro"><div><span>{edit.mode === "change" ? "Live event" : "Draft workspace"}</span><h2>{edit.f.title || "Create your meetup"}</h2><p>Fill in the essentials, choose a cover and publish when ready.</p></div><div className="event-editor-snapshot"><span>{cityName(edit.f.city_slug)}</span><b>{edit.f.seats || "—"} seats</b><span>{edit.f.price_type==="free"?"Free booking": "₹"+(edit.f.price||"0")}</span><span>{edit.f.host_id?"Host selected":"Host optional"}</span></div></div>}
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
@@ -503,7 +529,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
 
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end admin-sticky-actions">
-            <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setEdit(null)}>Close</button>
+            <button className="btn btn-white btn-sm" disabled={busy} onClick={closeEditor}>Close</button>
             {(edit.mode === "draft" || edit.mode === "new") && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
             {<button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>}
           </div>
@@ -513,6 +539,18 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       {ui}
     </motion.section>
   );
+}
+
+function QuickEventHost({event,hosts,onChanged}:{event:AdminEvent;hosts:AdminHost[];onChanged:()=>void}){
+  const call=useCall();const lock=useRef(false);const [busy,setBusy]=useState(false);const [host,setHost]=useState(String(event.host_id??""));const [submitted,setSubmitted]=useState("");
+  const options=hosts.filter(h=>h.status==="active" && h.city_slug===event.city_slug);
+  async function save(){
+    if(lock.current || !host || host===submitted || host===String(event.host_id??"") || !options.some(h=>String(h.id)===host))return;
+    lock.current=true;setBusy(true);
+    try{const result=await call<string>("admin_submit_request",{p_entity:"event",p_action:"update",p_target:event.id,p_payload:{host_id:Number(host)},p_note:"Assign host from event workspace"},"Host assignment saved");if(result){setSubmitted(host);onChanged();}}
+    finally{lock.current=false;setBusy(false);}
+  }
+  return <div className="event-manage-host"><label>Assign or change host<select aria-label="Choose event host" className="select" value={host} disabled={busy} onChange={e=>setHost(e.target.value)}><option value="">Select active host</option>{event.host_id && !options.some(h=>h.id===event.host_id) && <option value={event.host_id}>{event.host_name??"Current host"}</option>}{options.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select></label><button type="button" className="btn btn-ink btn-sm" disabled={busy||!host||host===submitted||host===String(event.host_id??"")} onClick={()=>void save()}>{busy?"Saving…":host===submitted&&host?"Saved":"Save host"}</button>{!options.length && <small>No active hosts available in this city.</small>}</div>
 }
 
 /** Last few admin actions on events (who switched, rescheduled, assigned a host…). The full log is in the Activity tab. */

@@ -564,6 +564,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                     <b>{e.emoji} {c.title}</b>{/^QA TEST ONLY\b/i.test(c.title) && <small className="admin-test-label">Test-labelled event · review visibility</small>}
                     <small>📍 {e.area ? `${e.area}, ` : ""}{cityName(e.city_slug)}</small>
                     <small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small>
+                    {t === "drafts" ? <small className="event-row-next">Next: edit or publish</small> : live && !e.host_id ? <small className="event-row-next event-row-needed">Next: assign host</small> : live && e.pending > 0 ? <small className="event-row-next event-row-needed">Next: review {e.pending} pending</small> : t === "over" ? <small className="event-row-next">Recap &amp; photos</small> : null}
                   </button>
                   <div className="ev-side">
                     <span className={`ev-pill p-${t}`}>{PILL[t]}</span>

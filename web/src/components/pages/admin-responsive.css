@@ -272,3 +272,59 @@ body:has(.admin-v6) .adm-modal:has(.event-editor-v6) .adm-x {background:#31564e;
   .event-editor-v6 .admin-sticky-actions {justify-content:stretch}
   .event-editor-v6 .admin-sticky-actions button {flex:1 1 auto;padding-inline:8px}
 }
+
+/* V7 event workspace: one place for setup, bookings, photos and settings. */
+body:has(.admin-v6) .adm-modal:has(.event-manage-v7){width:min(980px,calc(100vw - 32px));max-width:980px;background:#f3f6f5}
+body:has(.admin-v6) .adm-modal:has(.event-manage-v7) .adm-modal-head{background:#142f2b;color:white}
+body:has(.admin-v6) .adm-modal:has(.event-manage-v7) .adm-modal-head h3{color:#fff}
+body:has(.admin-v6) .adm-modal:has(.event-manage-v7) .adm-x{background:#31564e;color:#fff;border-color:#58786f}
+.event-manage-v7 {display:grid;gap:12px;min-width:0;color:#172e2b}
+.event-manage-head {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;background:#244e45;color:#fff;border-radius:16px;padding:20px}
+.event-manage-head h2 {font-size:clamp(23px,3vw,32px);line-height:1.16;letter-spacing:-.035em;color:#fff;margin:8px 0;overflow-wrap:anywhere}
+.event-manage-head p {font-size:13px;color:#e1eee9;margin:4px 0}
+.event-manage-price {align-self:center;display:grid;gap:4px;text-align:right}
+.event-manage-price b {font-size:24px;color:white}
+.event-manage-price small {font-size:12px;color:#e1eee9}
+.event-manage-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.event-manage-metrics>div {display:grid;gap:4px;padding:14px;background:#fff;border:1px solid #dfe7e3;border-radius:12px;min-width:0}
+.event-manage-metrics b {font-size:clamp(23px,3vw,31px);line-height:1.15;color:#244e45}
+.event-manage-metrics small {font-size:12px;color:#53635f}
+.event-manage-progress{height:8px;border-radius:999px;background:#dfe7e3;overflow:hidden}
+.event-manage-progress i{display:block;height:100%;background:#397e68;border-radius:999px}
+.event-manage-jump{display:flex;gap:6px;flex-wrap:wrap}
+.event-manage-jump button{border:1px solid #ccdcd5;background:white;color:#244e45;border-radius:9px;min-height:44px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.event-manage-panel {display:grid;gap:12px;background:#fff;border:1px solid #dfe7e3;padding:20px;border-radius:16px;min-width:0;scroll-margin-block-start:10px}
+.event-manage-panel h3{font-size:20px;font-weight:750;letter-spacing:-.025em;color:#172e2b;margin:0}
+.event-manage-panel p{margin:0}
+.event-manage-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.event-manage-info>div{display:grid;gap:4px;background:#f3f6f5;border-radius:9px;padding:12px}
+.event-manage-info small{color:#53635f;font-size:12px}
+.event-manage-info b{font-size:14px;overflow-wrap:anywhere}
+.event-manage-stage{display:grid;gap:4px;background:#e4f1eb;color:#244e45;padding:12px;border-radius:10px}
+.event-manage-stage small{font-size:13px;line-height:1.4}
+.event-manage-host {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.event-manage-host label{display:grid;gap:6px;font-weight:700;font-size:13px;min-width:0}
+.event-manage-host select{width:100%;min-height:44px}
+.event-manage-host small{grid-column:1/-1;color:#53635f}
+.event-manage-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.event-manage-action-grid button{position:relative;text-align:left;display:grid;gap:4px;border:1px solid #ccdcd5;background:#e4f1eb;color:#244e45;border-radius:12px;padding:14px 32px 14px 14px;min-height:68px;font:inherit;cursor:pointer}
+.event-manage-action-grid b{font-size:15px}
+.event-manage-action-grid small{font-size:12px;color:#46665c}
+.event-manage-action-grid button span{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:24px}
+.event-manage-panel .acts{display:flex;flex-wrap:wrap;gap:8px}
+.event-manage-panel .acts :is(button,a){min-height:44px;white-space:normal;text-align:center}
+.event-manage-panel .acts .ev-detail-primary{background:#244e45;border-color:#244e45;color:#fff}
+.event-manage-panel .acts .ev-detail-danger{color:#a22a22;border-color:#e2beb9}
+.admin-v6 .events-v2 .ev-row{border-color:#dfe7e3;border-radius:14px}
+.admin-v6 .events-v2 .events-v2-manage{background:#244e45;color:#fff;font-size:13px}
+@media(max-width:700px){
+  body:has(.admin-v6) .adm-modal:has(.event-manage-v7){width:100%;max-width:none}
+  .event-manage-head{padding:14px;gap:8px}
+  .event-manage-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .event-manage-panel{padding:14px;gap:10px}
+  .event-manage-action-grid{grid-template-columns:1fr}
+  .event-manage-host{grid-template-columns:1fr}
+  .event-manage-info{grid-template-columns:1fr}
+}
+
+.admin-v6 .ev-main .event-row-next{font-size:12px;font-weight:700;color:#244e45;margin-top:4px}.admin-v6 .ev-main .event-row-needed{color:#8c4e0e}

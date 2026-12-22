@@ -171,7 +171,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   const hostRefs = host ? adminAll.filter(e => hostNames(e) === host).map(e => e.id) : null;
   const search = q.trim().toLowerCase().replace(/^#/, "");
   const queryRefs = search ? adminAll.filter(e => [e.title, cityName(e.city)].join(" ").toLowerCase().includes(search)).map(e => e.id) : null;
-  const args = { p_from: from, p_to: to, p_city: dashboardScope?.city || null, p_host_refs: hostRefs, p_event: event || null,
+  const args = { p_from: from, p_to: to, p_city: dashboardScope?.city || null, p_host_refs: hostRefs, p_event: initialEvent || event || null,
     p_status: statusFilter, p_score: minScore ? Number(minScore) : null, p_query: search, p_query_refs: queryRefs };
   const key = JSON.stringify(args);
   const paging = useServerPage(key), expiredPaging = useServerPage(key);
@@ -261,7 +261,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
   const chip = (r: R) => <span className={`rq-st ${r.expired ? "expired" : r.status}`}>{statusLabel(r)}</span>;
   const payChip = (r: R) => { const [tone, label] = payment(r); return <span className={`pay-chip ${tone}`}>{label}</span>; };
-  const clear = () => { setEvent(""); setHost(""); setDate("upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
+  const clear = () => { setEvent(initialEvent ?? ""); setHost(""); setDate(initialEvent ? "all" : "upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
 
   const confirmedSeats = rows?.confirmed_seats ?? 0;
   const shown = total + expiredTotal;
@@ -314,9 +314,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
         </div>
       </>}
       {!dashboardScope && <div className="sr-filters" hidden={!showFilters}>
-        <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
+        {!initialEvent && <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
           <option value="">All events ({events.length})</option>
-          {events.map((e) => <option key={e.ref} value={e.ref}>{e.label} ({e.n})</option>)}</select></label>
+          {events.map((e) => <option key={e.ref} value={e.ref}>{e.label} ({e.n})</option>)}</select></label>}
         <label><span>Host</span><select className="select" value={host} onChange={(e) => setHost(e.target.value)}>
           <option value="">All hosts</option>{hosts.map((h) => <option key={h} value={h}>{h}</option>)}</select></label>
         <label><span>Date</span><select className="select" value={date} onChange={(e) => setDate(e.target.value as typeof date)}>
