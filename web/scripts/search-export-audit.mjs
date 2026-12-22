@@ -218,3 +218,14 @@ if (mode === "production") {
 }
 for (const target of ["/santa/", "/games/", "/host/", "/swipe/"]) assert.ok(read("guides/christmas-new-year-meetup-ideas/index.html").includes(target), "seasonal guide link: "+target);
 console.log("Search export audit passed: "+pages.length+" guides, schema, crawl directives, sitemap, brand and AI navigation ("+mode+").");
+
+ // Confirm the actual public export contains the customer information needed before booking.
+ for (const route of ["contact","terms","privacy","refunds","delivery"]) {
+   const page = read(route + "/index.html");
+   assert.match(page, /<h1[ >]/, route + " heading");
+   assert.ok(page.includes("mailto:support.minglos@gmail.com"), route + " support");
+   assert.ok(page.includes(expected + "/" + route + "/"), route + " canonical");
+   if (mode !== "staging") assert.ok(sitemap.includes("<loc>" + expected + "/" + route + "/</loc>"), route + " sitemap");
+ }
+ assert.ok(read("refunds/index.html").includes("3–5 working days"), "Refund initiation period");
+ assert.ok(read("terms/index.html").includes("on behalf of the host"), "Independent host disclosure");
