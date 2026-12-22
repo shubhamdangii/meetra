@@ -38,14 +38,7 @@ export default async function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
-      {first && <script dangerouslySetInnerHTML={{__html:`try{
-       const saved=JSON.parse(localStorage.getItem("mt-browsing-city")||"null")||JSON.parse(localStorage.getItem("mt-city")||"null");
-       if(saved && saved!==${jsonLd(first.slug)}){
-         const style=document.createElement("style");
-         style.textContent=".cs-first-visit{visibility:hidden}";
-         document.head.appendChild(style);
-       }
-    }catch{}`}}/>}
+      {/* Keep the public first photo visible while a returning visitor's city resolves. */}
       <SwapHero initialCity={first} initialTheme={initialTheme} initialTime={Date.now()} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
