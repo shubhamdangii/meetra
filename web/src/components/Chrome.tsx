@@ -712,8 +712,10 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
         </motion.div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
-          <Link prefetch={false} href="/about/#terms">Terms</Link>
-          <Link prefetch={false} href="/about/#privacy">Privacy</Link>
+          <Link prefetch={false} href="/terms/">Terms</Link>
+          <Link prefetch={false} href="/privacy/">Privacy</Link>
+          <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>
+          <Link prefetch={false} href="/safety/#contact">Contact</Link>
           <button type="button" onClick={() => {
             document.getElementById("main")?.focus({ preventScroll: true });
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
