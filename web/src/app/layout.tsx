@@ -10,11 +10,9 @@ import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
-import SeasonalSleigh from "@/components/SeasonalSleigh";
 import { AppProvider } from "@/components/AppProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
-import { ScrollFX, ScrollProgress, ScrollUpFX } from "@/components/fx";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { NotificationsProvider } from "@/components/Notifications";
 import { CONFIG } from "@/lib/config";
@@ -82,11 +80,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
           <AppProvider>
           <NotificationsProvider>
-            <ScrollProgress />
-            <ScrollFX />
             <SiteAnalytics />
             <GoogleAnalytics />
-            <ScrollUpFX />
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
             <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
@@ -96,7 +91,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </AppProvider>
           </PublicEventLinks>
         </AuthProvider>
-        <SeasonalSleigh />
       </body>
     </html>
   );

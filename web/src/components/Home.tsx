@@ -1,5 +1,6 @@
 "use client";
 import {CityCarousel} from "./CityCarousel";
+import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
@@ -533,19 +534,19 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialTheme?:Setting;initialTime?:number}) {
+export function SwapHero({initialCity,initialCities,initialPhotos,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialCities?:string[];initialPhotos?:Shot[];initialTheme?:Setting;initialTime?:number}) {
   const { month,date,setting } = useTheme(initialTheme,initialTime);
   const {city,cities}=useApp();
   const coverCity=city||initialCity?.slug||"";
   const coverOrder=setting?.photo_order?.[coverCity];
-  const liveCitySlugs=useMemo(()=>cities.map(c=>c.slug),[cities]);
+  const liveCitySlugs=useMemo(()=>cities.length?cities.filter(c=>c.is_live).map(c=>c.slug):initialCities??[],[cities,initialCities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
-  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
+  const picks = useMemo(() => onePerKind(nextBookableDates(candidates, counts, now), 5), [candidates, counts, now]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (season) return;
@@ -597,7 +598,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
             <SwipeToEvents />
           </div>
         </div>
-        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} initialRows={coverCity===initialCity?.slug?initialPhotos:undefined} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
@@ -687,8 +688,8 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
         preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 304 : 214} minCardWidth={desktop ? 0 : 106} aspectRatio={0.8}
-        gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
-        parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
+        gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
+        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
@@ -935,9 +936,9 @@ function DesktopDiscovery() {
   const [category, setCategory] = useState("all");
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
-  const filtered = filterLandingEvents(list, today, now, query, category, when, true);
+  const filtered = useMemo(() => filterLandingEvents(list, today, now, query, category, when, true), [list, today, now, query, category, when]);
   const prefs = useTribes();
-  const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items);
+  const cards = useMemo(() => landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items), [filtered, now, query, category, when, prefs.items]);
   const counts = useLandingCarouselCounts(cards, now);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());

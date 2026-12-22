@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {preload} from "react-dom";
 import {afterWindowLoad} from "@/lib/after-window-load";
 import {cityName} from "@/lib/events";
 import {localShots,cityPhotos,selectShots,landingShots,publicDiaryCovers,type LandingShot,type Shot} from "@/lib/cityPhotos";
@@ -14,8 +15,8 @@ function carouselImage(src:string,width:number){
 import {Lightbox} from "./Photos";
 import "./city-carousel.css";
 
-export function CityCarousel({city,initial,liveCitySlugs,revision,order,children}:{city:string;initial:boolean;liveCitySlugs:string[];revision?:number;order?:string[];children:ReactNode}){
- const [rows,setRows]=useState<Shot[]|null>(null);
+export function CityCarousel({city,initial,initialRows,liveCitySlugs,revision,order,children}:{city:string;initial:boolean;initialRows?:Shot[];liveCitySlugs:string[];revision?:number;order?:string[];children:ReactNode}){
+ const [rows,setRows]=useState<Shot[]|null>(initialRows??null);
  const [diaries,setDiaries]=useState<LandingShot[]>([]);
  const [failed,setFailed]=useState<string[]>([]);
  const [index,go]=useState(0),[zoom,open]=useState<number|null>(null);
@@ -47,6 +48,9 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
  },[revision]);
  const n=list.length,i=n?index%n:0,p=list[i];
  const source=p?.src,nextSource=n>1?list[(i+1)%n].src:undefined;
+ const firstPreview=p?carouselImage(p.src,425):undefined;
+ // React emits the responsive preload in the exported HTML, before hydration.
+ if(initial&&firstPreview)preload(firstPreview.src,{as:"image",imageSrcSet:firstPreview.srcSet,imageSizes:firstPreview.sizes,fetchPriority:"high"});
  useEffect(()=>{
    const image=photo.current;
    if(!image||!source)return;
@@ -78,6 +82,9 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    const load=()=>{if(!document.hidden)void cityPhotos(city).then(r=>{
      if(active)setRows(r);
    }).catch(()=>{if(active)setRows(old=>old??localShots(city))})};
+   // The selected city photo is primary hero content. Start its lookup as soon
+   // as the city is known; the local cover remains visible while it resolves.
+   // Only the secondary cross-city diary fetch waits until after window load.
    load();document.addEventListener("visibilitychange",load);
    return ()=>{active=false;document.removeEventListener("visibilitychange",load)};
  },[city,initial,revision??0]);
@@ -93,7 +100,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    }
    nextImage.src=preview.src;
    // Keep the current photo on screen when the next download takes longer than a turn.
-   const id=setInterval(()=>{if(nextImage.complete&&!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},2500);
+   const id=setInterval(()=>{if(nextImage.complete&&!document.hidden&&!root.current?.querySelector(":focus-visible")&&!(matchMedia("(hover: hover)").matches&&root.current?.matches(":hover")))go(x=>(x+1)%n)},6500);
    return ()=>clearInterval(id);
  },[n,play,visible,zoom,i,source,readySrc,nextSource]);
  if(!p)return <div className="cs-original">{children}</div>;
@@ -104,7 +111,7 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
-    <img key={p.src} ref={photo} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"auto"} decoding="async" alt={p.caption}
+    <img key={p.src} ref={photo} width={425} height={300} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"low"} decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
    </button>
    <div className="cs-footer">

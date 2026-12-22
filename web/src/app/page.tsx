@@ -1,3 +1,4 @@
+import { localShots, type Shot } from "@/lib/cityPhotos";
 import { valid, type Setting } from "@/lib/site-themes";
 import { Suspense } from "react";
 
@@ -35,18 +36,23 @@ export default async function HomePage() {
   const [snapshot]=await readPublicRows<Setting>("homepage_theme",
     new URLSearchParams({select:"mode,month,revision,photo_order"}));
   const initialTheme=valid(snapshot)?snapshot:undefined;
+  // Export the same public photo selection the interactive hero will request.
+  // A failure in this optional snapshot must not stop the static site build.
+  let initialPhotos: Shot[] | undefined;
+  if (first) {
+    try {
+      const rows = await readPublicRows<Shot>("rpc/city_carousel_photos",
+        new URLSearchParams({p_city:first.slug,p_editor:"false"}));
+      const local = localShots(first.slug);
+      const cached = new Map(local.map(shot => [shot.key,shot]));
+      initialPhotos = [...rows.map(shot => ({...shot,src:cached.get(shot.key)?.src??shot.src})),...local.filter(shot => shot.key.startsWith("recap-"))];
+    } catch { /* The first local photo stays available without a network request. */ }
+  }
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
-      {first && <script dangerouslySetInnerHTML={{__html:`try{
-       const saved=JSON.parse(localStorage.getItem("mt-browsing-city")||"null")||JSON.parse(localStorage.getItem("mt-city")||"null");
-       if(saved && saved!==${jsonLd(first.slug)}){
-         const style=document.createElement("style");
-         style.textContent=".cs-first-visit{visibility:hidden}";
-         document.head.appendChild(style);
-       }
-    }catch{}`}}/>}
-      <SwapHero initialCity={first} initialTheme={initialTheme} initialTime={Date.now()} />
+      {/* Keep the public first photo visible while a returning visitor's city resolves. */}
+      <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
         <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>

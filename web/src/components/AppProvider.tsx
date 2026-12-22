@@ -100,9 +100,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       store.set("mt-city", chosen);
       setSoon(false);
     }, () => {
-      // Explore already filters its catalogue from this context. Keep its URL,
-      // search/filter state and scroll position when a different city is picked.
-      if (!options?.stayOnPage && path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
+      // Home and Explore already derive their event lists from this context.
+      // Switching city there must not reload the document or restart hydration.
+      const currentPath = path?.replace(/\/+$/, "") ?? "";
+      if (!options?.stayOnPage && currentPath !== "" && currentPath !== "/events") window.location.assign(absUrl("/"));
     });
   };
   const [saved, setSaved] = useState<string[]>([]);

@@ -351,6 +351,15 @@ const CircularCarousel = ({
       setLeaving(null);
       setList(next);
     }
+    // An already-positioned carousel must not wait for neighboring photos to
+    // download/decode. Native images progressively paint while controls work.
+    if (!smooth && settingsRef.current.intro === 'none') {
+      stateRef.current.introDone = true;
+      stateRef.current.intro = null;
+      setReady(true);
+      wakeRef.current();
+      return () => { cancelled = true; };
+    }
     const sources = next.slice(0, preloadCards).map(item => item.src);
     const load = src =>
       !src ? Promise.resolve() : new Promise(resolve => {
