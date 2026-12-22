@@ -545,7 +545,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
-  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
+  const picks = useMemo(() => onePerKind(nextBookableDates(candidates, counts, now), 5), [candidates, counts, now]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (season) return;
@@ -687,8 +687,8 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
         preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 304 : 214} minCardWidth={desktop ? 0 : 106} aspectRatio={0.8}
-        gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
-        parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
+        gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
+        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
@@ -935,9 +935,9 @@ function DesktopDiscovery() {
   const [category, setCategory] = useState("all");
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
-  const filtered = filterLandingEvents(list, today, now, query, category, when, true);
+  const filtered = useMemo(() => filterLandingEvents(list, today, now, query, category, when, true), [list, today, now, query, category, when]);
   const prefs = useTribes();
-  const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items);
+  const cards = useMemo(() => landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items), [filtered, now, query, category, when, prefs.items]);
   const counts = useLandingCarouselCounts(cards, now);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
