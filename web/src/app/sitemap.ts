@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   const paths = [
     ...Object.values(PUBLIC_PAGES).map(p => p.path).filter(path => path !== "/santa/"),
+    "/terms/", "/privacy/", "/refunds/",
     ...SEARCH_GUIDES.map(guide => guidePath(guide.slug)),
     ...cities.flatMap(city => [`/meetups/${city.slug}/`, ...cityPageGroups(city.events, city.slug).map(group => `/meetups/${city.slug}/${group.slug}/`)]),
     ...gamePages.map(({ id }) => gamePath(id)),
