@@ -1,5 +1,6 @@
 "use client";
 import {CityCarousel} from "./CityCarousel";
+import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
@@ -533,12 +534,12 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialTheme?:Setting;initialTime?:number}) {
+export function SwapHero({initialCity,initialCities,initialPhotos,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialCities?:string[];initialPhotos?:Shot[];initialTheme?:Setting;initialTime?:number}) {
   const { month,date,setting } = useTheme(initialTheme,initialTime);
   const {city,cities}=useApp();
   const coverCity=city||initialCity?.slug||"";
   const coverOrder=setting?.photo_order?.[coverCity];
-  const liveCitySlugs=useMemo(()=>cities.map(c=>c.slug),[cities]);
+  const liveCitySlugs=useMemo(()=>cities.length?cities.filter(c=>c.is_live).map(c=>c.slug):initialCities??[],[cities,initialCities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
   const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
@@ -597,7 +598,7 @@ export function SwapHero({initialCity,initialTheme,initialTime}:{initialCity?:{s
             <SwipeToEvents />
           </div>
         </div>
-        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} initialRows={coverCity===initialCity?.slug?initialPhotos:undefined} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
