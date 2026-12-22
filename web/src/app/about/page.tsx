@@ -21,6 +21,7 @@ export default function Page() {
 
       <p><Link href="/events/">Find meetups in your city</Link> · <Link href="/guides/first-solo-meetup/">First meetup guide</Link></p>
       <p>Minglos is a community event discovery and seat-booking platform. Browse event information before requesting a seat; for paid meetups, payment is due after approval. Read our <Link href="/terms/">terms</Link>, <Link href="/privacy/">privacy policy</Link> and <Link href="/refunds/">cancellation and refund policy</Link>, or <Link href="/safety/#contact">contact support</Link>.</p>
+      <p><Link href="/delivery/">Event pass delivery</Link> · <Link href="/refunds/">Cancellation and refunds</Link> · <Link href="/contact/">Contact Minglos</Link></p>
       <section className="steps sec" style={{ paddingTop: 20 }}>
         {[["01", "Browse", "Browse dinners, games, sports, walks, workshops and weekend trips. Or swipe through them on Discover."],
           ["02", "Request", "Log in and request a seat. When a plan is popular, the most complete profiles get seats first."],
