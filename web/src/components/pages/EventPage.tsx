@@ -519,6 +519,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         </div></>}
       </div>}
       <div className="book-body">
+        {paid && !closed && !myReq?.paid_at && <p className="plan-note">Paid seats are non-refundable if you cancel. If Minglos cancels, you get a full refund. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
         {manual && !closed && !myReq?.paid_at && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>No upfront payment</strong><p>{e.verified === true ? "We’ll share a payment QR via WhatsApp after approval. Your seat is confirmed once payment is verified." : "Request your seat now. We’ll review it once the host and venue details are confirmed, then share the payment QR via WhatsApp if approved."}</p></div></div>}
         {!manual && !closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {(!desktop || manual) && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}

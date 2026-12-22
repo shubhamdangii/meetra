@@ -269,6 +269,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
+      {!past && unpaid && paymentOpen && <p className="plan-note">Paid seats are non-refundable if you cancel. If Minglos cancels, you get a full refund. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
       {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share the QR via WhatsApp. Your pass unlocks after payment verification.</p>}
       {IS_STAGING && !past && unpaid && paymentOpen && r && <MerchantQR key={r.id} id={r.id} />}
       {!IS_STAGING && !past && unpaid && paymentOpen && !manual && (

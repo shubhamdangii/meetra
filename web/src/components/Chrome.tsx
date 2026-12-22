@@ -590,7 +590,7 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
             </nav>
           </div>
           <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link href="/safety/#contact">Contact support</Link><Link href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Help</h2><Link href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link href="/safety/">Help &amp; safety</Link>{help}</div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
@@ -598,9 +598,10 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
           come solo<i>.</i>
         </motion.div>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Made with chai.</span><span className={footerStyles.legal}>
-          <Link href="/about/#terms">Terms</Link>
-          <Link href="/about/#privacy">Privacy</Link>
+        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
+          <Link href="/terms/">Terms</Link>
+          <Link href="/privacy/">Privacy</Link>
+          <Link href="/refunds/">Cancellation &amp; refunds</Link>
           <button type="button" onClick={() => {
             document.getElementById("main")?.focus({ preventScroll: true });
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
