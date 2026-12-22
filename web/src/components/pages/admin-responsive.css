@@ -134,6 +134,11 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
   body:has(.admin-v2) .toast {bottom:calc(84px + env(safe-area-inset-bottom,0px));white-space:normal;max-width:calc(100vw - 24px)}
   .admin-v2 .dash-two {grid-template-columns:minmax(0,1fr)}
 }
+/* Keep the underlying navigation off the keyboard/visual viewport while a modal is open. */
+@media (max-width:1024px) {
+  body:has(.admin-v2):has(.adm-modal[data-open="true"]) .admin-v2-nav {visibility:hidden;pointer-events:none}
+  body:has(.admin-v2) .adm-modal-bg {overscroll-behavior:contain}
+}
 @media (max-width:700px) {
   .admin-v2-pagehead {margin-bottom:16px;padding-bottom:14px}
   .admin-v2-pagehead .admin-host-switch {grid-column:1/-1;grid-row:auto;justify-self:start;margin-top:4px}
@@ -178,3 +183,4 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
 @media (prefers-reduced-motion:reduce) {
   .admin-v2 :is(button,a) {transition:none}
 }
+

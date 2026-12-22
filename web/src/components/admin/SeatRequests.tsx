@@ -140,16 +140,17 @@ export type DashboardRequestScope = {
   to: string;
 };
 
-export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }: {
+export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, initialEvent }: {
   cities: string[] | null;
   dashboardScope?: DashboardRequestScope;
   clearScope: () => void;
   onCapacity?: (ref: string) => void;
+  initialEvent?: string;
 }) {   // null = main admin: every city
   const auth = useAuth(); const { adminById: byId, adminAll, today, confirm } = useApp();
   const actionLock = useRef(false);
   const [updating, setUpdating] = useState(false);
-  const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
+  const [event, setEvent] = useState(initialEvent ?? ""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>(initialEvent ? "all" : "upcoming");
   const [q, setQ] = useState(""); const [showFilters, setShowFilters] = useState(false);
   const [day, setDay] = useState(""); const [status, setStatus] = useState("pending");
   const [declining,setDeclining]=useState(false);
@@ -381,7 +382,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             </section>
           </div>
           <div className="seat-v3-detail-footer">
-            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock}</p>}
+            {approvalBlock && review.status !== "approved" && !review.expired && <div className="seat-v3-feedback" role="status">{approvalBlock}{onCapacity && <button type="button" className="btn btn-white btn-sm" onClick={() => onCapacity(review.plan_ref)}>Open event · host & venue</button>}</div>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
             {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
@@ -396,3 +397,4 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
     </motion.section>
   );
 }
+

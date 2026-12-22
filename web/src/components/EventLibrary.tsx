@@ -373,6 +373,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const setWhen = (date: string, st: string, en: string) => add && setAdd({ ...add, date, f: { ...add.f, starts: st ? `${date}T${st}` : "", ends: en ? `${date}T${en}` : "", closes: "" } });
 
   async function create(ev: React.MouseEvent<HTMLButtonElement>) {
+    if (document.querySelector('.adm-modal[data-open="true"] [data-cover-uploading="true"]')) { setErr("Wait for the cover upload to finish."); return; }
     if (!add || !auth.client) return;
     if (add.card.limitedCities && !add.card.variants?.some(v => v.city === add.f.city_slug && v.area === add.f.area)) return setErr("This local experience is tied to its original city and area.");
     if (!templateIsAvailable(add.f.event_type, add.f.city_slug)) return setErr("Choose an event type available in this city.");
@@ -437,7 +438,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     const name = hostId ? hosts.find((h) => String(h.id) === hostId)?.name ?? "host" : "no host yet";
     const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: e.id, p_payload: { host_id: hostId ? Number(hostId) : null }, p_note: `Assign host: ${name}` });
     if (error) return toast("⚠️ " + error.message);
-    toast(`${data} done ✓ The new host is set`); setHostFor(null); onChange?.();
+    toast(`${data} done ✓ The new host is set`); setHostFor(null); onChange?.(); reloadCustom();
   }
 
   function openQuick(e: LibEvent, kind: "time" | "place") {
@@ -780,3 +781,4 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     </section>
   );
 }
+

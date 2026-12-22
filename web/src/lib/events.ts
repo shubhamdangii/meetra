@@ -228,8 +228,19 @@ function typeCoverPath(type: string | null | undefined): string | null {
 
 export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPath(type));
 
-/** Public cover slots use only the illustrated catalogue. Stored photo URLs remain in the source data. */
+/** Only first-party, explicitly uploaded cover URLs can override template illustrations. */
+export function isUploadedEventCover(value: string | null | undefined): boolean {
+  if (!value || !CONFIG.supabaseUrl) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.origin === new URL(CONFIG.supabaseUrl).origin &&
+      /^\/storage\/v1\/object\/public\/event-media\/covers\/[a-zA-Z0-9-]+\.(webp|jpg|png)$/.test(url.pathname) && !url.search && !url.hash;
+  } catch { return false; }
+}
+
+/** A custom cover is separate from the legacy event-type photo gallery. */
 export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null, category = "other", title = ""): string | null {
+  if (isUploadedEventCover(current)) return current!;
   const resolvedType = type && typeCoverPath(type)
     ? type
     : eventTypeBySlug.get(typeSlug(title.split(" · ", 1)[0])) || type || "";
@@ -256,6 +267,7 @@ export function eventCoverChoices(type: string, category: string, city?: string)
 /** Keep default Run Club covers stable and distinct across consecutive dates. */
 export function runningCover(e: MeetEvent): string | null {
   if (!isRunningCoverType(e.eventType || e.title)) return null;
+  if (isUploadedEventCover(e.image)) return e.image;
   if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
   const index = ((day % RUN_COVERS.length) + RUN_COVERS.length) % RUN_COVERS.length;
@@ -341,3 +353,4 @@ export function momentPhotos(limit = 24): { src: string; caption?: string }[] {
   }
   return out;
 }
+

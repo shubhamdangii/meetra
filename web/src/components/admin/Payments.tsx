@@ -35,7 +35,7 @@ const SOURCE: Record<string, string> = { dashboard: "Admin", auto: "Automatic", 
 const Pill = ({ m, s }: { m: Record<string, [string, string]>; s: string }) => <span className={`adm-chip ${m[s]?.[0] ?? ""}`}>{m[s]?.[1] ?? s}</span>;
 const methodName = (m: string | null) => (m ? ({ upi: "UPI", card: "Card", netbanking: "Netbanking", wallet: "Wallet", emi: "EMI", paylater: "Pay later" } as Record<string, string>)[m] ?? m : "–");
 
-export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => void }) {
+export function AdminPayments({ goApprovals, initialEvent }: { goApprovals: (req?: string) => void; initialEvent?: string }) {
   const sum = useRpc<Sum>("admin_payments_summary");
   const growth = useRpc<Growth>("admin_booking_growth_summary");
   const pays = useRpc<Pay[]>("admin_payments", { p_limit: 1000 });
@@ -71,10 +71,10 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
   const txList = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (pays.data ?? []).filter((p) => dateMatch(p.paid_at ?? p.created_at) && (!city || cityForRef(p.plan_ref) === city) && (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
+    return (pays.data ?? []).filter((p) => (!initialEvent || p.plan_ref === initialEvent) && dateMatch(p.paid_at ?? p.created_at) && (!city || cityForRef(p.plan_ref) === city) && (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
       .some((v) => (v ?? "").toLowerCase().includes(s))));
-  }, [pays.data, q, st, from, to, city, adminById]);
-  const refList = useMemo(() => (refs.data ?? []).filter(r => dateMatch(r.created_at) && (!city || pays.data?.some(p => p.id === r.payment_id && cityForRef(p.plan_ref) === city))).filter((r) => rst === "all" || (rst === "open" ? ["pending_approval", "processing"].includes(r.status) : r.status === rst)).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ, from, to, city, pays.data, adminById]);
+  }, [pays.data, q, st, from, to, city, adminById, initialEvent]);
+  const refList = useMemo(() => (refs.data ?? []).filter(r => (!initialEvent || pays.data?.some(p => p.id===r.payment_id && p.plan_ref===initialEvent)) && dateMatch(r.created_at) && (!city || pays.data?.some(p => p.id === r.payment_id && cityForRef(p.plan_ref) === city))).filter((r) => rst === "all" || (rst === "open" ? ["pending_approval", "processing"].includes(r.status) : r.status === rst)).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ, from, to, city, pays.data, adminById, initialEvent]);
   const txPg = usePaged(txList,10,JSON.stringify([q,st,from,to,city])); const refPg = usePaged(refList,10,JSON.stringify([refundQ,rst,from,to,city]));
   const n = (s: string) => (pays.data ?? []).filter((p) => p.status === s).length;
   const rn = (s: string) => (refs.data ?? []).filter((r) => r.status === s).length;

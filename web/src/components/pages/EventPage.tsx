@@ -29,7 +29,7 @@ import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
 import { canonicalEventTarget } from "@/lib/public-event-path";
 import { eventOfferAvailability } from "@/lib/event-offer-seo";
-import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, typePhotos, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
+import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
 import { payForSeat, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
@@ -39,7 +39,7 @@ const AreaMap = dynamic(() => import("../AreaMap").then(m => m.AreaMap), { ssr: 
 import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
 import { MemoryImage, usePastPhoto } from "../Diary";
-import { useEventLocation, useMeetingInfo, useTypeUploads } from "@/lib/eventMedia";
+import { useEventLocation, useMeetingInfo, useCompletedEventPhotos } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
 type EventHostProfile = { name: string; bio: string; photo_url: string | null };
@@ -168,7 +168,6 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   }, [e, customLoaded]);
 
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
-  const uploads = useTypeUploads(!!e?.eventType && (!auth.client || !!counts));
   const [mapOpen,setMapOpen] = useState(false);
   const eventRef=e?.id;
   const memberId=auth.me?.id;
@@ -191,6 +190,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
+  const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
   const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
   useEffect(() => {
     if (!e) return;
@@ -277,7 +277,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const hosts = e.hosts.map((h) => ({ name: h, color: "#D8C59D", bio: `Verified ${CONFIG.brand} host.` }));
   const media = ended ? null : eventPageMedia(e.id);
   const recap = eventAlbumPhotos(e.id);
-  const gallery = ended ? recap : media?.pastPhotos ?? (recap.length ? recap : e.eventType ? [...(uploads[e.eventType] ?? []), ...typePhotos(e.eventType)] : []);
+  const gallery = ended ? [...new Set([...recap, ...completedPhotos])] : media?.pastPhotos ?? [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
@@ -437,7 +437,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
   const galleryLabel = media?.pastLabel ?? `Photos from ${e.title}`;
-  const photoStrip = gallery.length > 1 && <PhotoStrip photos={gallery.map((src) => ({ src }))} label={galleryLabel} />;
+  const photoStrip = gallery.length > 0 && <PhotoStrip photos={gallery.map((src) => ({ src }))} label={galleryLabel} />;
   const visionBoardDetails = !ended && e.id === "x1133-bhilwara-20261224";
   const introText = visionBoardDetails
     ? e.blurb.replace("Your ₹999 ticket includes a canvas, photos for your vision board, Fevicol (glue), all other craft materials, snacks and beverages. ", "")
@@ -647,7 +647,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             {venue}
           </div>
           {photoStrip && <section className={styles.desktopPhotos} id="photos" aria-labelledby="event-photos-title">
-            <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : recap.length ? "Event photos" : "Photos from past meetups"}</h2>
+            <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : "Event photos"}</h2>
             {media && <p>{media.pastLabel}</p>}
             {photoStrip}
           </section>}
@@ -674,7 +674,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               <EventIntro key={e.id} text={introText} />
               {workshopInclusions}
               {photoStrip && <details className={styles.disclosure} id="photos">
-                <summary>{media?.pastLabel ?? (recap.length ? "Event photos" : "Photos from past meetups")}</summary>
+                <summary>{media?.pastLabel ?? "Event photos"}</summary>
                 {photoStrip}
               </details>}
               {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
@@ -787,3 +787,4 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
     </div>
   );
 }
+
