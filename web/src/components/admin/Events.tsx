@@ -469,7 +469,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
               <h3>Event &amp; host</h3>
               <div className="event-manage-info"><div><small>Host</small><b>{e.host_name || "Not assigned"}</b></div><div><small>Booking closes</small><b>{fmtDT(e.booking_closes_at)}</b></div></div>
               {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <>
-                <p className="event-manage-stage"><b>{!e.host_id?"Assign a host to get started":adminById(e.plan_ref)?.verified!==true?"Confirm venue and meeting details":"Ready to manage bookings"}</b><small>{adminById(e.plan_ref)?.verified!==true?"Host and venue must be confirmed before seat approval.":"Host and venue are confirmed."}</small></p>
+                <p className="event-manage-stage"><b>{!e.host_id?"Assign a host to get started":adminById(e.plan_ref)?.verified!==true?"Confirm venue and meeting details":"Ready to manage bookings"}</b><small>{!e.host_id || adminById(e.plan_ref)?.verified!==true?"Host and venue must be confirmed before seat approval.":"Host and venue are confirmed."}</small></p>
                 {!e.pending_req && <QuickEventHost key={`${e.id}:${e.host_id??""}`} event={e} hosts={hosts} onChanged={refresh}/>}
                 <p className="muted">Venue: {e.area}. {e.price_type==="free"?"₹0 is the booking fee; clarify any activity charges.":"Check inclusions and additional venue charges."}</p>
               </>}

@@ -212,11 +212,19 @@ const COVER_GROUPS: Record<string, string[]> = {
   other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
 };
 
+// Cache only known, immutable manifest entries. Titles from visitors never become cache keys.
+const illustrationPaths = new Map<string, string[]>();
 function templateIllustrations(type: string): string[] {
   const slug = typeSlug(type);
-  return (M.templateCovers[slug] ?? [])
+  const cached = illustrationPaths.get(slug);
+  if (cached) return cached;
+  const files = M.templateCovers[slug];
+  if (!Array.isArray(files)) return [];
+  const paths = files
     .filter(file => /^[123]\.webp$/.test(file))
     .map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
+  illustrationPaths.set(slug, paths);
+  return paths;
 }
 
 function typeCoverPath(type: string | null | undefined): string | null {
@@ -230,7 +238,7 @@ export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPa
 
 /** Only first-party, explicitly uploaded cover URLs can override template illustrations. */
 export function isUploadedEventCover(value: string | null | undefined): boolean {
-  if (!value || !CONFIG.supabaseUrl) return false;
+  if (!value || !/^https:\/\//i.test(value) || !CONFIG.supabaseUrl) return false;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && url.origin === new URL(CONFIG.supabaseUrl).origin &&
@@ -244,6 +252,12 @@ export function eventCoverPath(type: string | null | undefined, city: string, cu
   const resolvedType = type && typeCoverPath(type)
     ? type
     : eventTypeBySlug.get(typeSlug(title.split(" · ", 1)[0])) || type || "";
+  // Avoid constructing every picker label while rendering event lists.
+  const sport = sportCoverOptions(resolvedType);
+  if (sport.length) return sport.find(option => option.src === current)?.src ?? sport[0].src;
+  if (isRunningCoverType(resolvedType)) return RUN_COVERS.find(src => src === current) ?? RUN_COVERS[0] ?? null;
+  const art = templateIllustrations(resolvedType);
+  if (art.length) return current && art.includes(current) ? current : art[1] ?? art[0];
   const covers = eventCoverChoices(resolvedType, category, city);
   return covers.find(option => option.src === current)?.src ?? covers[0]?.src ?? null;
 }

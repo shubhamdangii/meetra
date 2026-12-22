@@ -190,7 +190,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
-  const previews = useEventPreviewPhotos(e?.id ?? null, !!e && eventPhase(e, clock) !== "ended");
+  const previews = useEventPreviewPhotos(e?.id ?? null, !!e?.startInstant && eventPhase(e, clock) !== "ended");
   const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
   const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
   useEffect(() => {

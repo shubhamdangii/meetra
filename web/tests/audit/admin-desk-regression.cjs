@@ -1128,7 +1128,35 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
    await close(f);
  });
- await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;s.adminEvents[0].steps=['Meet at the venue','Play together'];await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});const selected=pub.getByRole('radio',{name:/Boards & Chai · Illustration/});const i=(await selected.nth(0).isChecked())?1:0;await selected.nth(i).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/'+(i+1)+'.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('event cover picker: preview photos follow a custom reference and stay separate from completed photos',async()=>{
+   for(const width of [390,1280]){
+     const f=await fixture({width,logged:false,initial:'/'}),p=f.page;
+     try {
+       const reads=[];
+       await p.route('**/rpc/event_preview_photos',r=>{
+         reads.push(r.request().postDataJSON().p_ref);
+         return r.fulfill({json:[{id:1,url:'/qa-images/preview.svg'}]});
+       });
+       await p.goto(base+'/event/?id=memory-804');
+       await expect(p.locator('#preview-photos:visible')).toContainText('Event preview photos');
+       expect(reads.length).toBeGreaterThan(0);
+       expect(reads.every(ref=>ref==='memory-804')).toBe(true);
+       await expect(p.locator('#photos:visible')).toHaveCount(0);
+       const count=reads.length;
+       await p.goto(base+'/event/?id=memory-801');
+       await expect(p.locator('#photos:visible')).toBeVisible();
+       await expect(p.locator('#preview-photos')).toHaveCount(0);
+       expect(reads.length).toBe(count);
+     }finally{await close(f)}
+   }
+ });
+ await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;s.adminEvents[0].steps=['Meet at the venue','Play together'];await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});
+   // Illustrations are curated. Their position in the picker is not the file number.
+   const cover=pub.getByRole('radio',{name:'Boards & Chai · Illustration 1',exact:true});
+   await expect(cover).not.toBeChecked();
+   await cover.check();
+   await expect(cover).toBeChecked();
+   await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/1.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
  await check('verified host can open and copy a live event link', async () => {
    const f = await fixture({role:'member',width:390,initial:'/host/'});
    const {page,state} = f;
@@ -1252,6 +1280,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
     await p.goto(base+'/admin/?tab=events&event='+e.id);
     const d=p.getByRole('dialog',{name:'Future meetup',exact:true});
     await expect(d.locator('.event-manage-metrics')).toContainText('Pending requests');
+    await expect(d.locator('.event-manage-stage')).toContainText('Host and venue must be confirmed');
     await expect(d.getByRole('combobox',{name:'Choose event host'})).toBeVisible();
     await expect(d.getByRole('option',{name:'Other city'})).toHaveCount(0);
     await d.getByRole('combobox',{name:'Choose event host'}).selectOption('17');
@@ -1268,9 +1297,18 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
     await expect(p).toHaveURL(/plan=memory-804/);
     await p.getByRole('button',{name:/Back to event/}).click();
     await expect(d).toBeVisible();
+    let transactionsOffline=true;
+    await p.route('**/rpc/admin_payments',r=>r.fulfill(transactionsOffline?{status:400,json:{message:'Unavailable'}}:{json:[]}));
+    await p.route('**/rpc/admin_refunds',r=>r.fulfill({json:[]}));
     await d.getByRole('button',{name:/^Payments/}).click();
     await expect(p.getByText('Payments and refunds for this event only. Global totals are available under View all.')).toBeVisible();
     await expect(p.locator('.v3-payment-summary')).toHaveCount(0);
+    await p.getByRole('button',{name:/Refund management/}).click();
+    const error=p.getByRole('alert').filter({hasText:'transactions'});
+    await expect(error).toBeVisible();
+    transactionsOffline=false;
+    await error.getByRole('button',{name:'Retry'}).click();
+    await expect(error).toHaveCount(0);
     await p.getByRole('button',{name:/Back to event/}).click();
     await expect(d).toBeVisible();
     await d.getByRole('button',{name:'Edit cover image',exact:true}).click();

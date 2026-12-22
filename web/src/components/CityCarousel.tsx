@@ -48,7 +48,9 @@ export function CityCarousel({city,initial,initialRows,liveCitySlugs,revision,or
  },[revision]);
  const n=list.length,i=n?index%n:0,p=list[i];
  const source=p?.src,nextSource=n>1?list[(i+1)%n].src:undefined;
- const firstPreview=p?carouselImage(p.src,425):undefined;
+ const firstPreview=useMemo(()=>source?carouselImage(source,425):undefined,[source]);
+ const photoDay=p?.day;
+ const displayDay=useMemo(()=>photoDay?new Date(photoDay).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"}):"",[photoDay]);
  // React emits the responsive preload in the exported HTML, before hydration.
  if(initial&&firstPreview)preload(firstPreview.src,{as:"image",imageSrcSet:firstPreview.srcSet,imageSizes:firstPreview.sizes,fetchPriority:"high"});
  useEffect(()=>{
@@ -111,12 +113,12 @@ export function CityCarousel({city,initial,initialRows,liveCitySlugs,revision,or
    <button className="cs-pic" aria-label="Open full photo" onPointerDown={e=>{start.current=e.clientX;drag.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerUp={e=>{const dx=e.clientX-start.current;if(Math.abs(dx)>40){drag.current=true;move(dx<0?1:-1)}}}
     onClick={e=>{if(!drag.current||!e.detail)open(i)}}>
-    <img key={p.src} ref={photo} width={425} height={300} draggable={false} {...carouselImage(p.src,425)} fetchPriority={index===0?"high":"low"} decoding="async" alt={p.caption}
+    <img key={p.src} ref={photo} width={425} height={300} draggable={false} {...firstPreview} fetchPriority={index===0?"high":"low"} decoding="async" alt={p.caption}
       onError={()=>setFailed(previous=>[...previous,p.src])}/>
    </button>
    <div className="cs-footer">
     <div><b title={p.caption}>{/^Jibhi\s*(?:&|and|[-–])\s*Shoja\b/i.test(p.caption) ? "Jibhi & Shoja" : p.caption}</b><small>{cityName(p.city)}</small></div>
-    {p.day && <time className="cs-date" dateTime={p.day}>{new Date(p.day).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"})}</time>}
+    {p.day && <time className="cs-date" dateTime={p.day}>{displayDay}</time>}
    </div>
   </div>
   <Lightbox photos={list} index={zoom!==null&&zoom<n?zoom:null} onIndex={v=>{open(v);if(v!==null)go(v)}}/>

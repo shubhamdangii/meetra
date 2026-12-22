@@ -86,7 +86,7 @@ export function useCompletedEventPhotos(ref: string | null, enabled: boolean): s
 export function useEventPreviewPhotos(ref: string | null, enabled: boolean): string[] {
   const [result,setResult]=useState<{ref:string;urls:string[]}|null>(null);
   useEffect(()=>{
-    if(!ref||!enabled||!/^x\d+/.test(ref))return;
+    if (!ref || !enabled) return;
     const client=getSupabase(); if(!client)return;
     let active=true;
     void client.rpc("event_preview_photos",{p_ref:ref}).then(({data,error})=>{

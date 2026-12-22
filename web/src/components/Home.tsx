@@ -542,7 +542,8 @@ export function SwapHero({initialCity,initialCities,initialPhotos,initialTheme,i
   const liveCitySlugs=useMemo(()=>cities.length?cities.filter(c=>c.is_live).map(c=>c.slug):initialCities??[],[cities,initialCities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
-  const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
+  // A seasonal headline never rotates through events or needs seat-count subscriptions.
+  const candidates = useMemo(() => season ? [] : list.filter(e => e.day < 30), [list, season]);
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
