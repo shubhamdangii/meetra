@@ -164,6 +164,9 @@ if(process.argv.includes('--browser')) (async()=>{
    }
    const op=u.pathname.split('/').pop();
    if(op==='cities')return r.fulfill({json:[{slug:'bhilwara',name:'Bhilwara',is_live:true}]});
+   // Match the admin-configured hero order in this isolated fixture, rather than
+   // inheriting the deployed snapshot's real photo keys.
+   if(op==='homepage_theme')return r.fulfill({json:{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['slow-first','slow-second']}}});
    if(op==='city_carousel_photos')return r.fulfill({json:covers.map(({name,src})=>({key:'slow-'+name,src,caption:'Slow fixture '+name,day:'2026-12-06'}))});
    return r.fulfill({json:[]});
   });
