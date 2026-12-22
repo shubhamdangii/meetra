@@ -471,7 +471,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 </div>
                 {auth.team?.is_super && e.status === "approved" && new Date(e.ends_at).getTime() > Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified === true && withX(e).audience === "mixed"} event={{ name: e.title, city: cityName(e.city_slug), category: e.category, categoryOther: e.category_other, active: withX(e).is_active === true, date: e.starts_at, end: e.ends_at, bookingCloses: e.booking_closes_at, description: e.blurb, price: e.price, priceType: e.price_type, seats: e.seats, confirmed: e.confirmed, pending: e.pending, waitlisted: e.waitlisted, ref: e.plan_ref }} />}
                 <p className="ev-detail-label">Event photos & site</p>
-                {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <p className="muted">Cover: edit event to upload or replace. Past meetup photos become available once the event ends.</p>
+                {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <p className="muted">Cover: edit event to upload or replace. Past meetup photos become available once the event ends.</p>}
                 {auth.team?.is_super && ["draft","approved"].includes(e.status) && new Date(e.ends_at).getTime()>Date.now() && <EventPreviewPhotos key={e.plan_ref} planRef={e.plan_ref} planId={e.id} />}
                 {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
                 <div className="acts">
