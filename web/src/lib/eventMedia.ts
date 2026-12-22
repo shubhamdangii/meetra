@@ -38,7 +38,7 @@ export function useTypeUploads(enabled = true): Uploads {
   return u;
 }
 
-/** Originals up to this size are accepted; every photo is resized to max 1600 px and ~350 KB before upload. */
+/** Originals up to this size are accepted; photos are resized to max 1280 px and target 120 KB. */
 export const MAX_PHOTO_MB = MAX_ORIGINAL_MB;
 
 /** Checks, uploads and registers one photo for an event type. Returns its public URL. */
@@ -55,6 +55,31 @@ export async function uploadEventImage(client: SupabaseClient, eventType: string
   const fresh = await loadUploads(true).catch(() => null);
   if (fresh) listeners.forEach((fn) => fn(fresh));
   return url;
+}
+
+/** Upload one event cover without registering it as a shared event-type photo. */
+export async function uploadEventCover(client: SupabaseClient, file: File) {
+  const small = await compressImage(file, "event");
+  const path = `covers/${Date.now()}-${crypto.randomUUID()}.${small.ext}`;
+  const { error } = await client.storage.from("event-media").upload(path, small.blob, { contentType: small.type, cacheControl: "31536000" });
+  if (error) throw new Error(error.message);
+  return { url: client.storage.from("event-media").getPublicUrl(path).data.publicUrl, beforeKB: small.beforeKB, afterKB: small.afterKB };
+}
+
+/** Read actual photos belonging to a completed event, not its event-type gallery. */
+export function useCompletedEventPhotos(ref: string | null, enabled: boolean): string[] {
+  const [result, setResult] = useState<{ref: string; urls: string[]} | null>(null);
+  useEffect(() => {
+    if (!ref || !enabled) return;
+    const client = getSupabase();
+    if (!client) return;
+    let active = true;
+    void client.from("event_photos").select("url").eq("plan_ref", ref).order("taken_at").limit(60).then(({ data, error }) => {
+      if (active && !error) setResult({ref, urls: (data ?? []).map(row => String(row.url))});
+    });
+    return () => { active = false; };
+  }, [ref, enabled]);
+  return enabled && result?.ref === ref ? result.urls : [];
 }
 
 /* ---------- exact location ---------- */
@@ -224,3 +249,4 @@ export function useMeetingInfo(client: SupabaseClient | null | undefined, planRe
   }, [client, planRef]);
   return m;
 }
+
