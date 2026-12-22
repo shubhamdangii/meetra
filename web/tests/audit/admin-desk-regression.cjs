@@ -7,7 +7,7 @@ const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-00000
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
 const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
-let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
+let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;try{await fn();passed++;console.log('PASS',name)}catch(error){failed.push(name);console.error('FAIL',name,error);await resetAfterFailure()}}
 (async()=>{
  let mockHttp=null;
  const useHttpMock=!!(process.env.HOST_WEBKIT||process.env.HOST_HTTP_FIXTURE);
@@ -19,7 +19,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    try{await mockHttp({request:()=>({url:()=>requestUrl.href,method:()=>req.method,headers:()=>req.headers,postDataJSON:()=>body?JSON.parse(body):null}),fulfill:({status=200,headers={},contentType,body})=>{res.writeHead(status,{...headers,...(contentType?{'content-type':contentType}:{})});res.end(status===204?undefined:body);}});}catch(err){console.error('Isolated HTTP fixture failed',String(err));if(!res.headersSent)res.writeHead(500);res.end();}return;
   }
   let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
- const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];
+ const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];resetAfterFailure=async()=>{await Promise.all(browser.contexts().map(ctx=>ctx.close().catch(()=>{})))};
  async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,sameOriginMock=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
@@ -606,14 +606,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    await p.goto(base+'/admin/?tab=hosts');
    await p.getByRole('button',{name:/Applications/}).click();
-   const row=p.getByRole('row').filter({hasText:'Applicant'}).filter({hasText:'No event yet'});
-   await expect(row.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
-   await expect(row.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
-   await row.getByRole('button',{name:'Schedule call'}).click();
-   await row.getByRole('button',{name:/Approve as host/}).click();
+   await p.getByRole('button',{name:/Applicant.*No event yet/}).click();
+   const review=p.getByRole('dialog',{name:'Review application'});
+   await expect(review).toBeVisible();
+   await expect(review.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
+   await expect(review.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
+   await review.getByRole('button',{name:'Schedule call'}).click();
+   await review.getByRole('button',{name:/Approve as host/}).click();
    await p.getByRole('radio',{name:/No event for now/}).click();
    await p.getByRole('button',{name:/Make them a host/}).click();
-   await expect(row.getByRole('link',{name:/Host/})).toBeVisible();
+   await expect(review.getByRole('link',{name:/Host profile/})).toBeVisible();
    expect(approvals).toBe(1);
    await close(f);
  });
@@ -1068,7 +1070,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('menuitem',{name:/Edit draft/}).click();
    const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
    const covers=dialog.getByRole('group',{name:'Cover picture'});
-   await expect(covers.locator('img[src^="/images/template-covers/boards-and-chai/"]')).toHaveCount(5);
+   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(5);
    await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
    await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
@@ -1270,6 +1272,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    }
  });
- expect(errors).toEqual([]);console.log(`${passed} admin browser checks passed with isolated data; no live requests changed`);await browser.close();server.close();
+ console.log(`${passed} admin browser checks passed, ${failed.length} failed with isolated data; no live requests changed`);await browser.close();server.close();if(failed.length)throw Error(`Failed checks: ${failed.join("; ")}`);expect(errors).toEqual([]);
 })().catch(e=>{console.error(e);process.exit(1)});
 
