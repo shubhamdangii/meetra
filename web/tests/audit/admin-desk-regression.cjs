@@ -1136,7 +1136,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    await close(f);
  });
- await check('admin UX audit: IST, dashboard shortcuts, pending-first approvals and create steps',async()=>{
+ await check('admin UX audit: IST, dashboard shortcuts, pending-first approvals and single-screen creation',async()=>{
    for(const width of [1280,390]){
      const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
      const summary={events:{live:1,upcoming:1,completed:0,hidden:0,no_host:1,seats:12,booked:3},requests:{total:2,confirmed:3,pending:1,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[{id:804,title:'Future meetup',city:'jaipur',starts_at:'2026-12-08T23:15:00Z',seats:12,booked:3,host:null}],hosts:[]};
@@ -1155,15 +1155,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(d).toBeVisible();
      await expect(d.getByRole('textbox',{name:'Title *'})).toBeVisible();
      await d.getByRole('textbox',{name:'Title *'}).fill('Example review');
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
      await expect(d.getByRole('textbox',{name:'Area *'})).toBeVisible();
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
      await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
-     await expect(d.locator('.event-create-review')).toContainText('Example review');
+     await expect(d.getByRole('textbox',{name:'Title *'})).toHaveValue('Example review');
+     await expect(d.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
+     await expect(d.getByRole('button',{name:'Save & publish',exact:true})).toBeVisible();
+     await expect(d.getByRole('button',{name:/Upload cover image/})).toBeVisible();
+     if(width===390) await expect(p.locator('.admin-v2-nav')).toBeHidden();
      await p.screenshot({path:'test-results/admin-ux-create-'+(process.env.HOST_WEBKIT?'webkit-':'chromium-')+width+'.png',fullPage:true});
-     await d.getByRole('button',{name:'Back',exact:true}).click();
-     await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
      await d.getByRole('button',{name:'Close',exact:true}).last().click();
      await p.goto(base+'/admin/?tab=approvals');
      await expect(p.getByRole('tab',{name:/Waiting/})).toHaveAttribute('aria-selected','true');
@@ -1259,3 +1258,4 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  expect(errors).toEqual([]);console.log(`${passed} admin browser checks passed with isolated data; no live requests changed`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
+

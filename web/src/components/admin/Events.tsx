@@ -1,5 +1,6 @@
 "use client";
 import { PublicVenueEditor } from "./PublicVenueEditor";
+import EventPreviewPhotos from "./EventPreviewPhotos";
 import { CapacityAction } from "./CapacityAction";
 import { EventPhotoAlbumButton } from "../EventPhotoAlbums";
 // Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
@@ -448,7 +449,6 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
           <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
                 {e.status==="approved" && new Date(e.ends_at).getTime() > Date.now() && <div className="event-next-action"><b>{!e.host_id ? "Next: assign a host" : adminById(e.plan_ref)?.verified !== true ? "Next: confirm venue and meeting details" : "Ready to manage requests"}</b><p className="muted">{adminById(e.plan_ref)?.verified !== true ? "Host and venue must be confirmed before seat approval." : "Review seat requests and payments from this event."}</p><div className="acts">{adminById(e.plan_ref)?.verified !== true && <button className="ev-detail-primary" onClick={() => void openEditor(e,"change")}>{e.host_id ? "Confirm event details" : "Assign host & venue"}</button>}{goRequests && <button onClick={() => goRequests(e.plan_ref)}>Seat requests ({e.pending})</button>}{goPayments && <button onClick={() => goPayments(e.plan_ref)}>Payments</button>}</div></div>}
-}
                 {e.status==="approved" && <p className="adm-note">Venue review: {e.area}. Confirm this is the actual meeting area for {e.title}. {e.price_type==="free" ? "₹0 is the booking fee only; add confirmed activity charges or an estimated total to the description." : "Check inclusions and any additional venue charges."}</p>}
                 <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
                   <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
@@ -472,6 +472,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 {auth.team?.is_super && e.status === "approved" && new Date(e.ends_at).getTime() > Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified === true && withX(e).audience === "mixed"} event={{ name: e.title, city: cityName(e.city_slug), category: e.category, categoryOther: e.category_other, active: withX(e).is_active === true, date: e.starts_at, end: e.ends_at, bookingCloses: e.booking_closes_at, description: e.blurb, price: e.price, priceType: e.price_type, seats: e.seats, confirmed: e.confirmed, pending: e.pending, waitlisted: e.waitlisted, ref: e.plan_ref }} />}
                 <p className="ev-detail-label">Event photos & site</p>
                 {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <p className="muted">Cover: edit event to upload or replace. Past meetup photos become available once the event ends.</p>
+                {auth.team?.is_super && ["draft","approved"].includes(e.status) && new Date(e.ends_at).getTime()>Date.now() && <EventPreviewPhotos key={e.plan_ref} planRef={e.plan_ref} planId={e.id} />}
                 {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
                 <div className="acts">
                   {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}

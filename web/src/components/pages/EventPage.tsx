@@ -39,7 +39,7 @@ const AreaMap = dynamic(() => import("../AreaMap").then(m => m.AreaMap), { ssr: 
 import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
 import { MemoryImage, usePastPhoto } from "../Diary";
-import { useEventLocation, useMeetingInfo, useCompletedEventPhotos } from "@/lib/eventMedia";
+import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPreviewPhotos } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
 type EventHostProfile = { name: string; bio: string; photo_url: string | null };
@@ -190,6 +190,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
+  const previews = useEventPreviewPhotos(e?.id ?? null, !!e && eventPhase(e, clock) !== "ended");
   const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
   const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
   useEffect(() => {
@@ -437,6 +438,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
   const galleryLabel = media?.pastLabel ?? `Photos from ${e.title}`;
+  const previewStrip = !ended && previews.length > 0 && <PhotoStrip photos={previews.map(src=>({src}))} label="Event preview photos" />;
   const photoStrip = gallery.length > 0 && <PhotoStrip photos={gallery.map((src) => ({ src }))} label={galleryLabel} />;
   const visionBoardDetails = !ended && e.id === "x1133-bhilwara-20261224";
   const introText = visionBoardDetails
@@ -631,6 +633,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {booking}
               <nav className={styles.detailLinks} aria-label="Event section links">
                 <a href="#event-details">Details</a>
+                {previewStrip && <a href="#preview-photos">Event preview</a>}
                 {photoStrip && <a href="#photos">{media ? "Past photos" : "Photos"}</a>}
                 {!ended && <a href="#before">Before you go</a>}
               </nav>
@@ -646,6 +649,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             </section>
             {venue}
           </div>
+          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>Event preview photos</h2><p>Promotional photos, not pictures from the actual meetup.</p>{previewStrip}</section>}
           {photoStrip && <section className={styles.desktopPhotos} id="photos" aria-labelledby="event-photos-title">
             <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : "Event photos"}</h2>
             {media && <p>{media.pastLabel}</p>}
@@ -673,6 +677,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {poster}
               <EventIntro key={e.id} text={introText} />
               {workshopInclusions}
+              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary><p>Promotional photos, not actual meetup memories.</p>{previewStrip}</details>}
               {photoStrip && <details className={styles.disclosure} id="photos">
                 <summary>{media?.pastLabel ?? "Event photos"}</summary>
                 {photoStrip}

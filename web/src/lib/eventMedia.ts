@@ -82,6 +82,21 @@ export function useCompletedEventPhotos(ref: string | null, enabled: boolean): s
   return enabled && result?.ref === ref ? result.urls : [];
 }
 
+/** Only event-specific promotional images, never shared type photos. */
+export function useEventPreviewPhotos(ref: string | null, enabled: boolean): string[] {
+  const [result,setResult]=useState<{ref:string;urls:string[]}|null>(null);
+  useEffect(()=>{
+    if(!ref||!enabled||!/^x\d+/.test(ref))return;
+    const client=getSupabase(); if(!client)return;
+    let active=true;
+    void client.rpc("event_preview_photos",{p_ref:ref}).then(({data,error})=>{
+      if(active&&!error) setResult({ref,urls:((data??[]) as {url:string}[]).map(row=>row.url)});
+    });
+    return()=>{active=false};
+  },[ref,enabled]);
+  return enabled&&result?.ref===ref?result.urls:[];
+}
+
 /* ---------- exact location ---------- */
 export const MAPS_HINT = "A Google Maps link: google.com/maps…, maps.app.goo.gl/… or goo.gl/maps/…";
 /** Same rule as the database. */
