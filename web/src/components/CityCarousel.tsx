@@ -78,9 +78,11 @@ export function CityCarousel({city,initial,liveCitySlugs,revision,order,children
    const load=()=>{if(!document.hidden)void cityPhotos(city).then(r=>{
      if(active)setRows(r);
    }).catch(()=>{if(active)setRows(old=>old??localShots(city))})};
-   const cancel=afterWindowLoad(load);
-   document.addEventListener("visibilitychange",load);
-   return ()=>{active=false;cancel();document.removeEventListener("visibilitychange",load)};
+   // The selected city photo is primary hero content. Start its lookup as soon
+   // as the city is known; the local cover remains visible while it resolves.
+   // Only the secondary cross-city diary fetch waits until after window load.
+   load();document.addEventListener("visibilitychange",load);
+   return ()=>{active=false;document.removeEventListener("visibilitychange",load)};
  },[city,initial,revision??0]);
  useEffect(()=>{go(0);open(null)},[revision]);
  useEffect(()=>{
