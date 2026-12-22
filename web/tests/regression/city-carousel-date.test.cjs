@@ -8,7 +8,7 @@ assert.doesNotMatch(footer,/<button|Previous photo|Next photo|Pause slideshow|Pl
 assert.match(footer,/<time[^>]*dateTime=\{p\.day\}/,'event date is semantic and uses recorded day');
 assert.match(footer,/p\.day\s*&&/,'unknown dates are not fabricated');
 assert.match(src,/timeZone:"Asia\/Kolkata"/,'event date uses India time');
-assert.match(src,/setInterval\([^\n]*,2500\)/,'photo rotates every 2.5 seconds');
+assert.match(src,/setInterval\([^\n]*,6500\)/,'photo rotates every 6.5 seconds to reduce competing image work');
 assert.match(src,/ArrowRight/,'keyboard navigation retained');
 assert.match(src,/onPointerUp/,'swipe retained');
 assert.match(src,/<Lightbox photos=\{list\}/,'photo lightbox retained');
@@ -87,7 +87,7 @@ if(process.argv.includes('--browser')) (async()=>{
      return frame.classList.contains('circular-carousel__frame') && getComputedStyle(frame).overflow==='hidden'
        && surface.style.left===photo.style.left && surface.style.top===photo.style.top
        && surface.style.width===photo.style.width && surface.style.height===photo.style.height;
-   })), 'neon captions share the curved photo tiles and stay clipped within each card');
+   })), 'neon captions share the photo tiles and stay clipped within each card');
    const carousel=page.locator('#deck .landing-carousel');
    const position=async label=>carousel.getByRole('link',{name:label}).evaluate(el=>{
     const rect=el.getBoundingClientRect(),container=el.closest('.landing-carousel').getBoundingClientRect();
@@ -175,16 +175,16 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(image).toHaveAttribute('alt','Slow fixture first',{timeout:15000});
    await photo.scrollIntoViewIfNeeded();
    await expect.poll(()=>gates[0].requested).toBe(true);
-   await page.waitForTimeout(2750);
+   await page.waitForTimeout(6750);
    await expect(image).toHaveAttribute('alt','Slow fixture first');
    assert.equal(gates[1].requested,false,'the next slide waits until the first image loads');
    gates[0].release();
    await expect.poll(()=>image.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
    await expect.poll(()=>gates[1].requested).toBe(true);
-   await page.waitForTimeout(2750);
+   await page.waitForTimeout(6750);
    await expect(image).toHaveAttribute('alt','Slow fixture first');
    gates[1].release();
-   await expect(image).toHaveAttribute('alt','Slow fixture second',{timeout:6000});
+   await expect(image).toHaveAttribute('alt','Slow fixture second',{timeout:10000});
    const rect=await photo.boundingBox();
    await page.mouse.move(rect.x+rect.width*.25,rect.y+rect.height/2);
    await page.mouse.down();
@@ -207,38 +207,11 @@ if(process.argv.includes('--browser')) (async()=>{
   await seasonalPage.clock.setFixedTime(new Date('2026-12-20T12:00:00+05:30'));
   await seasonalPage.goto(origin+base+'/events/',{waitUntil:'domcontentloaded'});
   const sleigh=seasonalPage.locator('[data-seasonal-sleigh]');
-  await expect(sleigh).toHaveCSS('pointer-events','none');
-  const flights=await sleigh.evaluate(el=>new Promise((resolve,reject)=>{
-   const observed=new Set(), starts=[];
-   const timeout=setTimeout(()=>reject(new Error('Santa did not fly three times')),17000);
-   function sample(now){
-    const flight=el.getAnimations()[0];
-    if(flight&&!observed.has(flight)){
-     observed.add(flight);
-     const frames=flight.effect.getKeyframes();
-     const art=[...el.querySelectorAll('img')].map(img=>img.getAnimations()[0]?.effect.getKeyframes().map(frame=>frame.transform));
-     starts.push({now,entry:frames[0].transform,frames:frames.length,art});
-    }
-    if(starts.length===3){clearTimeout(timeout);resolve(starts);return;}
-    requestAnimationFrame(sample);
-   }
-   requestAnimationFrame(sample);
-  }));
-  assert.ok(new Set(flights.map(flight=>flight.entry)).size>1,'sleigh changes its approach');
-  for(const flight of flights){
-   assert.ok(flight.frames>3,'sleigh follows a sampled curve');
-   assert.equal(flight.art.length,2);
-   for(const animation of flight.art) assert.ok(new Set(animation).size>1,'each part of the illustration moves');
-  }
-  for(let i=1;i<flights.length;i++) assert.ok(Math.abs(flights[i].now-flights[i-1].now-6000)<350,'sleigh starts a new pass every six seconds');
-  await seasonalPage.emulateMedia({reducedMotion:'reduce'});
-  await expect(sleigh).toBeHidden();
-  await seasonalPage.clock.setFixedTime(new Date('2026-12-27T00:00:00+05:30'));
-  await seasonalPage.emulateMedia({reducedMotion:'no-preference'});
-  await seasonalPage.reload({waitUntil:'domcontentloaded'});
-  await expect(sleigh).toHaveCSS('opacity','0');
-  assert.deepEqual(await sleigh.locator('img').evaluateAll(images=>images.map(image=>image.getAttribute('src'))),[null,null]);
-  console.log('PASS seasonal sleigh: curved approaches, animated artwork, six-second cadence, reduced motion and IST expiry');
+  await expect(sleigh).toHaveCount(0);
+  await seasonalPage.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
+  await expect(sleigh).toHaveCount(0);
+  await expect(seasonalPage.locator('.swap-hero')).toBeVisible();
+  console.log('PASS nonessential flying overlay stays absent on homepage and Explore; hero remains visible');
   await motion.close();
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
