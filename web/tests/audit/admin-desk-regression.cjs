@@ -1011,6 +1011,8 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await expect(p.locator('.sr-sum')).toHaveText('1 request · 3 seats');
    await expect(p.locator('.rq-id')).toHaveText(/Test Guest.*3 seats/);
    await p.getByRole('button',{name:'Clear dashboard filters'}).click();
+   await expect(p.locator('.rq-id')).toHaveCount(1);
+   await p.getByRole('group',{name:'Request status'}).getByRole('button',{name:/^All/}).click();
    await expect(p.locator('.rq-id')).toHaveCount(3);
    await close(f);
  });
@@ -1126,7 +1128,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
    await close(f);
  });
- await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;s.adminEvents[0].steps=['Meet at the venue','Play together'];await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;s.adminEvents[0].steps=['Meet at the venue','Play together'];await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});const selected=pub.getByRole('radio',{name:/Boards & Chai · Illustration/});const i=(await selected.nth(0).isChecked())?1:0;await selected.nth(i).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/'+(i+1)+'.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
  await check('verified host can open and copy a live event link', async () => {
    const f = await fixture({role:'member',width:390,initial:'/host/'});
    const {page,state} = f;
@@ -1209,6 +1211,36 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      await d.getByRole('button',{name:'Close',exact:true}).last().click();
      await p.goto(base+'/admin/?tab=approvals');
      await expect(p.getByRole('tab',{name:/^Waiting(?: [0-9…]+)?$/})).toHaveAttribute('aria-selected','true');
+     await close(f);
+   }
+ });
+ await check('admin UX audit: Studio V6 direct create, edit, host shortcuts and responsive visual layout',async()=>{
+   for(const width of [390,1280]){
+     const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
+     await expect(p.locator('.admin-v6-welcome')).toBeVisible();
+     await p.getByRole('button',{name:/Create event/}).click();
+     const d=p.getByRole('dialog',{name:'New event (draft)'});
+     await expect(d.locator('.event-editor-intro')).toBeVisible();
+     await d.getByRole('textbox',{name:'Title *'}).fill('Staging V6 preview');
+     await expect(d.locator('.event-editor-intro h2')).toHaveText('Staging V6 preview');
+     await d.getByRole('button',{name:'Venue',exact:true}).click();
+     await expect(d.getByRole('textbox',{name:'Area *'})).toBeInViewport();
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+     await d.getByRole('button',{name:'Basics & cover',exact:true}).click();
+     await p.screenshot({path:'test-results/studio-v6-create-'+width+'.png'});
+     await d.getByRole('button',{name:'Close',exact:true}).last().click();
+     await p.goto(base+'/admin/?tab=dashboard');
+     await p.screenshot({path:'test-results/studio-v6-dashboard-'+width+'.png',fullPage:true});
+     await p.getByRole('button',{name:/Assign hosts/}).click();
+     await expect(p.getByRole('button',{name:'Back to event library'})).toBeVisible();
+     await p.getByRole('button',{name:'Back to event library'}).click();
+     await p.getByRole('tab',{name:/Drafts/}).click();
+     await p.getByLabel('More for Future meetup',{exact:true}).click();
+     await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();
+     const e=p.getByRole('dialog',{name:'Edit draft',exact:true});
+     await expect(e.locator('.event-editor-intro h2')).toHaveText('Future meetup');
+     await expect(e.getByRole('button',{name:'Seats & price',exact:true})).toBeVisible();
+     await p.screenshot({path:'test-results/studio-v6-edit-'+width+'.png'});
      await close(f);
    }
  });

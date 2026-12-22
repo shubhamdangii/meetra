@@ -212,7 +212,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
   return (
     <div className="adm-form admin-event-form">
       <div style={{ display: step === undefined || step === 0 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Basic information</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="basics">Basic information</h4>}
       <div className="field span2"><label>Title *</label><input aria-label="Title *" {...errorAttrs("Title *")} value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" />{fieldError("Title *")}</div>
       <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
       <div className="field"><label>Category *</label><select aria-label="Category *" value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
@@ -225,25 +225,25 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Location</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="location">Location and venue</h4>}
       <div className="field"><label>Area *</label><input aria-label="Area *" {...errorAttrs("Area *")} value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" />{fieldError("Area *")}</div>
       <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} {...errorAttrs("Exact location (Google Maps link)")} />
         <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Confirmed, paid (or free) guests see it at the scheduled venue release time."}</small>{fieldError("Exact location (Google Maps link)")}</div>
       <div className="field"><label>Landmark <span className="hint">public area only, not the exact venue</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
       <div className="field"><label>Meeting point <span className="hint">private until venue release</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" {...errorAttrs("Full address")} value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} />{fieldError("Full address")}</div>
-      {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="schedule">Schedule (IST)</h4>}
       <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" {...errorAttrs("Starts (IST) *")} type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} />{fieldError("Starts (IST) *")}</div>
       <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" {...errorAttrs("Ends (IST) *")} type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => onChange({ ...value, ends: e.target.value, closes: "" })} />{fieldError("Ends (IST) *")}</div>
       <div className="field"><label>Booking closes (IST)</label><input aria-label="Booking closes (IST)" {...errorAttrs("Booking closes (IST)")} type="datetime-local" value={closesAt} onChange={(e) => set("closes", e.target.value)} />
         <small className="muted">Default: free until event ends; paid 2 hours before start. Editable.</small><button type="button" className="adm-link" onClick={() => set("closes", "")}>Use default deadline</button>{fieldError("Booking closes (IST)")}</div>
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Seats and price</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="seats">Seats and price</h4>}
       <div className="field"><label>Seats *</label><input aria-label="Seats *" {...errorAttrs("Seats *")} type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} />{fieldError("Seats *")}</div>
       <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" {...errorAttrs("Price ₹")} type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} />{fieldError("Price ₹")}</div>}
-      {adminUX && <h4 className="span2 event-form-section">Event description</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="description">Event description</h4>}
       <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
       <div className="field span2"><label>Description, requirements and expenses *</label><textarea aria-label="Description" {...errorAttrs("Description")} rows={3} maxLength={600} placeholder="Activity, equipment, expenses if applicable, and age restriction only if needed." value={value.blurb} onChange={(e) => set("blurb", e.target.value)} />{fieldError("Description")}</div>
       <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" {...errorAttrs("How it unfolds (one step per line, max 6)")} rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} />{fieldError("How it unfolds (one step per line, max 6)")}</div>
@@ -264,7 +264,7 @@ function statusWord(e: AdminEvent): StatusWord {
   return e.is_active === false ? "hidden" : "live";
 }
 
-export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent, goRequests, goPayments }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void; goRequests?: (ref: string) => void; goPayments?: (ref: string) => void }) {
+export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent, goRequests, goPayments, createRequested, unassignedRequested, consumeShortcut }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void; goRequests?: (ref: string) => void; goPayments?: (ref: string) => void; createRequested?: boolean; unassignedRequested?: boolean; consumeShortcut?: () => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast, adminById } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -276,6 +276,10 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
   const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
+  useEffect(()=>{
+    if(createRequested){setView("cards");setErr(null);setEdit({mode:"new",f:blankEvent(CONFIG.defaultCity)});consumeShortcut?.();}
+    else if(unassignedRequested){setView("list");setCity("");setHost("team");setSt("active");setQ("");consumeShortcut?.();}
+  },[createRequested,unassignedRequested]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -483,9 +487,11 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
           </div>); })()}
       </Modal>
       <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
-        {edit && <>
+        {edit && <div className="event-editor-v6">
+          {edit.mode !== "publish" && <div className="event-editor-intro"><div><span>{edit.mode === "change" ? "Live event" : "Draft workspace"}</span><h2>{edit.f.title || "Create your meetup"}</h2><p>Fill in the essentials, choose a cover and publish when ready.</p></div><div className="event-editor-snapshot"><span>{cityName(edit.f.city_slug)}</span><b>{edit.f.seats || "—"} seats</b><span>{edit.f.price_type==="free"?"Free booking": "₹"+(edit.f.price||"0")}</span><span>{edit.f.host_id?"Host selected":"Host optional"}</span></div></div>}
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
           {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
+          {edit.mode !== "publish" && <nav className="event-editor-jump" aria-label="Event form sections">{[["basics","Basics & cover"],["location","Venue"],["schedule","Date & time"],["seats","Seats & price"],["description","Description"]].map(([key,label])=><button type="button" key={key} onClick={e=>e.currentTarget.closest(".event-editor-v6")?.querySelector(`[data-editor-section="${key}"]`)?.scrollIntoView({block:"start",behavior:"instant"})}>{label}</button>)}</nav>}
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
             <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
             <EventTypePicker city={edit.f.city_slug} searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
@@ -501,7 +507,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
             {(edit.mode === "draft" || edit.mode === "new") && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
             {<button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>}
           </div>
-        </>}
+        </div>}
       </Modal>
       <Modal open={!!hist} onClose={() => setHist(null)} wide title={`History: ${hist?.title ?? ""}`}>{hist && <EventHistory id={hist.id} />}</Modal>
       {ui}
