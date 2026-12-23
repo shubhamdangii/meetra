@@ -426,7 +426,14 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const previewStrip = !ended && previews.length > 0 && <PhotoStrip photos={previews.map(src=>({src}))} label="Event preview photos" />;
   const photoStrip = gallery.length > 0 && <PhotoStrip photos={gallery.map((src) => ({ src }))} label={galleryLabel} />;
   const visionBoardDetails = !ended && e.id === "x1133-bhilwara-20261224";
-  const introText = visionBoardDetails
+  const bolly = !ended && e.id === "x1139-bhilwara-20261226";
+  const tableOptions = bolly && <details className={styles.disclosure}>
+    <summary>Passes &amp; tables · Full cover</summary>
+    <p>Individual · ₹999 per person</p>
+    {["Table for 2 · ₹4,999","Table for 4 · ₹9,999"].map(option=><p key={option}><a href={whatsappLink("Hi Minglos! Is this available for BollyTech, Bhilwara on 26 Dec? "+option)} target="_blank" rel="noopener noreferrer">{option} ↗</a></p>)}
+    <small>Ask about tables on WhatsApp. Individual passes don’t reserve a table.</small>
+  </details>;
+  const introText = bolly ? e.blurb.split("\n")[0] : visionBoardDetails
     ? e.blurb.replace("Your ₹999 ticket includes a canvas, photos for your vision board, Fevicol (glue), all other craft materials, snacks and beverages. ", "")
     : e.blurb;
   const workshopInclusions = visionBoardDetails && (
@@ -506,7 +513,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const poster = ended ? (pastPhoto && <div className="ev-hero">
     <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
   </div>) : (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}><Poster e={e} badge={false} priority /></motion.div>
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a href="https://minglos.in/images/events/bollytech-bhilwara-20261226/poster.webp" target="_blank" rel="noopener noreferrer"><img src="https://minglos.in/images/events/bollytech-bhilwara-20261226/poster.webp" alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" style={{display:"block",width:"100%",height:"100%",maxHeight:"72svh",objectFit:"contain",borderRadius:20}} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
@@ -626,14 +633,14 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           <div className={styles.detailGrid} id="event-details">
             <section className={styles.detailCard} aria-labelledby="expect-title">
               <h2 id="expect-title">What to expect</h2>
-              <EventIntro key={e.id} text={introText} desktop />
+              <EventIntro key={e.id} text={introText} desktop />{tableOptions}
               {workshopInclusions}
               {agenda}
               {whoComing}
             </section>
             {venue}
           </div>
-          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>Event preview photos</h2><p>Promotional photos, not pictures from the actual meetup.</p>{previewStrip}</section>}
+          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>Event preview photos</h2><p>{bolly ? "AI previews · Venue and drinks may vary." : "Promotional photos, not actual meetup memories."}</p>{previewStrip}</section>}
           {photoStrip && <section className={styles.desktopPhotos} id="photos" aria-labelledby="event-photos-title">
             <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : "Event photos"}</h2>
             {media && <p>{media.pastLabel}</p>}
@@ -659,9 +666,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           <div className={`ev-layout ${styles.layout}`}>
             <div>
               {poster}
-              <EventIntro key={e.id} text={introText} />
+              <EventIntro key={e.id} text={introText} />{tableOptions}
               {workshopInclusions}
-              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary><p>Promotional photos, not actual meetup memories.</p>{previewStrip}</details>}
+              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary><p>{bolly ? "AI previews · Venue and drinks may vary." : "Promotional photos, not actual meetup memories."}</p>{previewStrip}</details>}
               {photoStrip && <details className={styles.disclosure} id="photos">
                 <summary>{media?.pastLabel ?? "Event photos"}</summary>
                 {photoStrip}
