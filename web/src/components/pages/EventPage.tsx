@@ -14,7 +14,7 @@ import styles from "./EventPage.module.css";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { isSoloEvent } from "@/lib/tribes";
-import { cancellationNotice } from "@/lib/booking-cancellation";
+import { BOLLYTECH_REF, cancellationNotice } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
@@ -42,7 +42,6 @@ import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPreviewPhotos } from "@/lib/eventMedia";
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
-const BOLLYTECH_REF = "x1139-bhilwara-20261226";
 const BOLLYTECH_PASS_KEY = "minglos-bollytech-pass";
 const BOLLYTECH_MAP = "https://www.google.com/maps/search/?api=1&query=25.367055%2C74.626289";
 const BOLLYTECH_PASSES = [
@@ -238,6 +237,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     return () => { current = false; };
   }, [auth.client, eventRef]);
   const [myReq, setMyReq] = useState<MyReq>(null);
+  const [attemptCount,setAttemptCount] = useState(0);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
   const [bookingEngaged, setBookingEngaged] = useState(false);
   const [pos, setPos] = useState<number | null>(null);
@@ -301,10 +301,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const [bookingError, setBookingError] = useState(false);
   const generation = useRef(0);
   const loadMine = useCallback(() => {
-    if (!eventRef || !auth.client || !memberId) { setMyReq(null); return; }
+    if (!eventRef || !auth.client || !memberId) { setMyReq(null); setAttemptCount(0); return; }
     const seq = ++generation.current;
-    auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", eventRef).eq("user_id", memberId).maybeSingle()
-      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { setMyReq(data as MyReq); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
+    auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3)
+      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { const list=data??[]; setMyReq((list.find(r=>r.status!=="cancelled")??list[0]??null) as MyReq); setAttemptCount(list.length); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
   }, [eventRef, auth.client, memberId]);
   useEffect(() => {
     loadMine();
@@ -367,6 +367,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   }
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
+  const rejoinLimit = bolly && myReq?.status === "cancelled" && attemptCount >= 3;
   const freeBooking = hasFreeBooking(e);
   const manual = paid; // All new paid-seat checkout is temporarily manual.
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
@@ -397,6 +398,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     setRequestError("");
     if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
+    if (rejoinLimit) return setRequestError("You have used both rejoin attempts.");
     if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = bolly ? null : formatSeatIcebreaker(iceQuestion, ice);
     if (!bolly && !icebreaker) return setRequestError("Answer the question before sending your request.");
@@ -430,7 +432,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         companion_name: companionName, companion_phone: companionPhone, ...(bolly ? { bollytech_pass_size: passSize } : {}) };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
       if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
-      const res = myReq
+      const res = myReq && !bolly
         ? await auth.client.from("plan_requests").update(row).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
         : await auth.client.from("plan_requests").insert({ ...row, plan_ref: e.id }).select("id,status,party_size").single();
       if (res.error?.code === "23505" || (!res.error && !res.data)) {
@@ -447,6 +449,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         if(fresh.data)latest=fresh.data as MyReq;
       }
       setMyReq(latest);
+      if (bolly) setAttemptCount(n=>Math.min(n+1,3));
       if (bolly) { try { sessionStorage.removeItem(BOLLYTECH_PASS_KEY); } catch {} }
       if(latest?.status==="approved" && paid && !latest.paid_at)setPaymentOpen(!bolly);
       reportSiteMetric("event", "booking_request");
@@ -473,14 +476,17 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     try {
     let cancellationReason: string | null = null;
     const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e.title} · ${fmtDay(e.date)}.${cancellationNotice(myReq, e.priceType)}` });
+      body: `${e.title} · ${fmtDay(e.date)}.${cancellationNotice(myReq, e.priceType, e.id)}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", myReq.id).eq("status", myReq.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
     generation.current++;
     gaEvent("seat_cancel",e.city);
-    setMyReq({ ...myReq, status: "cancelled" }); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
+    setMyReq({ ...myReq, status: "cancelled" });
+    refreshBooking();
+    if (bolly) toast("Booking cancelled. Check Your Plans for the payment review.");
+    else showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
@@ -490,7 +496,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -647,7 +653,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           ) : (
             <motion.form id="booking-form" className={styles.bookingForm} key="form" onSubmit={request} initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-              {bolly && <fieldset className={styles.passes}>
+              {bolly && myReq?.status==="cancelled" && <div className={styles.rejoinNotice} role="status"><strong>{rejoinLimit?"Rejoin limit reached":`Rejoin available · ${3-attemptCount} left`}</strong><p>{rejoinLimit?"You have already used both rejoin attempts.":"Your previous booking remains cancelled. A new payment is required if you join again. Any earlier verified payment will be refunded separately."}</p><Link href="/saved/">View cancellation &amp; refund history</Link></div>}
+              {bolly && !rejoinLimit && <fieldset className={styles.passes}>
                 <legend>Choose your pass</legend>
                 <p>Instant registration · ₹0 upfront</p>
                 {BOLLYTECH_PASSES.map(pass => <label key={pass.size}>
@@ -670,8 +677,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {paid && !full && manual && !bolly && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && !bolly && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>
-                {closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed || rejoinLimit}>
+                {rejoinLimit ? "Rejoin limit reached" : closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : myReq?.status==="cancelled" ? "Join again" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
               </motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."
@@ -736,7 +743,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
               <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{bolly?<p>Register, open Pay Here, and submit your payment screenshot. Your entry QR appears in Your Plans after verification.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
-              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
+              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>{bolly?"Cancel through Your Plans. We aim to return eligible verified payments within 24 hours of cancellation. You can rejoin twice with a new payment while booking is open.":"Cancel through Your Plans. If Minglos cancels, you get a full refund."} <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}
           </div>}
         </div>

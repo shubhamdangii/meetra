@@ -1,5 +1,6 @@
 "use client";
 import { ManualSeatPayment } from "../ManualSeatPayment";
+import { BOLLYTECH_REF } from "@/lib/booking-cancellation";
 // Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
 // The assigned host or admin can approve or decline. The waiting list moves by itself, first in first out (database queue),
 // and requests still open at the booking cutoff expire: they get their own section and can't be changed.
@@ -39,6 +40,7 @@ function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; e
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
+  if (event && request.plan_ref===BOLLYTECH_REF && request.status==="cancelled") return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (!event || request.expired || request.status !== "approved") return null;
   const start = startsAt(event), end = endsAt(event);
@@ -244,7 +246,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : ["no", "Not paid"];
+    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.plan_ref===BOLLYTECH_REF && r.status==="cancelled" && r.manual_reported_at ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
   };
   const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;

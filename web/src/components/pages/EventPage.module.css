@@ -286,3 +286,7 @@
 .bollyHeld > p {font-size:14px; margin:0; color:#59633d;}
 .bollyHeld > :global(.linkish) {justify-content:center; font-size:13px; text-underline-offset:3px;}
 @media(max-width:390px){.bookingCard .bollyHeld:global(.status-card){padding:12px;gap:10px;}}
+
+.rejoinNotice {display:grid; gap:6px; border:1px solid #dce2c4; background:#f5f8e8; padding:12px; border-radius:12px;}
+.rejoinNotice p {margin:0; font-size:14px; line-height:1.45;}
+.rejoinNotice a {font-size:13px; text-decoration:underline;}

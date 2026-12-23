@@ -52,7 +52,7 @@ export function useMyRequests() {
     const seq = ++sequence.current;
     const uid = auth.me?.id;
     if (!auth.client || !auth.me) { setOwner(undefined); setRows(null); setLoadError(false); return; }
-    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at").eq("user_id", auth.me.id).order("created_at", { ascending: false })
+    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at").eq("user_id", auth.me.id).order("created_at", { ascending: false }).order("id", { ascending: false })
       .then(({ data, error }) => {
         if (sequence.current !== seq) return;
         setOwner(uid);

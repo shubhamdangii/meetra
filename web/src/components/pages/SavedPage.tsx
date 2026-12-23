@@ -12,7 +12,7 @@ function PlanPlaceholder() {
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
 import { bookingJourney } from "@/lib/booking-journey";
-import { cancellationNotice } from "@/lib/booking-cancellation";
+import { BOLLYTECH_REF, cancellationNotice } from "@/lib/booking-cancellation";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
@@ -73,12 +73,12 @@ export default function SavedPage() {
     const e = byId(r.plan_ref);
     let cancellationReason: string | null = null;
     const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType)}` });
+      body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType, r.plan_ref)}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
-    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
+    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); reload(); if (r.plan_ref===BOLLYTECH_REF) toast("Booking cancelled. Check your payment review below."); else showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
@@ -122,7 +122,7 @@ export default function SavedPage() {
               {event ? <HistoryHeader e={event} label="Cancelled" /> : <div className="plan-txt">
                 <b>Booking #{r.id}</b><span className="plan-status yp-neutral">Cancelled</span>
               </div>}
-              {refund && <p className="paid-tag">{refund}</p>}
+              {r.plan_ref===BOLLYTECH_REF?<ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
               <p className="plan-note">This booking no longer holds a seat.</p>
             </article>;
           })}</div>
@@ -250,9 +250,9 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
-      {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
+      {!past && r && e.id!==BOLLYTECH_REF && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
-      {!past && unpaid && paymentOpen && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
+      {!past && unpaid && paymentOpen && e.id!==BOLLYTECH_REF && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
       {!past && unpaid && r && <ManualSeatPayment key={r.id} id={r.id} onConfirmed={onPaid} />}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && confirmed && <div className="plan-acts">

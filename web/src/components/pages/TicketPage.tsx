@@ -20,7 +20,7 @@ export default function TicketPage() {
   const { rows, loadError, reload } = useMyRequests();
   const pastEvents = usePastBookedEvents(rows?.filter(x => x.plan_ref === id), byId, customLoaded);
   const e = byId(id) ?? pastEvents?.get(id);
-  const r = rows?.find((x) => x.plan_ref === id);
+  const r = rows?.find((x) => x.plan_ref === id && x.status !== "cancelled") ?? rows?.find((x) => x.plan_ref === id);
   const unpaid = needsPayment(e, r);
   const ok = hasDoorPass(e, r);
   const [now, setNow] = useState(Date.now);
