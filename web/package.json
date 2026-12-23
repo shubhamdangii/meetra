@@ -43,6 +43,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "^1.65.1",
     "@types/node": "24.19.2",
     "@types/qrcode": "1.5.6",
