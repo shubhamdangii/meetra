@@ -57,6 +57,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
      data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
    }
+   else if(op==='bollytech_unpaid_rebook'){
+    state.reconcileChecks??=[];state.reconcileChecks.push(body.p_confirm_no_payment);
+    if(!state.reconcileRequired)data='ready';
+    else if(body.p_confirm_no_payment){state.reconcileRequired=false;data='ready';}
+    else data='qr_only';
+   }
    else if(op==='manual_seat_payment'){
     state.manualActions??=[];state.manualActions.push(body);
     const booking=state.bookings.find(b=>b.id===body.p_id);
@@ -96,7 +102,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
    else if(op==='plan_requests'){
     if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null,...(state.bolly?{status:'approved'}:{})}];data=state.bolly?[{...state.bookings[0],status:'pending'}]:state.bookings;}}
-    else if(req.method()==='PATCH'){state.writes.push(body);if(state.zeroCancel)data=[];else{Object.assign(state.bookings[0],body);data=[{id:91,status:state.bookings[0].status,party_size:state.bookings[0].party_size}]}}
+    else if(req.method()==='PATCH'){state.writes.push(body);if(state.zeroCancel)data=[];else if(state.reconcileRequired && body.status==='pending'){status=400;data={message:'Contact Minglos to reconcile the previous payment instructions before rebooking'};}else{Object.assign(state.bookings[0],body);if(state.bolly&&body.status==='pending')state.bookings[0].status='approved';data=[{id:91,status:state.bookings[0].status,party_size:state.bookings[0].party_size}]}}
     else{const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');status=state.bookingsFail?500:200;data=state.bookingsFail?{message:'Bookings unavailable'}:state.bookings.filter(b=>!ref||b.plan_ref===ref);}
    }
    else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
@@ -141,9 +147,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: profile preferences save, reload and filter Explore",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.plans[3].category="food";s.plans[3].title="Foodie Dinner";
-   await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
+   await p.goto(base+"/profile/");await p.getByRole("button",{name:"Foodies",exact:true}).click();
    await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
-   await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.reload();await expect(p.getByRole("button",{name:"Foodies",exact:true})).toHaveAttribute("aria-pressed","true");
    await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
    await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
    await close(f);
@@ -1616,6 +1622,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
       starts_at:start.toISOString(),ends_at:new Date(+start+4*3600000).toISOString(),time_label:'7 PM',end_label:'11 PM',
       image_url:'/images/events/bollytech-bhilwara-20261226/cover.webp'});
     s.users[0].city_slug='bhilwara';
+    s.bookings=[{id:91,plan_ref:bollyRef,status:'cancelled',party_size:size,paid_at:null,created_at:new Date().toISOString()}];
+    s.reconcileRequired=true;
     await p.addInitScript(userId=>{
       localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));
       localStorage.setItem('minglos-notify-dismissed:'+userId,'1');
@@ -1632,6 +1640,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await verify(p.getByRole('radio',{name:new RegExp(name)})).toBeChecked();
     if(process.env.BOLLY_SHOTS&&size===2)await p.locator('#book').screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-pass-options.png')});
     await p.locator('#book').getByRole('button',{name:'Join the event',exact:true}).click();
+    await p.getByRole('button',{name:'I did not pay',exact:true}).click();
+    await verify.poll(()=>s.reconcileChecks).toEqual([false,true]);
     await verify.poll(()=>s.writes[0]?.bollytech_pass_size).toBe(size);
     expect(s.writes[0].party_size).toBe(size);
     const book=p.locator('#book'),paidButton=book.getByRole('button',{name:'I Have Paid'});
