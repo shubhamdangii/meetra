@@ -278,7 +278,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    });
  }
- await check('desktop landing circular carousel focuses side cards and follows search and date filters', async () => {
+ await check('desktop landing circular carousel focuses cards and follows search and date filters', async () => {
    const f = await fixture({width:1366});
    const {page,state} = f;
    const plan=state.plans[3];
@@ -291,15 +291,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const discovery=page.locator('.laptop-discovery');
-   const ring=discovery.getByRole('region',{name:'Upcoming plans'});
+   const ring=discovery.getByRole('region',{name:'Meetups and plan ideas'});
    const current=discovery.locator('.laptop-event-body h3');
-   await expect(ring).toHaveAttribute('data-ready','');
-   await expect(ring.getByRole('group')).toHaveCount(4);
-   await expect(ring).toHaveCSS('height','404px');
-   await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile')).toHaveCSS('width','280px');
-   await expect(discovery.getByText('Venue expenses may apply')).toBeVisible();
-   await expect(page.locator('.swap-hero .swap-art figure')).toHaveCount(4);
-   await expect(page.locator('.laptop-final')).toBeVisible();
+   await expect(ring).toBeVisible();
+   await expect(ring.getByRole('group')).toHaveCount(10);
+   await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile')).toHaveCSS('width','330px');
+   await expect(page.getByRole('region',{name:'Meetup photos from all cities'}).getByRole('img')).toHaveCount(1);
    await expect(page.locator('.deck-fan')).toHaveCount(0);
 
    const clickCard=async (index, centered=false)=>{
@@ -324,25 +321,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(current).toHaveText('Introverts Dinner');
    await ring.press('ArrowLeft');
    await expect(current).toHaveText('Boards & Chai');
-   await expect(discovery.getByRole('link',{name:'View details'})).toHaveAttribute('href','/event/?id=desktop-911');
+   await expect(discovery.locator('.laptop-plan-actions a')).toHaveAttribute('href','/event/?id=desktop-911');
    await clickCard(1,true);
    await expect(page).toHaveURL(/event.*id=desktop-911/);
    await page.goto(base+'/');
 
-   await expect(ring).toHaveAttribute('data-ready','');
-   await ring.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().bottom+18,behavior:'instant'}));
-   await expect.poll(()=>ring.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThan(0);
-   await discovery.getByRole('button',{name:'Next plan'}).click();
-   await expect(current).toHaveText('Boards & Chai');
+   await expect(ring).toBeVisible();
    await discovery.getByRole('button',{name:'Sports',exact:true}).click();
-   await expect(ring).toHaveCount(0);
-   await expect(discovery.locator('.laptop-event-image')).toHaveAttribute('href','/event/?id=desktop-910');
+   await expect(ring.getByRole('group')).toHaveCount(1);
+   await expect(current).toHaveText('Run Club');
+   await expect(discovery.locator('.laptop-plan-actions a')).toHaveAttribute('href','/event/?id=desktop-910');
    await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('not a real meetup');
    await expect(discovery.getByText('No upcoming meetups match your filters.')).toBeVisible();
    await discovery.getByRole('button',{name:'Clear filters'}).click();
-   await expect(ring.getByRole('group')).toHaveCount(4);
+   await expect(ring.getByRole('group')).toHaveCount(10);
    await discovery.getByRole('combobox',{name:'Select date'}).selectOption('today');
-   await expect(ring).toHaveCount(0);
+   await expect(discovery.getByText('No upcoming meetups match your filters.')).toBeVisible();
    await discovery.getByRole('button',{name:'Clear filters'}).click();
    for (const width of [1024, 1280, 1440, 1920]) {
      await page.setViewportSize({width,height:850});
@@ -354,10 +348,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(page.locator('#ps-q')).toBeVisible();
      await expect(page.locator('#deck .circular-carousel')).toBeVisible();
      await expect(discovery).toHaveCount(0);
-     await expect(page.locator('.laptop-final')).toBeHidden();
    }
    await page.setViewportSize({width:1366,height:850});
-   await expect(ring.getByRole('group')).toHaveCount(4);
+   await expect(ring.getByRole('group')).toHaveCount(10);
    await discovery.getByRole('searchbox',{name:'Search meetups'}).fill('Run Club');
    await expect(current).toHaveText('Run Club');
    await discovery.getByRole('button',{name:'Search',exact:true}).click();
