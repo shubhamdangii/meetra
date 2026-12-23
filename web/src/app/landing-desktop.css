@@ -36,7 +36,7 @@
   .landing-below .laptop-discovery .laptop-section-heading { margin: 18px 0 6px; }
   .landing-below .laptop-event-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
   .landing-below .laptop-plan-carousel { text-align: center; min-width: 0; }
-  .landing-below .laptop-plan-ring { width: min(100%, 960px); height: 404px; margin-inline: auto; }
+  .landing-below .laptop-plan-ring { width: min(100%, 1080px); height: 450px; margin-inline: auto; }
   .landing-below .laptop-event-image { display: block; width: min(280px, 100%); aspect-ratio: .8; margin: 0 auto; overflow: hidden; border-radius: 16px; }
   .landing-below .laptop-event-image .poster { height: 100%; width: 100%; aspect-ratio: auto; }
   .landing-below .laptop-event-image img { width: 100%; height: 100%; object-fit: cover; }
@@ -92,9 +92,9 @@
 
 /* Compact phone layout: larger circular carousel, readable host profiles, no empty space before the footer. */
 @media (max-width: 900px) {
-  .landing-below #deck .deck-circular { height: clamp(180px, 52vw, 244px); margin-block: 3px 0; width: min(calc(100% + 24px), calc(100vw - 8px)); max-width: none; left: 50%; transform: translateX(-50%); margin-inline: 0; }
+  .landing-below #deck .deck-circular { height: clamp(220px, 64vw, 290px); margin-block: 3px 0; width: min(calc(100% + 24px), calc(100vw - 8px)); max-width: none; left: 50%; transform: translateX(-50%); margin-inline: 0; }
   .landing-below #deck .deck-circular .circular-carousel { overflow: hidden; }
-  .landing-below #deck .deck-circular.deck-sparse { height: clamp(210px, 64vw, 270px); }
+  .landing-below #deck .deck-circular.deck-sparse { height: clamp(240px, 72vw, 320px); }
   .landing-below #deck .landing-carousel-dots { margin: 4px 0 2px; gap: 5px; }
   .landing-below #deck .deck-info { margin-top: 4px; }
   .landing-below #deck .deck-nav { margin-top: 8px; }
