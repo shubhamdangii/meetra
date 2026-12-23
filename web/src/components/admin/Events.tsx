@@ -11,7 +11,7 @@ import RegistrationPoster from "../RegistrationPoster";
 import { customPlanId } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { ALL_CITIES, cityOpt, CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
+import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
 import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
@@ -214,7 +214,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       <div style={{ display: step === undefined || step === 0 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section" data-editor-section="basics">Basic information</h4>}
       <div className="field span2"><label>Title *</label><input aria-label="Title *" {...errorAttrs("Title *")} value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" />{fieldError("Title *")}</div>
-      <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
+      <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{!CITIES.includes(value.city_slug) && <option value={value.city_slug} disabled>{value.city_slug ? cityName(value.city_slug) + " (inactive)" : "Choose an active city"}</option>}{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
       <div className="field"><label>Category *</label><select aria-label="Category *" value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
       <AudiencePick value={value.audience} onChange={(v) => set("audience", v)} />
       <DayPartPick value={value.day_part} starts={value.starts} onChange={(v) => set("day_part", v)} />
@@ -278,7 +278,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
   const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
   useEffect(()=>{
-    if(createRequested){setView("cards");setErr(null);setEditorTarget(null);setEdit({mode:"new",f:blankEvent(CONFIG.defaultCity)});consumeShortcut?.();}
+    if(createRequested){setView("cards");setErr(null);setEditorTarget(null);setEdit({mode:"new",f:blankEvent(CITIES.includes(CONFIG.defaultCity) ? CONFIG.defaultCity : CITIES[0] ?? "")});consumeShortcut?.();}
     else if(unassignedRequested){setView("list");setCity("");setHost("team");setSt("active");setQ("");consumeShortcut?.();}
   },[createRequested,unassignedRequested]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
@@ -341,6 +341,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
+    if ((edit.mode === "new" || edit.f.city_slug !== edit.ev?.city_slug) && !CITIES.includes(edit.f.city_slug)) return setErr("Choose an active city.");
     const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) return setErr(problem);
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
@@ -413,14 +414,14 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}
       {view === "cards" ? <>
         <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
-          onCreateNew={() => { setErr(null);setEditorTarget(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
+          onCreateNew={() => { setErr(null);setEditorTarget(null); setEdit({ mode: "new", f: blankEvent(CITIES.includes(city) ? city : CITIES.includes(CONFIG.defaultCity) ? CONFIG.defaultCity : CITIES[0] ?? "") }); }}
           onEdit={(e, m) => { void openEditor(e, m); }} />
         {!dashboardScope && <EventActivity />}
       </> : <>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setView("cards"); setNewTick((n) => n + 1); }}>＋ New event</button>
         <input className="adm-search" placeholder="Search title, area, host…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
+        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
         <select className="select" value={host} onChange={(e) => setHost(e.target.value)} aria-label="Host"><option value="">All hosts</option><option value="team">Host not decided yet</option>
           {hosts.filter((h) => !city || h.city_slug === city).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={refresh}>↻</button>
@@ -439,7 +440,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 <td style={{ whiteSpace: "nowrap" }}>{fmtDT(e.starts_at)}<br /><small className="muted">to {fmtDT(e.ends_at)}</small></td>
                 <td><Chip s={withX(e).is_active === false && e.display_status === "active" ? "inactive" : e.display_status} /></td>
                 <td style={{ minWidth: 110 }}><div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div><small><b>{e.confirmed}/{e.seats}</b> · {e.pending} pending</small></div></td>
-                <td><button className="adm-cta" onClick={() => setOpen(e)}>Open →</button></td>
+                <td><button className="adm-cta" onClick={() => setOpen(e)}>Open →</button>{["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <QuickEventHost key={`${e.id}:${e.host_id ?? ""}`} event={e} hosts={hosts} onChanged={refresh}/>}</td>
               </tr>
             );
           })}</tbody>
@@ -613,4 +614,5 @@ function ChangedFields({ d }: { d: Record<string, unknown> | null }) {
   if (!rows.length) return null;
   return <small className="muted" style={{ display: "block" }}>{rows.map((t, i) => <span key={i} style={{ display: "block" }}>{t}</span>)}</small>;
 }
+
 
