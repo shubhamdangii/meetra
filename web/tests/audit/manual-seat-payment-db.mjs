@@ -222,4 +222,67 @@ try{
  assert.deepEqual(settings.rows[0].v.invite_emails,["d@example.test"]);
  assert.equal((await as(member,()=>sql("select event_signup_settings($1) v",[inviteId]))).rows[0].v,null);
  console.log("PASS: BollyTech 1/2/4 auto-approval, payment QR authorization, private proof, matched credit, entry QR and scan; invite-only enforcement");
+
+ // Current main's independent-attempt/cancellation migration chain, after the
+ // historical assertions above. All guests, proofs, references and notifications
+ // remain inside this disposable database. No production calls or real credits.
+ await db.exec(`
+ alter table plan_requests rename constraint plan_requests_user_id_plan_ref_key to plan_requests_one_per_user;
+ create table public.main_admin_emails(email text primary key);
+ insert into public.main_admin_emails values('c@example.test');
+ -- This fixture has no cohosts; emulate the empty result only.
+ create function private.event_cohosts_active(text,bigint) returns table(cohost_id bigint)
+ language sql stable as $select null::bigint where false$;
+ `);
+ await db.exec(await migration("20261224100000_bollytech_rejoins_and_refund_review"));
+ await db.exec(await migration("20261224110000_booking_eligibility"));
+ await db.exec(await migration("20261224130000_host_and_unpaid_booking_rules"));
+ await sql("update custom_plans set status='approved',seats=150,booking_closes_at=now()+interval '23 hours' where plan_ref=$1",[bolly]);
+ await assert.rejects(book(admin,1),/Admin accounts cannot join/);
+ await assert.rejects(book(hostA,1),/Hosts cannot book their assigned event/);
+ const cancel=(who,id)=>as(who,()=>sql("update plan_requests set status='cancelled' where id=$1",[id]));
+ const proofRead=(who,id)=>as(who,()=>sql("select review_seat_proof($1) result",[id]).then(r=>r.rows[0].result));
+ for(const [i,size,amount] of [[1,1,99900],[2,2,499900],[3,4,999900]]){
+   const who="f0000000-0000-4000-8000-00000000000"+i;
+   await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture member')",[who]);
+   await sql("insert into auth.users values($1,now(),$2)",[who,"fixture-"+i+"@example.invalid"]);
+   const first=await book(who,size);
+   assert.equal((await stored(first)).status,"approved");
+   assert.equal((await payment(who,first,"open_qr")).image,jpeg("ab"));
+   await cancel(who,first);
+   assert.equal((await payment(who,first,"read")).state,"refund_review");
+   assert.equal(await token(who,first),null);
+   await assert.rejects(payment(who,first,"close_unpaid"),{code:"42501"});
+   assert.equal((await payment(admin,first,"close_unpaid")).state,"no_payment");
+   const second=await book(who,size);
+   assert.notEqual(String(second),String(first));
+   assert.equal((await stored(second)).paid_at,null);
+   await assert.rejects(as(who,()=>sql("update plan_requests set status='pending' where id=$1",[first])),/closed|new booking/);
+   await payment(who,second,"open_qr");
+   const image=jpeg("b"+i);
+   assert.equal((await submit(who,second,image)).state,"reported");
+   await cancel(who,second);
+   assert.equal((await payment(who,second,"read")).state,"refund_review");
+   assert.equal(await token(who,second),null);
+   assert.equal((await proofRead(admin,second)).photo,image);
+   assert.equal(await proofRead(hostA,second),null);
+   await assert.rejects(payment(admin,second,"confirm_cancelled","INCOMINGTEST"+i,amount-1),/actual received bank reference and exact amount/);
+   assert.equal((await payment(admin,second,"confirm_cancelled","INCOMINGTEST"+i,amount)).state,"refund_due");
+   assert.equal((await stored(second)).status,"cancelled");
+   assert.equal(await token(who,second),null);
+   await assert.rejects(payment(admin,second,"refund","REFUNDTEST"+i,amount-1),/returned amount/);
+   assert.equal((await payment(admin,second,"refund","REFUNDTEST"+i,amount)).state,"refunded");
+   const third=await book(who,size);
+   assert.notEqual(String(third),String(second));
+   assert.equal((await stored(third)).paid_at,null);
+   assert.equal(await token(who,third),null);
+   await payment(who,third,"open_qr");
+   await assert.rejects(submit(who,third,image),/duplicate|already recorded|unique/i);
+   assert.equal((await stored(second)).refund_status,"refunded");
+   assert.equal((await sql("select amount from private.manual_seat_refunds where request_id=$1",[second])).rows[0].amount,amount);
+   assert.equal((await sql("select upi_reference from private.manual_booking_receipts where request_id=$1",[second])).rows[0].upi_reference,"INCOMINGTEST"+i);
+   await cancel(who,third);
+   await assert.rejects(book(who,size),/both rejoin attempts/);
+ }
+ console.log("PASS: current BollyTech independent 1/2/4 attempts, QR-only no-credit disposition, proof-preserving cancellation, exact verified credit/refund, fresh attempt and immutable history");
 }finally{await db.close();}
