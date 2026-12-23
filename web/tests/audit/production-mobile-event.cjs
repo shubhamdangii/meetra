@@ -98,7 +98,24 @@ async function swipe(page,client,region,deltaX,deltaY){
    } else {
      await gallery.getByRole('button',{name:'Next',exact:true}).tap();
      await verify(gallery.getByRole('img',{name:'Bring your people'})).toBeVisible();
-     console.log(c.name+': WebKit gallery tap / arrows passed; touch swipe measured on Chromium');
+     const figure=gallery.locator('figure');
+     // WebKit cannot expose a native CDP touch session. Dispatch synthetic touch
+     // events to test the production React touch handlers (not physical hardware).
+     const syntheticSwipe=async dx=>figure.evaluate((el,dx)=>{
+       const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+       const send=(type,touches,changedTouches)=>{
+         const e=new Event(type,{bubbles:true,cancelable:true});
+         Object.defineProperties(e,{touches:{value:touches},changedTouches:{value:changedTouches}});
+         el.dispatchEvent(e);
+       };
+       send('touchstart',[{clientX:x,clientY:y}],[]);
+       send('touchend',[],[{clientX:x+dx,clientY:y}]);
+     },dx);
+     await syntheticSwipe(-120);
+     await verify(gallery.getByRole('img',{name:'A rooftop toast'})).toBeVisible();
+     await syntheticSwipe(120);
+     await verify(gallery.getByRole('img',{name:'Bring your people'})).toBeVisible();
+     console.log(c.name+': WebKit gallery tap / arrows and synthetic left/right touch handlers passed (not physical iPhone)');
    }
    await verify.poll(()=>gallery.locator('figure img').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
    await fit();

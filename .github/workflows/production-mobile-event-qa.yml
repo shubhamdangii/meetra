@@ -7,6 +7,7 @@ on:
       - 'web/tests/audit/production-mobile-event.cjs'
 permissions:
   contents: read
+  actions: read
 jobs:
   mobile-live:
     runs-on: ubuntu-latest
@@ -34,3 +35,37 @@ jobs:
           path: web/mobile-event-qa/
           if-no-files-found: warn
           retention-days: 3
+
+  booking-isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 51428810959
+          github-token: ${{ github.token }}
+          path: web/deployed-export
+      - name: Extract exact published site from successful deployment 598
+        run: |
+          mkdir -p out
+          tar -xf deployed-export/artifact.tar -C out
+          test -s out/event/index.html
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Isolated production-build booking regression (no real purchases)
+        run: |
+          PROFILE_FILTER='BollyTech|successful cancellation persists|cancelled guest booking remains|pending, cancelled and refunded bookings' node tests/audit/booking-regression.cjs
+        env:
+          BOOKING_BASE_PATH: ""
