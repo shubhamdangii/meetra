@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/production-mobile-event-qa.yml'
       - 'web/tests/audit/production-mobile-event.cjs'
+      - 'web/tests/audit/booking-regression.cjs'
 permissions:
   contents: read
   actions: read
