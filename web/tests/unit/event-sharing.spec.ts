@@ -20,7 +20,7 @@ test("share text contains event info and one exact event URL", () => {
 test("staging preserves base path; ref is encoded and paid events have the correct price", () => {
   const p = eventShareContent({ ...e, price: 199, priceType: "reservation" }, "https://shubhamdangii.github.io/meetra-staging/");
   expect(p.url).toBe("https://shubhamdangii.github.io/meetra-staging/event/?id=x12-ahmedabad-20261213");
-  expect(p.text).toContain("₹199 · booking fee");
+  expect(p.text).toContain("₹199 · per person · Pay after approval");
   expect(publicEventLink("event & test?", "https://minglos.in/")).toBe("https://minglos.in/event/?id=event%20%26%20test%3F");
 });
 
