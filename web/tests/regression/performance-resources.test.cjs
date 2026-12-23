@@ -55,5 +55,9 @@ async function run(){
  assert.equal(await request('https://minglos.test/site.css'),null,'unversioned stylesheet uses normal browser behavior');
  assert.equal(await request('https://api.example.test/rest/v1/custom_plans'),null,'no API or personal data cached');
  console.log('Versioned CSS cache reuse, fresh release and uncached API requests: PASS');
+ // The two-release PWA regression must pass before production publishing.
+ const {execFileSync}=require('node:child_process');
+ execFileSync(process.execPath,['tests/regression/pwa-release-update.test.cjs','--export'],{stdio:'inherit'});
+ execFileSync(process.execPath,['tests/regression/pwa-release-update.test.cjs','--export'],{stdio:'inherit',env:{...process.env,PWA_BROWSER:'webkit',PWA_TEST_BASE:'/meetra'}});
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

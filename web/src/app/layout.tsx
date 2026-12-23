@@ -3,6 +3,8 @@ import "./member-ui.css";
 import "./account-event-controls.css";
 import "./site-polish.css";
 import type { Metadata, Viewport } from "next";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
@@ -27,6 +29,13 @@ const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: 
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+// The generated release is shared by every exported HTML page and sw.js.
+const APP_BUILD = (() => {
+  try {
+    const data = JSON.parse(readFileSync(path.join(process.cwd(), "public/app-version.json"), "utf8"));
+    return typeof data.build === "string" && /^\d+-[0-9a-z]+$/.test(data.build) ? data.build : undefined;
+  } catch { return undefined; } // dev and older test exports do not require a release marker
+})();
 export const metadata: Metadata = {
   metadataBase: new URL(CONFIG.siteUrl),   // share and canonical links become full https://minglos.in addresses
   title: { default: HOME_TITLE, template: `%s · ${CONFIG.brand}` },
@@ -70,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
       <head>
+        {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}
         <link rel="stylesheet" href={`${BASE}/site.css?v=${process.env.GITHUB_SHA?.slice(0, 12) || "local"}`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}

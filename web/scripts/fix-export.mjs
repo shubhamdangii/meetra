@@ -38,13 +38,21 @@ fs.writeFileSync(path.join(out, ".nojekyll"), "");
 const swFile = path.join(out, "sw.js");
 if (fs.existsSync(swFile)) {
   const src = fs.readFileSync(swFile, "utf8");
-  const stamp = `${Math.floor(Date.now() / 1000)}-${(process.env.GITHUB_SHA || "local").slice(0, 7)}`;
+  const versionFile = path.join(out, "app-version.json");
+  // Prepared before next build, so the HTML/worker/version endpoint describe the exact same release.
+  const prepared = fs.existsSync(versionFile) ? JSON.parse(fs.readFileSync(versionFile, "utf8")).build : null;
+  const existing = src.match(/const BUILD = "(\d+-[0-9a-z]+)";/)?.[1];
+  const stamp = prepared || existing || `${Math.floor(Date.now() / 1000)}-${(process.env.GITHUB_SHA || "local").slice(0, 7)}`;
+  if (typeof stamp !== "string" || !/^\d+-[0-9a-z]+$/.test(stamp) || (existing && existing !== stamp)) {
+    throw new Error("Invalid or mismatched app release stamp");
+  }
   const stamped = src.replace('"__BUILD__"', JSON.stringify(stamp));
   if (stamped.includes("__BUILD__") || !/const BUILD = "\d+-[0-9a-z]+"/.test(stamped)) {
     console.error("fix-export: sw.js has no build stamp. Expected: const BUILD = \"__BUILD__\"; in public/sw.js");
     process.exit(1);
   }
   if (stamped !== src) fs.writeFileSync(swFile, stamped);
+  fs.writeFileSync(versionFile, JSON.stringify({ build: stamp }) + "\n");
   console.log("sw.js stamped " + stamp);
 }
 

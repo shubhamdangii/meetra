@@ -1,5 +1,5 @@
 // minglos service worker: makes the site installable and quick to reopen.
-// Pages and page data: network first and always revalidated (the host tells browsers "keep for 10 minutes", we ignore that),
+// Pages and page data: network first, bypassing the browser HTTP cache (a warm installed app must not reuse stale HTML),
 // cached copy only when offline. Site code (hashed file names): cache first. Generated mobile images: cache first per build. Other icons + photos: show the saved copy, refresh it in the background.
 // Never touches Supabase or any other site.
 // BUILD is stamped on every deploy by scripts/fix-export.mjs ("<unix seconds>-<commit>"), so every deploy gets a new worker and a new cache.
@@ -54,9 +54,23 @@ self.addEventListener("notificationclick", e => {
 const HASHED = new RegExp("^" + esc + "/_next/static/");            // file name changes with every build, so a saved copy is never wrong
 const STATIC = new RegExp("^" + esc + "/(icons|images|mobile-images)/");           // same name can hold a new file after a deploy
 const DATA = new RegExp("^" + esc + "/(?:.*/)?__next\\.[^/]*\\.txt$");   // page data the site fetches when you tap between pages
-const save = (req, r) => { if (r.ok) { const copy = r.clone(); caches.open(V).then((c) => c.put(req, copy)); } return r; };
-// ask the server, not the phone's own 10-minute copy (a "not changed" answer is tiny)
-const fresh = (req) => fetch(req, { cache: "no-cache" }).then((r) => save(req, r));
+// The update nonce bypasses the old HTTP copy, but the downloaded page should
+// still be available under its normal URL while offline.
+const pageKey = req => {
+  if (req.mode !== "navigate") return req;
+  const url = new URL(req.url);
+  if (!url.searchParams.has("__minglos_update")) return req;
+  url.searchParams.delete("__minglos_update");
+  return url.href;
+};
+const save = (e, req, r) => {
+  if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(V).then(c => c.put(pageKey(req), copy)).catch(() => {})); }
+  return r;
+};
+// Ask the network, never the phone's HTTP cache, for mutable HTML and route data.
+const fresh = (e, req) => fetch(req, { cache: "no-store" }).then(r => save(e, req, r));
+// Offline only: prefer this build before falling back to a previous cached build.
+const offline = async req => (await (await caches.open(V)).match(req)) || (await caches.match(req));
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -70,21 +84,23 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 self.addEventListener("fetch", (e) => {
   const req = e.request; const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith(B + "/")) return;
+  // The release probe must always reach the network; do not cache or fake a version when offline.
+  if (url.pathname === B + "/app-version.json") return;
   // The deploy commit in the stylesheet URL identifies immutable content, just like hashed JS.
   const versionedCss = url.pathname === B + "/site.css" && /^[0-9a-f]{12}$/.test(url.searchParams.get("v") || "");
   if (HASHED.test(url.pathname) || versionedCss) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => save(req, r))));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => save(e, req, r))));
   } else if (STATIC.test(url.pathname)) {
     e.respondWith(caches.open(V).then(async (c) => {
       const hit = await c.match(req);
       if (hit && url.pathname.startsWith(B + "/mobile-images/")) return hit;
-      const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(req, r.clone()); return r; });
+      const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) e.waitUntil(c.put(req, r.clone()).catch(() => {})); return r; });
       if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
       return net.catch(async () => (await caches.match(req)) || Response.error());
     }));
   } else if (req.mode === "navigate") {
-    e.respondWith(fresh(req).catch(async () => (await caches.match(req)) || (await caches.match(B + "/")) || Response.error()));
+    e.respondWith(fresh(e, req).catch(async () => (await offline(pageKey(req))) || (await offline(B + "/")) || Response.error()));
   } else if (DATA.test(url.pathname)) {
-    e.respondWith(fresh(req).catch(async () => (await caches.match(req)) || Response.error()));
+    e.respondWith(fresh(e, req).catch(async () => (await offline(req)) || Response.error()));
   }
 });

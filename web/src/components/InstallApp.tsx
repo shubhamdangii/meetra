@@ -4,6 +4,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import tone from "./PopupTone.module.css";
 import { useEffect, useState } from "react";
+import { applyAppRelease, startAppReleaseUpdates } from "@/lib/pwa-updates";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -18,22 +19,37 @@ const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test
 
 /** Mount once (in the layout). */
 export function PwaSetup() {
+  const [update, setUpdate] = useState("");
+  const [dismissed, setDismissed] = useState("");
   useEffect(() => {
     // updateViaCache "none": the phone never reuses its 10-minute copy of sw.js. Check for a new worker now and every time the app is brought back to the front.
     let stopChecks = () => {};
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/`, updateViaCache: "none" }).then((reg) => {
-        const check = () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); };
+    let stopReleases = () => {};
+    let alive = true;
+    if (process.env.NODE_ENV === "production") {
+      const currentBuild = document.querySelector<HTMLMetaElement>('meta[name="minglos-build"]')?.content;
+      if (currentBuild) stopReleases = startAppReleaseUpdates({base: BASE, currentBuild, isInstalled: standalone, onAvailable: setUpdate});
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register(`${BASE}/sw.js`, { scope: `${BASE}/`, updateViaCache: "none" }).then((reg) => {
+        if (!alive) return;
+        let last = 0;
+        const check = () => { if (document.visibilityState === "visible" && Date.now() - last >= 10_000) { last = Date.now(); reg.update().catch(() => {}); } };
         check(); document.addEventListener("visibilitychange", check);
-        stopChecks = () => document.removeEventListener("visibilitychange", check);
+        window.addEventListener("pageshow", check); window.addEventListener("online", check);
+        stopChecks = () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("pageshow", check); window.removeEventListener("online", check); };
       }).catch(() => {});
     }
+    const onResume = () => { if (document.visibilityState === "visible") setDismissed(""); };
+    document.addEventListener("visibilitychange", onResume);
     const onBip = (e: Event) => { e.preventDefault(); deferred = e as BIP; ping(); };
     const onInstalled = () => { deferred = null; ping(); };
     window.addEventListener("beforeinstallprompt", onBip); window.addEventListener("appinstalled", onInstalled);
-    return () => { stopChecks(); window.removeEventListener("beforeinstallprompt", onBip); window.removeEventListener("appinstalled", onInstalled); };
+    return () => { alive = false; stopChecks(); stopReleases(); document.removeEventListener("visibilitychange", onResume); window.removeEventListener("beforeinstallprompt", onBip); window.removeEventListener("appinstalled", onInstalled); };
   }, []);
-  return null;
+  if (!update || update === dismissed) return null;
+  return <aside className={`${tone.appUpdate} ${tone.green} ${tone.surface}`} aria-label="Minglos app update">
+    <div role="status"><b>New Minglos version available</b><small>Update when you’re ready. Finish any booking or edits first.</small></div>
+    <div className={tone.appUpdateActions}><button type="button" className="btn btn-sun btn-sm" onClick={() => applyAppRelease(update)}>Update now</button><button type="button" className={tone.updateLater} onClick={() => setDismissed(update)}>Later</button></div>
+  </aside>;
 }
 
 function useInstall() {

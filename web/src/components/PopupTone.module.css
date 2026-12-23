@@ -44,6 +44,16 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
+.appUpdate {
+  position: fixed; top: calc(72px + env(safe-area-inset-top, 0px)); right: 12px;
+  width: min(calc(100vw - 24px), 390px); z-index: 55; box-sizing: border-box;
+  padding: 13px 15px; display: grid; gap: 10px; border: 1px solid; border-radius: 16px;
+  box-shadow: var(--sh);
+}
+.appUpdate b, .appUpdate small { display: block; }
+.appUpdate small { margin-top: 4px; font-size: 12px; color: var(--popup-muted); }
+.appUpdateActions { display: flex; align-items: center; gap: 10px; }
+.updateLater { min-height: 44px; color: var(--popup-text); border: 0; background: none; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
 .label {
   width: fit-content;
   padding: .13rem .36rem;
