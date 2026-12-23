@@ -146,7 +146,17 @@ const site = http.createServer((req, res) => {
       try { await page.waitForFunction(b => document.querySelector("h1")?.textContent === b, build); }
       catch (e) { console.error("Expected",build,"at",page.url(),"got",await page.locator("h1").textContent(),"seen releases",versionReads,"HTML reads",htmlReads); throw e; }
     };
-    const probe = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const probe = async () => {
+      // A real installed page may already be navigating to the current release
+      // while the fixture dispatches this event. Wait for that navigation once,
+      // then retry; all release and no-reload-loop assertions still run below.
+      try { await page.evaluate(() => window.dispatchEvent(new Event("online"))); }
+      catch (error) {
+        if (!/Execution context was destroyed|Cannot find context with specified id/i.test(String(error))) throw error;
+        await page.waitForFunction(() => window.releaseSetup === true);
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      }
+    };
     const prompt = () => page.waitForFunction(() => !document.querySelector("#update").hidden);
     await begin("/?source=app");
     await current(builds[0]);

@@ -9,7 +9,7 @@ const recipient = Deno.env.get("BOOKING_EMAIL_TEST_RECIPIENT") ?? "";
 const copy = {
   requested: ["We received your seat request", "Your request for {title} is pending. You can check for updates in My Plans."],
   waitlisted: ["You’re on the waiting list", "You’re on the waiting list for {title}. Check My Plans for updates."],
-  payment_pending: ["Pay to confirm your seat", "Your request for {title} was approved. Open My Plans to pay and confirm your seat."],
+  payment_pending: ["Seat held – payment instructions", "Your request for {title} was approved. Your seat is held, not yet confirmed. The Minglos team shares the official merchant QR via WhatsApp or email. Pay once and wait for bank credit verification; there is no transaction-number form. Open Your Plans for your status."],
   confirmed: ["Your seat is confirmed", "Your seat for {title} is confirmed. Open My Plans for your door pass and meetup details."],
   declined: ["Update on your seat request", "We couldn’t confirm your request for {title}. You can find your latest booking status in My Plans."],
   cancelled: ["Your booking was cancelled", "Your booking for {title} was cancelled. You can find the latest details in My Plans."],
