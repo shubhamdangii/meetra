@@ -295,13 +295,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const current=discovery.locator('.laptop-event-body h3');
    await expect(ring).toBeVisible();
    await expect(ring.getByRole('group')).toHaveCount(10);
-   await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile')).toHaveCSS('width','330px');
+   await expect(ring.locator('[data-cc-index="0"] .circular-carousel__tile').first()).toHaveCSS('width','330px');
    await expect(page.getByRole('region',{name:'Meetup photos from all cities'}).getByRole('img')).toHaveCount(1);
    await expect(page.locator('.deck-fan')).toHaveCount(0);
 
    const clickCard=async (index, centered=false)=>{
      await ring.scrollIntoViewIfNeeded();
-     const card=ring.locator(`[data-cc-index="${index}"] .circular-carousel__tile`);
+     const card=ring.locator(`[data-cc-index="${index}"] .circular-carousel__tile`).first();
      await expect.poll(()=>card.evaluate(el=>{
        const r=el.getBoundingClientRect();
        return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-cc-index]')?.getAttribute('data-cc-index');
