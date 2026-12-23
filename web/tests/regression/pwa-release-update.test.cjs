@@ -33,8 +33,8 @@ if (process.argv.includes("--export")) {
 async function unitChecks() {
   const vm = require("node:vm");
   const { setImmediate: tick } = require("node:timers/promises");
-  function harness(route, installed = true) {
-    const events = new Map(), notices = [], reloads = [], data = new Map();
+  function harness(route, installed = true, data = new Map(), currentBuild = "100-aaa1111") {
+    const events = new Map(), notices = [], reloads = [];
     let response = "200-bbb2222", online = true, fetches = 0;
     const loc = { href: "https://minglos.test" + route, replace(v) { reloads.push(v); loc.href = v; } };
     const document = {visibilityState:"visible",activeElement:null,querySelector:()=>null,querySelectorAll:()=>[],
@@ -42,12 +42,12 @@ async function unitChecks() {
     const win = {location:loc,scrollY:0,setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>2,clearInterval:()=>{},
       addEventListener:(key,fn)=>events.set(key,fn),removeEventListener:key=>events.delete(key)};
     const ctx = {URL, AbortController, document, window:win, location:loc, history:{state:null,replaceState:()=>{}},
-      navigator:{get onLine(){return online}},sessionStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},
+      navigator:{get onLine(){return online}},sessionStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
       fetch:async (url,opts)=>{fetches++; assert.equal(opts.cache,"no-store");assert.match(url,/app-version\.json\?check=/);return {ok:true,json:async()=>({build:response})}}};
     vm.createContext(ctx);
-    vm.runInContext(helper.replace(/export function /g,"function ")+'\nthis.start = startAppReleaseUpdates;',ctx);
-    const stop = ctx.start({base:"",currentBuild:"100-aaa1111",isInstalled:()=>installed,onAvailable:b=>notices.push(b)});
-    return { events, notices, reloads, document, stop, update:v=>{response=v}, offline:()=>{online=false},
+    vm.runInContext(helper.replace(/export function /g,"function ")+'\nthis.start = startAppReleaseUpdates; this.apply = applyAppRelease;',ctx);
+    const stop = ctx.start({base:"",currentBuild,isInstalled:()=>installed,onAvailable:b=>notices.push(b)});
+    return { events, notices, reloads, document, stop, apply:ctx.apply, update:v=>{response=v}, offline:()=>{online=false},
       get fetches(){return fetches}, probe:async()=>{events.get("online")?.();await tick();} };
   }
   const home=harness("/?source=app");await home.probe();
@@ -55,6 +55,13 @@ async function unitChecks() {
   await home.probe();assert.equal(home.reloads.length,1);assert.deepEqual(home.notices,["200-bbb2222"]);home.stop();
   const booking=harness("/event/?id=42");await booking.probe();
   assert.deepEqual(booking.reloads,[]);assert.deepEqual(booking.notices,["200-bbb2222"]);booking.stop();
+  const sharedStorage=new Map(), previousRoute=harness("/event/?id=42",true,sharedStorage);
+  previousRoute.apply("200-bbb2222");previousRoute.stop();
+  const cachedHome=harness("/?source=app",true,sharedStorage);await cachedHome.probe();
+  assert.equal(cachedHome.reloads.length,1,"update on a booking route cannot suppress refresh of a stale homepage");cachedHome.stop();
+  const refreshedHome=harness("/?source=app&__minglos_update=200-bbb2222.123",true,sharedStorage,"200-bbb2222");refreshedHome.stop();
+  const restoredOldHome=harness("/?source=app",true,sharedStorage);await restoredOldHome.probe();
+  assert.equal(restoredOldHome.reloads.length,1,"successful refresh releases the guard for a later cached document");restoredOldHome.stop();
   const focused=harness("/");focused.document.activeElement={matches:()=>true};await focused.probe();
   assert.deepEqual(focused.reloads,[]);assert.deepEqual(focused.notices,["200-bbb2222"]);focused.stop();
   const offline=harness("/");offline.offline();await offline.probe();assert.equal(offline.fetches,0);offline.stop();
@@ -135,7 +142,10 @@ const site = http.createServer((req, res) => {
       await page.goto(origin + base + suffix, {waitUntil:"domcontentloaded"});
       await page.waitForFunction(() => window.releaseSetup === true);
     };
-    const current = build => page.waitForFunction(b => document.querySelector("h1")?.textContent === b, build);
+    const current = async build => {
+      try { await page.waitForFunction(b => document.querySelector("h1")?.textContent === b, build); }
+      catch (e) { console.error("Expected",build,"at",page.url(),"got",await page.locator("h1").textContent(),"seen releases",versionReads,"HTML reads",htmlReads); throw e; }
+    };
     const probe = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
     const prompt = () => page.waitForFunction(() => !document.querySelector("#update").hidden);
     await begin("/?source=app");
@@ -166,7 +176,10 @@ const site = http.createServer((req, res) => {
 
     // A stale CDN response cannot cause an automatic reload loop.
     await begin("/?source=app");
-    await current(builds[2]);
+    // Safari may reopen the cached home from the previous release. It must
+    // refresh even when this same release was already applied on /event/.
+    await probe(); await current(builds[2]);
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has("__minglos_update"));
     freezeHtml = true; release = builds[3];
     await probe();
     await page.waitForFunction(() => new URL(location.href).searchParams.has("__minglos_update"));
