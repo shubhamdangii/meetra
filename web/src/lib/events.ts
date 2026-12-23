@@ -11,8 +11,8 @@ import manifest from "./image-manifest.json";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 type Manifest = { events: Record<string, string[]>; templateCovers: Record<string, string[]> };
 const M = manifest as unknown as Manifest;
-/** Every folder in public/images/events is an event type, named exactly like the folder. */
-export const EVENT_TYPES: string[] = Object.keys(M.events);
+/** Reusable event types only; dated instance photo folders remain available to typeImages. */
+export const EVENT_TYPES: string[] = Object.keys(M.events).filter(type => !/-\d{8}$/.test(type));
 /** Discover uses the reusable type catalogue, never dated event instances. */
 export const DISCOVER_TYPES: string[] = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])];
 /** Site path of an image in an event-type folder (stored in the database as this path). */
