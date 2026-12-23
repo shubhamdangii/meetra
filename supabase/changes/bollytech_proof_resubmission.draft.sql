@@ -9,11 +9,13 @@ create table private.bollytech_rejected_proofs (
   submitted_at timestamptz not null,
   rejected_at timestamptz not null default now(),
   rejected_by uuid not null,
+  replaced_at timestamptz,
   jpeg bytea check (jpeg is null or (octet_length(jpeg) between 200 and 320000 and encode(sha256(jpeg),'hex')=unique_hash))
 );
 alter table private.bollytech_rejected_proofs enable row level security;
 revoke all on private.bollytech_rejected_proofs from public,anon,authenticated;
 create index bollytech_rejected_proofs_request on private.bollytech_rejected_proofs(request_id);
+create unique index bollytech_one_pending_proof_rejection on private.bollytech_rejected_proofs(request_id) where replaced_at is null;
 select cron.schedule('bollytech-rejected-proof-retention','18 2 * * *',$job$
   update private.bollytech_rejected_proofs set jpeg=null where jpeg is not null and submitted_at<now()-interval '14 days'
 $job$);
@@ -35,8 +37,7 @@ create trigger guard_rejected_proof_hash before insert or update of jpeg on priv
 
 create function private.bollytech_proof_rejected(p_id bigint) returns boolean
 language sql stable security definer set search_path='' as $fn$
-  select exists(select 1 from private.seat_proof s join private.bollytech_rejected_proofs p
-       on p.request_id=s.request_id and p.unique_hash=s.unique_hash where s.request_id=p_id)
+  select exists(select 1 from private.bollytech_rejected_proofs p where p.request_id=p_id and p.replaced_at is null)
 $fn$;
 revoke all on function private.bollytech_proof_rejected(bigint) from public,anon,authenticated;
 
@@ -66,7 +67,7 @@ begin
     raise exception 'This screenshot cannot be rejected. Refresh and review the current booking.';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('seat-proof-hash:'||s.unique_hash,0));
-  if exists(select 1 from private.bollytech_rejected_proofs p where p.unique_hash=s.unique_hash) then
+  if private.bollytech_proof_rejected(r.id) or exists(select 1 from private.bollytech_rejected_proofs p where p.unique_hash=s.unique_hash) then
     raise exception 'This screenshot was already rejected';
   end if;
   insert into private.bollytech_rejected_proofs(unique_hash,request_id,submitted_at,rejected_by,jpeg)
@@ -78,59 +79,72 @@ end $fn$;
 revoke all on function public.bollytech_reject_seat_proof(bigint,text) from public,anon;
 grant execute on function public.bollytech_reject_seat_proof(bigint,text) to authenticated;
 
+-- An outstanding rejection persists independently of the 14-day raw image expiry.
+create function private.bollytech_replacement_available(p_id bigint) returns boolean
+language sql stable security definer set search_path='' as $fn$
+  select exists(select 1 from public.plan_requests r
+    join public.custom_plans e on e.plan_ref=r.plan_ref
+    join private.manual_seat_payment_intents i on i.request_id=r.id
+    where r.id=p_id and r.plan_ref='x1139-bhilwara-20261226' and r.status='approved'
+    and r.paid_at is null and r.refund_status is null and r.auto_closed_at is null
+    and private.event_ready(e) and now()<e.ends_at
+    and i.reported_at is not null and i.sent_at is not null and i.party_size=r.party_size
+    and i.approval_at is not distinct from r.decided_at
+    and private.bollytech_proof_rejected(r.id)
+    and not exists(select 1 from private.manual_booking_receipts where request_id=r.id)
+    and not exists(select 1 from public.payments p where (p.request_id=r.id or (p.user_id=r.user_id and p.plan_ref=r.plan_ref))
+      and p.status in ('created','paid','refund_pending','refund_failed','partially_refunded')))
+$fn$;
+revoke all on function private.bollytech_replacement_available(bigint) from public,anon,authenticated;
+
 -- Serialize the replacement and cancellation with the same event and booking locks.
 create function private.bollytech_replacement_booking(p_id bigint) returns public.plan_requests
 language plpgsql security definer set search_path='' as $fn$
-declare r public.plan_requests%rowtype; e public.custom_plans%rowtype;
-  i private.manual_seat_payment_intents%rowtype; who uuid:=private.current_user_id();
+declare r public.plan_requests%rowtype; who uuid:=private.current_user_id();
 begin
   if who is null then raise exception 'Booking unavailable' using errcode='42501'; end if;
   perform private.lock_event_seats('x1139-bhilwara-20261226',true);
   select * into r from public.plan_requests where id=p_id and plan_ref='x1139-bhilwara-20261226'
     and user_id=who for update;
   if not found then raise exception 'Booking unavailable' using errcode='42501'; end if;
-  select * into e from public.custom_plans where plan_ref=r.plan_ref for share;
-  select * into i from private.manual_seat_payment_intents where request_id=r.id;
-  if r.status<>'approved' or r.paid_at is not null or r.refund_status is not null or r.auto_closed_at is not null
-    or not coalesce(private.event_ready(e),false) or now()>=e.ends_at
-    or i.reported_at is null or i.sent_at is null or i.party_size is distinct from r.party_size
-    or i.approval_at is distinct from r.decided_at
-    or not private.bollytech_proof_rejected(r.id)
-    or exists(select 1 from private.manual_booking_receipts where request_id=r.id)
-    or exists(select 1 from public.payments p where (p.request_id=r.id or (p.user_id=r.user_id and p.plan_ref=r.plan_ref))
-       and p.status in ('created','paid','refund_pending','refund_failed','partially_refunded')) then
+  if not private.bollytech_replacement_available(r.id) then
     raise exception 'Screenshot replacement is unavailable. Contact Minglos; do not pay again.';
   end if;
   return r;
 end $fn$;
 revoke all on function private.bollytech_replacement_booking(bigint) from public,anon,authenticated;
 
--- Return the already-shown QR solely for local OCR recipient comparison. The UI never displays it again.
+-- The same authorized owner already received this immutable QR. Return it only for local OCR; never render a second payment action. No new payee or new recipient permission.
 create function public.bollytech_replacement_qr(p_id bigint) returns jsonb
 language plpgsql security definer set search_path='' as $fn$
 declare r public.plan_requests%rowtype;
 begin
   r:=private.bollytech_replacement_booking(p_id);
-  return (select jsonb_build_object('image',replace(encode(q.jpeg,'base64'),chr(10),''),'paise',i.amount)
+  return (select jsonb_build_object('image',replace(encode(q.jpeg,'base64'),chr(10),''),'paise',i.amount,'rejection_token',p.unique_hash)
     from private.bollytech_upi_qr q join public.custom_plans e on e.id=q.plan_id
-    join private.manual_seat_payment_intents i on i.request_id=r.id where e.plan_ref=r.plan_ref);
+    join private.manual_seat_payment_intents i on i.request_id=r.id
+    join private.bollytech_rejected_proofs p on p.request_id=r.id and p.replaced_at is null where e.plan_ref=r.plan_ref);
 end $fn$;
 revoke all on function public.bollytech_replacement_qr(bigint) from public,anon;
 grant execute on function public.bollytech_replacement_qr(bigint) to authenticated;
 
-create function public.bollytech_resubmit_seat_proof(p_id bigint,p_image text) returns jsonb
+create function public.bollytech_resubmit_seat_proof(p_id bigint,p_image text,p_token text) returns jsonb
 language plpgsql security definer set search_path='' as $fn$
 declare r public.plan_requests%rowtype; photo bytea; h text; recipient uuid; city text;
 begin
   r:=private.bollytech_replacement_booking(p_id);
+  if p_token is null or not exists(select 1 from private.bollytech_rejected_proofs p where p.request_id=r.id and p.replaced_at is null and p.unique_hash=p_token) then
+    raise exception 'The rejection changed. Refresh and review the current request.';
+  end if;
   if p_image is null or length(p_image)>426668 then raise exception 'Image unavailable'; end if;
   photo:=decode(p_image,'base64');
   if octet_length(photo) not between 200 and 320000
     or substring(photo from 1 for 3)<>decode('ffd8ff','hex')
     or substring(photo from octet_length(photo)-1)<>decode('ffd9','hex') then raise exception 'JPEG required'; end if;
   h:=encode(sha256(photo),'hex');
-  update private.seat_proof set jpeg=photo,created_at=now() where request_id=r.id;
-  if not found then raise exception 'Screenshot no longer available. Contact Minglos.'; end if;
+  insert into private.seat_proof(request_id,jpeg) values(r.id,photo)
+    on conflict(request_id) do update set jpeg=excluded.jpeg,created_at=now();
+  update private.bollytech_rejected_proofs set replaced_at=now() where request_id=r.id and unique_hash=p_token and replaced_at is null;
   update private.manual_seat_payment_intents set reported_at=now(),unmatched_at=null where request_id=r.id;
   select city_slug into city from public.custom_plans where plan_ref=r.plan_ref;
   for recipient in select private.main_admin_ids() union select ca.user_id from public.city_admins ca where ca.city_slug=city loop
@@ -141,8 +155,8 @@ begin
 exception when unique_violation then
   raise exception 'This screenshot is already recorded. Contact Minglos; do not pay again.';
 end $fn$;
-revoke all on function public.bollytech_resubmit_seat_proof(bigint,text) from public,anon;
-grant execute on function public.bollytech_resubmit_seat_proof(bigint,text) to authenticated;
+revoke all on function public.bollytech_resubmit_seat_proof(bigint,text,text) from public,anon;
+grant execute on function public.bollytech_resubmit_seat_proof(bigint,text,text) to authenticated;
 
 -- Keep the existing payment function and permissions. Assert exact anchors, to fail closed if source changes.
 -- Cancellation reconciliation still permits matching actual credit for a rejected receipt.
@@ -150,15 +164,63 @@ do $patch$
 declare f text; old_f text; anchor text;
 begin
   f:=pg_get_functiondef('public.manual_seat_payment(bigint,text,text,integer)'::regprocedure);
+  -- Existing endpoint signature stays unchanged; the new staff action carries both bank ref and proof hash.
+  old_f:=f;
+  f:=replace(f,'p_action not in (''read'',''read_admin'',''prepare'',''sent'',''report'',''confirm'',''review_image'',''unmatched'',''refund'',''open_qr'',''confirm_cancelled'',''close_unpaid'')',
+     'p_action not in (''read'',''read_admin'',''prepare'',''sent'',''report'',''confirm'',''review_image'',''unmatched'',''refund'',''open_qr'',''confirm_cancelled'',''close_unpaid'',''confirm_reviewed'')');
+  if f=old_f then raise exception 'Payment action allowlist changed'; end if;
+  old_f:=f;
+  f:=replace(f,'staff_action:=p_action in (''read_admin'',''prepare'',''sent'',''confirm'',''review_image'',''unmatched'',''refund'',''confirm_cancelled'',''close_unpaid'')',
+    'staff_action:=p_action in (''read_admin'',''prepare'',''sent'',''confirm'',''review_image'',''unmatched'',''refund'',''confirm_cancelled'',''close_unpaid'',''confirm_reviewed'')');
+  if f=old_f then raise exception 'Staff action allowlist changed'; end if;
+  old_f:=f;
+  f:=replace(f,'staff_action:=p_action in','if p_action=''confirm_reviewed'' then ref:=upper(trim(split_part(p_reference,'':'',1))); end if;
+ staff_action:=p_action in');
+  if f=old_f then raise exception 'Payment reference parsing changed'; end if;
+  old_f:=f;
+  f:=replace(f,'onsite:=e.plan_ref=''x1139-bhilwara-20261226'';', 'onsite:=e.plan_ref=''x1139-bhilwara-20261226'';
+ if p_action=''confirm_reviewed'' and not onsite then raise exception ''This action is only for BollyTech''; end if;');
+  if f=old_f then raise exception 'Event scope changed'; end if;
+  old_f:=f;
+  f:=replace(f,'if p_action=''confirm'' and r.status','if p_action in (''confirm'',''confirm_reviewed'') and r.status');
+  if f=old_f then raise exception 'Payment idempotency guard changed'; end if;
+  old_f:=f;
+  f:=replace(f,'p_action in (''confirm'',''unmatched'')','p_action in (''confirm'',''confirm_reviewed'',''unmatched'')');
+  if f=old_f then raise exception 'Payment review window changed'; end if;
+  old_f:=f;
+  f:=replace(f,'elsif p_action=''confirm'' then','elsif p_action in (''confirm'',''confirm_reviewed'') then
+       if p_action=''confirm_reviewed'' and (not onsite or split_part(p_reference,'':'',3)<>'''' or not exists(
+         select 1 from private.seat_proof where request_id=r.id and unique_hash=split_part(p_reference,'':'',2))) then
+         raise exception ''The reviewed screenshot changed. Reload and verify the current receipt.'';
+       end if;
+       if onsite and p_action=''confirm'' and exists(select 1 from private.bollytech_rejected_proofs where request_id=r.id) then
+         raise exception ''Review the current screenshot again before confirming'';
+       end if;');
+  if f=old_f then raise exception 'Active payment confirmation changed'; end if;
   anchor:='if onsite and (intent.reported_at is null or not exists(select 1 from private.seat_proof where request_id=r.id)) then';
   old_f:=f;
   f:=replace(f,anchor,'if onsite and (intent.reported_at is null or private.bollytech_proof_rejected(r.id) or not exists(select 1 from private.seat_proof where request_id=r.id)) then');
   if f=old_f then raise exception 'Active proof confirmation guard changed'; end if;
   old_f:=f;
+  f:=replace(f,'elsif p_action=''unmatched'' then','elsif p_action=''unmatched'' then
+       if onsite and private.bollytech_proof_rejected(r.id) then raise exception ''Wait for the corrected screenshot''; end if;');
+  if f=old_f then raise exception 'Active unmatched action changed'; end if;
+  old_f:=f;
   f:=replace(f,'when intent.unmatched_at is not null then ''unmatched''',
       'when onsite and private.bollytech_proof_rejected(r.id) then ''proof_rejected''
        when intent.unmatched_at is not null then ''unmatched''');
   if f=old_f then raise exception 'Payment state projection changed'; end if;
+  old_f:=f;
+  f:=replace(f,'when not (available or review_open) and r.paid_at is null then',
+      'when onsite and private.bollytech_replacement_available(r.id) then null
+       when not (available or review_open) and r.paid_at is null then');
+  if f=old_f then raise exception 'Payment warnings changed'; end if;
+  old_f:=f;
+  f:=replace(f,'''reported_at'',intent.reported_at,''email'',case when staff_action then verified_email else null end)',
+      '''reported_at'',intent.reported_at,''email'',case when staff_action then verified_email else null end,
+      ''replacement_available'',onsite and private.bollytech_replacement_available(r.id),
+      ''proof_token'',case when onsite and staff_action then (select unique_hash from private.seat_proof where request_id=r.id) end)');
+  if f=old_f then raise exception 'Payment response changed'; end if;
   execute f;
 end $patch$;
 commit;

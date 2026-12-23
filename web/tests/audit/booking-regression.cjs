@@ -16,9 +16,10 @@ let passed=0;const failures=[];
  // The isolated static server uses HTTP. Keep the rest of the exported CSP.
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;const prefix=process.env.BOOKING_BASE_PATH||'';if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
- const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
+ const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];let activeScenario='fixture setup';
  async function check(name,fn){
   if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;
+  activeScenario=name;
   const before=new Set(browser.contexts());
   try{await fn();passed++;console.log('PASS',name);}
   catch(error){failures.push(name);console.error('FAIL',name,String(error.stack||error).split('\n').slice(0,24).join('\n'));}
@@ -60,11 +61,11 @@ let passed=0;const failures=[];
     data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};
    }
    else if(op==='bollytech_replacement_qr'&&state.bolly){
-    if(state.proofRejected)data={image:state.bollyQr,paise:bollyPrices[state.bookings[0].party_size]};
+    if(state.proofRejected)data={image:state.bollyQr,paise:bollyPrices[state.bookings[0].party_size],rejection_token:'fixture-rejected-image-token'};
     else{status=400;data={message:'Replacement unavailable'};}
    }
    else if(op==='bollytech_resubmit_seat_proof'&&state.bolly){
-    if(!state.proofRejected){status=400;data={message:'Replacement unavailable'};}
+    if(!state.proofRejected||body.p_token!=='fixture-rejected-image-token'){status=400;data={message:'Replacement unavailable'};}
     else{state.proofs.push(body);state.proofRejected=false;state.manualReported=true;
       data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};}
    }
@@ -79,7 +80,7 @@ let passed=0;const failures=[];
     if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
     else if(state.bolly){
       if(body.p_action==='open_qr')data={image:state.bollyQr,paise:bollyPrices[booking.party_size]};
-      else data={onsite:true,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
+      else data={onsite:true,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',replacement_available:!!state.proofRejected,paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
     }
     else {if(body.p_action==='report')state.manualReported=true;
       data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
@@ -139,7 +140,7 @@ let passed=0;const failures=[];
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(!skipInitial){await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push({scenario:activeScenario,path:new URL(page.url()).pathname,stack:e.stack||e.message}));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(!skipInitial){await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
   if(process.env.EXPLORE_WEBKIT) await page.waitForLoadState('networkidle');}
   return{ctx,page,state};
  }
