@@ -558,3 +558,11 @@ All items below are pending, not verified.
 - [ ] Rejoin after cancellation with a new ID and separate payment; prior refund remains in history. Cancel and rejoin once more. The next rejoin is blocked (two rejoins total). Check other events retain the existing policy.
 - [ ] Refresh, back, rapid taps, sign-out / sign-in, and old browser tabs: no duplicate active seats, no extra rejoin, no duplicate reference settlement.
 - [ ] Confirm host/admin live guest list and door scan only recognize the current verified booking; review cancellation notification and any customer email text.
+
+### Booking eligibility — owner QA checklist (24 Dec 2026 IST)
+- [ ] Existing BollyTech pending/waitlisted/approved/attended requests retain their records and current status.
+- [ ] Previously declined or cancelled BollyTech requests count toward the three-attempt limit. They remain in History; rejoining creates a separate ID; one open request at a time, two rejoins maximum (mixed declined/cancelled included).
+- [ ] The old declined request in Admin Seat Requests cannot be approved again; existing refunds remain visible. Review any unresolved historical payments separately.
+- [ ] Main admin and city/sub-admin cannot start or reopen a guest booking for any event (including with an MFA-locked session or direct API call); regular members can still join. Existing admin bookings remain unchanged for review, and admins may still manage other guests.
+- [ ] Event, Your Plans and ticket screens prefer the new active booking; closed record cannot produce a valid entry pass.
+- [ ] Owner manual QA only; no live booking, payment, cancellation or email test was initiated by the assistant.

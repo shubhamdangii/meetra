@@ -51,9 +51,9 @@ export default function SavedPage() {
 
   // Logged in: the database is the truth. Logged out: requests saved on this device.
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
-    ? rows.filter((r) => r.status !== "cancelled").map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
+    ? rows.filter((r) => r.status !== "cancelled" && (r.plan_ref !== BOLLYTECH_REF || r.status !== "declined")).map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
-  const cancelled = (rows ?? []).filter(r => r.status === "cancelled");
+  const cancelled = (rows ?? []).filter(r => r.status === "cancelled" || (r.plan_ref === BOLLYTECH_REF && r.status === "declined"));
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
   const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
@@ -112,21 +112,23 @@ export default function SavedPage() {
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
           : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title={guest ? "Log in to view your booking history" : "No past plans yet"}>{guest ? <>See your completed and cancelled bookings.<div>{logIn}</div></> : <>After your first meetup, come back here to leave a review.<div>{find}</div></>}</Empty>)}
         {past.length > historyLimit && <button className="btn btn-white" onClick={() => setHistoryLimit(n => n+10)}>Load more past plans ({past.length-historyLimit})</button>}
-        {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Cancelled bookings">
-          <div className="yp-section-head"><h2>Cancelled bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
+        {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Closed bookings">
+          <div className="yp-section-head"><h2>Closed bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
           <div className="plan-list past">{cancelled.slice(0,cancelledLimit).map(r => {
             const event = byId(r.plan_ref);
+            const label = r.status === "declined" ? "Declined" : "Cancelled";
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
             return <article key={r.id} className="plan-row is-past">
-              {event ? <HistoryHeader e={event} label="Cancelled" /> : <div className="plan-txt">
-                <b>Booking #{r.id}</b><span className="plan-status yp-neutral">Cancelled</span>
+              {event ? <HistoryHeader e={event} label={label} /> : <div className="plan-txt">
+                <b>Booking #{r.id}</b><span className="plan-status yp-neutral">{label}</span>
               </div>}
-              {r.plan_ref===BOLLYTECH_REF?<ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
+              {r.plan_ref===BOLLYTECH_REF && (r.status==="cancelled" || !!r.refund_status) ? <ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
+              {r.status==="declined" && !r.refund_status && <p className="plan-note">If you paid against this booking, contact support to reconcile it.</p>}
               <p className="plan-note">This booking no longer holds a seat.</p>
             </article>;
           })}</div>
-        {cancelled.length > cancelledLimit && <button className="btn btn-white" onClick={() => setCancelledLimit(n => n+10)}>Load more cancelled bookings</button>}</section>}
+        {cancelled.length > cancelledLimit && <button className="btn btn-white" onClick={() => setCancelledLimit(n => n+10)}>Load more closed bookings</button>}</section>}
       </section>
       <section hidden={tab !== "saved"} aria-label="Saved events">
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>

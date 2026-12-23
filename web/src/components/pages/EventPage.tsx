@@ -304,7 +304,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     if (!eventRef || !auth.client || !memberId) { setMyReq(null); setAttemptCount(0); return; }
     const seq = ++generation.current;
     auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3)
-      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { const list=data??[]; setMyReq((list.find(r=>r.status!=="cancelled")??list[0]??null) as MyReq); setAttemptCount(list.length); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
+      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { const list=data??[]; setMyReq((list.find(r=>r.status!=="cancelled" && (eventRef!==BOLLYTECH_REF || r.status!=="declined"))??list[0]??null) as MyReq); setAttemptCount(list.length); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
   }, [eventRef, auth.client, memberId]);
   useEffect(() => {
     loadMine();
@@ -367,7 +367,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   }
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
-  const rejoinLimit = bolly && myReq?.status === "cancelled" && attemptCount >= 3;
+  const closedAttempt = myReq?.status === "cancelled" || (e.id === BOLLYTECH_REF && myReq?.status === "declined");
+  const rejoinLimit = bolly && closedAttempt && attemptCount >= 3;
+  const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
   const manual = paid; // All new paid-seat checkout is temporarily manual.
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
@@ -398,6 +400,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     setRequestError("");
     if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
+    if (adminGuestBlocked) return setRequestError("Admin accounts cannot join events as guests. Use Admin Desk.");
     if (rejoinLimit) return setRequestError("You have used both rejoin attempts.");
     if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = bolly ? null : formatSeatIcebreaker(iceQuestion, ice);
@@ -431,7 +434,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       const row = { party_size: bolly ? passSize : friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending",
         companion_name: companionName, companion_phone: companionPhone, ...(bolly ? { bollytech_pass_size: passSize } : {}) };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
-      if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
+      if (myReq && !closedAttempt) { loadMine(); return toast("You already requested this plan. Status refreshed."); }
       const res = myReq && !bolly
         ? await auth.client.from("plan_requests").update(row).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
         : await auth.client.from("plan_requests").insert({ ...row, plan_ref: e.id }).select("id,status,party_size").single();
@@ -454,7 +457,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       if(latest?.status==="approved" && paid && !latest.paid_at)setPaymentOpen(!bolly);
       reportSiteMetric("event", "booking_request");
       gaEvent("seat_request",e.city);
-      if (myReq?.status === "cancelled") gaEvent("seat_rebook",e.city);
+      if (closedAttempt) gaEvent("seat_rebook",e.city);
       if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
       toast(latest?.status==="approved" ? paid ? "Registered · Complete payment" : "Seat confirmed ✓" : latest?.status === "waitlisted" ? "You’re on the waitlist ✓" : manual ? "Booking request received. Check Your Plans, WhatsApp or email after approval." : "Request received ✓");
       return;
@@ -491,12 +494,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     finally { cancelLock.current = false; setCancelling(false); }
   }
 
-  const showStatus = myReq && myReq.status !== "cancelled";
+  const showStatus = myReq && !closedAttempt;
   const lapsed = !!myReq && (!!myReq.auto_closed_at || (state === "ended" && (myReq.status === "pending" || myReq.status === "waitlisted")));
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : adminGuestBlocked ? "Admin only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -619,6 +622,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         <AnimatePresence mode="wait" initial={false}>
           {(bookingError || countsError || accountUnavailable) ? <div key="booking-error" role="alert" className={styles.retry}>Couldn’t check your booking or availability. <button type="button" onClick={retryBooking}>Retry</button></div> : bookingLoading ? <div key="booking-loading" className={styles.bookingLoading} data-signed-in={!!auth.session} role="status" aria-live="polite">Checking your booking and seat availability…</div> : waText ? (
             <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
+          ) : !showStatus && adminGuestBlocked ? (
+            <div key="admin-guest-block" className="status-card s-closed" role="status"><b>Admin accounts cannot join events as guests.</b><p>Manage this event from Admin Desk instead.</p><Link className="btn btn-white btn-sm" href="/admin/">Open Admin Desk →</Link></div>
           ) : !showStatus && closed ? (
             <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               <div className="st-ic">{state === "ended" ? "🏁" : "🔒"}</div>
@@ -653,7 +658,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           ) : (
             <motion.form id="booking-form" className={styles.bookingForm} key="form" onSubmit={request} initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
-              {bolly && myReq?.status==="cancelled" && <div className={styles.rejoinNotice} role="status"><strong>{rejoinLimit?"Rejoin limit reached":`Rejoin available · ${3-attemptCount} left`}</strong><p>{rejoinLimit?"You have already used both rejoin attempts.":"Your previous booking remains cancelled. A new payment is required if you join again. Any earlier verified payment will be refunded separately."}</p><Link href="/saved/">View cancellation &amp; refund history</Link></div>}
+              {bolly && closedAttempt && <div className={styles.rejoinNotice} role="status"><strong>{rejoinLimit?"Rejoin limit reached":`Rejoin available · ${3-attemptCount} left`}</strong><p>{rejoinLimit?"You have already used both rejoin attempts.":"Your previous booking remains closed. A new payment is required if you join again. Check any earlier payment or eligible refund separately in your booking history."}</p><Link href="/saved/">View booking &amp; refund history</Link></div>}
               {bolly && !rejoinLimit && <fieldset className={styles.passes}>
                 <legend>Choose your pass</legend>
                 <p>Instant registration · ₹0 upfront</p>
@@ -678,7 +683,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {paid && !full && !manual && !bolly && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
               <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed || rejoinLimit}>
-                {rejoinLimit ? "Rejoin limit reached" : closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : myReq?.status==="cancelled" ? "Join again" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
+                {rejoinLimit ? "Rejoin limit reached" : closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : closedAttempt ? "Join again" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
               </motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."

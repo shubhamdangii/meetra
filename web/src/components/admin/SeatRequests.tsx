@@ -261,6 +261,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   const requestedSeats = rows?.requested_seats ?? 0;
 
   async function setTo(r: R, s: "approved" | "declined" | "keep") {
+    if (r.plan_ref===BOLLYTECH_REF && r.status==="declined") return;
     if (actionLock.current || !auth.client || (s==="approved"&&!canApproveSeat(r.status,r.party_size,availability)) || (s==="declined"&&!reason)) return;
     actionLock.current = true; setUpdating(true); setFeedback(null);
     const notify = (text: string, error = false) => { setFeedback({ text, error }); };
@@ -377,7 +378,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
           <div className="seat-v3-detail-footer">
             {approvalBlock && review.status !== "approved" && !review.expired && <div className="seat-v3-feedback" role="status">{approvalBlock}{onCapacity && <button type="button" className="btn btn-white btn-sm" onClick={() => onCapacity(review.plan_ref)}>Open event · host & venue</button>}</div>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-            {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
+            {review.plan_ref===BOLLYTECH_REF && review.status==="declined" ? <p className="muted">Closed booking. If the guest rejoins, review the new booking separately.</p> : review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}
