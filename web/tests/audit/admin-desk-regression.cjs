@@ -809,10 +809,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  for(const width of [390,1366])await check('manual UPI admin approval message and final confirmation '+width,async()=>{
    const f=await fixture({width}),p=f.page,s=f.state;
    try{
-     s.plans[3].verified=true;s.plans[3].payment_mode='whatsapp';s.seats[0].phone='+919876543210';
+     Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true,payment_mode:'whatsapp'});s.seats[0].phone='+919876543210';
      await p.reload();
      await p.getByRole('button',{name:/Review request for Test Guest/}).click();
-     await p.getByRole('button',{name:'Approve request',exact:true}).click();
+     await p.getByRole('button',{name:'Approve',exact:true}).click();
      const panel=p.getByRole('region',{name:'Manual UPI payment'});
      await expect(panel).toBeVisible();
      const link=panel.getByRole('link',{name:'Open WhatsApp payment message'});
