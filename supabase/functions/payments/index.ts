@@ -39,40 +39,7 @@ Deno.serve(async (req) => {
     if (!me || me.is_banned) return json(req, { error: "Account not available" }, 403);
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { return json(req, { error: "Invalid request" }, 400); }
-    if (body.action === "order") {
-      const planRef = String(body.plan_ref ?? "");
-      const party = Number(body.party_size ?? 1), requestId = body.request_id == null ? null : Number(body.request_id);
-      if (!/^[a-z0-9][a-z0-9-]{2,120}$/.test(planRef) || !Number.isInteger(party) || party < 1 || party > 2 || (requestId !== null && (!Number.isSafeInteger(requestId) || requestId <= 0))) return json(req, { error: "Invalid event or participant selection" }, 400);
-      if (requestId === null) return json(req, { error: "Request a seat and wait for approval before paying." }, 409);
-      const { data: pay, error } = await admin.rpc("payment_reserve_checkout", {
-        p_user: me.id, p_ref: planRef, p_request: requestId, p_party: party,
-        p_ice: body.icebreaker ? String(body.icebreaker).slice(0,300) : null,
-      });
-      if (error || !pay) return json(req, { error: error?.message ?? "Couldn’t verify this checkout" }, 409);
-      let orderId = String(pay.rzp_order_id);
-      if (orderId.startsWith("pending_")) {
-        // A stable, provider-unique receipt also protects concurrent create calls.
-        const receipt = `mt_${pay.id}`;
-        const response = await provider("/orders", { method:"POST", body:JSON.stringify({amount:pay.amount,currency:"INR",receipt,
-          notes:{plan_ref:pay.plan_ref,user:me.id,payment_row:String(pay.id)}}) });
-        let order = await response.json();
-        if (!response.ok) {
-          const recovery = await provider(`/orders?receipt=${encodeURIComponent(receipt)}&count=100`);
-          const list = await recovery.json();
-          const found = recovery.ok && (list.items ?? []).find((o: Record<string, unknown>) => o.receipt === receipt && o.amount === pay.amount && o.currency === "INR");
-          if (found) order = found;
-        }
-        if ((!response.ok && order.receipt !== receipt) || !/^order_[A-Za-z0-9]+$/.test(String(order.id ?? "")) || order.amount !== pay.amount || order.currency !== "INR")
-          return json(req, { error:"Checkout creation is unconfirmed. Retry shortly using the same participant selection, or contact support.", payment_ref:pay.id }, 409);
-        const attached = await admin.rpc("payment_attach_order", {p_id:pay.id,p_user:me.id,p_order:order.id});
-        if (attached.error) throw attached.error;
-        orderId = order.id;
-      }
-      const { data: priv } = await admin.from("user_private").select("full_name,phone,email").eq("user_id",me.id).maybeSingle();
-      return json(req, { key_id:KEY_ID,order_id:orderId,amount:pay.amount,currency:"INR",name:"minglos",
-        description:`Event seat${pay.party_size>1?" · 2 participants":""}`,
-        prefill:{name:priv?.full_name||me.display_name||"",email:priv?.email||who.user.email||"",contact:priv?.phone||""} });
-    }
+    if (body.action === "order") return json(req,{error:"Online checkout is paused. Check Your Plans for official Minglos payment instructions."},409);
     if (body.action === "verify" || body.action === "status") {
       const orderId = String(body.order_id ?? "");
       if (!/^order_[A-Za-z0-9]+$/.test(orderId)) return json(req,{error:"Invalid order"},400);

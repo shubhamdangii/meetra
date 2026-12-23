@@ -1,5 +1,5 @@
 "use client";
-import { MerchantQR } from "../MerchantQR";
+import { ManualSeatPayment } from "../ManualSeatPayment";
 // Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
 // The assigned host or admin can approve or decline. The waiting list moves by itself, first in first out (database queue),
 // and requests still open at the booking cutoff expire: they get their own section and can't be changed.
@@ -21,7 +21,7 @@ import { useEventLocation } from "@/lib/eventMedia";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number;
+  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null;
 };
 function guestWhatsAppNumber(phone: string | null) {
   const compact = phone?.replace(/[\s()-]/g, "") ?? "";
@@ -33,16 +33,13 @@ const whatsappDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata",
 const whatsappTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-function BookingWhatsApp({ request, event, onPaid }: { request: R; event: MeetEvent | undefined; onPaid?: () => void }) {
+function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; event: MeetEvent | undefined; onPaid?: () => void; onRefunded?: () => void }) {
   const { client } = useAuth();
   const [includeExactVenue, setIncludeExactVenue] = useState(false);
-  const [upiRef,setUpiRef] = useState("");
-  const [recording,setRecording] = useState(false);
-  const [receiptError,setReceiptError] = useState("");
-  const receiptLock=useRef(false);
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
+  if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (!event || request.expired || request.status !== "approved") return null;
   const start = startsAt(event), end = endsAt(event);
   const now = Date.now();
@@ -83,15 +80,7 @@ function BookingWhatsApp({ request, event, onPaid }: { request: R; event: MeetEv
     return `Hey! Quick Minglos reminder 💚 ${timing}\nHope you can make it. See you there! ✨`;
   }
 
-  if(IS_STAGING && event.price > 0 && event.priceType !== "free" && !request.paid_at && event.verified === true) return <MerchantQR key={request.request_id} id={request.request_id} admin onPaid={onPaid} />;
-  if(event.paymentMode==="whatsapp" && !request.paid_at && event.verified === true) {
-    const amount=rupees(event.price*100*request.party_size);
-    const draft=`Hey! Team Minglos here. Your request for ${title} is approved. Amount due: ${amount}. Please pay using the QR we share separately and send your UPI transaction reference. Your booking is confirmed after we verify payment.`;
-    return <section className="seat-v3-detail-section"><h3>WhatsApp payment</h3><p>Amount due: {amount}. Send the official QR separately. Verify the credit in your payment account before recording it; a screenshot alone is not proof.</p>{phone ? <a className="btn btn-ink btn-sm" href={link(draft)} target="_blank" rel="noopener noreferrer">Open payment message on WhatsApp</a> : <p>No valid guest WhatsApp number.</p>}
-      <label>Verified UPI transaction reference<input className="adm-search" value={upiRef} onChange={e=>setUpiRef(e.target.value)} maxLength={32} /></label>
-      <button className="btn btn-white btn-sm" disabled={recording || !/^[A-Za-z0-9]{10,32}$/.test(upiRef.trim())} onClick={async()=>{if(!client||receiptLock.current)return; if(!window.confirm(`Record ${amount} as received? Verify actual bank credit first.`))return;receiptLock.current=true;setRecording(true);setReceiptError("");try{const {error}=await client.rpc("admin_record_whatsapp_payment",{p_id:request.request_id,p_ref:request.plan_ref,p_upi_reference:upiRef.trim()});if(error)setReceiptError(error.message);else onPaid?.();}catch{setReceiptError("Could not verify the recording. Refresh before retrying.");}finally{setRecording(false);receiptLock.current=false;}}}>{recording?"Recording…":"Verify & record payment"}</button>{receiptError&&<p role="alert">{receiptError}</p>}
-    </section>;
-  }
+  if(event.price > 0 && event.priceType !== "free" && !request.paid_at) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title}} onConfirmed={onPaid} />;
   return <section className="seat-v3-detail-section">
     <h3>Guest WhatsApp</h3>
     {!available ? <p className="muted">WhatsApp drafts are available once the guest has a confirmed pass.</p>
@@ -131,7 +120,7 @@ type EmailStatus = {
 };
 
 const DATES = [["upcoming", "Upcoming"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["past", "Past"], ["all", "Any date"], ["pick", "Pick a date…"]] as const;
-const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["approved", "Approved"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
+const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["payment_due", "Awaiting payment"], ["approved", "Approved / held"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -148,7 +137,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   clearScope: () => void;
   onCapacity?: (ref: string) => void;
 }) {   // null = main admin: every city
-  const auth = useAuth(); const { adminById: byId, adminAll, today, confirm } = useApp();
+  const auth = useAuth(); const { adminById: byId, adminAll, today, confirm, toast } = useApp();
   const actionLock = useRef(false);
   const [updating, setUpdating] = useState(false);
   const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
@@ -264,9 +253,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : ["no", "Not paid"];
+    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : ["no", "Not paid"];
   };
-  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
   const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
@@ -318,8 +307,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       {!dashboardScope && <>
         <div className="seat-v3-toolbar">
           <div className="ops-search"><input className="adm-search" aria-label="Search seat requests" placeholder="Search guest or event" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters {showFilters ? "↑" : "↓"}</button></div>
-          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
-          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
+          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["payment_due","Awaiting payment"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
+          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","payment_due","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
         </div>
       </>}
       {!dashboardScope && <div className="sr-filters" hidden={!showFilters}>
@@ -353,7 +342,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
             <span className="seat-v3-pay">{payChip(r)}</span>
             <span className="seat-v3-state">{chip(r)}<small className="muted" style={{ display: "block" }}>Email · {emailLabel(r.request_id)}{emailByRequest.get(r.request_id)?.state_changed_at && ` · ${fmtDT(emailByRequest.get(r.request_id)?.state_changed_at)}`}</small></span>
-            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : "Details"}</span> <span aria-hidden="true">›</span></span>
+            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : r.status==="approved" && !r.paid_at && (evOf(r)?.price??0)>0 && evOf(r)?.priceType!=="free" ? "Payment" : "Details"}</span> <span aria-hidden="true">›</span></span>
           </button></div>)}
         </div>
       )}
@@ -375,7 +364,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{void load();window.dispatchEvent(new Event("city-operations-changed"));}} />
+            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{toast("Payment verified · Seat confirmed");setApprovedDraft(null);setReviewId(null);setStatus("payment_due");void load();window.dispatchEvent(new Event("city-operations-changed"));}} onRefunded={()=>{toast("Actual refund recorded");void load();}} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
@@ -397,7 +386,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}
-              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !!approvalBlock || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve</button>}
+              {review.status==="waitlisted" ? <button type="button" className="ok" disabled={updating||requestQuery.loading||capacity.loading} onClick={()=>setTo(review,"keep")}>Keep on waitlist</button> : review.status !== "approved" && <button type="button" className="ok" disabled={updating || requestQuery.loading || capacity.loading || !!approvalBlock || !canApproveSeat(review.status,review.party_size,availability)} onClick={() => setTo(review, "approved")}>Approve request</button>}
               </div>{declining&&<div><label>Decline reason (internal)<select className="select" value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={updating||!reason} onClick={()=>setTo(review,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={updating} onClick={()=>setDeclining(false)}>Cancel</button></div>}</> : <p className="muted">{capacity.loading?"Checking availability…":"No actions available for this request."}</p>}
             {updating && <p role="status" className="muted">Updating request…</p>}
           </div>
