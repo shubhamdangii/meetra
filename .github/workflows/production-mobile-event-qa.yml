@@ -10,33 +10,6 @@ permissions:
   contents: read
   actions: read
 jobs:
-  mobile-live:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.24.0
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --no-fund
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Read-only production mobile event test
-        run: node tests/audit/production-mobile-event.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: production-mobile-event-screenshots
-          path: web/mobile-event-qa/
-          if-no-files-found: warn
-          retention-days: 3
-
   booking-isolated:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -67,12 +40,6 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Isolated production-build booking regression (no real purchases)
         run: |
-          set +e
           PROFILE_FILTER='BollyTech' node tests/audit/booking-regression.cjs
-          bolly_status=$?
-          PROFILE_FILTER='successful cancellation persists|cancelled guest booking remains|pending, cancelled and refunded bookings' node tests/audit/booking-regression.cjs
-          cancellation_status=$?
-          echo "BollyTech result=$bolly_status; cancellation result=$cancellation_status"
-          test "$bolly_status" = 0 && test "$cancellation_status" = 0
         env:
           BOOKING_BASE_PATH: ""

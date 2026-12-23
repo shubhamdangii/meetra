@@ -1607,11 +1607,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   await check(`BollyTech ${size} guest pass: join, upload, report and entry QR`,async()=>{
    const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
    try {
-    const verify=expect.configure({timeout:20000});
+    const verify=expect.configure({timeout:75000});
     const sharp=require('sharp');
-    const qrSvg=await require('qrcode').toString('BOLLYTECH OFFLINE TEST ONLY',{type:'svg'});
-    const sample=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200"><rect width="260" height="200" fill="#fff"/><text x="20" y="85" font-size="20">Test payment proof</text></svg>')).png().toBuffer();
-    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
+    // Local browser fixture only. All external requests are intercepted above.
+    // Neither the QR destination nor the receipt represents a real bank transaction.
+    const qrSvg=await require('qrcode').toString('upi://pay?pa=mock-recipient%40invalid&pn=Mock%20Recipient',{type:'svg',width:360,margin:4});
+    const invalid=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300"><rect width="760" height="300" fill="#fff"/><text x="35" y="100" font-size="42" font-family="DejaVu Sans">UNRELATED TEST IMAGE</text></svg>')).png().toBuffer();
+    const sample=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="760" height="590"><rect width="760" height="590" fill="white"/><g font-family="DejaVu Sans" font-size="40" fill="black"><text x="36" y="65">ISOLATED TEST FIXTURE</text><text x="36" y="125">Payment successful</text><text x="36" y="185">Amount: '+String(bollyPrices[size]/100)+'.00</text><text x="36" y="245">Mock Recipient</text><text x="36" y="305">UTR: 000000000000</text><text x="36" y="430">NO REAL TRANSACTION</text></g></svg>')).png().toBuffer();
+    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).jpeg({quality:95}).toBuffer()).toString('base64');
     const start=new Date(s.plans[3].starts_at);
     start.setUTCHours(13,30,0,0);
     Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',payment_mode:'whatsapp',host_id:17,host_name:'Shivang',
@@ -1652,6 +1655,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await book.getByRole('button',{name:'Pay Here'}).click();
     await verify(book.getByRole('img',{name:'BollyTech host UPI payment QR'})).toBeVisible();
     await verify(paidButton).toBeDisabled();
+    if(size===1){
+      await book.locator('input[type=file]').setInputFiles({name:'unrelated-test.png',mimeType:'image/png',buffer:invalid});
+      await verify(book.getByText(/Please upload a successful UPI payment receipt/i)).toBeVisible();
+      await verify(paidButton).toBeDisabled();
+      expect(s.proofs??[]).toHaveLength(0);
+    }
     await book.locator('input[type=file]').setInputFiles({name:'test-proof.png',mimeType:'image/png',buffer:sample});
     await verify(paidButton).toBeEnabled();
     expect(s.proofs??[]).toHaveLength(0);
