@@ -1,26 +1,16 @@
-// Renders a standalone host-removal email. Pass christmas: true for the seasonal sign-off.
-// Supply a reason only after verifying it. This template does not send email.
-export function hostAccessRemovedTemplate({ name = "", reason = "", christmas = false } = {}) {
-  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[c]);
-  const firstName = String(name).trim();
-  const greeting = firstName ? `Hi ${firstName},` : "Hi there,";
-  const removal = "We’ve removed your host access for now.";
-  const detail = String(reason).trim();
-  const message = detail ? `${detail} ${detail.endsWith(",") ? removal[0].toLowerCase() + removal.slice(1) : removal}` : removal;
-  const prompt = "Want to host again?";
-  const reply = "Just reply to this email. We’d love to hear from you.";
-  const wish = christmas ? "Wishing you a lovely Christmas! 🎄" : "";
-  const subject = "Your Minglos host access";
-  const body = [greeting, message, `${prompt} ${reply}`, wish, "Warmly,\nTeam Minglos"].filter(Boolean).join("\n\n");
-  const htmlBody = '<div style="background:#f2f5ea;padding:24px;font-family:Arial,sans-serif;color:#304404">' +
-    '<div style="max-width:560px;box-sizing:border-box;margin:auto;background:#fff;border-radius:20px;padding:24px;font-size:16px;line-height:1.55">' +
-    '<h1 style="font-size:28px;line-height:1.2;margin:0 0 16px">minglos.</h1>' +
-    '<span style="display:inline-block;background:#f3ff25;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:bold">HOST ACCESS UPDATED</span>' +
-    `<p>${esc(greeting)}</p><p>${esc(message)}</p>` +
-    `<div style="background:#eef2e3;padding:16px;border-radius:12px"><strong>${prompt}</strong><p style="margin:4px 0 0">${reply}</p></div>` +
-    (wish ? `<p style="margin:14px 0 0">${esc(wish)}</p>` : "") +
-    '<p style="margin:20px 0 0">Warmly,<br><strong>Team Minglos</strong></p></div></div>';
-  return { subject, body, htmlBody };
+const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const clean = value => String(value ?? "").replace(/[\r\n]+/g," ").trim();
+function renderMinglosMail({subject,status,title,message,facts=[],button,link,note="",tone="normal"}) {
+  const colors={normal:["#edf3d8","#304404"],action:["#f1ff45","#304404"],review:["#fff4c9","#514515"],closed:["#f4e9ed","#754258"],important:["#f8e3ec","#8d2257"]};
+  const [bg,ink]=colors[tone]??colors.normal;
+  const rows=facts.filter(([,v])=>v!==null&&v!==undefined&&v!=="");
+  const body=[title,message,...rows.map(([k,v])=>k+": "+v),button&&button+": "+link,note,"Come solo. Meet your people.","Team Minglos","Need help? Reply to this email. support.minglos@gmail.com"].filter(Boolean).join("\n\n");
+  const details=rows.map(([k,v])=>'<tr><td style="padding:9px 0;font-size:13px;color:#68724d;vertical-align:top">'+esc(k)+'</td><td align="right" style="padding:9px 0 9px 12px;font-size:14px;font-weight:bold;color:#304404;vertical-align:top">'+esc(v)+'</td></tr>').join("");
+  const htmlBody='<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f6ee;font-family:Arial,Helvetica,sans-serif;color:#304404"><tr><td align="center" style="padding:18px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:white;border:1px solid #e0e4d3;border-radius:22px;overflow:hidden"><tr><td style="background:#304404;padding:20px 24px;color:#f0ff3f;font-weight:bold;font-size:29px;letter-spacing:-1.8px">minglos<span style="color:#ef3a87">.</span></td></tr><tr><td style="padding:26px 24px 24px"><span style="display:inline-block;padding:7px 10px;font-size:11px;letter-spacing:1px;font-weight:bold;border-radius:16px;background:'+bg+';color:'+ink+'">'+esc(status)+'</span><h1 style="font-size:30px;line-height:1.1;letter-spacing:-1.2px;color:#304404;margin:17px 0 13px;font-weight:bold">'+esc(title)+'</h1><p style="font-size:16px;line-height:1.55;color:#515a3c;margin:0 0 20px">'+esc(message)+'</p>'+(details?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f6ee;border-radius:13px"><tr><td style="padding:9px 15px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">'+details+'</table></td></tr></table>':'')+(button?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px"><tr><td align="center" bgcolor="#efff37" style="border-radius:25px"><a href="'+esc(link)+'" style="display:block;text-decoration:none;font-size:15px;padding:14px 18px;font-weight:bold;color:#304404">'+esc(button)+' &#8594;</a></td></tr></table>':'')+(note?'<p style="font-size:13px;line-height:1.5;color:#68724d;margin:17px 0 0">'+esc(note)+'</p>':'')+'</td></tr><tr><td style="padding:19px 24px;background:#f9faf4;border-top:1px solid #e6e9dc"><p style="font-size:14px;font-weight:bold;margin:0 0 6px;color:#304404">Come solo. Meet your people.</p><p style="font-size:12px;color:#68724d;line-height:1.5;margin:0">Team Minglos · Need help? Reply to this email.<br>support.minglos@gmail.com</p></td></tr></table></td></tr></table>';
+  return {subject:clean(subject),body,htmlBody};
+}
+// Standalone manual email. This template does not send messages.
+export function hostAccessRemovedTemplate({name="",reason="",christmas=false}={}){
+ const who=clean(name);
+ return renderMinglosMail({subject:"Your Minglos host access",status:"HOST ACCESS UPDATED",title:"A quick update.",message:(who?"Hi "+who+", ":"Hi there, ")+(reason?clean(reason)+" ":"")+"we’ve removed your host access for now.",note:"Want to host again? Reply to this email. We’d love to hear from you."+(christmas?" Wishing you a lovely Christmas! 🎄":""),tone:"closed"});
 }

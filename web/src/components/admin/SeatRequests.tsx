@@ -115,6 +115,8 @@ const EMAIL_STATES = {
 const EMAIL_KINDS = {
   requested: "Request received", waitlisted: "Waitlist", payment_pending: "Payment required",
   confirmed: "Seat confirmed", declined: "Declined", cancelled: "Cancelled",
+  payment_review: "Payment proof received", payment_action: "Payment needs review", payment_reminder: "Payment reminder",
+  refund_recorded: "Refund recorded", event_changed: "Event updated", event_cancelled: "Event cancelled",
 } as const;
 type EmailStatus = {
   request_id: number; kind: keyof typeof EMAIL_KINDS;

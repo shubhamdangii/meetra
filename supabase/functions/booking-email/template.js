@@ -1,37 +1,41 @@
-// Drop-in template for the existing booking email relay. Preserve the
-// claimant, dispatcher, finish_booking_email outcomes and all other templates.
-function bookingWaitlistTemplate(job) {
-  if (!job || !["requested", "waitlisted"].includes(job.kind)) return null;
-  const title = String(job.title || "your meetup").replace(/[\r\n]+/g, " ").trim() || "your meetup";
-  const full = job.kind === "waitlisted";
-  const subject = full ? "You're on the waitlist | Minglos" : "Booking request received | Minglos";
-  const intro = full
-    ? "If a seat becomes available, we’ll review your request and email the next steps."
-    : "We’re reviewing your request and will email you the next steps.";
-  const status = full ? "Waiting for availability" : "Awaiting team approval";
-  const spam = "Check Spam, Junk or Promotions if you miss our update.";
-  const url = "https://minglos.in/saved/";
-  const body = [
-    "Hey there!",
-    "We've received your request to join " + title + ".", intro,
-    "Status: " + status + ". Your seat is not confirmed yet.",
-    "For paid meetups, payment is requested only after approval.",
-    spam, "Check your request status: " + url, "Team Minglos 💛"
-  ].join("\n\n");
-  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[c]);
-  const htmlBody = '<div style="background:#f2f5ea;padding:24px;font-family:Arial,sans-serif;color:#304404">' +
-    '<div style="max-width:560px;margin:auto;background:white;border-radius:20px;padding:24px">' +
-    '<h1 style="font-size:28px;margin:0 0 16px">minglos.</h1>' +
-    '<span style="display:inline-block;background:#f3ff25;padding:8px 14px;border-radius:20px;font-weight:bold">' + (full ? 'ON THE WAITLIST' : 'REQUEST RECEIVED') + '</span>' +
-    '<p>Hey there! We’ve received your request to join <strong>' + esc(title) + '</strong>.</p>' +
-    '<p>' + esc(intro) + '</p>' +
-    '<div style="background:#eef2e3;padding:16px;border-radius:12px"><strong>' + esc(status) +
-    '</strong><p style="margin:8px 0 0">Your seat is not confirmed yet. For paid meetups, payment is requested only after approval.</p></div>' +
-    '<p style="background:#fbffc2;padding:14px;border-radius:12px">' + esc(spam) + '</p>' +
-    '<a href="' + url + '" style="display:block;background:#304404;color:#fff;text-align:center;text-decoration:none;padding:14px;border-radius:12px;font-weight:bold">Check your request status</a>' +
-    '<p>Team Minglos 💛</p></div></div>';
-  return { subject, body, htmlBody };
+const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const clean = value => String(value ?? "").replace(/[\r\n]+/g," ").trim();
+function renderMinglosMail({subject,status,title,message,facts=[],button,link,note="",tone="normal"}) {
+  const colors={normal:["#edf3d8","#304404"],action:["#f1ff45","#304404"],review:["#fff4c9","#514515"],closed:["#f4e9ed","#754258"],important:["#f8e3ec","#8d2257"]};
+  const [bg,ink]=colors[tone]??colors.normal;
+  const rows=facts.filter(([,v])=>v!==null&&v!==undefined&&v!=="");
+  const body=[title,message,...rows.map(([k,v])=>k+": "+v),button&&button+": "+link,note,"Come solo. Meet your people.","Team Minglos","Need help? Reply to this email. support.minglos@gmail.com"].filter(Boolean).join("\n\n");
+  const details=rows.map(([k,v])=>'<tr><td style="padding:9px 0;font-size:13px;color:#68724d;vertical-align:top">'+esc(k)+'</td><td align="right" style="padding:9px 0 9px 12px;font-size:14px;font-weight:bold;color:#304404;vertical-align:top">'+esc(v)+'</td></tr>').join("");
+  const htmlBody='<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f6ee;font-family:Arial,Helvetica,sans-serif;color:#304404"><tr><td align="center" style="padding:18px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:white;border:1px solid #e0e4d3;border-radius:22px;overflow:hidden"><tr><td style="background:#304404;padding:20px 24px;color:#f0ff3f;font-weight:bold;font-size:29px;letter-spacing:-1.8px">minglos<span style="color:#ef3a87">.</span></td></tr><tr><td style="padding:26px 24px 24px"><span style="display:inline-block;padding:7px 10px;font-size:11px;letter-spacing:1px;font-weight:bold;border-radius:16px;background:'+bg+';color:'+ink+'">'+esc(status)+'</span><h1 style="font-size:30px;line-height:1.1;letter-spacing:-1.2px;color:#304404;margin:17px 0 13px;font-weight:bold">'+esc(title)+'</h1><p style="font-size:16px;line-height:1.55;color:#515a3c;margin:0 0 20px">'+esc(message)+'</p>'+(details?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f6ee;border-radius:13px"><tr><td style="padding:9px 15px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">'+details+'</table></td></tr></table>':'')+(button?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px"><tr><td align="center" bgcolor="#efff37" style="border-radius:25px"><a href="'+esc(link)+'" style="display:block;text-decoration:none;font-size:15px;padding:14px 18px;font-weight:bold;color:#304404">'+esc(button)+' &#8594;</a></td></tr></table>':'')+(note?'<p style="font-size:13px;line-height:1.5;color:#68724d;margin:17px 0 0">'+esc(note)+'</p>':'')+'</td></tr><tr><td style="padding:19px 24px;background:#f9faf4;border-top:1px solid #e6e9dc"><p style="font-size:14px;font-weight:bold;margin:0 0 6px;color:#304404">Come solo. Meet your people.</p><p style="font-size:12px;color:#68724d;line-height:1.5;margin:0">Team Minglos · Need help? Reply to this email.<br>support.minglos@gmail.com</p></td></tr></table></td></tr></table>';
+  return {subject:clean(subject),body,htmlBody};
 }
-export { bookingWaitlistTemplate };
+const plans="https://minglos.in/saved/";
+const money = n => Number.isInteger(n)&&n>0 ? new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n/100):null;
+const when = value => value&&Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"long",timeStyle:"short"}).format(new Date(value))+" IST":null;
+function bookingEmailTemplate(job) {
+  if(!job)return null;
+  const event=clean(job.title).slice(0,160)||"your meetup";
+  const bolly=job.plan_ref==="x1139-bhilwara-20261226";
+  const party=Number(job.party_size);
+  const pass=bolly&&[1,2,4].includes(party)?party===1?"Solo · 1 person":"Table for "+party:[1,2,4].includes(party)?party+" "+(party===1?"person":"people"):null;
+  const fact=[["Event",event],["Pass",pass],["When",when(job.starts_at)]];
+  const requestNote="Your seat is not confirmed yet. For paid meetups, payment is requested only after approval. Check Spam, Junk or Promotions if you miss our update.";
+  const variants={
+    requested:{subject:"Booking request received | Minglos",status:"REQUEST RECEIVED",title:"You’re on our list.",message:"Hey there! Your request is with our team. We’ll email you when your spot is available.",facts:[...fact,["Status","Awaiting team approval"]],button:"View your request",note:requestNote},
+    waitlisted:{subject:"You're on the waitlist | Minglos",status:"ON THE WAITLIST",title:"You’re on our list.",message:"Hey there! This meetup is full right now. If space opens, our team will review your request.",facts:[...fact,["Status","Waiting for availability"]],button:"View your request",note:requestNote},
+    payment_pending:{subject:"Your seat is held. Complete payment | Minglos",status:"ACTION NEEDED",title:"Almost in.",message:"Hey there! Your seat is reserved. Complete payment from your booking page to confirm your entry.",facts:[...fact,["Amount due",money(job.amount)]],button:"Complete payment",note:"Pay once through the official booking page. Your entry pass unlocks only after payment verification.",tone:"action"},
+    payment_reminder:{subject:"A quick reminder about your payment | Minglos",status:"PAYMENT REMINDER",title:"Still joining us?",message:"Your payment screenshot has not been submitted yet. If you already paid, upload your screenshot now. If you have not paid, open your booking and check availability.",facts:[...fact,["Amount",money(job.amount)]],button:"Open your booking",note:"Do not pay twice. Your entry QR unlocks after verification.",tone:"action"},
+    payment_review:{subject:"Payment proof received | Minglos",status:"UNDER REVIEW",title:"We’ve got it.",message:"Your payment screenshot is submitted. We’ll check the actual bank credit before confirming your seat.",facts:[...fact,["Status","Verification pending"]],button:"Check payment status",note:bolly?"We aim to review within 1 hour. Please do not pay again.":"Please do not pay again while payment is being reviewed.",tone:"review"},
+    payment_action:{subject:"Your payment needs a review | Minglos",status:"ACTION NEEDED",title:"Let’s check your payment.",message:"We could not match your payment yet. Please open your booking and contact the team if you already paid.",facts:fact,button:"Check payment status",note:"Do not pay again. Keep your original bank receipt.",tone:"action"},
+    confirmed:{subject:"You’re in! Your Minglos pass is ready",status:"CONFIRMED",title:"Your seat is yours.",message:"Hey there! You’re confirmed. Come solo or with your group, meet new people and enjoy the plan.",facts:fact,button:"Open your entry pass",note:"Your live QR and updated event details are in Your Plans."},
+    declined:{subject:"Update on your booking | Minglos",status:"BOOKING CLOSED",title:"Not this time.",message:"We couldn’t confirm your seat for this meetup. Check your booking history for the latest details.",facts:fact,button:"View booking history",note:"If you made a payment, contact the team to reconcile it.",tone:"closed"},
+    cancelled:{subject:"Your booking has been cancelled | Minglos",status:"BOOKING CLOSED",title:job.expired?"Your payment window expired.":"Your booking is closed.",message:"Your spot has been released. If you made a payment, our team will review the transaction and any eligible refund.",facts:fact,button:"View booking history",note:bolly?"Eligible refunds have a 24-hour target after cancellation. Bank processing may vary. If you rejoin, a new payment is required.":"Check your booking history for any applicable refund.",tone:"closed"},
+    refund_recorded:{subject:"Your refund has been recorded | Minglos",status:"REFUND RECORDED",title:"Your refund is on its way.",message:"Our team has recorded the returned payment. Please check the account you originally used to pay.",facts:[...fact,["Refund amount",money(job.refund_amount)]],button:"View refund details",note:"Bank processing can vary. Contact support if the credit does not arrive."},
+    event_changed:{subject:"Important: your event details changed | Minglos",status:"IMPORTANT UPDATE",title:"A quick change of plan.",message:"Your event details have been updated. Please review the latest information before heading out.",facts:fact,button:"View updated details",note:"Your Plans contains the latest time and venue.",tone:"important"},
+    event_cancelled:{subject:"Important: your Minglos event was cancelled",status:"EVENT CANCELLED",title:"A change of plan.",message:"The organizer has cancelled this event. Please do not travel to the venue or make further payment.",facts:[["Event",event]],button:"View booking details",note:"Check Your Plans for applicable refund updates.",tone:"closed"},
+  };
+  const v=Object.hasOwn(variants,job.kind)?variants[job.kind]:null;
+  return v?renderMinglosMail({...v,link:plans}):null;
+}
+function bookingWaitlistTemplate(job){return job&&["requested","waitlisted"].includes(job.kind)?bookingEmailTemplate(job):null;}
+export { bookingEmailTemplate, bookingWaitlistTemplate };

@@ -573,3 +573,10 @@ All items below are pending, not verified.
 - [ ] QR opened, proof submitted, actual payment / legacy gateway record: never auto-release; check races between first QR open and expiry, and after cutoff. Admin can reconcile possible payment.
 - [ ] Existing holds and paid bookings unchanged; other events retain their prior policy.
 - [ ] Customer payment summary and history omit hash-prefixed booking numbers. No manual QA performed by assistant.
+
+### Premium essential email policy (24 Dec 2026)
+- [ ] All existing booking, reminder and role emails render HTML, with accessible text fallback; no customer booking numbers in template copy.
+- [ ] Instant acceptance sends only the current approval/payment email. Manual requests and waitlist changes don't repeatedly email. Confirmed guests receive only the 24-hour reminder.
+- [ ] New BollyTech unpaid seat with no proof gets one reminder around 30 minutes after approval; no reminder after proof, payment, cancellation or cutoff. Do not pay twice.
+- [ ] Verified screenshot submission, actionable unmatched payment, confirmation, actual refund recorded and material event updates generate the correct mail; superseded jobs are skipped.
+- [ ] Review exact SQL and deploy updated Edge Functions before migration; confirm authorized Gmail relay renders HTML (no real sends or manual tests run by assistant).
