@@ -31,3 +31,5 @@
 .reviewIcon {display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#dbeebc; color:#345009; font-weight:800;}
 .onsite .refresh {font-size:13px; min-height:44px; justify-self:center; text-underline-offset:3px;}
 @media(max-width:390px){.onsite{padding:12px;}}
+
+.proofAccepted {padding:9px 11px; background:#eef7df; border-radius:9px; color:#345009;font-weight:650;}

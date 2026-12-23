@@ -23,3 +23,6 @@ web/public/mobile-images/
 
 web/public/public-image-variants/
 web/public/app-version.json
+
+# Self-hosted OCR assets, copied from pinned packages at build time
+web/public/payment-ocr/

@@ -65,6 +65,7 @@ const CSP = [
   `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")} https://*.razorpay.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com`,
   `media-src 'self' blob: ${supabase}`,   // Secret Santa gift-opening videos (private, signed links)
   "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://maps.google.com https://www.google.com",   // payment window + exact-location map
+  "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -5,6 +5,7 @@ import { CONFIG } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { useAuth } from "./AuthProvider";
 import styles from "./ManualSeatPayment.module.css";
+import { screenPaymentProof } from "@/lib/payment-proof-ocr";
 
 type Snapshot = {
   instant?: boolean; image_review?: boolean; onsite?: boolean; qr_ready?: boolean;
@@ -56,7 +57,9 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
   const [proof,setProof]=useState<{photo:string;token:string;submitted:string}|null>(null);
   const [upload,setUpload]=useState(false);
   const [paymentQr,setPaymentQr]=useState<string|null>(null);
-  const [selectedProof,setSelectedProof]=useState<File|null>(null);
+  const [selectedProof,setSelectedProof]=useState<string|null>(null);
+  const [scanning,setScanning]=useState(false);
+  const [proofMessage,setProofMessage]=useState("");
   const locked=useRef(false);
   const generation=useRef(0);
   const confirmed=useRef(onConfirmed);confirmed.current=onConfirmed;
@@ -74,11 +77,28 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     }catch{if(mine===generation.current)setError("Payment details could not be loaded. Refresh or contact Minglos; do not pay again.");}
   },[client,id,staff]);
   useEffect(()=>{
-    setProof(null);setUpload(false);setPaymentQr(null);setSelectedProof(null);++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);locked.current=false;setBusy(false);
+    setProof(null);setUpload(false);setPaymentQr(null);setSelectedProof(null);setProofMessage("");setScanning(false);++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);locked.current=false;setBusy(false);
     void load();
     const timer=window.setInterval(()=>{if(!document.hidden)void load();},20000);
     return()=>{++generation.current;window.clearInterval(timer);};
   },[load,me?.id]);
+
+  async function checkScreenshot(file?: File) {
+    if (!file || !paymentQr || !snapshot || locked.current) return;
+    const mine=++generation.current;
+    locked.current=true;setBusy(true);setScanning(true);setSelectedProof(null);setProofMessage("");setError("");
+    try {
+      const encoded=await paymentImage(file);
+      await screenPaymentProof(encoded,paymentQr,snapshot.paise);
+      if(mine!==generation.current)return;
+      setSelectedProof(encoded);
+      setProofMessage("Receipt looks valid · "+Math.ceil(encoded.length*3/4/1024)+" KB");
+    } catch(e) {
+      if(mine===generation.current)setError(e instanceof Error&&e.message?e.message:"Choose a clear JPEG, PNG or WebP receipt.");
+    } finally {
+      if(mine===generation.current){locked.current=false;setBusy(false);setScanning(false);}
+    }
+  }
 
   async function screenshot(file?:File){
     if(!client||locked.current)return;
@@ -90,13 +110,14 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         if(error||!data?.photo)throw Error();
         if(mine===generation.current){setMatched(false);setProof(data);}
       }else{
-        const encoded=await paymentImage(file);
+        const encoded=snapshot?.onsite?selectedProof:await paymentImage(file);
+        if(!encoded)throw Error();
         if(generation.current!==mine)return;
         const {data,error}=await client.rpc("submit_seat_proof",{p_id:id,p_image:encoded});
         if(error||!data)throw Error();
         if(mine===generation.current){
           setSnapshot(data as Snapshot);
-          setSelectedProof(null);
+          setSelectedProof(null);setProofMessage("");
           setPaymentQr(null);
         }
       }
@@ -173,11 +194,13 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
               <a className="linkish" download="bollytech-payment-qr.jpg" href={paymentQr}>Save QR for your UPI app</a>
               <label>Upload payment screenshot
                 <small>Include the amount, recipient and transaction time. Your screenshot is visible to authorized reviewers.</small>
-                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>setSelectedProof(event.target.files?.[0]??null)}/>
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void checkScreenshot(file);}}/>
               </label>
+              {scanning&&<p role="status">Reading receipt…</p>}
+              {proofMessage&&<p className={styles.proofAccepted} role="status">{proofMessage}</p>}
             </div>}
             <button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy||!selectedProof||!paymentQr}
-              onClick={()=>void screenshot(selectedProof??undefined)}>{busy&&selectedProof?"Submitting…":"I Have Paid"}</button>
+              onClick={()=>void screenshot()}>{scanning?"Checking screenshot…":busy&&selectedProof?"Submitting…":"I Have Paid"}</button>
           </> : !snapshot.warning&&<p role="status">Payment QR is being prepared. Refresh here before making any payment.</p>}</>
           :snapshot.instant && snapshot.reported_at?<p role="status"><strong>Screenshot received ✓</strong> We aim to review within one hour. Once approved, find your entry QR in Your Plans. Check email or WhatsApp for updates. Please don’t pay again.</p>
           :snapshot.instant && snapshot.available && snapshot.prepared?<><p>Pay {amount} once using the QR sent by Minglos.</p>

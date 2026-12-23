@@ -4,6 +4,8 @@
   "private": true,
   "description": "meetra: hosted meetups for people coming solo (Next.js static site for GitHub Pages)",
   "scripts": {
+    "predev": "node scripts/prepare-payment-ocr.mjs",
+    "prebuild": "node scripts/prepare-payment-ocr.mjs",
     "dev": "node scripts/gift-sport-covers.mjs && node scripts/images-manifest.mjs && node scripts/game-covers.mjs && node scripts/mobile-images.mjs && next dev -p 3000",
     "build": "node scripts/prepare-app-version.mjs && node scripts/carousel-covers.mjs && node scripts/public-image-variants.mjs && node scripts/gift-sport-covers.mjs && node scripts/images-manifest.mjs && node scripts/game-covers.mjs && node scripts/mobile-images.mjs && next build && node scripts/fix-export.mjs",
     "start": "npx serve@14.2.4 out -l 3000",
@@ -33,6 +35,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "framer-motion": "14.10.1",
     "jsqr": "1.4.0",
     "next": "16.4.5",
@@ -40,6 +43,7 @@
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tesseract.js": "7.0.0",
     "three": "0.187.0"
   },
   "devDependencies": {
