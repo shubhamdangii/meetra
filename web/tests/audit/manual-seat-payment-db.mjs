@@ -232,7 +232,7 @@ try{
  insert into public.main_admin_emails values('c@example.test');
  -- This fixture has no cohosts; emulate the empty result only.
  create function private.event_cohosts_active(text,bigint) returns table(cohost_id bigint)
- language sql stable as $select null::bigint where false$;
+ language sql stable as $fixture$select null::bigint where false$fixture$;
  `);
  await db.exec(await migration("20261224100000_bollytech_rejoins_and_refund_review"));
  await db.exec(await migration("20261224110000_booking_eligibility"));

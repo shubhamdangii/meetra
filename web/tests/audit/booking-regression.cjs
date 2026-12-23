@@ -1671,7 +1671,7 @@ let passed=0;const failures=[];
     expect(s.proofs??[]).toHaveLength(0);
     await paidButton.click();
     await verify.poll(()=>s.proofs?.length??0,{message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
-    await verify(book.getByText(/We aim to review it within one hour/)).toBeVisible();
+    await verify(book.getByText(/Screenshot received\. We aim to verify it within 1 hour\./)).toBeVisible();
     expect(s.proofs).toHaveLength(1);
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
