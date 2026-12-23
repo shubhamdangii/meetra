@@ -917,7 +917,7 @@ const CircularCarousel = ({
             draggable={false}
             decoding="async"
             loading={index < preloadCards ? undefined : "lazy"}
-            style={photoStyle}
+            style={item.src.endsWith('/bollytech-bhilwara-20261226/ring.webp') ? {...photoStyle,objectFit:"contain",backgroundColor:"#c9de36",boxSizing:"border-box",paddingBottom:cardH*0.165} : photoStyle}
           /> : <span className="circular-carousel__fallback" style={photoStyle}>{item.fallback}</span>}
           {gone && (
             <img

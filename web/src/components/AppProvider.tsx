@@ -381,7 +381,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {ask && (
+        {ask?.reason && <CancelBooking ask={ask} reason={reason} change={setReason} answer={answer} />}
+        {ask && !ask.reason && (
           <motion.div className="cfm-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => answer(false)}>
             <motion.div className={`cfm ${tone.surface} ${ask.danger ? tone.red : tone.green}`} role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" onClick={(e) => e.stopPropagation()}
               initial={{ y: 60, scale: 0.9, rotate: -2, opacity: 0 }} animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
@@ -389,7 +390,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               <motion.span className="cfm-ic" aria-hidden="true" initial={{ scale: 0.3, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 12, delay: 0.08 }}>{ask.icon ?? (ask.danger ? "⚠️" : "🤔")}</motion.span>
               <h3 id="cfm-t">{ask.title}</h3>
               {ask.body && <p style={{color:"var(--popup-muted)"}}>{ask.body}</p>}
-              {ask.reason && <label className="field" style={{textAlign:"left"}}>Reason (optional)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Prefer not to say</option><option value="schedule">Schedule changed</option><option value="personal">Personal reasons</option><option value="transport">Travel or transport</option><option value="changed_mind">Changed my mind</option><option value="other">Other</option></select></label>}
+
               <div className="cfm-btns">
                 <button type="button" className="btn btn-white" onClick={() => answer(false)} autoFocus>{ask.cancel ?? "Go back"}</button>
                 <button type="button" className={`btn ${ask.danger ? "btn-danger" : "btn-ink"}`} onClick={() => answer(true)}>{ask.ok ?? "Yes"}</button>
@@ -400,4 +401,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
     </AppCtx.Provider>
   );
+}
+
+function CancelBooking({ask,reason,change,answer}:{ask:ConfirmOpts;reason:string;change:(value:string)=>void;answer:(ok:boolean)=>void}){
+  const [final,setFinal]=useState(false);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const keep=useRef<HTMLButtonElement>(null);
+  const armed=useRef(0);
+  useEffect(()=>{
+    const el=dialog.current;
+    if(!el)return;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  useEffect(()=>{keep.current?.focus({preventScroll:true});},[final]);
+  return <dialog ref={dialog} aria-labelledby="cancel-heading" aria-describedby="cancel-consequence" onCancel={e=>{e.preventDefault();answer(false);}}
+    style={{margin:"auto",width:"min(92vw,420px)",maxHeight:"85dvh",padding:"clamp(16px,5vw,24px)",background:"#fff",color:"#283a09",border:0,borderRadius:24,boxShadow:"0 18px 80px #18240544",textAlign:"left",overflowY:"auto",overscrollBehavior:"contain"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+      <strong style={{fontSize:12,letterSpacing:1.2,color:"#a11848"}}>{final?"FINAL CHECK":"YOUR BOOKING"}</strong>
+      <button className="btn btn-white btn-sm" type="button" aria-label="Close and keep booking" style={{minWidth:44,padding:0}} onClick={()=>answer(false)}>×</button>
+    </div>
+    <h3 style={{fontSize:"clamp(21px,5.8vw,26px)",lineHeight:1.14,margin:"12px 0"}} id="cancel-heading">{final?"Are you sure about this?":ask.title}</h3>
+    <p id="cancel-consequence" style={{fontSize:15,lineHeight:1.5,margin:"0 0 16px",color:"#465135"}}>{ask.body}</p>
+    {!final&&<label style={{display:"grid",gap:8,fontWeight:700,fontSize:14}}>Reason (optional)
+      <select style={{width:"100%",minWidth:0,minHeight:48,fontSize:16,color:"#243508",WebkitTextFillColor:"#243508",backgroundColor:"#f6f8ef",border:"1px solid #abb49b",borderRadius:14,padding:"10px 12px",colorScheme:"light"}} value={reason} onChange={e=>change(e.target.value)}><option value="">Prefer not to say</option><option value="schedule">Schedule changed</option><option value="personal">Personal reasons</option><option value="transport">Travel or transport</option><option value="changed_mind">Changed my mind</option><option value="other">Other</option></select></label>}
+    <div style={{display:"grid",gap:10,marginTop:18}}>
+      <button ref={keep} className="btn btn-sun" type="button" onClick={()=>answer(false)}>Keep my spot</button>
+      <button type="button" className="btn btn-white" style={{color:"#a11848",borderColor:"#ebbecb"}} onClick={()=>{
+        if(!final){armed.current=Date.now()+450;setFinal(true);}
+        else if(Date.now()>=armed.current)answer(true);
+      }}>{final?"Confirm cancellation":"Yes, cancel"}</button>
+    </div>
+  </dialog>;
 }

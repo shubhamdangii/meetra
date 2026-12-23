@@ -648,7 +648,7 @@ function LandingPlanSummary({ card, today, now, counts }: {
   const { event } = card;
   return <>
     <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
+    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span style={{marginInlineStart:5}}>{event.id==="x1139-bhilwara-20261226"?"per person · Pay later":bookingPriceLabel(event)}</span></p>
     {bookingState(event, now) === "open" && <LandingSeatCount event={event} counts={counts} />}
   </>;
 }
@@ -671,7 +671,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   };
   const action = card.kind === "host" ? "Become a host" : card.kind === "idea" ? "Discover ideas"
     : !open || !event ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
-    : hasFreeBooking(event) ? "Request a free seat" : "Request seat for free";
+    : hasFreeBooking(event) ? "Request a free seat" : event.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
   const dateLinks = cards.filter(item => item.kind === "event" && bookingState(item.event, now) === "open" &&
     related.some(other => other.id !== item.event.id && eventSeriesKey(other) === eventSeriesKey(item.event) && bookingState(other, now) === "open"));
 
@@ -682,7 +682,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
       <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
-          src: carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
+          src: item.kind==="event" && item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),

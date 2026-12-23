@@ -425,7 +425,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : "Request seat for free";
+    : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -536,7 +536,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const booking = (
     <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
       {!ended && <div className={`book-top ${styles.priceBand}${freeBooking ? " free-booking-band" : ""}${manual ? " "+styles.manualPrice : ""}`}>
-        {manual ? <><div className={styles.fee}><div className="amt">{bookingPriceText(e)}</div><small>per person</small></div><div className={styles.availability}><span className={styles.payLaterTag}>Free seat request</span>{bookingSummary && <small>{bookingSummary}</small>}</div></> : <>
+        {manual ? <><div className={styles.fee}><div className="amt">{bookingPriceText(e)}</div><small>per person</small></div><div className={styles.availability}><span className={styles.payLaterTag}>₹0 due now</span>{bookingSummary && <small>{bookingSummary}</small>}</div></> : <>
         <div><div className="amt">{bookingPriceText(e)}</div>
           {desktop && <small>{myReq?.paid_at ? "Current event fee" : bookingPriceLabel(e)}</small>}
         </div><div>
@@ -602,7 +602,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {paid && !full && manual && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in to request for free") : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : "Request seat for free"}{closed || busy ? "" : " →"}</motion.button>
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>{closed ? "Requests are closed" : busy ? "Sending…" : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now"}{closed || busy ? "" : " →"}</motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled
                 ? "Contact the team to request a seat. Pay only after confirmation."
                 : paid ? "Pay only if a seat opens and you’re approved."
@@ -634,7 +634,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {booking}
               <nav className={styles.detailLinks} aria-label="Event section links">
                 <a href="#event-details">Details</a>
-                {previewStrip && <a href="#preview-photos">Event preview</a>}
+                {previewStrip && <a href="#preview-photos">{bolly?"Party moodboard":"Event preview"}</a>}
                 {photoStrip && <a href="#photos">{media ? "Past photos" : "Photos"}</a>}
                 {!ended && <a href="#before">Before you go</a>}
               </nav>
@@ -650,7 +650,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             </section>
             {venue}
           </div>
-          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>Event preview photos</h2><p>{bolly ? "AI previews · Venue and drinks may vary." : "Promotional photos, not actual meetup memories."}</p>{previewStrip}</section>}
+          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>{bolly?"Party moodboard":"Event preview photos"}</h2>{!bolly && <p>Promotional photos, not actual meetup memories.</p>}{previewStrip}</section>}
           {photoStrip && <section className={styles.desktopPhotos} id="photos" aria-labelledby="event-photos-title">
             <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : "Event photos"}</h2>
             {media && <p>{media.pastLabel}</p>}
@@ -664,7 +664,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             {!ended && <section className={styles.detailCard} id="before" aria-labelledby="before-title">
               <h2 id="before-title">Before you go</h2>
               <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
-              <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p></details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{bolly?<p>Register, get the QR on WhatsApp, then upload a payment screenshot. Once approved, your pass appears in Your Plans.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
               <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}
@@ -678,7 +678,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {poster}
               <EventIntro key={e.id} text={introText} />{tableOptions}
               {workshopInclusions}
-              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary><p>{bolly ? "AI previews · Venue and drinks may vary." : "Promotional photos, not actual meetup memories."}</p>{previewStrip}</details>}
+              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>{bolly?"Party moodboard":"Event preview photos"}</summary>{!bolly && <p>Promotional photos, not actual meetup memories.</p>}{previewStrip}</details>}
               {photoStrip && <details className={styles.disclosure} id="photos">
                 <summary>{media?.pastLabel ?? "Event photos"}</summary>
                 {photoStrip}
@@ -710,7 +710,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bookingPriceText(e)}</b> <small className="muted">{bookingPriceLabel(e)}</small></div><a tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bookingPriceText(e)}</b> <small className="muted">{bolly?"per person · Pay later":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
 
     </div>
   );
