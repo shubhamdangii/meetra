@@ -136,7 +136,12 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
           setPaymentQr(null);setRejectionToken(null);
         }
       }
-    }catch{if(mine===generation.current)setError(staff?"Couldn’t load proof. Check admin access and refresh.":"Couldn’t save the screenshot. Try a smaller PNG, JPEG or WebP, or contact Minglos. Don’t pay again.");}
+    }catch{if(mine===generation.current){
+      if(!staff&&snapshot?.state==="proof_rejected"){
+        setPaymentQr(null);setRejectionToken(null);setSelectedProof(null);setProofMessage("");
+        setError("Couldn’t submit the corrected receipt. Reopen the upload and try again, or contact Minglos. Don’t pay again.");
+      }else setError(staff?"Couldn’t load proof. Check admin access and refresh.":"Couldn’t save the screenshot. Try a smaller PNG, JPEG or WebP, or contact Minglos. Don’t pay again.");
+    }}
     finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
   }
 
@@ -244,7 +249,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         {!staff?<>
           {snapshot.onsite&&snapshot.state==="proof_rejected"?<>
             <div className={styles.reviewState} role="status"><div><strong>Corrected screenshot needed</strong><p>Do not pay again. Upload a clearer receipt for your existing payment. Your entry QR stays locked until verification.</p></div></div>
-            {!snapshot.replacement_available?<p role="status">Receipt replacement is unavailable now. Contact Minglos for payment reconciliation.</p>:!paymentQr?<button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy} onClick={()=>void openReplacementReceipt()}>Upload corrected screenshot</button>:<div className={styles.verify}>
+            {!snapshot.replacement_available?<p role="status">Receipt replacement is unavailable now. Contact Minglos for payment reconciliation.</p>:(!paymentQr||!rejectionToken)?<button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy} onClick={()=>void openReplacementReceipt()}>Upload corrected screenshot</button>:<div className={styles.verify}>
               <label>Upload corrected payment screenshot
                 <small>Include the amount, recipient and transaction time. Hide unrelated details.</small>
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void checkScreenshot(file);}}/>
