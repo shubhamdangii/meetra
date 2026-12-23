@@ -52,6 +52,10 @@ const BOLLYTECH_PASSES = [
 const BOLLYTECH_PHOTOS = ["dancefloor", "friends", "toast", "coolers"].map(
   name => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/${name}.webp`
 );
+const RIOT_ICON_PATH = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/event-riot`;
+function RiotEmoji({ name }: { name: "party" | "music" | "cheers" | "sparkles" }) {
+  return <img className={styles.riotEmoji} src={`${RIOT_ICON_PATH}/${name}.webp`} alt="" aria-hidden="true" width={48} height={48} decoding="async" />;
+}
 type BollyTechPassSize = (typeof BOLLYTECH_PASSES)[number]["size"];
 type JoinMode = "review" | "instant" | "invite";
 
@@ -74,6 +78,9 @@ function PartyMoodboard() {
     }}>
       <img src={BOLLYTECH_PHOTOS[active]} alt={labels[active]} loading="lazy" decoding="async" width={700} height={400}/>
     </figure>
+    <div className={styles.moodThumbs} aria-label="Moodboard images">
+      {labels.map((label,index) => <button key={label} type="button" aria-label={`Show ${label.toLowerCase()}`} aria-pressed={active === index} onClick={() => setActive(index)}><img src={BOLLYTECH_PHOTOS[index]} alt="" width={180} height={100} loading="lazy" decoding="async"/><span>{label}</span></button>)}
+    </div>
     <div className={styles.moodControls}>
       <button type="button" className="btn btn-white btn-sm" disabled={active === 0} onClick={() => move(-1)}>Previous</button>
       <span aria-live="polite">{active + 1} / {labels.length}</span>
@@ -576,8 +583,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const heading = (
     <div className={`ev-head ${styles.heading}`}>
       <div>
-        <motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{desktop ? title : e.title}</motion.h1>
-        {desktop && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+        <div className={styles.riotTitle}><motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{bolly ? title : desktop ? title : e.title}</motion.h1>{bolly && <RiotEmoji name="party"/>}</div>
+        {(desktop || bolly) && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {phase === "upcoming" && <StartCountdown start={startsAt(e).getTime()} />}
         {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · {closed ? "booking closed" : "booking open"}</> : "Ended"}</span>}
         <div className={`${styles.facts} mg-event-facts`}>
@@ -599,7 +606,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const poster = ended ? (pastPhoto && <div className="ev-hero">
     <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
   </div>) : (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" style={{display:"block",width:"100%",height:"100%",maxHeight:"72svh",objectFit:"contain",borderRadius:20}} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a className={styles.riotPoster} href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><span className={styles.riotBackdrop} aria-hidden="true" style={{backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp")`}}/><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" width={1086} height={1448} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
@@ -674,7 +681,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
               {bolly && closedAttempt && <div className={styles.rejoinNotice} role="status"><strong>{rejoinLimit?"Rejoin limit reached":`Rejoin available · ${3-attemptCount} left`}</strong><p>{rejoinLimit?"You have already used both rejoin attempts.":"Your previous booking remains closed. A new payment is required if you join again. Check any earlier payment or eligible refund separately in your booking history."}</p><Link href="/saved/">View booking &amp; refund history</Link></div>}
               {bolly && !rejoinLimit && <fieldset className={styles.passes}>
-                <legend>Choose your pass</legend>
+                <legend>Choose your pass <RiotEmoji name="sparkles"/></legend>
                 <p>Instant registration · ₹0 upfront</p>
                 {BOLLYTECH_PASSES.map(pass => <label key={pass.size}>
                   <input type="radio" name="bollytech-pass" checked={pass.size === passSize} onChange={() => selectPass(pass.size)}/>
@@ -712,7 +719,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   );
 
   return (
-    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${desktop ? styles.desktopPage : ""}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
@@ -738,7 +745,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
           </DesktopEventHero>
           <div className={styles.detailGrid} id="event-details">
             <section className={styles.detailCard} aria-labelledby="expect-title">
-              <h2 id="expect-title">What to expect</h2>
+              <h2 id="expect-title">What to expect {bolly && <RiotEmoji name="music"/>}</h2>
               <EventIntro key={e.id} text={introText} desktop />
               {workshopInclusions}
               {agenda}
@@ -746,7 +753,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             </section>
             {venue}
           </div>
-          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>{bolly?"Party moodboard":"Event preview photos"}</h2>{!bolly && <p>Promotional photos, not actual meetup memories.</p>}{previewStrip}</section>}
+          {previewStrip && <section className={styles.desktopPhotos} id="preview-photos"><h2>{bolly?"Party moodboard":"Event preview photos"} {bolly && <RiotEmoji name="cheers"/>}</h2>{previewStrip}</section>}
           {photoStrip && <section className={styles.desktopPhotos} id="photos" aria-labelledby="event-photos-title">
             <h2 id="event-photos-title">{media ? "A look at our last Bhilwara meetup" : "Event photos"}</h2>
             {media && <p>{media.pastLabel}</p>}
@@ -769,19 +776,20 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       ) : (
         <>
           {heading}
+          {bolly && poster}
           <div className={`ev-layout ${styles.layout}`}>
             <div>
-              {poster}
+              {!bolly && poster}
               <EventIntro key={e.id} text={introText} />
               {workshopInclusions}
-              {previewStrip && <details className={styles.disclosure} id="preview-photos" open={bolly || undefined}><summary>{bolly?"Party moodboard":"Event preview photos"}</summary>{!bolly && <p>Promotional photos, not actual meetup memories.</p>}{previewStrip}</details>}
+              {previewStrip && <details className={styles.disclosure} id="preview-photos" open={bolly || undefined}><summary>{bolly?"Party moodboard":"Event preview photos"} {bolly && <RiotEmoji name="cheers"/>}</summary>{previewStrip}</details>}
               {photoStrip && <details className={styles.disclosure} id="photos">
                 <summary>{media?.pastLabel ?? "Event photos"}</summary>
                 {photoStrip}
               </details>}
               {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
               {whoComing}
-              {hostDetails && (announcedHost ? <section className={styles.mobileHostPreview} id="host" aria-label="Meet your host"><h2>Meet your host</h2>{hostDetails}</section> : <details className={styles.disclosure} id="host"><summary>Host profile and reviews</summary>{hostDetails}</details>)}
+              {hostDetails && (announcedHost ? <section className={styles.mobileHostPreview} id="host" aria-label="Meet your host"><h2>Meet your host</h2>{hostDetails}</section> : <details className={styles.disclosure} id="host" open={bolly || undefined}><summary>Host profile and reviews</summary>{hostDetails}</details>)}
               {venue}
               {!ended && <details className={styles.disclosure} id="before">
                 <summary>Before you go</summary>

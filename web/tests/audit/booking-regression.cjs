@@ -1622,6 +1622,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     },uid[0]);
     await p.goto(base+'/event/?id='+bollyRef);
     await verify(p.getByRole('heading',{name:'BollyTech Pre-New Year Party'})).toBeVisible();
+    const mood=p.locator('#preview-photos');
+    await verify(mood.getByRole('button',{name:'Show bring your people'})).toBeVisible();
+    await mood.getByRole('button',{name:'Show bring your people'}).click();
+    await verify(mood.getByRole('img',{name:'Bring your people'})).toBeVisible();
+    await mood.getByRole('button',{name:'Previous',exact:true}).click();
+    await verify(mood.getByRole('img',{name:'On the dance floor'})).toBeVisible();
+    await verify.poll(()=>p.locator('.ev-hero').first().evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.width-r.height)<4})).toBe(true);
+    await verify.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+
     await verify(p.getByRole('link',{name:'Open venue pin in Google Maps'})).toHaveAttribute('href',/25[.]367055%2C74[.]626289/);
     await verify(p.locator('#book textarea')).toHaveCount(0);
     await p.getByRole('radio',{name:new RegExp(name)}).check();

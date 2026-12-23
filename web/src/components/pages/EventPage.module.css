@@ -290,3 +290,107 @@
 .rejoinNotice {display:grid; gap:6px; border:1px solid #dce2c4; background:#f5f8e8; padding:12px; border-radius:12px;}
 .rejoinNotice p {margin:0; font-size:14px; line-height:1.45;}
 .rejoinNotice a {font-size:13px; text-decoration:underline;}
+
+
+/* Ticket Riot: event-page-only skin. The shared navigation, booking logic and
+   payment dialog keep their existing structure and behavior. */
+.ticketRiot {
+  --riot-paper:#fffdf1; --riot-ink:#191b13; --riot-lime:#c9ff43;
+  --riot-pink:#f9baed; --riot-coral:#ff7b4b; --riot-gold:#f4ad29;
+  color:var(--riot-ink);
+}
+:global(body):has(.ticketRiot) {background:#f9f6ea}
+.ticketRiot .toolbar {border-bottom:2px solid var(--riot-ink); margin-bottom:14px; gap:6px}
+.ticketRiot .actions button {border:2px solid var(--riot-ink);border-radius:2px;box-shadow:2px 2px var(--riot-ink);background:var(--riot-paper)}
+.riotTitle {display:flex;align-items:center;gap:12px;min-width:0}
+.riotTitle h1 {min-width:0;flex:1}
+.ticketRiot .heading:global(.ev-head) h1 {
+  font-family:Impact,"Arial Black",system-ui,sans-serif;
+  font-weight:900;letter-spacing:-.045em;line-height:1.03;
+  text-transform:uppercase;text-wrap:pretty;color:var(--riot-ink)
+}
+.bollyRiot .heading:global(.ev-head) h1 {font-size:clamp(36px,8.5vw,76px);line-height:.98}
+.ticketRiot .subtitle {display:inline-block;background:var(--riot-pink);border:2px solid var(--riot-ink);padding:4px 9px;color:var(--riot-ink);font-size:clamp(13px,2vw,18px);font-weight:800;line-height:1.2;transform:rotate(-1deg);margin-block:8px}
+.riotEmoji {display:inline-block;vertical-align:middle;width:36px;height:36px;object-fit:contain;flex-shrink:0}
+.riotTitle .riotEmoji {width:clamp(46px,12vw,77px);height:clamp(46px,12vw,77px);transform:rotate(12deg)}
+.ticketRiot .facts {color:var(--riot-ink);gap:5px 12px}
+.ticketRiot .facts > div {min-width:0}
+.ticketRiot .facts svg {box-sizing:content-box;background:var(--riot-gold);padding:4px;border:1.5px solid var(--riot-ink);border-radius:2px}
+.ticketRiot .heading :global(.meta) {border-top:2px dotted var(--riot-ink);padding-top:8px}
+.ticketRiot .headingAvatars :global(.av) {border-color:var(--riot-ink);border-radius:3px}
+.ticketRiot :global(.ev-hero) {border:2px solid var(--riot-ink);border-radius:2px;box-shadow:5px 5px var(--riot-gold);overflow:hidden}
+.riotPoster {
+  display:grid;place-items:center;isolation:isolate;position:relative;overflow:hidden;
+  aspect-ratio:1; width:100%;background:#191b13;
+}
+.riotBackdrop {
+  position:absolute;inset:-20px;z-index:-1;
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+  filter:blur(20px) brightness(.62);transform:scale(1.05);
+}
+.riotPoster img {display:block;width:100%;height:100%;min-height:0;max-height:none;object-fit:contain;position:absolute;inset:0}
+.ticketRiot .bookingCard:global(.book) {border:2px solid var(--riot-ink);border-radius:2px;box-shadow:5px 5px var(--riot-ink);background:var(--riot-paper)}
+.ticketRiot .priceBand:global(.book-top) {background:var(--riot-lime);border-bottom:2px dashed var(--riot-ink);border-radius:0;color:var(--riot-ink)}
+.ticketRiot .bookingCard .bookingForm > button[type="submit"] {background:var(--riot-lime);border:2px solid var(--riot-ink);box-shadow:3px 3px var(--riot-ink);border-radius:2px;color:var(--riot-ink);font-weight:900}
+.ticketRiot .bookingCard .bookingForm > button[type="submit"]:disabled {opacity:.6;box-shadow:none}
+.ticketRiot .passes {min-width:0;gap:9px}
+.ticketRiot .passes legend {font-family:Impact,"Arial Black",system-ui,sans-serif;font-size:clamp(25px,5vw,34px);text-transform:uppercase;line-height:1.1;color:var(--riot-ink);letter-spacing:-.025em}
+.ticketRiot .passes legend .riotEmoji {width:29px;height:29px;margin-left:3px}
+.ticketRiot .passes label {border:2px solid var(--riot-ink);border-radius:2px;box-shadow:2px 2px var(--riot-ink);min-height:50px;padding:9px;background:#fff;}
+.ticketRiot .passes label:has(:checked) {background:var(--riot-lime)}
+.ticketRiot .passes label:focus-within {outline:3px solid #966600;outline-offset:3px}
+.ticketRiot .passes label small {line-height:1.2}
+.ticketRiot .passes input {accent-color:var(--riot-ink)}
+.ticketRiot .desktop .detailCard,.ticketRiot .mobileHostPreview {background:var(--riot-paper);border:2px solid var(--riot-ink);border-radius:2px;box-shadow:4px 4px var(--riot-ink)}
+.ticketRiot .desktop .detailCard:nth-child(2) {background:#ffedb9}
+.ticketRiot .desktop .finalDetailGrid .detailCard:first-child {background:#f9baed}
+.ticketRiot .desktop .finalDetailGrid .detailCard:nth-child(2) {background:var(--riot-paper)}
+.ticketRiot .detailCard h2,.ticketRiot .desktopPhotos h2,.ticketRiot .mobileHostPreview h2,.ticketRiot .layout :global(.ev-sec) h2 {font-family:Impact,"Arial Black",system-ui,sans-serif;text-transform:uppercase;font-size:clamp(25px,3vw,36px);letter-spacing:-.025em;color:var(--riot-ink)}
+.ticketRiot .detailLinks {gap:8px 14px;margin-top:5px;padding:10px 0 0;border-bottom:2px dotted var(--riot-ink)}
+.ticketRiot .detailLinks a {min-height:40px;display:inline-flex;align-items:center}
+.ticketRiot .disclosure summary {font-weight:850;color:var(--riot-ink)}
+.ticketRiot .disclosure {border-bottom:2px solid var(--riot-ink)}
+.ticketRiot .faq {border-top:2px dotted var(--riot-ink)}
+.ticketRiot .faq summary {min-height:44px}
+.ticketRiot :global(.host-row) {border:2px solid var(--riot-ink);background:var(--riot-paper);border-radius:2px;box-shadow:3px 3px var(--riot-ink);align-items:flex-start;min-width:0}
+.ticketRiot :global(.host-row .av) {width:110px;height:124px;flex:0 0 110px;border:2px solid var(--riot-ink);border-radius:2px;box-shadow:3px 3px var(--riot-gold)}
+.ticketRiot :global(.host-row)>div:last-child {min-width:0;overflow-wrap:anywhere}
+.ticketRiot .moodboard {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:8px 3px 6px}
+.ticketRiot .moodboard figure {border:2px solid var(--riot-ink);border-radius:2px;box-shadow:4px 4px var(--riot-ink);touch-action:pan-y}
+.ticketRiot .moodboard figure img {aspect-ratio:16/10}
+.moodThumbs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.moodThumbs button {min-width:0;min-height:56px;display:grid;align-content:start;padding:0;border:2px solid var(--riot-ink);background:var(--riot-paper);color:var(--riot-ink);border-radius:2px;text-align:left;box-shadow:2px 2px var(--riot-ink);overflow:hidden;cursor:pointer}
+.moodThumbs button[aria-pressed=true] {background:var(--riot-lime);outline:2px solid var(--riot-ink);outline-offset:1px}
+.moodThumbs button img {aspect-ratio:2.15;object-fit:cover}
+.moodThumbs button span {font-size:11px;font-weight:750;line-height:1.2;padding:5px 6px}
+.ticketRiot .moodControls {margin:0;grid-column:1/-1}
+.ticketRiot .moodControls button {border:2px solid var(--riot-ink);border-radius:2px;background:var(--riot-paper);min-height:44px}
+.ticketRiot .moodControls span {font-family:monospace;font-weight:800}
+.ticketRiot :global(.mobile-book) {background:var(--riot-paper);border:2px solid var(--riot-ink);box-shadow:3px 3px var(--riot-ink);border-radius:4px}
+.ticketRiot :global(.mobile-book .btn-sun) {background:var(--riot-lime);color:var(--riot-ink);border:2px solid var(--riot-ink);border-radius:2px}
+@media(min-width:1024px) {
+ .bollyRiot .desktopHero {grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr);gap:clamp(18px,3vw,38px)}
+ .bollyRiot .desktopBooking {grid-column:1;grid-row:1}
+ .bollyRiot .desktopPoster {grid-column:2;grid-row:1}
+ .bollyRiot .desktopPoster :global(.ev-hero) {max-width:600px;margin-left:auto}
+ .ticketRiot .moodboard {grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:start}
+ .ticketRiot .moodboard figure img {aspect-ratio:16/10}
+ .ticketRiot .moodThumbs {gap:12px}
+}
+@media(max-width:1023px) {
+ .bollyRiot > :global(.ev-hero) {margin:4px 4px 20px 0}
+ .ticketRiot .layout {gap:18px}
+ .ticketRiot .layout :global(.ev-sec),.ticketRiot .mobileHostPreview,.ticketRiot .disclosure {padding-inline:10px}
+ .ticketRiot .mobileHostPreview {padding-block:14px}
+ .ticketRiot :global(.host-row) {flex-direction:row;gap:12px;padding:10px}
+ .ticketRiot :global(.host-row .av) {width:86px;height:100px;flex:0 0 86px}
+ .ticketRiot .toolbar {margin-bottom:10px}
+}
+@media(max-width:359px) {
+ .ticketRiot .passes label {padding:7px;gap:6px;font-size:13px}
+ .ticketRiot .passes label small {font-size:11px}
+ .ticketRiot :global(.host-row .av) {width:72px;height:84px;flex-basis:72px}
+}
+@media(prefers-reduced-motion:reduce) {
+ .riotTitle .riotEmoji,.ticketRiot .subtitle {transform:none}
+}
