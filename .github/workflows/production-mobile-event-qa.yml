@@ -67,6 +67,12 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Isolated production-build booking regression (no real purchases)
         run: |
-          PROFILE_FILTER='BollyTech|successful cancellation persists|cancelled guest booking remains|pending, cancelled and refunded bookings' node tests/audit/booking-regression.cjs
+          set +e
+          PROFILE_FILTER='BollyTech' node tests/audit/booking-regression.cjs
+          bolly_status=$?
+          PROFILE_FILTER='successful cancellation persists|cancelled guest booking remains|pending, cancelled and refunded bookings' node tests/audit/booking-regression.cjs
+          cancellation_status=$?
+          echo "BollyTech result=$bolly_status; cancellation result=$cancellation_status"
+          test "$bolly_status" = 0 && test "$cancellation_status" = 0
         env:
           BOOKING_BASE_PATH: ""
