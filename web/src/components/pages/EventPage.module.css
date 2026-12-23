@@ -394,3 +394,6 @@
 @media(prefers-reduced-motion:reduce) {
  .riotTitle .riotEmoji,.ticketRiot .subtitle {transform:none}
 }
+
+/* Creator invitation: scoped to the BollyTech invite card. */
+.creatorInvite{position:relative;isolation:isolate;overflow:hidden;background:#f9f7ea;border:1px solid #d1d5a8;border-radius:22px;padding:24px;text-align:center;color:#314300;box-shadow:0 12px 35px #34450018;display:grid;gap:12px}.creatorInvite h2{font-size:clamp(25px,4vw,36px);line-height:1.08;margin:0}.creatorInvite p{margin:0}.inviteEyebrow{font-size:10px;font-weight:800;letter-spacing:.12em}.inviteTicket{display:grid;gap:5px;border:1px dashed #75804b;background:#f1ff38;border-radius:16px;padding:20px}.inviteTicket strong{font-size:52px;line-height:1}.inviteTicket span{font-weight:800}.inviteTicket small{font-size:12px}.inviteOrnament{position:absolute;top:0;right:8px;transform-origin:top center;animation:invite-sway 3s ease-in-out infinite alternate;pointer-events:none}.inviteConfirmed{background:#efff38;border-radius:12px;padding:10px;color:#314300;font-weight:800}@keyframes invite-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@media(prefers-reduced-motion:reduce){.inviteOrnament{animation:none}}

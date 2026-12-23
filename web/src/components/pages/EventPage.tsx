@@ -41,7 +41,7 @@ import { WhoComing } from "../EventBits";
 import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPreviewPhotos } from "@/lib/eventMedia";
 
-type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
+type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; is_complimentary?: boolean; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
 const BOLLYTECH_PASS_KEY = "minglos-bollytech-pass";
 const BOLLYTECH_MAP = "https://www.google.com/maps/search/?api=1&query=25.367055%2C74.626289";
 const BOLLYTECH_PASSES = [
@@ -172,10 +172,10 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
   const params = useSearchParams();
   const id = eventId ?? params.get("id") ?? "";
   const auth = useAuth();
-  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} publicVenue={publicVenue} />;
+  return <EventDetails key={JSON.stringify([id, auth.me?.id])} rawId={id} indexed={!!eventId} initialSummary={initialSummary} publicVenue={publicVenue} invitationToken={params.get("invite") ?? ""} />;
 }
 
-function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null }) {
+function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationToken }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null; invitationToken: string }) {
   const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const { ready, customLoaded, catalogError, city: browsingCity, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
@@ -254,6 +254,18 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     });
     return () => { current = false; };
   }, [auth.client, eventRef]);
+  const inviteToken = rawId === BOLLYTECH_REF && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invitationToken) ? invitationToken : "";
+  const inviteMode = rawId === BOLLYTECH_REF && !!invitationToken;
+  const [inviteInfo, setInviteInfo] = useState<{valid:boolean; remaining:number} | null>(null);
+  const [inviteOpened, setInviteOpened] = useState(false);
+  const [inviteFailed, setInviteFailed] = useState(false);
+  useEffect(() => {
+    setInviteInfo(null); setInviteFailed(false);
+    if (!inviteToken || !auth.client) return;
+    let active=true;
+    void auth.client.rpc("bollytech_invitation_status", {p_token:inviteToken}).then(({data,error})=>{if(active){if(error || !data)setInviteFailed(true);else setInviteInfo(data);}},()=>{if(active)setInviteFailed(true);});
+    return ()=>{active=false;};
+  }, [auth.client,inviteToken]);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [attemptCount,setAttemptCount] = useState(0);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
@@ -321,7 +333,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const loadMine = useCallback(() => {
     if (!eventRef || !auth.client || !memberId) { setMyReq(null); setAttemptCount(0); return; }
     const seq = ++generation.current;
-    auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3)
+    auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at,is_complimentary").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3)
       .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { const list=data??[]; setMyReq((list.find(r=>r.status!=="cancelled" && (eventRef!==BOLLYTECH_REF || r.status!=="declined"))??list[0]??null) as MyReq); setAttemptCount(list.length); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
   }, [eventRef, auth.client, memberId]);
   useEffect(() => {
@@ -348,7 +360,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     </section>
   );
 
-  if (!matchesBrowsingCity(browsingCity, e.city)) return <CityMismatch targetCity={e.city} />;
+  if (!inviteMode && !matchesBrowsingCity(browsingCity, e.city)) return <CityMismatch targetCity={e.city} />;
 
   const phase = eventPhase(e, clock);
   const ended = phase === "ended";
@@ -390,7 +402,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
   const manual = paid; // All new paid-seat checkout is temporarily manual.
-  const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
+  const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && !myReq.is_complimentary && paid;
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
   const due = (size: number) => rupees(e.price * size * 100);
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
@@ -404,7 +416,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const endLabel = e.end ? ` – ${overnight ? endDay + " " : ""}${e.end}` : "";
   const venueReleased = clock >= addressDropAt(e).getTime();
   const spotTiming = venueReleased ? "" : ` Exact details are scheduled for ${fmtWhen(addressDropAt(e))}.`;
-  const locationAccess = JSON.stringify([myReq?.status, !!myReq?.paid_at, myReq?.refund_status, venueReleased]);
+  const locationAccess = JSON.stringify([myReq?.status, !!myReq?.paid_at, !!myReq?.is_complimentary, myReq?.refund_status, venueReleased]);
 
   const iceQuestion = seatIcebreaker(e);
   const soloOnly=isSoloEvent(e);
@@ -491,6 +503,24 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     finally { bookingLock.current = false; setBusy(false); }
   }
 
+  async function claimInvitation() {
+    if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || full || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
+    const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
+    if (!auth.requireLogin(next)) return;
+    if (!auth.client || !auth.me) return toast("Still loading your account. Please retry.");
+    bookingLock.current=true; setBusy(true); setRequestError("");
+    try {
+      const member=await auth.refreshMe();
+      if(!member?.setup){setRequestError("Could not check your account. Please retry.");return;}
+      if(!contactComplete(member)){auth.rememberNext(next);router.push(CONTACT_PATH+"&booking=1");return;}
+      const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:inviteToken});
+      if(error || !data){setRequestError(error?.message ?? "Could not confirm your invitation. Please retry.");return;}
+      refreshBooking();
+      toast("You’re on the guest list! Your entry QR is ready.");
+    } catch {setRequestError("Connection interrupted. Please retry to check your booking.");}
+    finally {bookingLock.current=false;setBusy(false);}
+  }
+
   async function cancel() {
     if (!myReq || !auth.client || !e || cancelLock.current || bookingLock.current) return;
     cancelLock.current = true;
@@ -507,7 +537,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     gaEvent("seat_cancel",e.city);
     setMyReq({ ...myReq, status: "cancelled" });
     refreshBooking();
-    if (bolly) toast("Booking cancelled. Check Your Plans for the payment review.");
+    if (myReq.is_complimentary) toast("Invitation cancelled. No payment or refund is due.");
+    else if (bolly) toast("Booking cancelled. Check Your Plans for the payment review.");
     else showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
@@ -518,7 +549,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : inviteMode ? "View invitation" : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -611,7 +642,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
       <h2>{desktop ? "Location & arrival" : "Location"}</h2>
-      <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid} publicVenue={e.id === rawId && e.verified === true ? publicVenue : null} />
+      <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid && !myReq?.is_complimentary} publicVenue={e.id === rawId && e.verified === true ? publicVenue : null} />
       {!bolly && <details className={styles.disclosure} onToggle={ev=>setMapOpen(ev.currentTarget.open)}>
         <summary>Area map</summary>
         {!pt.exact && <p className="muted">Map shows the city centre only; use the area search above for the listed locality. Exact meeting spot is not shown.</p>}
@@ -663,6 +694,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 <button type="button" className="btn btn-white btn-sm" onClick={()=>setPaymentOpen(false)}>Close</button>
                 <ManualSeatPayment id={myReq!.id} onConfirmed={refreshBooking}/>
               </dialog> : <ManualSeatPayment key={myReq!.id} id={myReq!.id} onConfirmed={refreshBooking} />)}
+              {myReq!.is_complimentary && <p className={styles.inviteConfirmed}>Creator guest · Complimentary solo pass · ₹0</p>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
@@ -676,6 +708,24 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {myReq?.status==="pending"&&!lapsed&&<WaitlistOffer requestId={myReq.id}/>}
               {!lapsed && state !== "ended" && myReq!.status !== "declined" && myReq!.status !== "attended" && <button className="linkish" type="button" disabled={cancelling} onClick={cancel}>{myReq!.status === "approved" ? "I can't make it" : "Cancel my request"}</button>}
             </motion.div>
+          ) : inviteMode ? (
+            <motion.section key="creator-invitation" className={styles.creatorInvite} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} aria-label="Creator invitation">
+              <span className={styles.inviteOrnament}><RiotEmoji name="sparkles"/></span>
+              <span className={styles.inviteEyebrow}>MINGLOS · CREATOR INVITATION</span>
+              {!inviteToken || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1)) ? <>
+                <h2>Invitation unavailable</h2><p>This invitation may be full, closed or invalid.</p><Link href={publicPath} className="btn btn-white btn-block">View regular passes</Link>
+              </> : !inviteInfo ? <p role="status">Checking your invitation…</p> : <>
+                <h2>You're on our list.</h2><p>One night. Good music. Great people.</p>
+                <motion.div className={styles.inviteTicket} initial={false} animate={{scale:inviteOpened?1:0.96}}>
+                  <span>Complimentary solo pass</span><strong>₹0</strong><small>One guest only · No plus one</small>
+                </motion.div>
+                {myReq?.is_complimentary ? <p role="status">This free pass has already been used. <Link href="/saved/">View booking history</Link></p> : <>
+                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || full || rejoinLimit} onClick={claimInvitation}>{busy?"Confirming…":auth.session?"Accept invitation · ₹0":"Log in to accept"}</button>}
+                  <p className="fine">Your personal entry QR unlocks after registration. No payment or screenshot needed.</p>
+                </>}
+                {requestError && <p role="alert">{requestError}</p>}
+              </>}
+            </motion.section>
           ) : (
             <motion.form id="booking-form" className={styles.bookingForm} key="form" onSubmit={request} initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
@@ -814,7 +864,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bookingPriceText(e)}</b> <small className="muted">{bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
 
     </div>
   );

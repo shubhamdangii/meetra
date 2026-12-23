@@ -123,7 +123,7 @@ export default function SavedPage() {
               {event ? <HistoryHeader e={event} label={label} /> : <div className="plan-txt">
                 <b>Previous booking</b><span className="plan-status yp-neutral">{label}</span>
               </div>}
-              {r.plan_ref===BOLLYTECH_REF && (r.status==="cancelled" || !!r.refund_status) ? <ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
+              {!r.is_complimentary && r.plan_ref===BOLLYTECH_REF && (r.status==="cancelled" || !!r.refund_status) ? <ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
               {r.status==="declined" && !r.refund_status && <p className="plan-note">If you paid against this booking, contact support to reconcile it.</p>}
               <p className="plan-note">This booking no longer holds a seat.</p>
             </article>;
@@ -256,6 +256,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && e.id!==BOLLYTECH_REF && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
       {!past && unpaid && r && <ManualSeatPayment key={r.id} id={r.id} onConfirmed={onPaid} />}
+      {r?.is_complimentary && <p className="paid-tag">Complimentary creator pass · ₹0</p>}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && confirmed && <div className="plan-acts">
         <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>View pass →</Link><CommunityChatLink planRef={e.id} /></div>
