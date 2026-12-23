@@ -44,16 +44,25 @@ async function swipe(page,client,region,deltaX,deltaY){
    console.log(c.name+': square poster loaded, no horizontal overflow');
    const book=page.locator('#book');
    await verify(book).toBeVisible();
-   const sticky=page.locator('.mobile-book a');
-   await poster.scrollIntoViewIfNeeded();
-   await verify(sticky).toBeVisible();
-   // The sticky control is an in-page anchor, not a booking submission.
-   const href=await sticky.getAttribute('href');
-   if(href!=='#book') throw new Error('Sticky CTA does not target booking');
-   if(await sticky.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight && getComputedStyle(el.parentElement).pointerEvents!=='none')){
-     await sticky.tap();
-   } else await book.scrollIntoViewIfNeeded();
    const submit=book.locator('button[type=submit]');
+   await verify(submit).toBeVisible();
+   const sticky=page.locator('.mobile-book a');
+   // First place the booking card on-screen and confirm intentional hiding.
+   await book.scrollIntoViewIfNeeded();
+   await verify.poll(()=>page.locator('.mobile-book').getAttribute('aria-hidden')).toBe('true');
+   // Then scroll far beyond the booking card, avoiding the observer/animation race.
+   await page.locator('#host').scrollIntoViewIfNeeded();
+   await verify.poll(()=>book.evaluate(el=>el.getBoundingClientRect().bottom < 0)).toBe(true);
+   await verify.poll(()=>page.locator('.mobile-book').getAttribute('aria-hidden')).toBe('false');
+   await verify.poll(()=>sticky.evaluate(el=>{
+     const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+     return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(x,y));
+   })).toBe(true);
+   // An in-page anchor only; never submit the booking form.
+   await verify(sticky).toHaveAttribute('href','#book');
+   await sticky.tap();
+   await verify.poll(()=>page.evaluate(()=>location.hash)).toBe('#book');
+   await verify.poll(()=>book.evaluate(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight})).toBe(true);
    await verify(submit).toBeVisible();
    for(const [name,price] of [['Solo pass','999'],['Table for 2','4,999'],['Table for 4','9,999']]){
      const radio=book.getByRole('radio',{name:new RegExp(name)});
