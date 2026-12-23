@@ -20,3 +20,8 @@ assert.equal(advance(settings,1/60,5000),false);
 state.angle=-15;state.velocity=0;
 assert.equal(advance(settings,1/60,5100),true,"partially positioned carousel must snap");
 console.log("PASS idle, navigation, settling and partial-position snap");
+
+// Full-bleed BollyTech artwork has its own title. Preserve its proportions and avoid duplicate labels.
+assert.doesNotMatch(source,/paddingBottom:cardH\*0\.165/,'poster must not be padded into a letterboxed frame');
+assert.match(source,/frontCardTitles && !hasPosterTitle &&/,'embedded-title artwork must not get an overlapping title');
+console.log('PASS BollyTech full-bleed framing and no duplicate title');

@@ -917,7 +917,7 @@ const CircularCarousel = ({
             draggable={false}
             decoding="async"
             loading={index < preloadCards ? undefined : "lazy"}
-            style={item.src.endsWith('/bollytech-bhilwara-20261226/ring.webp') ? {...photoStyle,objectFit:"contain",backgroundColor:"#c9de36",boxSizing:"border-box",paddingBottom:cardH*0.165} : photoStyle}
+            style={photoStyle}
           /> : <span className="circular-carousel__fallback" style={photoStyle}>{item.fallback}</span>}
           {gone && (
             <img
@@ -980,7 +980,9 @@ const CircularCarousel = ({
             <div ref={ringRef} className="circular-carousel__ring">
               {list.map((loaded, index) => {
                 const item = itemAt(loaded, index);
-                const showTitle = frontCardTitles && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2;
+                // BollyTech's full-bleed poster already includes the event title.
+                const hasPosterTitle = item.src.endsWith('/bollytech-bhilwara-20261226/ring.webp');
+                const showTitle = frontCardTitles && !hasPosterTitle && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2;
                 return (
                 <div
                   key={index}
