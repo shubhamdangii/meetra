@@ -47,103 +47,85 @@
 .pf-premium .pf-whatsapp-reminder .btn{flex-shrink:0;min-height:44px;white-space:nowrap}
 @media(max-width:440px){.pf-premium .pf-whatsapp-reminder{align-items:stretch;flex-direction:column;gap:10px;padding:14px}.pf-premium .pf-whatsapp-reminder .btn{align-self:flex-start}}
 
-.auth-card .login-typing-note{
-  margin:4px 0 0;padding:10px 12px;border-inline-start:3px solid var(--olive);
-  border-radius:0 10px 10px 0;background:var(--soft);color:var(--ink);
-  font-size:.92rem;font-weight:650;line-height:1.45;
+/* Login only: stable responsive layout, desktop-only artwork and a compact form. */
+.auth-wrap.login-layout{
+  max-width:464px;margin:clamp(16px,3vh,32px) auto 28px;min-width:0;
 }
-.login-typing-pending{opacity:0}
-@media (prefers-reduced-motion:reduce){.login-typing-pending{opacity:1}}
-
-.login-layout .login-legal{margin-top:20px}
-.login-layout .login-email-actions{margin-top:10px;font-size:14px}
-
-@media (min-width:900px) and (hover:hover) and (pointer:fine) {
+.login-layout .login-desktop-note{display:none}
+.login-layout .auth-card{
+  min-width:0;border:1px solid #dbe3ca;border-radius:22px;background:#fff;
+  padding:clamp(18px,4vw,28px);box-shadow:0 12px 36px -22px #30440465;
+}
+.login-layout .login-brand-mark{
+  display:block;width:112px;height:auto;max-width:100%;margin:0 0 12px;
+}
+.login-layout .auth-card h1{
+  font-size:clamp(29px,5vw,36px);letter-spacing:-.045em;line-height:1.13;
+  margin:0 0 7px;overflow-wrap:anywhere;
+}
+.login-layout .auth-card .login-intro{font-size:14px;line-height:1.45;margin:0 0 15px;color:var(--ink-2)}
+.login-layout .provider{
+  min-height:48px;padding:11px 14px;border-radius:12px;margin:0;
+  font-size:14px;box-shadow:none;
+}
+.login-layout .provider-google{color:var(--ink);background:#fff;border-color:#d2dcc2}
+.login-layout .provider-google:not(:disabled):hover{background:#f7f9ef;border-color:#789044;transform:none}
+.login-layout .or{font-size:12px;margin:12px 0;gap:10px}
+.login-layout .auth-seg{
+  margin:0 0 10px;padding:3px;gap:4px;background:#f4f7ed;border-color:#e0e6d4;border-radius:12px;
+}
+.login-layout .auth-seg button{min-height:40px;padding:7px 8px;border-radius:9px;font-size:14px}
+.login-layout .auth-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px #3044041a}
+.login-layout .email-box{gap:6px}
+.login-layout .email-box .field{gap:5px;margin:0 0 4px;min-width:0}
+.login-layout .email-box .field label{font-size:13px;font-weight:700;color:var(--ink)}
+.login-layout .email-box .field input:not([type=checkbox]):not([type=radio]){
+  min-height:46px;min-width:0;padding-block:10px;border-radius:11px;font-size:16px;
+}
+.login-layout .pw-wrap input{padding-inline-end:72px}
+.login-layout .pw-eye{min-height:40px;min-width:52px;right:5px}
+.login-layout .email-box .btn-block{min-height:48px;border-radius:12px;font-size:15px;padding-block:10px}
+.login-layout .login-email-actions{font-size:13px;margin:2px 0}
+.login-layout .login-forgot{display:flex;justify-content:flex-end;margin:-3px 0 2px}
+.login-layout .login-forgot .linkish{padding:3px 0;min-height:28px}
+.login-layout .login-legal{
+  font-size:11px;line-height:1.55;color:var(--muted);margin:16px 0 0;
+  padding-top:12px;border-top:1px solid #e8ecdf;overflow-wrap:anywhere;
+}
+.login-layout .form-msg:empty{min-height:0;margin:0;padding:0}
+.login-layout :is(button,a,input):focus-visible{outline:2px solid var(--olive);outline-offset:3px}
+@media(min-width:900px){
   .auth-wrap.login-layout{
-    display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(350px,460px);
-    align-items:center;
-    gap:clamp(24px,5vw,72px);
-    max-width:1060px;
-    margin:clamp(12px,2.6vh,32px) auto 24px;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);
+    align-items:stretch;gap:20px;max-width:1000px;
   }
   .login-layout .login-desktop-note{
-    grid-column:1;
-    padding-inline-start:clamp(12px,2vw,28px);
-    border-inline-start:4px solid var(--olive);
+    min-width:0;display:flex;flex-direction:column;overflow:hidden;background:#304404;
+    border-radius:22px;border:1px solid #304404;color:#fff;
   }
-  .login-layout .login-desktop-note .login-typing-note{
-    margin:0;max-width:19ch;color:var(--ink);
-    font-size:clamp(24px,2.5vw,36px);font-weight:700;line-height:1.25;
-    letter-spacing:-.04em;text-wrap:pretty;
+  .login-layout .login-hero-photo{
+    flex:1;min-height:215px;background-color:#d8e756;
+    background-image:var(--login-cover);background-size:cover;background-position:center;
   }
-  .login-layout .auth-card{
-    grid-column:2;position:relative;isolation:isolate;
-    padding:clamp(12px,2.1vh,24px) clamp(18px,2.6vw,30px);
-    border-color:#b5bf96;
-    background:linear-gradient(155deg,#fbfce9 0%,#fff 44%);
-    box-shadow:0 22px 52px -24px #3044046e,0 7px 18px #30440412;
+  .login-layout .login-hero-copy{padding:clamp(22px,3vw,36px)}
+  .login-layout .login-hero-title{
+    margin:0 0 10px;font-weight:800;font-size:clamp(33px,4vw,54px);
+    letter-spacing:-.05em;line-height:1.04;
   }
-  .login-layout .auth-card::before{
-    content:"";position:absolute;inset:12% -9px -10px;z-index:-1;pointer-events:none;
-    border-radius:inherit;box-shadow:0 10px 38px #cfdd6557;
-  }
-  .login-layout .auth-card::after{
-    content:"";position:absolute;top:0;inset-inline:20%;height:3px;pointer-events:none;
-    border-radius:0 0 99px 99px;
-    background:linear-gradient(90deg,transparent,#c4da37 26%,#e8f257 70%,transparent);
-  }
-  .login-layout .auth-card h1{font-size:clamp(32px,3.2vw,42px);line-height:1.02;margin-bottom:7px}
-  .login-layout .auth-card section>p{margin-bottom:10px;font-size:14px;line-height:1.4}
-  .login-layout .provider{padding-block:9px;min-height:42px;margin-bottom:4px}
-  .login-layout .provider-google{
-    border-color:#85953c;background:#fffef9;color:var(--ink);font-weight:750;
-    box-shadow:0 2px 0 #d9e3a8,0 7px 16px #30440414;
-  }
-  .login-layout .provider-google:not(:disabled):hover{
-    transform:translateY(-2px);border-color:var(--olive);background:#f7fade;
-    box-shadow:0 4px 0 #d9e3a8,0 9px 20px #30440421;
-  }
-  .login-layout .provider-google:focus-visible{outline:2px solid var(--olive);outline-offset:3px}
-  .login-layout .or{margin-block:4px 6px}
-  .login-layout .auth-seg{margin-bottom:3px}
-  .login-layout .auth-seg button{padding-block:6px}
-  .login-layout .email-box .field{gap:2px;margin-bottom:3px}
-  .login-layout .email-box .field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-block:7px;min-height:44px}
-  .login-layout .email-box .btn-block{min-height:44px;padding-block:8px}
-  .login-layout .login-email-actions{margin-block:4px 0}
-  .login-layout .login-legal{margin-block:9px 0;line-height:1.4}
-  .login-layout .form-msg:empty{min-height:0;margin:0}
-  .login-layout :is(.login-email-actions:empty,.email-box .login-typing-note){display:none}
+  .login-layout .login-hero-title span{color:#f3ff25}
+  .login-layout .login-hero-copy>p:last-child{font-size:15px;line-height:1.45;margin:0;color:#f3f5e6}
+  .login-layout .auth-card{padding:22px 26px}
 }
-
-@media (min-width:900px) and (hover:hover) and (pointer:fine) and (max-height:680px) {
-  .auth-wrap.login-layout{margin-top:9px}
-  .login-layout .auth-card h1{font-size:32px}
-  .login-layout .auth-card section>p{margin-bottom:6px}
-  .login-layout .or{margin-block:3px 4px}
-  .login-layout .login-legal{margin-top:7px}
+@media(max-width:480px){
+  .auth-wrap.login-layout{margin:12px auto 22px}
+  .login-layout .auth-card{padding:16px;border-radius:18px}
+  .login-layout .login-brand-mark{width:96px;margin-bottom:8px}
+  .login-layout .auth-card h1{font-size:29px}
+  .login-layout .auth-card .login-intro{font-size:13px;margin-bottom:12px}
+  .login-layout .or{margin-block:9px}
 }
-
-
-@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .login-layout .auth-card::before{animation:login-card-glow .8s ease-out both}
-  .login-layout .auth-card::after{animation:login-card-accent .56s .1s cubic-bezier(.2,.7,.25,1) both}
-}
-
-@keyframes login-card-glow {
-  from {opacity:0;scale:.94}
-  to {opacity:1;scale:1}
-}
-
-@keyframes login-card-accent {
-  from {opacity:0;scale:.25 1}
-  to {opacity:1;scale:1}
-}
-
-@media (min-width:900px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce) {
-  .login-layout .provider-google{transition:none}
-  .login-layout .provider-google:not(:disabled):hover{transform:none}
+@media(prefers-reduced-motion:reduce){
+  .login-layout .provider,.login-layout .auth-seg button{transition:none}
 }
 
 /* Tight account layout with full-size controls. */
@@ -161,3 +143,4 @@
   .pf-premium .pf-av { width:48px; height:48px; font-size:24px; }
   .pf-premium .pf-edit { grid-column:auto; width:auto; padding:8px; font-size:12px; }
 }
+
