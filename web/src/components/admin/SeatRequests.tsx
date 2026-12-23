@@ -22,7 +22,7 @@ import { useEventLocation } from "@/lib/eventMedia";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null;
+  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean;
 };
 function guestWhatsAppNumber(phone: string | null) {
   const compact = phone?.replace(/[\s()-]/g, "") ?? "";
@@ -122,7 +122,7 @@ type EmailStatus = {
 };
 
 const DATES = [["upcoming", "Upcoming"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["past", "Past"], ["all", "Any date"], ["pick", "Pick a date…"]] as const;
-const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["payment_due", "Awaiting payment"], ["approved", "Approved / held"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
+const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["payment_due", "Awaiting payment"], ["bollytech_refunds","BollyTech refunds"], ["approved", "Approved / held"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -246,7 +246,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.plan_ref===BOLLYTECH_REF && r.status==="cancelled" && r.manual_reported_at ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
+    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
   };
   const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
@@ -302,8 +302,8 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
       {!dashboardScope && <>
         <div className="seat-v3-toolbar">
           <div className="ops-search"><input className="adm-search" aria-label="Search seat requests" placeholder="Search guest or event" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters {showFilters ? "↑" : "↓"}</button></div>
-          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["payment_due","Awaiting payment"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
-          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","payment_due","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
+          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["payment_due","Awaiting payment"],["bollytech_refunds","Refund review"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
+          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","payment_due","bollytech_refunds","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
         </div>
       </>}
       {!dashboardScope && <div className="sr-filters" hidden={!showFilters}>

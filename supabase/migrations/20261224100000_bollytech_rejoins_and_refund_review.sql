@@ -275,4 +275,24 @@ create or replace function public.review_seat_proof(p_id bigint) returns jsonb l
    and exists(select 1 from private.bollytech_cancellation_reviews c where c.request_id=r.id and c.no_payment_at is null)))
 $$;
 
+-- Add an explicit admin queue without altering existing status filters.
+do $queue$
+declare f text; before_f text;
+begin
+ f:=pg_get_functiondef('public.admin_seat_requests_page(date,date,text,text[],text,text,integer,text,text[],integer,integer)'::regprocedure);
+ before_f:=f;
+ f:=replace(f,'as manual_reported_at',
+  'as manual_reported_at, exists(select 1 from private.bollytech_cancellation_reviews c where c.request_id=r.id and c.no_payment_at is null and (r.paid_at is null or r.refund_status in (''pending'',''failed''))) as bollytech_refund_review');
+ if f=before_f then raise exception 'Admin payment projection changed'; end if;
+ before_f:=f;
+ f:=replace(f,'when ''payment_due'' then coalesce(needs_manual_payment,false)', 'when ''bollytech_refunds'' then bollytech_refund_review
+ when ''payment_due'' then coalesce(needs_manual_payment,false)');
+ if f=before_f then raise exception 'Admin payment filter changed'; end if;
+ before_f:=f;
+ f:=replace(f,'jsonb_build_object(''payment_due'',(select count(*) from matching where not expired and needs_manual_payment))',
+  'jsonb_build_object(''payment_due'',(select count(*) from matching where not expired and needs_manual_payment),''bollytech_refunds'',(select count(*) from matching where bollytech_refund_review))');
+ if f=before_f then raise exception 'Admin payment counts changed'; end if;
+ execute f;
+end $queue$;
+
 commit;
