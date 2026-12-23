@@ -141,9 +141,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: profile preferences save, reload and filter Explore",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.plans[3].category="food";s.plans[3].title="Foodie Dinner";
-   await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
+   await p.goto(base+"/profile/");await p.getByRole("button",{name:"Foodies",exact:true}).click();
    await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
-   await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.reload();await expect(p.getByRole("button",{name:"Foodies",exact:true})).toHaveAttribute("aria-pressed","true");
    await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
    await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
    await close(f);
