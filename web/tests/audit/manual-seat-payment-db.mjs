@@ -70,7 +70,7 @@ try{
  const act=(user,id,ref,party)=>as(user,()=>sql("select * from review_event_seat_request($1,$2,'pending',$3,'approved',null)",[id,ref,party]).then(r=>r.rows[0].outcome));
  const payment=(user,id,action,ref=null,paise=null)=>as(user,()=>sql("select manual_seat_payment($1,$2,$3,$4) as result",[id,action,ref,paise]).then(r=>r.rows[0].result));
  const stored=async(id)=>(await sql("select status,paid_at,paid_amount,refund_status from plan_requests where id=$1",[id])).rows[0];
- const queue=()=>as(admin,()=>sql("select admin_seat_requests_page(null,null,null,null,null,'payment_due',null,'',null,1,1) as result").then(r=>r.rows[0].result));
+ const paymentQueue=()=>as(admin,()=>sql("select admin_seat_requests_page(null,null,null,null,null,'payment_due',null,'',null,1,1) as result").then(r=>r.rows[0].result));
 
  const a=await req(member,"event-a",2),b=await req(member2,"event-b"),free=await req(member,"event-free"),late=await req(member2,"event-late");
  await assert.rejects(payment(member,a,"report"),/Payment is not available/);
@@ -91,7 +91,7 @@ try{
  assert.equal((await payment(member,a,"report")).state,"reported");
  assert.equal((await stored(a)).paid_at,null);
  assert.equal((await sql("select count(*)::int n from admin_notifications where title='Guest reported a payment'")).rows[0].n,1);
- const q1=await queue();assert(q1.items.some(i=>String(i.request_id)===String(a)&&i.manual_reported_at));
+ const q1=await paymentQueue();assert(q1.items.some(i=>String(i.request_id)===String(a)&&i.manual_reported_at));
  await assert.rejects(payment(admin,a,"confirm","123456789012",19900),/actual bank transaction reference and exact received amount/);
  await sql("update custom_plans set price=250 where plan_ref='event-a'");
  assert.equal((await payment(admin,a,"read_admin")).paise,39800,"issued price is frozen");
@@ -99,7 +99,7 @@ try{
  assert.equal((await stored(a)).paid_amount,39800);
  assert((await stored(a)).paid_at);
  assert.equal((await payment(admin,a,"confirm","123456789012",39800)).state,"confirmed","idempotent retry");
- assert(!(await queue()).items.some(i=>String(i.request_id)===String(a)));
+ assert(!(await paymentQueue()).items.some(i=>String(i.request_id)===String(a)));
  assert.equal(await act(admin,b,"event-b",1),"approved");
  await assert.rejects(payment(admin,b,"confirm","123456789012",15000),/already recorded/);
  assert.equal((await payment(admin,b,"confirm","222222222222",15000)).state,"confirmed","admin can verify without guest reporting");
