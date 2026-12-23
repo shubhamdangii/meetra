@@ -180,14 +180,14 @@ function PriceDrop({ value, onChange, counts, ready }: { value: string; onChange
 }
 
 /* ---------- map view: plans grouped by area ---------- */
-export function PlansMap({ list }: { list: MeetEvent[] }) {
+export function PlansMap({ list, showCity = false }: { list: MeetEvent[]; showCity?: boolean }) {
   const [sel, setSel] = useState<string | null>(null);
   const groups = new Map<string, MeetEvent[]>();
   list.forEach((e) => { const k = `${e.city}|${e.area}`; groups.set(k, [...(groups.get(k) ?? []), e]); });
-  const all = [...groups.entries()].map(([id, es]) => ({ id, ...areaPoint(es[0].area, es[0].city), label: es[0].area, count: es.length, es }));
+  const all = [...groups.entries()].map(([id, es]) => ({ id, ...areaPoint(es[0].area, es[0].city), label: showCity ? `${es[0].area} · ${cityName(es[0].city)}` : es[0].area, count: es.length, es }));
   const center = cityCenterFor(list[0]?.city);
   // Never invent coordinates for an unknown area. Keep every area selectable below the map.
-  const near = all.filter(p => p.exact && center && kmBetween([p.lat, p.lon], center) < 30);
+  const near = all.filter(p => p.exact && (showCity || (center && kmBetween([p.lat, p.lon], center) < 30)));
   const mapped = near.reduce((n,p) => n+p.count,0);
   // Aliases of the same locality share one marker, but every original area remains selectable.
   const clusters = new Map<string, typeof all[number]>();
@@ -197,7 +197,7 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
     if (existing) {
       existing.es.push(...p.es);
       existing.count += p.count;
-    } else clusters.set(id, { ...p, id, label: p.areaName ?? p.label, es: [...p.es] });
+    } else clusters.set(id, { ...p, id, label: showCity ? p.label : p.areaName ?? p.label, es: [...p.es] });
   }
   const mapAreas = [...clusters.values()];
   const picked = all.find(p => p.id === sel) ?? mapAreas.find(p => p.id === sel);
@@ -212,7 +212,7 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
       </div>
       {picked && <div className="pmap-list" key={picked.id}>
         <div className="group-head"><h3 style={{ fontSize: 20 }}>📍 {picked.label}</h3><span>{picked.count} date{picked.count !== 1 ? "s" : ""}</span></div>
-        <div className="grid">{picked.es.map((e,i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+        <div className="grid">{picked.es.map((e,i) => <EventCard key={e.id} e={e} index={i} showCity={showCity} />)}</div>
       </div>}
       {!picked && all.length > 0 && <p className="muted">Select an area to see its dates.</p>}
     </motion.div>
@@ -671,7 +671,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   };
   const action = card.kind === "host" ? "Become a host" : card.kind === "idea" ? "Discover ideas"
     : !open || !event ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
-    : hasFreeBooking(event) ? "Request a free seat" : desktop ? "View details" : "Request a seat";
+    : hasFreeBooking(event) ? "Request a free seat" : "Request seat for free";
   const dateLinks = cards.filter(item => item.kind === "event" && bookingState(item.event, now) === "open" &&
     related.some(other => other.id !== item.event.id && eventSeriesKey(other) === eventSeriesKey(item.event) && bookingState(other, now) === "open"));
 
@@ -688,7 +688,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 304 : 214} minCardWidth={desktop ? 0 : 106} aspectRatio={0.8}
+        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 330 : 240} minCardWidth={desktop ? 0 : 144} aspectRatio={0.8}
         gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
@@ -963,7 +963,7 @@ function DesktopDiscovery() {
       </form>
       <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
-        <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
+        <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free events</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
