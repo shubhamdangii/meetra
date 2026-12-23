@@ -130,6 +130,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ const confirmCancellation=async p=>{
+   await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();
+   const final=p.getByRole('button',{name:'Confirm cancellation',exact:true});
+   await expect(final).toBeVisible();
+   await p.waitForTimeout(500);
+   await final.click();
+ };
  await check("Community discovery: solo event excludes companions and filters actual events",async()=>{
    const f=await fixture({width:390}),{page:p,state:s}=f;
    s.plans[3].tags=["Hosted","Come Alone Club"];s.plans[3].title="Solo Board Games";
@@ -164,7 +171,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check("Community discovery: cancellation sends selected reason atomically",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
    await p.reload();await p.getByRole("button",{name:"Cancel my request"}).click();
-   await p.getByLabel("Reason (optional)").selectOption("schedule");await p.getByRole("button",{name:"Yes, cancel"}).click();
+   await p.getByLabel("Reason (optional)").selectOption("schedule");await confirmCancellation(p);
    await expect.poll(()=>s.bookings[0].status).toBe("cancelled");expect(s.bookings[0].cancellation_reason).toBe("schedule");
    await close(f);
  });
@@ -1079,7 +1086,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    state.bookings = [{...booking(), status:'approved'}];
    await page.goto(base + '/saved/');
    await page.getByRole('button', {name:"I can't make it"}).click();
-   await page.getByRole('button', {name:'Yes, cancel'}).click();
+   await confirmCancellation(page);
    const cancellationCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancellationCard).toBeVisible();
    await expect(cancellationCard).toContainText('Booking cancelled');
@@ -1095,9 +1102,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
    await close(f);
  });
- await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
- await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
- await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await confirmCancellation(p);await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
+ await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await confirmCancellation(p);await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
+ await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await confirmCancellation(p);await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    try{
@@ -1264,7 +1271,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
 
    await page.goto(base+'/saved/');
    await page.getByRole('button',{name:"I can't make it"}).tap();
-   await page.getByRole('button',{name:'Yes, cancel',exact:true}).tap();
+   await confirmCancellation(page);
    const cancelledCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancelledCard).toContainText('Booking cancelled');
    const next = cancelledCard.getByRole('link',{name:'See next plan'});
