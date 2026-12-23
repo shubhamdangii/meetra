@@ -53,6 +53,33 @@ if(process.argv.includes('--browser'))(async()=>{
     const visible=await page.evaluate(()=>({header:getComputedStyle(document.querySelector('.site-header')).visibility,main:getComputedStyle(document.querySelector('main')).visibility,hidden:!!document.querySelector('[data-presenting=true], [aria-label="Loading Minglos"]'),inert:document.querySelector('main')?.closest('[inert]')!==null}));
     assert.deepEqual(visible,{header:'visible',main:'visible',hidden:false,inert:false},route);
     await page.screenshot({path:'/tmp/minglos-speed-'+viewport.width+'-'+route.replaceAll('/','')+'.png'});
+    if(route==='/login/'){
+     const card=page.locator('.login-layout .auth-card');
+     await card.waitFor({state:'visible',timeout:5000});
+     assert(await page.getByRole('heading',{level:1,name:/Welcome to/i}).isVisible(),'login title visible');
+     const layout=await page.locator('.login-layout').evaluate(root=>{
+      const card=root.querySelector('.auth-card'),hero=root.querySelector('.login-desktop-note'),photo=root.querySelector('.login-hero-photo');
+      const rect=card.getBoundingClientRect();
+      return {fits:rect.left>=-1&&rect.right<=innerWidth+1&&card.scrollWidth<=card.clientWidth+1,hero:getComputedStyle(hero).display!=='none',image:getComputedStyle(photo).backgroundImage!=='none'};
+     });
+     assert.deepEqual(layout,{fits:true,hero:viewport.width>=900,image:viewport.width>=900},'responsive login layout');
+     const form=card.locator('.email-box');
+     if(await form.count()){
+      await form.getByRole('button',{name:'Show password',exact:true}).click();
+      assert.equal(await form.locator('#pw').getAttribute('type'),'text');
+      await form.getByRole('button',{name:'Hide password',exact:true}).click();
+      assert.equal(await form.locator('#pw').getAttribute('type'),'password');
+      await form.getByRole('tab',{name:'Sign up',exact:true}).click();
+      assert(await form.getByRole('checkbox',{name:/18 or older/}).isVisible(),'signup age confirmation remains');
+      await form.getByRole('tab',{name:'Log in',exact:true}).click();
+      await form.getByRole('button',{name:'Forgot password?',exact:true}).click();
+      assert.equal(await form.locator('#pw').count(),0,'recovery uses email only');
+      assert(await form.getByRole('button',{name:/Send reset link/}).isVisible());
+      await form.getByRole('button',{name:/Back to log in/}).click();
+      assert(await form.locator('#pw').isVisible(),'password form returns');
+     }
+     console.log('Login responsive layout and available form controls:',viewport.width);
+    }
     if(route==='/host/'||route==='/admin/')assert(requests.includes('hidden_templates'),'template manager still fetches hidden keys');
     else assert.equal(requests.includes('hidden_templates'),false,'unnecessary public template request');
     if(route==='/events/'&&viewport.width>=900){
@@ -71,3 +98,4 @@ if(process.argv.includes('--browser'))(async()=>{
   }
  }finally{await browser?.close();server.closeAllConnections();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
