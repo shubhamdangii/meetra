@@ -152,6 +152,7 @@ try{
  language sql as $$select p.seats,p.price,p.price_type from public.custom_plans p where p.plan_ref=ref$$;
  `);
  await db.exec(await migration("20261223190000_event_join_modes_and_bollytech_passes"));
+ await db.exec(await read("supabase/changes/bollytech_unpaid_rebook.sql"));
  await db.exec(await migration("20261206010000_door_pass_integrity"));
  await db.exec(await migration("20261210020000_cancelled_event_door_pass"));
  const bolly="x1139-bhilwara-20261226";
@@ -181,6 +182,19 @@ try{
    await assert.rejects(submit(who,id,jpeg(byte)),/Open Pay Here/);
    await assert.rejects(payment(admin,id,"confirm","PAYREFERENCE"+size,amount),/submit their payment screenshot/);
    await assert.rejects(payment(hostA,id,"open_qr"),{code:"42501"});
+   assert.equal((await payment(who,id,"open_qr")).image,jpeg("ab"));
+   await as(who,()=>sql("update plan_requests set status='cancelled' where id=$1",[id]));
+   const reopen=()=>as(who,()=>sql("update plan_requests set status='pending' where id=$1",[id]));
+   const reconcile=(actor,confirm)=>as(actor,()=>sql("select bollytech_unpaid_rebook($1,$2) result",[id,confirm]).then(r=>r.rows[0].result));
+   await assert.rejects(reopen(),/reconcile the previous payment instructions/);
+   await assert.rejects(reconcile(admin,true),{code:"42501"});
+   assert.equal(await reconcile(who,false),"qr_only");
+   await assert.rejects(reopen(),/reconcile the previous payment instructions/);
+   assert.equal(await reconcile(who,true),"ready");
+   await reopen();
+   assert.equal((await stored(id)).status,"approved");
+   assert.equal((await payment(who,id,"read")).paise,amount);
+   assert.equal(await token(who,id),null);
    assert.equal((await payment(who,id,"open_qr")).image,jpeg("ab"));
    await assert.rejects(payment(who,id,"report"),/Attach your screenshot/);
    assert.equal((await submit(who,id,jpeg(byte))).state,"reported");

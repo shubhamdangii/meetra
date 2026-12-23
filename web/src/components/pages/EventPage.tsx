@@ -430,9 +430,19 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         companion_name: companionName, companion_phone: companionPhone, ...(bolly ? { bollytech_pass_size: passSize } : {}) };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
       if (myReq && myReq.status !== "cancelled") { loadMine(); return toast("You already requested this plan. Status refreshed."); }
-      const res = myReq
-        ? await auth.client.from("plan_requests").update(row).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
-        : await auth.client.from("plan_requests").insert({ ...row, plan_ref: e.id }).select("id,status,party_size").single();
+      const send = () => myReq
+        ? auth.client!.from("plan_requests").update(row).eq("id", myReq.id).eq("status", "cancelled").select("id,status,party_size").maybeSingle()
+        : auth.client!.from("plan_requests").insert({ ...row, plan_ref: e.id }).select("id,status,party_size").single();
+      let res = await send();
+      if (bolly && myReq?.status === "cancelled" && res.error && /reconcile the previous payment instructions/i.test(res.error.message)) {
+        const check = await auth.client.rpc("bollytech_unpaid_rebook", { p_id: myReq.id, p_confirm_no_payment: false });
+        if (!check.error && check.data === "qr_only") {
+          const noPayment = await confirm({ title: "Did you make a payment?", body: "If you only viewed the QR and did not send money, you can join again for ₹0. If you transferred money, do not pay again; contact Minglos so we can match it.", ok: "I did not pay", cancel: "I paid / not sure" });
+          if (!noPayment) return setRequestError("Your earlier payment needs review before you can book again. Do not pay again.");
+          const reset = await auth.client.rpc("bollytech_unpaid_rebook", { p_id: myReq.id, p_confirm_no_payment: true });
+          if (!reset.error && reset.data === "ready") res = await send();
+        }
+      }
       if (res.error?.code === "23505" || (!res.error && !res.data)) {
         loadMine();
         return toast("Your request already exists or changed in another tab. Status refreshed.");
