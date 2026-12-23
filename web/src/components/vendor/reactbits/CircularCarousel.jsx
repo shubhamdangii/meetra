@@ -5,6 +5,14 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 // React Bits Circular Carousel. See /licenses/react-bits.txt.
 import './CircularCarousel.css';
 
+const ideaIcons = {
+  'Boards & Chai': '🎲', 'Book Swap': '📚', 'Cake Painting': '🎨',
+  'Pottery & Chai': '🏺', 'Street Food Walk': '🥙', 'Sunday Breakfast Club': '🥞',
+  'Karaoke Chaos': '🎤', 'Sketch Walk': '✏️', 'Mafia Night': '🕵️',
+  'Sunrise Trek': '🌄', 'Pickleball & Dinner': '🏓', 'Stargazing Trip': '🌠',
+  'Want to host?': '🎙️',
+};
+
 const photo = id => `https://images.unsplash.com/${id}?w=900&q=80&auto=format&fit=max&sat=-100`;
 
 const DEFAULT_ITEMS = [
@@ -926,7 +934,11 @@ const CircularCarousel = ({
           <div className="circular-carousel__shade" />
           {showTitle && (
             <div className="circular-carousel__title-surface" style={photoStyle}>
-              <span className="circular-carousel__front-title">{item.title}</span>
+              <span className="circular-carousel__front-title" aria-hidden="true"
+                style={{ '--title-size': Math.max(6.2, Math.min(10, 155 / ((item.title || "").length + 2))) + 'cqw' }}>
+                <span>{ideaIcons[item.title] || (item.fallback === '✦' ? '✨' : item.fallback) || '✨'}</span>
+                <span className="circular-carousel__front-name">{item.title}</span>
+              </span>
             </div>
           )}
         </div>

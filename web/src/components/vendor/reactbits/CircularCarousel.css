@@ -329,6 +329,7 @@
 
 /* Use the same offset and tile clipping as the photo, including rounded edges. */
 .circular-carousel__title-surface {
+  container-type:inline-size;
   position:absolute;
   pointer-events:none;
 }
@@ -338,13 +339,23 @@
   inset:auto 0 0;
   box-sizing:border-box;
   pointer-events:none;
-  overflow:hidden;
-  text-overflow:ellipsis;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1.5cqw;
+  height:17%;
+  padding:0 3%;
   white-space:nowrap;
-  padding:7px 7px 8px;
   background:var(--neon,#f3ff25);
   color:#141414;
   border-top:1px solid #181818;
-  font:800 clamp(11px, 3.2vw, 16px)/1.2 var(--body,sans-serif);
+  font:900 20px/1.1 var(--body,sans-serif);
+  font-size:clamp(15px,var(--title-size),29px);
+  letter-spacing:-0.025em;
   text-align:center;
+}
+
+.circular-carousel__front-name {
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
