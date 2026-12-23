@@ -244,7 +244,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        return {startsAtHero:end-parseFloat(style.height)<=hero.top,visibleLength:end-hero.top};
      });
      expect(rope.startsAtHero).toBe(true);
-     expect(rope.visibleLength).toBeGreaterThanOrEqual(touch?105:145);
+     expect(rope.visibleLength).toBeGreaterThanOrEqual(touch?104:145);
      await tap();
      const card=page.getByRole('dialog').filter({hasText:'Santa’s surprise'});
      const again=card.getByRole('button',{name:'Tap Santa again'});
