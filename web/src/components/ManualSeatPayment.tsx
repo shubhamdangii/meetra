@@ -153,30 +153,30 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     try{await navigator.clipboard.writeText(draft);setNotice("Payment message copied. Attach the official merchant QR and send it yourself.");}
     catch{setNotice("Copy the message from the draft below.");}
   }
-  return <section className={styles.panel} aria-label={staff?"Manual UPI payment": "Payment and confirmation"}>
+  return <section className={`${styles.panel}${snapshot?.onsite&&!staff?" "+styles.onsite:""}`} aria-label={staff?"Manual UPI payment": "Payment and confirmation"}>
     {process.env.NEXT_PUBLIC_APP_ENV === "staging"&&<small className={styles.test}>STAGING · Test only. Do not send real money.</small>}
-    <h3>{staff?"Payment & final confirmation":snapshot?.onsite?"Complete payment":"Payment and seat confirmation"}</h3>
+    {(!snapshot?.onsite||staff)&&<h3>{staff?"Payment & final confirmation":"Payment and seat confirmation"}</h3>}
     {!snapshot&&!error&&<p role="status">Checking payment details…</p>}
     {snapshot&&<>
-      <div className={styles.summary}><span>Booking #{id}</span><strong>{amount}</strong></div>
+      <div className={styles.summary}><span>{snapshot.onsite&&!staff?<><small>{snapshot.reported_at?"Amount reported":"Pass total"}</small><small>Booking #{id}</small></>:<>Booking #{id}</>}</span><strong>{amount}</strong></div>
       {snapshot.state==="confirmed"?<p role="status"><strong>Seat confirmed</strong> — your entry pass is ready.</p>:snapshot.state==="refunded"?<p role="status">Refund recorded — check the bank account.</p>:snapshot.state==="refund_due"?<><p role="status">Manual refund requires review. Transfer the eligible refund outside Minglos, then record the actual bank debit; this action does not send money.</p>{staff&&<div className={styles.verify}><label>Actual refund transaction reference<input value={ref} onChange={e=>{setRef(e.target.value);setMatched(false);}} maxLength={32} autoComplete="off"/></label><label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I verified the actual returned amount of {amount}.</label><button type="button" className="btn btn-ink" disabled={busy||!matched||!referenceOK(ref)} onClick={()=>void action("refund")}>Record completed refund</button></div>}</>:snapshot.state==="closed"?<p role="status">This booking is closed. Contact Minglos for payment reconciliation; do not pay again.</p>:<>
         {snapshot.warning&&<p role="status">{snapshot.warning}</p>}
-        {deadline&&snapshot.available&&<small>Payment deadline: {deadline} IST</small>}
+        {deadline&&snapshot.available&&!snapshot.reported_at&&<small>Pay by {deadline} IST</small>}
         {!staff?<>
           {snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
-          :snapshot.onsite && snapshot.reported_at?<p role="status"><strong>Payment screenshot submitted.</strong> We aim to review it within one hour. After verification, open your entry QR in Your Plans. Please don’t pay again.</p>
+          :snapshot.onsite && snapshot.reported_at?<div className={styles.reviewState} role="status"><span className={styles.reviewIcon} aria-hidden="true">✓</span><div><strong>Payment under review</strong><p>Screenshot received. We aim to verify it within 1 hour.</p><small>Your entry QR will unlock in Your Plans. Please don’t pay again.</small></div></div>
           :snapshot.onsite?<>{snapshot.available && snapshot.prepared && snapshot.qr_ready ? <>
-            <p>Pay {amount} using the event’s UPI QR, then upload the payment screenshot.</p>
-            <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={()=>void openPaymentQr()}>Pay Here</button>
+            <p>Scan the UPI QR, then upload your payment screenshot.</p>
+            <button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy} onClick={()=>void openPaymentQr()}>{paymentQr?"Show payment QR":"Pay Here"}</button>
             {paymentQr && <div className={styles.verify}>
-              <img alt="BollyTech host UPI payment QR" src={paymentQr} style={{width:"min(100%, 280px)",height:"auto",marginInline:"auto"}}/>
+              <div className={styles.qrFrame}><img alt="BollyTech host UPI payment QR" src={paymentQr}/></div>
               <a className="linkish" download="bollytech-payment-qr.jpg" href={paymentQr}>Save QR for your UPI app</a>
               <label>Upload payment screenshot
                 <small>Include the amount, recipient and transaction time. Your screenshot is visible to authorized reviewers.</small>
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>setSelectedProof(event.target.files?.[0]??null)}/>
               </label>
             </div>}
-            <button type="button" className="btn btn-ink btn-sm" disabled={busy||!selectedProof||!paymentQr}
+            <button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy||!selectedProof||!paymentQr}
               onClick={()=>void screenshot(selectedProof??undefined)}>{busy&&selectedProof?"Submitting…":"I Have Paid"}</button>
           </> : !snapshot.warning&&<p role="status">Payment QR is being prepared. Refresh here before making any payment.</p>}</>
           :snapshot.instant && snapshot.reported_at?<p role="status"><strong>Screenshot received ✓</strong> We aim to review within one hour. Once approved, find your entry QR in Your Plans. Check email or WhatsApp for updates. Please don’t pay again.</p>
@@ -240,6 +240,6 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     </>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert">{error}</p>}
-    {(error||snapshot?.state!=="confirmed")&&<button type="button" className="linkish" disabled={busy} onClick={()=>void load()}>Refresh payment status</button>}
+    {(error||snapshot?.state!=="confirmed")&&<button type="button" className={`linkish ${styles.refresh}`} disabled={busy} onClick={()=>void load()}>Refresh payment status</button>}
   </section>;
 }

@@ -270,3 +270,19 @@
 .moodboard img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block}
 .moodControls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .moodControls button:disabled{opacity:.5;cursor:default}
+
+/* BollyTech checkout: one clear ticket-shaped seat hold, not stacked cards. */
+.bookingCard .bollyHeld:global(.status-card) {
+  display:grid; gap:12px; padding:18px; border:1px solid #dce2c4;
+  background:linear-gradient(155deg,#fffef8 0%,#f6f8e9 100%);
+  border-radius:22px; box-shadow:0 14px 32px #31430015; min-width:0;
+}
+.bollyHeld .bookingStatusHeading {gap:10px;}
+.bollyHeld .bookingStatusHeading :global(.st-ic) {
+  display:grid; place-items:center; width:38px; height:38px;
+  border-radius:50%; background:#edff3d; font-size:20px;
+}
+.bollyHeld .bookingStatusHeading b {font-size:clamp(23px,5vw,29px); letter-spacing:-.035em;}
+.bollyHeld > p {font-size:14px; margin:0; color:#59633d;}
+.bollyHeld > :global(.linkish) {justify-content:center; font-size:13px; text-underline-offset:3px;}
+@media(max-width:390px){.bookingCard .bollyHeld:global(.status-card){padding:12px;gap:10px;}}
