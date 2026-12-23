@@ -260,7 +260,8 @@ function AccountSlot() {
   useEffect(() => {
     if (open) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }, [open, ref]);
-  useEffect(() => { setOpen(false); }, [path]);
+  const accountId = session?.user.id;
+  useEffect(() => { setOpen(false); setSheet(false); }, [path, accountId]);
   if (!enabled) return null;
   if (!ready && !session) return <span className="btn btn-ink btn-sm login-btn account-placeholder" role="status" aria-label="Loading account" aria-busy="true"><span aria-hidden="true">Log in</span></span>;
   if (!session) return <Link prefetch={false} className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
@@ -298,7 +299,7 @@ function AccountSlot() {
                 <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
               </div>}
               {isHost && <div className="acct-section-label">Personal account</div>}
-              <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
+              <button type="button" role="menuitem" aria-haspopup="dialog" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
               <div className="acct-divider" />
               <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
               <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
@@ -321,7 +322,7 @@ function AccountSlot() {
           </motion.div>
         )}
       </AnimatePresence>
-      <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} />
+      <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} returnFocusRef={trigger} />
     </div>
   );
 }
