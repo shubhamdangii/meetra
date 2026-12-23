@@ -114,6 +114,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
   const [city, setCity] = useState(""); const [event, setEvent] = useState(""); const [st, setSt] = useState("all"); const [qq, setQ] = useState("");
   const [form, setForm] = useState<{ h?: HostRow; f: ReturnType<typeof blankHost> } | null>(null); const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<HostRow | null>(null);
+  const [order, setOrder] = useState("upcoming");
   // verified applicants whose host profile doesn't exist yet (approved before profiles were automatic)
   const apps = useRpc<(HostApp & { status: string; host_id: number | null; pending_req: string | null; avatar_url: string | null })[]>("admin_host_applications");
   const waiting = (apps.data ?? []).filter((a) => a.status === "approved" && !a.host_id);
@@ -122,7 +123,8 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
   const evOfHost = useMemo(() => { const m = new Map<number, AdminEvent[]>(); (ev.data ?? []).forEach((e) => { if (e.host_id) m.set(e.host_id, [...(m.get(e.host_id) ?? []), e]); }); return m; }, [ev.data]);
   const list = useMemo(() => (hs.data ?? []).filter((h) => (!city || h.city_slug === city || h.cities.includes(city)) && (st === "all" || h.status === st)
     && (!event || (ev.data ?? []).find((e) => String(e.id) === event)?.host_id === h.id)
-    && (!qq || (h.name + " " + h.bio).toLowerCase().includes(qq.toLowerCase()))), [hs.data, ev.data, city, st, event, qq]);
+    && (!qq || [h.name, h.bio, h.email, ...(evOfHost.get(h.id) ?? []).map(e => e.title)].join(" ").toLowerCase().includes(qq.toLowerCase())))
+    .sort((a,b) => order === "name" ? a.name.localeCompare(b.name) : order === "total" ? b.total_events - a.total_events || a.name.localeCompare(b.name) : b.upcoming_events - a.upcoming_events || a.name.localeCompare(b.name)), [hs.data, ev.data, city, st, event, qq, order, evOfHost]);
   const refresh = () => { hs.reload(); ev.reload(); };
 
   async function submit() {
@@ -147,18 +149,27 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
     if (no) refresh();
   }
 
-  const pg = usePaged(list,10,JSON.stringify([city,event,st,qq]));
+  const pg = usePaged(list,10,JSON.stringify([city,event,st,qq,order]));
   const waitingPg = usePaged(waiting);
   return (
     <motion.div className="admin-v3-workspace hosts-desk" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <div className="admin-workspace-intro"><h2>Host directory</h2><p>See who is hosting, their next events, and their workload.</p></div>
+      <div className="admin-ops-overview" aria-label="Host overview">
+        <button type="button" aria-pressed={st === "all"} className={st === "all" ? "selected" : ""} onClick={() => setSt("all")}><span>All hosts</span><strong>{hs.data?.length ?? "…"}</strong></button>
+        <button type="button" aria-pressed={st === "active"} className={st === "active" ? "selected" : ""} onClick={() => setSt("active")}><span>Active hosts</span><strong>{hs.data ? hs.data.filter(h => h.status === "active").length : "…"}</strong></button>
+        <button type="button" aria-pressed={st === "inactive"} className={st === "inactive" ? "selected" : ""} onClick={() => setSt("inactive")}><span>Inactive hosts</span><strong>{hs.data ? hs.data.filter(h => h.status === "inactive").length : "…"}</strong></button>
+        <div><span>Upcoming events assigned</span><strong>{hs.data ? hs.data.reduce((n,h) => n + h.upcoming_events,0) : "…"}</strong></div>
+      </div>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setErr(null); setForm({ f: blankHost(city || CONFIG.defaultCity) }); }}>＋ Add host</button>
-        <input className="adm-search" aria-label="Search hosts" placeholder="Search hosts…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => setCity(e.target.value)} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
+        <input className="adm-search" aria-label="Search hosts" placeholder="Search host or event…" value={qq} onChange={(e) => setQ(e.target.value)} />
+        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setEvent(""); }} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
         <select className="select" value={event} onChange={(e) => setEvent(e.target.value)} aria-label="Event"><option value="">All events</option>
           {(ev.data ?? []).filter((e) => e.host_id && (!city || e.city_slug === city)).map((e) => <option key={e.id} value={e.id}>{e.title} · {fmtDT(e.starts_at)}</option>)}</select>
         <select className="select" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Status"><option value="all">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+        <select className="select" value={order} onChange={e => setOrder(e.target.value)} aria-label="Sort hosts"><option value="upcoming">Most upcoming first</option><option value="total">Most events first</option><option value="name">Name A–Z</option></select>
       </div>
+      {ev.error && <LoadError label="host events" retry={ev.reload} />}
       {waiting.length > 0 && (
         <div className="hosts-waiting">
           <b>✅ Verified but no host profile yet ({waiting.length})</b>
@@ -175,7 +186,15 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
         </div>
       )}
       {hs.error ? <LoadError label="hosts" retry={hs.reload} /> : !hs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !list.length ? <Empty>{hs.data.length ? "No hosts match your filters." : <>No hosts yet. Tap <b>＋ Add host</b>.</>}</Empty> : (
-        <div className="v3-list"><div className="v3-list-header"><span>Host / city</span><span>Rating / events</span><span>Status</span><span>Details</span></div>{pg.items.map(h=><button key={h.id} className="v3-list-row" onClick={()=>setView(h)}><span className="v3-primary"><b>{h.name}</b><small>{h.cities.map(cityName).join(", ")} · {h.upcoming_events} upcoming{h.pending_req ? " · "+h.pending_req : ""}</small></span><span><span className="v3-rating">{h.avg_rating == null ? "No rating" : "★ "+Number(h.avg_rating).toFixed(1)} ({h.reviews})</span><small className="v3-secondary">{h.total_events} events · {h.bookings} bookings</small></span><span><Chip s={h.status}/></span><span className="v3-review">Open ›</span></button>)}</div>
+        <div className="admin-host-grid">{pg.items.map(h => {
+          const next = (evOfHost.get(h.id) ?? []).filter(e => e.status !== "cancelled" && e.display_status === "active" && new Date(e.ends_at).getTime() > Date.now()).sort((a,b) => a.starts_at.localeCompare(b.starts_at));
+          return <article key={h.id} className="admin-host-card">
+            <div className="admin-host-card-head"><div><h3>{h.name}</h3><small>{h.cities.length ? h.cities.map(cityName).join(", ") : cityName(h.city_slug)}</small></div><Chip s={h.status}/></div>
+            <div className="admin-host-card-metrics"><span><b>{h.upcoming_events}</b>Upcoming</span><span><b>{h.completed_events}</b>Completed</span><span><b>{h.total_events}</b>Total events</span><span><b>{h.avg_rating == null ? "—" : "★ "+Number(h.avg_rating).toFixed(1)}</b>{h.reviews} reviews</span></div>
+            <div className="admin-host-next"><b>Next events</b>{!ev.data ? <small>Loading events…</small> : next.length ? <ul>{next.slice(0,3).map(e => <li key={e.id}><span>{e.title}</span><small>{fmtDT(e.starts_at)} · {cityName(e.city_slug)} · {e.confirmed}/{e.seats} booked</small></li>)}</ul> : <small>No upcoming live events assigned.</small>}{next.length > 3 && <small>+ {next.length - 3} more upcoming</small>}</div>
+            <button type="button" className="btn btn-white btn-sm admin-host-open" onClick={() => setView(h)}>View all events &amp; manage host →</button>
+          </article>;
+        })}</div>
       )}
       <Pager pg={pg}/>
       <Modal open={!!form} onClose={() => setForm(null)} wide title={form?.h ? `Request edit: ${form.h.name}` : "Add a host"}>
@@ -194,7 +213,7 @@ function HostsList({ goApprovals }: { goApprovals: (req?: string) => void }) {
             {view.status === "active" ? <button onClick={() => { const h = view; setView(null); act(h, "deactivate"); }}>Deactivate</button> : <button onClick={() => { const h = view; setView(null); act(h, "activate"); }}>Activate</button>}
             <button onClick={() => { const h = view; setView(null); act(h, "delete"); }}>Remove</button></>}
         </div>
-        <HostProfile h={view} /></div>}</Modal>
+        <HostProfile key={view.id} h={view} /></div>}</Modal>
       <ApproveHostDialog app={approving} onClose={() => setApproving(null)} onSent={() => { setApproving(null); apps.reload(); refresh(); }} />
       {ui}
     </motion.div>
@@ -208,7 +227,10 @@ function HostProfile({ h }: { h: HostRow }) {
   const d = useRpc<Detail>("admin_host_detail", { p_id: h.id });
   const call = useCall();
   const [tab, setTab] = useState<"events" | "reviews" | "history">("events");
-  const eventPg=usePaged(d.data?.events ?? []);
+  const [eventQuery, setEventQuery] = useState("");
+  const [eventStatus, setEventStatus] = useState("all");
+  const hostEvents = (d.data?.events ?? []).filter(e => (!eventQuery || `${e.title} ${cityName(e.city)}`.toLowerCase().includes(eventQuery.trim().toLowerCase())) && (eventStatus === "all" || (eventStatus === "upcoming" ? e.status !== "cancelled" && new Date(e.starts_at).getTime() >= Date.now() : eventStatus === "cancelled" ? e.status === "cancelled" : e.status === "completed"))).sort((a,b) => eventStatus === "upcoming" ? a.starts_at.localeCompare(b.starts_at) : b.starts_at.localeCompare(a.starts_at));
+  const eventPg=usePaged(hostEvents, 10, JSON.stringify([eventQuery,eventStatus]));
   const reviewPg=usePaged(d.data?.reviews ?? []);
   const historyPg=usePaged(d.data?.history ?? []);
   return (
@@ -221,10 +243,11 @@ function HostProfile({ h }: { h: HostRow }) {
       <p style={{ fontSize: 14, marginBottom: 12 }}>{h.phone && <a href={`https://wa.me/${h.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer">📱 {h.phone}</a>} {h.email && <span> · ✉️ {h.email}</span>} {h.instagram && <span> · 📸 @{h.instagram}</span>}</p>
       <div className="adm-seg"><button className={tab === "events" ? "on" : ""} onClick={() => setTab("events")}>Event-wise</button>
         <button className={tab === "reviews" ? "on" : ""} onClick={() => setTab("reviews")}>Reviews</button><button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>History</button></div>
+      {tab === "events" && <div className="adm-bar admin-host-event-filters"><input className="adm-search" aria-label="Search this host's events" placeholder="Search all assigned events…" value={eventQuery} onChange={e => setEventQuery(e.target.value)}/><select className="select" aria-label="Host event status" value={eventStatus} onChange={e => setEventStatus(e.target.value)}><option value="all">All events</option><option value="upcoming">Upcoming</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><small>{d.data ? `${hostEvents.length} matching events` : ""}</small></div>}
       {d.error ? <LoadError label="host details" retry={d.reload} /> : !d.data ? <div className="skeleton" style={{ minHeight: 100 }} /> : tab === "events" ? (
-        d.data.events.length ? <div className="tbl-wrap"><table><thead><tr><th>Event</th><th>When</th><th>Status</th><th>Booked</th><th>Came</th><th>Rating</th></tr></thead>
+        hostEvents.length ? <div className="tbl-wrap"><table className="adm-tbl"><thead><tr><th>Event</th><th>When</th><th>Status</th><th>Booked</th><th>Came</th><th>Rating</th></tr></thead>
           <tbody>{eventPg.items.map((e) => <tr key={e.id}><td data-label="Event"><b>{e.title}</b><br /><small className="muted">{cityName(e.city)}</small></td><td data-label="When">{fmtDT(e.starts_at)}</td><td data-label="Status"><Chip s={e.status} /></td>
-            <td className="num" data-label="Booked">{e.booked}/{e.seats}</td><td className="num" data-label="Came">{e.attended}</td><td data-label="Rating"><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>No events with this host yet.</Empty>
+            <td className="num" data-label="Booked">{e.booked}/{e.seats}</td><td className="num" data-label="Came">{e.attended}</td><td data-label="Rating"><Stars v={e.avg_rating} n={e.reviews} /></td></tr>)}</tbody></table></div> : <Empty>{d.data.events.length ? "No events match these filters." : "No events with this host yet."}</Empty>
       ) : tab === "reviews" ? (
         d.data.reviews.length ? <ul className="adm-reviews">{reviewPg.items.map((r) => (
           <li key={r.id} className={r.hidden ? "hidden" : ""}><Stars v={r.rating} /><p>{r.comment || <i className="muted">No comment</i>}</p>
@@ -238,3 +261,4 @@ function HostProfile({ h }: { h: HostRow }) {
     </div>
   );
 }
+
