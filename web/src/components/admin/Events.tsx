@@ -246,21 +246,22 @@ function BollyTechInvitationQr() {
         if(art){artUrl=URL.createObjectURL(art);photo=new Image();photo.src=artUrl;await photo.decode();}
         const imageHeight=photo?Math.round(output.width*photo.naturalHeight/photo.naturalWidth):640;
         if(imageHeight>6000)throw new Error("Choose a portrait or square artwork.");
-        output.height=imageHeight+1050;
+        const footerOffset=photo?160:0;
+        output.height=imageHeight+1050+footerOffset;
         const ctx=output.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
         ctx.fillStyle="#fbf8ea";ctx.fillRect(0,0,output.width,output.height);
-        if(photo)ctx.drawImage(photo,0,0,1440,imageHeight);
+        if(photo){ctx.drawImage(photo,0,0,1440,imageHeight);const lh=120,lw=lh*logo.naturalWidth/logo.naturalHeight;ctx.drawImage(logo,(1440-lw)/2,imageHeight+20,lw,lh);}
         else {
-          const lw=360,lh=Math.min(150,lw*logo.naturalHeight/logo.naturalWidth);
+          const lh=150,lw=lh*logo.naturalWidth/logo.naturalHeight;
           ctx.drawImage(logo,(1440-lw)/2,80,lw,lh);
           ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 128px Arial";ctx.fillText("BOLLYTECH",720,365);ctx.font="700 56px Arial";ctx.fillText("Creator invitation",720,465);
           ctx.font="400 40px Arial";ctx.fillText("26 December · Bhilwara",720,540);
         }
-        ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 48px Arial";ctx.fillText("COMPLIMENTARY SOLO PASS · ₹0",720,imageHeight+85);
-        ctx.drawImage(qr,360,imageHeight+120,720,720);
-        ctx.font="700 42px Arial";ctx.fillText("Scan to claim your personal entry pass",720,imageHeight+915);
-        ctx.font="400 30px Arial";ctx.fillText("One guest per account · Limited invitations",720,imageHeight+980);
-        const px=ctx.getImageData(360,imageHeight+120,720,720);
+        ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 48px Arial";ctx.fillText("COMPLIMENTARY SOLO PASS · ₹0",720,imageHeight+footerOffset+85);
+        ctx.drawImage(qr,360,imageHeight+footerOffset+120,720,720);
+        ctx.font="700 42px Arial";ctx.fillText("Scan to claim your personal entry pass",720,imageHeight+footerOffset+915);
+        ctx.font="400 30px Arial";ctx.fillText("One guest per account · Limited invitations",720,imageHeight+footerOffset+980);
+        const px=ctx.getImageData(360,imageHeight+footerOffset+120,720,720);
         if(scan(px.data,px.width,px.height)?.data!==url)throw new Error("Poster QR verification failed");
       }
       const blob=await new Promise<Blob|null>(resolve=>output.toBlob(resolve,"image/png"));
@@ -275,7 +276,7 @@ function BollyTechInvitationQr() {
     <p>One shareable QR, one complimentary solo pass per account. Regular paid tickets remain separate.</p>
     {campaign && <><p><b>{campaign.claimed}/{campaign.limit}</b> claimed · {campaign.checked_in} checked in · {campaign.remaining} available</p>
       <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void load(!campaign.enabled)}>{campaign.enabled?"Pause free invitations":"Enable free invitations"}</button>
-      {url && <><p><a href={url} target="_blank" rel="noopener noreferrer">Open invitation link</a></p><div className="field"><label>Approved invitation artwork (optional)</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArt(e.target.files?.[0]??null)}/></div><button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void download(true)}>Download invitation + working QR</button> <button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void download(false)}>Download QR only</button></>}
+      {url && <><p><a href={url} target="_blank" rel="noopener noreferrer">Open invitation link</a></p><div className="field"><label>Approved logo-free invitation artwork (optional)</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArt(e.target.files?.[0]??null)}/></div><button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void download(true)}>Download invitation + working QR</button> <button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void download(false)}>Download QR only</button></>}
     </>}
     <p role="status">{note || (busy?"Working…":"")}</p>
   </section>;
