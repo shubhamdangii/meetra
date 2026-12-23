@@ -248,6 +248,7 @@ export function isUploadedEventCover(value: string | null | undefined): boolean 
 
 /** A custom cover is separate from the legacy event-type photo gallery. */
 export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null, category = "other", title = ""): string | null {
+  if (city === "bhilwara" && current === "/images/events/bollytech-bhilwara-20261226/cover.webp") return current;
   if (isUploadedEventCover(current)) return current!;
   const resolvedType = type && typeCoverPath(type)
     ? type
