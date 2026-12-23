@@ -13,7 +13,7 @@ const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_bir
 let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
 (async()=>{
  // The isolated static server uses HTTP. Keep the rest of the exported CSP.
- const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
+ const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;const prefix=process.env.BOOKING_BASE_PATH||'';if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
  const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
  async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false}={}){
@@ -49,6 +49,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='my_event_location'){
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
      data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
+   }
+   else if(op==='manual_seat_payment'){
+    state.manualActions??=[];state.manualActions.push(body);
+    const booking=state.bookings.find(b=>b.id===body.p_id);
+    if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
+    else {if(body.p_action==='report')state.manualReported=true;
+      data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
    }
    else if(op==='payments'){
     if(body.action==='order'){state.orders++;state.orderIcebreaker=body.icebreaker;data={order_id:'order_isolated',key_id:'test',amount:state.orderAmount ?? 19900,currency:'INR'};}
@@ -1079,7 +1086,29 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
  await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
- await check('approved unpaid booking has no pass, payment double-click verifies once and unlocks pass',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await p.goto(base+'/saved/');await p.getByRole('button',{name:/Pay.*confirm/}).dblclick();await expect.poll(()=>s.verifies).toBe(1);expect(s.orders).toBe(1);await p.goto(base+'/ticket/?id=memory-804');await expect(p.locator('.pass')).toBeVisible();await close(f)});
+ for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   try{
+    s.plans[3].price=199;s.plans[3].price_type='reservation';s.plans[3].payment_mode='whatsapp';
+    s.bookings=[{...booking(),status:'approved'}];
+    await p.goto(base+'/ticket/?id=memory-804');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+    await p.goto(base+'/saved/');
+    const panel=p.getByRole('region',{name:'Payment and confirmation'});
+    await expect(panel).toBeVisible();await expect(panel).toContainText(/199/);
+    await expect(panel.locator('input')).toHaveCount(0);
+    await expect(p.getByRole('button',{name:/Pay & confirm|Test Cashfree/})).toHaveCount(0);
+    await panel.getByRole('button',{name:"I've paid (optional)"}).click();
+    await expect(panel).toContainText('Payment reported');
+    expect(s.manualActions.filter(x=>x.p_action==='report')).toHaveLength(1);
+    expect(s.manualActions.find(x=>x.p_action==='report').p_reference).toBeUndefined();
+    expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+    await p.goto(base+'/ticket/?id=memory-804&unverified=1');await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+    // Simulate the independently verified admin bank-credit write.
+    s.bookings[0].paid_at=new Date().toISOString();s.bookings[0].paid_amount=19900;
+    await p.goto(base+'/ticket/?id=memory-804&verified=1');await expect(p.locator('.pass')).toBeVisible();
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   }finally{await close(f)}
+ });
  await check('last seat prevents a friend booking and closed deadline prevents a request',async()=>{const f=await fixture({width:320}),{page:p,state:s}=f;s.count=11;await p.reload();await expect(p.locator('#book input[type=checkbox]')).toBeDisabled();expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);s.plans[3].starts_at=new Date(Date.now()+1800000).toISOString();s.plans[3].booking_closes_at=new Date(Date.now()-1800000).toISOString();await p.reload();await expect(p.locator('#book')).toContainText('Registration closed');await expect(request(p)).toHaveCount(0);expect(s.writes).toHaveLength(0);await close(f)});
  await check('door pass uses desktop space and keeps the mobile reading order',async()=>{
    const f=await fixture({width:1366}),{page:p,state:s}=f;
@@ -1114,22 +1143,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    } finally { await close(f); }
  });
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
- await check('checkout dismissal opens a red card with the provider amount and permits a later attempt',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
-   s.plans[3].price=199;s.plans[3].price_type='reservation';s.orderAmount=39800;s.bookings=[{...booking(),status:'approved'}];
-   await p.goto(base+'/event/?id=memory-804');await p.evaluate(()=>window.checkoutDismiss=true);
-   const payment=p.getByRole('button',{name:'Pay & confirm my seat →',exact:true});
-   await payment.click();
-   const card=p.getByRole('dialog',{name:'Payment paused.'});
-   await expect(card).toContainText('Booking amount: ₹398');
-   await expect(card).toContainText('Check Your plans for payment status before retrying.');
-   await expect(p.locator('.toast')).toHaveCount(0);
-   expect(s.verifies).toBe(0);
-   if(process.env.REACTION_SHOTS) await card.screenshot({path:path.join(process.env.REACTION_SHOTS,'checkout-card.png'),animations:'disabled'});
-   await p.keyboard.press('Escape');
-   await expect(card).toHaveCount(0);
-   await expect(payment).toBeEnabled();
-   await close(f);
+ await check('manual UPI booking retry when payment status unavailable',async()=>{
+   const f=await fixture(),{page:p,state:s}=f;try{
+    s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];
+    s.manualFailure=true;await p.goto(base+'/event/?id=memory-804');
+    const panel=p.getByRole('region',{name:'Payment and confirmation'});
+    await expect(panel.getByRole('alert')).toContainText('Payment details could not be loaded');
+    s.manualFailure=false;await panel.getByRole('button',{name:'Refresh payment status'}).click();
+    await expect(panel.getByRole('button',{name:"I've paid (optional)"})).toBeVisible();
+    expect(s.orders).toBe(0);
+   }finally{await close(f)}
  });
  for (const width of [320,390]) await check(`Weekend preview mobile at ${width}`, async () => {
    const f = await fixture({width, touch:true});

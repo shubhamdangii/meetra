@@ -72,7 +72,7 @@ export const needsPayment = (e: { price: number; priceType: string } | undefined
   !!e && !!r && r.status === "approved" && !r.paid_at && e.priceType !== "free" && e.price > 0;
 
 export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
-  !!e && !!r && ["approved", "attended"].includes(r.status) && r.refund_status !== "refunded" && (e.priceType === "free" || e.price === 0 || !!r.paid_at);
+  !!e && !!r && ["approved", "attended"].includes(r.status) && !["refunded","pending","failed"].includes(r.refund_status ?? "") && (e.priceType === "free" || e.price === 0 || !!r.paid_at);
 
 /** Friendly words for every status, upcoming and past. */
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {

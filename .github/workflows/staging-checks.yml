@@ -30,6 +30,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/familiar-faces-pg" --no-save --ignore-scripts --no-audit @electric-sql/pglite@0.3.14
           PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/familiar-faces-db.mjs
           PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/confirmed-booking-review-db.cjs
+          PGLITE_MODULE="$RUNNER_TEMP/familiar-faces-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/manual-seat-payment-db.mjs
       - name: Host promotion mail template and relay (mocked)
         run: node --test ../email-relay/host-promotion-sender.test.cjs
       - name: WhatsApp transport and delivery diagnostics (mocked)
@@ -46,8 +47,13 @@ jobs:
         env:
           HOST_PLAYWRIGHT_CHROMIUM: "1"
           ADMIN_TEST_BASE_PATH: /meetra
-          PROFILE_FILTER: 'direct host promotion|user directory searches|My Minglos Journey'
+          PROFILE_FILTER: 'direct host promotion|user directory searches|My Minglos Journey|manual UPI admin'
         run: node tests/audit/admin-desk-regression.cjs
+      - name: Manual UPI member booking and pass gating
+        env:
+          BOOKING_BASE_PATH: /meetra
+          PROFILE_FILTER: 'manual UPI booking'
+        run: node tests/audit/booking-regression.cjs
       - name: Desktop and mobile guide regressions
         run: |
           node tests/qa/serve.mjs &
