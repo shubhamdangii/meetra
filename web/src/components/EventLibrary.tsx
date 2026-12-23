@@ -245,6 +245,8 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const [quick, setQuick] = useState<{ e: LibEvent; kind: "time" | "place"; date: string; st: string; en: string; area: string; maps: string; landmark: string; meet: string; address: string; note: string } | null>(null);
   const [qErr, setQErr] = useState("");
   const [hostFor, setHostFor] = useState<LibEvent | null>(null);
+  const [hostQuery, setHostQuery] = useState("");
+  const [cancelResult, setCancelResult] = useState<{ submitted: number; failures: { title: string; message: string }[] } | null>(null);
 
   const all = useMemo(() => {
     const cf = lockCity ?? (city || null);
@@ -330,7 +332,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   // admin rows grouped by day (India time)
   const days = useMemo(() => { const m: [string, Card[]][] = []; for (const c of shown) { if (!c.ev) continue; const d = istYmd(c.ev.starts_at); const last = m[m.length - 1]; if (last && last[0] === d) last[1].push(c); else m.push([d, [c]]); } return m; }, [shown]);
   // bulk Active / Inactive: real events that have the switch
-  const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && (c.ev.display_status === "active" || !c.active);
+  const switchable = (c: Card) => admin && !!c.ev && c.ev.status === "approved" && !c.ev.pending_req && ["live", "hidden"].includes(adminTab(c));
   const pickable = shown.filter(switchable).map((c) => c.ev!.id);
   const chosen = pageState.key === pageKey && pageState.page === page ? pickable.filter(id => sel.has(id)) : [];
   const allPicked = pickable.length > 0 && chosen.length === pickable.length;
@@ -376,6 +378,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     if (document.querySelector('.adm-modal[data-open="true"] [data-cover-uploading="true"]')) { setErr("Wait for the cover upload to finish."); return; }
     if (!add || !auth.client) return;
     if (add.card.limitedCities && !add.card.variants?.some(v => v.city === add.f.city_slug && v.area === add.f.area)) return setErr("This local experience is tied to its original city and area.");
+    if (admin && !CITIES.includes(add.f.city_slug)) return setErr("Choose an active city.");
     if (!templateIsAvailable(add.f.event_type, add.f.city_slug)) return setErr("Choose an event type available in this city.");
     const st = add.f.starts.slice(-5), en = add.f.ends.slice(-5);
     if (!add.date || !st || !en || st === en) return setErr("Choose the date and distinct start/end times.");
@@ -433,12 +436,44 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     if (r.blocked.length || r.failed.length) setBulk({ active: on, changed: r.changed.length, blocked: r.blocked, failed: r.failed });
   }
 
+  async function cancelSelected(ids: number[]) {
+    if (!auth.client || !admin || sending.current || !ids.length) return;
+    const client = auth.client;
+    const selected = shown.filter(c => switchable(c) && ids.includes(c.ev!.id)).map(c => c.ev!);
+    if (!selected.length) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const booked = selected.reduce((n, e) => n + e.confirmed, 0);
+      const reason = await ask(`Cancel ${selected.length} selected events?`, `This cancels the selected events, not just hides them. ${booked} confirmed seats are affected. Review bookings and any refunds. Enter a reason guests may see`, { required: true, ok: "Cancel selected events" });
+      if (reason === null) return;
+      let submitted = 0;
+      const failures: { title: string; message: string }[] = [];
+      for (const e of selected) {
+        try {
+          const { data, error } = await client.rpc("admin_submit_request", { p_entity: "event", p_action: "cancel", p_target: e.id, p_payload: { reason }, p_note: reason });
+          if (error || !data) failures.push({ title: e.title, message: error?.message ?? "Cancellation not confirmed" });
+          else submitted++;
+        } catch { failures.push({ title: e.title, message: "Could not confirm cancellation; refresh before retrying." }); }
+      }
+      setSel(new Set());
+      setCancelResult({ submitted, failures });
+      onChange?.(); reloadCustom();
+    } finally { sending.current = false; setBusy(false); }
+  }
+
+  function openHost(e: LibEvent) { setHostQuery(""); setHostFor(e); }
   async function assignHost(e: LibEvent, hostId: string) {
-    if (!auth.client || String(e.host_id ?? "") === hostId) return;
-    const name = hostId ? hosts.find((h) => String(h.id) === hostId)?.name ?? "host" : "no host yet";
-    const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: e.id, p_payload: { host_id: hostId ? Number(hostId) : null }, p_note: `Assign host: ${name}` });
-    if (error) return toast("⚠️ " + error.message);
-    toast(`${data} done ✓ The new host is set`); setHostFor(null); onChange?.(); reloadCustom();
+    if (!auth.client || sending.current || String(e.host_id ?? "") === hostId) return;
+    const h = hosts.find(h => String(h.id) === hostId && h.status === "active" && h.city_slug === e.city_slug);
+    if (hostId && !h) return;
+    sending.current = true; setBusy(true);
+    try {
+      const { data, error } = await auth.client.rpc("admin_submit_request", { p_entity: "event", p_action: "update", p_target: e.id, p_payload: { host_id: hostId ? Number(hostId) : null }, p_note: `Assign host: ${h?.name ?? "no host yet"}` });
+      if (error || !data) return toast("⚠️ " + (error?.message ?? "Assignment not confirmed"));
+      toast("Host update submitted ✓"); setHostFor(null); onChange?.(); reloadCustom();
+    } catch { toast("Could not confirm the host update. Refresh before retrying."); }
+    finally { sending.current = false; setBusy(false); }
   }
 
   function openQuick(e: LibEvent, kind: "time" | "place") {
@@ -533,20 +568,21 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       {focus && <p className="ev-focus">Showing live events {focus === "attention" ? "needing attention" : focus === "nohost" ? "without a host" : focus === "requests" ? "with seat requests waiting" : focus === "today" ? "today" : "tomorrow"} · <button type="button" className="adm-link" onClick={() => setFocus(null)}>show all</button></p>}
       {admin && events !== null && <div className="events-v2-listhead events-page-anchor" ref={listHead} tabIndex={-1}>
         <div><b>{isTemplates ? "Event templates" : dashboardScope ? dashboardScope.kind : tab === "live" ? "Live events" : tab === "drafts" ? "Draft events" : tab === "over" ? "Completed events" : tab === "hidden" ? "Hidden events" : "Cancelled events"}</b><small aria-live="polite">{cards.length ? "Showing " + (pageStart + 1) + "–" + (pageStart + shown.length) + " of " + cards.length : "Showing 0 of 0"} {isTemplates ? "templates" : "events"}{isTemplates ? " · Choose a template and add a date" : ""}</small></div>
-        {pickable.length > 0 && <button type="button" className="btn btn-white btn-sm" aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setSel(new Set()); }}>{selecting ? "Done" : "Select events"}</button>}
+        {pickable.length > 0 && <button type="button" className="btn btn-white btn-sm" aria-pressed={selecting} disabled={busy} onClick={() => { setSelecting(v => !v); setSel(new Set()); }}>{selecting ? "Done selecting" : "Bulk actions"}</button>}
       </div>}
       {admin && events !== null && cards.length > 0 && <div className="events-page-toolbar">
         <label className="events-page-size"><span>Per page</span><select aria-label="Events per page" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setSel(new Set()); }} disabled={busy}>{PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
         {pageCount > 1 && <EventPages page={page} total={pageCount} change={changePage} busy={busy} position="top" />}
       </div>}
       {admin && selecting && pickable.length > 0 && (
-        <div className="lib-bulk" role="group" aria-label="Bulk active / inactive">
-          <label className="lib-pick"><input type="checkbox" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select this page ({pickable.length})</label>
+        <div className="lib-bulk" role="group" aria-label="Bulk event actions">
+          <label className="lib-pick"><input type="checkbox" disabled={busy} checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pickable))} /> Select this page ({pickable.length})</label>
           {chosen.length > 0 && <>
             <span className="muted">{chosen.length} selected</span>
             <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setActive(chosen, true, `${chosen.length} ${chosen.length === 1 ? "event" : "events"}`)}>Make active</button>
             <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => setActive(chosen, false, `${chosen.length} ${chosen.length === 1 ? "event" : "events"}`)}>Make inactive</button>
-            <button type="button" className="btn btn-white btn-sm" onClick={() => setSel(new Set())}>Clear</button></>}
+            <button type="button" className="btn btn-white btn-sm admin-bulk-cancel" disabled={busy} onClick={() => void cancelSelected(chosen)}>Cancel selected</button>
+            <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={() => setSel(new Set())}>Clear</button></>}
         </div>
       )}
       {admin && tab !== "templates" && events !== null ? (!cards.length ? (
@@ -571,6 +607,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                     <span className="ev-seats"><b>{e.confirmed}/{e.seats}</b> booked{e.pending ? <em> · {e.pending} pending</em> : null}</span>
                     <span className="events-v2-progress" aria-hidden="true"><i style={{ width: Math.min(100, Math.max(0, e.confirmed / Math.max(1, e.seats) * 100)) + "%" }} /></span>
                     <span className="ev-price">{e.price > 0 ? `₹${e.price}` : "Free"}</span>
+                    {(live || t === "hidden") && !e.pending_req && <button type="button" disabled={busy} className="admin-direct-host" onClick={() => openHost(e)}>{e.host_id ? "Change host" : "Assign host"}</button>}
                   </div>
                   <button type="button" className="events-v2-manage" onClick={() => onOpen?.(e)}>Manage event</button>
                   <details className="ev-more"><summary aria-label={`More for ${c.title}`}>⋯</summary>
@@ -579,7 +616,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                       {live && !e.pending_req && <>
                         <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openQuick(e, "time"); }}>🗓 Reschedule</button>
                         <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openQuick(e, "place"); }}>📍 Change location</button>
-                        <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); setHostFor(e); }}>🎙️ {e.host_name ? "Change host" : "Assign a host"}</button>
+                        <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openHost(e); }}>🎙️ {e.host_name ? "Change host" : "Assign a host"}</button>
                       </>}
                       {(live || t === "hidden" || t === "over") && <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); openAdd(c); }}>＋ Add another date</button>}
                       {switchable(c) && <button type="button" role="menuitem" onClick={(x) => { closeMenu(x); toggle(c); }}>{c.active ? "⏸ Hide from the site" : "🟢 Show on the site"}</button>}
@@ -688,21 +725,23 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       </Modal>
 
       {/* host picker: people, not a dropdown */}
-      <Modal open={!!hostFor} onClose={() => setHostFor(null)} title={hostFor ? `Who hosts ${hostFor.title}?` : ""}>
+      <Modal open={!!hostFor} onClose={() => { if (!busy) setHostFor(null); }} title={hostFor ? `Who hosts ${hostFor.title}?` : ""}>
         {hostFor && (() => {
           const list = hosts.filter((h) => h.status === "active" && h.city_slug === hostFor.city_slug);
           return <>
-            <p className="adm-note">The new host is set right away.</p>
+            <p className="adm-note">Choose an active host in {cityName(hostFor.city_slug)}.</p>
+            <input className="adm-search" aria-label="Search available hosts" placeholder="Search host name…" value={hostQuery} onChange={e => setHostQuery(e.target.value)} />
             <div className="lib-hosts">
-              {list.map((h, i) => {
+              {list.filter(h => h.name.toLowerCase().includes(hostQuery.trim().toLowerCase())).map((h, i) => {
                 const cur = String(hostFor.host_id ?? "") === String(h.id);
-                return <motion.button key={h.id} type="button" className={cur ? "cur" : ""} disabled={cur} onClick={() => assignHost(hostFor, String(h.id))}
+                return <motion.button key={h.id} type="button" className={cur ? "cur" : ""} disabled={cur || busy} onClick={() => assignHost(hostFor, String(h.id))}
                   initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} whileTap={{ scale: 0.97 }}>
                   <span className="lib-av" aria-hidden="true">{initials(h.name)}</span><span className="nm">{h.name}</span>{cur ? <em>Current ✓</em> : <i aria-hidden="true">›</i>}
                 </motion.button>;
               })}
+              {list.length > 0 && !list.some(h => h.name.toLowerCase().includes(hostQuery.trim().toLowerCase())) && <p className="muted">No hosts match your search.</p>}
               {!list.length && <p className="muted">No active hosts in {cityName(hostFor.city_slug)} yet. Add one in the Hosts tab.</p>}
-              {hostFor.host_id != null && <button type="button" className="lib-nohost" onClick={() => assignHost(hostFor, "")}>Remove host (show &quot;Host announced soon&quot;)</button>}
+              {hostFor.host_id != null && <button type="button" className="lib-nohost" disabled={busy} onClick={() => assignHost(hostFor, "")}>Remove host (show &quot;Host announced soon&quot;)</button>}
             </div>
           </>;
         })()}
@@ -767,6 +806,9 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
         </>}
       </Modal>
       <Modal open={!!histFor} onClose={() => setHistFor(null)} wide title={histFor ? `History: ${histFor.title}` : ""}>{histFor && <EventHistory id={histFor.id} />}</Modal>
+      <Modal open={!!cancelResult} onClose={() => setCancelResult(null)} title="Cancellation results">
+        {cancelResult && <div className="adm-note" role="status"><b>{cancelResult.submitted} cancellation requests submitted.</b><p>Check Events / Approvals for the final status.</p>{cancelResult.failures.length > 0 && <><p>{cancelResult.failures.length} could not be confirmed:</p><ul>{cancelResult.failures.map((f, i) => <li key={i}><b>{f.title}</b>: {f.message}</li>)}</ul></>}</div>}
+      </Modal>
       <Modal open={!!bulk} onClose={() => setBulk(null)} title={bulk ? (bulk.blocked.length && !bulk.active ? "These events have bookings" : bulk.active ? "Some events were not switched on" : "Some events were not switched off") : ""}>
         {bulk && <>
           {!bulk.active && bulk.blocked.length > 0 && <p className="adm-note">An event with bookings can&apos;t be set inactive. Cancel it with a reason instead, so the guests are told and refunded.{bulk.changed ? ` The other ${bulk.changed} ${bulk.changed === 1 ? "event was" : "events were"} set inactive.` : ""}</p>}
@@ -782,4 +824,5 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     </section>
   );
 }
+
 
