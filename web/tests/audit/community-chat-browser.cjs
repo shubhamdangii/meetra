@@ -5,6 +5,7 @@ const base='http://127.0.0.1:3137',root=path.resolve(__dirname,'../../out'),site
 const uid=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const names=['Asha','Bilal'];const ref='fixture-chat';const old='fixture-old';
 const token=i=>{const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:b({alg:'HS256',typ:'JWT'})+'.'+b({sub:uid[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})+'.test',refresh_token:'test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:uid[i],aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',app_metadata:{},user_metadata:{},created_at:new Date().toISOString()}}};
+const notificationFixtures=Array.from({length:24},(_,i)=>({id:i+1,kind:'seat_approved',title:'Test notification '+(i+1),body:'Your fixture meetup update.',link:'/chat/',read_at:null,created_at:new Date(Date.now()-i*60000).toISOString()}));
 const member=(i)=>({user_id:uid[i],display_name:names[i],avatar_url:null,is_host:false});
 const message=(id,i,body,plan_ref=ref)=>({id,sender_id:uid[i],sender_name:names[i],sender_avatar:null,body,plan_ref,created_at:new Date().toISOString()});
 const messages=Array.from({length:55},(_,i)=>message(i+1,0,'History '+(i+1)));messages.push(message(56,0,'Old event history',old));
@@ -18,6 +19,11 @@ await ctx.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());if(u
 if(op==='me')data={id:uid[i],display_name:names[i],avatar_url:null,city_slug:'jaipur',role:'member',is_host:false,profile_score:100,profile_complete:true,phone_verified:true,email_verified:true};
 else if(op==='my_team_access')data={is_super:false,cities:[]};
 else if(op==='user_private')data={full_name:names[i],phone:'0000000000'};
+else if(op==='admin_notifications') {
+  if(req.method()==='HEAD')return r.fulfill({status:200,headers:{'content-range':'0-23/24'},body:''});
+  data=notificationFixtures;
+}
+else if(op==='admin_notifications_mark_read')data=true;
 else if(op==='community_rooms')data=groups;
 else if(op==='community_room'){const g=groups.find(x=>x.plan_ref===body.p_ref);data=g?{...g,members:[member(0),member(1)]}:null;}
 else if(op==='community_messages'){const p=u.searchParams;data=messages.filter(m=>'eq.'+m.plan_ref===p.get('plan_ref')).filter(m=>p.getAll('id').every(f=>f.startsWith('lt.')?m.id<+f.slice(3):m.id>=+f.slice(4))).sort((a,b)=>b.id-a.id).slice(0,+(p.get('limit')||50));}
@@ -31,6 +37,43 @@ const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));re
 const check=async(name,fn)=>{await fn();passed++;console.log('PASS',name)};
 try{
 const a=await fixture(0,{width:1366,height:900}),b=await fixture(1,{width:393,height:852});
+// The notification sheet is also part of the authenticated shared header. Cover
+// the exact public-page failure in both browser engines and both viewport sizes.
+for (const {page:p} of [a,b]) {
+ await check('notification sheet and scroll recovery '+p.viewportSize().width,async()=>{
+  await p.goto(base+sitePath+'/');
+  const avatar=p.getByRole('button',{name:/Your account/});
+  const inbox=p.getByRole('dialog',{name:'Notifications',exact:true});
+  const open=async()=>{
+   await expect(avatar).toBeVisible();
+   await avatar.click();
+   await p.getByRole('menuitem',{name:/Notifications/}).click();
+   await expect(inbox).toBeVisible();
+   await expect(inbox.getByRole('link',{name:/Test notification 1\b/}).first()).toBeVisible();
+   const bounds=await inbox.evaluate(el=>{const r=el.getBoundingClientRect();return {inside:r.top>=-1&&r.left>=-1&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1,backdrop:getComputedStyle(el.parentElement).position,locked:document.body.style.overflow==='hidden'&&document.documentElement.style.overflow==='hidden'};});
+   expect(bounds).toEqual({inside:true,backdrop:'fixed',locked:true});
+  };
+  const unlocked=async()=>{
+   await expect(inbox).toHaveCount(0);
+   await expect.poll(()=>p.evaluate(()=>[document.documentElement.style.overflow,document.body.style.overflow])).toEqual(['','']);
+  };
+  await open();
+  const list=inbox.locator('[data-notification-scroll]');
+  const scroll=await list.evaluate(el=>{el.scrollTop=300;return {overflow:getComputedStyle(el).overflowY,moved:el.scrollTop>0};});
+  expect(scroll).toEqual({overflow:'auto',moved:true});
+  await inbox.getByRole('button',{name:'Close notifications'}).click();await unlocked();
+  await expect(avatar).toBeFocused();
+  // Confirm the underlying long landing page can actually scroll again.
+  await p.evaluate(()=>window.scrollTo({top:300,behavior:'instant'}));
+  await expect.poll(()=>p.evaluate(()=>scrollY)).toBeGreaterThan(0);
+  await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await open(); await p.keyboard.press('Escape');await unlocked();
+  await open();await p.locator('[data-notification-backdrop]').click({position:{x:3,y:3}});await unlocked();
+  await open();await inbox.getByRole('link',{name:/Test notification 1\b/}).first().click();
+  await p.waitForURL('**/chat/');await unlocked();
+  await open();await inbox.getByRole('button',{name:'Done',exact:true}).click();await unlocked();
+ });
+}
 await a.page.goto(base+sitePath+'/chat/');await check('inbox shows active/read-only and unread',async()=>{await expect(a.page.getByText('Fixture Meetup')).toBeVisible();await expect(a.page.getByText('2 unread')).toBeVisible();await a.page.getByText(/Archived chats/).click();await expect(a.page.getByText('Read-only',{exact:true})).toBeVisible();});
 await a.page.getByText('Fixture Meetup').click();await b.page.goto(base+sitePath+'/chat/?id='+ref);
 await check('desktop and mobile see same group',async()=>{for(const p of[a.page,b.page])await expect(p.getByRole('heading',{name:'Fixture Meetup'})).toBeVisible();});

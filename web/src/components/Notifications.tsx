@@ -5,11 +5,12 @@ import { notePeriod } from "@/lib/member-time";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import alertStyles from "./HostApplicationAlert.module.css";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import sheetStyles from "./NotificationsSheet.module.css";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burst, buzz } from "./fx";
-import { Modal } from "./admin/shared";
+import { lockScroll } from "@/lib/scrollLock";
 import { safeReturnPath } from "@/lib/profile-validation";
 import { disconnectDevicePush } from "@/lib/push-device";
 import { CONFIG } from "@/lib/config";
@@ -306,7 +307,36 @@ export function DeviceNotificationSetting() {
   </div>;
 }
 
-export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
+// The account inbox is available on every route. Do not use the admin-only
+// Modal: its CSS is loaded by the admin page, leaving an invisible scroll lock
+// on other routes. Keep the sheet and its lock in the same mounted lifetime.
+export function NotificationsSheet({ open, onClose, n, returnFocusRef }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications>; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
+  const panel = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!open || !node) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const unlock = lockScroll();
+    node.querySelector<HTMLElement>("[data-notification-close]")?.focus({ preventScroll: true });
+    const keydown = (event: KeyboardEvent) => {
+      if (document.querySelector(".admin-security-backdrop, .confirm-bg, .notify-opt-bg")) return;
+      if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
+      if (event.key !== "Tab") return;
+      const items = Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex="0"]')).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+      if (!items.length) { event.preventDefault(); node.focus({ preventScroll: true }); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && (!node.contains(document.activeElement) || document.activeElement === first)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (!node.contains(document.activeElement) || document.activeElement === last)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", keydown);
+    return () => {
+      document.removeEventListener("keydown", keydown);
+      unlock();
+      const target = returnFocusRef?.current ?? previous;
+      if (target?.isConnected && !document.querySelector(".admin-security-backdrop, .confirm-bg, .notify-opt-bg")) target.focus({ preventScroll: true });
+    };
+  }, [open, returnFocusRef]);
   const [onlyUnread,setOnlyUnread]=useState(false);
   const [today,setToday]=useState(()=>Date.now());
   useEffect(()=>{
@@ -316,8 +346,15 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
     return ()=>window.clearInterval(timer);
   },[open]);
   useEffect(() => { if (open) n.reload(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Modal open={open} onClose={onClose} title="Notifications">
+  if (!open) return null;
+  return createPortal(
+    <div className={sheetStyles.backdrop} data-notification-backdrop onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={sheetStyles.sheet} ref={panel} role="dialog" aria-modal="true" aria-label="Notifications" tabIndex={-1}>
+        <header className={sheetStyles.header}>
+          <h2>Notifications</h2>
+          <button type="button" className={sheetStyles.close} data-notification-close aria-label="Close notifications" onClick={onClose}>×</button>
+        </header>
+        <div className={sheetStyles.body} data-notification-scroll>
       <div className="nt">
         <DeviceNotificationSetting />
         {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
@@ -347,6 +384,8 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
         )}
         <button type="button" className="btn btn-white btn-sm btn-block nt-done" onClick={onClose}>Done</button>
       </div>
-    </Modal>
+        </div>
+      </section>
+    </div>, document.body,
   );
 }
