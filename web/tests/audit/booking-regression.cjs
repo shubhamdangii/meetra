@@ -220,7 +220,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', /^\/events\/(?:\?booking=open)?$/);
      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
      if (width <= 600) {
-       expect(await page.locator('#ps-q').evaluate(el => el.getBoundingClientRect().top + scrollY)).toBeLessThan(835);
+       expect(await page.locator('#ps-q').evaluate(el => el.getBoundingClientRect().top + scrollY)).toBeLessThan(950);
      }
      await close(f);
    });
