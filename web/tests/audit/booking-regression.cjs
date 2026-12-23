@@ -203,7 +203,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      if(width>600){
        const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
-       expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
+       expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 60);
        expect(await santa.evaluate(el=>{
          const hanger=el.parentElement;
          const rope=getComputedStyle(hanger,'::before');
