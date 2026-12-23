@@ -648,7 +648,7 @@ function LandingPlanSummary({ card, today, now, counts }: {
   const { event } = card;
   return <>
     <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span style={{marginInlineStart:5}}>{event.id==="x1139-bhilwara-20261226"?"per person · Pay later":bookingPriceLabel(event)}</span></p>
+    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span style={{marginInlineStart:5}}>{event.id==="x1139-bhilwara-20261226"?"onwards · Register free":bookingPriceLabel(event)}</span></p>
     {bookingState(event, now) === "open" && <LandingSeatCount event={event} counts={counts} />}
   </>;
 }

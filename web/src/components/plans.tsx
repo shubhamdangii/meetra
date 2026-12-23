@@ -105,7 +105,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
         <span className="pass-eyebrow">Your door pass · show at entry</span>
         <b className="pass-title">{e.title}</b>
         <span className="pass-when"><span>{fmtDay(e.date)} · {e.time}</span><span>{[e.area, cityName(e.city)].filter(Boolean).join(", ")}</span></span>
-        <small className="mg-holder">Pass holder</small><span className="pass-name">{name}{partySize > 1 ? <small> +1</small> : null}</span>
+        <small className="mg-holder">Pass holder</small><span className="pass-name">{name}{partySize > 1 ? <small> +{partySize - 1}</small> : null}</span>
         <span className="pass-em" aria-hidden="true">{e.emoji}</span>
       </div>
       <div className="pass-cut" aria-hidden="true" />

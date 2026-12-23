@@ -130,10 +130,13 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const fetchForm = async (e: HE) => {
     if (!auth.client) return null;
     try {
-      const { data, error } = await auth.client.rpc("event_extras", { p_ids: [e.id] });
+      const [{ data, error }, settings] = await Promise.all([
+        auth.client.rpc("event_extras", { p_ids: [e.id] }),
+        auth.client.rpc("event_signup_settings", { p_id: e.id }),
+      ]);
       const details = (data as EventExtras[] | null)?.find(x => x.id === e.id);
-      if (error || !details) throw new Error("Missing details");
-      return eventToForm({ ...e, ...details });
+      if (error || settings.error || !details) throw new Error("Missing details");
+      return eventToForm({ ...e, ...details, ...settings.data });
     } catch { toast("Couldn’t load full event details. Retry; nothing was changed."); return null; }
   };
   const editEvent = async (e: HE, copy = false) => {
@@ -143,7 +146,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       const f = await fetchForm(e);
       if (!f) { if (copy) setErr("Couldn’t load this event. Try again."); return; }
       if (copy) {
-        openForm(null, { ...f, city_slug: host.city_slug, starts: "", ends: "", closes: "", area: "", maps_url: "", address: "", landmark: "", meeting_point: "" });
+        openForm(null, { ...f, inviteEmails: "", city_slug: host.city_slug, starts: "", ends: "", closes: "", area: "", maps_url: "", address: "", landmark: "", meeting_point: "" });
       } else {
         let savedStep = 0;
         try { savedStep = Number(localStorage.getItem(`${draftKey}:step:${e.id}`) ?? "0"); } catch {}

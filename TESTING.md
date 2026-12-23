@@ -534,3 +534,13 @@ The permission decision is now browser-local per signed-in account; existing loc
 - Stable city predicate, deferred catalogue rendering, event-boundary clock, closed-picker work avoided, memoized footer, bounded preview derivatives. Existing progressive rendering, navigation, event date and image safeguards remain CI gates.
 - Shared room reads serialized per session; stale responses invalidated when a player acts. Ready/rematch UI is capability-gated by the server room view. Legacy rooms continue using the original start/reopen actions.
 - The new isolated Chromium/WebKit browser gate covers two user sessions, ready/unready, start, rematch, legacy backend, responsive layout, and errors. SQL activation is separate and not claimed by the fixture.
+
+### BollyTech Bhilwara checkout candidate · 23 Dec 2026 IST
+
+- [x] Disposable PostgreSQL lifecycle in `web/tests/audit/manual-seat-payment-db.mjs`: solo/table for 2/table for 4 reserve 1/2/4 seats, auto-approve registration and freeze ₹999/₹4,999/₹9,999. No proof before Pay Here, no payment report without a screenshot, no entry token before bank-credit verification, and no QR access to someone else's booking.
+- [x] The same database test verifies matched amount, private screenshot review, one bank reference per transaction, verification after the booking cutoff, the door scanner admitting the correct party size, invite-only email checks and the approval email queue. Production email delivery was outside this run.
+- [x] Static export and TypeScript checks. Browser tests cover guest booking through screenshot and QR display at 320, 390 and 1366px in Chromium and WebKit. The admin browser tests cover screenshot review, matching bank credit and sending the correct amount for all three passes. The draft editor test covers saving Invite only and normalizing duplicate invite emails.
+- [ ] WebKit repeated-run console check: all three booking assertions passed, but the combined run intermittently logged an access-control error for the local event route. The isolated four-person run passed with no page errors. Recheck the final build on a physical iPhone before production.
+- [x] The supplied host QR decodes to the same payment destination before and after browser image processing in Chromium and WebKit. The QR accepts a guest-entered amount. The supplied image is kept outside the repository.
+- [ ] Deploy the migration, site and payment-instruction email copy after owner review. Provision the host's payment QR in the main admin's BollyTech event editor.
+- [ ] Live UPI debit and credit, real email delivery, physical iPhone or Android devices and real door check-in have not been tested. No live bookings, transfers or notifications were created.

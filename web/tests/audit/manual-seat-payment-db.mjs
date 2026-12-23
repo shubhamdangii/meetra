@@ -123,4 +123,103 @@ try{
  assert.equal((await sql("select count(*)::int n from private.manual_booking_receipts")).rows[0].n,2);
  assert.equal((await sql("select count(*)::int n from private.manual_seat_refunds")).rows[0].n,1);
  console.log("PASS: host/admin seat approval, frozen quote, no member UTR, optional payment report, admin-only credit verification, duplicate protection, legacy reconciliation, cutoff and manual refund");
+
+ // BollyTech: run the real migration and door functions on the disposable database.
+ await db.exec(`
+ alter table plan_requests add constraint plan_requests_party_size_check check(party_size between 1 and 2),
+   add column checked_in_at timestamptz, add column checked_in_by uuid;
+ alter table custom_plans add column category_other text, add column event_type text, add column image_url text,
+   add column created_by uuid, add column emoji text, add column blurb text, add column steps text[], add column tags text[];
+ create schema cron;
+ create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
+ create function private.is_admin() returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid$$;
+ create function private.my_host_id() returns bigint language sql stable as $$select id from public.host_profiles where user_id=private.current_user_id()$$;
+ grant insert (party_size,plan_ref,user_id,icebreaker) on plan_requests to authenticated;
+ grant usage on sequence plan_requests_id_seq to authenticated;
+ create policy own_insert on plan_requests for insert to authenticated with check(user_id=private.current_user_id());
+ `);
+ await db.exec(await migration("20261210104500_event_booking_details"));
+ await db.exec(await migration("20261223170000_instant_seats_and_private_payment_proofs"));
+ const emailOutbox=await migration("20261208223000_booking_email_outbox");
+ await db.exec(emailOutbox.slice(emailOutbox.indexOf("create table"),emailOutbox.indexOf("create function")));
+ await db.exec(await migration("20261219060806_deduplicate_booking_email_status_updates"));
+ await db.exec(`
+ insert into private.app_settings values ('booking_email_relay_enabled','true');
+ create trigger plan_requests_enqueue_booking_email after insert or update of status,paid_at on plan_requests
+ for each row execute function private.enqueue_booking_email();
+ drop function private.plan_price(text);
+ create function private.plan_price(ref text) returns table(seats int,price int,price_type text)
+ language sql as $$select p.seats,p.price,p.price_type from public.custom_plans p where p.plan_ref=ref$$;
+ `);
+ await db.exec(await migration("20261223190000_event_join_modes_and_bollytech_passes"));
+ await db.exec(await migration("20261206010000_door_pass_integrity"));
+ await db.exec(await migration("20261210020000_cancelled_event_door_pass"));
+ const bolly="x1139-bhilwara-20261226";
+ const event=(ref,seats=7)=>sql(`insert into custom_plans(plan_ref,city_slug,title,host_id,seats,status,price,price_type,starts_on,starts_at,ends_at,booking_closes_at)
+ values($1,'test-city','BollyTech test fixture',1,$2,'approved',999,'reservation',current_date+1,now()+interval '1 day',now()+interval '26 hours',now()+interval '23 hours') returning id`,[ref,seats]).then(r=>r.rows[0].id);
+ const eventId=await event(bolly);
+ await sql("insert into private.instant_events values($1)",[eventId]);
+ const jpeg=n=>Buffer.from("ffd8ff"+n.repeat(220)+"ffd9","hex").toString("base64");
+ const setQr=(who,image)=>as(who,()=>sql("select admin_set_bollytech_upi_qr($1)",[image]));
+ await assert.rejects(setQr(member,jpeg("ab")),{code:"42501"});
+ await setQr(admin,jpeg("ab"));
+ const book=(who,size,ref=bolly,marker=size)=>as(who,()=>sql(`insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,icebreaker)
+ values($1,$2,$3,$4,$5) returning id`,[who,ref,size,marker,marker===null?"Q: Favourite track?\nA: A Bollywood track.":null]).then(r=>r.rows[0].id));
+ const token=(who,id)=>as(who,()=>sql("select my_door_token($1) token",[id]).then(r=>r.rows[0].token));
+ const submit=(who,id,image)=>as(who,()=>sql("select submit_seat_proof($1,$2) result",[id,image]).then(r=>r.rows[0].result));
+ await assert.rejects(book(member,3),{code:"23514"});
+ await assert.rejects(book(member,4,"event-b"),{code:"23514"});
+ await assert.rejects(book(member,2,bolly,null),/Choose one of the three/);
+ const paidBookings=[];
+ for(const [who,size,amount,byte] of [[member,1,99900,"ac"],[member2,2,499900,"ad"],[hostB,4,999900,"ae"]]){
+   const id=await book(who,size);
+   assert.equal((await stored(id)).status,"approved");
+   assert.deepEqual((await sql("select kind from private.booking_email_outbox where request_id=$1 and state='pending'",[id])).rows,
+     [{kind:"payment_pending"}],"outer pending trigger must not supersede approval");
+   assert.equal((await payment(who,id,"read")).paise,amount);
+   assert.equal(await token(who,id),null);
+   await assert.rejects(submit(who,id,jpeg(byte)),/Open Pay Here/);
+   await assert.rejects(payment(admin,id,"confirm","PAYREFERENCE"+size,amount),/submit their payment screenshot/);
+   await assert.rejects(payment(hostA,id,"open_qr"),{code:"42501"});
+   assert.equal((await payment(who,id,"open_qr")).image,jpeg("ab"));
+   await assert.rejects(payment(who,id,"report"),/Attach your screenshot/);
+   assert.equal((await submit(who,id,jpeg(byte))).state,"reported");
+   await assert.rejects(as(who,()=>sql("update plan_requests set status='cancelled' where id=$1",[id])),/payment is under review/);
+   assert.equal(await token(who,id),null);
+   assert.equal((await as(admin,()=>sql("select review_seat_proof($1) result",[id]))).rows[0].result.photo,jpeg(byte));
+   assert.equal((await as(hostA,()=>sql("select review_seat_proof($1) result",[id]))).rows[0].result,null);
+   await assert.rejects(payment(admin,id,"review_image","invalid",amount),/Review the current screenshot/);
+   await assert.rejects(payment(admin,id,"confirm","PAYREFERENCE"+size,amount-1),/exact received amount/);
+   paidBookings.push({who,id,size,amount});
+ }
+ await assert.rejects(setQr(admin,jpeg("bc")),/QR was already shown/);
+ const overflow=await book(hostA,1);
+ assert.notEqual((await stored(overflow)).status,"approved");
+ assert.equal(await token(hostA,overflow),null);
+ await sql("update custom_plans set booking_closes_at=now()-interval '1 minute' where plan_ref=$1",[bolly]);
+ for(const {who,id,size,amount} of paidBookings) {
+   assert.equal((await payment(admin,id,"confirm","PAYREFERENCE"+size,amount)).state,"confirmed");
+   assert.equal((await stored(id)).paid_amount,amount);
+   const door=await token(who,id);
+   assert(door && (await token(who,id))===door);
+   assert.equal((await as(who,()=>sql("select resolve_door_token($1) id",[door]))).rows[0].id,null);
+   const resolved=await as(admin,()=>sql("select resolve_door_token($1) id",[door]));
+   assert.equal(String(resolved.rows[0].id),String(id));
+   const scanned=await as(admin,()=>sql("select * from admin_check_in($1,$2)",[id,bolly]));
+   assert.equal(scanned.rows[0].party_size,size);
+   assert.equal(scanned.rows[0].status,"attended");
+ }
+ assert.equal((await sql("select private.confirmed_event_seats($1) n",[bolly])).rows[0].n,7);
+ await sql("update custom_plans set status='cancelled' where plan_ref=$1",[bolly]);
+ assert.equal(await token(paidBookings[2].who,paidBookings[2].id),null);
+
+ const inviteId=await event("invite-only");
+ await sql("select private.save_signup_mode($1,$2)",[inviteId,{join_mode:"invite",invite_emails:[" D@example.test "]}]);
+ await assert.rejects(book(member2,1,"invite-only",null),/invite only/);
+ const invited=await book(member,1,"invite-only",null);
+ assert.equal((await stored(invited)).status,"approved");
+ const settings=await as(admin,()=>sql("select event_signup_settings($1) v",[inviteId]));
+ assert.deepEqual(settings.rows[0].v.invite_emails,["d@example.test"]);
+ assert.equal((await as(member,()=>sql("select event_signup_settings($1) v",[inviteId]))).rows[0].v,null);
+ console.log("PASS: BollyTech 1/2/4 auto-approval, payment QR authorization, private proof, matched credit, entry QR and scan; invite-only enforcement");
 }finally{await db.close();}

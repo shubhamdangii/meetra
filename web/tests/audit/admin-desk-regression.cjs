@@ -930,6 +930,42 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      expect(s.manualActions.filter(x=>x.p_action==='confirm')).toHaveLength(1);
    }finally{await close(f)}
  });
+ for(const [party,paise] of [[1,99900],[2,499900],[4,999900]])await check('BollyTech admin verifies '+party+' guest payment',async()=>{
+   const f=await fixture({width:party===4?1366:390,initial:null}),p=f.page,s=f.state;
+   try{
+     const planRef='x1139-bhilwara-20261226';
+     Object.assign(s.plans[3],{plan_ref:planRef,title:'BollyTech Pre-New Year Party',price:999,host_id:17,host_name:'Riya',verified:true,payment_mode:'whatsapp'});
+     Object.assign(s.seats[0],{plan_ref:planRef,status:'approved',party_size:party});
+     const photo=(await require('sharp')({create:{width:210,height:100,channels:3,background:'#eeeeee'}}).jpeg().toBuffer()).toString('base64');
+     const staged={onsite:true,qr_ready:true,state:'reported',paise,available:true,prepared:true,reported_at:new Date().toISOString()};
+     const calls=[];
+     await p.route('**/rpc/review_seat_proof',r=>r.fulfill({json:{photo,token:'isolated-proof',submitted:new Date().toISOString()}}));
+     await p.route('**/rpc/manual_seat_payment',async r=>{
+       const payload=r.request().postDataJSON();
+       if(payload.p_action!=='confirm')return r.fulfill({json:staged});
+       calls.push(payload);
+       s.seats[0].paid_at=new Date().toISOString();
+       s.seats[0].paid_amount=payload.p_paise;
+       return r.fulfill({json:{onsite:true,state:'confirmed',paise,available:false}});
+     });
+     await p.goto(base+'/admin/?tab=requests');
+     await p.getByRole('button',{name:/Awaiting payment/}).click();
+     await p.getByRole('button',{name:/View request for Test Guest/}).click();
+     const panel=p.getByRole('region',{name:'Manual UPI payment'});
+     await expect(panel).toBeVisible();
+     await expect(panel.getByRole('link',{name:/WhatsApp payment/})).toHaveCount(0);
+     await panel.getByRole('button',{name:'View payment screenshot'}).click();
+     await expect(panel.getByRole('img',{name:'Private payment screenshot'})).toBeVisible();
+     const confirm=panel.getByRole('button',{name:'Verify payment & release entry QR'});
+     await expect(confirm).toBeDisabled();
+     await panel.getByLabel('Bank transaction reference (admin only)').fill('123456789012');
+     await expect(confirm).toBeDisabled();
+     await panel.getByRole('checkbox',{name:/matched/}).check();
+     await confirm.click();
+     await expect.poll(()=>s.seats[0].paid_amount).toBe(paise);
+     expect(calls).toEqual([{p_id:91,p_action:'confirm',p_reference:'123456789012',p_paise:paise}]);
+   }finally{await close(f)}
+ });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('approval stays blocked until a verified host and meeting details are present',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Assign a verified host before approving requests/)).toBeVisible();expect(s.updates).toHaveLength(0);Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:false});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Confirm the event’s venue and meeting point/)).toBeVisible();expect(s.updates).toHaveLength(0);await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await d.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(d.locator('.rq-st')).toContainText('Approved');expect(s.seats[0].status).toBe('approved');await close(f)});
@@ -1068,6 +1104,23 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await close(f);
  });
  await check('event fetch failure is actionable in default card view',async()=>{const f=await fixture(),{page:p,state:s}=f;s.eventsFail=true;await p.goto(base+'/admin/?tab=events');await expect(p.getByRole('alert').filter({hasText:'Couldn’t load events'})).toBeVisible();s.eventsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await p.getByRole('tab',{name:/Drafts/}).click();await expect(p.getByText('Future meetup',{exact:true}).first()).toBeVisible();await close(f)});
+ await check('BollyTech rollout: event draft saves its invite-only mode',async()=>{
+   const f=await fixture({initial:null}),{page:p,state:s}=f;
+   try{
+     await p.route('**/rpc/event_signup_settings',r=>r.fulfill({json:{join_mode:'instant',invite_emails:[]}}));
+     await p.goto(base+'/admin/?tab=events');
+     await p.getByRole('tab',{name:/Drafts/}).click();
+     await p.getByLabel('More for Future meetup',{exact:true}).click();
+     await p.getByRole('menuitem',{name:/Edit draft/}).click();
+     const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
+     await expect(dialog.getByLabel('How guests join')).toHaveValue('instant');
+     await dialog.getByLabel('How guests join').selectOption('invite');
+     await dialog.getByLabel('Invited email addresses').fill('Guest@example.test\n guest@example.test');
+     await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
+     await expect.poll(()=>s.saves[0]?.p_payload.join_mode).toBe('invite');
+     expect(s.saves[0].p_payload.invite_emails).toEqual(['guest@example.test']);
+   }finally{await close(f)}
+ });
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
  await check('every admin template offers its own six covers when adding a date', async () => {
    const f = await fixture();

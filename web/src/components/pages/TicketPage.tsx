@@ -35,7 +35,7 @@ export default function TicketPage() {
   if (!e || !ok) return (
     <section className="wrap page-hero">
       <h1>No pass <span className="serif">here yet.</span></h1>
-      <p>{r?.status === "cancelled" ? "Your booking was cancelled. Your old pass is no longer valid for entry." : unpaid && e ? e.paymentMode === "whatsapp" ? `Your seat at ${e.title} is awaiting WhatsApp payment verification. Your pass appears after confirmation.` : `A seat at ${e.title} is yours. Pay in Your plans to confirm it, then your door pass appears here.` : r && e ? `Your status for ${e.title}: ${STATUS_UI[r.status]?.label ?? r.status}. The door pass appears once you're in.` : "Door passes appear once the team confirms your seat."}</p>
+      <p>{r?.status === "cancelled" ? "Your booking was cancelled. Your old pass is no longer valid for entry." : unpaid && e ? e.id === "x1139-bhilwara-20261226" ? "Complete payment on the event page. Your entry QR appears after verification." : e.paymentMode === "whatsapp" ? `Your seat at ${e.title} is awaiting WhatsApp payment verification. Your pass appears after confirmation.` : `A seat at ${e.title} is yours. Pay in Your plans to confirm it, then your door pass appears here.` : r && e ? `Your status for ${e.title}: ${STATUS_UI[r.status]?.label ?? r.status}. The door pass appears once you're in.` : "Door passes appear once the team confirms your seat."}</p>
       <div style={{ marginTop: 24, display: "flex", gap: 10, flexWrap: "wrap" }}>
         <Link className="btn btn-sun" href="/saved/">Your plans →</Link>{e && <Link className="btn btn-white" href={eventUrl(e)}>See the plan</Link>}
       </div>

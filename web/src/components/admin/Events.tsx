@@ -11,6 +11,7 @@ import RegistrationPoster from "../RegistrationPoster";
 import { customPlanId } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
+import { paymentImage } from "../ManualSeatPayment";
 import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
 import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
@@ -43,6 +44,7 @@ export type AdminHost = { id: number; name: string; city_slug: string; status: s
 
 export type EventFormValue = {
   joinMode?: string;
+  inviteEmails?: string;
   title: string; city_slug: string; category: string; other: string; host_id: string; starts: string; ends: string; closes: string; area: string;
   price: string; price_type: string; seats: string; emoji: string; blurb: string; steps: string; tags: string;
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
@@ -50,6 +52,8 @@ export type EventFormValue = {
 export const blankEvent = (city = CONFIG.defaultCity): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
   price: "0", price_type: "free", seats: "8", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
 export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): EventFormValue => ({
+  joinMode: typeof e.join_mode === "string" ? e.join_mode : undefined,
+  inviteEmails: Array.isArray(e.invite_emails) ? e.invite_emails.join("\n") : "",
   title: String(e.title ?? ""), city_slug: String(e.city_slug ?? CONFIG.defaultCity), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
   price: String(e.price ?? 0), price_type: String(e.price_type ?? "reservation"), seats: String(e.seats ?? 12), emoji: String(e.emoji ?? "✨"),
@@ -58,7 +62,7 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
   address: String(e.address ?? ""), landmark: String(e.landmark ?? ""), meeting_point: String(e.meeting_point ?? ""), audience: String((e as { audience?: string }).audience ?? "mixed"), day_part: String((e as { day_part?: string | null }).day_part ?? ""),
 });
 export const formToPayload = (f: EventFormValue) => ({
-  ...(f.joinMode==="instant"?{instant_join:true}:{}),
+  ...(f.joinMode ? { join_mode: f.joinMode, ...(f.joinMode === "invite" ? { invite_emails: inviteEmails(f) } : {}) } : {}),
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
   starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : defaultBookingClose(f),
@@ -68,6 +72,8 @@ export const formToPayload = (f: EventFormValue) => ({
   event_type: f.event_type.trim() || null, image_url: f.image_url.trim() || null, maps_url: f.maps_url.trim() || null,
   address: f.address.trim() || null, landmark: f.landmark.trim() || null, meeting_point: f.meeting_point.trim() || null, audience: f.audience || "mixed", day_part: f.day_part || null,
 });
+
+const inviteEmails = (f: EventFormValue) => [...new Set((f.inviteEmails ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean))];
 
 export function defaultBookingClose(f: Pick<EventFormValue, "starts" | "ends" | "price_type" | "price">): string | null {
   if (f.price_type === "free" || Number(f.price) === 0) return Number.isFinite(istMs(f.ends)) ? fromLocalInput(f.ends) : null;
@@ -201,7 +207,57 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-export function EventForm({ creating, value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error }: { creating?: boolean; value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
+function BollyTechPaymentQr({ configured }: { configured: boolean }) {
+  const { client } = useAuth();
+  const [file, setFile] = useState<File|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(configured);
+  const [note, setNote] = useState("");
+  const lock = useRef(false);
+  async function save() {
+    if (!client || !file || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setNote("");
+    try {
+      const image = await paymentImage(file);
+      const jpeg = new Image();
+      jpeg.src = "data:image/jpeg;base64," + image;
+      await jpeg.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = jpeg.naturalWidth;
+      canvas.height = jpeg.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Couldn’t check the QR.");
+      ctx.drawImage(jpeg, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const { default: scan } = await import("jsqr");
+      const qr = scan(pixels.data, pixels.width, pixels.height)?.data;
+      if (!qr || !/^upi:\/\/pay\?/i.test(qr) || !new URL(qr).searchParams.get("pa")) {
+        throw new Error("Couldn’t scan this UPI QR. Try the original image from the payment app.");
+      }
+      const { error } = await client.rpc("admin_set_bollytech_upi_qr", { p_image: image });
+      if (error) throw new Error(error.message);
+      setReady(true);
+      setFile(null);
+      setNote("Payment QR saved for BollyTech.");
+    } catch (error) {
+      setNote(error instanceof Error && error.message ? error.message : "Couldn’t read the QR image. Use the original from the UPI app.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return <fieldset className="field">
+    <legend>BollyTech payment QR</legend>
+    <small>{ready ? "A QR is configured." : "Upload the official host or Minglos UPI QR before guests pay."} Verify the receiving account before saving.</small>
+    <input type="file" aria-label="UPI QR image" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+    <button type="button" className="btn btn-ink btn-sm" onClick={() => void save()} disabled={busy || !file}>Save payment QR</button>
+    {note && <p role="status">{note}</p>}
+  </fieldset>;
+}
+
+export function EventForm({ creating, value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error, editJoinMode = true }: { editJoinMode?: boolean; creating?: boolean; value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
@@ -243,7 +299,16 @@ export function EventForm({ creating, value, onChange, hosts, lockCity, hideHost
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section" data-editor-section="seats">Seats and price</h4>}
       <div className="field"><label>Seats *</label><input aria-label="Seats *" {...errorAttrs("Seats *")} type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} />{fieldError("Seats *")}</div>
-      {creating && <div className="field span2"><label>Seat requests</label><select aria-label="Seat requests" value={value.joinMode??"review"} onChange={e=>set("joinMode",e.target.value)}><option value="review">Host or admin approval required</option><option value="instant">Automatically accept available seats</option></select><small>Set when creating the draft. Paid passes still need payment approval.</small></div>}
+      {editJoinMode && <div className="field span2">
+        <label>How guests join<select value={value.joinMode ?? "review"} onChange={e => set("joinMode", e.target.value)}>
+          <option value="review">Approval required</option>
+          <option value="instant">Auto-approve</option>
+          <option value="invite">Invite only</option>
+        </select></label>
+        {value.joinMode === "invite" && <label>Invited email addresses
+          <textarea rows={4} maxLength={64000} value={value.inviteEmails ?? ""} onChange={e => set("inviteEmails", e.target.value)} placeholder="One confirmed account email per line"/>
+        </label>}
+      </div>}
       <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" {...errorAttrs("Price ₹")} type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} />{fieldError("Price ₹")}</div>}
@@ -279,7 +344,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     const u = new URL(window.location.href); const c = u.searchParams.get("city");
     if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
-  const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
+  const [edit, setEdit] = useState<{ qrReady?: boolean; mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
   useEffect(()=>{
     if(createRequested){setView("cards");setErr(null);setEditorTarget(null);setEdit({mode:"new",f:blankEvent(CITIES.includes(CONFIG.defaultCity) ? CONFIG.defaultCity : CITIES[0] ?? "")});consumeShortcut?.();}
     else if(unassignedRequested){setView("list");setCity("");setHost("team");setSt("active");setQ("");consumeShortcut?.();}
@@ -304,15 +369,19 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     if (!auth.client || editLock.current) return;
     editLock.current = true;
     try {
-      const { data, error } = await auth.client.rpc("event_extras", { p_ids: [e.id] });
+      const [{ data, error }, settings] = await Promise.all([
+        auth.client.rpc("event_extras", { p_ids: [e.id] }),
+        auth.client.rpc("event_signup_settings", { p_id: e.id }),
+      ]);
       if (error) throw error;
+      if (settings.error) throw settings.error;
       const detail = (data as EventExtras[] | null)?.find(x => x.id === e.id);
       if (!detail) throw new Error("Missing event details");
-      const full = { ...e, ...detail };
+      const full = { ...e, ...detail, ...settings.data };
       const f = eventToForm(full);
       const problem = mode === "publish" ? validateEvent(f, { publish: true }) : null;
       setErr(problem); setPublishNote(""); setEditorTarget(focus??null);setOpen(null);
-      setEdit({ mode: problem ? "draft" : mode, ev: full, f });
+      setEdit({ mode: problem ? "draft" : mode, ev: full, f, qrReady: settings.data?.qr_ready === true });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
     finally { editLock.current = false; }
   }
@@ -528,7 +597,9 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
-          </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />}</fieldset>
+          </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} editJoinMode={edit.mode !== "change"} />}</fieldset>
+          {edit.ev?.plan_ref === "x1139-bhilwara-20261226" && auth.team?.is_super &&
+            <BollyTechPaymentQr key={edit.ev.id} configured={!!edit.qrReady}/>}
           {edit.mode === "new" && <details className="event-advanced"><summary>Repeat this event (optional)</summary><div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div></details>}
 
           {err && <p className="form-msg err" role="alert">{err}</p>}
