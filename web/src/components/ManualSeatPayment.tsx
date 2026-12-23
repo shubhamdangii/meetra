@@ -49,6 +49,7 @@ export async function paymentImage(file?: File): Promise<string> {
 export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:number; admin?:Admin; onConfirmed?:()=>void; onRefunded?:()=>void }) {
   const {client,me}=useAuth();
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
+  const [holdDeadline,setHoldDeadline]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -74,11 +75,15 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
       if(error||!data)throw new Error(error?.message??"Unavailable");
       const next=data as Snapshot;
       setSnapshot(next);setError("");
+      if(next.onsite&&!staff&&!next.sent_at&&!next.reported_at&&next.available){
+        const {data:deadline}=await client.rpc("my_booking_hold_deadline",{p_id:id});
+        if(mine===generation.current)setHoldDeadline(typeof deadline==="string"?deadline:null);
+      }else setHoldDeadline(null);
       if(next.state==="confirmed")confirmed.current?.();
     }catch{if(mine===generation.current)setError("Payment details could not be loaded. Refresh or contact Minglos; do not pay again.");}
   },[client,id,staff]);
   useEffect(()=>{
-    setProof(null);setUpload(false);setPaymentQr(null);setSelectedProof(null);setProofMessage("");setScanning(false);++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);setNoCredit(false);locked.current=false;setBusy(false);
+    setProof(null);setUpload(false);setPaymentQr(null);setSelectedProof(null);setProofMessage("");setScanning(false);++generation.current;setSnapshot(null);setHoldDeadline(null);setError("");setNotice("");setRef("");setMatched(false);setNoCredit(false);locked.current=false;setBusy(false);
     void load();
     const timer=window.setInterval(()=>{if(!document.hidden)void load();},20000);
     return()=>{++generation.current;window.clearInterval(timer);};
@@ -185,7 +190,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     {(!snapshot?.onsite||staff)&&<h3>{staff?"Payment & final confirmation":"Payment and seat confirmation"}</h3>}
     {!snapshot&&!error&&<p role="status">Checking payment details…</p>}
     {snapshot&&<>
-      <div className={styles.summary}><span>{snapshot.onsite&&!staff?<><small>{snapshot.state==="refund_review"?"Payment to review":snapshot.state==="refund_due"||snapshot.state==="refunded"?"Refund amount":snapshot.reported_at?"Amount reported":"Pass total"}</small><small>Booking #{id}</small></>:<>Booking #{id}</>}</span><strong>{amount}</strong></div>
+      <div className={styles.summary}><span>{snapshot.onsite&&!staff?<><small>{snapshot.state==="refund_review"?"Payment to review":snapshot.state==="refund_due"||snapshot.state==="refunded"?"Refund amount":snapshot.reported_at?"Amount reported":"Pass total"}</small></>:<>{staff?"Booking "+id:"Payment total"}</>}</span><strong>{amount}</strong></div>
       {snapshot.state==="confirmed"?<p role="status"><strong>Seat confirmed</strong> — your entry pass is ready.</p>
       :snapshot.state==="no_payment"?<p role="status">Booking cancelled. No payment is recorded for this booking. Contact support if your account was debited.</p>
       :snapshot.state==="refund_review"?<>
@@ -206,6 +211,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
           {snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
           :snapshot.onsite && snapshot.reported_at?<div className={styles.reviewState} role="status"><span className={styles.reviewIcon} aria-hidden="true">✓</span><div><strong>Payment under review</strong><p>Screenshot received. We aim to verify it within 1 hour.</p><small>Your entry QR will unlock in Your Plans. Please don’t pay again.</small></div></div>
           :snapshot.onsite?<>{snapshot.available && snapshot.prepared && snapshot.qr_ready ? <>
+            {holdDeadline&&!snapshot.sent_at&&!paymentQr&&<p role="status">Open Pay Here by <strong>{new Date(holdDeadline).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})} IST</strong> to keep your seat. Unopened unpaid holds expire automatically.</p>}
             <p>Scan the UPI QR, then upload your payment screenshot.</p>
             <button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy} onClick={()=>void openPaymentQr()}>{paymentQr?"Show payment QR":"Pay Here"}</button>
             {paymentQr && <div className={styles.verify}>
@@ -223,7 +229,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
           </> : !snapshot.warning&&<p role="status">Payment QR is being prepared. Refresh here before making any payment.</p>}</>
           :snapshot.instant && snapshot.reported_at?<p role="status"><strong>Screenshot received ✓</strong> We aim to review within one hour. Once approved, find your entry QR in Your Plans. Check email or WhatsApp for updates. Please don’t pay again.</p>
           :snapshot.instant && snapshot.available && snapshot.prepared?<><p>Pay {amount} once using the QR sent by Minglos.</p>
-          <div className={styles.actions}><a className="btn btn-ink btn-sm" target="_blank" rel="noopener noreferrer" href={whatsappLink("Please send the payment QR for booking #"+id+" · "+amount)}>Get QR on WhatsApp</a>
+          <div className={styles.actions}><a className="btn btn-ink btn-sm" target="_blank" rel="noopener noreferrer" href={whatsappLink("Please send the payment QR for booking "+id+" · "+amount)}>Get QR on WhatsApp</a>
           <button type="button" className="btn btn-white btn-sm" onClick={()=>setUpload(true)}>I’ve paid</button></div>
           {upload&&<label>Upload payment screenshot
           <small>Show amount, recipient and time. Hide your balance and unrelated details. Only authorized admins can review it. Removed after 14 days.</small>

@@ -211,6 +211,17 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const [mapOpen,setMapOpen] = useState(false);
   const eventRef=e?.id;
   const memberId=auth.me?.id;
+  const [hostBookingCheck,setHostBookingCheck]=useState<{key:string;blocked:boolean}|null>(null);
+  const hostCheckKey=memberId && eventRef ? memberId+":"+eventRef : "";
+  useEffect(()=>{
+    if(!auth.client||!hostCheckKey||!eventRef||!auth.me?.is_host)return;
+    let active=true;
+    void auth.client.rpc("my_event_staff",{p_ref:eventRef}).then(({data,error})=>{
+      if(active&&!error)setHostBookingCheck({key:hostCheckKey,blocked:data===true});
+    });
+    return()=>{active=false;};
+  },[auth.client,hostCheckKey,eventRef,auth.me?.is_host]);
+  const hostGuestBlocked=hostBookingCheck?.key===hostCheckKey && hostBookingCheck.blocked;
   // tab title ("Introverts' Dinner · Jaipur · minglos"), description and Google's event data (area and city only)
   useSeoHead(e && !indexed ? { title: `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`,
     canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
@@ -401,6 +412,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
     if (friendUnavailable && friend) return setRequestError(soloOnly?"Come Alone Club is one seat per booking. Uncheck the friend option.":"Only one seat is available. Uncheck the friend option to continue.");
     if (closed) return toast("Requests for this plan are closed.");
     if (adminGuestBlocked) return setRequestError("Admin accounts cannot join events as guests. Use Admin Desk.");
+    if (hostGuestBlocked) return setRequestError("Hosts cannot join their assigned event as guests. Open Host Desk.");
     if (rejoinLimit) return setRequestError("You have used both rejoin attempts.");
     if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = bolly ? null : formatSeatIcebreaker(iceQuestion, ice);
@@ -499,7 +511,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : adminGuestBlocked ? "Admin only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -624,6 +636,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             <WhatsAppDone key="wa" text={waText} heading={`Almost there, ${name}!`} link={whatsappLink(waText)} />
           ) : !showStatus && adminGuestBlocked ? (
             <div key="admin-guest-block" className="status-card s-closed" role="status"><b>Admin accounts cannot join events as guests.</b><p>Manage this event from Admin Desk instead.</p><Link className="btn btn-white btn-sm" href="/admin/">Open Admin Desk →</Link></div>
+          ) : !showStatus && hostGuestBlocked ? (
+            <div key="host-guest-block" className="status-card s-closed" role="status"><b>You are hosting this event.</b><p>Manage your meetup from Host Desk instead.</p><Link className="btn btn-white btn-sm" href="/host/">Open Host Desk →</Link></div>
           ) : !showStatus && closed ? (
             <motion.div key="closed" className="status-card s-closed" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               <div className="st-ic">{state === "ended" ? "🏁" : "🔒"}</div>
@@ -634,7 +648,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
             <motion.div key="status" className={`status-card s-${myReq!.status} ${styles.bookingStatus}${bolly && needsPay ? " "+styles.bollyHeld : ""}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
               <div className={styles.bookingStatusHeading}>
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
-                <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
+                <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position ${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
               <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}

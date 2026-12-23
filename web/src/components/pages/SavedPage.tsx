@@ -116,12 +116,12 @@ export default function SavedPage() {
           <div className="yp-section-head"><h2>Closed bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
           <div className="plan-list past">{cancelled.slice(0,cancelledLimit).map(r => {
             const event = byId(r.plan_ref);
-            const label = r.status === "declined" ? "Declined" : "Cancelled";
+            const label = r.status === "declined" ? "Declined" : r.auto_closed_at ? "Payment window expired" : "Cancelled";
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
             return <article key={r.id} className="plan-row is-past">
               {event ? <HistoryHeader e={event} label={label} /> : <div className="plan-txt">
-                <b>Booking #{r.id}</b><span className="plan-status yp-neutral">{label}</span>
+                <b>Previous booking</b><span className="plan-status yp-neutral">{label}</span>
               </div>}
               {r.plan_ref===BOLLYTECH_REF && (r.status==="cancelled" || !!r.refund_status) ? <ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
               {r.status==="declined" && !r.refund_status && <p className="plan-note">If you paid against this booking, contact support to reconcile it.</p>}

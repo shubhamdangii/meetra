@@ -566,3 +566,10 @@ All items below are pending, not verified.
 - [ ] Main admin and city/sub-admin cannot start or reopen a guest booking for any event (including with an MFA-locked session or direct API call); regular members can still join. Existing admin bookings remain unchanged for review, and admins may still manage other guests.
 - [ ] Event, Your Plans and ticket screens prefer the new active booking; closed record cannot produce a valid entry pass.
 - [ ] Owner manual QA only; no live booking, payment, cancellation or email test was initiated by the assistant.
+
+### Assigned host and new BollyTech payment hold (24 Dec 2026)
+- [ ] Assigned host/co-host cannot create or reopen a guest booking on their event; can still manage the event and book another as a guest. Existing bookings unaffected.
+- [ ] A new unopened BollyTech unpaid hold expires after 60 minutes or cutoff, whichever comes first. Cancellation stays in history and counts toward the rejoin cap.
+- [ ] QR opened, proof submitted, actual payment / legacy gateway record: never auto-release; check races between first QR open and expiry, and after cutoff. Admin can reconcile possible payment.
+- [ ] Existing holds and paid bookings unchanged; other events retain their prior policy.
+- [ ] Customer payment summary and history omit hash-prefixed booking numbers. No manual QA performed by assistant.
