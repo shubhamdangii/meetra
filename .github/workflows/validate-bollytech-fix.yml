@@ -124,7 +124,9 @@ jobs:
           SPEED_BASE_PATH: ""
       - name: Verify isolated BollyTech booking and payment in Chromium and iPhone WebKit
         run: |
-          node tests/audit/booking-regression.cjs
-          EXPLORE_WEBKIT=1 node tests/audit/booking-regression.cjs
+          result=0
+          node tests/audit/booking-regression.cjs || result=1
+          EXPLORE_WEBKIT=1 node tests/audit/booking-regression.cjs || result=1
+          exit "$result"
         env:
           BOOKING_BASE_PATH: ""
