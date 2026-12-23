@@ -455,7 +455,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         {form && <div ref={wizardRef}>
           <p className="adm-note">Online drafts are private until the team approves them. Incomplete drafts are saved in this browser.</p>
           <div className="hs-wizard" aria-label="Event creation steps">{EVENT_STEPS.map((label, i) => <button type="button" key={label} aria-current={step === i ? "step" : undefined} disabled={busy} onClick={() => goToStep(i)}>{i+1}. {label}</button>)}</div>
-          {step < 3 ? <EventForm value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
+          {step < 3 ? <EventForm creating={form.id===null} value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
             <span className="eyebrow">Event preview</span>
             <h3>{form.f.title}</h3>
             {form.f.image_url && <img src={form.f.image_url} alt="Event cover" />}

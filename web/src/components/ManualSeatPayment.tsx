@@ -1,11 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { whatsappLink } from "@/lib/events";
 import { CONFIG } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { useAuth } from "./AuthProvider";
 import styles from "./ManualSeatPayment.module.css";
 
 type Snapshot = {
+  instant?: boolean; image_review?: boolean;
   state: "awaiting_instructions" | "ready" | "instructions_shared" | "reported" | "unmatched" | "confirmed" | "closed" | "refund_due" | "refunded";
   paise: number; available: boolean; prepared?: boolean; deadline?: string; warning?: string | null;
   sent_at?: string | null; reported_at?: string | null; email?: string | null; refund_due?:boolean;
@@ -22,6 +24,8 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
   const [notice,setNotice]=useState("");
   const [ref,setRef]=useState("");
   const [matched,setMatched]=useState(false);
+  const [proof,setProof]=useState<{photo:string;token:string;submitted:string}|null>(null);
+  const [upload,setUpload]=useState(false);
   const locked=useRef(false);
   const generation=useRef(0);
   const confirmed=useRef(onConfirmed);confirmed.current=onConfirmed;
@@ -39,25 +43,61 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     }catch{if(mine===generation.current)setError("Payment details could not be loaded. Refresh or contact Minglos; do not pay again.");}
   },[client,id,staff]);
   useEffect(()=>{
-    ++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);locked.current=false;setBusy(false);
+    setProof(null);setUpload(false);++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);locked.current=false;setBusy(false);
     void load();
     const timer=window.setInterval(()=>{if(!document.hidden)void load();},20000);
     return()=>{++generation.current;window.clearInterval(timer);};
   },[load,me?.id]);
 
-  async function action(kind:"prepare"|"sent"|"report"|"confirm"|"unmatched"|"refund"){
+  async function screenshot(file?:File){
+    if(!client||locked.current)return;
+    const mine=++generation.current;
+    setError("");locked.current=true;setBusy(true);
+    try {
+      if(staff){
+        const {data,error}=await client.rpc("review_seat_proof",{p_id:id});
+        if(error||!data?.photo)throw Error();
+        if(mine===generation.current){setMatched(false);setProof(data);}
+      }else{
+        if(!file||file.size>15*1024*1024||!["image/jpeg","image/webp","image/png"].includes(file.type))throw Error();
+        const img=new Image();
+        const url=URL.createObjectURL(file);
+        try{img.src=url;await img.decode();}finally{URL.revokeObjectURL(url);}
+        const canvas=document.createElement("canvas");
+        const scale=Math.min(1,1440/Math.max(img.naturalWidth,img.naturalHeight));
+        canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
+        const ctx=canvas.getContext("2d");if(!ctx)throw Error();
+        ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        let encoded="";
+        for(const quality of [0.8,0.65,0.5,0.38]){
+          encoded=canvas.toDataURL("image/jpeg",quality).split(",")[1];
+          if(encoded.length<=426664)break;
+        }
+        if(!encoded||encoded.length>426664||generation.current!==mine)throw Error();
+        const {data,error}=await client.rpc("submit_seat_proof",{p_id:id,p_image:encoded});
+        if(error||!data)throw Error();
+        if(mine===generation.current)setSnapshot(data as Snapshot);
+      }
+    }catch{if(mine===generation.current)setError(staff?"Couldn’t load proof. Check admin access and refresh.":"Couldn’t save the screenshot. Try a smaller PNG, JPEG or WebP, or contact Minglos. Don’t pay again.");}
+    finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
+  }
+
+  async function action(kind:"review_image"|"prepare"|"sent"|"report"|"confirm"|"unmatched"|"refund"){
     if(!client||locked.current||!snapshot||(kind==="refund"?!snapshot.refund_due:!snapshot.available))return;
+    if(kind==="review_image"&&(!matched||!proof))return;
     if((kind==="confirm"||kind==="refund")&&(!matched||!referenceOK(ref)))return;
     locked.current=true;setBusy(true);setError("");setNotice("");
     const mine=++generation.current;
     try{
       const {data,error}=await client.rpc("manual_seat_payment",{
-        p_id:id,p_action:kind,...((kind==="confirm"||kind==="refund")?{p_reference:ref.trim(),p_paise:snapshot.paise}:{})
+        p_id:id,p_action:kind,...(kind==="review_image"?{p_reference:proof?.token,p_paise:snapshot.paise}:{}),...((kind==="confirm"||kind==="refund")?{p_reference:ref.trim(),p_paise:snapshot.paise}:{})
       });
       if(mine!==generation.current)return;
       if(error||!data)throw new Error(error?.message??"Could not save payment status");
       setSnapshot(data as Snapshot);
-      if(kind==="confirm"){setNotice("Payment verified. Seat confirmed and pass unlocked.");confirmed.current?.();}
+      if(kind==="review_image"){setProof(null);setNotice("Screenshot accepted. Pass released.");confirmed.current?.();}
+      else if(kind==="confirm"){setNotice("Payment verified. Seat confirmed and pass unlocked.");confirmed.current?.();}
       else if(kind==="refund"){setNotice("Actual refund recorded. No transfer was initiated by Minglos.");onRefunded?.();}
       else if(kind==="sent")setNotice("Marked as manually shared. Delivery is not tracked.");
       else if(kind==="report")setNotice("Payment reported. No transaction number is needed from you.");
@@ -72,7 +112,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     `Hi! Team Minglos here. Your seat request for ${admin.title.replace(/\s+/g," ").trim()} is approved (booking #${id}).`,
     `Amount due: ${amount}${deadline?` · Pay before ${deadline} IST`:""}.`,
     "Please pay only using the official merchant QR attached by our team. Check the recipient and amount. If you already paid, do not pay again.",
-    "You do not need to enter a transaction number. Reply if you need help; we will verify bank credit and confirm your seat.",
+    "You do not need to enter a transaction number. Reply if you need help; we will review your payment and confirm your seat.",
     `Your entry pass will unlock after verification: ${plans}`
   ].join("\n\n"):"";
   const phone=admin?.phone;
@@ -86,17 +126,24 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     {!snapshot&&!error&&<p role="status">Checking payment details…</p>}
     {snapshot&&<>
       <div className={styles.summary}><span>Booking #{id}</span><strong>{amount}</strong></div>
-      {snapshot.state==="confirmed"?<p role="status"><strong>Payment verified · Seat confirmed</strong> — your entry pass is ready.</p>:snapshot.state==="refunded"?<p role="status">Refund recorded — check the bank account.</p>:snapshot.state==="refund_due"?<><p role="status">Manual refund requires review. Transfer the eligible refund outside Minglos, then record the actual bank debit; this action does not send money.</p>{staff&&<div className={styles.verify}><label>Actual refund transaction reference<input value={ref} onChange={e=>{setRef(e.target.value);setMatched(false);}} maxLength={32} autoComplete="off"/></label><label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I verified the actual returned amount of {amount}.</label><button type="button" className="btn btn-ink" disabled={busy||!matched||!referenceOK(ref)} onClick={()=>void action("refund")}>Record completed refund</button></div>}</>:snapshot.state==="closed"?<p role="status">This booking is closed. Contact Minglos for payment reconciliation; do not pay again.</p>:<>
+      {snapshot.state==="confirmed"?<p role="status"><strong>Seat confirmed</strong> — your entry pass is ready.</p>:snapshot.state==="refunded"?<p role="status">Refund recorded — check the bank account.</p>:snapshot.state==="refund_due"?<><p role="status">Manual refund requires review. Transfer the eligible refund outside Minglos, then record the actual bank debit; this action does not send money.</p>{staff&&<div className={styles.verify}><label>Actual refund transaction reference<input value={ref} onChange={e=>{setRef(e.target.value);setMatched(false);}} maxLength={32} autoComplete="off"/></label><label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I verified the actual returned amount of {amount}.</label><button type="button" className="btn btn-ink" disabled={busy||!matched||!referenceOK(ref)} onClick={()=>void action("refund")}>Record completed refund</button></div>}</>:snapshot.state==="closed"?<p role="status">This booking is closed. Contact Minglos for payment reconciliation; do not pay again.</p>:<>
         {snapshot.warning&&<p role="status">{snapshot.warning}</p>}
         {deadline&&snapshot.available&&<small>Payment deadline: {deadline} IST</small>}
         {!staff?<>
           {snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
+          :snapshot.instant && snapshot.reported_at?<p role="status"><strong>Screenshot received ✓</strong> We aim to review within one hour. Once approved, find your entry QR in Your Plans. Check email or WhatsApp for updates. Please don’t pay again.</p>
+          :snapshot.instant && snapshot.available && snapshot.prepared?<><p>Pay {amount} once using the QR sent by Minglos.</p>
+          <div className={styles.actions}><a className="btn btn-ink btn-sm" target="_blank" rel="noopener noreferrer" href={whatsappLink("Please send the payment QR for booking #"+id+" · "+amount)}>Get QR on WhatsApp</a>
+          <button type="button" className="btn btn-white btn-sm" onClick={()=>setUpload(true)}>I’ve paid</button></div>
+          {upload&&<label>Upload payment screenshot
+          <small>Show amount, recipient and time. Hide your balance and unrelated details. Only authorized admins can review it. Removed after 14 days.</small>
+          <input type="file" style={{width:"100%"}} disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void screenshot(f);}}/>{busy&&<span role="status">Uploading…</span>}</label>}</>
           :snapshot.reported_at?<p role="status"><strong>Payment reported.</strong> We will verify the bank credit. Your pass will unlock after confirmation. Nothing else to fill in.</p>
           :<><p>{snapshot.sent_at?"The team marked your payment instructions as shared. Check WhatsApp or email.":"The Minglos team will share the official QR on WhatsApp or email after approval."} Pay only once and only to the verified merchant.</p>
           {snapshot.available&&snapshot.prepared&&<button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void action("report")}>{busy?"Saving…":"I've paid (optional)"}</button>}
           <small>No transaction number or screenshot upload is required here. The team verifies your payment and confirms your seat.</small></>}
         </>:<>
-          <p>{snapshot.state==="unmatched"?"Credit not matched yet — keep the booking unconfirmed.":snapshot.reported_at?"Guest reported payment — verify the actual credit before confirming.":snapshot.sent_at?"Instructions marked shared · awaiting verified payment.":"Share the payment QR with this guest; their pass stays locked."}</p>
+          <p>{snapshot.state==="unmatched"?"Credit not matched yet — keep the booking unconfirmed.":snapshot.reported_at?"Guest reported payment. Review before confirming.":snapshot.sent_at?"Instructions marked shared · awaiting verified payment.":"Share the payment QR with this guest; their pass stays locked."}</p>
           {snapshot.available&&!snapshot.prepared&&<button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void action("prepare")}>Prepare payment message</button>}
           {snapshot.available&&snapshot.prepared&&<>
             <div className={styles.actions}>
@@ -107,7 +154,14 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
             </div>
             <small>Attach the official merchant QR in WhatsApp or email, review the recipient and tap Send. Opening or copying a draft does not send it.</small>
             <details><summary>View message draft</summary><p className={styles.draft}>{draft}</p></details>
-            <div className={styles.verify}>
+            {snapshot.instant && snapshot.reported_at ? <div className={styles.verify}>
+              <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void screenshot()}>View payment screenshot</button>
+              {proof&&<><small>Submitted {new Date(proof.submitted).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</small>
+              <img alt="Private payment screenshot" src={"data:image/jpeg;base64,"+proof.photo} style={{width:"100%",height:"auto"}}/>
+              <label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I reviewed the recipient, {amount} and time. This releases the pass without bank verification.</label>
+              <button type="button" className="btn btn-ink" disabled={busy||!matched} onClick={()=>void action("review_image")}>Approve &amp; release pass</button></>}
+              {snapshot.state!=="unmatched"&&<button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void action("unmatched")}>Needs follow-up</button>}
+            </div> : <div className={styles.verify}>
               <strong>Verify bank credit &amp; confirm seat</strong>
               <p>Check the merchant bank statement for this booking. A report or screenshot is not proof of credit. If two transfers have the same amount, match the payer and reference before confirming.</p>
               <label>Bank transaction reference (admin only)
@@ -115,7 +169,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
               <label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I matched this booking to actual credit of {amount} in the merchant account.</label>
               <button className="btn btn-ink" type="button" disabled={busy||!matched||!referenceOK(ref)} onClick={()=>void action("confirm")}>{busy?"Saving…":"Verify payment & confirm seat"}</button>
               {snapshot.reported_at&&snapshot.state!=="unmatched"&&<button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void action("unmatched")}>Credit not matched yet</button>}
-            </div>
+            </div>}
           </>}
         </>}
       </>}

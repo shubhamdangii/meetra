@@ -42,6 +42,7 @@ export type AdminEvent = {
 export type AdminHost = { id: number; name: string; city_slug: string; status: string };
 
 export type EventFormValue = {
+  joinMode?: string;
   title: string; city_slug: string; category: string; other: string; host_id: string; starts: string; ends: string; closes: string; area: string;
   price: string; price_type: string; seats: string; emoji: string; blurb: string; steps: string; tags: string;
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
@@ -57,6 +58,7 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
   address: String(e.address ?? ""), landmark: String(e.landmark ?? ""), meeting_point: String(e.meeting_point ?? ""), audience: String((e as { audience?: string }).audience ?? "mixed"), day_part: String((e as { day_part?: string | null }).day_part ?? ""),
 });
 export const formToPayload = (f: EventFormValue) => ({
+  ...(f.joinMode==="instant"?{instant_join:true}:{}),
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
   starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : defaultBookingClose(f),
@@ -199,7 +201,7 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
+export function EventForm({ creating, value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error }: { creating?: boolean; value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
@@ -241,6 +243,7 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
       {adminUX && <h4 className="span2 event-form-section" data-editor-section="seats">Seats and price</h4>}
       <div className="field"><label>Seats *</label><input aria-label="Seats *" {...errorAttrs("Seats *")} type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} />{fieldError("Seats *")}</div>
+      {creating && <div className="field span2"><label>Seat requests</label><select aria-label="Seat requests" value={value.joinMode??"review"} onChange={e=>set("joinMode",e.target.value)}><option value="review">Host or admin approval required</option><option value="instant">Automatically accept available seats</option></select><small>Set when creating the draft. Paid passes still need payment approval.</small></div>}
       <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" {...errorAttrs("Price ₹")} type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} />{fieldError("Price ₹")}</div>}
@@ -525,7 +528,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
-          </> : <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />}</fieldset>
+          </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} />}</fieldset>
           {edit.mode === "new" && <details className="event-advanced"><summary>Repeat this event (optional)</summary><div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div></details>}
 
           {err && <p className="form-msg err" role="alert">{err}</p>}
