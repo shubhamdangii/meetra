@@ -177,7 +177,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
 
  for (const width of [320, 390, 600, 601, 820, 900, 1366]) {
-   await check(`swap hero shows the city, event link and hanging cards at ${width}px`, async () => {
+   await check(`landing hero and city photo carousel remain usable at ${width}px`, async () => {
      const f = await fixture({ width, touch: width <= 600 });
      const { page, state } = f;
      const plan = state.plans[3];
@@ -190,26 +190,17 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
        starts_at: closed.toISOString(), starts_on: closed.toISOString().slice(0, 10), image_url: null, event_type: null });
      await page.goto(base + '/');
      const hero = page.locator('.swap-hero');
-     await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
+     await expect(hero.getByRole('heading', { level: 1, name:'Social meetups and events for people coming solo' })).toBeVisible();
      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-     await expect(hero.locator('.tag')).toContainText('Jaipur');
-     await expect(hero.getByRole('heading',{level:1})).toHaveText('Come solo. Meet your people.');
-     await expect(hero.locator('.swap-h1 .swap-to')).toHaveCSS('clip-path','none');
-     await expect(hero.getByRole('link',{name:'Find Cake Painting'})).toHaveAttribute('href', /id=hero-1/);
-     await expect(hero.locator('.swap-art figure img')).toHaveCount(4);
-     for (const photo of await hero.locator('.swap-art figure img').all()) {
-       await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-     }
+     const carousel=hero.getByRole('region',{name:'Meetup photos from all cities'});
+     await expect(carousel).toBeVisible();
+     await expect(carousel).toContainText('Run Club');
+     await expect(carousel).toContainText('Jaipur');
+     const photo=carousel.getByRole('img',{name:'Run Club'});
+     await expect(photo).toBeVisible();
+     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+     await expect(carousel.getByRole('button',{name:'Open full photo'})).toBeVisible();
      if(width>600){
-       await expect(hero.locator('.pol-quip').first()).toBeHidden();
-       await page.evaluate(()=>document.fonts.ready);
-       const diamond=await hero.locator('.swap-art figure').evaluateAll(cards=>{
-         const [top,left,right,bottom]=cards.map(card=>({x:card.offsetLeft+card.offsetWidth/2,y:card.offsetTop}));
-         return top.y<left.y && left.y===right.y && right.y<bottom.y
-           && left.x<top.x && top.x<right.x && top.x===bottom.x
-           && cards.every(card=>parseFloat(getComputedStyle(card,'::before').height)>=20);
-       });
-       expect(diamond).toBe(true);
        const santa=hero.getByRole('button',{name:'Open Santa’s Christmas card'});
        await expect(santa).toBeVisible();
        expect(await santa.evaluate(el=>el.offsetWidth)).toBeGreaterThanOrEqual(width>=1366 ? 115 : 78);
@@ -219,17 +210,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
          return hanger.getBoundingClientRect().bottom-parseFloat(rope.bottom)-parseFloat(rope.height)
            < el.closest('.swap-hero').getBoundingClientRect().top;
        })).toBe(true);
-       await hero.locator('.swap-art').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-       const fit=await hero.locator('figcaption').evaluateAll(labels=>labels.every(el=>{
-         const range=document.createRange();
-         range.selectNodeContents(el);
-         const text=range.getBoundingClientRect();
-         return el.scrollWidth<=el.clientWidth && getComputedStyle(el).whiteSpace==='nowrap'
-           && [.05,.5,.95].every(probe=>el.parentElement.contains(
-             document.elementFromPoint(text.x+text.width*probe,text.y+text.height*.75)
-           ));
-       }));
-       expect(fit).toBe(true);
        const cta=hero.getByRole('link',{name:'Explore meetups'});
        expect(await cta.evaluate(el=>{
          el.scrollIntoView({block:'center',behavior:'instant'});
@@ -237,7 +217,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
          return el.contains(document.elementFromPoint(box.x+box.width/2,box.bottom-3));
        })).toBe(true);
      }
-     await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', '/events/');
+     await expect(hero.getByRole('link', { name: 'Explore meetups' })).toHaveAttribute('href', /^\/events\/(?:\?booking=open)?$/);
      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
      if (width <= 600) {
        expect(await page.locator('#ps-q').evaluate(el => el.getBoundingClientRect().top + scrollY)).toBeLessThan(835);
