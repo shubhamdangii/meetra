@@ -76,9 +76,10 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      status=state.requestsFail?500:200;
      const scoped=state.seats.filter(x=>(!body.p_from||x.plan_date>=body.p_from)&&(!body.p_to||x.plan_date<=body.p_to)&&(!body.p_city||x.city_slug===body.p_city)&&(!body.p_host_refs||body.p_host_refs.includes(x.plan_ref)));
      const matches=scoped.filter(x=>(!body.p_event||x.plan_ref===body.p_event)&&(!body.p_score||x.profile_score>=body.p_score)&&(!body.p_query||[x.full_name,x.display_name,x.request_id,x.plan_ref].join(' ').toLowerCase().includes(body.p_query)||(body.p_query_refs||[]).includes(x.plan_ref)));
-     const selected=matches.filter(x=>!body.p_status||(body.p_status==='expired'?x.expired:body.p_status==='confirmed_seats'?['approved','attended'].includes(x.status):body.p_status==='noncancelled'?x.status!=='cancelled':body.p_status===x.status));
+     const selected=matches.filter(x=>!body.p_status||(body.p_status==='payment_due'?x.status==='approved'&&!x.paid_at:body.p_status==='expired'?x.expired:body.p_status==='confirmed_seats'?['approved','attended'].includes(x.status):body.p_status==='noncancelled'?x.status!=='cancelled':body.p_status===x.status));
      const active=selected.filter(x=>!x.expired||body.p_status==='expired'),expired=selected.filter(x=>x.expired&&body.p_status!=='expired');
      const count={};for(const x of matches.filter(x=>!x.expired))count[x.status]=(count[x.status]||0)+1;
+     count.payment_due=matches.filter(x=>x.status==='approved'&&!x.paid_at).length;
      const events=Array.from(new Set(scoped.map(x=>x.plan_ref))).map(ref=>({ref,d:scoped.find(x=>x.plan_ref===ref).plan_date,n:scoped.filter(x=>x.plan_ref===ref&&x.status!=='cancelled').length}));
      data=state.requestsFail?{message:'Offline'}:{items:active.slice((body.p_page-1)*10,body.p_page*10),expired_items:expired.slice((body.p_expired_page-1)*10,body.p_expired_page*10),total:active.length,expired_total:expired.length,requested_seats:selected.reduce((a,x)=>a+x.party_size,0),confirmed_seats:active.filter(x=>['approved','attended'].includes(x.status)).reduce((a,x)=>a+x.party_size,0),counts:count,all_count:matches.filter(x=>!x.expired).length,events};
    }
@@ -87,6 +88,15 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      const matches=kind.filter(x=>(body.p_status==='all'||x.status===body.p_status)&&(!body.p_query||[x.req_no,x.target_label].join(' ').toLowerCase().includes(body.p_query.toLowerCase())));
      const counts={},kinds={};for(const x of kind)counts[x.status]=(counts[x.status]||0)+1;for(const x of all)kinds[x.entity]=(kinds[x.entity]||0)+1;
      data={items:matches.slice((body.p_page-1)*10,body.p_page*10),total:matches.length,counts,kinds,all_count:all.length,focus:all.find(x=>x.req_no===body.p_focus)||null};
+   }
+   else if(op==='manual_seat_payment'){
+     state.manualActions??=[];state.manualActions.push(body);
+     const seat=state.seats.find(x=>x.request_id===body.p_id);
+     if(!seat){status=400;data={message:'Booking unavailable'};}
+     else {if(body.p_action==='sent')state.manualSent=true;
+       if(body.p_action==='confirm'){if(body.p_reference!=='123456789012'||body.p_paise!==19900){status=400;data={message:'Reference and amount mismatch'};}else{seat.paid_at=new Date().toISOString();seat.paid_amount=19900;}}
+       if(status===200)data={state:seat.paid_at?'confirmed':state.manualSent?'instructions_shared':'ready',paise:19900,prepared:true,available:!seat.paid_at,email:'guest@example.test',sent_at:state.manualSent?new Date().toISOString():null};
+     }
    }
    else if(op==='admin_all_requests'){status=state.requestsFail?500:200;data=state.requestsFail?{message:'Offline'}:state.seats;}
    else if(op==='admin_events'){status=state.eventsFail?500:200;data=state.eventsFail?{message:'Offline'}:state.adminEvents;}
@@ -890,6 +900,36 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    expect(writes).toEqual([{p_id:42,p_status:'in_review',p_note:'Checking venue'}]);
    await close(f);
  });
+ for(const width of [390,1366])await check('manual UPI admin approval message and final confirmation '+width,async()=>{
+   const f=await fixture({width}),p=f.page,s=f.state;
+   try{
+     Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true,payment_mode:'whatsapp'});s.seats[0].phone='+919876543210';
+     await p.reload();
+     await p.getByRole('button',{name:/Review request for Test Guest/}).click();
+     await p.getByRole('button',{name:'Approve',exact:true}).click();
+     const panel=p.getByRole('region',{name:'Manual UPI payment'});
+     await expect(panel).toBeVisible();
+     const link=panel.getByRole('link',{name:'Open WhatsApp payment message'});
+     await expect(link).toBeVisible();
+     const href=new URL(await link.getAttribute('href'));
+     expect(href.searchParams.get('phone')).toBe('919876543210');
+     expect(href.searchParams.get('text')).toContain('booking #91');
+     expect(href.searchParams.get('text')).toContain('You do not need to enter a transaction number');
+     await expect(panel.getByRole('link',{name:'Open email draft'})).toBeVisible();
+     expect(s.seats[0].paid_at).toBeNull();
+     await panel.getByRole('button',{name:'Mark instructions shared'}).click();
+     await expect(panel).toContainText('Marked as manually shared');
+     const confirm=panel.getByRole('button',{name:'Verify payment & confirm seat'});
+     await expect(confirm).toBeDisabled();
+     await panel.getByLabel('Bank transaction reference (admin only)').fill('123456789012');
+     await expect(confirm).toBeDisabled();
+     await panel.getByRole('checkbox',{name:/I matched this booking/}).check();
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+     await confirm.click();
+     await expect.poll(()=>s.seats[0].paid_at).not.toBeNull();
+     expect(s.manualActions.filter(x=>x.p_action==='confirm')).toHaveLength(1);
+   }finally{await close(f)}
+ });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('approval stays blocked until a verified host and meeting details are present',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Assign a verified host before approving requests/)).toBeVisible();expect(s.updates).toHaveLength(0);Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:false});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Confirm the event’s venue and meeting point/)).toBeVisible();expect(s.updates).toHaveLength(0);await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await d.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(d.locator('.rq-st')).toContainText('Approved');expect(s.seats[0].status).toBe('approved');await close(f)});
@@ -1405,4 +1445,5 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
  });
  console.log(`${passed} admin browser checks passed, ${failed.length} failed with isolated data; no live requests changed`);await browser.close();server.close();if(failed.length)throw Error(`Failed checks: ${failed.join("; ")}`);expect(errors).toEqual([]);
 })().catch(e=>{console.error(e);process.exit(1)});
+
 

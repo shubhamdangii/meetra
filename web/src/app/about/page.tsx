@@ -34,7 +34,7 @@ export default function Page() {
       <section className="faq-grid sec" id="before">
         <div className="faq-big"><span className="eyebrow">Before you go</span><h2 style={{ marginTop: 10 }}>The <span className="serif">basics.</span></h2></div>
         <div>
-          <Acc q="📝 How seat requests work" open>Request a seat for free. Track approval in Your plans. For paid events, complete payment after approval.</Acc>
+          <Acc q="📝 How seat requests work" open>Request a seat for free. Track approval in Your plans. For paid meetups, approval holds your seat; our team shares the official QR via WhatsApp or email. Pay once. No transaction-number form is required; we confirm your seat and unlock the entry pass after verifying bank credit.</Acc>
           <Acc q="⭐ Priority by profile">When a plan is popular, the most complete profiles get seats and waiting-list places first. Nobody is blocked for a short profile.</Acc>
           <Acc q="👥 Group size">Mostly 8 to 16 people, small enough that you actually talk to everyone.</Acc>
           <Acc q="📍 Where you'll meet">Cafés, courts, studios and other suitable spaces. Check the event page for venue status and Your plans for confirmed arrival instructions.</Acc>
@@ -70,3 +70,4 @@ export default function Page() {
     </div>
   );
 }
+

@@ -16,16 +16,17 @@ const citySource=read("../src/lib/template-cities.ts").replace(/^import .*;\n/m,
 const imgSource=events.split("\n").find(line=>line.startsWith("export const imgSrc ="))+"\n";
 // Evaluate the real cover-selection helpers used by EventLibrary, not a mocked image path.
 const slugSource=events.split("\n").find(line=>line.startsWith("export const typeSlug ="))+"\n";
+const eventTypesSource=events.split("\n").find(line=>line.startsWith("export const EVENT_TYPES"))+"\n";
+const typeIndexSource=events.slice(events.indexOf("const eventTypeBySlug"),events.indexOf("export const ideaRef"));
 const coverSource=events.slice(events.indexOf("const RUN_COVERS"),events.indexOf("/** Keep default Run Club covers"));
-const fn=stripTypeScriptTypes((citySource+imgSource+map+slugSource+coverSource+blank+to24+source).replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"});
+const fn=stripTypeScriptTypes((eventTypesSource+citySource+imgSource+map+slugSource+typeIndexSource+coverSource+blank+to24+source).replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"});
 const cities={ahmedabad:{live:true},gandhinagar:{live:true},jaipur:{live:true},delhi:{live:true},mumbai:{live:false}};
-const builder=Function("TEMPLATES","CONFIG","GIFT_CITY_SLUGS","GIFT_CITY_AREA","GIFT_CITY_ADDRESS","GIFT_SPORTS_TEMPLATES","GIFT_SPORTS","TYPE_CONTENT","M","CATEGORIES","sportCoverOptions",fn+`
-const BASE="", EVENT_TYPES=Object.keys(M.events);
+const builder=Function("TEMPLATES","CONFIG","GIFT_CITY_SLUGS","GIFT_CITY_AREA","GIFT_CITY_ADDRESS","GIFT_SPORTS_TEMPLATES","GIFT_SPORTS","TYPE_CONTENT","M","CATEGORIES","sportCoverOptions",`const BASE="";\n`+fn+`
 const catOk=c=>CATEGORIES.some(x=>x.id===c)?c:"other";
 const typeImages=t=>(M.events[t]??[]).map(f=>"/images/events/"+encodeURIComponent(t)+"/"+encodeURIComponent(f));
 const eventImages=k=>typeImages(TEMPLATE_TYPE[k]);
 return {exampleCards,giftSportsCards,typeCards};`);
-const make=()=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUGS,GIFT_CITY_AREA,GIFT_CITY_ADDRESS,GIFT_SPORTS_TEMPLATES,GIFT_SPORTS,TYPE_CONTENT,M,CATEGORIES,sportCoverOptions);
+const make=(manifest=M)=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUGS,GIFT_CITY_AREA,GIFT_CITY_ADDRESS,GIFT_SPORTS_TEMPLATES,GIFT_SPORTS,TYPE_CONTENT,manifest,CATEGORIES,sportCoverOptions);
 test("eight venue-dependent sports are restricted to GIFT city slugs",()=>{
  const {giftSportsCards}=make(), cards=giftSportsCards(null,new Set());
  assert.equal(cards.length,8);assert.equal(new Set(cards.map(c=>c.id)).size,8);
@@ -48,6 +49,12 @@ test("all event types in the content catalogue now have individual content",()=>
  for(const c of cards){assert.ok(c.form.blurb.length>20);assert.ok(c.form.steps.split("\n").length>=3);assert.ok(c.form.tags);assert.deepEqual(c.variants.map(v=>v.city),c.title==="Heritage Walk"?["ahmedabad"]:c.title==="Salsa Social"?["ahmedabad","jaipur"]:["ahmedabad","gandhinagar","jaipur","delhi"]);assert.equal(c.form.area,"");}
  assert.equal(new Set(cards.map(c=>c.form.blurb)).size,names.length);
  assert.equal(cards.find(c=>c.title==="Rage Room").form.other,"Recreation");
+});
+test("dated event photo folders never become reusable templates",()=>{
+ const manifest={...M,events:{...M.events,"example-event-city-20300101":["photo.webp"]}};
+ const cards=make(manifest).typeCards(null,new Set());
+ assert.ok(!cards.some(c=>c.title==="example-event-city-20300101"));
+ assert.deepEqual(cards.map(c=>c.title).sort(),Object.keys(TYPE_CONTENT).sort());
 });
 test("one distinct editorial WebP cover per sport",()=>{
  assert.equal(new Set(GIFT_SPORTS_TEMPLATES.map(t=>t.image)).size,8);

@@ -14,3 +14,4 @@ export function bookingJourney(event:{price:number;priceType:string;paymentMode?
   const note = request.status==="waitlisted"?"Waiting for an available seat":!approved?"Awaiting team approval":pass?"Your pass is ready":paymentOpen?"Awaiting official payment instructions and verification":"Payment is not available yet";
   return {steps,note:request.status==="attended"?"You are checked in":note};
 }
+
