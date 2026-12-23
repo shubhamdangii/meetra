@@ -40,10 +40,17 @@ if(process.argv.includes('--browser')) (async()=>{
     ['x-group-only','Group meetup only','bhilwara',[]],
    ].map(([plan_ref,title,city_slug,tags])=>({plan_ref,title,city_slug,tags,category:'other',status:'approved',is_active:true,
      starts_at:'2026-12-13T00:00:00Z',ends_at:plan_ref==='x-solo-new'?'2099-12-15T00:00:00Z':'2026-12-15T00:00:00Z'}));
+   const soloStart = new Date(Date.now() + 3 * 864e5);
+   const openSolo = {id:99901,plan_ref:'x99901-delhi-solo',city_slug:'delhi',title:'Solo Coffee Social',category:'chai',
+    starts_on:soloStart.toISOString().slice(0,10),time_label:'6:00 PM',end_label:'7:00 PM',area:'Connaught Place',
+    price:199,price_type:'per person',payment_mode:'whatsapp',seats:12,emoji:'☕',blurb:'Meet other solo guests.',
+    steps:[],tags:['Come Alone Club'],host_name:'Host',host_id:1,status:'approved',is_active:true,verified:true,
+    starts_at:soloStart.toISOString(),ends_at:new Date(soloStart.getTime()+3600000).toISOString(),booking_closes_at:new Date(soloStart.getTime()-3600000).toISOString()};
    await ctx.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
     if(op==='custom_plans' && u.searchParams.has('ends_at')) return r.fulfill({json:archiveRows});
+    if(op==='custom_plans' && u.searchParams.has('starts_on')) return r.fulfill({json:[openSolo]});
     if(op==='photo_diaries' && u.searchParams.has('order')) return r.fulfill({json:[{
       plan_ref:'x1132-delhi-20261213',title:'Jibhi & Shoja Mountain Escape',city_slug:'delhi',
       starts_at:'2026-12-13T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/4.webp',photos:2,
@@ -73,6 +80,7 @@ if(process.argv.includes('--browser')) (async()=>{
    const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
    await expect(rail).toBeVisible({timeout:20000});
    await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
+   assert.ok(await rail.evaluate(el=>el.getBoundingClientRect().height>=220),'landing carousel has a generous, responsive height');
    await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
    const cards=rail.locator('.circular-carousel__card');
@@ -122,6 +130,10 @@ if(process.argv.includes('--browser')) (async()=>{
     const clubLink=page.locator('.solo-club a');
     await expect(clubLink).toHaveAttribute('href',/solo=1.*club=1/);
     await clubLink.click();
+    await expect(page.getByRole('heading',{name:'Come Alone Club All cities'})).toBeVisible();
+    const crossCity=page.locator('.x-discovery-grid .card').filter({hasText:'Solo Coffee Social'});
+    await expect(crossCity).toBeVisible();
+    await expect(crossCity).toContainText('Delhi');
     const archive=page.getByRole('region',{name:'Past Solo Meetups'});
     await expect(archive.getByText('Jibhi & Shoja Mountain Escape')).toBeVisible();
     await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
@@ -136,6 +148,14 @@ if(process.argv.includes('--browser')) (async()=>{
     await expect(archive.getByText('Future Solo meetup')).toHaveCount(0);
     await expect(archive.getByText('Group meetup only')).toHaveCount(0);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city'))),'bhilwara');
+    await page.locator('.city-btn').click();
+    await page.locator('.mg-city-card[data-city="delhi"]').click();
+    await page.locator('.city-btn').click();
+    await expect(page.locator('.mg-city-name')).toHaveText(['Bhilwara','Delhi']);
+    await expect(page.locator('.mg-city-card[data-city="delhi"]')).toHaveAttribute('aria-current','true');
+    await page.getByRole('button',{name:'Close city selector'}).click();
+    await expect(page.getByRole('heading',{name:'Come Alone Club All cities'})).toBeVisible();
+    await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
     await page.getByRole('group',{name:'Quick category filters'}).getByRole('button',{name:'Come Alone Club'}).click();
     await expect(archive).toHaveCount(0);
     await page.goto(origin+base+'/events/?solo=1');
