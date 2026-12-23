@@ -285,4 +285,67 @@ try{
    await assert.rejects(book(who,size),/both rejoin attempts/);
  }
  console.log("PASS: current BollyTech independent 1/2/4 attempts, QR-only no-credit disposition, proof-preserving cancellation, exact verified credit/refund, fresh attempt and immutable history");
+
+ // Phase 2 draft: exercise the actual rejection/replacement RPCs, not mocked SQL.
+ await db.exec(await read("supabase/changes/bollytech_proof_resubmission.draft.sql"));
+ const reject=(who,id,hash)=>as(who,()=>sql("select bollytech_reject_seat_proof($1,$2) result",[id,hash]).then(r=>r.rows[0].result));
+ const replacementQr=(who,id)=>as(who,()=>sql("select bollytech_replacement_qr($1) result",[id]).then(r=>r.rows[0].result));
+ const replaceProof=(who,id,image)=>as(who,()=>sql("select bollytech_resubmit_seat_proof($1,$2) result",[id,image]).then(r=>r.rows[0].result));
+ for(const [i,size,amount] of [[1,1,99900],[2,2,499900],[3,4,999900]]){
+   const who="f1000000-0000-4000-8000-00000000000"+i;
+   await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture member')",[who]);
+   await sql("insert into auth.users values($1,now(),$2)",[who,"replacement-"+i+"@example.invalid"]);
+   const id=await book(who,size), oldImage=jpeg("c"+i), newImage=jpeg("d"+i);
+   await payment(who,id,"open_qr");
+   assert.equal((await submit(who,id,oldImage)).state,"reported");
+   const old=(await proofRead(admin,id));
+   await assert.rejects(reject(who,id,old.token),{code:"42501"});
+   await assert.rejects(reject(hostA,id,old.token),{code:"42501"});
+   await assert.rejects(reject(admin,id,"stale"),/current booking/);
+   assert.equal((await reject(admin,id,old.token)).state,"proof_rejected");
+   assert.equal((await payment(who,id,"read")).state,"proof_rejected");
+   assert.equal((await proofRead(admin,id)).photo,oldImage);
+   assert.equal(await token(who,id),null);
+   await assert.rejects(payment(who,id,"open_qr"),/QR is unavailable/);
+   await assert.rejects(payment(admin,id,"confirm","REPLACEBANK"+i,amount),/submit their payment screenshot/);
+   await assert.rejects(reject(admin,id,old.token),/already rejected/);
+   await assert.rejects(replacementQr(member,id),{code:"42501"});
+   await assert.rejects(replaceProof(hostA,id,newImage),{code:"42501"});
+   await assert.rejects(as(who,()=>sql("select * from private.bollytech_rejected_proofs")),{code:"42501"});
+   assert.equal((await replacementQr(who,id)).paise,amount);
+   await assert.rejects(replaceProof(who,id,oldImage),/already rejected/);
+   assert.equal((await replaceProof(who,id,newImage)).state,"reported");
+   const current=await proofRead(admin,id);
+   assert.equal(current.photo,newImage);
+   assert.notEqual(current.token,old.token);
+   const archive=(await sql("select request_id,jpeg,submitted_at from private.bollytech_rejected_proofs where unique_hash=$1",[old.token])).rows[0];
+   assert.equal(String(archive.request_id),String(id));
+   assert.equal(Buffer.from(archive.jpeg).toString("base64"),oldImage);
+   assert.equal(new Date(archive.submitted_at).getTime(),new Date(old.submitted).getTime());
+   await assert.rejects(reject(admin,id,old.token),/current booking/);
+   await assert.rejects(replaceProof(who,id,jpeg("e"+i)),/replacement is unavailable/);
+   assert.equal(await token(who,id),null);
+   if(size===1){
+     assert.equal((await payment(admin,id,"confirm","REPLACEBANK"+i,amount)).state,"confirmed");
+     assert(await token(who,id));
+     await assert.rejects(reject(admin,id,current.token),/current booking/);
+   }else{
+     // A cancellation while the corrected image is again rejected keeps both
+     // versions and cannot issue a pass. Actual matched credit is reconciled normally.
+     assert.equal((await reject(admin,id,current.token)).state,"proof_rejected");
+     await cancel(who,id);
+     assert.equal((await payment(who,id,"read")).state,"refund_review");
+     assert.equal((await proofRead(admin,id)).photo,newImage);
+     assert.equal(await token(who,id),null);
+     await assert.rejects(replaceProof(who,id,jpeg("e"+i)),/replacement is unavailable/);
+     assert.equal((await payment(admin,id,"confirm_cancelled","REPLACEBANK"+i,amount)).state,"refund_due");
+     assert.equal((await payment(admin,id,"refund","REPLACEREFUND"+i,amount)).state,"refunded");
+     const next=await book(who,size);
+     await payment(who,next,"open_qr");
+     await assert.rejects(submit(who,next,oldImage),/already rejected/);
+     await assert.rejects(submit(who,next,newImage),/already rejected/);
+     assert.equal(await token(who,next),null);
+   }
+ }
+ console.log("PASS: BollyTech rejected proof history, authorized replacement 1/2/4, stale-token refusal, duplicate hashes, bank-credit gate and cancellation reconciliation");
 }finally{await db.close();}

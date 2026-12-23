@@ -59,6 +59,15 @@ let passed=0;const failures=[];
     state.manualReported=true;
     data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};
    }
+   else if(op==='bollytech_replacement_qr'&&state.bolly){
+    if(state.proofRejected)data={image:state.bollyQr,paise:bollyPrices[state.bookings[0].party_size]};
+    else{status=400;data={message:'Replacement unavailable'};}
+   }
+   else if(op==='bollytech_resubmit_seat_proof'&&state.bolly){
+    if(!state.proofRejected){status=400;data={message:'Replacement unavailable'};}
+    else{state.proofs.push(body);state.proofRejected=false;state.manualReported=true;
+      data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};}
+   }
    else if(op==='event_meeting_info')data=state.meetingInfo ?? [];
    else if(op==='my_event_location'){
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
@@ -70,7 +79,7 @@ let passed=0;const failures=[];
     if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
     else if(state.bolly){
       if(body.p_action==='open_qr')data={image:state.bollyQr,paise:bollyPrices[booking.party_size]};
-      else data={onsite:true,state:booking.paid_at?'confirmed':state.manualReported?'reported':'ready',paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
+      else data={onsite:true,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
     }
     else {if(body.p_action==='report')state.manualReported=true;
       data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
@@ -1676,6 +1685,29 @@ let passed=0;const failures=[];
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
     if(process.env.BOLLY_SHOTS&&size===2)await book.screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-payment-in-review.png')});
+    // Simulate the isolated reviewer's rejection; the real admin RPC is also tested against PGlite.
+    s.proofRejected=true;
+    if(process.env.EXPLORE_WEBKIT)await p.waitForLoadState('networkidle');
+    await p.reload();
+    await verify(book.getByText('Corrected screenshot needed',{exact:true})).toBeVisible();
+    await verify(book.getByText(/Do not pay again. Upload a clearer receipt/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+    await book.getByRole('button',{name:'Upload corrected screenshot'}).click();
+    await verify(book.getByRole('img',{name:'BollyTech host UPI payment QR'})).toHaveCount(0);
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeDisabled();
+    await book.locator('input[type=file]').setInputFiles({name:'failed-replacement.png',mimeType:'image/png',buffer:badSample});
+    await scanVerify(book.getByText(/Please upload a successful UPI payment receipt/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeDisabled();
+    const corrected=await renderReceipt(['Payment successful','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789013']);
+    await book.locator('input[type=file]').setInputFiles({name:'corrected-receipt.png',mimeType:'image/png',buffer:corrected});
+    await scanVerify(book.getByText(/Receipt looks valid/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeEnabled();
+    expect(s.proofs).toHaveLength(1);
+    await book.getByRole('button',{name:'Submit corrected screenshot'}).click();
+    await verify.poll(()=>s.proofs?.length??0).toBe(2);
+    await verify(book.getByText(/Screenshot received\. We aim to verify it within 1 hour\./)).toBeVisible();
+    await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
+    if(process.env.BOLLY_SHOTS&&size===2)await book.screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-corrected-receipt-review.png')});
     if(process.env.EXPLORE_WEBKIT)await p.waitForLoadState('networkidle');
     await p.goto(base+'/ticket/?id='+bollyRef);
     await verify(p.getByText(/Your entry QR appears after verification/)).toBeVisible();
