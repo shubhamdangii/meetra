@@ -66,7 +66,7 @@ export default function EventsPage() {
     document.addEventListener("visibilitychange", update);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
-  const base = useMemo(() => upcoming.filter(e => solo ? !!selected && e.city === selected.slug : inCity(e)).filter(e => isExploreEvent(e, now)), [upcoming, inCity, now, selected, solo]);
+  const base = useMemo(() => upcoming.filter(e => clubArchive || (solo ? !!selected && e.city === selected.slug : inCity(e))).filter(e => isExploreEvent(e, now)), [upcoming, inCity, now, selected, solo, clubArchive]);
   const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const openOnly = params.get("booking") === "open";
   const canRequest = (e: MeetEvent) => bookingState(e, now) === "open";
@@ -162,10 +162,10 @@ export default function EventsPage() {
     <div data-compact-footer className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
       <section className="x-hero">
         {solo ? <>
-          <h1>Come Alone Club <span className="serif">{selected?.name}</span></h1>
+          <h1>Come Alone Club <span className="serif">{clubArchive ? "All cities" : selected?.name}</span></h1>
           {clubArchive && <a className="linkish" href="#past-solo">Past solo meetups ↓</a>}
         </> : <h1>Explore <span className="serif">meetups.</span></h1>}
-        <p>Pick a date, request a seat and wait for confirmation.</p>
+        <p>Pick a date and request a seat for free. Any event fee is payable only after approval.</p>
       </section>
 
       <div className={`x-bar ${styles.tools}`}>
@@ -240,7 +240,7 @@ export default function EventsPage() {
           </button>
         </div>
       </div>
-      {!catalogError && view === "map" && ready && list.length > 0 && <PlansMap list={list} />}
+      {!catalogError && view === "map" && ready && list.length > 0 && <PlansMap list={list} showCity={clubArchive} />}
 
       {catalogError ? (
         <section className={styles.empty} role="alert" aria-labelledby="explore-error">
@@ -256,7 +256,7 @@ export default function EventsPage() {
       ) : visible.length ? (
         groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
         })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -266,7 +266,7 @@ export default function EventsPage() {
               </div>
               <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} compact extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
               })}</div>
             </motion.section>
           ))}
@@ -274,9 +274,9 @@ export default function EventsPage() {
       ) : (
         <section className={styles.empty} aria-labelledby="explore-empty-title">
           <h2 id="explore-empty-title">{base.length
-            ? solo ? `No matching solo plans in ${selected?.name ?? "your city"}.` : "No meetups match these filters."
-            : `No upcoming meetups in ${selected?.name ?? "your city"} yet.`}</h2>
-          <p>{q ? "Try fewer words or clear your search." : date || when !== "all" ? "Try a different date or browse all dates." : base.length ? "Remove a filter to see more plans." : "Choose another city from the city menu or suggest a plan here."}</p>
+            ? solo ? `No matching solo plans in ${clubArchive ? "any city" : selected?.name ?? "your city"}.` : "No meetups match these filters."
+            : `No upcoming meetups in ${clubArchive ? "the club" : selected?.name ?? "your city"} yet.`}</h2>
+          <p>{q ? "Try fewer words or clear your search." : date || when !== "all" ? "Try a different date or browse all dates." : base.length ? "Remove a filter to see more plans." : clubArchive ? "New solo plans will appear here when available. You can suggest a plan too." : "Choose another city from the city menu or suggest a plan here."}</p>
           <div className={styles.actions}>
             {q && <button type="button" className="btn btn-white" onClick={() => setQ("")}>Clear search</button>}
             {(date || when !== "all") && <button type="button" className="btn btn-white" onClick={() => setWhen("all")}>Browse all dates</button>}

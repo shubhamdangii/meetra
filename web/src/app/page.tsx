@@ -21,7 +21,7 @@ import { NotHost } from "@/components/host/useIsHost";
 
 const STEPS = [
   ["01", "Pick a plan you'd actually enjoy", "Browse dinners, board games, sunrise treks and quiz nights in your city."],
-  ["02", "Request a seat", "Sign in, request a seat and check Your plans for approval. The event page explains any payment required."],
+  ["02", "Request a seat for free", "No payment to request. For paid meetups, pay only after approval; check Your Plans, WhatsApp or email for payment instructions."],
   ["03", "Show up. We handle the awkward bit.", "Once confirmed, check Your plans for venue details and your pass. Check the event page to see whether a host has been assigned."],
 ];
 

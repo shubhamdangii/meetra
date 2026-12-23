@@ -243,7 +243,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const paymentOpen = e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
   const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
-    : unpaid ? (paymentOpen ? (manual ? "Pay later · WhatsApp" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
+    : unpaid ? (paymentOpen ? (manual ? "Payment pending" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
   const amount = rupees(Math.round(e.price * (r?.party_size ?? 1) * 100));
@@ -268,7 +268,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
-      {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share the QR via WhatsApp. Your pass unlocks after payment verification.</p>}
+      {!past && unpaid && paymentOpen && manual && <p className="plan-note">Payment due: {amount}. The Minglos team will share payment instructions via WhatsApp or email. Your pass unlocks after payment verification.</p>}
       {!past && unpaid && paymentOpen && !manual && (
         <div className="pay-box"><div className="yp-payline"><span>Approved · payment needed</span><b>{amount}</b></div>
           <button className="btn btn-sun btn-block" disabled={paying} onClick={pay}>{paying ? "Opening…" : `Pay ${amount} to confirm →`}</button><small>Secure checkout via Razorpay</small></div>
@@ -284,7 +284,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Once a seat opens, our team will review your request. Please also check your Spam, Junk or Promotions folder for email updates.</p>}
       {!past && r?.status==="pending" && <WaitlistOffer requestId={r.id}/>}
-      {!past && r?.status === "pending" && <p className="plan-note">{manual ? "Your seat is not confirmed yet. Once approved, our team will contact you on WhatsApp with payment details." : "Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder."}</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">{manual ? "Your request is free and your seat is not confirmed yet. Once approved, check WhatsApp or your verified email for payment instructions." : "Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder."}</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}

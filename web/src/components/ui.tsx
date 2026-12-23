@@ -146,7 +146,7 @@ function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> 
 
 import { isSoloEvent } from "@/lib/tribes";
 
-export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean }) {
+export function EventCard({ e, index = 0, extra, compact = false, showCity = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean }) {
   const { city } = useApp();
   const publicPath = usePublicEventPath(e.id);
   const real = e.key.startsWith("x");
@@ -155,7 +155,7 @@ export function EventCard({ e, index = 0, extra, compact = false }: { e: MeetEve
   const hasCapacity = Number.isFinite(left) && Number.isFinite(e.seats) && e.seats > 0;
   const low = left > 0 && left / Math.max(1, e.seats) <= 0.25;
   const cityLabel = cityName(e.city);
-  const place = city === "all" && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
+  const place = (showCity || city === "all") && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const next = [startsAt(e).getTime(), endsAt(e).getTime(), bookingClosesAt(e).getTime()].filter((at) => at > clock).sort((a, b) => a - b)[0];

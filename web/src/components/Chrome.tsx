@@ -171,7 +171,7 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
-  const liveCities = (open ? cities : []).filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
+  const liveCities = (open ? cities : []).filter(c => c.is_live).sort((a,b) => a.name.localeCompare(b.name, "en-IN", { sensitivity: "base" }));
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function close() { setOpen(false); }
