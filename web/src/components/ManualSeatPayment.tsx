@@ -97,6 +97,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         if(mine===generation.current){
           setSnapshot(data as Snapshot);
           setSelectedProof(null);
+          setUpload(false);
           setPaymentQr(null);
         }
       }
@@ -169,15 +170,21 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
             <p>Pay {amount} using the event’s UPI QR, then upload the payment screenshot.</p>
             <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={()=>void openPaymentQr()}>Pay Here</button>
             {paymentQr && <div className={styles.verify}>
+              <strong>Minglos · BollyTech payment</strong>
+              <p>Pay {amount} to the event host. Confirm the recipient shown by your UPI app before sending; the host’s registered name may appear.</p>
               <img alt="BollyTech host UPI payment QR" src={paymentQr} style={{width:"min(100%, 280px)",height:"auto",marginInline:"auto"}}/>
               <a className="linkish" download="bollytech-payment-qr.jpg" href={paymentQr}>Save QR for your UPI app</a>
+            </div>}
+            <button type="button" className="btn btn-ink btn-sm" disabled={busy||!paymentQr} aria-expanded={upload}
+              onClick={()=>setUpload(true)}>I Have Paid</button>
+            {upload&&paymentQr&&<div className={styles.verify}>
               <label>Upload payment screenshot
-                <small>Include the amount, recipient and transaction time. Your screenshot is visible to authorized reviewers.</small>
+                <small>Include the amount, recipient and transaction time. Hide unrelated details. Only authorized reviewers can see it.</small>
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>setSelectedProof(event.target.files?.[0]??null)}/>
               </label>
+              <button type="button" className="btn btn-ink btn-sm" disabled={busy||!selectedProof}
+                onClick={()=>void screenshot(selectedProof??undefined)}>{busy?"Submitting…":"Submit for verification"}</button>
             </div>}
-            <button type="button" className="btn btn-ink btn-sm" disabled={busy||!selectedProof||!paymentQr}
-              onClick={()=>void screenshot(selectedProof??undefined)}>{busy&&selectedProof?"Submitting…":"I Have Paid"}</button>
           </> : !snapshot.warning&&<p role="status">Payment QR is being prepared. Refresh here before making any payment.</p>}</>
           :snapshot.instant && snapshot.reported_at?<p role="status"><strong>Screenshot received ✓</strong> We aim to review within one hour. Once approved, find your entry QR in Your Plans. Check email or WhatsApp for updates. Please don’t pay again.</p>
           :snapshot.instant && snapshot.available && snapshot.prepared?<><p>Pay {amount} once using the QR sent by Minglos.</p>

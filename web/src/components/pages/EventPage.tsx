@@ -438,7 +438,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
         return toast("Your request already exists or changed in another tab. Status refreshed.");
       }
       setBusy(false);
-      if (res.error) return setRequestError("Couldn't send your request: " + res.error.message);
+      if (res.error) {
+        if (bolly && /reconcile the previous payment instructions/i.test(res.error.message)) {
+          return setRequestError("Your earlier payment needs review before you can book again. Please contact Minglos. Do not pay again.");
+        }
+        return setRequestError("Couldn't send your request: " + res.error.message);
+      }
       generation.current++;
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       let latest = res.data as MyReq;
@@ -669,7 +674,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
               {hostTba(e) && e.verified === true && <p className="fine">{e.publicHostName ? "Host profile will be available soon." : "Host to be announced."}</p>}
               {paid && !full && manual && !bolly && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && !bolly && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
-              {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
+              {requestError && <p role="alert">{requestError}{bolly && requestError.startsWith("Your earlier payment") && <> <Link href="/contact/">Contact support</Link>.</>}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
               <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed}>
                 {closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
               </motion.button>
