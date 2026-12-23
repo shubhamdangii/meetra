@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CONFIG, IS_STAGING } from "@/lib/config";
+import { CONFIG } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { useAuth } from "./AuthProvider";
 import styles from "./ManualSeatPayment.module.css";
@@ -81,7 +81,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     catch{setNotice("Copy the message from the draft below.");}
   }
   return <section className={styles.panel} aria-label={staff?"Manual UPI payment": "Payment and confirmation"}>
-    {IS_STAGING&&<small className={styles.test}>STAGING · Test only. Do not send real money.</small>}
+    {process.env.NEXT_PUBLIC_APP_ENV === "staging"&&<small className={styles.test}>STAGING · Test only. Do not send real money.</small>}
     <h3>{staff?"Payment & final confirmation":"Payment and seat confirmation"}</h3>
     {!snapshot&&!error&&<p role="status">Checking payment details…</p>}
     {snapshot&&<>
