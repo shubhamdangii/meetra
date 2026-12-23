@@ -31,7 +31,7 @@ import { canonicalEventTarget } from "@/lib/public-event-path";
 import { eventOfferAvailability } from "@/lib/event-offer-seo";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
-import { payForSeat, rupees } from "@/lib/razorpay";
+import { rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
 import { eventAlbumPhotos, eventPageMedia } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
@@ -304,23 +304,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
   const freeBooking = hasFreeBooking(e);
-  const manual = paid && e.paymentMode === "whatsapp";
+  const manual = paid; // All new paid-seat checkout is temporarily manual.
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && paid;
-  async function payToConfirm(ev: React.MouseEvent<HTMLButtonElement>) {
-    if (!auth.client || !myReq || !e || manual || bookingLock.current || cancelLock.current) return;
-    if (closed || e.verified !== true) return toast("Payment is unavailable until the meetup is verified and the booking window is open.");
-    const btn = ev.currentTarget; bookingLock.current = true; setBusy(true); setRequestError("");
-    try {
-      const { seat, dismissedAmount } = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, price_hint: e.price });
-      setBusy(false);
-      if (!seat) return showPlanReaction({ kind: "checkout", amount: dismissedAmount });
-      reportSiteMetric("event", "booking_payment");
-      gaEvent("payment_confirmed",e.city);
-      burstFrom(btn, ["🎉", "🎫", "✨"]); setMyReq({ ...myReq, status: seat.status as NonNullable<MyReq>["status"], paid_at: seat.paid_at ?? new Date().toISOString() });
-      toast(["approved","attended"].includes(seat.status) ? "Paid ✓ Your door pass is ready" : "Payment received. Check Your plans for your seat status.");
-    } catch (err) { setRequestError((err as Error).message); }
-    finally { bookingLock.current = false; setBusy(false); }
-  }
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
   const due = (size: number) => rupees(e.price * size * 100);
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
@@ -548,7 +533,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
       </div>}
       <div className="book-body">
         {paid && !closed && !myReq?.paid_at && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
-        {manual && !closed && !myReq?.paid_at && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>Seat request is free</strong><p>{e.verified === true ? "After approval, our team will share payment instructions via WhatsApp or email. Your seat and pass are confirmed only after payment is verified." : "Request your seat for free. Once the host and venue are confirmed, we’ll review your request and, if approved, share payment instructions via WhatsApp or email."}</p></div></div>}
+        {manual && !closed && !myReq?.paid_at && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>Seat request is free</strong><p>{e.verified === true ? "After approval, our team shares payment instructions via WhatsApp or email. No transaction number is required from you. Your seat and pass are confirmed only after bank credit is verified." : "Request your seat for free. Once the host and venue are confirmed, we’ll review your request and, if approved, share payment instructions via WhatsApp or email."}</p></div></div>}
         {!manual && !closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {(!desktop || manual) && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
@@ -568,11 +553,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue }: { rawId: 
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position #${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? manual ? "Check WhatsApp or email for payment instructions. Your pass unlocks after payment verification." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? manual ? "Check WhatsApp or email for official payment instructions. No transaction number or screenshot is required from you. Your pass unlocks after bank credit verification. If you already paid, do not pay again." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && !manual && (closed || e.verified !== true) && !ended && <p className="plan-note">Payment is currently unavailable. Contact support about your seat.</p>}
-              {needsPay && !manual && !closed && e.verified === true && <div className="pay-box"><b>Pay {due(myReq!.party_size)} to confirm</b>{requestError && <p role="alert">{requestError} <Link href="/saved/">Your plans</Link></p>}<small>UPI, QR, cards, netbanking or wallets via Razorpay.</small>
-                <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="button" disabled={busy} onClick={payToConfirm}>{busy ? "Opening…" : "Pay & confirm my seat →"}</motion.button></div>}
+              {needsPay && !ended && (closed || e.verified !== true) && <p className="plan-note">Payment is currently unavailable. Contact support about your seat; do not pay again if you already paid.</p>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
