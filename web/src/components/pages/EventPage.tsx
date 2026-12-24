@@ -24,7 +24,7 @@ import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
 import { CONFIG } from "@/lib/config";
-import { recordConversionRequest } from "@/lib/conversion-attribution";
+import { recordConversionRequest, recordAudienceActivity } from "@/lib/conversion-attribution";
 import { gaEvent } from "@/lib/ga4";
 import { reportSiteMetric } from "@/lib/search-analytics";
 import { useSeoHead } from "@/lib/useSeoHead";
@@ -229,6 +229,18 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const [counts, setCounts] = useState<{ approved_seats: number; waitlisted: number; interested: number } | null>(null);
   const [mapOpen,setMapOpen] = useState(false);
   const eventRef=e?.id;
+  const analyticsAuthId=auth.session?.user.id??null;
+  const eventCity=e?.city;
+  useEffect(()=>{
+    if(!auth.ready || !auth.client || !eventRef || !eventCity) return;
+    const record=()=>recordAudienceActivity(auth.client,analyticsAuthId,location.pathname,"event","view",eventRef,eventCity);
+    record();
+    document.addEventListener("visibilitychange",record);
+    return ()=>document.removeEventListener("visibilitychange",record);
+  },[auth.ready,auth.client,analyticsAuthId,eventRef,eventCity]);
+  const trackJoin=()=>{
+    if(auth.ready && eventRef && eventCity) recordAudienceActivity(auth.client,analyticsAuthId,location.pathname,"event","join",eventRef,eventCity);
+  };
   const memberId=auth.me?.id;
   const [hostBookingCheck,setHostBookingCheck]=useState<{key:string;blocked:boolean}|null>(null);
   const hostCheckKey=memberId && eventRef ? memberId+":"+eventRef : "";
@@ -439,6 +451,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
 
   async function request(ev: React.FormEvent) {
     ev.preventDefault();
+    trackJoin();
     if (!e || bookingLoading || countsError || bookingError || bookingLock.current || cancelLock.current) return;
     bookingLock.current = true;
     try {
@@ -523,6 +536,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
 
   async function claimInvitation() {
     if (!e) return;
+    trackJoin();
     if (travelError) return setRequestError(travelError);
     if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
     const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
@@ -537,6 +551,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       if(!contactComplete(member)){auth.rememberNext(next);router.push(CONTACT_PATH+"&booking=1");return;}
       const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:inviteToken});
       if(error || !data){setRequestError(error?.message ?? "Could not submit your invitation request. Please retry.");return;}
+      recordConversionRequest(auth.client, Number(data));
       refreshBooking();
       toast("Creator pass requested. Shivang or the Minglos team will review it.");
     } catch {setRequestError("Connection interrupted. Please retry to check your booking.");}
@@ -749,7 +764,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                   <span>Complimentary solo pass</span><strong>₹0</strong><small>One guest only · No plus one</small>
                 </motion.div>
                 {myReq?.is_complimentary ? <p role="status">This free pass has already been used. <Link href="/saved/">View booking history</Link></p> : <>
-                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Submitting…":auth.session?"Request free pass · ₹0":"Log in to request"}</button>}
+                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>{trackJoin();setInviteOpened(true);}}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Submitting…":auth.session?"Request free pass · ₹0":"Log in to request"}</button>}
                   <p className="fine">The host or Minglos team reviews your request. Your personal entry QR unlocks only after approval. No payment or screenshot needed.</p>
                 </>}
                 {requestError && <p role="alert">{requestError}</p>}
@@ -898,7 +913,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => setBookingEngaged(true)}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
 
     </div>
   );
@@ -990,6 +1005,7 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
     </div>
   );
 }
+
 
 
 
