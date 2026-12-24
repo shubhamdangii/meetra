@@ -120,7 +120,8 @@ const WHEN: [string, string][] = [["weekday_evening", "Weekday evening"], ["week
 
 function AddIdea({ city, scope, back }: { city: string; scope: string; back: () => void }) {
   const auth = useAuth(); const { toast } = useApp();
-  const [title, setTitle] = useState(""); const [desc, setDesc] = useState(""); const [when, setWhen] = useState<string | null>(null);
+  const [title, setTitle] = useState(""); const [desc, setDesc] = useState("");
+  useEffect(() => { const params = new URLSearchParams(window.location.search); if (params.get("tab") === "idea") setTitle((params.get("title") ?? "").slice(0,80)); }, []); const [when, setWhen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [sent, setSent] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null); const sending = useRef(false);
   async function submit(ev: React.FormEvent) {
@@ -176,6 +177,7 @@ function SwipeSession() {
   const prefs=useTribes();
   const key = `minglos-discover-choices-v2-${scope}`;
   const [tab, setTab] = useState<"swipe" | "idea">("swipe");
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "idea") setTab("idea"); }, []);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [history, setHistory] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
