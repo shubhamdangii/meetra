@@ -6,8 +6,8 @@
 create table private.bollytech_refund_policy_activation (
   plan_ref text primary key check (plan_ref='x1139-bhilwara-20261226'),
   policy_version text not null check (policy_version='bollytech-tier-v1'),
-  listed_at timestamptz not null check (listed_at='2026-12-23 09:20:40.197974+00'::timestamptz),
-  starts_at timestamptz not null check (starts_at='2026-12-26 13:30:00+00'::timestamptz),
+  listed_at timestamptz not null check (isfinite(listed_at)),
+  starts_at timestamptz not null check (isfinite(starts_at) and starts_at>listed_at),
   activated_at timestamptz not null default clock_timestamp(),
   check (activated_at>=listed_at and activated_at<starts_at)
 );
@@ -23,13 +23,36 @@ grant insert (bollytech_refund_policy_version) on public.plan_requests to authen
 create table private.bollytech_refund_policy_acceptances (
   request_id bigint primary key references public.plan_requests(id),
   policy_version text not null check (policy_version='bollytech-tier-v1'),
-  listed_at timestamptz not null check (listed_at='2026-12-23 09:20:40.197974+00'::timestamptz),
-  starts_at timestamptz not null check (starts_at='2026-12-26 13:30:00+00'::timestamptz),
+  listed_at timestamptz not null check (isfinite(listed_at)),
+  starts_at timestamptz not null check (isfinite(starts_at) and starts_at>listed_at),
   accepted_at timestamptz not null check (accepted_at>=listed_at and accepted_at<starts_at),
   expected_amount_paise integer not null check (expected_amount_paise in (99900,499900,999900))
 );
 alter table private.bollytech_refund_policy_acceptances enable row level security;
 revoke all on private.bollytech_refund_policy_acceptances from public,anon,authenticated,service_role;
+
+-- Owner-only activation capability, intentionally never invoked by this draft.
+-- The production activation operation must explicitly approve this exact SQL
+-- and take the same event lock as joins. The row holds the immutable values;
+-- callers cannot change dates or create a policy through the public API.
+create function private.activate_bollytech_refund_policy() returns void
+language plpgsql security invoker set search_path='' as $$
+declare e public.custom_plans%rowtype; t timestamptz:=clock_timestamp();
+begin
+  perform private.lock_event_seats('x1139-bhilwara-20261226',false);
+  select * into e from public.custom_plans where id=1139 and plan_ref='x1139-bhilwara-20261226' for share nowait;
+  if not found or e.approved_at is distinct from '2026-12-23 09:20:40.197974+00'::timestamptz
+    or e.created_at is distinct from '2026-12-23 09:20:40.197974+00'::timestamptz
+    or e.starts_at is distinct from '2026-12-26 13:30:00+00'::timestamptz
+    or e.ends_at is distinct from '2026-12-26 17:30:00+00'::timestamptz
+    or e.price is distinct from 999 or e.seats is distinct from 150 or not coalesce(private.event_ready(e),false)
+    or clock_timestamp()>=e.starts_at or t<e.approved_at then
+    raise exception 'The frozen BollyTech event does not match; activation refused' using errcode='22023';
+  end if;
+  insert into private.bollytech_refund_policy_activation(plan_ref,policy_version,listed_at,starts_at,activated_at)
+    values(e.plan_ref,'bollytech-tier-v1',e.approved_at,e.starts_at,clock_timestamp());
+end $$;
+revoke all on function private.activate_bollytech_refund_policy() from public,anon,authenticated,service_role;
 
 -- Public offer contains no booking details or private timestamps; the guest must
 -- agree to the exact version before inserting a new request. Empty means the
@@ -84,9 +107,12 @@ begin
     new.party_size is distinct from new.bollytech_pass_size then
     raise exception 'Choose an eligible BollyTech pass before joining' using errcode='22023';
   end if;
-  if clock_timestamp()<offer.activated_at or clock_timestamp()>=offer.starts_at or
-    not exists(select 1 from public.custom_plans e where e.plan_ref=new.plan_ref
-      and e.approved_at=offer.listed_at and e.starts_at=offer.starts_at and e.price=999 and e.seats=150 and private.event_ready(e)) then
+  -- Serialize the frozen event fields with changes to the event row. NOWAIT
+  -- avoids waiting behind an event editor holding the row before the seat lock.
+  perform 1 from public.custom_plans e where e.plan_ref=new.plan_ref
+      and e.approved_at=offer.listed_at and e.starts_at=offer.starts_at and e.price=999 and e.seats=150 and private.event_ready(e)
+      for share nowait;
+  if not found or clock_timestamp()<offer.activated_at or clock_timestamp()>=offer.starts_at then
     raise exception 'Event terms or availability changed. Refresh the event.' using errcode='22023';
   end if;
   return new;
