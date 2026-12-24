@@ -16,9 +16,11 @@ Start here when continuing work in a new chat, account, computer or coding assis
 - Live site: https://minglos.in. Next.js static export, React, GitHub Pages, Supabase.
 - Existing web dependencies include Framer Motion, GSAP, Vanta, Lenis, Three.js and OGL. Playwright is already available as a development dependency.
 - PR #302 added GSAP, Vanta and Lenis.
-- PR #303 merged repository instructions and project skills for React Bits, a Minglos-adapted Unslop workflow, and Penpot. React Bits components are imported individually as required; Penpot account/file connection is not yet verified.
+- PR #303 merged repository instructions and project skills for React Bits, a Minglos-adapted Unslop workflow, and Penpot. React Bits components are imported individually as required. PR #303 deployment verified successfully (build commit 0d72bbf).
 - Responsive system proposal: `docs/DESIGN_SYSTEM.md`. No site-wide redesign or new component catalog is implemented by these documents.
-- Pending owner input: preferred reference website URL, an authorized Penpot file/workspace, and approval of the first design-system pilot.
+- Reference website: https://ayvro.in (public homepage and event detail reviewed on desktop; mobile/tablet and authenticated audit pending). Use broad design principles only, not an exact copy.
+- Penpot: the free Professional account is active; team `Minglos`, pinned project `Minglos Design System`, and blank file `Minglos UI Foundations` were created and verified. Canvas editing was blocked by unavailable WebGL in the current cloud browser. MCP activation requires key/client authorization; it was not completed, and no credentials were added to Git. A compatible client and open design file are still needed to connect and verify read-only access.
+- Pending owner approval: first responsive design-system pilot and merging this handoff proposal.
 
 ## Update the handoff at the end of meaningful work
 
