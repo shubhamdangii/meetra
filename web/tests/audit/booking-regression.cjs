@@ -58,7 +58,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
    }
    else if(op==='bollytech_invitation_status')data={valid:body.p_token===state.invitationToken,remaining:state.invitationRemaining??1};
-   else if(op==='claim_bollytech_invitation'){state.claims??=[];state.claims.push(body);state.bookings=[{id:93,plan_ref:bollyRef,status:'approved',party_size:1,is_complimentary:true,paid_at:null,paid_amount:null,created_at:new Date().toISOString()}];data=93;}
+   else if(op==='claim_bollytech_invitation'){state.claims??=[];state.claims.push(body);state.bookings=[{id:93,plan_ref:bollyRef,status:'pending',party_size:1,is_complimentary:true,paid_at:null,paid_amount:null,created_at:new Date().toISOString()}];data=93;}
    else if(op==='manual_seat_payment'){
     state.manualActions??=[];state.manualActions.push(body);
     const booking=state.bookings.find(b=>b.id===body.p_id);
@@ -1613,10 +1613,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await p.goto(base+'/event/?id='+bollyRef+'&invite='+token);
     const book=p.locator('#book');await v(book.getByText('Complimentary solo pass')).toBeVisible();
     await v(book.getByText('₹0',{exact:true})).toBeVisible();await v(book.locator('input[type=radio]')).toHaveCount(0);
-    await book.getByRole('button',{name:'Open your invitation'}).click();await book.getByRole('button',{name:'Accept invitation · ₹0'}).click();
+    await book.getByRole('button',{name:'Open your invitation'}).click();await book.getByRole('button',{name:'Request free pass · ₹0'}).click();
     await v.poll(()=>s.claims?.length).toBe(1);expect(s.claims[0].p_token).toBe(token);
-    await v(book.getByRole('link',{name:/My door pass/})).toBeVisible();await v(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
-    await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+    await v(book.getByText(/creator request is awaiting approval/)).toBeVisible();await v(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);await v(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+    await p.goto(base+'/saved/');await v(p.getByText(/creator request is awaiting host or Minglos approval/)).toBeVisible();
+    await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+    // Simulate a team approval returned by the backend; the isolated DB test verifies permissions.
+    s.bookings[0].status='approved';await p.reload();
+    await v(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
     expect(s.manualActions??[]).toHaveLength(0);expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
     await p.goto(base+'/saved/');await v(p.getByText(/Complimentary creator pass/)).toBeVisible();
    }finally{await close(f);}
