@@ -148,7 +148,13 @@ export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[numbe
 
 export function publicEventMetadata(event: PublicEventSeo) {
   const revision = createHash("sha256").update(`v6:${event.image}:${event.lastModified ?? ""}`).digest("hex").slice(0, 12);
-  const shareImage = `${CONFIG.siteUrl}${indexedEventPath(event.segment)}share.jpg?v=${revision}`;
+  // A dedicated, price-free share poster for this one event. Keep its actual cover,
+  // structured data, and booking prices unchanged; fall back if the event date changes.
+  const bollytechPoster = !event.ended && event.citySlug === "bhilwara" &&
+    event.segment === "bollytech-pre-new-year-party" && event.dateLabel === "26 Dec 2026";
+  const shareImage = bollytechPoster
+    ? `${CONFIG.siteUrl}/images/event-posters/bollytech-bhilwara-20261226-share.jpg?v=20261224-1`
+    : `${CONFIG.siteUrl}${indexedEventPath(event.segment)}share.jpg?v=${revision}`;
   const meta = pageMeta({ title: `${event.name} · ${event.city} · ${event.dateLabel}`, description: event.description, path: event.path });
   return {
     ...meta,
