@@ -2,6 +2,7 @@ import "@/components/approved-ux.css";
 import "./member-ui.css";
 import "./account-event-controls.css";
 import "./site-polish.css";
+import "./design-theme.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -86,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href={`${BASE}/site.css?v=${process.env.GITHUB_SHA?.slice(0, 12) || "local"}`} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
-      <body>
+      <body className={process.env.NEXT_PUBLIC_DESIGN_VARIANT === "true" ? "design-theme" : undefined}>
         {IS_STAGING && <div role="status" style={{background:"#304404",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · Test bookings only · Do not transfer money</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
