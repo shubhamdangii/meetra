@@ -38,7 +38,7 @@ const LINKS = [
 /** Approved Minglos brand assets, preserving the compact header proportions. */
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
-  const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
+  const src = `${base}/${process.env.NEXT_PUBLIC_DESIGN_VARIANT === "true" && !onDark ? "wordmark" : onDark ? "primary-olive" : "compact"}.webp`;
   return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
@@ -594,6 +594,7 @@ function usePageStart(path: string) {
 }
 
 export function Header() {
+  const design = process.env.NEXT_PUBLIC_DESIGN_VARIANT === "true";
   const path = usePathname();
   usePageStart(path);
   const active = activeKey(path);
@@ -607,7 +608,8 @@ export function Header() {
   return (
     <>
       <header className={`site-header ${scrolled ? "scrolled" : path === "/" ? "on-hero" : ""}`}>
-        <div className="wrap nav">
+        <div className={`wrap nav${design ? " design-nav" : ""}`}>
+          {design && <div className="design-city">{!(path ?? "").startsWith("/admin") && <CityPicker />}</div>}
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
@@ -618,7 +620,7 @@ export function Header() {
             ))}
             <MoreMenu active={active} />
           </nav>
-          <div className="nav-right">{!(path ?? "").startsWith("/admin") && <CityPicker />}<div className="mg-account-slot"><AccountSlot /></div><MobileMenu /></div>
+          <div className="nav-right">{!design && !(path ?? "").startsWith("/admin") && <CityPicker />}<div className="mg-account-slot"><AccountSlot /></div><MobileMenu /></div>
         </div>
       </header>
       <ProfileNudge />
