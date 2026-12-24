@@ -17,7 +17,7 @@ function secret(key){
   return readFileSync(file,'utf8').trim();
 }
 Object.assign(process.env,{
- NODE_ENV:'development',YOUPI_MODE:'localhost',YOUPI_BIND_HOST:'127.0.0.1',
+ NODE_ENV:'development',YOUPI_MODE:'localhost',ALLOW_TEST_AUTOACTIVATE:'true',YOUPI_BIND_HOST:'127.0.0.1',
  BASE_PAYMENT_API_URL:api,PAYMENT_API_URL:api,BASE_CHECKOUT_URL:origin,CHECKOUT_PUBLIC_URL:origin,
  YOUPI_ALLOWED_ORIGINS:origin,YOUPI_ALLOWED_RETURN_ORIGINS:origin,
  DEFAULT_MERCHANT_NAME:'AKASH',DEFAULT_MERCHANT_SLUG:'minglos-test',DEFAULT_APP_NAME:'Minglos local test',
@@ -33,7 +33,7 @@ async function run(){
  const {accountRepo,defaultMerchant:merchant,merchantRepo}=service.app.context;
  const key=process.env.COIN_STORE_WEBHOOK_SECRET;
  if(!merchantRepo.verifyApiKey(merchant,key))throw Error('Local merchant key mismatch. No order created.');
- accountRepo.upsertActiveForMerchant(merchant.id,vpa,'AKASH',true);
+ accountRepo.upsertActiveForMerchant(merchant.id,vpa,'AKASH',false);
  await startCheckoutServer(7000,{apiBaseUrl:api});
  if(!smoke){
    console.log('\nYouPI local server ready. Recipient: '+vpa+' / AKASH. Real INR 1.00 payment if approved in your app.');
@@ -45,7 +45,7 @@ async function run(){
  const orderId='MSTG'+randomUUID().replaceAll('-','').slice(0,20);
  const response=await fetch(api+'/api/v1/payments',{method:'POST',redirect:'error',
  headers:{'Content-Type':'application/json','X-Merchant-Id':merchant.id,'X-Merchant-Key':key,'Idempotency-Key':orderId},
- body:JSON.stringify({orderId,amount:'1.00',currency:'INR',method:'MANUAL_UPI'})});
+ body:JSON.stringify({orderId,amount:'1.00',currency:'INR',method:'MANUAL_UPI',autoActivate:true})});
  const order=await response.json();
  if(!response.ok)throw Error('Order rejected: '+(order.code||order.error||response.status));
  if(order.orderId!==orderId||order.currency!=='INR'||String(order.amountPaise)!=='100'||!/^[a-zA-Z0-9_-]+$/.test(order.paymentId))throw Error('Unexpected order details');
@@ -55,15 +55,32 @@ async function run(){
  const page=await fetch(url);
  if(!page.ok||!(await page.text()).includes('<html'))throw Error('Checkout could not load');
  console.log('YouPI order created and recipient checked. '+url);
+ if(state.status!=='ACTIVE'||!state.upiUri)throw Error('No active QR. Wait for the previous test session to expire. Do not pay again if debited.');
+ const intent=new URL(state.upiUri);
+ if(intent.protocol!=='upi:'||intent.host!=='pay'||intent.searchParams.get('pa')!==vpa||
+    Number(intent.searchParams.get('am'))!==1||intent.searchParams.get('cu')!=='INR')throw Error('Invalid YouPI payment details');
+ const qr=await fetch(url+'/qr.svg',{redirect:'error'});
+ const svg=await qr.text();
+ if(!qr.ok||!svg.includes('<svg'))throw Error('Gateway QR unavailable');
+ console.log('YouPI ACTIVE session and server QR verified.');
  if(smoke)process.exit(0);
  const {createServer}=await import('node:http');
  createServer((req,res)=>{
    if(req.headers.host!=='127.0.0.1:8787'||req.method!=='GET'||req.url!=='/minglos'){
      res.writeHead(404);return res.end();
    }
-   res.writeHead(302,{'Location':url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end();
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'"});
+   const left=Math.min(300,Math.floor((Date.parse(state.expiresAt)-Date.now())/1000));
+   if(!(left>0))return res.end("Test expired. Verify bank credit before retrying.");
+   res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="${left}"><title>Minglos local YouPI</title>
+   <body style="font:16px system-ui;color:#123d34;text-align:center;background:#edf4ec"><main style="max-width:400px;margin:5vh auto;background:white;padding:24px;border-radius:24px">
+   <b>MINGLOS · YOUPI PG</b><h1>₹1.00 · Real transfer</h1><p>AKASH · ${vpa}</p>
+   <img width="280" style="max-width:100%" alt="YouPI generated QR" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">
+   <p>Owner test · Check the recipient on your phone before approving. Do not pay twice.</p>
+   <p>Manual verification only. No booking or pass.</p><small>${orderId}</small></main>`);
  }).listen(8787,'127.0.0.1');
- if(process.platform==='win32')spawn('explorer.exe',[url],{stdio:'ignore'}).unref();
+ console.log("Open http://127.0.0.1:8787/minglos");
+ if(process.platform==='win32')spawn('explorer.exe',['http://127.0.0.1:8787/minglos'],{stdio:'ignore'}).unref();
  console.log('Keep this window open. Close it or use Ctrl+C to stop. Verify actual bank credit independently.');
 }
 run().catch(e=>{console.error(e.message);process.exit(1)});
