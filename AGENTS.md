@@ -17,3 +17,7 @@ For instructions on each workflow, see the corresponding SKILL.md under `.agents
 ## Session continuity and responsive design
 
 Read `docs/AI_HANDOFF.md` and `docs/DESIGN_SYSTEM.md` before starting meaningful work; follow the approval, safety and testing requirements in `CLAUDE.md`. Keep the handoff updated after significant work. Use shared components and fluid CSS rather than separate handset-specific implementations, wherever practical.
+
+## Component preview and testing
+
+For every new or materially changed reusable UI component, create or update its Storybook story with relevant default, loading, empty, disabled, error and interaction states. Use local fixture data, never live accounts or production records. Run `cd web && npm run build-storybook && npm run test:storybook`; verify the changed stories at the responsive presets. See `docs/DESIGN_SYSTEM.md`. Storybook is development-only; do not publish it or expose production credentials.
