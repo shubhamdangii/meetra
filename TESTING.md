@@ -1,14 +1,15 @@
 # TESTING.md
 
 ## BollyTech refund/rebooking candidate (24 Dec 2026, QA branch only, NOT live)
-- [x] Guest single/table2/table4 invalid OCR refusal, valid receipt, screenshot upload, simulated staff rejection/corrected OCR, review and simulated verified entry pass: all six isolated Chromium/iPhone WebKit scenarios PASS in Actions #51487258940.
+- [x] Guest single/table2/table4 invalid OCR refusal, valid receipt, screenshot upload, simulated staff rejection/corrected OCR, review and simulated verified entry pass: all six isolated Chromium/iPhone WebKit scenarios PASS in Actions #51496211044.
 - [x] Disposable DB current rejoin/cancellation chain, preserved proof, actual simulated credit/refund, independent IDs; replacement authorization/stale tokens/hash preservation. Verified again locally with pinned SQL.
 - [x] Frozen exact event quarter boundaries, verified-credit 60-minute grace, event start override, exact paise, organizer and legacy full refund/private helper. Local disposable PGlite PASS; fixed-window arithmetic wrapper retained.
 - [x] Phase 3B.1 prospective assent and immutable per-attempt server snapshot, owner activation guard, legacy/other-event preservation. Local isolated PGlite PASS after fixing duplicate `legacy` declaration (CI #51487258940 DB failed to parse before tests).
 - [x] Phase 3B.2a draft: server-owned quote, stale QR and rejected-proof changes require fresh confirmation, cancellation reason retained, exact verified credit vs unresolved vs unopened, immutable server cancellation timestamp, role/ownership, whole-event organizer/decline and unopened system expiry, old verification action refuses missing actual bank time, no pass after cancellation. Local PGlite full suite PASS; independent review found and then verified correction of whole-event/decline coverage. No activation row or production migration.
-- [ ] Staff receipt action with verified actual bank credit time and current proof token, authoritative late-credit and partial/no-refund settlement, unique refs, prior unresolved review/rejoin guard, organizer snapshot statuses/event reopen safety, tier-boundary stale RPC tests, guest and staff UI: pending.
-- [ ] Actual staff browser rejection/review chain, city-admin role and real separate-session PostgreSQL concurrency tests: pending; no actual bookings/payments/passes/refunds.
-- [ ] Full legacy regression FAILED #51487258940 (Chromium 34/93, WebKit 24/93; all scenarios retained, uncaught game-page error remains). Corrected only evidenced outdated History region name; full CI pending. Do not dismiss unrelated failures.
+- [x] Phase 3B.2b staff settlement draft: actual verified bank timestamp, matched amount and current proof token, prior no-credit reviewer retained, partial/full and explicit zero disposition, late/wrong closed credit full actual return (exception, no pass), exact actual transfer references, opposite-ledger protection, pending review/rejoin gating, organizer terminal event and previously settled zero refund preserved. All eight disposable PGlite groups PASS locally (includes simulated city scope positive/negative, queue visibility and inconsistent paid metadata). No live writes.
+- [ ] Actual tier-boundary stale RPC integration, guest and staff UI and real staff browser rejection/review chain: pending.
+- [ ] Production-equivalent city-admin/MFA role checks and real separate-session PostgreSQL concurrency tests (including old snapshot ref lock and event edit lock ordering): pending; no actual bookings/payments/passes/refunds.
+- [ ] Full legacy regression FAILED #51496211044 (Chromium 35/93, WebKit 25/93; all scenarios retained, uncaught game-page error remains). History region correction verified on both. All preceding checks including isolated DB passed. New full CI pending. Do not dismiss unrelated failures.
 - [ ] Combined production DB migration and Pages release, published mobile/desktop verification: NOT attempted. No real-account notification chains or payment operations authorized.
 
 ## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
@@ -591,3 +592,4 @@ All items below are pending, not verified.
 - [ ] New BollyTech unpaid seat with no proof gets one reminder around 30 minutes after approval; no reminder after proof, payment, cancellation or cutoff. Do not pay twice.
 - [ ] Verified screenshot submission, actionable unmatched payment, confirmation, actual refund recorded and material event updates generate the correct mail; superseded jobs are skipped.
 - [ ] Review exact SQL and deploy updated Edge Functions before migration; confirm authorized Gmail relay renders HTML (no real sends or manual tests run by assistant).
+
