@@ -11,12 +11,14 @@ import { FamiliarFaces } from "@/components/FamiliarFaces";
 import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
-import { Hosts, HowItWorks, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, TripBanner } from "@/components/Home";
+import { Hosts, HowItWorks, LandingDiscovery, DesignDiscovery, LaptopCategories, PriceRows, SwapHero, TripBanner } from "@/components/Home";
 import { DeferredHomepageReviews, DeferredHomepageTrending } from "@/components/DeferredHomepageSections";
 import { HomepageTrendingPromo } from "@/components/HomepageTrendingPromo";
 import { DEFAULT_TRENDING_GAME, trendingGame } from "@/lib/trending-games";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
+import { DesignIntro, DesignRequest, DesignFirstTime } from "@/components/DesignHomeParts";
+const DESIGN = process.env.NEXT_PUBLIC_DESIGN_VARIANT === "true";
 import { NotHost } from "@/components/host/useIsHost";
 
 const STEPS = [
@@ -52,10 +54,11 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
       {/* Keep the public first photo visible while a returning visitor's city resolves. */}
-      <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
-      <Suspense fallback={null}><WeekendScrollCard /></Suspense>
-      <div className="landing-below">
-        <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
+      {DESIGN ? <DesignIntro /> : <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} /> }
+      {!DESIGN && <Suspense fallback={null}><WeekendScrollCard /></Suspense>}
+      <div className={`landing-below${DESIGN ? " design-home-content" : ""}`}>
+        <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}>{DESIGN ? <DesignDiscovery /> : <LandingDiscovery />}</Suspense>
+        {DESIGN && <><DesignRequest /><DesignFirstTime /><Suspense fallback={null}><WeekendScrollCard /></Suspense></>}
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>
         <Suspense fallback={null}><LaptopCategories /></Suspense>
