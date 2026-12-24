@@ -50,6 +50,9 @@ export default function YoupiTest({id,paise}:{id:number;paise:number}){
         checkoutUrl:location.origin+base+"/youpi-frame.html?order="+orderId,
         orderId,amount:Number(amount),currency:"INR",name:"Minglos",
         handler:({status}:{status:string})=>setStatus(status),
+        onFailed:()=>setStatus("FAILED"),
+        onExpired:()=>setStatus("EXPIRED"),
+        onCancelled:()=>setStatus(previous=>previous||"CANCELLED"),
         onClose:()=>{sessionStorage.removeItem(orderId);modal.current=null;setBusy(false)}
       });
     }catch{setBusy(false);setStatus("Could not load checkout. Try again.")}

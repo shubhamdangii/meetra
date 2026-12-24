@@ -1715,6 +1715,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
       await verify(p.locator('.youpi-checkout-iframe')).toHaveCount(0);
       await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
       expect(s.proofs??[]).toHaveLength(0);
+      await book.getByRole('button',{name:/Try YouPI/}).click();
+      await frame.getByText('Simulate failure').click();
+      await verify(book.getByText(/Demo result · FAILED/)).toBeVisible();
+      await verify(p.locator('.youpi-checkout-iframe')).toHaveCount(0);
       expect(s.bookings[0]?.paid_at).toBeFalsy();
       return;
     }
