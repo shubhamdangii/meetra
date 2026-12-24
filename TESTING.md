@@ -601,3 +601,13 @@ All items below are pending, not verified.
 - [ ] Browser audit at 320, 390, 768, 820 and 1366px in both public paid and invitation views: poster dimensions, phone edge alignment, wide booking baseline, no overflow, all three pass selections, creator solo/₹0 only, venue marker/tiles and exact Google Maps link. Run with `BASE_URL` and optional `BOLLYTECH_INVITE_TOKEN` (do not commit the token).
 - [ ] Existing isolated paid and creator booking regression scenarios; the old square-poster assertion now checks the approved portrait and wide booking alignment.
 - [ ] Actual iPhone Safari and production deployment visual check. Live payment, pass claims, approval, refund and check-in are intentionally not performed by this visual release.
+
+
+## Audience and event analytics (2026-12-24)
+- [x] Reproduced legacy issue by inspecting the old sessionStorage-only conversion counter: historical totals have no visitor identifier and can include team visits.
+- [x] Browser collector regression (mocked storage/RPC): stable browser identity, 30-minute inactivity session, repeated navigation dedup, join click, bot and browser opt-out, recognized team device.
+- [x] Isolated Postgres regression (PGlite): actual migration SQL with fixture schema and stubbed cron scheduler; role-checked report, anon ingest, idempotent hits, cross-city/source dedup, date filter, main/city/QA device exclusion including earlier anonymous hits and later logout, paid/refunded/creator counts.
+- [x] Independent code review: corrected route reset, failed-write retry, session attribution fallback, immediate browser opt-out, signed-in performance collection and stale event filter.
+- [ ] Production migration / cron schedule and live dashboard browser test (awaiting exact SQL approval).
+- [ ] Real Android/iPhone/laptop live read-only test; do not submit bookings or send notifications.
+- New audience counts start at deployment, not retroactively. Existing aggregate counters remain labeled legacy. Unknown logged-out test browsers need the opt-out URL before browsing. No real payment, changes to bookings, or real user data used in isolated tests.

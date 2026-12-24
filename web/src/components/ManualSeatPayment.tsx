@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { whatsappLink } from "@/lib/events";
-import { CONFIG } from "@/lib/config";
+import YoupiTest from "./YoupiTest";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { useAuth } from "./AuthProvider";
 import styles from "./ManualSeatPayment.module.css";
@@ -169,6 +170,11 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
   }
 
+  if(IS_STAGING && !staff && snapshot && !snapshot.reported_at && ["ready","instructions_shared","awaiting_instructions"].includes(snapshot.state)){
+    return snapshot.available && Number.isSafeInteger(snapshot.paise) && snapshot.paise>0
+      ? <YoupiTest key={id} id={id} paise={snapshot.paise}/>
+      : <p role="status">Checkout unavailable for this booking.</p>;
+  }
   const amount=snapshot?amountLabel(snapshot.paise):"";
   const deadline=snapshot?.deadline?new Date(snapshot.deadline).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}):"";
   const refundDeadline=snapshot?.refund_deadline?new Date(snapshot.refund_deadline).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}):"";

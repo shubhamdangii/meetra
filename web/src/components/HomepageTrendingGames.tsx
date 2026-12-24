@@ -42,10 +42,10 @@ export default function HomepageTrendingGames({ defaultPromo }: { defaultPromo: 
     .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
     .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
     .map(row => row.game_id);
-  const carouselGames = [...new Set([...EXTRA_GAMES.map(game => game.id), ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
+  const carouselGames = [...new Set([...rankedPicks, ...defaultMoreGames, ...EXTRA_GAMES.map(game => game.id), ...homeGames.keys()])]
     .filter(id => id !== game.id && homeGames.has(id))
+    .slice(0, 8)
     .map(id => ({ id, name: homeGames.get(id)! }));
-  carouselGames.push({ id: game.id, name: game.name });
   return <>
     {game.id === DEFAULT_TRENDING_GAME ? defaultPromo : <HomepageTrendingPromo game={game} />}
     <HomepageGameCarousel games={carouselGames} />

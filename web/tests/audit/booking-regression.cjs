@@ -1702,6 +1702,22 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     if(stage){
       await verify(book.getByText('₹1',{exact:true})).toHaveCount(3);
     }else await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
+    if(stage){
+      await verify(paidButton).toHaveCount(0);
+      await book.getByRole('button',{name:/Try YouPI/}).click();
+      const frame=p.frameLocator('.youpi-checkout-iframe');
+      await verify(frame.getByText('₹1.00',{exact:true})).toBeVisible();
+      await frame.getByText('Simulate bank alert').click();
+      await verify(book.getByText(/Demo result · OBSERVED_SUCCESS/)).toBeAttached();
+      await frame.getByText('Simulate statement match').click();
+      await verify(book.getByText(/Demo result · RECONCILED/)).toBeAttached();
+      await frame.getByText('Close demo').click();
+      await verify(p.locator('.youpi-checkout-iframe')).toHaveCount(0);
+      await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
+      expect(s.proofs??[]).toHaveLength(0);
+      expect(s.bookings[0]?.paid_at).toBeFalsy();
+      return;
+    }
     await verify(paidButton).toBeDisabled();
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
     await book.getByRole('button',{name:'Pay Here'}).click();

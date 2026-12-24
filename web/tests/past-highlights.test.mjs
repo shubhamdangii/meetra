@@ -15,3 +15,11 @@ test("older local albums and entries without photos remain available", () => {
   const listing = item("no-photo", "bhilwara", "");
   assert.deepEqual(selectPastHighlights([listing, ...albums, albums[0]], "bhilwara"), { albums, listings: [listing] });
 });
+
+test("Ahmedabad archive excludes photo-less listings without mutating other cities", () => {
+  const album = item("x982", "ahmedabad");
+  const noPhoto = item("placeholder", "ahmedabad", "");
+  const other = item("other", "jaipur", "");
+  assert.deepEqual(selectPastHighlights([noPhoto, album, other], "ahmedabad"), { albums: [album], listings: [] });
+  assert.deepEqual(selectPastHighlights([noPhoto, album, other], "jaipur"), { albums: [], listings: [other] });
+});
