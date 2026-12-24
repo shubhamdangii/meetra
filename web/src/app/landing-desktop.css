@@ -175,3 +175,20 @@
   .landing-below .trend-sec .trend-ctas { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .landing-below .trend-sec .trend-ctas .btn { min-height: 44px; padding: 8px 12px; }
 }
+
+/* Keep the community cards separated from the carousel and next section.
+   .wrap resets margins in other route styles; this more specific rule preserves the vertical rhythm. */
+.landing-below > .community-discovery {
+  margin-block: clamp(24px, 2.5vw, 36px);
+  gap: clamp(12px, 1.5vw, 20px);
+}
+.landing-below > .community-discovery .community-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.landing-below > .community-discovery .community-card .btn { margin-top: auto; }
+@media (max-width: 620px) {
+  .landing-below > .community-discovery { margin-block: 24px; gap: 12px; }
+}
