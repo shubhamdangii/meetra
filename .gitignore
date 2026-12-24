@@ -26,3 +26,6 @@ web/public/app-version.json
 
 # Self-hosted OCR assets, copied from pinned packages at build time
 web/public/payment-ocr/
+
+# Local-only component previews
+web/storybook-static/
