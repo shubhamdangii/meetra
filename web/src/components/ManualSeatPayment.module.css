@@ -13,3 +13,9 @@
 .test { font-weight:700; color:#874207; }
 .draft { white-space:pre-wrap; margin-top:8px !important; }
 .panel :global(.btn) { white-space:normal; min-height:42px; }
+
+.stageQr{display:grid;gap:10px;min-width:0}
+.stageQrBody{display:grid;justify-items:center;gap:8px;border:1px solid #d8d8cb;padding:12px;border-radius:14px;text-align:center;min-width:0}
+.stageQrBody img{display:block;width:min(100%,280px);height:auto;aspect-ratio:1;background:white}
+.stageVpa{max-width:100%;overflow-wrap:anywhere;font-size:.85rem}
+.stageQrBody p{font-size:.82rem;margin:0}

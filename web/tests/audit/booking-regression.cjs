@@ -50,12 +50,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
      data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
    }
+   else if(op==='staging_bollytech_payment_target')data=state.stageQr??null;
    else if(op==='manual_seat_payment'){
     state.manualActions??=[];state.manualActions.push(body);
     const booking=state.bookings.find(b=>b.id===body.p_id);
     if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
     else {if(body.p_action==='report')state.manualReported=true;
-      data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
+      data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:state.stageQr?.paise??19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
    }
    else if(op==='payments'){
     if(body.action==='order'){state.orders++;state.orderIcebreaker=body.icebreaker;data={order_id:'order_isolated',key_id:'test',amount:state.orderAmount ?? 19900,currency:'INR'};}
@@ -1086,6 +1087,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
  await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ if(process.env.STAGING_QR_BROWSER==='1') for (const width of [390,1366]) await check('staging BollyTech QR '+width,async()=>{
+   const f=await fixture({width}),{page:p,state:s}=f;
+   try{
+    s.plans[3].price=1;s.plans[3].price_type='per person';s.plans[3].payment_mode='whatsapp';
+    s.stageQr={vpa:'qa-test@bank',paise:100};
+    s.bookings=[{...booking(),status:'pending'}];
+    await p.goto(base+'/saved/');await expect(p.getByRole('button',{name:'Pay Here · ₹1'})).toHaveCount(0);
+    s.bookings[0].status='approved';await p.reload();
+    const panel=p.getByRole('region',{name:'Payment and confirmation'});
+    await expect(panel.getByRole('button',{name:'Pay Here · ₹1'})).toBeVisible({timeout:20000});
+    await panel.getByRole('button',{name:'Pay Here · ₹1'}).click();
+    const qr=panel.getByRole('img',{name:'BollyTech staging ₹1 UPI payment QR'});await expect(qr).toBeVisible();
+    const data=await qr.getAttribute('src');
+    const {data:rgba,info}=await require('sharp')(Buffer.from(data.split(',')[1],'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const decoded=require('jsqr')(new Uint8ClampedArray(rgba),info.width,info.height);
+    const uri=new URL(decoded.data);
+    expect(uri.protocol).toBe('upi:');expect(uri.searchParams.get('pa')).toBe('qa-test@bank');expect(uri.searchParams.get('am')).toBe('1.00');expect(uri.searchParams.get('cu')).toBe('INR');
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    await panel.getByRole('button',{name:"I've paid (optional)"}).click();
+    await expect(panel).toContainText('Payment reported');await expect(qr).toHaveCount(0);
+    expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+    expect(s.bookings[0].paid_at).toBeFalsy();
+   }finally{await close(f)}
+ });
  for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    try{

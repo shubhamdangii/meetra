@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CONFIG, IS_STAGING } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { useAuth } from "./AuthProvider";
+import { stagingBollytechUpiUri } from "@/lib/staging-bollytech-upi";
 import styles from "./ManualSeatPayment.module.css";
 
 type Snapshot = {
@@ -22,6 +23,8 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
   const [notice,setNotice]=useState("");
   const [ref,setRef]=useState("");
   const [matched,setMatched]=useState(false);
+  const [stageQr,setStageQr]=useState<{id:number;uri:string;image:string;vpa:string}|null>(null);
+  const [showStageQr,setShowStageQr]=useState(false);
   const locked=useRef(false);
   const generation=useRef(0);
   const confirmed=useRef(onConfirmed);confirmed.current=onConfirmed;
@@ -39,11 +42,30 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     }catch{if(mine===generation.current)setError("Payment details could not be loaded. Refresh or contact Minglos; do not pay again.");}
   },[client,id,staff]);
   useEffect(()=>{
-    ++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);locked.current=false;setBusy(false);
+    ++generation.current;setSnapshot(null);setError("");setNotice("");setRef("");setMatched(false);setStageQr(null);setShowStageQr(false);locked.current=false;setBusy(false);
     void load();
     const timer=window.setInterval(()=>{if(!document.hidden)void load();},20000);
     return()=>{++generation.current;window.clearInterval(timer);};
   },[load,me?.id]);
+
+  const qrEligible = IS_STAGING && !staff && snapshot?.available && snapshot.prepared && !snapshot.reported_at && snapshot.paise === 100 && (snapshot.state==="ready" || snapshot.state==="instructions_shared");
+  useEffect(()=>{
+    let active=true;
+    setStageQr(null);setShowStageQr(false);
+    if(!qrEligible || !client || !me?.id) return;
+    void (async()=>{
+      try {
+        const {data,error}=await client.rpc("staging_bollytech_payment_target",{p_id:id});
+        if(error || !active)return;
+        const uri=stagingBollytechUpiUri(data,id);if(!uri)return;
+        const qr=await import("qrcode");
+        const image=await qr.toDataURL(uri,{width:280,margin:4,errorCorrectionLevel:"M"});
+        if(active)setStageQr({id,uri,image,vpa:data.vpa});
+      } catch { /* Existing approved-payment support instructions remain available. */ }
+    })();
+    return ()=>{active=false;};
+  },[client,id,me?.id,qrEligible]);
+  const visibleStageQr = qrEligible && stageQr?.id===id ? stageQr : null;
 
   async function action(kind:"prepare"|"sent"|"report"|"confirm"|"unmatched"|"refund"){
     if(!client||locked.current||!snapshot||(kind==="refund"?!snapshot.refund_due:!snapshot.available))return;
@@ -81,7 +103,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     catch{setNotice("Copy the message from the draft below.");}
   }
   return <section className={styles.panel} aria-label={staff?"Manual UPI payment": "Payment and confirmation"}>
-    {IS_STAGING&&<small className={styles.test}>STAGING · Test only. Do not send real money.</small>}
+    {IS_STAGING&&<small className={styles.test}>{visibleStageQr?"STAGING · Authorized ₹1 payment test only. No real event admission.":"STAGING · Test only. Do not send real money."}</small>}
     <h3>{staff?"Payment & final confirmation":"Payment and seat confirmation"}</h3>
     {!snapshot&&!error&&<p role="status">Checking payment details…</p>}
     {snapshot&&<>
@@ -92,7 +114,15 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         {!staff?<>
           {snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
           :snapshot.reported_at?<p role="status"><strong>Payment reported.</strong> We will verify the bank credit. Your pass will unlock after confirmation. Nothing else to fill in.</p>
-          :<><p>{snapshot.sent_at?"The team marked your payment instructions as shared. Check WhatsApp or email.":"The Minglos team will share the official QR on WhatsApp or email after approval."} Pay only once and only to the verified merchant.</p>
+          :<>{visibleStageQr?<div className={styles.stageQr}>
+            <button className="btn btn-ink btn-sm" type="button" onClick={()=>setShowStageQr(v=>!v)} aria-expanded={showStageQr}>{showStageQr?"Hide QR":"Pay Here · ₹1"}</button>
+            {showStageQr&&<div className={styles.stageQrBody}>
+              <img src={visibleStageQr.image} alt="BollyTech staging ₹1 UPI payment QR" width={280} height={280}/>
+              <strong>₹1.00</strong><span className={styles.stageVpa}>{visibleStageQr.vpa}</span>
+              <a className="btn btn-white btn-sm" href={visibleStageQr.uri}>Open UPI app</a>
+              <p>Authorized testers only. Verify the recipient and ₹1 amount in your UPI app before paying. Do not pay twice. This is not a real event ticket.</p>
+            </div>}
+          </div>:<p>{snapshot.sent_at?"The team marked your payment instructions as shared. Check WhatsApp or email.":"The Minglos team will share the official QR on WhatsApp or email after approval."} Pay only once and only to the verified merchant.</p>}
           {snapshot.available&&snapshot.prepared&&<button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void action("report")}>{busy?"Saving…":"I've paid (optional)"}</button>}
           <small>No transaction number or screenshot upload is required here. The team verifies your payment and confirms your seat.</small></>}
         </>:<>
