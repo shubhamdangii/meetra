@@ -56,9 +56,6 @@ export default async function HomePage() {
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
         <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
-        <DeferredHomepageTrending>
-          <HomepageTrendingPromo game={trendingGame(DEFAULT_TRENDING_GAME)!} />
-        </DeferredHomepageTrending>
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>
         <Suspense fallback={null}><LaptopCategories /></Suspense>
@@ -72,17 +69,21 @@ export default async function HomePage() {
           <p><Link href="/guides/">First meetup, booking and local event guides →</Link></p>
         </section>
 
-        <section className="wrap">
+        <Suspense fallback={null}><PastExperiences /></Suspense>
+        <section className="wrap home-hosts-section">
           <Reveal className="band hosts-band">
             <div className="sec-head">
-              <div><span className="eyebrow">The people behind every plan</span><h2 className="h2">Meet your <span className="serif">hosts.</span></h2><p>Real people, verified by our team, who love bringing strangers together.</p></div>
-              <NotHost><Link className="btn btn-sun" href="/host/">Become a host</Link></NotHost>
+              <div><h2 className="h2">Meet your <span className="serif">hosts.</span></h2><p>Meet the verified people bringing your city together.</p></div>
+              <Link className="btn btn-white" href="/hosts/">All hosts →</Link>
             </div>
             <Hosts />
+            <NotHost><div className="home-host-join"><span>Love bringing people together?</span><Link href="/host/">Become a host →</Link></div></NotHost>
           </Reveal>
         </section>
 
-        <Suspense fallback={null}><PastExperiences /></Suspense>
+        <DeferredHomepageTrending>
+          <HomepageTrendingPromo game={trendingGame(DEFAULT_TRENDING_GAME)!} />
+        </DeferredHomepageTrending>
         <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
           <h2 id="laptop-final-heading">Your next connection starts here.</h2>
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>

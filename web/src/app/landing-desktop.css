@@ -153,3 +153,25 @@
     }
   }
 }
+
+/* Homepage: hosts and optional games sit below real meetup memories. */
+.landing-below .home-hosts-section { margin-block: 12px 20px; }
+.landing-below .home-hosts-section .host-gallery-item .host { display: grid; align-content: start; justify-items: center; gap: 5px; min-height: 190px; padding: 14px 10px; border: 1px solid #e0e6d2; border-radius: 16px; background: #fffdf7; color: #304404; text-align: center; }
+.landing-below .home-hosts-section .host .av { width: min(100%, 86px); height: auto; aspect-ratio: 1; border-radius: 50%; }
+.landing-below .home-hosts-section .host b, .landing-below .home-hosts-section .host small { color: #304404; white-space: normal; overflow-wrap: anywhere; }
+.landing-below .home-host-profile-link { font-size: 12px; font-weight: 800; color: #304404; text-decoration: underline; text-underline-offset: 3px; margin-top: 3px; }
+.landing-below .home-host-join { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; justify-content: space-between; padding-top: 12px; font-size: 13px; }
+.landing-below .home-host-join a { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.landing-below .trend-sec { padding-block: 20px; }
+@media (min-width: 760px) {
+  .landing-below .home-hosts-section .host-gallery-item { flex-basis: 170px; width: 170px; }
+}
+@media (max-width: 600px) {
+  .landing-below .home-hosts-section .sec-head { align-items: flex-start; }
+  .landing-below .trend-sec .trend { display: grid; grid-template-columns: minmax(0,1fr) 88px; gap: 10px; padding: 14px; align-items: center; }
+  .landing-below .trend-sec .trend h2 { font-size: clamp(20px, 6vw, 28px); line-height: 1.12; }
+  .landing-below .trend-sec .trend-art { width: 100%; height: auto; aspect-ratio: 1; transform: none; border-radius: 10px; }
+  .landing-below .trend-sec .trend-txt p { font-size: 13px; line-height: 1.3; }
+  .landing-below .trend-sec .trend-ctas { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .landing-below .trend-sec .trend-ctas .btn { min-height: 44px; padding: 8px 12px; }
+}

@@ -310,14 +310,15 @@ function VisibleHosts() {
   if (!list.length) return <div className="hosts-empty"><b>Our first {cityName(city)} hosts are joining now.</b><NotHost><span>Love bringing people together? You could be one of them.</span></NotHost></div>;
   return (
     <Gallery label="Hosts" className="on-dark">
-      {list.map((h, i) => (
+      {list.slice(0, 6).map((h, i) => (
         <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
           transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.25, ease }} whileHover={{ y: -2 }}>
           <Link prefetch={false} href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
-            <b>{h.name}<span className="verified">✓</span></b>
-            <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
-            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note" style={{ minHeight: "2.7em" }}>{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
+            <b>{h.name}<span className="verified" aria-label="Verified host">✓</span></b>
+            <small>{h.reviews > 0 && h.avg_rating != null && Number.isFinite(Number(h.avg_rating)) ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} meetup${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
+            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note">{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
+            <span className="home-host-profile-link">View profile →</span>
           </Link>
         </motion.div>
       ))}

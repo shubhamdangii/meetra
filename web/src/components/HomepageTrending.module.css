@@ -4,7 +4,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
-  margin-block: 20px 10px;
+  margin-block: 12px 6px;
 }
 
 .heading h3 {
@@ -37,7 +37,7 @@
 .cards {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: clamp(128px, 37vw, 200px);
+  grid-auto-columns: clamp(112px, 31vw, 158px);
   gap: clamp(8px, 1.5vw, 16px);
   list-style: none;
   margin: 0;
@@ -64,7 +64,7 @@
 .card:hover { border-color: var(--olive); }
 .cards:focus-visible, .card:focus-visible { outline: 2px solid var(--olive); outline-offset: -2px; }
 
-.art { aspect-ratio: 4 / 3; overflow: hidden; background: var(--bd); }
+.art { aspect-ratio: 16 / 10; overflow: hidden; background: var(--bd); }
 .art img {
   display: block;
   width: 100%;
@@ -84,7 +84,7 @@
   font-size: clamp(13px, 1.7vw, 17px);
   font-weight: 800;
   line-height: 1.2;
-  min-block-size: calc(2lh + 14px);
+  min-block-size: calc(2lh + 10px);
 }
 .cardName > span { flex: none; }
 
