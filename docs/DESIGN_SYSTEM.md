@@ -12,7 +12,7 @@ Status: proposed baseline; implementation requires owner approval and a referenc
 
 ## Visual direction
 
-Clean, social, warm, playful and recognizable as Minglos. Use authentic authorized event imagery; purposeful emojis and motion; restrained, consistent UI chrome. Use React Bits/Framer Motion/GSAP only when a particular interaction benefits. Avoid redundant animation engines and never run a heavy background everywhere. Use Unslop for polishing; Penpot for agreed design references and tokens when connected.
+Clean, social, warm, playful and recognizable as Minglos. Use authentic authorized event imagery; purposeful emojis and motion; restrained, consistent UI chrome. Use React Bits/Framer Motion/GSAP only when a particular interaction benefits. Avoid redundant animation engines and never run a heavy background everywhere. Use Unslop for polishing and direct-code prototypes for validating shared components. Do not connect Figma or Penpot unless a specific workflow warrants it and the owner approves.
 
 ## Proposed workflow
 
