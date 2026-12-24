@@ -511,6 +511,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }
 
   async function claimInvitation() {
+    if (!e) return;
     if (travelError) return setRequestError(travelError);
     if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
     const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
