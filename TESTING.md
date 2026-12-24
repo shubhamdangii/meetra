@@ -580,3 +580,16 @@ All items below are pending, not verified.
 - [ ] New BollyTech unpaid seat with no proof gets one reminder around 30 minutes after approval; no reminder after proof, payment, cancellation or cutoff. Do not pay twice.
 - [ ] Verified screenshot submission, actionable unmatched payment, confirmation, actual refund recorded and material event updates generate the correct mail; superseded jobs are skipped.
 - [ ] Review exact SQL and deploy updated Edge Functions before migration; confirm authorized Gmail relay renders HTML (no real sends or manual tests run by assistant).
+
+## BollyTech complimentary creator invitation (not yet verified)
+- [ ] Shared QR scans to the canonical event URL; invitation query survives login and contact setup (iPhone, Android, desktop).
+- [ ] Valid invitation shows ₹0 solo only; expired, invalid, paused, full and already-used invites cannot claim.
+- [ ] Concurrent claims cannot exceed 50 lifetime unique claims or event capacity; admin/assigned host and duplicate active booking blocked.
+- [ ] Successful claim is confirmed without payment intent, proof, refund or payment reminder; Your Plans, door pass and host scan agree.
+- [ ] Cancellation invalidates pass without refund; paid booking flow remains unchanged.
+- [ ] Admin can view count and pause; download real branded PNG and QR, decode both and open link.
+- [ ] Build/typecheck, independent reviewer, local and deployed browsers. Execution environment unavailable; no production migration or activation verified.
+
+### Complimentary invitation release verification
+- [x] `web/tests/audit/creator-invitation-db.mjs`: isolated PostgreSQL fixture validates enabled/disabled campaign, one solo claim per account, 50 lifetime maximum, waitlist, idempotency, forbidden direct write, cancellation, door eligibility, admin and assigned-host access. The fixture uses a simplified approval trigger; full production roles and physical scanner are not tested by it.
+- [ ] Creator invitation mobile and desktop browser scenarios (see booking-regression.cjs).

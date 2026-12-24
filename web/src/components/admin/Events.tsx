@@ -207,6 +207,81 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
+type CreatorCampaign = {token:string;enabled:boolean;limit:number;claimed:number;checked_in:number;remaining:number};
+function BollyTechInvitationQr() {
+  const {client}=useAuth();
+  const [campaign,setCampaign]=useState<CreatorCampaign|null>(null);
+  const [note,setNote]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [art,setArt]=useState<File|null>(null);
+  const lock=useRef(false);
+  async function load(enabled:boolean|null=null) {
+    if(!client || lock.current)return;
+    lock.current=true;setBusy(true);setNote("");
+    try {
+      const {data,error}=await client.rpc("admin_bollytech_invitation",{p_enabled:enabled,p_limit:null});
+      if(error || !data)throw new Error(error?.message ?? "Could not load invitation");
+      setCampaign(data);
+    } catch(e){setNote(e instanceof Error?e.message:"Could not load invitation");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  useEffect(()=>{void load();},[client]);
+  const url=campaign?.enabled ? new URL("/e/bhilwara/bollytech-pre-new-year-party/?invite="+encodeURIComponent(campaign.token),CONFIG.siteUrl).href : "";
+  async function download(poster:boolean) {
+    if(!url || lock.current)return;
+    lock.current=true;setBusy(true);setNote("");
+    let artUrl="";
+    try {
+      const {default:QRCode}=await import("qrcode");
+      const qr=document.createElement("canvas");
+      await QRCode.toCanvas(qr,url,{width:720,margin:4,errorCorrectionLevel:"M",color:{dark:"#141414",light:"#ffffff"}});
+      const {default:scan}=await import("jsqr");
+      const pixels=qr.getContext("2d")!.getImageData(0,0,qr.width,qr.height);
+      if(scan(pixels.data,pixels.width,pixels.height)?.data!==url)throw new Error("QR verification failed");
+      let output=qr;
+      if(poster){
+        output=document.createElement("canvas");output.width=1440;
+        const logo=new Image();logo.src=(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/brand/primary-olive.webp";await logo.decode();
+        let photo:HTMLImageElement|null=null;
+        if(art){artUrl=URL.createObjectURL(art);photo=new Image();photo.src=artUrl;await photo.decode();}
+        const imageHeight=photo?Math.round(output.width*photo.naturalHeight/photo.naturalWidth):640;
+        if(imageHeight>6000)throw new Error("Choose a portrait or square artwork.");
+        const footerOffset=photo?160:0;
+        output.height=imageHeight+1050+footerOffset;
+        const ctx=output.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
+        ctx.fillStyle="#fbf8ea";ctx.fillRect(0,0,output.width,output.height);
+        if(photo){ctx.drawImage(photo,0,0,1440,imageHeight);const lh=120,lw=lh*logo.naturalWidth/logo.naturalHeight;ctx.drawImage(logo,(1440-lw)/2,imageHeight+20,lw,lh);}
+        else {
+          const lh=150,lw=lh*logo.naturalWidth/logo.naturalHeight;
+          ctx.drawImage(logo,(1440-lw)/2,80,lw,lh);
+          ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 128px Arial";ctx.fillText("BOLLYTECH",720,365);ctx.font="700 56px Arial";ctx.fillText("Creator invitation",720,465);
+          ctx.font="400 40px Arial";ctx.fillText("26 December · Bhilwara",720,540);
+        }
+        ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 48px Arial";ctx.fillText("COMPLIMENTARY SOLO PASS · ₹0",720,imageHeight+footerOffset+85);
+        ctx.drawImage(qr,360,imageHeight+footerOffset+120,720,720);
+        ctx.font="700 42px Arial";ctx.fillText("Scan to claim your personal entry pass",720,imageHeight+footerOffset+915);
+        ctx.font="400 30px Arial";ctx.fillText("One guest per account · Limited invitations",720,imageHeight+footerOffset+980);
+        const px=ctx.getImageData(360,imageHeight+footerOffset+120,720,720);
+        if(scan(px.data,px.width,px.height)?.data!==url)throw new Error("Poster QR verification failed");
+      }
+      const blob=await new Promise<Blob|null>(resolve=>output.toBlob(resolve,"image/png"));
+      if(!blob)throw new Error("Image export failed");
+      const link=URL.createObjectURL(blob);const a=document.createElement("a");a.href=link;a.download=poster?"minglos-bollytech-creator-invitation.png":"minglos-bollytech-creator-qr.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),60000);
+      setNote("QR decoded successfully. Image downloaded.");
+    }catch(e){setNote(e instanceof Error?e.message:"QR export failed");}
+    finally{if(artUrl)URL.revokeObjectURL(artUrl);lock.current=false;setBusy(false);}
+  }
+  return <section className="event-advanced" aria-label="BollyTech creator invitations">
+    <h3>Creator invitations</h3>
+    <p>One shareable QR, one complimentary solo pass per account. Regular paid tickets remain separate.</p>
+    {campaign && <><p><b>{campaign.claimed}/{campaign.limit}</b> claimed · {campaign.checked_in} checked in · {campaign.remaining} available</p>
+      <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void load(!campaign.enabled)}>{campaign.enabled?"Pause free invitations":"Enable free invitations"}</button>
+      {url && <><p><a href={url} target="_blank" rel="noopener noreferrer">Open invitation link</a></p><div className="field"><label>Approved logo-free invitation artwork (optional)</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArt(e.target.files?.[0]??null)}/></div><button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void download(true)}>Download invitation + working QR</button> <button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void download(false)}>Download QR only</button></>}
+    </>}
+    <p role="status">{note || (busy?"Working…":"")}</p>
+  </section>;
+}
+
 function BollyTechPaymentQr({ configured }: { configured: boolean }) {
   const { client } = useAuth();
   const [file, setFile] = useState<File|null>(null);
@@ -599,7 +674,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
           </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} editJoinMode={edit.mode !== "change"} />}</fieldset>
           {edit.ev?.plan_ref === "x1139-bhilwara-20261226" && auth.team?.is_super &&
-            <BollyTechPaymentQr key={edit.ev.id} configured={!!edit.qrReady}/>}
+            <><BollyTechPaymentQr key={edit.ev.id} configured={!!edit.qrReady}/><BollyTechInvitationQr key={"invite-"+edit.ev.id}/></>}
           {edit.mode === "new" && <details className="event-advanced"><summary>Repeat this event (optional)</summary><div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div></details>}
 
           {err && <p className="form-msg err" role="alert">{err}</p>}

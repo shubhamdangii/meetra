@@ -22,7 +22,7 @@ import { useEventLocation } from "@/lib/eventMedia";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean;
+  is_complimentary?: boolean; phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean;
 };
 function guestWhatsAppNumber(phone: string | null) {
   const compact = phone?.replace(/[\s()-]/g, "") ?? "";
@@ -40,6 +40,7 @@ function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; e
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
+  if (request.is_complimentary) return <p className="adm-note">Complimentary creator pass · No payment or refund due.</p>;
   if (event && request.plan_ref===BOLLYTECH_REF && request.status==="cancelled") return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (!event || request.expired || request.status !== "approved") return null;
@@ -248,9 +249,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
+    return r.is_complimentary ? ["ok", "Complimentary"] : r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
   };
-  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && !r.is_complimentary && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
   const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
@@ -340,7 +341,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
             <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
             <span className="seat-v3-pay">{payChip(r)}</span>
             <span className="seat-v3-state">{chip(r)}<small className="muted" style={{ display: "block" }}>Email · {emailLabel(r.request_id)}{emailByRequest.get(r.request_id)?.state_changed_at && ` · ${fmtDT(emailByRequest.get(r.request_id)?.state_changed_at)}`}</small></span>
-            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : r.status==="approved" && !r.paid_at && (evOf(r)?.price??0)>0 && evOf(r)?.priceType!=="free" ? "Payment" : "Details"}</span> <span aria-hidden="true">›</span></span>
+            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : r.status==="approved" && !r.paid_at && !r.is_complimentary && (evOf(r)?.price??0)>0 && evOf(r)?.priceType!=="free" ? "Payment" : "Details"}</span> <span aria-hidden="true">›</span></span>
           </button></div>)}
         </div>
       )}
