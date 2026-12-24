@@ -77,7 +77,7 @@ async function bookingBrowser(){
  try{
   const hostId=(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-h@example.invalid'"))[0].id;
   await q("update public.user_private set phone='+916000000000', email='qa-u@example.invalid',email_verified_at=now(),whatsapp_ok=false where user_id=$1",[uid]);
-  for(const [suffix,days] of [['Host',3],['Admin',4]]){
+  for(const [suffix,days] of [['Host',70],['Admin',72]]){
    const [f]=await q("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+$2*interval '1 day')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic browser audit only. No actual event.',array['Test'],array['Staging'],'approved',$3,now()+$2*interval '1 day',now()+$2*interval '1 day'+interval '2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[title+' '+suffix,days,hostId]);
    refs.push(f.plan_ref);
    await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address only','Practice landmark','Practice check-in area')",[f.id]);
@@ -140,6 +140,34 @@ async function bookingBrowser(){
   assert.equal((await q("select count(*)::int n from public.custom_plans where plan_ref=any($1)",[refs]))[0].n,0);
  }
 }
+
+async function landingSpacing(){
+ const p=sessions.user.page;
+ for(const width of [390,768,1366,1797]){
+  await check('Homepage section spacing '+width+'px',async()=>{
+   await p.setViewportSize({width,height:900});
+   await p.goto(base,{waitUntil:'domcontentloaded'});
+   await p.locator('.community-discovery:visible').scrollIntoViewIfNeeded({timeout:20000});
+   await p.locator('#deck:visible').waitFor({timeout:20000});
+   await p.waitForTimeout(700);
+   const m=await p.evaluate(()=>{
+    const c=document.querySelector('.community-discovery'), d=document.querySelector('#deck');
+    const visible=el=>el&&el.getBoundingClientRect().height>0;
+    const a=[...d.querySelectorAll('.laptop-plan-actions,.deck-nav')].find(visible);
+    const r=c.getBoundingClientRect(), prev=(a||d).getBoundingClientRect();
+    const cards=[...c.querySelectorAll('.community-card')], buttons=cards.map(x=>x.querySelector('.btn').getBoundingClientRect());
+    const next=[...c.parentElement.children].slice([...c.parentElement.children].indexOf(c)+1).find(visible);
+    return {above:Math.round(r.top-prev.bottom), below:next?Math.round(next.getBoundingClientRect().top-r.bottom):null, overflow:document.documentElement.scrollWidth>innerWidth+2, buttonAlignment:Math.round(Math.abs(buttons[0].bottom-buttons[1].bottom)), columns:Math.round(Math.abs(cards[0].getBoundingClientRect().top-cards[1].getBoundingClientRect().top))<5};
+   });
+   assert.ok(m.above>=20,'Carousel to cards gap '+m.above+'px');
+   assert.ok(m.below===null||m.below>=16,'Cards to next section gap '+m.below+'px');
+   assert.ok(!m.overflow,'Horizontal overflow');
+   if(m.columns)assert.ok(m.buttonAlignment<=3,'Card CTAs misaligned '+m.buttonAlignment+'px');
+   return JSON.stringify(m);
+  });
+ }
+}
+
 async function publicParity(){
  // No signed-in session or production writes; block non-GET/HEAD plus analytics.
  const ctx=await browser.newContext({serviceWorkers:'block'});
@@ -193,6 +221,7 @@ try{
  skip('Real payment, refund, SMTP, WhatsApp or push delivery','Staging external integrations intentionally disabled.');
  await check('Browser fixture setup and cleanup',bookingBrowser);
  await publicParity();
+ await landingSpacing();
  skip('MFA enrolment','MFA not bypassed; intentionally outside this functional test.');
 }catch(e){console.log('BLOCKED | Audit setup/dependent scenarios | '+clean(e.message||e));results.push({status:'BLOCKED',name:'Audit setup/dependent scenarios'});}
 finally{
