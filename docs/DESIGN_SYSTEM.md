@@ -19,7 +19,7 @@ Clean, social, warm, playful and recognizable as Minglos. Use authentic authoriz
 1. Audit reference website with permission and compare its broad design principles across viewports. Develop an original Minglos design, not a copy of proprietary branding or interface.
 2. Inventory existing components and styles; record duplicate UI, breakpoints and inconsistent states.
 3. Agree on design tokens and one pilot (e.g. event card and its surrounding layout). Implement shared primitives incrementally, keeping business logic untouched.
-4. Consider Storybook for a development-only gallery of component states after verifying Next.js/React compatibility and obtaining approval. It is not installed by this document; the existing app and Playwright suffice for starting the pilot.
+4. Use the development-only Storybook catalog (Next.js + Vite, pinned to 11.1.0). Run `cd web && npm ci && npm run storybook` and open http://127.0.0.1:6006. Add stories for each new or changed component, using deterministic mock data; test its visual variants and keyboard/touch interactions.
 5. Use existing Playwright to test interaction, overflow and screenshot comparison. Add reviewed screenshot baselines in a consistent CI environment where appropriate, rather than relying only on manually resizing a window.
 
 ## Proposed test matrix
@@ -31,3 +31,11 @@ For each changed component: content order/visibility, no unintentional page over
 ## Definition of ready
 
 Owner agrees on pilot and design direction; a single reusable component implementation works across sizes; relevant UI, accessibility, build and deployment checks are evidenced; regressions and limitations are disclosed. Migrate other areas in small reviewed PRs instead of one risky global redesign.
+
+## Storybook commands
+
+- `cd web && npm ci`: reproduce the locked dependencies (Node 24 used for verification).
+- `npm run storybook`: local preview, five viewport presets (360×800, 390×844, 768×1024, 1024×768, 1440×960).
+- `npm run build-storybook`: local static catalog; never copy it into the production `out/` directory.
+- `npx playwright install chromium` then `npm run test:storybook`: isolated responsive and interaction tests; uses the local Storybook server, not live Minglos.
+- Starter catalog contains existing FAQ and button styles. Add event cards, navigation, city selector, booking states and admin/host UI incrementally. Do not pretend that every legacy component has a story yet. No production credentials or real guest records in stories.
