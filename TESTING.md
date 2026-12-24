@@ -593,3 +593,11 @@ All items below are pending, not verified.
 ### Complimentary invitation release verification
 - [x] `web/tests/audit/creator-invitation-db.mjs`: isolated PostgreSQL fixture validates enabled/disabled campaign, one solo claim per account, 50 lifetime maximum, waitlist, idempotency, forbidden direct write, cancellation, door eligibility, admin and assigned-host access. The fixture uses a simplified approval trigger; full production roles and physical scanner are not tested by it.
 - [ ] Creator invitation mobile and desktop browser scenarios (see booking-regression.cjs).
+
+
+### BollyTech responsive hero and venue pin (24 Dec 2026)
+- [x] Existing live phone layout reproduced failing full-width poster check before the change, using the read-only `web/tests/audit/bollytech-responsive-regression.cjs` browser audit.
+- [x] Independent source review against current main: paid and creator claim/approval handlers unchanged; coordinate map preview does not capture vertical scrolling.
+- [ ] Browser audit at 320, 390, 768, 820 and 1366px in both public paid and invitation views: poster dimensions, phone edge alignment, wide booking baseline, no overflow, all three pass selections, creator solo/₹0 only, venue marker/tiles and exact Google Maps link. Run with `BASE_URL` and optional `BOLLYTECH_INVITE_TOKEN` (do not commit the token).
+- [ ] Existing isolated paid and creator booking regression scenarios; the old square-poster assertion now checks the approved portrait and wide booking alignment.
+- [ ] Actual iPhone Safari and production deployment visual check. Live payment, pass claims, approval, refund and check-in are intentionally not performed by this visual release.

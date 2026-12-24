@@ -44,6 +44,7 @@ import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPrev
 
 type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; is_complimentary?: boolean; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
 const BOLLYTECH_PASS_KEY = "minglos-bollytech-pass";
+const BOLLYTECH_PIN: [number, number] = [25.367055, 74.626289];
 const BOLLYTECH_MAP = "https://www.google.com/maps/search/?api=1&query=25.367055%2C74.626289";
 const BOLLYTECH_PASSES = [
   { size: 1, name: "Solo pass", note: "1 guest", paise: 99900 },
@@ -136,6 +137,14 @@ const samePlan = (a: MeetEvent, b: MeetEvent) =>
 const desktopEventQuery = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 const isDesktopEvent = () => window.matchMedia(desktopEventQuery).matches;
 const serverDesktopEvent = () => false;
+// BollyTech uses the approved two-column layout on touch tablets as well as laptops.
+const bollyWideQuery = "(min-width: 700px)";
+const isBollyWide = () => window.matchMedia(bollyWideQuery).matches;
+function subscribeBollyWide(onChange: () => void) {
+  const media = window.matchMedia(bollyWideQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 function subscribeDesktopEvent(onChange: () => void) {
   const media = window.matchMedia(desktopEventQuery);
   media.addEventListener("change", onChange);
@@ -177,7 +186,9 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
 }
 
 function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationToken }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null; invitationToken: string }) {
-  const desktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
+  const standardDesktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
+  const bollyWide = useSyncExternalStore(subscribeBollyWide, isBollyWide, serverDesktopEvent);
+  const desktop = rawId === BOLLYTECH_REF ? bollyWide : standardDesktop;
   const { ready, customLoaded, catalogError, city: browsingCity, byId, upcoming, today, addRequest, toast, confirm, showPlanReaction } = useApp();
   const auth = useAuth();
   const router = useRouter();
@@ -625,15 +636,16 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const heading = (
     <div className={`ev-head ${styles.heading}`}>
       <div>
-        <div className={styles.riotTitle}><motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{bolly ? title : desktop ? title : e.title}</motion.h1>{bolly && <RiotEmoji name="party"/>}</div>
-        {(desktop || bolly) && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+        <>{bolly && <p className={styles.bollyCity}>{city}</p>}</>
+        <div className={styles.riotTitle}><motion.h1 initial={false} animate={{ opacity: 1, y: 0 }}>{bolly ? <>{title}{subtitle && <><br/><span className={styles.bollyTitleHighlight}>{subtitle}</span></>}</> : desktop ? title : e.title}</motion.h1>{bolly && <RiotEmoji name="party"/>}</div>
+        {bolly ? <p className={styles.subtitle}>Bollywood × Tech House</p> : desktop && subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {phase === "upcoming" && <StartCountdown start={startsAt(e).getTime()} />}
         {phase !== "upcoming" && <span className={`event-phase-pill ${phase}`} role="status">{phase === "live" ? <><i aria-hidden="true" />Live · {closed ? "booking closed" : "booking open"}</> : "Ended"}</span>}
         <div className={`${styles.facts} mg-event-facts`}>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
             <span>{fmtDay(e.date)} · {e.time}{endLabel}</span></div>
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-            <span>{publicAreaLabel(e.area, city)}</span></div>
+            {bolly ? <a className={styles.bollyVenueLink} href={BOLLYTECH_MAP} target="_blank" rel="noopener noreferrer">Spectrum Restro &amp; Bar</a> : <span>{publicAreaLabel(e.area, city)}</span>}</div>
         </div>
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ {announcedHost ? <>Hosted by <a className={styles.hostNameLink} href="#host">{announcedHost}</a></> : "Host not confirmed yet"}</span> : <>
@@ -785,6 +797,14 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     </aside>
   );
 
+  const detailLinks = <nav className={styles.detailLinks} aria-label="Event section links">
+    <a href="#event-details">Details</a>
+    {previewStrip && <a href="#preview-photos">{bolly?"Party moodboard":"Event preview"}</a>}
+    {photoStrip && <a href="#photos">{media ? "Past photos" : "Photos"}</a>}
+    {bolly && <a href="#where">Venue</a>}
+    {bolly && hostDetails && <a href="#host">Host</a>}
+    {!ended && <a href="#before">Before you go</a>}
+  </nav>;
   return (
     <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}>
       <div className={styles.toolbar}>
@@ -802,14 +822,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             <div className={styles.desktopBooking} data-event-booking>
               {heading}
               {booking}
-              <nav className={styles.detailLinks} aria-label="Event section links">
-                <a href="#event-details">Details</a>
-                {previewStrip && <a href="#preview-photos">{bolly?"Party moodboard":"Event preview"}</a>}
-                {photoStrip && <a href="#photos">{media ? "Past photos" : "Photos"}</a>}
-                {!ended && <a href="#before">Before you go</a>}
-              </nav>
+              {!bolly && detailLinks}
             </div>
           </DesktopEventHero>
+          {bolly && detailLinks}
           <div className={styles.detailGrid} id="event-details">
             <section className={styles.detailCard} aria-labelledby="expect-title">
               <h2 id="expect-title">What to expect {bolly && <RiotEmoji name="music"/>}</h2>
@@ -845,7 +861,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           {heading}
           {bolly && poster}
           <div className={`ev-layout ${styles.layout}`}>
-            <div>
+            <div id={bolly ? "event-details" : undefined}>
+              {bolly && detailLinks}
               {!bolly && poster}
               <EventIntro key={e.id} text={introText} />
               {workshopInclusions}
@@ -907,6 +924,15 @@ function EventLocation({ e, city, spotTiming, needsPayment, publicVenue }: { e: 
       {canShowVenue && (loc?.address || loc?.maps_url) && <p><b>Your meeting point is ready.</b></p>}
       {canShowVenue && (loc?.meeting_point || meet?.meeting_point) && <p><b>Meeting point</b> · {loc?.meeting_point || meet?.meeting_point}</p>}
     </div>
+    {bollyVenue && <div className={styles.bollyVenueMap}>
+      {/* The map is a tap-through preview. It cannot capture vertical page scrolling. */}
+      <div className={styles.bollyMapVisual} inert aria-hidden="true">
+        <AreaMap center={BOLLYTECH_PIN} zoom={17} pins={[{id:"bollytech-venue",lat:BOLLYTECH_PIN[0],lon:BOLLYTECH_PIN[1],label:"Spectrum Restro & Bar"}]} height={200} />
+      </div>
+      <a className={styles.bollyMapTap} href={BOLLYTECH_MAP} target="_blank" rel="noopener noreferrer" aria-label="Open Spectrum Restro & Bar pin in Google Maps">
+        <span className={styles.bollyMapLabel}>Spectrum Restro &amp; Bar</span><span className={styles.bollyMapOpen}>Google Maps ↗</span>
+      </a>
+    </div>}
     <a className="linkish" href={bollyVenue ? areaMaps : exactPin || areaMaps} target="_blank" rel="noopener noreferrer">{bollyVenue || exactPin ? "Open venue pin in Google Maps" : "View the public location in Google Maps ↗"}</a>
   </>;
 }
@@ -964,5 +990,6 @@ function EventIntro({ text, desktop = false }: { text: string; desktop?: boolean
     </div>
   );
 }
+
 
 

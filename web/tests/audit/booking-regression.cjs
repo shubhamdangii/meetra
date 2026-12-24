@@ -1673,7 +1673,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await verify(mood.getByRole('img',{name:'Bring your people'})).toBeVisible();
     await mood.getByRole('button',{name:'Previous',exact:true}).click();
     await verify(mood.getByRole('img',{name:'On the dance floor'})).toBeVisible();
-    await verify.poll(()=>p.locator('.ev-hero').first().evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.width-r.height)<4})).toBe(true);
+    await verify.poll(()=>p.locator('.ev-hero').first().evaluate(el=>{
+      const r=el.getBoundingClientRect(), img=el.querySelector('img');
+      if(!img?.naturalWidth) return false;
+      if(innerWidth<700) return Math.abs(r.x)<2 && Math.abs(r.right-document.documentElement.clientWidth)<2 && Math.abs(r.width/r.height-img.naturalWidth/img.naturalHeight)<.015;
+      const book=document.getElementById('book')?.getBoundingClientRect(), head=document.querySelector('.ev-head')?.getBoundingClientRect();
+      return !!book && !!head && r.x<head.x && Math.abs(r.y-head.y)<3 && Math.abs(r.bottom-book.bottom)<3 && getComputedStyle(img).objectFit==='contain';
+    })).toBe(true);
     await verify.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 
     await verify(p.getByRole('link',{name:'Open venue pin in Google Maps'})).toHaveAttribute('href',/25[.]367055%2C74[.]626289/);
@@ -1724,5 +1730,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  }
  expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();
 })().catch(e=>{console.error(e);process.exit(1)});
+
 
 

@@ -397,3 +397,122 @@
 
 /* Creator invitation: scoped to the BollyTech invite card. */
 .creatorInvite{position:relative;isolation:isolate;overflow:hidden;background:#f9f7ea;border:1px solid #d1d5a8;border-radius:22px;padding:24px;text-align:center;color:#314300;box-shadow:0 12px 35px #34450018;display:grid;gap:12px}.creatorInvite h2{font-size:clamp(25px,4vw,36px);line-height:1.08;margin:0}.creatorInvite p{margin:0}.inviteEyebrow{font-size:10px;font-weight:800;letter-spacing:.12em}.inviteTicket{display:grid;gap:5px;border:1px dashed #75804b;background:#f1ff38;border-radius:16px;padding:20px}.inviteTicket strong{font-size:52px;line-height:1}.inviteTicket span{font-weight:800}.inviteTicket small{font-size:12px}.inviteOrnament{position:absolute;top:0;right:8px;transform-origin:top center;animation:invite-sway 3s ease-in-out infinite alternate;pointer-events:none}.inviteConfirmed{background:#efff38;border-radius:12px;padding:10px;color:#314300;font-weight:800}@keyframes invite-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@media(prefers-reduced-motion:reduce){.inviteOrnament{animation:none}}
+
+
+/* Approved BollyTech-only responsive design. Preserve the original portrait
+   aspect ratio and the form/status content; no booking behavior is styled away. */
+:global(body):has(.bollyRiot) { background:#fff; }
+.bollyRiot:global(.wrap) {
+  --bolly-inset:clamp(22px,3.5vw,48px);
+  --riot-ink:#304404; --riot-paper:#fff; --riot-lime:#f3ff25;
+  --riot-pink:#f23586; --riot-gold:#eef2e3;
+  max-width:1210px; padding-inline:var(--bolly-inset); color:#304404;
+}
+.bollyRiot .toolbar {border-bottom:1px solid var(--bd);margin-bottom:18px}
+.bollyRiot .actions button {border:1px solid var(--bd);border-radius:999px;box-shadow:none;background:#fff}
+.bollyCity {font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#c8195f;font-weight:800;margin:0 0 5px}
+.bollyRiot .heading:global(.ev-head) h1 {font-family:var(--display);font-size:clamp(31px,4vw,54px);line-height:1.08;text-transform:none;letter-spacing:-.06em;text-wrap:pretty;font-weight:850;color:#304404}
+.bollyTitleHighlight {background:linear-gradient(transparent 67%,#f3ff25 67%,#f3ff25 95%,transparent 95%);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.bollyRiot .riotTitle {align-items:flex-start;gap:6px}
+.bollyRiot .riotTitle .riotEmoji {width:clamp(38px,4.6vw,62px);height:auto;transform:rotate(8deg)}
+.bollyRiot .subtitle {display:block;background:none;border:0;padding:0;margin:6px 0;color:#53643a;font-size:15px;transform:none;font-weight:700}
+.bollyRiot .facts {display:flex;flex-direction:column;gap:4px;margin:8px 0 0;font-size:14px}
+.bollyRiot .facts svg {background:#eef2e3;border:0;border-radius:8px;padding:5px;box-sizing:content-box;width:16px;height:16px}
+.bollyRiot .heading :global(.meta) {border:0;padding:0;font-size:13px;display:flex;gap:5px}
+.bollyRiot .headingAvatars :global(.av) {border:1px solid #dce4cf;border-radius:50%}
+.bollyVenueLink {text-decoration:underline;text-underline-offset:3px}
+.bollyRiot :global(.ev-hero) {border:0;border-radius:22px;box-shadow:var(--sh)}
+.bollyRiot .riotPoster {aspect-ratio:3/4;background:transparent;display:block}
+.bollyRiot .riotPoster img {position:static;width:100%;height:auto;object-fit:contain;aspect-ratio:3/4}
+.bollyRiot .riotBackdrop {display:none}
+.bollyRiot .bookingCard:global(.book) {border:1px solid var(--bd);border-radius:21px;box-shadow:0 8px 24px #3044040d;background:#fff}
+.bollyRiot .bookingCard :global(.book-body) {gap:10px;padding:16px 18px}
+.bollyRiot .bookingCard .bookingForm {gap:10px}
+.bollyRiot .passes {gap:8px;margin:0}
+.bollyRiot .passes legend {font-family:var(--display);font-size:clamp(20px,2.5vw,26px);text-transform:none;color:#304404;letter-spacing:-.035em}
+.bollyRiot .passes label {border:1px solid var(--bd);border-radius:13px;box-shadow:none;padding:10px;min-height:54px}
+.bollyRiot .passes label:has(:checked) {border:2px solid #304404;background:#f8fbdc;padding:9px}
+.bollyRiot .passes p {font-size:13px;color:#61704b}
+.bollyRiot .bookingCard .bookingForm > button[type="submit"] {background:#304404;color:white;box-shadow:none;border:0;border-radius:999px;min-height:46px}
+.bollyRiot .creatorInvite {background:linear-gradient(140deg,#fbffc2,#fff 70%);box-shadow:none;border:1px solid #dce4cf;text-align:start;border-radius:16px;padding:16px;gap:9px}
+.bollyRiot .creatorInvite h2 {font-size:clamp(22px,2.5vw,30px)}
+.bollyRiot .creatorInvite .inviteTicket {background:#fbffc2;border:1px solid #dce4cf;border-radius:13px;padding:14px}
+.bollyRiot .creatorInvite .inviteTicket strong {font-size:40px}
+.bollyRiot .creatorInvite :global(.btn-sun) {border-radius:999px;background:#304404;color:#fff}
+.bollyRiot .detailLinks {gap:7px;flex-wrap:wrap;margin:18px 0 12px;padding:0;border:0}
+.bollyRiot .detailLinks a {border-radius:999px;padding:8px 12px;min-height:36px;background:#eef2e3;font-size:13px;text-decoration:none}
+.bollyRiot .detailGrid {margin-top:12px}
+.bollyRiot .desktop .detailCard,.bollyRiot .mobileHostPreview {background:#fff;border:1px solid var(--bd);border-radius:19px;box-shadow:none}
+.bollyRiot .desktop .detailCard:nth-child(2),.bollyRiot .desktop .finalDetailGrid .detailCard:first-child,.bollyRiot .desktop .finalDetailGrid .detailCard:nth-child(2) {background:#fff}
+.bollyRiot .detailCard h2,.bollyRiot .desktopPhotos h2,.bollyRiot .mobileHostPreview h2,.bollyRiot .layout :global(.ev-sec) h2 {font-family:var(--display);text-transform:none;font-size:clamp(21px,2vw,25px);font-weight:800}
+.bollyRiot .disclosure,.bollyRiot .faq {border-color:var(--bd);border-width:1px;border-style:solid;border-inline:0;border-top:0}
+.bollyRiot :global(.host-row) {border:1px solid var(--bd);background:#fff;border-radius:14px;box-shadow:none}
+.bollyRiot :global(.host-row .av) {width:76px;height:76px;flex-basis:76px;border:2px solid #f3ff25;border-radius:50%;box-shadow:none}
+.bollyRiot .moodboard figure,.bollyRiot .moodThumbs button,.bollyRiot .moodControls button {border:1px solid var(--bd);border-radius:13px;box-shadow:none}
+.bollyRiot .moodThumbs button[aria-pressed=true] {outline-color:#304404;background:#f8fbdc}
+.bollyVenueMap {height:200px;position:relative;isolation:isolate;overflow:hidden;border-radius:14px;border:1px solid var(--bd);background:#eef2e3;margin:12px 0}
+.bollyMapVisual {pointer-events:none;position:absolute;inset:0;touch-action:pan-y}
+.bollyMapVisual :global(.amap) {border:0;box-shadow:none;border-radius:0;touch-action:pan-y}
+.bollyMapVisual :global(.amap-zoom),.bollyMapVisual :global(.amap-reset) {display:none}
+.bollyMapVisual :global(.amap-pin) {background:white}
+.bollyMapTap {position:absolute;inset:0;display:block;touch-action:pan-y;color:#304404;z-index:2}
+.bollyMapTap:focus-visible {outline:3px solid #f23586;outline-offset:-4px;border-radius:14px}
+.bollyMapLabel,.bollyMapOpen {position:absolute;background:#fff;border-radius:8px;box-shadow:0 2px 10px #30440426;padding:6px 10px;font-size:12px;font-weight:800}
+.bollyMapLabel {top:calc(50% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;max-width:calc(100% - 16px);text-align:center}
+.bollyMapOpen {top:9px;right:9px;border-radius:999px}
+@media(min-width:700px) {
+  .bollyRiot .desktopHero {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:clamp(14px,2.5vw,30px)}
+  .bollyRiot .desktopPoster {grid-column:1;grid-row:1;position:relative;min-width:0;align-self:stretch}
+  .bollyRiot .desktopPoster::before {content:"";display:block;padding-top:133.333333%}
+  .bollyRiot .desktopPoster :global(.ev-hero) {position:absolute;inset:0;max-width:none;margin:0}
+  .bollyRiot .desktopPoster .riotPoster {height:100%;aspect-ratio:auto}
+  /* Tall post-booking states can exceed the portrait. Never crop its text. */
+  .bollyRiot .desktopPoster .riotPoster img {position:absolute;inset:0;height:100%;width:100%;object-fit:contain;aspect-ratio:auto}
+  .bollyRiot .desktopPoster .riotBackdrop {display:block}
+  .bollyRiot .desktopBooking {grid-column:2;grid-row:1;display:flex;flex-direction:column;min-width:0}
+  .bollyRiot .desktopBooking .heading:global(.ev-head) {margin:0 0 10px}
+  .bollyRiot .desktopBooking .bookingCard:global(.book) {flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .bollyRiot .desktopBooking .bookingCard :global(.book-body) {flex:1;display:flex;flex-direction:column}
+  .bollyRiot .desktopBooking .bookingForm {flex:1;justify-content:space-between}
+  .bollyRiot .desktopBooking .passes {flex:1;grid-auto-rows:1fr}
+  .bollyRiot .desktopBooking .creatorInvite {flex:1;align-content:space-between}
+  .bollyRiot :global(.mobile-book) {display:none}
+}
+@media(700px <= width < 1040px) {
+  .bollyRiot:global(.wrap) {--bolly-inset:20px}
+  .bollyRiot .desktopHero {grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px}
+  .bollyRiot .heading:global(.ev-head) h1 {font-size:clamp(26px,3.8vw,38px)}
+  .bollyRiot .riotTitle .riotEmoji {width:37px}
+  .bollyCity {font-size:10px;margin-bottom:3px}
+  .bollyRiot .subtitle {font-size:13px;margin-block:3px}
+  .bollyRiot .desktopBooking .heading:global(.ev-head) {margin-bottom:8px}
+  .bollyRiot .facts {gap:3px;font-size:12px;margin-top:4px}
+  .bollyRiot .facts svg {width:13px;height:13px;padding:4px}
+  .bollyRiot .heading :global(.meta) {font-size:12px}
+  .bollyRiot .bookingCard :global(.book-body) {padding:11px 12px;gap:8px}
+  .bollyRiot .bookingCard .bookingForm {gap:8px}
+  .bollyRiot .passes {gap:6px}
+  .bollyRiot .passes label {min-height:42px;padding:6px 8px;gap:7px;font-size:13px}
+  .bollyRiot .passes label:has(:checked) {padding:5px 7px}
+  .bollyRiot .passes label small {font-size:11px}
+  .bollyRiot .passes legend {font-size:20px}
+  .bollyRiot .passes p {font-size:12px}
+  .bollyRiot .creatorInvite {padding:12px;gap:7px}
+  .bollyRiot .creatorInvite .inviteTicket {padding:10px}
+  .bollyRiot .creatorInvite .inviteTicket strong {font-size:32px}
+  .bollyRiot .creatorInvite p {font-size:13px}
+}
+@media(max-width:699px) {
+  .bollyRiot:global(.wrap) {--bolly-inset:14px}
+  .bollyRiot .toolbar {margin-bottom:12px}
+  .bollyRiot .heading:global(.ev-head) {margin-bottom:13px}
+  .bollyRiot .heading:global(.ev-head) h1 {font-size:clamp(30px,8.2vw,40px)}
+  .bollyRiot .riotTitle .riotEmoji {width:46px}
+  .bollyRiot > :global(.ev-hero) {width:calc(100% + 2 * var(--bolly-inset));margin:0 calc(-1 * var(--bolly-inset)) 13px;border-radius:0;box-shadow:none}
+  .bollyRiot .layout {gap:12px}
+  .bollyRiot .bookingCard:global(.book) {border-radius:17px}
+  .bollyRiot .bookingCard :global(.book-body) {padding:14px}
+  .bollyRiot .detailLinks {margin:3px 0 10px}
+  .bollyRiot .detailLinks a {padding:7px 10px;font-size:12px}
+  .bollyRiot .layout :global(.ev-sec) {padding:16px 0}
+}
