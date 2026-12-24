@@ -31,7 +31,10 @@
     "qa:report": "node tests/qa/report.mjs",
     "test:unit": "playwright test -c playwright.unit.config.ts",
     "test:host-profile": "node tests/db/host-profile.test.mjs",
-    "test:event-times": "node tests/db/event-times.test.mjs"
+    "test:event-times": "node tests/db/event-times.test.mjs",
+    "storybook": "storybook dev --port 6006 --host 127.0.0.1",
+    "build-storybook": "storybook build --output-dir storybook-static",
+    "test:storybook": "playwright test -c playwright.storybook.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",
@@ -51,13 +54,16 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@storybook/nextjs-vite": "11.1.0",
     "@types/node": "24.19.2",
     "@types/qrcode": "1.5.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "pg": "^8.13.1",
     "sharp": "0.35.5",
-    "typescript": "5.9.3"
+    "storybook": "11.1.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
   },
   "engines": {
     "node": ">=20"
