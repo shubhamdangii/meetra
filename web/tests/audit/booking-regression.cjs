@@ -1703,6 +1703,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
       await verify(book.getByText('₹1',{exact:true})).toHaveCount(3);
     }else await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
     if(stage){
+      await verify(book.getByText(/Show real ₹1 UPI QR|Recipient UPI ID/)).toHaveCount(0);
       await verify(paidButton).toHaveCount(0);
       await book.getByRole('button',{name:/Try YouPI/}).click();
       const frame=p.frameLocator('.youpi-checkout-iframe');

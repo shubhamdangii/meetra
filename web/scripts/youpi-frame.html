@@ -1,19 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Minglos test checkout</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#14273b;font:15px system-ui;text-align:center}main{max-width:420px;margin:auto;padding:34px 18px 20px}b{letter-spacing:2px;font-size:12px;color:#155e53}h1{margin:12px 0 2px;font-size:34px}p{margin:8px 0 14px;overflow-wrap:anywhere}img{width:min(48vw,170px);border-radius:16px}button{display:block;width:100%;padding:13px;margin:9px 0;border:0;border-radius:12px;font:600 15px system-ui;background:#e2e8f0;color:#16314c;cursor:pointer}button:first-child{background:#08594f;color:white}small{color:#586775}#status{font-weight:600}</style></head>
-<body><main><b>MINGLOS / YOUPI PG</b><h1 id="amount">Test only</h1><p id="payee"></p><img hidden alt="Non-payable demo QR"><p><small>Preview only · No UPI transfer or entry pass</small></p><p role="status" id="status">Waiting for a simulated payment</p><div id="actions"></div></main>
+<body><main><b>MINGLOS / YOUPI PG</b><h1 id="amount">Test only</h1><p id="payee"></p><p><small>Preview only · No UPI transfer or entry pass</small></p><p role="status" id="status">Waiting for a simulated payment</p><div id="actions"></div></main>
 <script>
 const by=id=>document.getElementById(id),orderId=new URLSearchParams(location.search).get("order");
 if(parent!==window && /^TEST-\d+-[a-f0-9-]+$/.test(orderId)){
  const item=JSON.parse(sessionStorage.getItem(orderId)||"null");
  if(item){
  const emit=event=>parent.postMessage({event:"youpi."+event,data:{orderId,amount:item.amount,method:"UPI"}},location.origin);
- const image=document.querySelector("img");
+ 
  by("amount").textContent="₹"+item.amount;
- by("payee").textContent=item.payee||"Minglos · Demo recipient";
+ by("payee").textContent="Minglos · Simulator";
 
  const action=(label,fn)=>{const btn=document.createElement("button");btn.textContent=label;btn.onclick=fn;by("actions").append(btn)};
  const finish=()=>action("Close demo",()=>emit("modal_close"));
- const end=()=>{clearTimeout(timer);image.hidden=true;by("actions").replaceChildren()};
+ const end=()=>{clearTimeout(timer);by("actions").replaceChildren()};
  const timer=setTimeout(()=>{end();emit("payment_expired")},300000);
  action("Simulate bank alert",()=>{
    end();emit("payment_observed");by("status").textContent="Alert observed · Awaiting statement match";
