@@ -1,5 +1,15 @@
 # TESTING.md
 
+## BollyTech refund/rebooking candidate (24 Dec 2026, QA branch only, NOT live)
+- [x] Guest single/table2/table4 invalid OCR refusal, valid receipt, screenshot upload, simulated staff rejection and corrected OCR/resubmission, review and simulated verified entry pass - isolated Chromium and iPhone WebKit, all six scenarios PASS in Actions #51477672325.
+- [x] Disposable DB current rejoin/cancellation chain, preserved proof and unique refs, actual simulated credit/refund reconciliation and independent attempt IDs; replacement authorization/stale tokens/hash preservation - PASS #51477672325.
+- [x] Frozen event quarter boundaries, verified-credit 60-minute grace, event start override, exact paise, organizer and legacy full refund, private helper authorization - disposable DB PASS #51477672325.
+- [ ] Prospective assent per attempt / immutable server snapshot / owner-only activation / legacy and other-event preservation - draft; isolated DB validation pending.
+- [ ] Exact server cancellation quote and guarded confirmation, reviewed actual-credit timestamp, partial/no-refund disposition, unresolved review and fresh rebook - not implemented/tested together.
+- [ ] Actual staff browser rejection/review chain, city-admin role, independent concurrent-session tests - pending; no real booking/payment/pass/refund.
+- [ ] Full legacy regression - FAILED #51477672325 (Chromium 30/93, WebKit 19/93; all scenarios retained); fix only evidenced fixture defects or approved genuine bugs.
+- [ ] Combined production DB migration and Pages release, mobile/desktop published verification - NOT attempted. No real-account notification chains or payment operations authorized.
+
 ## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
 - [x] Events can start minutes from now (create and edit), any booking close time up to the start, empty = open until the start _(admin/host)_ - **PASS**: `npm run test:event-times` (21/21, rolled back); `npm run test:unit` (2/2)
 - [x] Clear refusals: close after the start, start in the past, a new close time already past _(admin/host)_ - **PASS**: test:event-times, test:unit; browser screenshot et-phone-error.png (scratchpad)
