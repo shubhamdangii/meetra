@@ -5,7 +5,7 @@
 For work involving UI design, landing pages, event cards, dashboards, motion, or UX:
 
 - Review the existing interface and components first. Prioritize mobile usability, then verify tablet and desktop layouts.
-- Use the project skills in `.agents/skills/` when their descriptions match the task: React Bits for reusable React UI and motion components, Unslop for visual quality audits and polish, and Penpot for design-to-code workflows where an authorized design file is available.
+- Use the project skills in `.agents/skills/` when their descriptions match the task: React Bits for reusable React UI and motion components, and Unslop for visual quality audits and polish. Prefer direct-code responsive previews and browser tests over separate design-tool integrations.
 - Prefer existing design tokens, styles and components. GSAP, Vanta and Lenis are available when justified; do not activate them globally or stack competing animation/scroll systems.
 - Preserve booking, host and admin behavior, accessibility, reduced-motion preferences, legible text, touch targets, and loading performance. Avoid decorative effects that obscure content or controls.
 - Test relevant interactions on mobile and desktop. Run applicable lint, type checks, builds and existing tests before calling a change ready.
