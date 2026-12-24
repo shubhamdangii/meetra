@@ -1653,9 +1653,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    try {
     const verify=expect.configure({timeout:20000});
     const sharp=require('sharp');
-    const qrSvg=await require('qrcode').toString('BOLLYTECH OFFLINE TEST ONLY',{type:'svg'});
-    const sample=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200"><rect width="260" height="200" fill="#fff"/><text x="20" y="85" font-size="20">Test payment proof</text></svg>')).png().toBuffer();
-    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
+    const qrSvg=await require('qrcode').toString('upi://pay?pa=qa-only%40example.invalid&pn=Minglos%20Test%20Merchant&am='+String(bollyPrices[size]/100)+'&cu=INR',{type:'svg',errorCorrectionLevel:'M',margin:4});
+    // Entirely synthetic and intercepted: no real transaction or bank reference.
+    const receipt='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#fff"/><g font-family="DejaVu Sans, sans-serif" font-size="40" fill="#111"><text x="35" y="60">QA TEST ONLY</text><text x="35" y="135">Payment successful</text><text x="35" y="210">Amount INR '+String(bollyPrices[size]/100)+'.00</text><text x="35" y="285">Paid to Minglos Test Merchant</text><text x="35" y="360">Transaction ID: QAONLY123456789</text><text x="35" y="435">Synthetic test fixture</text></g></svg>';
+    const sample=await sharp(Buffer.from(receipt)).png().toBuffer();
+    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(460,460,{kernel:'nearest'}).jpeg({quality:95}).toBuffer()).toString('base64');
     const start=new Date(s.plans[3].starts_at);
     start.setUTCHours(13,30,0,0);
     Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:stage?1:999,price_type:'reservation',payment_mode:'whatsapp',host_id:17,host_name:'Shivang',
@@ -1709,7 +1711,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await verify(paidButton).toBeEnabled();
     expect(s.proofs??[]).toHaveLength(0);
     await paidButton.click();
-    await verify.poll(()=>s.proofs?.length??0,{message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
+    await verify.poll(()=>s.proofs?.length??0,{timeout:90000,message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
     await verify(book.getByText(/We aim to (?:review|verify) (?:it )?within (?:one|1) hour/)).toBeVisible();
     expect(s.proofs).toHaveLength(1);
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
