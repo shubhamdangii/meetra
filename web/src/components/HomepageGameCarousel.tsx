@@ -87,7 +87,7 @@ export function HomepageGameCarousel({ games }: { games: readonly GameCard[] }) 
             <span className={styles.art}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`${gameThumbnail(game.id, 360)}`} srcSet={`${gameThumbnail(game.id, 144)} 144w, ${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`}
-                sizes="(max-width: 550px) 37vw, 200px" alt="" loading="lazy" decoding="async" draggable={false} />
+                sizes="(max-width: 550px) 31vw, 158px" alt="" loading="lazy" decoding="async" draggable={false} />
             </span>
             <span className={styles.cardName}>{game.name}<span aria-hidden="true">→</span></span>
           </Link>
