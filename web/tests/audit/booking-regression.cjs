@@ -1696,7 +1696,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await verify.poll(()=>s.writes[0]?.bollytech_pass_size).toBe(size);
     expect(s.writes[0].party_size).toBe(size);
     const book=p.locator('#book'),paidButton=book.getByRole('button',{name:'I Have Paid'});
-    await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
+    if(stage){
+      await verify(book.getByText('₹1',{exact:true})).toHaveCount(3);
+      await verify(book.locator('label').filter({has:book.getByRole('radio',{name:new RegExp(name)})}).getByText('₹1',{exact:true})).toBeVisible();
+    }else await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
     await verify(paidButton).toBeDisabled();
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
     await book.getByRole('button',{name:'Pay Here'}).click();
@@ -1707,7 +1710,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     expect(s.proofs??[]).toHaveLength(0);
     await paidButton.click();
     await verify.poll(()=>s.proofs?.length??0,{message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
-    await verify(book.getByText(/We aim to review it within one hour/)).toBeVisible();
+    await verify(book.getByText(/We aim to (?:review|verify) (?:it )?within (?:one|1) hour/)).toBeVisible();
     expect(s.proofs).toHaveLength(1);
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);

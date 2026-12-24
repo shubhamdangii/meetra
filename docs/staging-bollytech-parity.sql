@@ -1748,3 +1748,35 @@ begin
  if not exists(select 1 from public.plan_requests where id=new_id and status in ('pending','waitlisted')) then raise exception 'Your invitation request could not be submitted. Please try again later'; end if;
  return new_id;
 end $$;
+
+CREATE OR REPLACE FUNCTION private.queue_essential_booking_email(p_request bigint, p_kind text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r public.plan_requests%rowtype; previous record;
+begin
+ if not exists(select 1 from private.app_settings where key='booking_email_relay_enabled' and value='true')
+    and (not exists(select 1 from private.app_settings where key='booking_email_url' and value<>'')
+      or not exists(select 1 from private.app_settings where key='booking_email_hook_secret' and value<>'')) then return; end if;
+ select * into r from public.plan_requests where id=p_request;
+ if not found then return; end if;
+ select kind,booking_status,state into previous from private.booking_email_outbox where request_id=r.id order by id desc limit 1;
+ -- Changes to queue position are in-app updates, not fresh emails.
+ if p_kind in ('requested','waitlisted') and exists(select 1 from private.booking_email_outbox
+     where request_id=r.id and kind in ('requested','waitlisted') and state in ('sending','sent','uncertain')) then return; end if;
+ if p_kind='payment_reminder' and exists(select 1 from private.booking_email_outbox where request_id=r.id and kind=p_kind) then return; end if;
+ if p_kind<>'event_changed' and previous.kind=p_kind and previous.booking_status=r.status
+    and previous.state in ('pending','sending','sent','uncertain') then return; end if;
+ if p_kind='event_cancelled' and exists(select 1 from private.booking_email_outbox where request_id=r.id and kind=p_kind and state in ('pending','sending','sent','uncertain')) then
+   -- Preserve a pending cancellation message when the underlying seat status changes.
+   update private.booking_email_outbox set booking_status=r.status where request_id=r.id and kind=p_kind and state='pending';
+   return;
+ end if;
+ update private.booking_email_outbox set state='skipped',outcome='superseded' where request_id=r.id and state='pending';
+ insert into private.booking_email_outbox(request_id,booking_status,kind) values(r.id,r.status,p_kind);
+end $function$
+;
+revoke all on function private.queue_essential_booking_email(bigint,text) from public,anon,authenticated;
+revoke all on function public.review_seat_proof(bigint) from public,anon; grant execute on function public.review_seat_proof(bigint) to authenticated;
