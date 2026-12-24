@@ -158,9 +158,11 @@ let passed=0;const failures=[];
  });
  await check("Community discovery: profile preferences save, reload and filter Explore",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.plans[3].category="food";s.plans[3].title="Foodie Dinner";
-   await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
+   // If the real notification opt-in appears, dismiss it through its own control.
+   await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});
+   await p.goto(base+"/profile/");await p.getByRole("button",{name:"Foodies",exact:true}).click();
    await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
-   await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.reload();await expect(p.getByRole("button",{name:"Foodies",exact:true})).toHaveAttribute("aria-pressed","true");
    await p.locator("details.pf-preferences > summary").click();
    await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
    await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
@@ -180,6 +182,8 @@ let passed=0;const failures=[];
  });
  await check("Community discovery: cancellation sends selected reason atomically",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
+   // If the real notification opt-in appears, dismiss it through its own control.
+   await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});
    await p.reload();await p.getByRole("button",{name:"Cancel my request"}).click();
    await p.getByLabel("Reason (optional)").selectOption("schedule");await p.getByRole("button",{name:"Yes, cancel"}).click();
    await expect(p.getByRole("heading",{name:"Are you sure about this?"})).toBeVisible();

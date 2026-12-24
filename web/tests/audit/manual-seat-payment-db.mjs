@@ -372,4 +372,72 @@ try{
  await db.exec("set role anon");
  try{await assert.rejects(tierQuote(),{code:"42501"});}finally{await db.exec("reset role");}
  console.log("PASS: frozen BollyTech tier boundaries, verified-credit grace, paise conservation, legacy/organizer full refund and private scope");
+ // Phase 3B.1: prospective assent foundation (no production migration or activation).
+ await sql("alter table public.custom_plans add column approved_at timestamptz");
+ await sql("update public.custom_plans set approved_at='2026-12-23 09:20:40.197974+00',starts_at='2026-12-26 13:30:00+00',ends_at='2026-12-26 17:30:00+00',booking_closes_at='2026-12-26 13:30:00+00',starts_on='2026-12-26',seats=150 where plan_ref=$1",[bolly]);
+ await db.exec(await read("supabase/changes/bollytech_policy_assent.draft.sql"));
+ const offer=who=>as(who,()=>sql("select bollytech_refund_policy_offer() v").then(r=>r.rows[0].v));
+ const tierBook=(who,size,version,ref=bolly,memberId=who,passSize=size)=>as(who,()=>sql(
+   "insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,bollytech_refund_policy_version,icebreaker) values($1,$2,$3,$4,$5,$6) returning id",
+   [memberId,ref,size,passSize,version,passSize===null?"Q: Favourite track?\\nA: A Bollywood track.":null]).then(r=>r.rows[0].id));
+ const assentGuest=async i=>{
+   const who="f2000000-0000-4000-8000-00000000000"+i;
+   await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture member')",[who]);
+   await sql("insert into auth.users values($1,now(),$2)",[who,"assent-"+i+"@example.invalid"]);
+   return who;
+ };
+ const beforeActivation=await assentGuest(1),otherFixture=await assentGuest(2);
+ assert.equal(await offer(beforeActivation),null);
+ await assert.rejects(tierBook(beforeActivation,1,"bollytech-tier-v1"),/Refund terms changed/);
+ const oldBooking=await book(beforeActivation,1);
+ assert.equal((await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[oldBooking])).rows[0].v,null);
+ assert.equal((await sql("select count(*)::int n from private.bollytech_refund_policy_acceptances")).rows[0].n,0);
+
+ // Simulated activation in this disposable DB only; the draft has no activation.
+ await sql("insert into private.bollytech_refund_policy_activation(plan_ref,policy_version,listed_at,starts_at) values($1,'bollytech-tier-v1','2026-12-23 09:20:40.197974+00','2026-12-26 13:30:00+00')",[bolly]);
+ const activeOffer=await offer(beforeActivation);
+ assert.equal(activeOffer.version,"bollytech-tier-v1");
+ await db.exec("set role anon");
+ try{
+   assert.equal((await sql("select bollytech_refund_policy_offer() v")).rows[0].v.version,"bollytech-tier-v1");
+   await assert.rejects(sql("select * from private.bollytech_refund_policy_activation"),{code:"42501"});
+ }finally{await db.exec("reset role");}
+ for(const who of [beforeActivation,admin,hostA]){
+   await assert.rejects(as(who,()=>sql("select * from private.bollytech_refund_policy_acceptances")),{code:"42501"});
+   await assert.rejects(as(who,()=>sql("update private.bollytech_refund_policy_activation set activated_at=now()")),{code:"42501"});
+ }
+ await assert.rejects(sql("update plan_requests set bollytech_refund_policy_version='bollytech-tier-v1' where id=$1",[oldBooking]),/original booking and accepted refund policy/);
+ await assert.rejects(sql("update private.bollytech_refund_policy_activation set activated_at=activated_at"),/immutable/);
+ await cancel(beforeActivation,oldBooking);
+ const legacy=(await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[oldBooking])).rows[0].v;
+ assert.equal(legacy,null);
+ const unchangedGuest=await assentGuest(3);
+ const unrelatedId=await event("policy-unrelated");
+ assert(unrelatedId);
+ await assert.rejects(tierBook(unchangedGuest,1,"bollytech-tier-v1","policy-unrelated",unchangedGuest,null),/BollyTech only/);
+ const otherBooking=await book(unchangedGuest,1,"policy-unrelated",null);
+ assert.equal((await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[otherBooking])).rows[0].v,null);
+ for(const [i,size,amount] of [[4,1,99900],[5,2,499900],[6,4,999900]]){
+   const who=await assentGuest(i);
+   await assert.rejects(book(who,size),/Read and accept the current BollyTech refund policy/);
+   await assert.rejects(tierBook(who,size,"legacy"),/Read and accept the current BollyTech refund policy/);
+   await assert.rejects(tierBook(who,size,"bollytech-tier-v1",bolly,otherFixture),{code:"42501"});
+   const id=await tierBook(who,size,"bollytech-tier-v1");
+   const audit=(await sql("select policy_version,listed_at::text,starts_at::text,accepted_at,expected_amount_paise from private.bollytech_refund_policy_acceptances where request_id=$1",[id])).rows[0];
+   assert.equal(audit.policy_version,"bollytech-tier-v1");
+   assert.equal(audit.listed_at,"2026-12-23 09:20:40.197974+00");
+   assert.equal(audit.starts_at,"2026-12-26 13:30:00+00");
+   assert.equal(audit.expected_amount_paise,amount);
+   assert(new Date(audit.accepted_at).getTime()<=Date.now()+1000);
+   assert.equal((await stored(id)).status,"approved");
+   assert.equal(await token(who,id),null);
+   await assert.rejects(as(who,()=>sql("update plan_requests set bollytech_refund_policy_version=null where id=$1",[id])),{code:"42501"});
+   await assert.rejects(sql("update plan_requests set bollytech_refund_policy_version=null where id=$1",[id]),/original booking and accepted refund policy/);
+   await assert.rejects(sql("update private.bollytech_refund_policy_acceptances set expected_amount_paise=99900 where request_id=$1",[id]),/immutable/);
+   await assert.rejects(sql("delete from private.bollytech_refund_policy_acceptances where request_id=$1",[id]),/immutable/);
+ }
+ // An unexpected edit to the frozen live event cannot silently change the policy.
+ await sql("update custom_plans set starts_at=starts_at+interval '1 minute' where plan_ref=$1",[bolly]);
+ await assert.rejects(tierBook(otherFixture,1,"bollytech-tier-v1"),/Event terms or availability changed/);
+ console.log("PASS: prospective BollyTech assent, immutable per-attempt snapshot, 1/2/4 expected amounts, old-client refusal after activation, legacy and other-event preservation");
 }finally{await db.close();}
