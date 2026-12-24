@@ -1,4 +1,5 @@
 "use client";
+import { BOLLYTECH_REF } from "@/lib/booking-cancellation";
 import { PublicVenueEditor } from "./PublicVenueEditor";
 import EventPreviewPhotos from "./EventPreviewPhotos";
 import { CapacityAction } from "./CapacityAction";
@@ -673,7 +674,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
           </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} editJoinMode={edit.mode !== "change"} />}</fieldset>
-          {edit.ev?.plan_ref === "x1139-bhilwara-20261226" && auth.team?.is_super &&
+          {edit.ev?.plan_ref === BOLLYTECH_REF && auth.team?.is_super &&
             <><BollyTechPaymentQr key={edit.ev.id} configured={!!edit.qrReady}/><BollyTechInvitationQr key={"invite-"+edit.ev.id}/></>}
           {edit.mode === "new" && <details className="event-advanced"><summary>Repeat this event (optional)</summary><div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div></details>}
 

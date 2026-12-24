@@ -1,4 +1,5 @@
 "use client";
+import { BOLLYTECH_REF } from "@/lib/booking-cancellation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
@@ -38,7 +39,7 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
       const current = () => alive && sequence === latest;
       try {
         const args = { p_plan_ref: ref };
-        const [requestList, capacityResult, complimentaryResult] = await Promise.all([client.rpc("host_seat_requests", args), client.rpc("seat_review_availability", {p_ref:ref}).maybeSingle<SeatReviewAvailability>(), ref==="x1139-bhilwara-20261226"?client.rpc("host_bollytech_complimentary_ids",args):Promise.resolve({data:[],error:null})]);
+        const [requestList, capacityResult, complimentaryResult] = await Promise.all([client.rpc("host_seat_requests", args), client.rpc("seat_review_availability", {p_ref:ref}).maybeSingle<SeatReviewAvailability>(), ref===BOLLYTECH_REF?client.rpc("host_bollytech_complimentary_ids",args):Promise.resolve({data:[],error:null})]);
         const complimentaryIds=new Set((complimentaryResult.data??[]).map(String));
         const guests=((requestList.data??[]) as Guest[]).map(g=>({...g,is_complimentary:complimentaryIds.has(String(g.request_id))}));
         if (!current()) return;
