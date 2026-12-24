@@ -58,6 +58,115 @@ async function transactional(name,sql){
    finally{await db.query('rollback').catch(()=>{});}
  });
 }
+
+async function waitDb(ref, wanted) {
+  for(let i=0;i<40;i++){
+    const rows=await q("select id,status from public.plan_requests where plan_ref=$1 order by id desc",[ref]);
+    if(rows[0]?.status===wanted)return rows[0];
+    await new Promise(r=>setTimeout(r,500));
+  }
+  throw Error('Booking did not reach '+wanted+' for '+ref);
+}
+async function bookingBrowser(){
+ const user=sessions.user, host=sessions.host, admin=sessions.admin;
+ assert.ok(user&&host&&admin,'Three role sessions required');
+ const uid=user.me.id, title='STAGING UI QA '+Date.now();
+ const old=(await q('select phone,email,email_verified_at,whatsapp_ok from public.user_private where user_id=$1',[uid]))[0];
+ assert.ok(old,'Test member contact record missing');
+ const refs=[];
+ try{
+  const hostId=(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-h@example.invalid'"))[0].id;
+  await q("update public.user_private set phone='+916000000000', email='qa-u@example.invalid',email_verified_at=now(),whatsapp_ok=false where user_id=$1",[uid]);
+  for(const [suffix,days] of [['Host',3],['Admin',4]]){
+   const [f]=await q("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+$2*interval '1 day')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic browser audit only. No actual event.',array['Test'],array['Staging'],'approved',$3,now()+$2*interval '1 day',now()+$2*interval '1 day'+interval '2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[title+' '+suffix,days,hostId]);
+   refs.push(f.plan_ref);
+   await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address only','Practice landmark','Practice check-in area')",[f.id]);
+  }
+  const page=user.page;
+  async function book(ref){
+   await page.setViewportSize({width:390,height:844});
+   await page.goto(base+'event/?id='+encodeURIComponent(ref),{waitUntil:'domcontentloaded'});
+   await page.locator('#ice:visible').fill('Synthetic staging test; I would like to meet new people.',{timeout:25000});
+   await page.locator('form:visible').filter({has:page.locator('#ice')}).getByRole('button',{name:/Request a free seat|Join the event|Request · ₹0 now/}).click({timeout:15000});
+   try{return await waitDb(ref,'pending');}catch(e){throw Error(e.message+' | page '+(await page.locator('body').innerText()).slice(-1100));}
+  }
+  await check('Browser user: submit free booking for host approval',()=>book(refs[0]));
+  await check('Browser host: find event, open guest management and approve',async()=>{
+   await host.page.setViewportSize({width:1366,height:850});
+   await host.page.goto(base+'host/',{waitUntil:'domcontentloaded'});
+   await host.page.getByRole('button',{name:/^My events/}).first().click({timeout:25000});
+   await host.page.getByRole('textbox',{name:'Search my events'}).fill(title+' Host');
+   await host.page.getByRole('button',{name:'Manage guests',exact:true}).click({timeout:20000});
+   await host.page.getByRole('button',{name:'Approve',exact:true}).click({timeout:20000});
+   await waitDb(refs[0],'approved');
+  });
+  await check('Browser user: submit second free booking for admin approval',()=>book(refs[1]));
+  await check('Browser admin: review and approve second booking',async()=>{
+   await admin.page.setViewportSize({width:1366,height:850});
+   await admin.page.goto(base+'admin/?tab=requests',{waitUntil:'domcontentloaded'});
+   await admin.page.getByRole('textbox',{name:'Search seat requests'}).fill(title+' Admin',{timeout:25000});
+   await admin.page.getByRole('button',{name:new RegExp('Review request for .*'+title+' Admin')}).click({timeout:20000});
+   await admin.page.getByRole('button',{name:'Approve',exact:true}).click({timeout:20000});
+   await waitDb(refs[1],'approved');
+  });
+  await check('Browser member: see confirmed booking in Your Plans',async()=>{
+   await page.goto(base+'saved/',{waitUntil:'domcontentloaded'});
+   await page.getByText(title+' Host',{exact:false}).first().waitFor({timeout:20000});
+   await page.getByText(/✓ Confirmed/).first().waitFor({timeout:20000});
+  });
+  await check('Browser member: cancel the host-approved booking',async()=>{
+   await page.goto(base+'event/?id='+encodeURIComponent(refs[0]),{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:"I can't make it",exact:true}).click({timeout:20000});
+   const dialog=page.getByRole('dialog').filter({hasText:/Give up your seat/});
+   const select=dialog.locator('select');
+   if(await select.count())await select.selectOption('changed_mind').catch(async()=>{await select.selectOption({index:1});});
+   const radio=dialog.getByRole('radio');if(await radio.count())await radio.first().check();
+   await page.getByRole('button',{name:'Yes, cancel',exact:true}).click({timeout:15000});
+   await waitDb(refs[0],'cancelled');
+  });
+  await check('Browser member: rebook cancelled free event',()=>book(refs[0]));
+  await check('In-app approval notifications from browser workflow',async()=>{
+   const n=(await q("select count(*)::int n from public.admin_notifications where user_id=$1 and kind in ('seat_approved','seat_updated','seat_next') and (body like $2 or link like $3 or link like $4)",[uid,'%'+title+'%','%'+refs[0]+'%','%'+refs[1]+'%']))[0].n;
+   assert.ok(n>0,'Synthetic event notification not found');
+  });
+ }finally{
+  // Delete only exact synthetic fixture records, never existing bookings.
+  if(refs.length){
+   await q("delete from public.admin_notifications where body like $1 or title like $1 or link like any($2)",['%'+title+'%',refs.map(r=>'%'+r+'%')]);
+   await q("delete from public.plan_requests where plan_ref=any($1) and user_id=$2",[refs,uid]);
+   await q("delete from public.custom_plans where plan_ref=any($1) and title like $2",[refs,title+'%']);
+  }
+  await q("update public.user_private set phone=$2,email=$3,email_verified_at=$4,whatsapp_ok=$5 where user_id=$1",[uid,old.phone,old.email,old.email_verified_at,old.whatsapp_ok]);
+  assert.equal((await q("select count(*)::int n from public.custom_plans where plan_ref=any($1)",[refs]))[0].n,0);
+ }
+}
+async function publicParity(){
+ // No signed-in session or production writes; block non-GET/HEAD plus analytics.
+ const ctx=await browser.newContext({serviceWorkers:'block'});
+ contexts.push(ctx);
+ await ctx.route('**/*',r=>['GET','HEAD'].includes(r.request().method())?r.continue():r.abort());
+ const p=await ctx.newPage();
+ for(const width of [390,1366]){
+  await p.setViewportSize({width,height:850});
+  for(const route of ['','login/','events/','games/','swipe/','saved/']){
+   await check('Public live/staging layout '+width+'px /'+route,async()=>{
+    async function sample(site){
+     const response=await p.goto(site+route,{waitUntil:'domcontentloaded',timeout:25000});
+     assert.ok(response?.ok(),'HTTP '+response?.status());
+     await p.evaluate(()=>document.fonts.ready);
+     return p.evaluate(()=>{
+      const style=el=>{if(!el)return null;const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing,s.color,s.backgroundColor];};
+      return {body:style(document.body),overflow:document.documentElement.scrollWidth>innerWidth+2};
+     });
+    }
+    const live=await sample('https://minglos.in/'), stage=await sample(base);
+    assert.deepEqual(stage.body,live.body,'Body typography/color difference');
+    assert.ok(!stage.overflow&&!live.overflow,'Horizontal overflow live='+live.overflow+' staging='+stage.overflow);
+   });
+  }
+ }
+}
+
 try{
  await db.connect();
  const guard=(await q("select to_regclass('staging_provisioning.applied') is not null as staging, (select count(*) from auth.users) as total,(select count(*) from auth.users where email in ('qa-a@example.invalid','qa-s@example.invalid','qa-h@example.invalid','qa-u@example.invalid')) as expected, private.host_promotion_channel_on('email') as email_on, private.host_promotion_channel_on('whatsapp') as whatsapp_on,private.subadmin_email_on() as sub_email_on"))[0];
@@ -82,7 +191,9 @@ try{
    for(const width of [1366,390])for(const path of paths)await check('Role UI '+r+' '+width+'px /'+path,()=>pageCheck(a,path,width));
  }
  skip('Real payment, refund, SMTP, WhatsApp or push delivery','Staging external integrations intentionally disabled.');
- skip('Full browser booking mutation and MFA enrolment','Booking chain is tested in transactional DB; browser UI navigation tested separately. MFA not bypassed.');
+ await check('Browser fixture setup and cleanup',bookingBrowser);
+ await publicParity();
+ skip('MFA enrolment','MFA not bypassed; intentionally outside this functional test.');
 }catch(e){console.log('BLOCKED | Audit setup/dependent scenarios | '+clean(e.message||e));results.push({status:'BLOCKED',name:'Audit setup/dependent scenarios'});}
 finally{
  for(const ctx of contexts)await ctx.close().catch(()=>{});
