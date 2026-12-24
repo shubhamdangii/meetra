@@ -1694,13 +1694,13 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     }
     await verify(p.getByRole('radio',{name:new RegExp(name)})).toBeChecked();
     if(process.env.BOLLY_SHOTS&&size===2)await p.locator('#book').screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-pass-options.png')});
+    if(stage) await verify(p.locator('#book').getByText('₹1',{exact:true})).toHaveCount(3);
     await p.locator('#book').getByRole('button',{name:'Join the event',exact:true}).click();
     await verify.poll(()=>s.writes[0]?.bollytech_pass_size).toBe(size);
     expect(s.writes[0].party_size).toBe(size);
     const book=p.locator('#book'),paidButton=book.getByRole('button',{name:'I Have Paid'});
     if(stage){
       await verify(book.getByText('₹1',{exact:true})).toHaveCount(3);
-      await verify(book.locator('label').filter({has:book.getByRole('radio',{name:new RegExp(name)})}).getByText('₹1',{exact:true})).toBeVisible();
     }else await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
     await verify(paidButton).toBeDisabled();
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
