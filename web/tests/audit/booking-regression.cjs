@@ -45,7 +45,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user'&&req.method()==='GET')data=session().user;
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
-   else if(op==='my_door_token')data=state.bolly ? (state.bookings[0]?.paid_at?'isolated-door-pass-for-browser-tests':null) : 'isolated-door-pass-for-browser-tests';
+   else if(op==='my_door_token')data=state.bolly ? ((state.bookings[0]?.paid_at||state.bookings[0]?.is_complimentary)?'isolated-door-pass-for-browser-tests':null) : 'isolated-door-pass-for-browser-tests';
    else if(op==='event_signup_mode')data=body.p_ref===bollyRef?'instant':'review';
    else if(op==='submit_seat_proof'&&state.bolly){
     state.proofs??=[];state.proofs.push(body);
@@ -57,6 +57,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
      data=allowed ? {allowed,address:'Private rehearsal address',maps_url:'https://maps.google.com/maps?q=rehearsal'} : {allowed};
    }
+   else if(op==='bollytech_invitation_status')data={valid:body.p_token===state.invitationToken,remaining:state.invitationRemaining??1};
+   else if(op==='claim_bollytech_invitation'){state.claims??=[];state.claims.push(body);state.bookings=[{id:93,plan_ref:bollyRef,status:'approved',party_size:1,is_complimentary:true,paid_at:null,paid_amount:null,created_at:new Date().toISOString()}];data=93;}
    else if(op==='manual_seat_payment'){
     state.manualActions??=[];state.manualActions.push(body);
     const booking=state.bookings.find(b=>b.id===body.p_id);
@@ -1600,6 +1602,24 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByText(/Score settle hua/)).toBeVisible();
    await expect(page.getByRole('button',{name:'Reopen lobby'})).toBeEnabled();
    await close(f);
+ });
+ for (const width of [390,1366]) await check(`Creator complimentary solo invite ${width}`,async()=>{
+   const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
+   try {
+    const v=expect.configure({timeout:20000});
+    const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;
+    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',host_id:17,seats:1});
+    await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+    await p.goto(base+'/event/?id='+bollyRef+'&invite='+token);
+    const book=p.locator('#book');await v(book.getByText('Complimentary solo pass')).toBeVisible();
+    await v(book.getByText('₹0',{exact:true})).toBeVisible();await v(book.locator('input[type=radio]')).toHaveCount(0);
+    await book.getByRole('button',{name:'Open your invitation'}).click();await book.getByRole('button',{name:'Accept invitation · ₹0'}).click();
+    await v.poll(()=>s.claims?.length).toBe(1);expect(s.claims[0].p_token).toBe(token);
+    await v(book.getByRole('link',{name:/My door pass/})).toBeVisible();await v(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+    await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+    expect(s.manualActions??[]).toHaveLength(0);expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+    await p.goto(base+'/saved/');await v(p.getByText(/Complimentary creator pass/)).toBeVisible();
+   }finally{await close(f);}
  });
  for (const [size,name,price,width] of [[1,'Solo pass','999',320],[2,'Table for 2','4,999',390],[4,'Table for 4','9,999',1366]]) {
   await check(`BollyTech ${size} guest pass: join, upload, report and entry QR`,async()=>{

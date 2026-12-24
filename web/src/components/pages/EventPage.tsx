@@ -375,6 +375,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const gallery = ended ? [...new Set([...recap, ...completedPhotos])] : media?.pastPhotos ?? [];
   const left = counts ? Math.max(0, e.seats - counts.approved_seats) : e.left;
   const full = left === 0 || (bolly && (left < passSize || (counts?.waitlisted ?? 0) > 0));
+  const inviteFull = left < 1 || (counts?.waitlisted ?? 0) > 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
   const accountUnavailable = auth.ready && !!auth.session && !auth.me;
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
@@ -504,7 +505,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }
 
   async function claimInvitation() {
-    if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || full || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
+    if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
     const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
     if (!auth.requireLogin(next)) return;
     if (!auth.client || !auth.me) return toast("Still loading your account. Please retry.");
@@ -712,7 +713,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             <motion.section key="creator-invitation" className={styles.creatorInvite} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} aria-label="Creator invitation">
               <span className={styles.inviteOrnament}><RiotEmoji name="sparkles"/></span>
               <span className={styles.inviteEyebrow}>MINGLOS · CREATOR INVITATION</span>
-              {!inviteToken || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1)) ? <>
+              {!inviteToken || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1 || inviteFull)) ? <>
                 <h2>Invitation unavailable</h2><p>This invitation may be full, closed or invalid.</p><Link href={publicPath} className="btn btn-white btn-block">View regular passes</Link>
               </> : !inviteInfo ? <p role="status">Checking your invitation…</p> : <>
                 <h2>You're on our list.</h2><p>One night. Good music. Great people.</p>
@@ -720,7 +721,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                   <span>Complimentary solo pass</span><strong>₹0</strong><small>One guest only · No plus one</small>
                 </motion.div>
                 {myReq?.is_complimentary ? <p role="status">This free pass has already been used. <Link href="/saved/">View booking history</Link></p> : <>
-                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || full || rejoinLimit} onClick={claimInvitation}>{busy?"Confirming…":auth.session?"Accept invitation · ₹0":"Log in to accept"}</button>}
+                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Confirming…":auth.session?"Accept invitation · ₹0":"Log in to accept"}</button>}
                   <p className="fine">Your personal entry QR unlocks after registration. No payment or screenshot needed.</p>
                 </>}
                 {requestError && <p role="alert">{requestError}</p>}

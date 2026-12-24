@@ -589,3 +589,7 @@ All items below are pending, not verified.
 - [ ] Cancellation invalidates pass without refund; paid booking flow remains unchanged.
 - [ ] Admin can view count and pause; download real branded PNG and QR, decode both and open link.
 - [ ] Build/typecheck, independent reviewer, local and deployed browsers. Execution environment unavailable; no production migration or activation verified.
+
+### Complimentary invitation release verification
+- [x] `web/tests/audit/creator-invitation-db.mjs`: isolated PostgreSQL fixture validates enabled/disabled campaign, one solo claim per account, 50 lifetime maximum, waitlist, idempotency, forbidden direct write, cancellation, door eligibility, admin and assigned-host access. The fixture uses a simplified approval trigger; full production roles and physical scanner are not tested by it.
+- [ ] Creator invitation mobile and desktop browser scenarios (see booking-regression.cjs).

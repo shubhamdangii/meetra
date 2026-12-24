@@ -13,7 +13,7 @@ revoke insert (is_complimentary),update (is_complimentary) on public.plan_reques
 create table private.bollytech_complimentary_campaign (
  plan_ref text primary key check (plan_ref='x1139-bhilwara-20261226'),
  token uuid not null unique default gen_random_uuid(),
- claim_limit integer not null default 50 check (claim_limit between 1 and 10000),
+ claim_limit integer not null default 50 check (claim_limit between 1 and 50),
  enabled boolean not null default false
 );
 alter table private.bollytech_complimentary_campaign enable row level security;
@@ -36,7 +36,7 @@ create function public.bollytech_invitation_status(p_token uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
  select coalesce((
   select jsonb_build_object('valid',c.enabled and e.status='approved' and e.is_active and e.deleted_at is null and now()<least(coalesce(e.booking_closes_at,e.starts_at),e.starts_at),
-   'remaining',greatest(0,least(c.claim_limit-(select count(*)::int from public.plan_requests r where r.plan_ref=c.plan_ref and r.is_complimentary),e.seats-private.confirmed_event_seats(c.plan_ref))))
+   'remaining',case when exists(select 1 from public.plan_requests r where r.plan_ref=c.plan_ref and r.status='waitlisted' and r.auto_closed_at is null) then 0 else greatest(0,least(c.claim_limit-(select count(*)::int from public.plan_requests r where r.plan_ref=c.plan_ref and r.is_complimentary),e.seats-private.confirmed_event_seats(c.plan_ref))) end)
   from private.bollytech_complimentary_campaign c join public.custom_plans e on e.plan_ref=c.plan_ref where c.token=p_token
  ),jsonb_build_object('valid',false,'remaining',0))
 $$;
@@ -62,7 +62,7 @@ begin
  select * into e from public.custom_plans where plan_ref=c.plan_ref for share;
  if not found or not c.enabled or not coalesce(private.event_ready(e),false) or e.status<>'approved' or not e.is_active or e.deleted_at is not null or now()>=least(coalesce(e.booking_closes_at,e.starts_at),e.starts_at) then raise exception 'This invitation is closed'; end if;
  if (select count(*) from public.plan_requests r where r.plan_ref=c.plan_ref and r.is_complimentary)>=c.claim_limit then raise exception 'Complimentary invitations are full'; end if;
- if private.confirmed_event_seats(c.plan_ref)>=e.seats then raise exception 'Event is full'; end if;
+ if private.confirmed_event_seats(c.plan_ref)>=e.seats or exists(select 1 from public.plan_requests r where r.plan_ref=c.plan_ref and r.status='waitlisted' and r.auto_closed_at is null) then raise exception 'No invitation seat is currently available'; end if;
  if exists(select 1 from public.plan_requests r where r.plan_ref=c.plan_ref and r.user_id=who and r.status not in ('cancelled','declined')) then raise exception 'You already have a booking; manage it from Your Plans'; end if;
  insert into public.plan_requests(plan_ref,user_id,party_size,bollytech_pass_size,is_complimentary,status)
  values(c.plan_ref,who,1,1,true,'pending') returning id into new_id;
@@ -82,7 +82,7 @@ begin
  select * into c from private.bollytech_complimentary_campaign where plan_ref=ref for update;
  select count(*)::int,count(*) filter(where status='attended')::int into used,checked from public.plan_requests where plan_ref=ref and is_complimentary;
  select seats into total from public.custom_plans where plan_ref=ref;
- if p_limit is not null and (p_limit<greatest(1,used) or p_limit>total) then raise exception 'Limit must cover existing claims and not exceed event capacity'; end if;
+ if p_limit is not null and (p_limit<greatest(1,used) or p_limit>least(total,50)) then raise exception 'Limit must cover existing claims and not exceed event capacity'; end if;
  if p_enabled is not null or p_limit is not null then
    update private.bollytech_complimentary_campaign set enabled=coalesce(p_enabled,enabled),claim_limit=coalesce(p_limit,claim_limit) where plan_ref=ref returning * into c;
  end if;
@@ -839,5 +839,15 @@ begin
  return new;
 end $function$
 ;
+
+-- Assigned host and guest-management cohost may distinguish complimentary passes without treating them as paid.
+create function public.host_bollytech_complimentary_ids(p_plan_ref text) returns bigint[]
+language plpgsql stable security definer set search_path='' as $$
+begin
+ if auth.uid() is null or p_plan_ref is distinct from 'x1139-bhilwara-20261226' or not coalesce(private.is_plan_host(p_plan_ref) or private.can_cohost(p_plan_ref,'guests'),false) then raise exception 'Assigned host only' using errcode='42501'; end if;
+ return coalesce((select array_agg(r.id) from public.plan_requests r where r.plan_ref=p_plan_ref and r.is_complimentary),'{}'::bigint[]);
+end $$;
+revoke all on function public.host_bollytech_complimentary_ids(text) from public,anon,authenticated;
+grant execute on function public.host_bollytech_complimentary_ids(text) to authenticated;
 
 commit;
