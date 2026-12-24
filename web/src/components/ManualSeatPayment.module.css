@@ -14,8 +14,22 @@
 .draft { white-space:pre-wrap; margin-top:8px !important; }
 .panel :global(.btn) { white-space:normal; min-height:42px; }
 
-.stageQr{display:grid;gap:10px;min-width:0}
-.stageQrBody{display:grid;justify-items:center;gap:8px;border:1px solid #d8d8cb;padding:12px;border-radius:14px;text-align:center;min-width:0}
-.stageQrBody img{display:block;width:min(100%,280px);height:auto;aspect-ratio:1;background:white}
-.stageVpa{max-width:100%;overflow-wrap:anywhere;font-size:.85rem}
-.stageQrBody p{font-size:.82rem;margin:0}
+.onsite {background:#fff; border:1px solid #dfe4ce; border-radius:17px; padding:16px; gap:12px; box-shadow:0 5px 18px #34450c0a;}
+.onsite .summary {padding-bottom:12px; border-bottom:1px dashed #bdc7a7; align-items:center;}
+.onsite .summary > span {display:grid; gap:3px; font-size:12px; color:#646e4d;}
+.onsite .summary > span > small:first-child {font-size:12px; font-weight:700;}
+.onsite .summary strong {font-size:clamp(25px,6vw,34px); letter-spacing:-.04em; color:#314300;}
+.onsite p {font-size:14px; line-height:1.45;}
+.onsite .primary {width:100%; min-height:48px; border-radius:12px; font-size:15px;}
+.onsite .primary:disabled {opacity:.5; cursor:not-allowed;}
+.onsite .verify {border:0; padding:0; gap:12px;}
+.qrFrame {display:grid; place-items:center; padding:12px; border:1px solid #e3e8d6; border-radius:16px; background:#fafbf7;}
+.qrFrame img {width:min(100%,250px); height:auto; display:block;}
+.reviewState {display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:10px; border:1px solid #d6e2c2; border-radius:12px; padding:12px; background:#f4f8ea;}
+.reviewState strong {display:block; font-size:16px; margin-bottom:4px;}
+.reviewState small {display:block; margin-top:6px; font-size:12px; line-height:1.4;}
+.reviewIcon {display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#dbeebc; color:#345009; font-weight:800;}
+.onsite .refresh {font-size:13px; min-height:44px; justify-self:center; text-underline-offset:3px;}
+@media(max-width:390px){.onsite{padding:12px;}}
+
+.proofAccepted {padding:9px 11px; background:#eef7df; border-radius:9px; color:#345009;font-weight:650;}

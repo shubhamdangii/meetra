@@ -2,10 +2,11 @@
 // App-wide state: today's events, chosen city, saved plans, requested seats, toasts.
 import { AnimatePresence, motion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/lib/config";
 import { buildEvents, type CustomPlan, type MeetEvent, startOfToday, cityEventCounts, isDiscoveryEvent } from "@/lib/events";
 import { getSupabase } from "@/lib/supabase";
+import { afterWindowLoad } from "@/lib/after-window-load";
 import { absUrl, store } from "@/lib/store";
 import { BROWSING_CITY_KEY, chooseBrowsingCity, resolveBrowsingCity, mayAutoLocate, matchesBrowsingCity } from "@/lib/browsing-city";
 import { setCityCatalog, type City } from "@/lib/cities";
@@ -21,6 +22,7 @@ type Req = { id: string; name: string; friend: boolean; at: number };
 type Ctx = {
   ready: boolean;                       // false during the static pre-render; true in the browser
   cities: City[];
+  cityResolved: boolean;
   reloadCities: () => Promise<City[]>;
   catalogError: boolean;
   customLoaded: boolean;                // real events (from the database) have arrived
@@ -79,13 +81,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [cityError, setCityError] = useState(false);
   const [planError, setPlanError] = useState(false);
-  const [customLoaded, setCustomLoaded] = useState(false);
+  const [plansLoaded, setCustomLoaded] = useState(false);
+  const [cityResolved, setCityResolved] = useState(false);
+  const customLoaded = plansLoaded && cityResolved;
   const [today, setToday] = useState(() => new Date(0));
   const [browserCity, setCityState] = useState(CONFIG.defaultCity);
   const [manualCity, setManualCity] = useState<string | null>(null);
   const manualCityRef = useRef<string | null>(null);
   const [cities, setCities] = useState<City[]>([]);
   const city = resolveBrowsingCity(cities, manualCity, profileCity, browserCity);
+  const inCity = useCallback((event: MeetEvent) => matchesBrowsingCity(city, event.city), [city]);
   const selectCity = (slug: string, options?: { stayOnPage?: boolean }) => {
     chooseBrowsingCity(cities, slug, (chosen) => {
       manualCityRef.current = chosen;
@@ -95,9 +100,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       store.set("mt-city", chosen);
       setSoon(false);
     }, () => {
-      // Explore already filters its catalogue from this context. Keep its URL,
-      // search/filter state and scroll position when a different city is picked.
-      if (!options?.stayOnPage && path?.replace(/\/+$/, "") !== "/events") window.location.assign(absUrl("/"));
+      // Home and Explore already derive their event lists from this context.
+      // Switching city there must not reload the document or restart hydration.
+      const currentPath = path?.replace(/\/+$/, "") ?? "";
+      if (!options?.stayOnPage && currentPath !== "" && currentPath !== "/events") window.location.assign(absUrl("/"));
     });
   };
   const [saved, setSaved] = useState<string[]>([]);
@@ -155,7 +161,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try { localStorage.removeItem("mt-requests"); } catch { /* storage blocked */ }
     manualCityRef.current = store.get<string | null>(BROWSING_CITY_KEY, null);
     setManualCity(manualCityRef.current);
-    setReady(true);
+    startTransition(() => setReady(true));
     const selectedCity = (loadedCities: City[]) => {
       if (!alive) return;
       const chosen = store.get("mt-city", "");
@@ -163,15 +169,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const selected = loadedCities.some((x) => x.slug === chosen && x.is_live) ? chosen : first;
       setCityState(selected); if (selected) store.set("mt-city", selected);
     };
-    reloadCities().then(selectedCity).catch(() => setCityError(true));
+    reloadCities().then(selectedCity).catch(() => { if (alive) setCityError(true); }).finally(() => { if (alive) setCityResolved(true); });
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     if (!sb) { setPlanError(true); setCustomLoaded(true); }
     else loadEventCatalogue(from).then(({ data, error }) => {
       if (!alive) return;
-      setPlanError(!!error);
-      if (data) setCustom(data);
-      setCustomLoaded(true);
+      startTransition(() => {
+        setPlanError(!!error);
+        if (data) setCustom(data);
+        setCustomLoaded(true);
+      });
     }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
     return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
   }, [reloadCities]);
@@ -220,8 +228,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reloadHidden = useCallback(() => {
     getSupabase()?.from("hidden_templates").select("key").then(({ data }) => setHidden(new Set(((data ?? []) as { key: string }[]).map((r) => r.key))));
   }, []);
-  const eventDetailPage = /^\/(?:e\/|event(?:\/|$))/.test(path ?? "");
-  useEffect(() => { if (!eventDetailPage || CONFIG.samplePlans) reloadHidden(); }, [reloadHidden,eventDetailPage]);
+  // Only sample catalogues and the two template-management desks consume hidden keys.
+  // Guest visits should not issue a request for admin template visibility.
+  const templateManagerPage = /^\/(?:admin|host)(?:\/|$)/.test(path ?? "");
+  useEffect(() => { if (CONFIG.samplePlans || templateManagerPage) reloadHidden(); }, [reloadHidden, templateManagerPage]);
 
   // Admin "Refresh everyone's cache": when the site version in the database changes, this browser drops its saved
   // copies of the site (pages, code, photos) and reloads once. Logins and personal choices (city, saved plans) stay.
@@ -243,11 +253,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         window.location.reload();
       } catch {} finally { busy = false; }
     };
-    check();
-    const onShow = () => { if (document.visibilityState === "visible") check(); };
+    const stopInitialCheck = afterWindowLoad(check);
+    const onShow = () => { if (document.visibilityState === "visible") { stopInitialCheck(); void check(); } };
     document.addEventListener("visibilitychange", onShow);
     const t = setInterval(check, 5 * 60_000);
-    return () => { document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
+    return () => { stopInitialCheck(); document.removeEventListener("visibilitychange", onShow); clearInterval(t); };
   }, []);
   const data = useMemo(() => (ready ? buildEvents(today, custom, hiddenKeys, cities.filter((x) => x.is_live).map((x) => x.slug)) : { all: [], upcoming: [], past: [] }), [ready, today, custom, hiddenKeys, cities]);
   const discovery = useMemo(() => ({ upcoming: data.upcoming.filter(isDiscoveryEvent), past: data.past.filter(isDiscoveryEvent) }), [data]);
@@ -257,7 +267,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const refresh = () => setEventClock(Date.now());
-    refresh();
     const timer = setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
@@ -307,7 +316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value: Ctx = {
-    ready, cities, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
+    ready, cities, cityResolved, reloadCities, catalogError: cityError || planError, customLoaded, today, ...data, ...discovery, hiddenKeys, reloadHidden,
     byId,
     cityEventSummary: slug => {
       if (!customLoaded || planError) return null;
@@ -319,7 +328,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     city,
     setCity: selectCity,
     locateCity: canLocate && typeof navigator !== "undefined" && "geolocation" in navigator ? () => locate(true) : undefined,
-    inCity: (e) => matchesBrowsingCity(city, e.city),
+    inCity,
     isSaved: (id) => saved.includes(id),
     savedIds: saved,
     toggleSave: (id, showEmptyCard) => {
@@ -372,7 +381,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {ask && (
+        {ask?.reason && <CancelBooking ask={ask} reason={reason} change={setReason} answer={answer} />}
+        {ask && !ask.reason && (
           <motion.div className="cfm-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => answer(false)}>
             <motion.div className={`cfm ${tone.surface} ${ask.danger ? tone.red : tone.green}`} role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" onClick={(e) => e.stopPropagation()}
               initial={{ y: 60, scale: 0.9, rotate: -2, opacity: 0 }} animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
@@ -380,7 +390,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               <motion.span className="cfm-ic" aria-hidden="true" initial={{ scale: 0.3, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 12, delay: 0.08 }}>{ask.icon ?? (ask.danger ? "⚠️" : "🤔")}</motion.span>
               <h3 id="cfm-t">{ask.title}</h3>
               {ask.body && <p style={{color:"var(--popup-muted)"}}>{ask.body}</p>}
-              {ask.reason && <label className="field" style={{textAlign:"left"}}>Reason (optional)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Prefer not to say</option><option value="schedule">Schedule changed</option><option value="personal">Personal reasons</option><option value="transport">Travel or transport</option><option value="changed_mind">Changed my mind</option><option value="other">Other</option></select></label>}
+
               <div className="cfm-btns">
                 <button type="button" className="btn btn-white" onClick={() => answer(false)} autoFocus>{ask.cancel ?? "Go back"}</button>
                 <button type="button" className={`btn ${ask.danger ? "btn-danger" : "btn-ink"}`} onClick={() => answer(true)}>{ask.ok ?? "Yes"}</button>
@@ -391,4 +401,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
     </AppCtx.Provider>
   );
+}
+
+function CancelBooking({ask,reason,change,answer}:{ask:ConfirmOpts;reason:string;change:(value:string)=>void;answer:(ok:boolean)=>void}){
+  const [final,setFinal]=useState(false);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const keep=useRef<HTMLButtonElement>(null);
+  const armed=useRef(0);
+  useEffect(()=>{
+    const el=dialog.current;
+    if(!el)return;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  useEffect(()=>{keep.current?.focus({preventScroll:true});},[final]);
+  return <dialog ref={dialog} aria-labelledby="cancel-heading" aria-describedby="cancel-consequence" onCancel={e=>{e.preventDefault();answer(false);}}
+    style={{margin:"auto",width:"min(92vw,420px)",maxHeight:"85dvh",padding:"clamp(16px,5vw,24px)",background:"#fff",color:"#283a09",border:0,borderRadius:24,boxShadow:"0 18px 80px #18240544",textAlign:"left",overflowY:"auto",overscrollBehavior:"contain"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+      <strong style={{fontSize:12,letterSpacing:1.2,color:"#a11848"}}>{final?"FINAL CHECK":"YOUR BOOKING"}</strong>
+      <button className="btn btn-white btn-sm" type="button" aria-label="Close and keep booking" style={{minWidth:44,padding:0}} onClick={()=>answer(false)}>×</button>
+    </div>
+    <h3 style={{fontSize:"clamp(21px,5.8vw,26px)",lineHeight:1.14,margin:"12px 0"}} id="cancel-heading">{final?"Are you sure about this?":ask.title}</h3>
+    <p id="cancel-consequence" style={{fontSize:15,lineHeight:1.5,margin:"0 0 16px",color:"#465135"}}>{ask.body}</p>
+    {!final&&<label style={{display:"grid",gap:8,fontWeight:700,fontSize:14}}>Reason (optional)
+      <select style={{width:"100%",minWidth:0,minHeight:48,fontSize:16,color:"#243508",WebkitTextFillColor:"#243508",backgroundColor:"#f6f8ef",border:"1px solid #abb49b",borderRadius:14,padding:"10px 12px",colorScheme:"light"}} value={reason} onChange={e=>change(e.target.value)}><option value="">Prefer not to say</option><option value="schedule">Schedule changed</option><option value="personal">Personal reasons</option><option value="transport">Travel or transport</option><option value="changed_mind">Changed my mind</option><option value="other">Other</option></select></label>}
+    <div style={{display:"grid",gap:10,marginTop:18}}>
+      <button ref={keep} className="btn btn-sun" type="button" onClick={()=>answer(false)}>Keep my spot</button>
+      <button type="button" className="btn btn-white" style={{color:"#a11848",borderColor:"#ebbecb"}} onClick={()=>{
+        if(!final){armed.current=Date.now()+450;setFinal(true);}
+        else if(Date.now()>=armed.current)answer(true);
+      }}>{final?"Confirm cancellation":"Yes, cancel"}</button>
+    </div>
+  </dialog>;
 }

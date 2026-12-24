@@ -3312,7 +3312,6 @@ h1,h2,h3,.h2{font-weight:800;letter-spacing:-.04em}
 .cta-band{background:var(--olive);color:#fff}
 .cta-band .serif{color:var(--neon)}
 .cta-band p{color:rgba(255,255,255,.88)}
-.foot-wave path:first-child{fill:#9DAA78;fill-opacity:1}
 .adm-root,.hd{--neon:var(--tint);--hot:var(--terra)}
 .adm-root .btn-sun,.hd .btn-sun{box-shadow:none}
 .trend::before{background:rgba(242,53,134,.12)}

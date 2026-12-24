@@ -112,11 +112,16 @@ export function Gallery({ children, label, auto = 0, className = "" }: { childre
   // Slow auto-advance. Touch, pointer hover and keyboard focus pause the track.
   useEffect(() => {
     if (!auto || reducedMotion()) return;
+    const el = ref.current;
+    if (!el) return;
+    let visible = !("IntersectionObserver" in window);
+    const observer = "IntersectionObserver" in window ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }) : null;
+    observer?.observe(el);
     const t = setInterval(() => {
-      const el = ref.current; if (!el || hover.current || Date.now() < touchPauseUntil.current || document.hidden) return;
+      if (!visible || hover.current || Date.now() < touchPauseUntil.current || document.hidden || reducedMotion() || el.contains(document.activeElement)) return;
       if (el.scrollLeft >= el.scrollWidth - el.clientWidth - 8) el.scrollTo({ left: 0, behavior: "smooth" }); else step(1);
     }, auto);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); observer?.disconnect(); };
   }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

@@ -104,7 +104,7 @@ export default function MerchPage({ itemId }: { itemId?: string }) {
             {list.map((m, i) => {
               const b = !!back[m.id]; const joined = mine.find((x) => x.item === m.id);
               return (
-                <motion.article layout key={m.id} className="mx-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94 }}
+                <motion.article layout key={m.id} className="mx-card" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94 }}
                   transition={{ type: "spring", stiffness: 300, damping: 28, delay: Math.min(i, 8) * 0.03 }}>
                   <button type="button" className="mx-img" onClick={() => setOpen(m)} aria-label={`Open ${m.name}`}>
                     <AnimatePresence mode="wait" initial={false}>

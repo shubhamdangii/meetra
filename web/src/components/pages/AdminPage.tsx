@@ -118,6 +118,9 @@ function AdminWorkspace() {
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const tab = (isMain ? mainTabs : cityTabs).find(t => t === params.get("tab")) ?? "dashboard";
   const focusReq = params.get("req") ?? undefined;
+  const focusedPlan = params.get("plan") ?? undefined;
+  const returnEventId=Number(params.get("returnEvent"))||null;
+  const fromInbox = params.get("inbox") === "1";
   const reloadCity = cityOps.reload;
   useEffect(() => { if(team && !isMain) void reloadCity(); }, [tab, isMain, !!team, reloadCity]);
   const eventScope = isMain && tab === "events" ? readScope(params, eventKinds) : undefined;
@@ -156,13 +159,13 @@ function AdminWorkspace() {
   const setTab = useCallback((t: Tab, req?: string) => {
     setMoreOpen(false);
     setSectionSearch("");
-    changeView({ tab: t, req, filter: undefined, from: undefined, to: undefined, event: undefined });
+    changeView({ tab: t, req, inbox: undefined, filter: undefined, from: undefined, to: undefined, event: undefined, plan: undefined, create: undefined, unassigned: undefined, returnEvent: undefined });
   }, [changeView]);
   function openEvent(id: number) {
-    changeView({ tab: "events", event: String(id), req: undefined, filter: undefined, from: undefined, to: undefined });
+    changeView({ tab: "events", event: String(id), req: undefined, filter: undefined, from: undefined, to: undefined, plan: undefined, returnEvent:undefined });
   }
   function openScope(t: "events" | "requests", scope: DashboardEventScope | DashboardRequestScope) {
-    changeView({ tab: t, filter: scope.kind, from: scope.from, to: scope.to, dashCity: scope.city, event: undefined, req: undefined });
+    changeView({ tab: t, filter: scope.kind, from: scope.from, to: scope.to, dashCity: scope.city, event: undefined, req: undefined, plan: undefined, returnEvent:undefined });
   }
   const isAdmin = !!team;
   const mine = useCallback((e: MeetEvent) => !!team && (team.is_super || team.cities.includes(e.city)), [team]);
@@ -233,7 +236,7 @@ function AdminWorkspace() {
   };
 
   return (
-    <div className={"adm-root admin-v2"+(!isMain?" admin-v2-city":"")} ref={rootRef}>
+    <div className={"adm-root admin-v2 admin-v6"+(!isMain?" admin-v2-city":"")} ref={rootRef}>
       <header className="admin-v2-header">
         <Link href="/" className="admin-v2-brand" aria-label="Minglos home">{CONFIG.brand}<small>Admin workspace</small></Link>
         <div className="admin-v2-account">
@@ -262,13 +265,20 @@ function AdminWorkspace() {
         <Link className="admin-v2-exit" href="/events/">← Back to Minglos</Link>
       </nav>
       <section className="admin-v2-content">
+        {isMain && focusedPlan && ["payments","requests"].includes(tab) && <div className="adm-note"><b>{adminAll.find(e=>e.id===focusedPlan)?.title ?? focusedPlan}</b> · Event workspace <button type="button" className="btn btn-white btn-sm" onClick={()=>{const id=returnEventId || Number(focusedPlan.match(/^x(\d+)/)?.[1]);if(id)openEvent(id);else setTab("events");}}>← Back to event</button> <button type="button" className="adm-link" onClick={()=>setTab(tab)}>View all</button></div>}
         <div className="admin-v2-pagehead">
           <p className="admin-v2-kicker">{isMain ? "Admin desk." : "City desk."}</p>
           <h1 tabIndex={-1}>{title}</h1>
           <p className="admin-v2-description">{isMain ? (tab === "dashboard" ? "Manage your events, members and operations in one place." : "Main admin · All cities") : team!.cities.map(cityName).join(", ")}</p>
           {isHost && <Link className="admin-host-switch btn btn-white btn-sm" href="/host/">Switch to Host desk →</Link>}
         </div>
-      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+        {isMain && tab === "dashboard" && <section className="admin-v6-start" aria-label="Event operations">
+          <div className="admin-v6-welcome"><div><h2>Let’s bring people together.</h2><p>Create an event, assign a host and manage bookings from here.</p></div><button type="button" className="admin-v6-create" onClick={()=>changeView({tab:"events",create:"1",unassigned:undefined,event:undefined,plan:undefined,filter:undefined,from:undefined,to:undefined,req:undefined})}>＋ Create event</button></div>
+          <div className="admin-v6-actions">
+            {([{key:"events",title:"Assign hosts",sub:"Upcoming events without a host"},{key:"requests",title:"Seat approvals",sub:"Review pending bookings"},{key:"payments",title:"Track payments",sub:"Payment and refund status"}] as const).map(item=><button type="button" key={item.key} onClick={()=>item.key==="events"?changeView({tab:"events",unassigned:"1",create:undefined,event:undefined,plan:undefined,filter:undefined,from:undefined,to:undefined,req:undefined}):setTab(item.key)}><span className="admin-v6-action-icon"><NavIcon tab={item.key==="events"?"hosts":item.key}/></span><span><b>{item.title}</b><small>{item.sub}</small></span><span aria-hidden="true">›</span></button>)}
+          </div>
+        </section>}
+      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "merch" && isMain ? <AdminMerch /> : tab === "users" && isMain ? <AdminUsers key={String(fromInbox)} todayFirst={fromInbox} openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}
@@ -279,23 +289,29 @@ function AdminWorkspace() {
             openRequests={(scope) => openScope("requests", scope)}
           />
         : tab === "dashboard" && !isMain ? <CityOperations all={cityOps} cities={team!.cities} navigate={setTab}/>
-        : tab === "approvals" && isMain ? <AdminApprovals focus={focusReq} goBrands={() => setTab("brands")} />
-        : tab === "payments" && isMain ? <AdminPayments goApprovals={(r) => setTab("approvals", r)} />
+        : tab === "approvals" && isMain ? <AdminApprovals key={String(fromInbox)} waitingForMe={fromInbox} focus={focusReq} goBrands={() => setTab("brands")} />
+        : tab === "payments" && isMain ? <AdminPayments key={focusedPlan ?? "all"} initialEvent={focusedPlan} goApprovals={(r) => setTab("approvals", r)} />
         : tab === "events" && isMain ? <AdminEvents
+            createRequested={params.get("create")==="1"}
+            unassignedRequested={params.get("unassigned")==="1"}
+            consumeShortcut={()=>changeView({create:undefined,unassigned:undefined},true)}
             dashboardScope={eventScope}
             clearScope={() => setTab("events")}
             eventId={Number(params.get("event")) || null}
             selectEvent={(id) => changeView({ event: id ? String(id) : undefined }, true)}
             goApprovals={(r) => setTab("approvals", r)}
+            goRequests={(ref,id) => changeView({tab:"requests",plan:ref,returnEvent:String(id),event:undefined,filter:undefined,from:undefined,to:undefined,req:undefined})}
+            goPayments={(ref,id) => changeView({tab:"payments",plan:ref,returnEvent:String(id),event:undefined,filter:undefined,from:undefined,to:undefined,req:undefined})}
           />
-        : tab === "hosts" ? (isMain ? <AdminHostsDesk applications={applications} goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts />)
+        : tab === "hosts" ? (isMain ? <AdminHostsDesk key={String(fromInbox)} showApplications={fromInbox} applications={applications} goApprovals={(r) => setTab("approvals", r)} /> : <AdminHosts key={String(fromInbox)} pendingOnly={fromInbox} />)
         : tab === "team" && isMain ? <AdminTeamDesk goApprovals={(r) => setTab("approvals", r)} />
         : tab === "activity" && isMain ? <AdminActivity />
         : tab === "brands" && isMain ? <AdminBrands />
         : tab === "door" ? <AdminCheckIn plans={adminAll.filter((e) => mine(e) && e.day >= -1 && e.day <= 1)} /> : tab === "interest" ? <AdminInterest cities={team!.is_super ? null : team!.cities} />
-        : <SeatRequests key={requestScope ? "dashboard" : "requests"} dashboardScope={requestScope} onCapacity={isMain ? ref => { const id=Number(ref.match(/^x(\d+)/)?.[1]); if(id)openEvent(id); else setTab("events"); } : undefined} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
+        : <SeatRequests key={focusedPlan ?? (requestScope ? "dashboard" : "requests")} initialEvent={focusedPlan} dashboardScope={requestScope} onCapacity={isMain ? ref => { const id=Number(ref.match(/^x(\d+)/)?.[1]); if(id)openEvent(id); else setTab("events"); } : undefined} clearScope={() => setTab("requests")} cities={team!.is_super ? null : team!.cities} />}
       </section>
     </div>
   );
 }
+
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { eventSeriesKey, eventUrl, fmtWhen, startsAt } from "@/lib/events";
 import { lockScroll } from "@/lib/scrollLock";
 import { nextPlans } from "@/lib/next-plans";
@@ -105,13 +105,16 @@ export default function WeekendScrollCard() {
       audio.current = null;
     };
   }, []);
-  const uniquePlans = new Set<string>();
-  const plans = nextPlans(upcoming.filter(inCity)).filter(event => {
-    const key = eventSeriesKey(event);
-    if (uniquePlans.has(key)) return false;
-    uniquePlans.add(key);
-    return true;
-  }).slice(0, 3);
+  const plans = useMemo(() => {
+    if (!ready || !customLoaded) return [];
+    const uniquePlans = new Set<string>();
+    return nextPlans(upcoming.filter(inCity)).filter(event => {
+      const key = eventSeriesKey(event);
+      if (uniquePlans.has(key)) return false;
+      uniquePlans.add(key);
+      return true;
+    }).slice(0, 3);
+  }, [upcoming, inCity, ready, customLoaded, open]);
 
   const hasPlans = plans.length > 0;
   useEffect(() => {

@@ -277,8 +277,27 @@
   padding-inline: 10px;
 }
 
+.landing-plan-summaries,
+.landing-plan-date-links {
+  display: grid;
+  min-width: 0;
+  text-align: center;
+}
+
+.landing-plan-summaries > div,
+.landing-plan-date-links > * {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.landing-plan-summaries > [aria-hidden="true"],
+.landing-plan-date-links > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
 .landing-carousel .deck-info {
-  min-height: 116px;
   margin-top: 12px;
 }
 
@@ -287,6 +306,56 @@
   margin-top: 4px;
 }
 
-.landing-carousel .deck-nav {
-  margin-top: 8px;
+.landing-carousel :is(.deck-nav, .laptop-plan-actions) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  width: min(100%, 350px);
+  margin: 8px auto 0;
+  gap: clamp(8px, 3vw, 14px);
+}
+
+.landing-carousel :is(.deck-nav, .laptop-plan-actions) > a {
+  min-width: 0;
+  padding-inline: 8px;
+  font-size: clamp(13px, 3.7vw, 15px);
+  text-align: center;
+  white-space: normal;
+  min-height: 48px;
+}
+
+.landing-carousel :is(.deck-nav, .laptop-plan-actions) > a svg {
+  flex-shrink: 0;
+}
+
+/* Use the same offset and tile clipping as the photo, including rounded edges. */
+.circular-carousel__title-surface {
+  container-type:inline-size;
+  position:absolute;
+  pointer-events:none;
+}
+
+.circular-carousel__front-title {
+  position:absolute;
+  inset:auto 0 0;
+  box-sizing:border-box;
+  pointer-events:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1.5cqw;
+  height:17%;
+  padding:0 3%;
+  white-space:nowrap;
+  background:var(--neon,#f3ff25);
+  color:#141414;
+  border-top:1px solid #181818;
+  font:900 20px/1.1 var(--body,sans-serif);
+  font-size:clamp(15px,var(--title-size),29px);
+  letter-spacing:-0.025em;
+  text-align:center;
+}
+
+.circular-carousel__front-name {
+  overflow:hidden;
+  text-overflow:ellipsis;
 }

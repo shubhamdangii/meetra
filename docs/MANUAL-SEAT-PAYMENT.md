@@ -1,4 +1,4 @@
-# Temporary manual merchant UPI – staging proposal
+# Temporary manual merchant UPI – release workflow
 Cashfree/Razorpay online checkout is paused. Existing historical gateway transactions, captures, refunds and audit records remain. Do not delete, fake or relabel an old live/test gateway payment. An unresolved created/paid gateway row blocks a second payment; reconcile it through the provider first.
 
 ## Guest experience
@@ -19,4 +19,4 @@ Cashfree/Razorpay online checkout is paused. Existing historical gateway transac
 - Apply migration `20261223140000_manual_seat_payment_workflow.sql` in **isolated staging only** after reviewing its exact SQL. It changes future paid event modes to WhatsApp, disables new online checkout and legacy staging QR RPC, adds private quote/receipt status and manual refund tracking, and preserves existing historical payment records.
 - No actual QR, payment credentials, member personal data or real bank transaction are in this patch. Use synthetic actors/references for tests. Do not send real WhatsApp/email messages in CI.
 - Run isolated DB test and desktop/mobile member/admin browser tests in the staging CI workflow. Separate live staging deployment and staging database migration require staging-specific credentials; never send them in chat or commit them.
-- Production activation requires approved staging acceptance, production SQL review, official merchant account/QR verification and merchant cancellation/refund reconciliation process. Deploy updated booking email function separately only with the correct environment configuration. Do not claim that an email or WhatsApp was sent merely because a draft opened.
+- Production activation requires approved staging acceptance, production SQL review, official merchant account/QR verification and merchant cancellation/refund reconciliation process. The separate checkout pause migration has already been executed before this UI rollout; keep it in migration history. Do not run the full migration twice. Deploy updated booking email function separately only with the correct environment configuration. Do not claim that an email or WhatsApp was sent merely because a draft opened.

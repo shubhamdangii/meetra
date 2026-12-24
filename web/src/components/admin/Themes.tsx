@@ -1,4 +1,5 @@
 "use client";
+import {CityPhotoPicker} from "./CityPhotoPicker";
 import {useRef,useState} from "react";
 import {effective,months,themes,original,valid,type Setting,type ThemeMode} from "@/lib/site-themes";
 import {typeCover} from "@/lib/events";
@@ -32,7 +33,7 @@ export function AdminThemes(){
     try {
       const result=await call<Setting>("admin_set_homepage_theme",{p_mode:next.mode,p_month:next.month,p_revision:setting.revision});
       if(valid(result)){
-        saved(result); edit(null); say("Saved on staging. Open homepages update automatically.");
+        saved(result); edit(null); say("Theme saved. Open homepages update automatically.");
       }else{
         say("Save not confirmed. Check the active theme before retrying.");
         await refresh();
@@ -42,7 +43,7 @@ export function AdminThemes(){
   if(!setting)return <div role="status">{failed?"Theme settings unavailable.":"Loading theme settings…"} {failed&&<button className="btn btn-white" onClick={refresh}>Retry</button>}</div>;
   return <section className="mg-themes" aria-label="Homepage themes">
     <div className="mt-live">
-      <div><small>STAGING · ALL CITIES</small><h2>Homepage theme</h2>
+      <div><small>LIVE · ALL CITIES</small><h2>Homepage theme</h2>
         <p aria-live="polite">Active · {label(setting.mode)} · <b>{month?themes[month-1].name:"Original Minglos"}</b></p>
       </div>
       <a href={(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/"} target="_blank" rel="noopener">Open homepage ↗</a>
@@ -82,5 +83,6 @@ export function AdminThemes(){
         <button className="btn btn-sun" disabled={busy||!!stale||failed||!dirty} onClick={()=>void save(choice)}>{busy?"Applying…":"Apply theme"}</button>
       </div>
     </div>
+    <CityPhotoPicker setting={setting} saved={saved}/>
   </section>;
 }

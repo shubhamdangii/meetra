@@ -3,9 +3,9 @@ import {useEffect, useState, useCallback, useRef} from "react";
 import { getSupabase } from "@/lib/supabase";
 import { effective, indiaDate, original, valid, type Setting } from "@/lib/site-themes";
 
-export function useTheme() {
-  const [setting,setSetting]=useState<Setting|null>(null);
-  const [date,setDate]=useState(()=>indiaDate());
+export function useTheme(initial?:Setting,initialTime?:number) {
+  const [setting,setSetting]=useState<Setting|null>(initial??null);
+  const [date,setDate]=useState(()=>indiaDate(initialTime));
   const [failed,setFailed]=useState(false);
   const notify=useRef<BroadcastChannel|null>(null);
   const accept=useCallback((value:unknown)=>{
@@ -17,7 +17,7 @@ export function useTheme() {
     const db=getSupabase();
     if(!db)return;
     try {
-      const {data,error}=await db.from("homepage_theme").select("mode,month,revision").single();
+      const {data,error}=await db.from("homepage_theme").select("mode,month,revision,photo_order").single();
       if(error || !valid(data)) setFailed(true);
       else accept(data);
     } catch { setFailed(true); }

@@ -12,7 +12,7 @@ function PlanPlaceholder() {
 // /saved/ - "Your plans": seat requests with their status, door passes,
 // calendar files, past plans and saved-for-later.
 import { bookingJourney } from "@/lib/booking-journey";
-import { cancellationNotice } from "@/lib/booking-cancellation";
+import { BOLLYTECH_REF, cancellationNotice } from "@/lib/booking-cancellation";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { nextPlanAfterCancellation } from "@/lib/next-plans";
@@ -51,9 +51,9 @@ export default function SavedPage() {
 
   // Logged in: the database is the truth. Logged out: requests saved on this device.
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
-    ? rows.filter((r) => r.status !== "cancelled").map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
+    ? rows.filter((r) => r.status !== "cancelled" && (r.plan_ref !== BOLLYTECH_REF || r.status !== "declined")).map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
-  const cancelled = (rows ?? []).filter(r => r.status === "cancelled");
+  const cancelled = (rows ?? []).filter(r => r.status === "cancelled" || (r.plan_ref === BOLLYTECH_REF && r.status === "declined"));
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
   const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
@@ -73,18 +73,18 @@ export default function SavedPage() {
     const e = byId(r.plan_ref);
     let cancellationReason: string | null = null;
     const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: r.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType)}` });
+      body: `${e?.title ?? "This plan"}.${cancellationNotice(r, e?.priceType, r.plan_ref)}` });
     if (!ok) return;
     const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", r.id).eq("status", r.status).select("id");
     if (error) return toast("Couldn't cancel: " + error.message);
     if (!data?.length) { reload(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
-    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
+    setRows((l) => l && l.map((x) => (x.id === r.id ? { ...x, status: "cancelled" } : x))); setChosenTab("past"); reload(); if (r.plan_ref===BOLLYTECH_REF) toast("Booking cancelled. Check your payment review below."); else showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) }); buzz();
     } catch { toast("Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
 
   return (
-    <div className="wrap your-plans">
+    <div className="wrap your-plans" data-compact-footer data-page-pending={loading || !customLoaded ? "true" : undefined}>
       <section className="yp-heading">
         <div><h1>Your plans</h1><p>Bookings, passes and saved events.</p></div>
         {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">💬 All chats</Link>}
@@ -112,21 +112,23 @@ export default function SavedPage() {
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
           : <PlanRow key={e.id} e={e} r={r} i={i} past />)}</div> : !cancelled.length && <Empty title={guest ? "Log in to view your booking history" : "No past plans yet"}>{guest ? <>See your completed and cancelled bookings.<div>{logIn}</div></> : <>After your first meetup, come back here to leave a review.<div>{find}</div></>}</Empty>)}
         {past.length > historyLimit && <button className="btn btn-white" onClick={() => setHistoryLimit(n => n+10)}>Load more past plans ({past.length-historyLimit})</button>}
-        {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Cancelled bookings">
-          <div className="yp-section-head"><h2>Cancelled bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
+        {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Closed bookings">
+          <div className="yp-section-head"><h2>Closed bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
           <div className="plan-list past">{cancelled.slice(0,cancelledLimit).map(r => {
             const event = byId(r.plan_ref);
+            const label = r.status === "declined" ? "Declined" : r.auto_closed_at ? "Payment window expired" : "Cancelled";
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
             return <article key={r.id} className="plan-row is-past">
-              {event ? <HistoryHeader e={event} label="Cancelled" /> : <div className="plan-txt">
-                <b>Booking #{r.id}</b><span className="plan-status yp-neutral">Cancelled</span>
+              {event ? <HistoryHeader e={event} label={label} /> : <div className="plan-txt">
+                <b>Previous booking</b><span className="plan-status yp-neutral">{label}</span>
               </div>}
-              {refund && <p className="paid-tag">{refund}</p>}
+              {!r.is_complimentary && r.plan_ref===BOLLYTECH_REF && (r.status==="cancelled" || !!r.refund_status) ? <ManualSeatPayment key={r.id} id={r.id}/>:refund && <p className="paid-tag">{refund}</p>}
+              {r.status==="declined" && !r.refund_status && <p className="plan-note">If you paid against this booking, contact support to reconcile it.</p>}
               <p className="plan-note">This booking no longer holds a seat.</p>
             </article>;
           })}</div>
-        {cancelled.length > cancelledLimit && <button className="btn btn-white" onClick={() => setCancelledLimit(n => n+10)}>Load more cancelled bookings</button>}</section>}
+        {cancelled.length > cancelledLimit && <button className="btn btn-white" onClick={() => setCancelledLimit(n => n+10)}>Load more closed bookings</button>}</section>}
       </section>
       <section hidden={tab !== "saved"} aria-label="Saved events">
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
@@ -250,10 +252,11 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
-      {!past && r && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
+      {!past && r && e.id!==BOLLYTECH_REF && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
-      {!past && unpaid && paymentOpen && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
+      {!past && unpaid && paymentOpen && e.id!==BOLLYTECH_REF && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
       {!past && unpaid && r && <ManualSeatPayment key={r.id} id={r.id} onConfirmed={onPaid} />}
+      {r?.is_complimentary && <p className="paid-tag">Complimentary creator pass · ₹0</p>}
       {r?.paid_at && <p className="paid-tag">💳 Paid{r.paid_amount ? " " + rupees(r.paid_amount) : ""}{r.refund_status === "refunded" ? " · refunded ↩" : r.refund_status === "pending" ? " · refund processing ↩" : r.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
       {!past && confirmed && <div className="plan-acts">
         <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>View pass →</Link><CommunityChatLink planRef={e.id} /></div>
@@ -265,7 +268,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
       {past && confirmed && <div className="yp-actions"><CommunityChatLink planRef={e.id} /></div>}
       {!past && r?.status === "waitlisted" && <p className="plan-note">Once a seat opens, our team will review your request. Please also check your Spam, Junk or Promotions folder for email updates.</p>}
       {!past && r?.status==="pending" && <WaitlistOffer requestId={r.id}/>}
-      {!past && r?.status === "pending" && <p className="plan-note">{manual ? "Your seat is not confirmed yet. Once approved, check Your Plans, WhatsApp or email for the official payment instructions. You do not need to fill in a transaction number." : "Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder."}</p>}
+      {!past && r?.status === "pending" && <p className="plan-note">{r.is_complimentary ? "Your creator request is awaiting host or Minglos approval. Your entry QR unlocks after approval. No payment needed." : manual ? "Your seat is not confirmed yet. Once approved, check Your Plans, WhatsApp or email for the official payment instructions. You do not need to fill in a transaction number." : "Your seat is not confirmed yet. Once our team approves, check Your plans and your verified email for the next steps. Please also check your Spam, Junk or Promotions folder."}</p>}
       {!past && r?.status === "attended" && <p className="plan-note">You&apos;re checked in. Have the best time 💜</p>}
       {past && <ReviewBox event={e} booking={r} />}
       {!past && r && r.status !== "declined" && r.status !== "attended" && onCancel && <button className="linkish plan-cancel" disabled={cancelling} onClick={() => onCancel(r)}>{r.status === "approved" ? "I can't make it" : "Cancel my spot"}</button>}
@@ -278,3 +281,4 @@ function BookingJourney({e,r,paymentOpen}:{e:MeetEvent;r:MyRequest;paymentOpen:b
   if(!progress)return null;
   return <section className="booking-journey" aria-label="Booking journey"><h3>Booking journey</h3><ol>{progress.steps.map((step,i)=><li key={step.label} data-state={step.state} aria-current={step.state==="current"?"step":undefined}><span className="journey-dot" aria-hidden="true">{step.state==="done"?"✓":step.state==="current"?"●":i+1}</span><span>{step.label}</span><span className="sr">: {step.state}</span></li>)}</ol><small>{progress.note}</small></section>;
 }
+

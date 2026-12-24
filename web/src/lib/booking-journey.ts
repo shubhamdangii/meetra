@@ -11,6 +11,7 @@ export function bookingJourney(event:{price:number;priceType:string;paymentMode?
   ];
   if(paidEvent)steps.push({label:"Payment & verification",state:approved?(paid?"done":paymentOpen?"current":"locked"):"locked"});
   steps.push({label:request.status==="attended"?"Checked in":"QR pass",state:pass?"done":"locked"});
-  const note = request.status==="waitlisted"?"Waiting for an available seat":!approved?"Awaiting team approval":pass?"Your pass is ready":paymentOpen?"Pay only after official QR instructions; Minglos verifies and confirms your seat":"Payment is not available yet";
+  const note = request.status==="waitlisted"?"Waiting for an available seat":!approved?"Awaiting team approval":pass?"Your pass is ready":paymentOpen?"Awaiting official payment instructions and verification":"Payment is not available yet";
   return {steps,note:request.status==="attended"?"You are checked in":note};
 }
+

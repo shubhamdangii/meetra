@@ -17,7 +17,8 @@ export default function Page() {
         <h2 style={{marginTop: "1.5rem"}}>Before you pay</h2>
         <p>Requesting a seat is free. Paid reservations become payable after approval. Review the event price, inclusions, date and venue status before paying.</p>
         <h2 style={{marginTop: "1.5rem"}}>Guest cancellation</h2>
-        <p>To cancel, open <Link href="/saved/">Your plans</Link> and choose the cancellation option. Paid reservations are non-refundable once paid subject to applicable law.</p>
+        <p>To cancel, open <Link href="/saved/">Your plans</Link> and choose the cancellation option. Paid reservations are non-refundable once paid subject to applicable law, except where a specific event policy says otherwise.</p>
+        <p><strong>BollyTech, Bhilwara (26 December 2026):</strong> If you cancel your booking, Minglos aims to return the full verified payment within 24 hours of cancellation. Bank processing times may vary. You may rejoin up to twice if registration is still open; a new booking requires a separate payment. Check Your Plans for each booking’s refund status.</p>
         <h2 style={{marginTop: "1.5rem"}}>If the organiser cancels</h2>
         <p>If Minglos or the host cancels the event, Minglos initiates a full refund within 3–5 working days of cancellation. This is when the refund is started. The date the money reaches your account depends on your bank or payment provider. Check <Link href="/saved/">Your plans</Link> for updates. If there is no update after five working days, email support with your event name and booking reference.</p>
         <h2 style={{marginTop: "1.5rem"}}>Payment problems</h2>

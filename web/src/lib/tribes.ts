@@ -8,6 +8,12 @@ export const TRIBES = [
   { id: "creative", name: "Creative souls", icon: "🎨", categories: ["art","film","music","dance","workshop","books"] },
 ] as const;
 export const SOLO_TAG = "Come Alone Club";
+
+// Older listings can carry the Solo friendly label instead of the Club tag.
+// Use both in the archive while keeping upcoming booking eligibility unchanged.
+export function isPastSoloEvent(tags: string[]) {
+  return isSoloEvent({ tags }) || tags.some(tag => tag.trim().toLowerCase() === "solo friendly");
+}
 export function isSoloEvent(e: { tags: string[] }) {
   return e.tags.some(t => t.trim().toLowerCase() === SOLO_TAG.toLowerCase());
 }

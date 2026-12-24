@@ -1,0 +1,54 @@
+name: Manual payment release checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/src/components/pages/EventPage.tsx'
+      - 'web/src/components/pages/SavedPage.tsx'
+      - 'web/src/lib/razorpay.ts'
+      - 'web/tests/unit/payment-pause.spec.ts'
+      - 'web/src/components/ManualSeatPayment*'
+      - 'web/src/components/admin/SeatRequests.tsx'
+      - 'supabase/migrations/20261223140000_manual_seat_payment_workflow.sql'
+      - '.github/workflows/payment-pause-checks.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Verify isolated database workflow
+        run: |
+          npm install --prefix "$RUNNER_TEMP/manual-payment-pg" --no-save --ignore-scripts --no-audit @electric-sql/pglite@0.3.14
+          PGLITE_MODULE="$RUNNER_TEMP/manual-payment-pg/node_modules/@electric-sql/pglite/dist/index.js" node tests/audit/manual-seat-payment-db.mjs
+      - name: Build local-only static export
+        env:
+          NEXT_PUBLIC_BASE_PATH: /meetra
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Admin manual payment on mobile and desktop
+        env:
+          HOST_PLAYWRIGHT_CHROMIUM: "1"
+          ADMIN_TEST_BASE_PATH: /meetra
+          PROFILE_FILTER: 'manual UPI admin'
+        run: node tests/audit/admin-desk-regression.cjs
+      - name: Member payment and pass gating on mobile and desktop
+        env:
+          BOOKING_BASE_PATH: /meetra
+          PROFILE_FILTER: 'manual UPI booking'
+        run: node tests/audit/booking-regression.cjs

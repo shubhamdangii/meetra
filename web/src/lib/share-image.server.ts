@@ -8,9 +8,8 @@ const publicDir = path.resolve("public");
 
 async function coverBytes(source: string) {
   const url = new URL(source);
-  const site = new URL(CONFIG.siteUrl + "/");
-  if (url.origin === site.origin && url.pathname.startsWith(site.pathname)) {
-    const file = path.resolve(publicDir, "./" + decodeURIComponent(url.pathname.slice(site.pathname.length)));
+  if (url.origin === CONFIG.siteUrl) {
+    const file = path.resolve(publicDir, "." + decodeURIComponent(url.pathname));
     if (!file.startsWith(publicDir + path.sep) || (await stat(file)).size > maxBytes) throw new Error("Invalid public cover");
     return readFile(file);
   }
@@ -41,7 +40,7 @@ export async function shareImageResponse(source?: string) {
   let image;
   if (!source || new URL(source, CONFIG.siteUrl).pathname === "/og.png") return brandShareImageResponse(BRAND_PREVIEWS.event);
   try {
-    image = await shareJpeg(await coverBytes(source ? new URL(source.startsWith("/") && !source.startsWith("//") ? source.slice(1) : source, CONFIG.siteUrl + "/").href : CONFIG.siteUrl + "/og.png"));
+    image = await shareJpeg(await coverBytes(source ? new URL(source, CONFIG.siteUrl).href : CONFIG.siteUrl + "/og.png"));
   } catch {
     return brandShareImageResponse(BRAND_PREVIEWS.event);
   }

@@ -478,3 +478,126 @@ The permission decision is now browser-local per signed-in account; existing loc
 - [x] Storyboard, Photo Booth, Photo Diary are bounded, guest photos open in the full-size viewer with navigation and Escape; refresh retains the album _(public)_ - same 3 browser scenarios, screenshots `compact-past-{320,393,1366}.png` and `compact-album-{320,393,1366}.png`.
 - [x] Uploaded captions remain visible; an attendee does not get edit controls and the authorized host check exposes caption/removal controls _(member/host)_ - isolated browser `compact past uploaded captions and host controls`, no database writes.
 - [ ] Physical devices and real host photo upload/edit/delete, payments, booking/admin notifications: not part of this layout change; no live data touched.
+
+## Production release candidate: host, reviews, and unique past photos (19 Dec 2026 IST)
+- [x] TypeScript and local production-mode Next.js static build passed.
+- [x] Isolated Chromium host regression: 6/6 — completed event summary and compact profile at 393/1280px, long profile content at 320/820px, including overflow checks.
+- [x] Isolated Chromium memories/reviews regression: 5/5 — unique compact albums at 393/1366px, uploaded captions and host controls, compact real-review slider at 393/1366px.
+- [x] Earlier staging CI WebKit passed six ordinary host dashboard/profile cases; its long-text check failed. The candidate corrects the long-text spacing and waits for layout stability; Chromium checks now pass. Final-candidate WebKit and physical devices have not been verified.
+- [x] No live data writes or database migrations. Album images are deduplicated across groups. The December 13 event had no event-linked uploads in the inspected data; unrelated imagery is not assigned to that event.
+- [ ] Production publish and live smoke verification are separate from these local candidate results.
+
+## Landing host introductions (19 Dec 2026 IST)
+- [x] Live public_hosts read confirmed empty bios for Shivang (142) and Akshita (191) and a nonempty Simran (189) bio. Event titles verify the short fallback text; no database writes.
+- [x] Local production export and isolated Chromium `landing host introductions` at 320, 393, 1366px: 3/3 passed after reproducing the missing description. Verified text, own-bio precedence, equal card heights, and no card overflow. Screenshots: host-intros-{320,393,1366}.png.
+- [ ] Physical devices and final WebKit not tested; authenticated booking and host flows not touched.
+
+## Discover card viewport and artwork (19 Dec 2026 IST)
+- [x] Root cause: image containment left blank side panels; a fixed 420px mobile minimum deck hid the swipe actions behind fixed navigation. The deck now sizes against the visual viewport, header and navigation; image cover fills the photo area and the rounded card contains its details.
+- [x] Local Next.js static build/typecheck passed. Isolated Chromium layout checks: 8/8 at 320x568, 360x640, 393x667, 393x844, 430x740, 390x844, 1024x768, 1366x768. The loaded image fills both dimensions, all three action buttons have at least 44px height, voting note stays above navigation, and there is no horizontal overflow nor uncaught browser error. Screenshots: `discover-layout-{width}x{height}.png`.
+- [x] Independent review checked sizing and unchanged vote logic; compact empty-state layout added. Mocked 320px interaction suite passed: flip, save/pass, swipe, undo, failed vote recovery, ranking and Create This.
+- [ ] Physical iPhone Safari/Android devices, real account vote writes and host event creation not tested. No live database writes. Live publish and smoke are separate checks.
+- [x] Follow-up: the 390px isolated interaction suite passed including malformed rankings, idea submission, city switch, and account isolation. On laptops the ranking now fits all five rows at 1024x768; the flip-card faces are separated by a minimal Z offset to restore pointer hits (isolated real mouse regression).
+- [x] Updated production `tests/regression/navigation-discover-footer.test.cjs --browser` to require image cover and viewport-dependent sizing rather than the retired fixed oversized card; history restoration, image fallback, city footer and Chromium at 320x568, 390x844, 1440x900 passed.
+
+
+### 2026-12-19 — Progressive page loading / performance
+- Before: live Explore initially showed only the full-screen Loading Minglos overlay; a source regression failed against the root layout with PagePresentation, and the baseline static HTML included the blocking overlay.
+- Remove the root presentation gate; retain each page's own loading/error and authentication guards. Disable automatic speculative Next Link prefetch in shared cards, home and desktop nav. Skip hidden-template RPC on public routes unless sample plans enabled; preserve management routes.
+- Local Next static export succeeded. New regression passed on Chromium at 393×667 and 1366×768 across Explore, Discover, Login, Host, Saved and Admin (12 checks), with catalogue calls intentionally held pending. Desktop navigation remained visible; hidden-template RPC is absent on public routes and retained in admin/host. Navigation/Discover/footer regression and default-config checks passed. No real user data changed.
+- Production export workflow runs the new browser regression before publishing to the custom domain. Local build used a synchronized subset of source and a /meetra path; production workflow verifies the complete root-path export. Physical phone timing and measured production speed gains are not yet verified.
+
+
+### 2026-12-19 — Discover laptop zoom / resource optimization
+- Fail-first on earlier export at 1280×650 CSS viewport: photo was 120 px, 2 hidden deck image elements. Final local Chromium export measured 228 px photo, visible voting controls (bottom 613 px), zero hidden deck image elements. 1024×600, 1366×768, 1600×850, 834×700, 393×667, 390×844, 320×568 also pass geometry checks. Browser screenshots `/tmp/minglos-discover-{width}-{height}.png`.
+- Browser test verifies card image, no horizontal overflow, front/back, pass/undo, vote/undo, five ranking items at all eight sizes, plus real mouse/touch gesture checks on 1366 desktop and three mobile sizes (mocked API, no real votes or user data altered).
+- Local catalogue image build: aggregate smallest available derivatives decreased from 12,185 KB to 8,211 KB for 861 source images; original sources unchanged. This is generated-resource size, not actual page transfer time. Legacy style bundle 374,446 to 347,580 bytes on local build, keep cascade order. QR library now imported only when login/door pass needs it, guard old QR requests. Reuse only exact-version CSS in service worker; API remains network-only. Coalesce concurrent private reads by client+user; preserve immediate own vote count refresh and poll external counts every 10 seconds instead of 5.
+- Resource safeguard tests, existing navigation/footer browser regression, 12 progressive-load route browser checks, local TypeScript and export passed. Independent review addressed small laptop/tablet action positioning and asynchronous QR race; CI runs regressions against complete production export. Physical phone/WebKit timing, real account/QR/booking and notification chains NOT tested; no writes to live data. No claimed production elapsed-time measurement.
+
+
+### 19 Dec 2026 - Faster global city selection and route first paint
+- [x] `web/tests/regression/initial-interaction-speed.test.cjs`: before change failed on city selector waiting for both catalogue and images; after change passes. Production-style localhost export on Pixel Chromium 390px and desktop 1366px: both held catalogue and city covers, city dialog/search usable in 273ms/218ms including search interactions; covers load after release, Escape closes, no page errors. WebKit 390px/1366px passes the same checks. Merch cards visible without hydration. Guest host initial scripts do not contain host_my_events.
+- [x] `web/tests/audit/admin-desk-regression.cjs` filtered host completed-events summary: 320/393/1280px pass with isolated backend fixtures, no live account mutations. Local typecheck and Next static export pass. Independent review completed; city retry and lazy dashboard failure recovery retained.
+- [ ] Full live authenticated booking, payment, push and multi-role lifecycle not run: this release changes loading/UI only and does not create bookings or notify admins.
+- Live route speed scan records browser navigation timings separately from connection establishment; actual-user field data unavailable because CrUX key is not configured. HTTP 429 on burst scan excluded from speed medians; retry scan runs with lower concurrency.
+
+### Landing hero carousel event dates — 2026-12-19
+- [x] Fail-first source check, then passing check and TypeScript typecheck. Removed previous, pause and next controls; recorded dates display in India time; unknown dates omitted. Photo lightbox, swipe, keyboard and automatic rotation retained; reduced motion and focus respected. Independent review applied.
+- Deployment workflow runs Chromium regression at 320, 390 and 1366 px with isolated dated fixture data; no live records changed. Local browser download was unavailable (HTTP 403), so the browser gate runs in CI.
+
+### Community chat pending follow-up — 19 Dec 2026 IST
+- [x] Shared room feed test failed first on missing subscription helper and then passed: 20 cards share one RPC and timer, account/client isolation, revoked room visibility, rejected/malformed responses, background pause, overlapping poll suppression and cleanup. TypeScript passed. Independent review applied.
+- Preserve chat reading position when loading older messages, keep message heights and long names within the viewport, and help the focused composer remain visible with the mobile keyboard. No membership, blocking, moderation or message API changes.
+- Production browser gate runs mocked two-account chat delivery, history, report, read-only access and guest denial on Chromium and WebKit at 320/393/1366px. Screenshots captured by CI. No live messages or database changes; physical keyboard and actual devices are not verified.
+
+### Performance and multiplayer follow-up (19 December 2026)
+- Stable city predicate, deferred catalogue rendering, event-boundary clock, closed-picker work avoided, memoized footer, bounded preview derivatives. Existing progressive rendering, navigation, event date and image safeguards remain CI gates.
+- Shared room reads serialized per session; stale responses invalidated when a player acts. Ready/rematch UI is capability-gated by the server room view. Legacy rooms continue using the original start/reopen actions.
+- The new isolated Chromium/WebKit browser gate covers two user sessions, ready/unready, start, rematch, legacy backend, responsive layout, and errors. SQL activation is separate and not claimed by the fixture.
+
+### BollyTech Bhilwara checkout candidate · 23 Dec 2026 IST
+
+- [x] Disposable PostgreSQL lifecycle in `web/tests/audit/manual-seat-payment-db.mjs`: solo/table for 2/table for 4 reserve 1/2/4 seats, auto-approve registration and freeze ₹999/₹4,999/₹9,999. No proof before Pay Here, no payment report without a screenshot, no entry token before bank-credit verification, and no QR access to someone else's booking.
+- [x] The same database test verifies matched amount, private screenshot review, one bank reference per transaction, verification after the booking cutoff, the door scanner admitting the correct party size, invite-only email checks and the approval email queue. Production email delivery was outside this run.
+- [x] Static export and TypeScript checks. Browser tests cover guest booking through screenshot and QR display at 320, 390 and 1366px in Chromium and WebKit. The admin browser tests cover screenshot review, matching bank credit and sending the correct amount for all three passes. The draft editor test covers saving Invite only and normalizing duplicate invite emails.
+- [ ] WebKit repeated-run console check: all three booking assertions passed, but the combined run intermittently logged an access-control error for the local event route. The isolated four-person run passed with no page errors. Recheck the final build on a physical iPhone before production.
+- [x] The supplied host QR decodes to the same payment destination before and after browser image processing in Chromium and WebKit. The QR accepts a guest-entered amount. The supplied image is kept outside the repository.
+- [ ] Deploy the migration, site and payment-instruction email copy after owner review. Provision the host's payment QR in the main admin's BollyTech event editor.
+- [ ] Live UPI debit and credit, real email delivery, physical iPhone or Android devices and real door check-in have not been tested. No live bookings, transfers or notifications were created.
+
+
+### BollyTech 26 December 2026: seat hold, receipt screening and cancellation
+Owner requested manual QA and asked that the assistant not run tests or create test bookings.
+All items below are pending, not verified.
+
+- [ ] iPhone Safari, Android Chrome and desktop: join with Solo (₹999), Table for 2 (₹4,999), and Table for 4 (₹9,999); held-seat card shows correct total and party size.
+- [ ] Open Pay Here, check the host QR, select various unrelated/failed/pending/wrong-amount receipts, confirm the I Have Paid button stays locked. Check a genuine readable successful receipt, the displayed compressed size and submit. No funds should be moved solely for a QA exercise.
+- [ ] Verify a submitted screenshot arrives in the admin queue; compare actual incoming credit and reference. Payment remains under review until the authorized admin verifies; verified active booking unlocks the entry QR.
+- [ ] Cancel before opening QR, after opening QR, after submitting a genuine receipt, and after verified payment. Check confirmation, available capacity and invalidated old QR. No transfer is generated by cancellation itself.
+- [ ] Admin Refund review queue: inspect old booking independently; verify actual received credit, arrange eligible refund, then record the actual outgoing reference; or close review if no credit is found. The 24h target is displayed for BollyTech only.
+- [ ] Rejoin after cancellation with a new ID and separate payment; prior refund remains in history. Cancel and rejoin once more. The next rejoin is blocked (two rejoins total). Check other events retain the existing policy.
+- [ ] Refresh, back, rapid taps, sign-out / sign-in, and old browser tabs: no duplicate active seats, no extra rejoin, no duplicate reference settlement.
+- [ ] Confirm host/admin live guest list and door scan only recognize the current verified booking; review cancellation notification and any customer email text.
+
+### Booking eligibility — owner QA checklist (24 Dec 2026 IST)
+- [ ] Existing BollyTech pending/waitlisted/approved/attended requests retain their records and current status.
+- [ ] Previously declined or cancelled BollyTech requests count toward the three-attempt limit. They remain in History; rejoining creates a separate ID; one open request at a time, two rejoins maximum (mixed declined/cancelled included).
+- [ ] The old declined request in Admin Seat Requests cannot be approved again; existing refunds remain visible. Review any unresolved historical payments separately.
+- [ ] Main admin and city/sub-admin cannot start or reopen a guest booking for any event (including with an MFA-locked session or direct API call); regular members can still join. Existing admin bookings remain unchanged for review, and admins may still manage other guests.
+- [ ] Event, Your Plans and ticket screens prefer the new active booking; closed record cannot produce a valid entry pass.
+- [ ] Owner manual QA only; no live booking, payment, cancellation or email test was initiated by the assistant.
+
+### Assigned host and new BollyTech payment hold (24 Dec 2026)
+- [ ] Assigned host/co-host cannot create or reopen a guest booking on their event; can still manage the event and book another as a guest. Existing bookings unaffected.
+- [ ] A new unopened BollyTech unpaid hold expires after 60 minutes or cutoff, whichever comes first. Cancellation stays in history and counts toward the rejoin cap.
+- [ ] QR opened, proof submitted, actual payment / legacy gateway record: never auto-release; check races between first QR open and expiry, and after cutoff. Admin can reconcile possible payment.
+- [ ] Existing holds and paid bookings unchanged; other events retain their prior policy.
+- [ ] Customer payment summary and history omit hash-prefixed booking numbers. No manual QA performed by assistant.
+
+### Premium essential email policy (24 Dec 2026)
+- [ ] All existing booking, reminder and role emails render HTML, with accessible text fallback; no customer booking numbers in template copy.
+- [ ] Instant acceptance sends only the current approval/payment email. Manual requests and waitlist changes don't repeatedly email. Confirmed guests receive only the 24-hour reminder.
+- [ ] New BollyTech unpaid seat with no proof gets one reminder around 30 minutes after approval; no reminder after proof, payment, cancellation or cutoff. Do not pay twice.
+- [ ] Verified screenshot submission, actionable unmatched payment, confirmation, actual refund recorded and material event updates generate the correct mail; superseded jobs are skipped.
+- [ ] Review exact SQL and deploy updated Edge Functions before migration; confirm authorized Gmail relay renders HTML (no real sends or manual tests run by assistant).
+
+## BollyTech complimentary creator invitation (not yet verified)
+- [ ] Shared QR scans to the canonical event URL; invitation query survives login and contact setup (iPhone, Android, desktop).
+- [ ] Valid invitation shows ₹0 solo only; expired, invalid, paused, full and already-used invites cannot claim.
+- [ ] Concurrent claims cannot exceed 50 lifetime unique claims or event capacity; admin/assigned host and duplicate active booking blocked.
+- [ ] Successful claim is confirmed without payment intent, proof, refund or payment reminder; Your Plans, door pass and host scan agree.
+- [ ] Cancellation invalidates pass without refund; paid booking flow remains unchanged.
+- [ ] Admin can view count and pause; download real branded PNG and QR, decode both and open link.
+- [ ] Build/typecheck, independent reviewer, local and deployed browsers. Execution environment unavailable; no production migration or activation verified.
+
+### Complimentary invitation release verification
+- [x] `web/tests/audit/creator-invitation-db.mjs`: isolated PostgreSQL fixture validates enabled/disabled campaign, one solo claim per account, 50 lifetime maximum, waitlist, idempotency, forbidden direct write, cancellation, door eligibility, admin and assigned-host access. The fixture uses a simplified approval trigger; full production roles and physical scanner are not tested by it.
+- [ ] Creator invitation mobile and desktop browser scenarios (see booking-regression.cjs).
+
+
+### BollyTech responsive hero and venue pin (24 Dec 2026)
+- [x] Existing live phone layout reproduced failing full-width poster check before the change, using the read-only `web/tests/audit/bollytech-responsive-regression.cjs` browser audit.
+- [x] Independent source review against current main: paid and creator claim/approval handlers unchanged; coordinate map preview does not capture vertical scrolling.
+- [ ] Browser audit at 320, 390, 768, 820 and 1366px in both public paid and invitation views: poster dimensions, phone edge alignment, wide booking baseline, no overflow, all three pass selections, creator solo/₹0 only, venue marker/tiles and exact Google Maps link. Run with `BASE_URL` and optional `BOLLYTECH_INVITE_TOKEN` (do not commit the token).
+- [ ] Existing isolated paid and creator booking regression scenarios; the old square-poster assertion now checks the approved portrait and wide booking alignment.
+- [ ] Actual iPhone Safari and production deployment visual check. Live payment, pass claims, approval, refund and check-in are intentionally not performed by this visual release.

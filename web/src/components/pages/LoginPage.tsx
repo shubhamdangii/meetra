@@ -2,15 +2,14 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import QRCode from "qrcode";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
 import "../profile-account.css";
 import { absUrl } from "@/lib/store";
-import { waCall, validWaRequest, type WaReq } from "@/lib/whatsapp-login";
 
+type WaReq = { id: string; secret: string; code: string; waNumber: string; waLink: string; expiresAt: string };
 const WA_KEY = "mt-wa-login";
 const loadWa = (): WaReq | null => { try { return JSON.parse(sessionStorage.getItem(WA_KEY) || "null"); } catch { return null; } };
 const saveWa = (r: WaReq | null) => { try { r ? sessionStorage.setItem(WA_KEY, JSON.stringify(r)) : sessionStorage.removeItem(WA_KEY); } catch {} };
@@ -30,20 +29,8 @@ const WaIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06301A" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" /></svg>
 );
 
-const desktopLoginQuery = "(min-width: 900px) and (hover: hover) and (pointer: fine)";
-
-function subscribeDesktopLogin(onChange: () => void) {
-  const media = window.matchMedia(desktopLoginQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-const isDesktopLogin = () => window.matchMedia(desktopLoginQuery).matches;
-const mobileLoginSnapshot = () => false;
-
 export default function LoginPage() {
   const auth = useAuth();
-  const desktop = useSyncExternalStore(subscribeDesktopLogin, isDesktopLogin, mobileLoginSnapshot);
   const router = useRouter();
   const params = useSearchParams();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
@@ -52,15 +39,15 @@ export default function LoginPage() {
   const [waMsg, setWaMsg] = useState("");
   const [left, setLeft] = useState(0);
   const [qr, setQr] = useState<string | null>(null);
-  const [waPhone, setWaPhone] = useState("");
-  const [waPhoneOpen, setWaPhoneOpen] = useState(false);
-  const waLock = useRef(false);
-  const waCancelled = useRef(false);
+  const [waTest, setWaTest] = useState(false);
+  const polling = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";   // came back from a "reset password" email
-  const showWa = CONFIG.loginWithWhatsApp;
+  const showWa = CONFIG.loginWithWhatsApp || waTest;
+
+  useEffect(() => { setWaTest(window.location.hash === "#whatsapp-test"); }, []);
 
   // Already logged in → go on, exactly once. (Running again when the profile loaded used to throw away
   // the saved "next" page and bounce people to /profile/ instead of back to the plan they were booking.)
@@ -98,41 +85,29 @@ export default function LoginPage() {
   useEffect(() => { setInApp(/Instagram|FBAN|FBAV|FB_IAB|Line\/|WhatsApp|Snapchat|; wv\)/i.test(navigator.userAgent)); }, []);
 
   // Came back from WhatsApp (page reloaded)? Keep waiting for the same code.
-  useEffect(() => { const p = loadWa(); if (showWa && validWaRequest(p)) setWa(p); else saveWa(null); }, [showWa]);
+  useEffect(() => { const p = loadWa(); if (p && new Date(p.expiresAt) > new Date()) setWa(p); }, []);
 
   useEffect(() => {
-    if (!showWa || !wa || !auth.client || auth.session) return;
-    const client = auth.client;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    waCancelled.current = false;
+    if (!wa || !auth.client) return;
+    let active = true; setQr(null);
     setWaState("waiting"); setWaMsg("");
-    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 }).then((url) => { if (active) setQr(url); }).catch(() => {});
-    const remaining = () => Math.max(0, Math.ceil((Date.parse(wa.expiresAt) - Date.now()) / 1000));
-    const finish = (state: "expired" | "error", message: string) => {
-      clearInterval(tick); saveWa(null); setWaState(state); setWaMsg(message); setQr(null);
-    };
-    setLeft(remaining());
-    const tick = setInterval(() => setLeft(remaining()), 1000);
+    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 })).then(url => { if (active) setQr(url); }).catch(() => { if (active) setQr(null); });
+    const tick = setInterval(() => setLeft(Math.max(0, Math.round((new Date(wa.expiresAt).getTime() - Date.now()) / 1000))), 1000);
     const check = async () => {
-      if (!active || waCancelled.current) return;
-      if (!remaining()) return finish("expired", 'This code expired. Tap "Get a new code".');
-      const data = await waCall(client, { action: "poll", id: wa.id, secret: wa.secret });
-      if (!active || waCancelled.current) return;
-      if (!data || data.status === "pending") { timer = setTimeout(check, 2500); return; }
-      clearInterval(tick); saveWa(null);
+      const { data, error } = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: wa.id, secret: wa.secret } });
+      if (error && !data) return;
+      if (!data || data.status === "pending") return;
+      if (polling.current) clearInterval(polling.current);
+      active = false; setQr(null); saveWa(null);
       if (data.status === "done" && data.session) {
         setWaState("done"); setWaMsg("Got your message. Logging you in…");
-        const { error } = await client.auth.setSession(data.session);
-        if (!active || waCancelled.current) return;
-        if (error) finish("error", "Couldn't open your session. Try a new code.");
-        else { setWaState("done"); setWaMsg("Got your message. Logging you in…"); }
-      } else if (data.status === "expired") finish("expired", 'This code expired. Tap "Get a new code".');
-      else finish("error", data.error || 'That code was already used. Tap "Get a new code".');
+        await auth.client!.auth.setSession(data.session);   // AuthProvider sees the new session and redirects
+      } else if (data.status === "expired") { setWaState("expired"); setWaMsg('This code expired. Tap "Get a new code".'); }
+      else { setWaState("error"); setWaMsg(data.error || 'That code was already used. Tap "Get a new code".'); }
     };
-    void check();
-    return () => { active = false; clearInterval(tick); clearTimeout(timer); };
-  }, [wa, auth.client, auth.session, showWa]);
+    polling.current = setInterval(check, 2500); check();
+    return () => { active = false; clearInterval(tick); if (polling.current) clearInterval(polling.current); };
+  }, [wa, auth.client]);
 
   // Back from direct Google login: #id_token=…&state=… (or #error=…). Check the state, then let Supabase verify the token.
   const [googleBack, setGoogleBack] = useState(false);
@@ -176,22 +151,22 @@ export default function LoginPage() {
   }
 
   async function startWa() {
-    if (!showWa || !auth.client || waLock.current) return;
-    if (!/^[6-9]\d{9}$/.test(waPhone)) { setMsg("Enter your 10-digit Indian WhatsApp number."); return; }
-    waLock.current = true; waCancelled.current = false;
+    if (!auth.client) return;
     setBusy(true); setMsg("Getting your code…");
-    const data = await waCall(auth.client, { action: "start", phone: waPhone });
-    waLock.current = false; setBusy(false);
-    if (waCancelled.current) return;
-    if (!validWaRequest(data)) return setMsg(data?.error || "WhatsApp login isn't available right now.");
+    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start" } });
+    setBusy(false);
+    if (error || data?.error) return setMsg(data?.error || "WhatsApp login isn't available right now.");
     setMsg(""); saveWa(data); setWa(data);
   }
-  const stopWa = () => { waCancelled.current = true; saveWa(null); setWa(null); setQr(null); setMsg(""); };
+  const stopWa = () => { if (polling.current) clearInterval(polling.current); saveWa(null); setWa(null); setQr(null); };
 
   return (
     <div className="wrap">
       <div className="auth-wrap login-layout">
-        {desktop && <div className="login-desktop-note"><LoginTypingNote /></div>}
+        <aside className="login-desktop-note" aria-label="Meet people in real life">
+          <div className="login-hero-photo" aria-hidden="true" style={{ "--login-cover": `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Life%20%26%20Lunch/cover.webp")` } as CSSProperties} />
+          <div className="login-hero-copy"><p className="login-hero-title">Let&apos;s meet.<br /><span>In real life.</span></p><p>Find your next meetup with Minglos.</p></div>
+        </aside>
         <motion.div className="auth-card" initial={false}>
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
           {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
@@ -205,6 +180,7 @@ export default function LoginPage() {
               <button type="button" className="btn btn-white btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard?.writeText(window.location.href).then(() => setMsg("Link copied. Paste it in Chrome or Safari."), () => {}); }}>Copy link</button>
             </div>
           )}
+          {waTest && !CONFIG.loginWithWhatsApp && <div className="setup-note"><b>WhatsApp test mode.</b> Hidden from the public until switched on in config.</div>}
 
           <AnimatePresence mode="wait" initial={false}>
             {resetMode && auth.session ? (
@@ -214,34 +190,27 @@ export default function LoginPage() {
             ) : !wa ? (
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
+                <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
-                <p>Log in to request seats and view your passes. New here? Sign up below.</p>
+                <p className="login-intro">Log in to request seats, manage your plans and view your passes.</p>
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox showTypingNote={!desktop} /></>}
+                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
                 {auth.enabled && showWa && <div className="or">or</div>}
-                {showWa && !waPhoneOpen && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={() => setWaPhoneOpen(true)}><WaIcon /> Continue with WhatsApp</motion.button>}
-                {showWa && waPhoneOpen && <div className="email-box">
-                  <div className="field"><label htmlFor="wa-phone">Your WhatsApp mobile number</label>
-                    <div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={waPhone} onChange={e => setWaPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} /></div>
-                  </div>
-                  <p className="fine">Already a member? Sign in with {CONFIG.loginWithGoogle ? "Google or email" : "email"} and verify your number in Profile first.</p>
-                  <button className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Get WhatsApp login message</button>
-                </div>}
+                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
               </motion.section>
             ) : (
               <motion.section key="wa" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
                 <h1>Send one <span className="serif">WhatsApp.</span></h1>
-                <p>Open WhatsApp, send the prefilled message from the number you entered, then return here. Only send a message you requested yourself; never forward a login code from someone else.</p>
-                {waState === "waiting" && <a className="provider wa" href={wa.waLink} target="_blank" rel="noopener noreferrer"><WaIcon /> Open WhatsApp &amp; send</a>}
-                <motion.div className="wa-code" initial={{ scale: 0.9 }} animate={{ scale: 1 }}><small>Your message</small><b style={{ fontSize: "0.85rem", overflowWrap: "anywhere" }}>MINGLOS LOGIN {wa.code}</b><small>to {wa.waNumber}</small></motion.div>
-                {qr && waState === "waiting" && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
+                <p>Tap the button. WhatsApp opens with your code already typed. Just press <b>Send</b> and come back here.</p>
+                <a className="provider wa" href={wa.waLink} target="_blank" rel="noopener noreferrer"><WaIcon /> Open WhatsApp &amp; send</a>
+                <motion.div className="wa-code" initial={{ scale: 0.9 }} animate={{ scale: 1 }}><small>Your message</small><b>LOGIN {wa.code}</b><small>to {wa.waNumber}</small></motion.div>
+                {waState === "waiting" && qr && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
                 {waState === "waiting" && <p className="wa-wait"><span className="spinner" aria-hidden="true" /> Waiting for your message… ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</p>}
                 <p className={`form-msg ${waState === "done" ? "ok" : "err"}`} role="status">{waMsg}</p>
                 <p style={{ marginTop: 14, fontSize: 14, display: "flex", gap: 16, flexWrap: "wrap" }}>
-                  <button className="linkish" type="button" disabled={waState === "done"} onClick={() => { stopWa(); setWaPhoneOpen(true); }}>Get a new code</button>
-                  <button className="linkish" type="button" disabled={waState === "done"} onClick={stopWa}>Back</button>
+                  <button className="linkish" type="button" onClick={() => { stopWa(); startWa(); }}>Get a new code</button>
+                  <button className="linkish" type="button" onClick={stopWa}>Back</button>
                 </p>
               </motion.section>
             )}
@@ -253,14 +222,9 @@ export default function LoginPage() {
   );
 }
 
-const LOGIN_NOTE = "Log in to find your next meetup.";
-function LoginTypingNote() {
-  return <p className="login-typing-note">{LOGIN_NOTE}</p>;
-}
-
 /* ---------- email + password: log in, sign up, forgot password ---------- */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
-function EmailBox({ showTypingNote }: { showTypingNote: boolean }) {
+function EmailBox() {
   const auth = useAuth();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [show, setShow] = useState(false); const [adult, setAdult] = useState(false);
@@ -301,18 +265,15 @@ function EmailBox({ showTypingNote }: { showTypingNote: boolean }) {
       {mode === "forgot" && <p style={{ margin: "0 0 8px" }}><b>Reset your password.</b> We&apos;ll email you a link.</p>}
       <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
       {mode !== "forgot" && <div className="field"><label htmlFor="pw">Password</label>
-        <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : ""} required />
-          <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button></div></div>}
+        <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
+          <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div></div>}
+      {mode === "login" && <div className="login-email-actions login-forgot"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button></div>}
       {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></label>}
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>
-      <p className="login-email-actions">
-        {mode === "login" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button>}
-        {mode === "forgot" && <button type="button" className="linkish" disabled={busy} onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button>}
-      </p>
+      {mode === "forgot" && <p className="login-email-actions"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button></p>}
       {note && <p className={`form-msg ${note.ok ? "ok" : "err"}`} role="status">{note.t}</p>}
-      {mode === "login" && showTypingNote && <LoginTypingNote />}
     </form>
   );
 }
@@ -341,3 +302,4 @@ function NewPassword({ onDone }: { onDone: () => void }) {
     </form>
   );
 }
+

@@ -82,7 +82,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue", delegated =
     if (undo) { toast(`${r.display_name} un-checked`); loadOne(r.plan_ref); return; }
     setPlan(r.plan_ref);
     setHit(r.already ? { kind: "again", title: `${r.display_name} is already in`, sub: `${p?.title ?? r.plan_ref} · scanned before. Same pass twice?`, avatar: r.avatar_url }
-      : { kind: "ok", title: `${r.display_name}${r.party_size > 1 ? " +1" : ""}`, sub: `Checked in ✓ ${p ? p.title : ""}`, avatar: r.avatar_url });
+      : { kind: "ok", title: `${r.display_name}${r.party_size > 1 ? ` +${r.party_size - 1}` : ""}`, sub: `Checked in ✓ ${p ? p.title : ""}`, avatar: r.avatar_url });
     if (!r.already) { buzz(60); burst(innerWidth / 2, innerHeight / 2, ["✅", "🎉", "✨"], 14); } else buzz(200);
     loadOne(r.plan_ref);
   }, [auth.client, toast, loadOne, plans]);
@@ -225,7 +225,7 @@ export function AdminCheckIn({ plans, guestsFn = "admin_plan_queue", delegated =
               <div key={g.request_id} className={`ci-row ${inn ? "in" : ""}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {g.avatar_url ? <img src={g.avatar_url} alt="" /> : <span className="ph">{(g.display_name || "?")[0]}</span>}
-                <span className="ci-name"><b>{g.full_name || g.display_name}{g.party_size > 1 ? " +1" : ""}</b><small>#{String(g.request_id).padStart(5, "0")}{g.phone ? ` · ${g.phone}` : ""}{responseByRequest.get(g.request_id) === "no_reply" ? " · No reply" : responseByRequest.get(g.request_id) === "going" && !inn ? " · I’m in" : sure[plan]?.has(g.request_id) ? " · ✅ said I'm in" : ""}</small></span>
+                <span className="ci-name"><b>{g.full_name || g.display_name}{g.party_size > 1 ? ` +${g.party_size - 1}` : ""}</b><small>#{String(g.request_id).padStart(5, "0")}{g.phone ? ` · ${g.phone}` : ""}{responseByRequest.get(g.request_id) === "no_reply" ? " · No reply" : responseByRequest.get(g.request_id) === "going" && !inn ? " · I’m in" : sure[plan]?.has(g.request_id) ? " · ✅ said I'm in" : ""}</small></span>
                 {inn ? delegated ? <span className="pill on">✓ In</span> : <button className="pill on" onClick={() => checkIn(g.request_id, true, plan)} title="Undo">✓ In</button>
                   : <button className="pill" onClick={() => checkIn(g.request_id, false, plan)}>Check in</button>}
               </div>

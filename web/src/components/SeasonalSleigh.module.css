@@ -14,12 +14,35 @@
   opacity: 0;
 }
 
-.sleigh img {
-  display: block;
+.art {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 3px 3px #25311140);
+}
+
+.art img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: auto;
-  transform: scaleX(-1);
-  filter: drop-shadow(0 3px 3px #25311140);
+  transform-origin: 68% 60%;
+}
+
+.reindeer { clip-path: inset(0 31% 0 0); }
+.santa { clip-path: inset(0 0 0 68%); }
+
+.sleigh[data-facing="right"] .art { transform: scaleX(-1); }
+.sleigh[data-flying] .reindeer { animation: bound 460ms ease-in-out infinite alternate; }
+.sleigh[data-flying] .santa { animation: rock 720ms ease-in-out infinite alternate; }
+
+@keyframes bound {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(3deg); }
+}
+
+@keyframes rock {
+  from { transform: rotate(5deg); }
+  to { transform: rotate(-6deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

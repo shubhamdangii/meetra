@@ -50,6 +50,8 @@ function validChoices(value: unknown): Record<string, Choice> {
 function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolean; votes: number; onSwipe: (d: Direction) => void; create: () => void }) {
   const [flipped, setFlipped] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [originalImage, setOriginalImage] = useState(false);
+  const pictureSources = plan.image ? responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px") : {};
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-180, 180], [-9, 9]);
   const yes = useTransform(x, [25, 100], [0, 1]);
@@ -68,11 +70,16 @@ function Card({ plan, busy, votes, onSwipe, create }: { plan: Plan; busy: boolea
     dragConstraints={{ left: 0, right: 0 }} dragElastic={0.8} dragSnapToOrigin onDragEnd={dragEnd}
     onDragStartCapture={e => e.preventDefault()} onPointerDown={e => {
       if (!busy && e.isPrimary && e.button === 0 && e.target instanceof Element && !e.target.closest("button,a,[data-scroll]")) controls.start(e);
-    }} aria-label={`${plan.title} plan card`}>
+    }} tabIndex={busy ? -1 : 0} aria-keyshortcuts="ArrowLeft ArrowRight"
+    onKeyDown={event => {
+      if (busy || event.target !== event.currentTarget || event.repeat || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      onSwipe(event.key === "ArrowRight" ? "right" : "left");
+    }} aria-label={`${plan.title} plan card. Use left arrow to pass or right arrow to vote.`}>
     <motion.div className={styles.flipper} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: reduced ? 0 : .45, ease: [0.22, 1, 0.36, 1] }}>
       <div className={styles.face} aria-hidden={flipped} inert={flipped}>
         <div className={styles.photo}>
-          {plan.image && !imageFailed ? <img src={plan.image} {...responsiveImage(plan.image, "(max-width: 600px) 90vw, 460px")} decoding="async" fetchPriority="high" onError={() => setImageFailed(true)} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
+          {plan.image && !imageFailed ? <img key={originalImage ? "original" : "responsive"} src={plan.image} {...(originalImage ? {} : pictureSources)} decoding="async" fetchPriority="high" onError={() => { if (!originalImage && "srcSet" in pictureSources) setOriginalImage(true); else setImageFailed(true); }} alt={plan.title} draggable={false} /> : <span className={styles.photoArt} aria-hidden="true">✦</span>}
           <span className={styles.photoShade} aria-hidden="true" />
           <div className={styles.photoChips}><span className={plan.freeBooking ? "free-swipe-badge" : undefined}>{plan.freeBooking ? "FREE BOOKING" : plan.href ? "Upcoming plan" : "Meetup idea"}</span><span className={styles.photoCity}>📍 {plan.city}</span></div>
           <span className={styles.interest}>♥ {votes} interested</span>
@@ -228,11 +235,11 @@ function SwipeSession() {
       } catch { if (active) setRankError(true); }
       finally { fetching = false; }
     }
-    void refresh(); const timer=setInterval(refresh,5000);
+    void refresh(); const timer=setInterval(refresh,10000);
     document.addEventListener("visibilitychange",refresh);
     return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
   }, [refs,revision,auth.client]);
-  const remaining = plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items));
+  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items]);
   const top = remaining[0];
   const topId = useRef(top?.id); topId.current=top?.id;
   function remember(id: string, choice?: Choice) {
@@ -280,8 +287,45 @@ function SwipeSession() {
   const ranked=[...counts].filter(r=>r.positive_votes>0 && plans.some(p=>p.id===r.plan_ref)).sort((a,b)=>b.positive_votes-a.positive_votes || a.plan_ref.localeCompare(b.plan_ref)).slice(0,5);
   const max=ranked[0]?.positive_votes || 1;
   const showCards = ready && loaded && !!top;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab !== "swipe" || catalogError) return;
+    const stage = stageRef.current, actions = actionsRef.current;
+    if (!stage || !actions) return;
+    const nav = document.querySelector<HTMLElement>(".tabbar");
+    const header = document.querySelector<HTMLElement>(".site-header");
+    let frame = 0;
+    const measure = () => {
+      if (!stage.offsetWidth) return;
+      const mobile = window.matchMedia("(max-width: 820px)").matches;
+      const viewport = Math.min(window.innerHeight, window.visualViewport?.height ?? window.innerHeight);
+      // Reserve the bottom bar even when its scroll animation temporarily hides it.
+      const navSpace = nav && getComputedStyle(nav).display !== "none"
+        ? nav.offsetHeight + (parseFloat(getComputedStyle(nav).bottom) || 0) : 0;
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      const gaps = (parseFloat(getComputedStyle(stage).marginBottom) || 0)
+        + (parseFloat(getComputedStyle(actions).marginTop) || 0) + 12;
+      const height = Math.floor(Math.max(mobile ? 210 : viewport <= 740 ? 340 : 390, Math.min(mobile ? 480 : 540,
+        viewport - navSpace - top - actions.offsetHeight - gaps - 24)));
+      const value = `${height}px`;
+      if (stage.style.getPropertyValue("--discover-stage-height") !== value)
+        stage.style.setProperty("--discover-stage-height", value);
+    };
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    for (const el of [stage.parentElement, actions, nav, header]) if (el) observer?.observe(el);
+    window.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("resize", schedule);
+    measure();
+    return () => {
+      cancelAnimationFrame(frame); observer?.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
+    };
+  }, [tab, catalogError]);
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <div className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+  return <div data-compact-footer data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
     <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
       <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
@@ -290,14 +334,9 @@ function SwipeSession() {
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
     <div id="panel-swipe" role="tabpanel" aria-labelledby="tab-swipe" hidden={tab !== "swipe"}>
-    <div className={styles.intro}>
-      <span>Swipe left to pass · right to vote</span>
-      <button type="button" className={styles.vote} disabled={!top||busy||!loaded} onClick={() => top && void decide(top.id,"right","gesture")} aria-label="Vote for this meetup">Vote <span aria-hidden="true">→</span></button>
-    </div>
-    <div className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
+    <div ref={stageRef} className={`${styles.stage}${showCards ? ` ${styles.hasCards}` : ""}`} aria-busy={busy}>
       {showCards && <div className={styles.deckAccents} aria-hidden="true"><span /><span /></div>}
-      {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true">
-        {p.image ? <img src={p.image} {...responsiveImage(p.image, "(max-width: 600px) 90vw, 460px")} decoding="async" alt="" draggable={false} /> : null}</div>)}
+      {showCards && [remaining[2], remaining[1]].map((p, i) => p && <div key={p.id} className={`${styles.ghost} ${i === 0 ? styles.ghostBack : styles.ghostMid}`} aria-hidden="true" />)}
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         {showCards ? <motion.div key={top.id} className={styles.cardSlot} custom={direction}
           initial={{opacity:0,y:reduced?0:14,scale:.96}} animate={{opacity:1,y:0,scale:1,x:0,rotate:0}}
@@ -307,7 +346,7 @@ function SwipeSession() {
         </motion.div> : <div key="empty" className={styles.empty}>{!ready||!loaded||!customLoaded ? <div role="status" aria-label="Loading plans" className="skeleton swipe-loading" /> : <><span>✦</span><h2>{plans.length ? "You’re all caught up." : "No cards here yet."}</h2><p>{history.length ? "Undo your last choice or suggest something new." : "Suggest a meetup you’d like to join or browse upcoming plans."}</p><div className={styles.emptyButtons}><button type="button" onClick={() => setTab("idea")}>💡 Add an idea</button><Link href="/events/">Explore plans ↗</Link></div></>}</div>}
       </AnimatePresence>
     </div>
-    <div className={styles.actions}>
+    <div ref={actionsRef} className={styles.actions}>
       <button type="button" disabled={busy||!history.length} onClick={()=>void undo()} aria-label="Undo last choice">
         <ActionIcon name="undo" />Undo
       </button>
@@ -327,7 +366,7 @@ function SwipeSession() {
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}
       {hasRankingCity&&rankReady&&!rankError&&!ranked.length&&<p className={styles.noVotes}>No right swipes in the last 30 days. Your next vote could start the list.</p>}
       <ol className={styles.rankList}>{ranked.map((row,index)=>{const plan=plans.find(p=>p.id===row.plan_ref);if(!plan)return null;return <li key={row.plan_ref} className={index===0?styles.winner:undefined}>
-        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} {...responsiveImage(plan.image, "80px")} decoding="async" alt="" loading="lazy"/>}
+        <span className={styles.number}>{String(index+1).padStart(2,"0")}</span>{plan.image&&<img src={plan.image} {...responsiveImage(plan.image, "45px")} decoding="async" alt="" loading="lazy"/>}
         <div className={styles.rankText}><div>{plan.href?<Link href={plan.href}>{plan.title}</Link>:<span>{plan.title}</span>}<small>{plan.time} · {row.positive_votes} swipe{row.positive_votes===1?"":"s"}</small>{!plan.href && <small>{row.positive_votes>=DEMAND_TARGET?"Planning target reached · team review":`${row.positive_votes}/${DEMAND_TARGET} planning target`}</small>}</div>
           <div className={styles.track} role="meter" aria-label={`${plan.title} popularity`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={row.positive_votes}><span style={{width:`${row.positive_votes/max*100}%`}}/></div>
         </div></li>})}</ol>

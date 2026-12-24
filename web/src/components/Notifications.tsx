@@ -3,16 +3,20 @@ import { notePeriod } from "@/lib/member-time";
 // Member notifications (seat approved, waitlisted, checked in…; admins also get approval requests).
 // Loads once, then listens live (Supabase Realtime). A new one pops a toast on any page.
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import alertStyles from "./HostApplicationAlert.module.css";
+import sheetStyles from "./NotificationsSheet.module.css";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { burst, buzz } from "./fx";
-import { Modal } from "./admin/shared";
+import { lockScroll } from "@/lib/scrollLock";
 import { safeReturnPath } from "@/lib/profile-validation";
 import { disconnectDevicePush } from "@/lib/push-device";
 import { CONFIG } from "@/lib/config";
 
 export type Note = { id: number; kind: string; title: string; body: string; link: string | null; read_at: string | null; created_at: string };
+const HOST_APPLICATION_ALERT = "team_host_application";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const b64ToBytes = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
 
@@ -50,6 +54,17 @@ function useNotificationsState() {
     window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { ++generation.current; window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [uid, load]);
+  const isTeam = !!auth.team;
+  useEffect(() => {
+    if (!isTeam || !uid) return;
+    const refresh = () => { if (!document.hidden) void load(); };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isTeam, uid, load]);
   const toastRef = useRef(toast); toastRef.current = toast;
   const refreshMeRef = useRef(auth.refreshMe); refreshMeRef.current = auth.refreshMe;
   useEffect(() => {
@@ -64,6 +79,7 @@ function useNotificationsState() {
         seen.current.add(n.id); arriving.current.set(n.id,n);
         setSnapshot(s => ({ uid, list: [n, ...(s.uid === uid ? s.list : []).filter(x => x.id !== n.id)].slice(0,30), unread: s.uid === uid ? s.unread : 0 }));
         void loadCount().catch(() => {});
+        if (n.kind === HOST_APPLICATION_ALERT) return;
         const toastKey = `${uid}:${n.id}`; if (toastedNotes.has(toastKey)) return; toastedNotes.add(toastKey); if (toastedNotes.size > 500) toastedNotes.delete(toastedNotes.values().next().value!);
         toastRef.current(n.title);
         // An actual city assignment also updates the signed-in member’s role navigation.
@@ -87,18 +103,65 @@ function useNotificationsState() {
       if (current.current === uid) { setSnapshot({ uid, list: [], unread: 0 }); setError(""); await load(); } return true;
     } catch { if (current.current === uid) setError("Couldn’t clear notifications. Please retry."); return false; }
   };
-  return { list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
+  return { uid, isTeam, list: snapshot.uid === uid ? snapshot.list : [], unread: snapshot.uid === uid ? snapshot.unread : 0, error, reload: load, markRead, clearAll };
 }
 
-const NotificationsContext = createContext<ReturnType<typeof useNotificationsState> | null>(null);
+const NotificationsContext = createContext<(ReturnType<typeof useNotificationsState> & {
+  setHostAlertTarget: (target: HTMLDivElement | null) => void;
+}) | null>(null);
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const value = useNotificationsState();
-  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+  const [hostAlertTarget, setHostAlertTarget] = useState<HTMLDivElement | null>(null);
+  return <NotificationsContext.Provider value={{ ...value, setHostAlertTarget }}>
+    {children}
+    <HostApplicationPopup target={hostAlertTarget} />
+  </NotificationsContext.Provider>;
 }
 export function useNotifications() {
   const value = useContext(NotificationsContext);
   if (!value) throw new Error("useNotifications must be used inside NotificationsProvider");
   return value;
+}
+
+function HostApplicationPopup({ target }: { target: HTMLDivElement | null }) {
+  const { uid, isTeam, list } = useNotifications();
+  const latest = list.find(note => note.kind === HOST_APPLICATION_ALERT && !note.read_at);
+  const [popup, setPopup] = useState<{ uid: string; note: Note } | null>(null);
+  const shown = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    if (!uid || !isTeam || !latest) return;
+    const key = `minglos-host-application-popup:${uid}`;
+    const show = () => {
+      if (document.hidden) return;
+      let previous = shown.current.get(uid) ?? 0;
+      try { previous = Math.max(previous, Number(sessionStorage.getItem(key)) || 0); }
+      catch { /* The in-memory receipt still prevents repeats. */ }
+      if (latest.id <= previous) return;
+      shown.current.set(uid, latest.id);
+      try { sessionStorage.setItem(key, String(latest.id)); }
+      catch { /* Some browsers may disable storage. */ }
+      setPopup({ uid, note: latest });
+    };
+    show();
+    document.addEventListener("visibilitychange", show);
+    return () => document.removeEventListener("visibilitychange", show);
+  }, [uid, isTeam, latest]);
+
+  if (!isTeam || !popup || popup.uid !== uid) return null;
+  const close = () => setPopup(null);
+  const href = safeReturnPath(popup.note.link, "/admin/?tab=hosts&inbox=1");
+  return createPortal(
+    <aside aria-label="Host application pop-up" className={`${alertStyles.popup} ${target ? alertStyles.inInbox : ""}`}>
+      <div role="status">
+        <strong>New host application</strong>
+        <p>A host application is ready for review.</p>
+      </div>
+      <a href={BASE + href}>Review application</a>
+      <button type="button" onClick={close} aria-label="Dismiss host application pop-up">×</button>
+    </aside>,
+    target ?? document.body,
+  );
 }
 
 export type PushState = "unknown" | "on" | "off" | "unsupported" | "install" | "denied" | "error";
@@ -244,7 +307,36 @@ export function DeviceNotificationSetting() {
   </div>;
 }
 
-export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications> }) {
+// The account inbox is available on every route. Do not use the admin-only
+// Modal: its CSS is loaded by the admin page, leaving an invisible scroll lock
+// on other routes. Keep the sheet and its lock in the same mounted lifetime.
+export function NotificationsSheet({ open, onClose, n, returnFocusRef }: { open: boolean; onClose: () => void; n: ReturnType<typeof useNotifications>; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
+  const panel = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!open || !node) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const unlock = lockScroll();
+    node.querySelector<HTMLElement>("[data-notification-close]")?.focus({ preventScroll: true });
+    const keydown = (event: KeyboardEvent) => {
+      if (document.querySelector(".admin-security-backdrop, .confirm-bg, .notify-opt-bg")) return;
+      if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
+      if (event.key !== "Tab") return;
+      const items = Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex="0"]')).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+      if (!items.length) { event.preventDefault(); node.focus({ preventScroll: true }); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && (!node.contains(document.activeElement) || document.activeElement === first)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (!node.contains(document.activeElement) || document.activeElement === last)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", keydown);
+    return () => {
+      document.removeEventListener("keydown", keydown);
+      unlock();
+      const target = returnFocusRef?.current ?? previous;
+      if (target?.isConnected && !document.querySelector(".admin-security-backdrop, .confirm-bg, .notify-opt-bg")) target.focus({ preventScroll: true });
+    };
+  }, [open, returnFocusRef]);
   const [onlyUnread,setOnlyUnread]=useState(false);
   const [today,setToday]=useState(()=>Date.now());
   useEffect(()=>{
@@ -254,8 +346,15 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
     return ()=>window.clearInterval(timer);
   },[open]);
   useEffect(() => { if (open) n.reload(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Modal open={open} onClose={onClose} title="Notifications">
+  if (!open) return null;
+  return createPortal(
+    <div className={sheetStyles.backdrop} data-notification-backdrop onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={sheetStyles.sheet} ref={panel} role="dialog" aria-modal="true" aria-label="Notifications" tabIndex={-1}>
+        <header className={sheetStyles.header}>
+          <h2>Notifications</h2>
+          <button type="button" className={sheetStyles.close} data-notification-close aria-label="Close notifications" onClick={onClose}>×</button>
+        </header>
+        <div className={sheetStyles.body} data-notification-scroll>
       <div className="nt">
         <DeviceNotificationSetting />
         {n.error && <p role="alert">{n.error} <button type="button" className="linkish" onClick={() => n.reload()}>Retry</button></p>}
@@ -285,6 +384,8 @@ export function NotificationsSheet({ open, onClose, n }: { open: boolean; onClos
         )}
         <button type="button" className="btn btn-white btn-sm btn-block nt-done" onClick={onClose}>Done</button>
       </div>
-    </Modal>
+        </div>
+      </section>
+    </div>, document.body,
   );
 }

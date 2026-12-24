@@ -7,7 +7,7 @@ import { fmtDT } from "../admin/shared";
 import { CapacityAction } from "../admin/CapacityAction";
 
 export type HostGuestEvent = { id: number; plan_ref: string; title: string; starts_at: string; ends_at: string; status: string; confirmed: number; attended: number; pending: number; seats: number; price?: number; price_type?: string };
-type Guest = { request_id: number; display_name: string; full_name: string | null; status: string; party_size: number; response?: "going" | "no_reply" | "cancelled"; can_review?: boolean; expired?: boolean; paid?: boolean; refund_status?: string | null; icebreaker?: string | null; decided_at?: string | null };
+type Guest = { request_id: number; display_name: string; full_name: string | null; status: string; party_size: number; response?: "going" | "no_reply" | "cancelled"; can_review?: boolean; expired?: boolean; paid?: boolean; is_complimentary?: boolean; refund_status?: string | null; icebreaker?: string | null; decided_at?: string | null };
 const responseLabels = { going: "I’m in", no_reply: "No reply", cancelled: "Cancelled" };
 export function HostGuests({ events, selected, onSelect, allowCapacityRequest = false }: { events: HostGuestEvent[]; selected: string; onSelect?: (ref: string)=>void; allowCapacityRequest?: boolean }) {
   const { client, me } = useAuth();
@@ -38,9 +38,11 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
       const current = () => alive && sequence === latest;
       try {
         const args = { p_plan_ref: ref };
-        const [requestList, capacityResult] = await Promise.all([client.rpc("host_seat_requests", args), client.rpc("seat_review_availability", {p_ref:ref}).maybeSingle<SeatReviewAvailability>()]);
+        const [requestList, capacityResult, complimentaryResult] = await Promise.all([client.rpc("host_seat_requests", args), client.rpc("seat_review_availability", {p_ref:ref}).maybeSingle<SeatReviewAvailability>(), ref==="x1139-bhilwara-20261226"?client.rpc("host_bollytech_complimentary_ids",args):Promise.resolve({data:[],error:null})]);
+        const complimentaryIds=new Set((complimentaryResult.data??[]).map(String));
+        const guests=((requestList.data??[]) as Guest[]).map(g=>({...g,is_complimentary:complimentaryIds.has(String(g.request_id))}));
         if (!current()) return;
-        if(current())setResult({ref,uid:me?.id,rows:requestList.error?null:(requestList.data??[]) as Guest[],error:!!requestList.error,
+        if(current())setResult({ref,uid:me?.id,rows:requestList.error||complimentaryResult.error?null:guests,error:!!requestList.error||!!complimentaryResult.error,
           availability:capacityResult.error?undefined:capacityResult.data??undefined, pilot:Array.isArray(requestList.data)&&requestList.data.some((g:Guest)=>!!g.response)});
       } catch {if(current())setResult({ref,uid:me?.id,rows:null,error:true});}
     };
@@ -51,8 +53,8 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
   const current=result?.ref===ref&&result?.uid===me?.id?result:undefined;
   const rows=current?.rows;
   const paidEvent=!!event && (event.price??0)>0 && event.price_type!=="free";
-  const held=rows?.reduce((n,g)=>n+(g.status==="approved" && paidEvent && !g.paid?g.party_size:0),0);
-  const confirmed=rows?.reduce((n,g)=>n+(["approved","attended"].includes(g.status)&&(!paidEvent||g.paid)&&!g.refund_status?g.party_size:0),0);
+  const held=rows?.reduce((n,g)=>n+(g.status==="approved" && paidEvent && !g.paid && !g.is_complimentary?g.party_size:0),0);
+  const confirmed=rows?.reduce((n,g)=>n+(["approved","attended"].includes(g.status)&&(!paidEvent||g.paid||g.is_complimentary)&&!g.refund_status?g.party_size:0),0);
   const attended=rows?.reduce((n,g)=>n+(g.status==="attended"?g.party_size:0),0);
   const filtered=(rows??[]).filter(g=>(status==="all" || status===g.response || status===g.status
     || (status==="attended" && g.status==="attended")
@@ -72,7 +74,7 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
     finally{actionLock.current=false;setBusy(false);setRetry(n=>n+1);}
   }
   async function decide(g:Guest, decision:"approved"|"declined"|"keep") {
-    if(!client || !ref || actionLock.current || !g.can_review || !current?.availability?.review_open || (decision==="approved"&&!canApproveSeat(g.status,g.party_size,current.availability)) || (decision==="declined"&&!reason))return;
+    if(!client || !ref || actionLock.current || !g.can_review || !current?.availability?.review_open || (decision==="approved"&&((g.is_complimentary&&!allowCapacityRequest)||!canApproveSeat(g.status,g.party_size,current.availability))) || (decision==="declined"&&!reason))return;
     actionLock.current=true;setBusy(true);setFeedback(null);
     try{
       if(decision==="declined" && !(await confirm({title:"Decline this booking?",body:"The member will be notified. Any eligible payment refund follows the existing policy.",danger:true,ok:"Decline"})))return;
@@ -93,8 +95,8 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
       </div>}
       <div className="hs-row"><input aria-label="Search guests" placeholder="Name or pass number" value={q} onChange={e=>setQ(e.target.value)}/><select aria-label="Guest status" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All bookings</option>{current?.pilot && Object.entries(responseLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}<option value="pending">Pending</option><option value="waitlisted">Waitlisted</option><option value="declined">Declined</option>{!current?.pilot && <option value="cancelled">Cancelled</option>}<option value="waiting">Not checked in</option><option value="attended">Checked in</option></select><button className="btn btn-white btn-sm" onClick={()=>setRetry(n=>n+1)}>Refresh</button></div>
       {feedback?.ref===ref && <p role="status">{feedback?.text}</p>}
-      {current?.error ? <p role="alert">Guest list could not load. <button className="pill" onClick={()=>setRetry(n=>n+1)}>Retry</button></p> : !rows ? <p role="status">Loading guests…</p> : !filtered.length ? <p role="status">{rows.length?"No matching guests.":"No requests yet."}</p> : <ul className="hs-guest-list">{filtered.slice(0,limit).map(g=><li key={g.request_id}><div><b>{g.full_name||g.display_name}</b><small>{["approved","attended"].includes(g.status)&&(!paidEvent||g.paid)?"Pass":"Booking"} #{g.request_id} · {g.party_size} seat{g.party_size!==1?"s":""}</small></div><span>{g.status==="attended"?"✓ Checked in":g.expired?"Expired":g.status==="approved"&&paidEvent&&!g.paid?"Held · payment pending":g.response&&g.status==="approved"?"Confirmed · "+responseLabels[g.response]:({pending:"Pending",waitlisted:"Waitlisted",approved:"Approved",declined:"Declined",cancelled:"Cancelled"}[g.status]??g.status)}</span><div className="hs-review-details">{g.icebreaker && <small>{g.icebreaker}</small>}{g.paid && <small>Payment received{g.refund_status ? " · Refund: "+g.refund_status:""}</small>}{g.decided_at && <small>Reviewed {fmtDT(g.decided_at)}</small>}{g.can_review && current?.availability?.review_open && <><div className="hs-review-actions">
-        {g.status==="waitlisted" ? <button className="btn btn-ink btn-sm" disabled={busy} onClick={()=>decide(g,"keep")}>Keep on waitlist</button> : <button className="btn btn-ink btn-sm" disabled={busy||!canApproveSeat(g.status,g.party_size,current.availability)} onClick={()=>decide(g,"approved")}>Approve</button>}
+      {current?.error ? <p role="alert">Guest list could not load. <button className="pill" onClick={()=>setRetry(n=>n+1)}>Retry</button></p> : !rows ? <p role="status">Loading guests…</p> : !filtered.length ? <p role="status">{rows.length?"No matching guests.":"No requests yet."}</p> : <ul className="hs-guest-list">{filtered.slice(0,limit).map(g=><li key={g.request_id}><div><b>{g.full_name||g.display_name}</b><small>{["approved","attended"].includes(g.status)&&(!paidEvent||g.paid||g.is_complimentary)?"Pass":"Booking"} #{g.request_id} · {g.party_size} seat{g.party_size!==1?"s":""}</small></div><span>{g.status==="attended"?"✓ Checked in":g.expired?"Expired":g.status==="approved"&&paidEvent&&!g.paid&&!g.is_complimentary?"Held · payment pending":g.response&&g.status==="approved"?"Confirmed · "+responseLabels[g.response]:({pending:"Pending",waitlisted:"Waitlisted",approved:"Approved",declined:"Declined",cancelled:"Cancelled"}[g.status]??g.status)}</span><div className="hs-review-details">{g.icebreaker && <small>{g.icebreaker}</small>}{g.is_complimentary && <small>{g.status==="pending"?"Creator request · Approval required · ₹0":"Complimentary creator pass · ₹0"}</small>}{g.paid && <small>Payment received{g.refund_status ? " · Refund: "+g.refund_status:""}</small>}{g.decided_at && <small>Reviewed {fmtDT(g.decided_at)}</small>}{g.can_review && current?.availability?.review_open && <><div className="hs-review-actions">
+        {g.status==="waitlisted" ? <button className="btn btn-ink btn-sm" disabled={busy} onClick={()=>decide(g,"keep")}>Keep on waitlist</button> : <button className="btn btn-ink btn-sm" disabled={busy||(g.is_complimentary&&!allowCapacityRequest)||!canApproveSeat(g.status,g.party_size,current.availability)} onClick={()=>decide(g,"approved")}>Approve</button>}
         <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>{setDeclineId(g.request_id);setReason("");}}>Decline</button></div>
         {g.status==="waitlisted"&&<small>Waiting for enough seats and earlier requests. No action needed.</small>}
         {declineId===g.request_id&&<div><label>Decline reason (internal)<select value={reason} onChange={e=>setReason(e.target.value)}><option value="">Choose a reason</option>{declineReasons.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button className="btn btn-white btn-sm" disabled={busy||!reason} onClick={()=>decide(g,"declined")}>Confirm decline</button> <button className="btn btn-white btn-sm" disabled={busy} onClick={()=>setDeclineId(null)}>Cancel</button></div>}</>}{canCancel(g)&&<div className="hs-review-actions" style={{flexWrap:"wrap"}}>

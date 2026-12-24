@@ -35,7 +35,7 @@ const SOURCE: Record<string, string> = { dashboard: "Admin", auto: "Automatic", 
 const Pill = ({ m, s }: { m: Record<string, [string, string]>; s: string }) => <span className={`adm-chip ${m[s]?.[0] ?? ""}`}>{m[s]?.[1] ?? s}</span>;
 const methodName = (m: string | null) => (m ? ({ upi: "UPI", card: "Card", netbanking: "Netbanking", wallet: "Wallet", emi: "EMI", paylater: "Pay later" } as Record<string, string>)[m] ?? m : "–");
 
-export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => void }) {
+export function AdminPayments({ goApprovals, initialEvent }: { goApprovals: (req?: string) => void; initialEvent?: string }) {
   const sum = useRpc<Sum>("admin_payments_summary");
   const growth = useRpc<Growth>("admin_booking_growth_summary");
   const pays = useRpc<Pay[]>("admin_payments", { p_limit: 1000 });
@@ -71,13 +71,15 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
   const txList = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (pays.data ?? []).filter((p) => dateMatch(p.paid_at ?? p.created_at) && (!city || cityForRef(p.plan_ref) === city) && (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
+    return (pays.data ?? []).filter((p) => (!initialEvent || p.plan_ref === initialEvent) && dateMatch(p.paid_at ?? p.created_at) && (!city || cityForRef(p.plan_ref) === city) && (st === "all" || p.status === st) && (!s || [p.rzp_payment_id, p.rzp_order_id, String(p.request_id ?? ""), p.customer_name, p.customer_email, p.customer_phone, p.plan_title]
       .some((v) => (v ?? "").toLowerCase().includes(s))));
-  }, [pays.data, q, st, from, to, city, adminById]);
-  const refList = useMemo(() => (refs.data ?? []).filter(r => dateMatch(r.created_at) && (!city || pays.data?.some(p => p.id === r.payment_id && cityForRef(p.plan_ref) === city))).filter((r) => rst === "all" || (rst === "open" ? ["pending_approval", "processing"].includes(r.status) : r.status === rst)).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ, from, to, city, pays.data, adminById]);
+  }, [pays.data, q, st, from, to, city, adminById, initialEvent]);
+  const refList = useMemo(() => (refs.data ?? []).filter(r => (!initialEvent || pays.data?.some(p => p.id===r.payment_id && p.plan_ref===initialEvent)) && dateMatch(r.created_at) && (!city || pays.data?.some(p => p.id === r.payment_id && cityForRef(p.plan_ref) === city))).filter((r) => rst === "all" || (rst === "open" ? ["pending_approval", "processing"].includes(r.status) : r.status === rst)).filter(r => !refundQ.trim() || [r.customer_name,r.plan_title,r.rzp_payment_id,r.rzp_refund_id,r.req_no,r.reason].some(v => (v ?? "").toLowerCase().includes(refundQ.trim().toLowerCase()))), [refs.data, rst, refundQ, from, to, city, pays.data, adminById, initialEvent]);
   const txPg = usePaged(txList,10,JSON.stringify([q,st,from,to,city])); const refPg = usePaged(refList,10,JSON.stringify([refundQ,rst,from,to,city]));
-  const n = (s: string) => (pays.data ?? []).filter((p) => p.status === s).length;
-  const rn = (s: string) => (refs.data ?? []).filter((r) => r.status === s).length;
+  const eventPays=(pays.data??[]).filter(p=>!initialEvent||p.plan_ref===initialEvent);
+  const eventRefunds=(refs.data??[]).filter(r=>!initialEvent||eventPays.some(p=>p.id===r.payment_id));
+  const n = (s: string) => eventPays.filter((p) => p.status === s).length;
+  const rn = (s: string) => eventRefunds.filter((r) => r.status === s).length;
 
   const x = sum.data;
   const cards: [string, number, string, boolean][] = x ? [
@@ -87,11 +89,11 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dash admin-v3-workspace">
-      {sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 100 }} /> : <div className="v3-payment-summary">
+      {initialEvent ? <p className="adm-note">Payments and refunds for this event only. Global totals are available under View all.</p> : sum.error ? <LoadError label="payment totals" retry={sum.reload} /> : !x ? <div className="skeleton" style={{ minHeight: 100 }} /> : <div className="v3-payment-summary">
         <div className="v3-metrics dash-cards">{[cards[0],cards[5],cards[4]].map(([,v,l,money])=><button type="button" className="dash-card payment-summary-card" key={l} onClick={() => { if (l.startsWith("Pending refunds")) { setView("refunds"); setRst("open"); } else { setView("tx"); setSt("all"); } }}><b>{money ? rs(v) : v}</b><small>{l}</small></button>)}</div>
         <details className="v3-more-metrics"><summary>More payment statistics</summary><div className="dash-cards v3-metrics">{[cards[1],cards[2],cards[3]].map(([,v,l,money])=><div className="dash-card" key={l}><b>{money ? rs(v) : v}</b><small>{l}</small></div>)}</div></details>
       </div>}
-      <details className="v3-more-metrics"><summary>Rebooking &amp; amount tracking</summary>
+      {!initialEvent && <details className="v3-more-metrics"><summary>Rebooking &amp; amount tracking</summary>
         {growth.error ? <LoadError label="booking growth" retry={growth.reload} /> : !growth.data ? <div className="skeleton" style={{ minHeight: 80 }} /> : <>
           <div className="dash-cards v3-metrics">
             <div className="dash-card"><b>{growth.data.members_30d}</b><small>Approved or attended members · last 30 days</small></div>
@@ -101,14 +103,14 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
           </div>
           <p>Online collections and refunds above are Razorpay only. Manual receipts are recorded gross, not bank settlement or net after refunds. Repeat members measure distinct plans, not cancellation retries.</p>
         </>}
-      </details>
+      </details>}
       <div className="adm-seg v3-tabs">
-        <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data?.length ?? "…"}</small></button>
-        <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data?.length ?? "…"}</small></button>
+        <button className={view === "tx" ? "on" : ""} onClick={() => setView("tx")}>💳 Transactions <small>{pays.data ? eventPays.length : "…"}</small></button>
+        <button className={view === "refunds" ? "on" : ""} onClick={() => setView("refunds")}>↩️ Refund management <small>{refs.data && (!initialEvent || pays.data) ? eventRefunds.length : "…"}</small></button>
         <button onClick={reload} aria-label="Refresh">↻</button>
       </div>
 
-      <div className="admin-date-filters"><label>From (IST)<input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}/></label><label>To (IST)<input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}/></label><label>City<select aria-label="City" className="select" value={city} onChange={e => setCity(e.target.value)}><option value="">All cities</option>{ALL_CITIES.map(c => <option key={c} value={c}>{cityOpt(c)}</option>)}</select></label><button type="button" className="btn btn-white btn-sm" onClick={() => {setFrom("");setTo("");setCity("");}}>Clear filters</button><small>List filters only. Summary totals cover all dates and cities. Records without a mapped city appear under All cities.</small></div>
+      <div className="admin-date-filters"><label>From (IST)<input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)}/></label><label>To (IST)<input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)}/></label><label>City<select aria-label="City" className="select" value={city} onChange={e => setCity(e.target.value)}><option value="">All cities</option>{ALL_CITIES.map(c => <option key={c} value={c}>{cityOpt(c)}</option>)}</select></label><button type="button" className="btn btn-white btn-sm" onClick={() => {setFrom("");setTo("");setCity("");}}>Clear filters</button><small>{initialEvent ? "Filters apply only to this event." : "List filters only. Summary totals cover all dates and cities. Records without a mapped city appear under All cities."}</small></div>
       {view === "tx" ? <>
         <div className="lib-bar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input className="adm-search" type="search" placeholder="Search payments or customer" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search payments" />
@@ -126,10 +128,10 @@ export function AdminPayments({ goApprovals }: { goApprovals: (req?: string) => 
         <p className="adm-note">Refunds go to Razorpay immediately. The other admin gets an FYI. Total refunds cannot exceed the amount paid.</p>
         <div className="adm-seg v3-tabs">
           {[["all", "All"], ["open", "Pending refunds"], ...Object.entries(REFUND_LABEL).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
-            <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{refs.data ? (k === "all" ? refs.data.length : k === "open" ? rn("pending_approval") + rn("processing") : rn(k)) : "…"}</small></button>)}
+            <button key={k} className={rst === k ? "on" : ""} onClick={() => setRst(k)}>{l} <small>{refs.data && (!initialEvent || pays.data) ? (k === "all" ? eventRefunds.length : k === "open" ? rn("pending_approval") + rn("processing") : rn(k)) : "…"}</small></button>)}
         </div>
         <input className="adm-search v3-search" value={refundQ} onChange={e=>setRefundQ(e.target.value)} placeholder="Search refunds" aria-label="Search refunds" />
-        {refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>{refundQ.trim() || rst !== "all" || from || to || city ? "No matching refunds." : "No refunds yet."}</Empty> : (
+        {initialEvent && pays.error ? <LoadError label="transactions" retry={pays.reload} /> : refs.error ? <LoadError label="refunds" retry={refs.reload} /> : !refs.data || (initialEvent && !pays.data) ? <div className="skeleton" style={{ minHeight: 160 }} /> : !refList.length ? <Empty>{refundQ.trim() || rst !== "all" || from || to || city ? "No matching refunds." : "No refunds yet."}</Empty> : (
           <div className="v3-list"><div className="v3-list-header"><span>Customer / event</span><span>Amount</span><span>Status</span><span>Details</span></div>
             {refPg.items.map(r => <button key={r.id} className="v3-list-row" onClick={() => setRefundDetail(r.id)}><span className="v3-primary"><b>{r.customer_name ?? "Member"}</b><small>{r.plan_title ?? "Refund"} · {fmtDT(r.created_at)}</small></span><strong>{rs(r.amount)}</strong><span><Pill m={REFUND_LABEL} s={r.status} /></span><span className="v3-review">Review ›</span></button>)}</div>
         )}

@@ -8,8 +8,8 @@ import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import "./attendee-avatars.css";
 import { GIFT_SPORTS } from "@/lib/gift-sports";
-import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverType } from "@/lib/events";
-import { MAX_PHOTO_MB, mapsEmbed, uploadEventImage, useAttendees, useEventLocation, type Attendees } from "@/lib/eventMedia";
+import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverType, isUploadedEventCover } from "@/lib/events";
+import { MAX_PHOTO_MB, mapsEmbed, uploadEventCover, useAttendees, useEventLocation, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
 export function Faces({ a, size = 34 }: { a: Attendees; size?: number }) {
@@ -55,37 +55,39 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
   const auth = useAuth(); const { toast } = useApp();
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadLock = useRef(false); const latest = useRef({type, onChange}); latest.current = {type, onChange};
   const coverGroup = useId(); const typeId = useId(); const [typeSearch, setTypeSearch] = useState("");
   const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category, city);
   const selectedCover = image && !running ? eventCoverPath(type, city ?? "", image, category, title) : image;
+  const customCover = isUploadedEventCover(image);
   const availableTypes = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])].sort((a,b) => a.localeCompare(b));
   const known = !type || availableTypes.includes(type);
-  // "Other": the admin/host writes their own event type (photos uploaded for it are saved under that name)
+  // "Other": the admin/host writes their own event type.
   const [otherOpen, setOtherOpen] = useState(false);
   const other = otherOpen || !known;
 
   async function add(files: FileList | null) {
-    if (!files?.length || !auth.client || !type) return;
-    setBusy(true);
-    let added = 0;
-    for (const f of Array.from(files).slice(0, 6)) {
-      try { await uploadEventImage(auth.client, type, f); added++; } catch (e) { toast("⚠️ " + (e as Error).message); }
-    }
-    setBusy(false);
-    if (fileRef.current) fileRef.current.value = "";
-    if (added) toast(`${added} photo${added > 1 ? "s" : ""} added to the ${type} gallery.`);
+    const file = files?.[0];
+    if (!file || !auth.client || uploadLock.current) return;
+    uploadLock.current = true; setBusy(true);
+    try {
+      const result = await uploadEventCover(auth.client, file);
+      latest.current.onChange({event_type: latest.current.type, image_url: result.url});
+      toast(`Cover ready: ${result.beforeKB} KB → ${result.afterKB} KB. Save the event to apply it.`);
+    } catch (e) { toast("⚠️ " + (e as Error).message); }
+    finally { uploadLock.current = false; setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
   return (
-    <div className="field span2 type-pick">
+    <div className="field span2 type-pick" data-cover-uploading={busy ? "true" : undefined}>
       {searchable && <input type="search" aria-label="Search event types" placeholder="Search event types" value={typeSearch} onChange={e => setTypeSearch(e.target.value)} />}
       <label htmlFor={typeId}>Event type</label>
-      <select id={typeId} value={other ? "__other" : type || "__none"} onChange={(e) => {
+      <select disabled={busy} id={typeId} value={other ? "__other" : type || "__none"} onChange={(e) => {
         if (e.target.value === "__other") { setOtherOpen(true); onChange({ event_type: "", image_url: "" }); return; }
         setOtherOpen(false);
         const t = e.target.value === "__none" ? "" : e.target.value;
-        onChange({ event_type: t, image_url: eventCoverChoices(t, category, city)[0]?.src ?? "" });
+        onChange({ event_type: t, image_url: customCover ? image : eventCoverChoices(t, category, city)[0]?.src ?? "" });
       }}>
         <option value="__none">Choose an event type…</option>
         {availableTypes.filter(t => t === type || ((!city || templateIsAvailable(t, city)) && (!searchable || t.toLowerCase().includes(typeSearch.trim().toLowerCase())))).map((t) => <option key={t} value={t}>{t}</option>)}
@@ -93,9 +95,11 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
       </select>
       {other && <input aria-label="Your event type" value={type} maxLength={60} placeholder="e.g. Chess Café, Poetry Picnic" autoFocus={otherOpen && !type}
         onChange={(e) => onChange({ event_type: e.target.value, image_url: image && !image.startsWith("/images/") ? image : "" })} />}
-      <fieldset className="event-cover-choices">
+      <fieldset className="event-cover-choices" disabled={busy}>
         <legend>Cover picture</legend>
-        {running && <label><input type="radio" name={coverGroup} checked={!choices.some((choice) => choice.src === image)}
+        <p className="muted">Choose one image for the event card and main event page.</p>
+        {customCover && <div className="event-custom-cover"><img src={image} alt="Selected custom cover" width={224} height={126} style={{objectFit:"cover",borderRadius:12,maxWidth:"100%"}} /><strong>Custom cover selected</strong></div>}
+        {running && <label><input type="radio" name={coverGroup} checked={!customCover && !choices.some((choice) => choice.src === image)}
           onChange={() => onChange({ event_type: type, image_url: "" })} /> Use the default illustration</label>}
         <div className="img-grid">
           {choices.map(({src, label}) => (
@@ -108,13 +112,12 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
           ))}
         </div>
       </fieldset>
-      {type && <>
-        <div className="img-add">
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
-          <button type="button" className="btn btn-white btn-sm" disabled={busy || !auth.client} onClick={() => fileRef.current?.click()}>{busy ? "Uploading…" : "＋ Upload photos"}</button>
-          <small className="muted">JPG, PNG or WebP up to {MAX_PHOTO_MB} MB. Uploads go to the event-type gallery. Pick an illustration above for the cover.</small>
-        </div>
-      </>}
+      <div className="img-add">
+        <input ref={fileRef} type="file" aria-label="Upload cover image" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => add(e.target.files)} />
+        <button type="button" className="btn btn-white btn-sm" disabled={busy || !auth.client} onClick={() => fileRef.current?.click()}>{busy ? "Compressing & uploading…" : customCover ? "Replace cover image" : "＋ Upload cover image"}</button>
+        <small className="muted">One JPG, PNG or WebP, up to {MAX_PHOTO_MB} MB. Automatically compressed. This is the cover, not a past meetup photo.</small>
+      </div>
     </div>
   );
 }
+

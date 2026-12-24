@@ -5,6 +5,14 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 // React Bits Circular Carousel. See /licenses/react-bits.txt.
 import './CircularCarousel.css';
 
+const ideaIcons = {
+  'Boards & Chai': '🎲', 'Book Swap': '📚', 'Cake Painting': '🎨',
+  'Pottery & Chai': '🏺', 'Street Food Walk': '🥙', 'Sunday Breakfast Club': '🥞',
+  'Karaoke Chaos': '🎤', 'Sketch Walk': '✏️', 'Mafia Night': '🕵️',
+  'Sunrise Trek': '🌄', 'Pickleball & Dinner': '🏓', 'Stargazing Trip': '🌠',
+  'Want to host?': '🎙️',
+};
+
 const photo = id => `https://images.unsplash.com/${id}?w=900&q=80&auto=format&fit=max&sat=-100`;
 
 const DEFAULT_ITEMS = [
@@ -118,7 +126,7 @@ const PRESETS = {
 };
 
 const INTRO_LENGTH = { assemble: 1500, rise: 1400, spin: 1800, none: 0 };
-const TILES = 8;
+const TILES = 4;
 const OVERLAP = 2.5;
 const DRAG_THRESHOLD = 5;
 const SPRING = 118;
@@ -204,6 +212,7 @@ const CircularCarousel = ({
   innerShade = 0.6,
   cornerRadius = 12,
   captions = false,
+  frontCardTitles = false,
   onChange,
   onItemClick,
   preloadCards = 16,
@@ -349,6 +358,15 @@ const CircularCarousel = ({
       setReady(false);
       setLeaving(null);
       setList(next);
+    }
+    // An already-positioned carousel must not wait for neighboring photos to
+    // download/decode. Native images progressively paint while controls work.
+    if (!smooth && settingsRef.current.intro === 'none') {
+      stateRef.current.introDone = true;
+      stateRef.current.intro = null;
+      setReady(true);
+      wakeRef.current();
+      return () => { cancelled = true; };
     }
     const sources = next.slice(0, preloadCards).map(item => item.src);
     const load = src =>
@@ -525,7 +543,15 @@ const CircularCarousel = ({
         state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / tau));
         state.angle += state.velocity * dt;
         if (cruise === 0 && s.snap && Math.abs(state.velocity) < SETTLE_SPEED) {
-          state.target = nearest(state.angle);
+          // At rest do not re-arm the spring on every frame. It otherwise alternates
+          // between a zero-distance target and a settled target indefinitely.
+          const target = nearest(state.angle);
+          if (Math.abs(target - state.angle) >= 0.004 || Math.abs(state.velocity) >= 0.03) {
+            state.target = target;
+          } else {
+            state.angle = target;
+            state.velocity = 0;
+          }
         }
         busy = busy || cruise !== 0 || Math.abs(state.velocity) > 0.01 || state.target !== null;
       }
@@ -541,7 +567,7 @@ const CircularCarousel = ({
         state.stepAt = 0;
       }
 
-      if (now < state.holdUntil) busy = true;
+      if (s.autoplay !== 'off' && now < state.holdUntil) busy = true;
 
       const ease = 1 - Math.exp(-dt / 0.35);
       const aimYaw = state.pointer.inside ? state.pointer.x * s.parallax * 9 : 0;
@@ -852,7 +878,7 @@ const CircularCarousel = ({
   const current = itemAt(list[active] || list[0], active);
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
 
-  const renderTile = (item, tile, back, index) => {
+  const renderTile = (item, tile, back, index, showTitle = false) => {
     const strip = back ? tile.total - 1 - tile.index : tile.index;
     const first = strip === 0;
     const last = strip === tile.total - 1;
@@ -906,6 +932,15 @@ const CircularCarousel = ({
           )}
           {back && <div className="circular-carousel__inner" />}
           <div className="circular-carousel__shade" />
+          {showTitle && (
+            <div className="circular-carousel__title-surface" style={photoStyle}>
+              <span className="circular-carousel__front-title" aria-hidden="true"
+                style={{ '--title-size': Math.max(6.2, Math.min(10, 155 / ((item.title || "").length + 2))) + 'cqw' }}>
+                <span>{ideaIcons[item.title] || (item.fallback === '✦' ? '✨' : item.fallback) || '✨'}</span>
+                <span className="circular-carousel__front-name">{item.title}</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -945,6 +980,9 @@ const CircularCarousel = ({
             <div ref={ringRef} className="circular-carousel__ring">
               {list.map((loaded, index) => {
                 const item = itemAt(loaded, index);
+                // BollyTech's full-bleed poster already includes the event title.
+                const hasPosterTitle = item.src.endsWith('/bollytech-bhilwara-20261226/ring.webp');
+                const showTitle = frontCardTitles && !hasPosterTitle && Math.min(Math.abs(index - active), count - Math.abs(index - active)) <= 2;
                 return (
                 <div
                   key={index}
@@ -954,11 +992,12 @@ const CircularCarousel = ({
                   className="circular-carousel__card"
                   data-cc-index={index}
                   data-tone={item.tone}
+                  data-front-title={showTitle ? "" : undefined}
                   role="group"
                   aria-roledescription="slide"
                   aria-label={`${item.title || item.alt || `Image ${index + 1}`}${item.badge ? `, ${item.badge}` : ""}, ${index + 1} of ${count}`}
                 >
-                  {tiles.map(tile => renderTile(item, tile, false, index))}
+                  {tiles.map(tile => renderTile(item, tile, false, index, showTitle))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
                   {item.badge && <span aria-hidden="true" className="circular-carousel__status"
                     style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}

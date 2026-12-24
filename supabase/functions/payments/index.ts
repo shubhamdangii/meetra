@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     if (!me || me.is_banned) return json(req, { error: "Account not available" }, 403);
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { return json(req, { error: "Invalid request" }, 400); }
-    if (body.action === "order") return json(req,{error:"Online checkout is paused. Check Your Plans for official Minglos payment instructions."},409);
+    if (body.action === "order") return json(req, { error: "Online checkout is paused. Wait for official Minglos payment instructions. If you already paid, do not pay again." }, 409);
     if (body.action === "verify" || body.action === "status") {
       const orderId = String(body.order_id ?? "");
       if (!/^order_[A-Za-z0-9]+$/.test(orderId)) return json(req,{error:"Invalid order"},400);

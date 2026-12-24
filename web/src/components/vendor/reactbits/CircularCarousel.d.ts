@@ -33,6 +33,7 @@ declare const CircularCarousel: ComponentType<{
   fadeColor: string;
   controllerRef: Ref<CarouselController>;
   ariaLabel: string;
+  frontCardTitles?: boolean;
   onChange(index: number): void;
   onItemClick(item: CarouselItem, index: number, centered: boolean): void;
 }>;

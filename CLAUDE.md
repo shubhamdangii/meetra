@@ -101,3 +101,8 @@ There is ONE Supabase project: live (https://minglos.in, project eqzwolwhecotwip
 - Real email addresses are NOT written in this file (the repo is public). The mapping from label to email is in the git-ignored local file accounts-map.md inside the local secrets folder.
 - The deployed site is the last pushed commit on main. Uncommitted local changes and unapplied migrations are NOT live, so test results on live may differ from localhost.
 - Database migrations: show the exact SQL and wait for "approved" before applying. Never delete or change real user data. Apply with a node script (see TESTING.md) and record the version in supabase_migrations.schema_migrations (older history is incomplete).
+
+# MINGLOS BRAND KIT (mandatory for every creative)
+- Before creating any Minglos post, invitation, promotional poster, email graphic, social content, QR artwork, website visual or branded document, inspect the existing logo kit in `web/public/images/brand/` and brand styles in `web/public/brand.css`.
+- Use the actual approved logo asset that best fits the format and background: `primary.webp`, `primary-olive.webp`, `wordmark.webp`, `compact.webp` or `inverse.webp`. Inspect the asset before choosing it. Use characters only as supplementary artwork, never a replacement logo.
+- Preserve the official logo proportions, color, spacing and legibility. Never redraw, retype, recolor, stretch, invent, or generate a substitute logo. If using image generation, generate artwork without the logo and composite the original asset onto the final output. If the asset cannot be accessed, disclose that and leave a clearly identified placeholder instead of inventing a logo. Verify the final creative before delivery.

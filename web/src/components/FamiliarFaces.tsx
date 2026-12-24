@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cityName, eventUrl } from "@/lib/events";
 import { useAuth } from "./AuthProvider";
 import "./familiar-faces.css";
+import { SettingsInfo } from "./SettingsInfo";
 
 type Face = { first_name: string; avatar_url: string | null };
 type MatchedEvent = { plan_ref: string; title: string; city_slug: string; starts_at: string; count: number; faces: Face[] };
@@ -112,8 +113,9 @@ function FamiliarFacesPreference() {
     finally { if (n === version.current) setBusy(false); }
   }
   return <section className="pf-extra ff-settings" id="familiar-faces-settings" aria-labelledby="ff-settings-title">
-    <h2 id="ff-settings-title">Familiar Faces</h2>
-    <p>Opt in to see first names and profile photos of members you’ve actually attended a past meetup with, when they have a confirmed upcoming booking. Those same opted-in members can see yours. No contact details or past meetup history are shared. Blocked members are excluded both ways.</p>
+    <SettingsInfo title="Familiar Faces" heading="h2" headingId="ff-settings-title">
+      <p>Opt in to see first names and profile photos of members you’ve actually attended a past meetup with, when they have a confirmed upcoming booking. Those same opted-in members can see yours. No contact details or past meetup history are shared. Blocked members are excluded both ways.</p>
+    </SettingsInfo>
     <div className="ff-setting-row"><strong>{enabled === null ? (error ? "Unavailable" : "Checking…") : enabled ? "On" : "Off"}</strong>
       {enabled === null && error ? <button type="button" className="btn btn-white btn-sm" onClick={() => void load()}>Retry</button> : <button type="button" className="btn btn-white btn-sm" role="switch" aria-label="Familiar Faces" aria-checked={enabled === true} disabled={enabled === null || busy} onClick={() => void toggle()}>{busy ? "Saving…" : enabled ? "Turn off" : "Turn on"}</button>}
     </div>

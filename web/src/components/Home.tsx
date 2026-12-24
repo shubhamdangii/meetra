@@ -1,13 +1,13 @@
 "use client";
+import {CityCarousel} from "./CityCarousel";
+import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
-import { gameThumbnail } from "@/lib/game-covers";
 // Interactive parts of the home page.
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { gamePath } from "@/lib/public-pages";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "./AppProvider";
 import { Chips, Empty, EventCard, FitLine, HostAv, Poster, Reveal, ease } from "./ui";
 import { buzz, CountUp, Gallery, Wavy } from "./fx";
@@ -27,18 +27,16 @@ import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-c
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
-import { DEFAULT_TRENDING_GAME, TRENDING_GAMES, trendingGame, trendingCover, type TrendingRank } from "@/lib/trending-games";
-import { HomepageGameCarousel } from "./HomepageGameCarousel";
-import { EXTRA_GAMES } from "@/lib/extra-games";
-import { getSupabase } from "@/lib/supabase";
 import { useTheme } from "./themes/useTheme";
 import { Charm, colors } from "./themes/Artwork";
-import { themes, months } from "@/lib/site-themes";
+import { themes, months, type Setting } from "@/lib/site-themes";
 import "./themes/season.css";
 import { HeroSanta } from "./HeroSanta";
 import santaStyles from "./HeroSanta.module.css";
 
-import CircularCarousel, { type CarouselController } from "./vendor/reactbits/CircularCarousel";
+import { useNearby } from "./useNearby";
+import type { CarouselController } from "./vendor/reactbits/CircularCarousel";
+const CircularCarousel = lazy(() => import("./vendor/reactbits/CircularCarousel"));
 
 /* ---------- hero: a stack of upcoming plans that shuffles itself ---------- */
 const STACK_POS = [
@@ -87,7 +85,7 @@ export function HeroStack() {
             onDragStart={() => { dragged.current = true; }}
             onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 50 || Math.abs(info.velocity.x) > 400) { setTurn((x) => x + 1); buzz(12); } setTimeout(() => { dragged.current = false; }, 50); }}
             whileDrag={{ scale: 1.05, rotate: 0, cursor: "grabbing" }}>
-            <Link href={publicPaths[e.id] ?? eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
+            <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} style={{ display: "block" }} draggable={false} onClickCapture={(ev) => { if (dragged.current) { ev.preventDefault(); ev.stopPropagation(); } }}>
               <Poster e={e} />
               <div className="sc-body"><FitLine className="meta">{relDay(e.date, today)} · {e.time} · {e.area}</FitLine><FitLine as="h3">{e.title}</FitLine><FitLine className="meta by-line">{hostLine(e)}</FitLine></div>
             </Link>
@@ -182,14 +180,14 @@ function PriceDrop({ value, onChange, counts, ready }: { value: string; onChange
 }
 
 /* ---------- map view: plans grouped by area ---------- */
-export function PlansMap({ list }: { list: MeetEvent[] }) {
+export function PlansMap({ list, showCity = false }: { list: MeetEvent[]; showCity?: boolean }) {
   const [sel, setSel] = useState<string | null>(null);
   const groups = new Map<string, MeetEvent[]>();
   list.forEach((e) => { const k = `${e.city}|${e.area}`; groups.set(k, [...(groups.get(k) ?? []), e]); });
-  const all = [...groups.entries()].map(([id, es]) => ({ id, ...areaPoint(es[0].area, es[0].city), label: es[0].area, count: es.length, es }));
+  const all = [...groups.entries()].map(([id, es]) => ({ id, ...areaPoint(es[0].area, es[0].city), label: showCity ? `${es[0].area} · ${cityName(es[0].city)}` : es[0].area, count: es.length, es }));
   const center = cityCenterFor(list[0]?.city);
   // Never invent coordinates for an unknown area. Keep every area selectable below the map.
-  const near = all.filter(p => p.exact && center && kmBetween([p.lat, p.lon], center) < 30);
+  const near = all.filter(p => p.exact && (showCity || (center && kmBetween([p.lat, p.lon], center) < 30)));
   const mapped = near.reduce((n,p) => n+p.count,0);
   // Aliases of the same locality share one marker, but every original area remains selectable.
   const clusters = new Map<string, typeof all[number]>();
@@ -199,7 +197,7 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
     if (existing) {
       existing.es.push(...p.es);
       existing.count += p.count;
-    } else clusters.set(id, { ...p, id, label: p.areaName ?? p.label, es: [...p.es] });
+    } else clusters.set(id, { ...p, id, label: showCity ? p.label : p.areaName ?? p.label, es: [...p.es] });
   }
   const mapAreas = [...clusters.values()];
   const picked = all.find(p => p.id === sel) ?? mapAreas.find(p => p.id === sel);
@@ -214,7 +212,7 @@ export function PlansMap({ list }: { list: MeetEvent[] }) {
       </div>
       {picked && <div className="pmap-list" key={picked.id}>
         <div className="group-head"><h3 style={{ fontSize: 20 }}>📍 {picked.label}</h3><span>{picked.count} date{picked.count !== 1 ? "s" : ""}</span></div>
-        <div className="grid">{picked.es.map((e,i) => <EventCard key={e.id} e={e} index={i} />)}</div>
+        <div className="grid">{picked.es.map((e,i) => <EventCard key={e.id} e={e} index={i} showCity={showCity} />)}</div>
       </div>}
       {!picked && all.length > 0 && <p className="muted">Select an area to see its dates.</p>}
     </motion.div>
@@ -281,16 +279,16 @@ export function ExplorePreview() {
             const more = `/events/?when=${b.w}${cat !== "all" ? `&cat=${cat}` : ""}${price !== "all" ? `&price=${price}` : ""}`;
             return (
               <motion.div key={b.t + cat + q + price} className="group" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <div className="group-head"><h3>{b.em} {b.t}</h3><span>{fmt(items[0].date)}{items.length > 1 ? " – " + fmt(items[items.length - 1].date) : ""} · <Link href={more} style={{ textDecoration: "underline" }}>{items.length} plans</Link></span></div>
+                <div className="group-head"><h3>{b.em} {b.t}</h3><span>{fmt(items[0].date)}{items.length > 1 ? " – " + fmt(items[items.length - 1].date) : ""} · <Link prefetch={false} href={more} style={{ textDecoration: "underline" }}>{items.length} plans</Link></span></div>
                 <div className="grid">{items.slice(0, 4).map((e, i) => <EventCard key={e.id} e={e} index={i} />)}</div>
-                {items.length > 4 && <div className="more-row"><Link className="btn btn-white btn-sm" href={more}>See all {items.length} plans →</Link></div>}
+                {items.length > 4 && <div className="more-row"><Link prefetch={false} className="btn btn-white btn-sm" href={more}>See all {items.length} plans →</Link></div>}
               </motion.div>
             );
           })}
           {!list.length && <Empty key="empty" title="Nothing matches that.">Try another category or search.</Empty>}
         </AnimatePresence>
       )}
-      {ready && <div className="more-row"><Link className="btn btn-white" href="/events/">See every plan, day by day →</Link></div>}
+      {ready && <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See every plan, day by day →</Link></div>}
     </section>
   );
 }
@@ -299,22 +297,27 @@ export function Hosts() {
   const [ref, near] = useNearby<HTMLDivElement>(650);
   return near ? <VisibleHosts /> : <div ref={ref} style={{ minHeight: 220 }} />;
 }
+// Public event-based introductions, used only until these hosts add their own bio.
+const hostIntroFallback: Partial<Record<number, string>> = {
+  142: "Live music & jamming.",
+  191: "Vision board meetups.",
+};
 function VisibleHosts() {
   const { hosts: hostPaths } = usePublicContentPaths();
   const { city } = useApp();
   const { data: list, loaded } = usePublicHosts(city, 10);
-  if (!loaded) return <div className="skeleton" style={{ minHeight: 220, opacity: 0.25 }} />;
+  if (!loaded) return <div data-page-pending="true" className="skeleton" style={{ minHeight: 220, opacity: 0.25 }} />;
   if (!list.length) return <div className="hosts-empty"><b>Our first {cityName(city)} hosts are joining now.</b><NotHost><span>Love bringing people together? You could be one of them.</span></NotHost></div>;
   return (
     <Gallery label="Hosts" className="on-dark">
       {list.map((h, i) => (
         <motion.div key={h.id} className="host-gallery-item" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
           transition={{ delay: Math.min(i, 5) * 0.04, duration: 0.25, ease }} whileHover={{ y: -2 }}>
-          <Link href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
+          <Link prefetch={false} href={hostPaths[h.id] ?? `/host-profile/?id=${h.id}`} className="host" aria-label={`${h.name}, see profile`}>
             <HostPhoto h={h} i={i} />
             <b>{h.name}<span className="verified">✓</span></b>
             <small>{h.reviews ? `★ ${Number(h.avg_rating).toFixed(1)} · ${h.reviews} review${h.reviews > 1 ? "s" : ""}` : h.events ? `${h.events} plan${h.events > 1 ? "s" : ""} hosted` : "New host"}</small>
-            {h.bio?.trim() && <small className="host-intro-note">{h.bio}</small>}
+            {(h.bio?.trim() || hostIntroFallback[h.id]) && <small className="host-intro-note" style={{ minHeight: "2.7em" }}>{h.bio?.trim() || hostIntroFallback[h.id]}</small>}
           </Link>
         </motion.div>
       ))}
@@ -531,15 +534,20 @@ function HangingHeroCards({month}:{month:number|null}) {
     <span className="swap-sticker">{hasLive ? <>Hosted<br />meetups</> : <>New meetups<br />coming soon</>}</span>
   </div>;
 }
-export function SwapHero() {
-  const { month,date } = useTheme();
+export function SwapHero({initialCity,initialCities,initialPhotos,initialTheme,initialTime}:{initialCity?:{slug:string;name:string};initialCities?:string[];initialPhotos?:Shot[];initialTheme?:Setting;initialTime?:number}) {
+  const { month,date,setting } = useTheme(initialTheme,initialTime);
+  const {city,cities}=useApp();
+  const coverCity=city||initialCity?.slug||"";
+  const coverOrder=setting?.photo_order?.[coverCity];
+  const liveCitySlugs=useMemo(()=>cities.length?cities.filter(c=>c.is_live).map(c=>c.slug):initialCities??[],[cities,initialCities]);
   const season = month ? themes[month-1] : null;
   const { list } = useCityPlans();
-  const candidates = useMemo(() => list.filter(e => e.day < 30), [list]);
+  // A seasonal headline never rotates through events or needs seat-count subscriptions.
+  const candidates = useMemo(() => season ? [] : list.filter(e => e.day < 30), [list, season]);
   const now = useEventPhaseClock(candidates);
   const refs = useMemo(() => candidates.filter(e => bookingState(e, now) === "open").map(e => e.id), [candidates, now]);
   const counts = usePlanCounts(refs);
-  const picks = onePerKind(nextBookableDates(candidates, counts, now), 5);
+  const picks = useMemo(() => onePerKind(nextBookableDates(candidates, counts, now), 5), [candidates, counts, now]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (season) return;
@@ -591,7 +599,7 @@ export function SwapHero() {
             <SwipeToEvents />
           </div>
         </div>
-        <HangingHeroCards month={month}/>
+        <CityCarousel key={coverCity} city={coverCity} initial={!cities.length} initialRows={coverCity===initialCity?.slug?initialPhotos:undefined} liveCitySlugs={liveCitySlugs} revision={setting?.revision} order={coverOrder}><HangingHeroCards month={month}/></CityCarousel>
       </div>
     </section>
   );
@@ -605,10 +613,16 @@ function useEventPhaseClock(events: MeetEvent[]) {
     const schedule = () => {
       if (timer !== undefined) window.clearTimeout(timer);
       const current = Date.now();
-      setNow(current);
-      const next = events.flatMap((event) => [startsAt(event).getTime(), endsAt(event).getTime(), bookingClosesAt(event).getTime()])
-        .filter((at) => at > current).sort((a, b) => a - b)[0];
-      if (next) timer = window.setTimeout(schedule, Math.max(50, next - current + 80));
+      let last = 0, next = Infinity;
+      for (const event of events) {
+        for (const boundary of [startsAt(event), endsAt(event), bookingClosesAt(event)]) {
+          const at = boundary.getTime();
+          if (at > current) next = Math.min(next, at);
+          else if (at <= current) last = Math.max(last, at);
+        }
+      }
+      setNow(previous => previous < last || previous > current ? current : previous);
+      if (Number.isFinite(next)) timer = window.setTimeout(schedule, Math.min(2_147_483_647, Math.max(50, next - current + 80)));
     };
     const onVisible = () => { if (!document.hidden) schedule(); };
     schedule(); document.addEventListener("visibilitychange", onVisible);
@@ -625,8 +639,22 @@ function carouselBadge(card: LandingCard, now: number) {
   return phase === "ended" ? "Ended" : "Upcoming";
 }
 
-function LandingCarouselRail({ cards, related, today, city, counts, now, desktop = false }: {
-  cards: LandingCard[]; related: MeetEvent[]; today: Date; city: string; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
+function LandingPlanSummary({ card, today, now, counts }: {
+  card: LandingCard; today: Date; now: number; counts: ReadonlyMap<string, PlanCount>;
+}) {
+  if (card.kind !== "event") {
+    return <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>;
+  }
+  const { event } = card;
+  return <>
+    <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
+    <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span style={{marginInlineStart:5}}>{event.id==="x1139-bhilwara-20261226"?"onwards · Register free":bookingPriceLabel(event)}</span></p>
+    {bookingState(event, now) === "open" && <LandingSeatCount event={event} counts={counts} />}
+  </>;
+}
+
+function LandingCarouselRail({ cards, related, today, counts, now, desktop = false }: {
+  cards: LandingCard[]; related: MeetEvent[]; today: Date; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
 }) {
   const carousel = useRef<CarouselController>(null);
   const router = useRouter();
@@ -636,8 +664,6 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
   const card = cards[front] ?? cards[0];
   const sparse = cards.length < 5;
   const event = card.kind === "event" ? card.event : null;
-  const eventCity = event ? cityName(event.city) : city !== "all" ? cityName(city) : "";
-  const place = event ? (city === "all" && event.area && event.area !== eventCity ? `${event.area} · ${eventCity}` : event.area || eventCity) : eventCity;
   const open = event && bookingState(event, now) === "open";
   const href = (item: LandingCard) => {
     if (item.kind !== "event") return item.kind === "host" ? "/host/" : "/swipe/";
@@ -645,55 +671,58 @@ function LandingCarouselRail({ cards, related, today, city, counts, now, desktop
   };
   const action = card.kind === "host" ? "Become a host" : card.kind === "idea" ? "Discover ideas"
     : !open || !event ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
-    : hasFreeBooking(event) ? "Request a free seat" : desktop ? "View details" : "Request a seat";
+    : hasFreeBooking(event) ? "Request a free seat" : event.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+  const dateLinks = cards.filter(item => item.kind === "event" && bookingState(item.event, now) === "open" &&
+    related.some(other => other.id !== item.event.id && eventSeriesKey(other) === eventSeriesKey(item.event) && bookingState(other, now) === "open"));
 
   return <div className={desktop ? "laptop-plan-carousel landing-carousel" : "landing-carousel"}
     onPointerDownCapture={primeCarouselSound} onPointerUpCapture={primeCarouselSound}
     onClickCapture={primeCarouselSound} onKeyDownCapture={primeCarouselSound}
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
     <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
-      <CircularCarousel
+      <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
-          src: carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
+          src: item.kind==="event" && item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 280 : 190} minCardWidth={desktop ? 0 : 95} aspectRatio={0.8}
-        gap={sparse ? 10 : 4} curve={0.72} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
-        parallax={0} stretch={0} cornerRadius={16} preloadCards={3} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
-        controllerRef={carousel} ariaLabel="Meetups and plan ideas"
+        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 330 : 240} minCardWidth={desktop ? 0 : 144} aspectRatio={0.8}
+        gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
+        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
+        controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
           shown.current = index; setFront(index);
         }}
         onItemClick={(_, index, centered) => { if (centered && cards[index]) router.push(href(cards[index])); }}
-      />
+      /></Suspense>
     </div>
     {cards.length > 1 && <div className="flow-dots landing-carousel-dots" aria-label="Plans">
       {cards.map((item, index) => <button key={item.id} type="button"
         aria-label={`Plan ${index + 1}: ${short(item.title)}`} aria-current={index === front || undefined}
         className={index === front ? "on" : ""} onClick={() => carousel.current?.focusIndex(index)} />)}
     </div>}
-    <div className={desktop ? "laptop-event-body" : "deck-info"}>
-      <h3 className="event-card-line" title={card.title}>{card.title}</h3>
-      {place && <p className="event-card-line" title={place}>{place}</p>}
-      {event ? <>
-        <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
-        <p className={`laptop-booking-price${hasFreeBooking(event) ? " free-price" : ""}`}><b>{bookingPriceText(event)}</b><span>{bookingPriceLabel(event)}</span></p>
-        {open && <LandingSeatCount event={event} counts={counts} />}
-      </> : <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>}
+    <div className="landing-plan-summaries">
+      {cards.map(item => <div key={item.id} className={desktop ? "laptop-event-body" : "deck-info"}
+        aria-hidden={item !== card || undefined}>
+        {item === card && <h3 className="visually-hidden">{item.title}</h3>}
+        <LandingPlanSummary card={item} today={today} now={now} counts={counts} />
+      </div>)}
     </div>
     <div className={desktop ? "laptop-plan-actions" : "deck-nav"}>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Previous plan" disabled={cards.length < 2}
         onClick={() => carousel.current?.stepBy(-1)}>←</button>
-      <Link href={href(card)} className={desktop ? "btn btn-sun btn-sm" : "btn btn-pink"}>{action} <Arrow /></Link>
+      <Link prefetch={false} href={href(card)} className={desktop ? "btn btn-sun btn-sm" : "btn btn-pink"}>{action} <Arrow /></Link>
       <button className={desktop ? "btn btn-white btn-sm" : "deck-arrow"} type="button" aria-label="Next plan" disabled={cards.length < 2}
         onClick={() => carousel.current?.stepBy(1)}>→</button>
     </div>
-    {event && open && related.some(e => e.id !== event.id && eventSeriesKey(e) === eventSeriesKey(event) && bookingState(e, now) === "open") &&
-      <Link className="deck-more-dates" href={href(card) + "#more-dates-heading"}>More dates for {short(event.title)}</Link>}
+    {dateLinks.length > 0 && <div className="landing-plan-date-links">
+      {dateLinks.map(item => item === card
+        ? <Link prefetch={false} key={item.id} className="deck-more-dates" href={href(item) + "#more-dates-heading"}>More dates for {short(item.title)}</Link>
+        : <span className="deck-more-dates" key={item.id} aria-hidden="true">More dates for {short(item.title)}</span>)}
+    </div>}
   </div>;
 }
 
@@ -703,25 +732,6 @@ function useLandingCarouselCounts(cards: LandingCard[], now: number) {
   return usePlanCounts(refs);
 }
 
-// Mount costly controls only when their reserved space approaches the viewport.
-function useNearby<T extends HTMLElement>(margin: number) {
-  const ref = useRef<T>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || !("IntersectionObserver" in window)) { setNear(true); return; }
-    const watcher = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        watcher.disconnect();
-        setNear(true);
-      }
-    }, { rootMargin: `${margin}px 0px` });
-    watcher.observe(node);
-    return () => watcher.disconnect();
-  }, [margin]);
-  return [ref, near] as const;
-}
-
 export function Deck() {
   const [preview, near] = useNearby<HTMLDivElement>(80);
   const { catalogError, customLoaded, city } = useApp();
@@ -729,10 +739,9 @@ export function Deck() {
   const [when, setWhen] = useState("all");
   const candidates = list;
   const now = useEventPhaseClock(candidates);
-  const dates = filterLandingEvents(candidates, today, now, "", "all", when, true);
   const prefs = useTribes();
-  const cards = landingCards(dates, now, when === "all", prefs.items);
-  const counts = useLandingCarouselCounts(near ? cards : [], now);
+  const cards = useMemo(() => near && ready && customLoaded ? landingCards(filterLandingEvents(candidates, today, now, "", "all", when, true), now, when === "all", prefs.items) : [], [near, ready, customLoaded, candidates, today, now, when, prefs.items]);
+  const counts = useLandingCarouselCounts(cards, now);
   return <section className="deck-sec" id="deck">
     <div className="wrap">
       <div className="deck-head">
@@ -745,10 +754,10 @@ export function Deck() {
       </div>
       {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div>
         : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
-        : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link href="/events/">See every plan</Link></Empty></div>
+        : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link prefetch={false} href="/events/">See every plan</Link></Empty></div>
         : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
-            cards={cards} related={list} today={today} city={city} counts={counts} now={now} />}
-      <div className="more-row"><Link className="btn btn-white" href="/events/">See all meetups</Link></div>
+            cards={cards} related={list} today={today} counts={counts} now={now} />}
+      <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See all meetups</Link></div>
     </div>
   </section>;
 }
@@ -774,7 +783,7 @@ export function Moods() {
         const [a, b] = MOOD[cat];
         return (
           <Reveal key={cat} delay={k * 0.06}>
-            <Link className="mood-row" href={`/events/?cat=${cat}`}>
+            <Link prefetch={false} className="mood-row" href={`/events/?cat=${cat}`}>
               <span className="mood-line">{a}{" "}{pic && <span className="mood-pic">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={pic} {...responsiveImage(pic, "160px")} alt="" loading="lazy" decoding="async" /></span>}{" "}{b}</span>
               <span className="mood-meta"><span>{names}</span><span className="mood-go"><Arrow up /></span></span>
             </Link>
@@ -809,7 +818,7 @@ export function GroupChat() {
           <Reveal className="chat-card">
             <div className="chat-top"><b>Straight from the tables</b><small>{loaded && reviews.length ? `${reviews.length} real reviews` : "Real reviews only"}</small></div>
             <div className="chat-body">
-              {!loaded ? <div className="skeleton" style={{ minHeight: 160, opacity: 0.4 }} /> : !reviews.length ? (
+              {!loaded ? <div data-page-pending="true" className="skeleton" style={{ minHeight: 160, opacity: 0.4 }} /> : !reviews.length ? (
                 <div className="bubble"><b>minglos</b>Real reviews land here every week. Only guests who were checked in at a meetup can rate it, so every word here is from someone who was there.</div>
               ) : reviews.slice(0, 4).map((r, k) => {
                 const title = r.event_title ?? byId(r.plan_ref)?.title.split(" · ")[0] ?? "a minglos plan";
@@ -878,15 +887,15 @@ export function PlanSearch() {
             <input id="ps-q" type="search" placeholder="Search plans" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
             {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("ps-q")?.focus(); }}>×</button>}
             <button type="submit" className="btn btn-sun btn-sm">Search</button>
-            <Link href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+            <Link prefetch={false} href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
           </form>
         </div>
       </div>
         {cats.length > 0 && (
         <div className="wrap ps-cats-wrap">
             <nav className="ps-cats" aria-label="Kinds of plans">
-              <Link href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
-              {cats.map((c) => <Link key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
+              <Link prefetch={false} href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
+              {cats.map((c) => <Link prefetch={false} key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
             </nav>
         </div>
       )}
@@ -928,9 +937,9 @@ function DesktopDiscovery() {
   const [category, setCategory] = useState("all");
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
-  const filtered = filterLandingEvents(list, today, now, query, category, when, true);
+  const filtered = useMemo(() => filterLandingEvents(list, today, now, query, category, when, true), [list, today, now, query, category, when]);
   const prefs = useTribes();
-  const cards = landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items);
+  const cards = useMemo(() => landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items), [filtered, now, query, category, when, prefs.items]);
   const counts = useLandingCarouselCounts(cards, now);
   const params = new URLSearchParams();
   if (query.trim()) params.set("q", query.trim());
@@ -950,20 +959,20 @@ function DesktopDiscovery() {
           <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option>
         </select></label>
         <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
-        <Link className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+        <Link prefetch={false} className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
       </form>
       <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
-        <Link className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free booking</Link>
+        <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free events</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
       </div>
     </div>
-    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link href={allHref}>View all meetups <Arrow /></Link></div>
+    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link prefetch={false} href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
       : cards.length ? <LandingCarouselRail desktop
         key={JSON.stringify([city, query.trim(), when, category, cards.map(card => card.id)])}
-        cards={cards} related={list} today={today} city={city} counts={counts} now={now}
+        cards={cards} related={list} today={today} counts={counts} now={now}
       /> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
   </section>;
 }
@@ -975,55 +984,26 @@ function LandingSeatCount({ event, counts }: { event: MeetEvent; counts: Readonl
 }
 
 export function LaptopCategories() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisibleLaptopCategories /> : <div ref={marker} aria-hidden="true" />;
+}
+
+function VisibleLaptopCategories() {
   const laptop = useLaptopLanding();
   const { list, ready } = useCityPlans();
   const entries = [["food", "Food & cafés", "Good food, better company.", "🍽"], ["games", "Games & talk", "Play, laugh and connect.", "🎲"], ["sports", "Sports", "Move and meet new people.", "🏸"], ["night", "Nightlife", "Make an evening of it.", "🌙"]];
   if (!laptop || !ready) return null;
   return <section className="wrap laptop-categories" aria-labelledby="laptop-categories-heading">
-    <div className="laptop-section-heading"><h2 id="laptop-categories-heading">Find your kind of meetup</h2><Link href="/events/">Explore all <Arrow /></Link></div>
+    <div className="laptop-section-heading"><h2 id="laptop-categories-heading">Find your kind of meetup</h2><Link prefetch={false} href="/events/">Explore all <Arrow /></Link></div>
     <div className="laptop-category-grid">{entries.map(([cat, title, desc, icon]) => {
       const event = list.find(e => e.cat === cat);
       const image = event && coverOf(event);
-      return <Link className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
+      return <Link prefetch={false} className="laptop-category-card" key={cat} href={"/events/?cat=" + cat}>
         <div><h3>{title}</h3><p>{desc}</p><Arrow /></div>
         {image ? <img src={image} {...responsiveImage(image, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" /> : <span aria-hidden="true">{icon}</span>}
       </Link>;
     })}</div>
   </section>;
-}
-
-/* ---------- "Overheard at the table": real reviews, each with photos of that plan ---------- */
-export function Overheard() {
-  const [ref, near] = useNearby<HTMLDivElement>(800);
-  return near ? <VisibleReviews /> : <div ref={ref} aria-hidden="true" />;
-}
-function VisibleReviews() {
-  const { events: publicPaths } = usePublicContentPaths();
-  const { city, byId } = useApp();
-  const { data: reviews, loaded } = useFeaturedReviews(city);
-  if (!loaded || !reviews.length) return null;
-  return (
-    <section className="wrap sec overheard">
-      <div className="sec-head"><div><span className="eyebrow">Overheard at the table</span><h2 className="h2">Come alone. <span className="serif">Leave with a group chat.</span></h2></div></div>
-      <Gallery label="Reviews" auto={7200}>
-          {reviews.map((r, k) => {
-            const e = byId(r.plan_ref);
-            const title = r.event_title ?? e?.title.split(" · ")[0] ?? "a minglos plan";
-            return (
-              <motion.figure key={r.first_name + r.created_at} className="oh-card" initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.55, ease, delay: Math.min(k, 3) * 0.08 }}>
-                <div className="oh-top">
-                  <blockquote>“{r.comment}”</blockquote>
-                </div>
-                <figcaption>
-                  <span><b>{r.first_name}</b> · {title}<small aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}</small></span>
-                  <Link href={e ? publicPaths[e.id] ?? eventUrl(e) : "/past/"}>See this plan</Link>
-                </figcaption>
-              </motion.figure>
-            );
-          })}
-      </Gallery>
-    </section>
-  );
 }
 
 /* ---------- compact rows: free this week, ₹99 plans (real plans only, hidden when empty) ---------- */
@@ -1034,7 +1014,7 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
   const phase = eventPhase(e, now);
   const state = phase === "live" ? "live" : phase === "ended" ? "ended" : "";
   return (
-    <Link href={publicPaths[e.id] ?? eventUrl(e)} className="pr-row">
+    <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} className="pr-row">
       <span className={`pr-pic ${state ? `pr-${state}` : ""}`}>{img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "96px")} alt="" loading="lazy" decoding="async" />) : <Poster e={e} badge={false} />}{state && <i className={`pr-status ${state}`}><b />{state === "live" ? "Live" : "Ended"}</i>}</span>
       <span className="pr-txt"><b>{short(e.title)}</b><small>{relDay(e.date, today)} · {e.time} · {e.area}</small></span>
       <span className={`pr-price${hasFreeBooking(e) && !soldOut ? " free-row-price" : ""}`}>{soldOut ? "Waitlist" : hasFreeBooking(e) ? "FREE BOOKING" : priceShort(e)}</span>
@@ -1042,6 +1022,11 @@ function PlanRow({ e, now, soldOut }: { e: MeetEvent; now: number; soldOut: bool
   );
 }
 export function PriceRows() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisiblePriceRows /> : <div ref={marker} aria-hidden="true" />;
+}
+
+function VisiblePriceRows() {
   const { ready, list, today } = useCityPlans();
   const now = useEventPhaseClock(list);
   const refs = useMemo(() => list.filter((e) => e.day < 7 && bookingState(e, now) === "open").map((e) => e.id), [list, now]);
@@ -1054,7 +1039,7 @@ export function PriceRows() {
   if (!free.length && !cheap.length) return null;
   const col = (t: string, sub: string, items: MeetEvent[], href: string) => !items.length ? null : (
     <Reveal className="pr-col">
-      <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link href={href}>See all</Link></div>
+      <div className="pr-head"><div><h3>{t}</h3><p>{sub}</p></div><Link prefetch={false} href={href}>See all</Link></div>
       {items.map((e) => <PlanRow key={e.id} e={e} now={now} soldOut={isSoldOut(e, counts)} />)}
     </Reveal>
   );
@@ -1068,6 +1053,11 @@ export function PriceRows() {
 
 /* ---------- "Worth the trip": the next out-of-town plan as a wide banner ---------- */
 export function TripBanner() {
+  const [marker, nearby] = useNearby<HTMLDivElement>(800);
+  return nearby ? <VisibleTripBanner /> : <div ref={marker} aria-hidden="true" />;
+}
+
+function VisibleTripBanner() {
   const { events: publicPaths } = usePublicContentPaths();
   const { ready, list, today } = useCityPlans();
   const e = ready ? list.find((x) => x.cat === "trips") : undefined;
@@ -1077,7 +1067,7 @@ export function TripBanner() {
     <section className="wrap sec trip-sec">
       <div className="sec-head"><div><span className="eyebrow">Worth the trip</span><h2 className="h2">Out of town. <span className="serif">Plan ahead.</span></h2></div></div>
       <Reveal>
-        <Link href={publicPaths[e.id] ?? eventUrl(e)} className="trip-banner">
+        <Link prefetch={false} href={publicPaths[e.id] ?? eventUrl(e)} className="trip-banner">
           {img ? (/* eslint-disable-next-line @next/next/no-img-element */ <img src={img} {...responsiveImage(img, "(max-width: 600px) 70vw, 440px")} alt="" loading="lazy" />) : <Poster e={e} badge={false} />}
           <span className="trip-shade" aria-hidden="true" />
           <span className="trip-txt">
@@ -1098,10 +1088,10 @@ export function BeenThere() {
   if (!ready) return null;
   return (
     <section className="wrap sec been">
-      <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link className="btn btn-white" href="/past/">Past nights</Link></div>
+      <div className="sec-head"><div><span className="eyebrow">Been there, together</span><h2 className="h2">Everyone <span className="serif">wanted in.</span></h2></div><Link prefetch={false} className="btn btn-white" href="/past/">Past nights</Link></div>
       {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <div className="skeleton" style={{ minHeight: 220 }} /> : rows?.length ? <Gallery label="Past plans">
         {rows.slice(0, 10).map((e) => (
-          <Link key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
+          <Link prefetch={false} key={e.plan_ref} href={`/past/?diary=${encodeURIComponent(e.plan_ref)}`} className="been-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <MemoryImage src={e.cover} alt={`Meetup photo · ${e.title}`} sizes="(max-width: 600px) 75vw, 440px" loading="lazy" decoding="async" />
             <span className="been-stamp" aria-hidden="true">Happened</span>
@@ -1109,78 +1099,6 @@ export function BeenThere() {
           </Link>
         ))}
       </Gallery> : <div className="been-empty">Real photos from hosted meetups will appear here.</div>}
-    </section>
-  );
-}
-
-/* ---------- Trending games ---------- */
-// Snowflakes: fixed positions (same on server and phone, so no hydration mismatch), drift only with motion allowed.
-const FLAKES = [[6, 0, 9], [14, -3, 11], [23, -7, 8], [31, -1, 12], [42, -5, 10], [53, -2, 9], [61, -8, 13], [70, -4, 10], [78, -6, 12], [87, -1, 9], [94, -5, 11]];
-const homeGames = new Map([...TRENDING_GAMES, ...EXTRA_GAMES].map(game => [game.id, game.name]));
-const defaultMoreGames = ["trivia", "dumb-charades", "two-truths"];
-
-export function HomepageTrendingGames() {
-  const [section, near] = useNearby<HTMLElement>(400);
-  const [featured, setFeatured] = useState(DEFAULT_TRENDING_GAME);
-  const [ranks, setRanks] = useState<TrendingRank[]>([]);
-  useEffect(() => {
-    if (!near) return;
-    let active = true, version = 0;
-    const sb = getSupabase();
-    if (!sb) return;
-    const load = async () => {
-      const current = ++version;
-      const [picked, counts] = await Promise.allSettled([
-        sb.rpc("homepage_trending_game"),
-        sb.rpc("game_play_counts"),
-      ]);
-      if (!active || current !== version) return;
-      if (picked.status === "fulfilled" && !picked.value.error && trendingGame(picked.value.data)) {
-        setFeatured(picked.value.data as string);
-      }
-      if (counts.status === "fulfilled" && !counts.value.error && Array.isArray(counts.value.data)) {
-        setRanks(counts.value.data as TrendingRank[]);
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, 60000);
-    const visible = () => { if (!document.hidden) void load(); };
-    document.addEventListener("visibilitychange", visible);
-    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [near]);
-  const game = trendingGame(featured)!;
-  const isSanta = game.id === DEFAULT_TRENDING_GAME;
-  const rankedPicks = ranks
-    .filter(row => Number.isFinite(Number(row.play_count)) && Number(row.play_count) > 0)
-    .sort((a, b) => Number(b.play_count) - Number(a.play_count) || a.game_id.localeCompare(b.game_id))
-    .map(row => row.game_id);
-  const carouselGames = [...new Set([...EXTRA_GAMES.map(game => game.id), ...rankedPicks, ...defaultMoreGames, ...homeGames.keys()])]
-    .filter(id => id !== game.id && homeGames.has(id))
-    .map(id => ({ id, name: homeGames.get(id)! }));
-  carouselGames.push({ id: game.id, name: game.name });
-  const cover = trendingCover(game.id);
-  const gameHref = gamePath(game.id);
-  return (
-    <section ref={section} className="wrap trend-sec" aria-labelledby="trend-h">
-      <Reveal className="trend">
-        {isSanta && <span className="trend-snow" aria-hidden="true">
-          {FLAKES.map(([x, d, s], k) => <i key={k} style={{ left: `${x}%`, animationDelay: `${d}s`, animationDuration: `${s}s` }} />)}
-        </span>}
-        <div className="trend-txt">
-          <span className="trend-tag"><b aria-hidden="true" />Trending now</span>
-          <h2 id="trend-h">{isSanta ? "Secret Santa 🎅" : game.name}</h2>
-          <p>{isSanta ? "Draw names, keep it secret, reveal on the big day. Play on one phone or online with friends." : game.description}</p>
-          <div className="trend-ctas">
-            <Link className="btn btn-sun btn-arrow" href={gameHref}>Play Now <span className="btn-ic"><Arrow /></span></Link>
-            <Link className="trend-link" href={isSanta ? "/santa/" : `/play/?game=${game.id}`}>Play online with friends</Link>
-          </div>
-        </div>
-        <Link href={gameHref} className="trend-art" aria-label={`Open ${game.name}`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover} srcSet={`${gameThumbnail(game.id, 360)} 360w, ${gameThumbnail(game.id, 540)} 540w`} sizes="(max-width: 600px) 70vw, 440px" alt="" loading="lazy" decoding="async" />
-        </Link>
-      </Reveal>
-      {near ? <HomepageGameCarousel games={carouselGames} /> : <div className="game-preview" aria-hidden="true" />}
     </section>
   );
 }

@@ -1,3 +1,6 @@
+import "@/app/route-styles/workspaces.css";
+import "@/app/route-styles/creator.css";
+import "@/app/route-styles/host-profile.css";
 import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
 import { HostPage } from "@/components/pages/HostPage";

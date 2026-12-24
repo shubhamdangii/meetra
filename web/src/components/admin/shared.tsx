@@ -95,6 +95,7 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const drawerRef=useRef<HTMLDivElement>(null);
+  const closeRef=useRef(onClose); closeRef.current=onClose;
   useEffect(()=>{
     if(!open || !mounted || (!drawer && !document.querySelector(".admin-v2"))) return;
     const prior=document.activeElement as HTMLElement|null;
@@ -111,15 +112,15 @@ export function Modal({ open, onClose, title, children, wide, drawer = false }: 
       else if(!e.shiftKey && (document.activeElement===last || !drawerRef.current.contains(document.activeElement))){e.preventDefault();first.focus()}
     };
     document.addEventListener("keydown",trap);
-    return ()=>{if(modalNode) modalNode.dataset.open = "false";cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected && (!document.querySelector('.adm-modal[data-open="true"]') || prior.closest('.adm-modal[data-open="true"]')))prior.focus()};
+    return ()=>{if(modalNode) modalNode.dataset.open = "false";cancelAnimationFrame(frame);document.removeEventListener("keydown",trap);if(prior?.isConnected && (!document.querySelector('.adm-modal[data-open="true"]') || prior.closest('.adm-modal[data-open="true"]')))prior.focus({preventScroll:true})};
   },[open,drawer,mounted]);
   useLayoutEffect(() => {
     if (!open || !mounted) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop, .confirm-bg")) { const dialogs = document.querySelectorAll('.adm-modal[data-open="true"]'); if (dialogs[dialogs.length - 1] === drawerRef.current) onClose(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".admin-security-backdrop, .confirm-bg")) { const dialogs = document.querySelectorAll('.adm-modal[data-open="true"]'); if (dialogs[dialogs.length - 1] === drawerRef.current) closeRef.current(); } };
     const unlock = lockScroll();
     window.addEventListener("keydown", k);
     return () => { window.removeEventListener("keydown", k); unlock(); };
-  }, [open, mounted, onClose]);
+  }, [open, mounted]);
   if (!mounted) return null;
   return createPortal(
     <AnimatePresence>

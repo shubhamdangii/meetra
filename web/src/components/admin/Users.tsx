@@ -16,7 +16,7 @@ const canPromote = (row: Row) => !!row.user_id && row.email_verified && !row.ban
 const deliveryState = (state: string | undefined, channel: "email" | "whatsapp") =>
   state === "pending" ? "Queued for delivery" : state === "disabled" ? "Sending is disabled" : state === "skipped" ? (channel === "email" ? "No verified email" : "No host-update WhatsApp consent") : "No new message";
 const size = 20;
-const roles = [["all","All roles"],["user","Normal users"],["host","Hosts"],["sub_admin","Sub-admins"],["main_admin","Main admins"],["no_profile","No member profile"],["restore","Host reapproval needed"]];
+const roles = [["all","All roles"],["today","Joined today (IST)"],["user","Normal users"],["host","Hosts"],["sub_admin","Sub-admins"],["main_admin","Main admins"],["no_profile","No member profile"],["restore","Host reapproval needed"]];
 function Roles({ row }: { row: Row }) {
   return <span className="user-role-list">
     {row.main_admin && <span className="user-role">Main admin</span>}
@@ -27,10 +27,10 @@ function Roles({ row }: { row: Row }) {
     {row.banned && <span className="user-role attention">Banned</span>}
   </span>;
 }
-export function AdminUsers({ openHosts, openTeam }: { openHosts: () => void; openTeam: () => void }) {
+export function AdminUsers({ openHosts, openTeam, todayFirst = false }: { openHosts: () => void; openTeam: () => void; todayFirst?: boolean }) {
   const [input,setInput] = useState("");
   const [search,setSearch] = useState("");
-  const [role,setRole] = useState("all");
+  const [role,setRole] = useState(todayFirst ? "today" : "all");
   const [page,setPage] = useState(0);
   const [selected,setSelected] = useState<Row|null>(null);
   const [reason,setReason] = useState("");
@@ -89,9 +89,9 @@ export function AdminUsers({ openHosts, openTeam }: { openHosts: () => void; ope
       {!list.data.rows.length?<Empty>No accounts on this page. Try a different filter or go back.</Empty>:
         <div className="user-directory-table tbl-wrap"><table><thead><tr><th>Account</th><th>City</th><th>Roles</th><th>Joined</th><th>Details</th></tr></thead><tbody>
           {list.data.rows.map(row=><tr key={row.auth_id}>
-            <td><div className="user-directory-identity"><b>{row.name}</b><small>{row.email||"No email"}</small><small>{row.email_verified?"Email verified":"Email not verified"}</small></div></td>
-            <td>{cityName(row.city_slug)||"Not set"}</td><td><Roles row={row}/></td><td>{fmtDate(row.created_at)}</td>
-            <td><div className="user-row-actions"><button type="button" className="btn btn-white btn-sm" aria-label={`View ${row.name}`} onClick={()=>select(row)}>View</button>
+            <td data-label="Account"><div className="user-directory-identity"><b>{row.name}</b><small>{row.email||"No email"}</small><small>{row.email_verified?"Email verified":"Email not verified"}</small></div></td>
+            <td data-label="City">{cityName(row.city_slug)||"Not set"}</td><td data-label="Roles"><Roles row={row}/></td><td data-label="Joined">{fmtDate(row.created_at)}</td>
+            <td data-label="Details"><div className="user-row-actions"><button type="button" className="btn btn-white btn-sm" aria-label={`View ${row.name}`} onClick={()=>select(row)}>View</button>
               {canPromote(row)&&<button type="button" className="btn btn-ink btn-sm" aria-label={`Make ${row.name} a host`} onClick={()=>select(row,true)}>Make host</button>}</div></td>
           </tr>)}
         </tbody></table></div>}

@@ -7,6 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Gallery } from "./fx";
+import { responsiveImage } from "@/lib/responsive-images";
 
 export type Photo = { src: string; caption?: string; memory?: boolean; albumRef?: string };
 const ROT = [-3, 2, -1.5, 2.5, -2, 1.2];
@@ -23,7 +24,7 @@ export function PhotoStrip({ photos, label, auto = 0 }: { photos: Photo[]; label
             viewport={{ once: true, margin: "0px 0px -30px 0px" }} transition={{ type: "spring", stiffness: 160, damping: 18, delay: Math.min(i, 4) * 0.06 }}
             whileHover={{ rotate: 0, scale: 1.04, y: -6 }} whileTap={{ scale: 0.96 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.src} alt={p.caption || "minglos meetup photo"} loading="lazy" decoding="async" draggable={false} />
+            <img src={p.src} {...responsiveImage(p.src, "(max-width: 600px) 80vw, 440px")} alt={p.caption || "minglos meetup photo"} loading="lazy" decoding="async" draggable={false} />
             {p.caption && <span className="cap">{p.caption}</span>}
           </motion.button>
         ))}
@@ -93,7 +94,7 @@ export function PinnedPhotoStrip({ photos, label, head }: { photos: Photo[]; lab
                   aria-label={`Open photo ${i + 1} of ${photos.length}${p.caption ? `: ${p.caption}` : ""}`} style={{ rotate: ROT[i % ROT.length] }}
                   whileHover={{ rotate: 0, scale: 1.04, y: -6 }} whileTap={{ scale: 0.96 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.src} alt={p.caption || "minglos meetup photo"} loading={i < 6 ? "eager" : "lazy"} decoding="async" draggable={false} />
+                  <img src={p.src} {...responsiveImage(p.src, "(max-width: 600px) 80vw, 440px")} alt={p.caption || "minglos meetup photo"} loading="lazy" decoding="async" draggable={false} />
                   {p.caption && <span className="cap">{p.caption}</span>}
                 </motion.button>
               ))}

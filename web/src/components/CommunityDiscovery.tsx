@@ -6,6 +6,19 @@ import { TRIBES, validTribes, isSoloEvent } from "@/lib/tribes";
 import { useApp } from "./AppProvider";
 import { bookingState } from "@/lib/events";
 import "./community-discovery.css";
+import { SettingsInfo } from "./SettingsInfo";
+
+// Share only concurrent reads for the same signed-in account/client; do not cache private results.
+const privateReads = new WeakMap<object, Map<string, Promise<unknown>>>();
+function concurrentRead<T>(client: object, key: string, load: () => PromiseLike<T>): Promise<T> {
+ let reads = privateReads.get(client);
+ if (!reads) { reads = new Map(); privateReads.set(client, reads); }
+ const existing = reads.get(key);
+ if (existing) return existing as Promise<T>;
+ const request = Promise.resolve(load()).finally(() => { if (reads.get(key) === request) reads.delete(key); });
+ reads.set(key, request);
+ return request;
+}
 
 export function useTribes() {
  const auth=useAuth(), uid=auth.me?.id;
@@ -15,7 +28,7 @@ export function useTribes() {
   let live=true; setSnapshot({uid,items:[]}); setError(""); setBusy(false);
   if(!uid||!auth.client) return;
   setBusy(true);
-  auth.client.rpc("my_tribes").then(({data,error})=>{if(!live)return;setBusy(false);if(error)setError("Could not load your interests.");else setSnapshot({uid,items:validTribes(data)});},()=>{if(live){setBusy(false);setError("Could not load your interests.");}});
+  concurrentRead(auth.client, "tribes:"+uid, () => auth.client!.rpc("my_tribes")).then(({data,error})=>{if(!live)return;setBusy(false);if(error)setError("Could not load your interests.");else setSnapshot({uid,items:validTribes(data)});},()=>{if(live){setBusy(false);setError("Could not load your interests.");}});
   return ()=>{live=false;};
  },[uid,auth.client]);
  return {items:snapshot.uid===uid?snapshot.items:[],busy,error};
@@ -45,17 +58,17 @@ function TribeForm(){
    {!auth.session?<button className="btn btn-sun" onClick={()=>auth.requireLogin("/profile/#my-tribe")}>Sign in to choose interests</button>:<>
    <div className="tribe-options">{TRIBES.map(t=><button key={t.id} type="button" aria-pressed={selected.includes(t.id)} disabled={prefs.busy||saving||!!prefs.error} onClick={()=>{setNotice("");setDraft(selected.includes(t.id)?selected.filter(x=>x!==t.id):[...selected,t.id]);}}><span aria-hidden="true">{t.icon}</span><span>{shortTribeName[t.name] ?? t.name}</span></button>)}</div>
    {prefs.error&&<p role="alert">{prefs.error} <button className="linkish" onClick={()=>location.reload()}>Retry</button></p>}
-   <div className="tribe-actions"><button className="btn btn-sun" disabled={saving||prefs.busy||!!prefs.error||draft===null} onClick={()=>void save()}>{saving?"Saving…":"Save my interests"}</button> <Link className="btn btn-white" href="/events/?tribe=1">Explore my tribe →</Link></div>
+   <div className="tribe-actions"><button className="btn btn-sun" disabled={saving||prefs.busy||!!prefs.error||draft===null} onClick={()=>void save()}>{saving?"Saving…":"Save my interests"}</button> <Link prefetch={false} className="btn btn-white" href="/events/?tribe=1">Explore my tribe →</Link></div>
    {notice&&<p role="status">{notice}</p>}</>}
  </section>;
 }
 export function CommunityDiscovery(){
- const {upcoming,inCity,customLoaded,city,cities}=useApp();
- const place=cities.find(c=>c.slug===city && c.is_live)?.name;
- const count=upcoming.filter(inCity).filter(e=>isSoloEvent(e)&&bookingState(e)==="open").length;
+ const {upcoming,customLoaded}=useApp();
+ // The homepage club is national; the browsing city still controls regular meetups.
+ const count=upcoming.filter(e=>isSoloEvent(e)&&bookingState(e)==="open").length;
  return <section className="wrap community-discovery" aria-label="Meet your people">
-   <article className="community-card solo-club"><span className="eyebrow">No plus-one needed{place ? " · "+place : ""}</span><h2>Come Alone Club.</h2><p>Come solo. Meet others who came solo too. One seat per person, no awkward plus-one pressure.</p><Link className="btn btn-sun" href="/events/?solo=1&booking=open">{customLoaded&&count===0?"Explore the club":count>0? "See "+count+" solo plan"+(count===1?"":"s"):"Explore the club"} →</Link></article>
-   <article className="community-card tribe-club"><span className="eyebrow">People like you</span><h2>Find My Tribe.</h2><p>Foodies, night owls, introverts and more. Discover experiences that fit your interests.</p><Link className="btn btn-white" href="/profile/#my-tribe">Choose my interests →</Link></article>
+   <article className="community-card solo-club"><span className="eyebrow">All cities · No plus-one needed</span><h2>Come Alone Club.</h2><p>Come solo. Meet others who came solo too. Explore solo meetups across cities, one seat per person.</p><Link prefetch={false} className="btn btn-sun" href="/events/?solo=1&booking=open&club=1">{customLoaded&&count===0?"Explore the club":count>0? "See "+count+" solo plan"+(count===1?"":"s"):"Explore the club"} →</Link></article>
+   <article className="community-card tribe-club"><span className="eyebrow">People like you</span><h2>Find My Tribe.</h2><p>Foodies, night owls, introverts and more. Discover experiences that fit your interests.</p><Link prefetch={false} className="btn btn-white" href="/profile/#my-tribe">Choose my interests →</Link></article>
  </section>;
 }
 
@@ -68,7 +81,7 @@ function SavedWatchSession({eventId}:{eventId:string}){
  const [retry,setRetry]=useState(0);
  useEffect(()=>{
   let live=true;if(!auth.me||!auth.client)return;
-  auth.client.rpc("my_saved_event_watches").then(({data,error})=>{if(!live)return;if(error)setError("Could not load seat alerts.");else {setOn(Array.isArray(data)&&data.includes(eventId));setError("");}},()=>{if(live)setError("Could not load seat alerts.");});
+  concurrentRead(auth.client, "saved-watches:"+auth.me.id, () => auth.client!.rpc("my_saved_event_watches")).then(({data,error})=>{if(!live)return;if(error)setError("Could not load seat alerts.");else {setOn(Array.isArray(data)&&data.includes(eventId));setError("");}},()=>{if(live)setError("Could not load seat alerts.");});
   return()=>{live=false};
  },[auth.me?.id,auth.client,eventId,retry]);
  async function toggle(){
@@ -91,7 +104,7 @@ export function SavedAlertPreference(){
   try{const {data,error}=await auth.client.rpc("set_saved_alert_preference",{p_enabled:!enabled});if(error)throw error;setEnabled(data===true);setMessage("Preference saved.");}
   catch{setMessage("Could not save preference. Retry.");}finally{setBusy(false);}
  }
- return <section className="pf-extra" aria-label="Optional notifications"><div><h3>Saved event alerts</h3><p>Control optional seat-opening notifications across your account. Important booking and security updates stay on.</p>{message&&<small role="status">{message} {enabled===null&&<button className="linkish" onClick={()=>setRevision(x=>x+1)}>Retry</button>}</small>}</div><button className="btn btn-white btn-sm" disabled={busy||enabled===null} aria-pressed={enabled===true} onClick={()=>void update()}>{busy?"Saving…":enabled===null?"Checking…":enabled?"On · Turn off":"Off · Turn on"}</button></section>;
+ return <section className="pf-extra" aria-label="Optional notifications"><div><SettingsInfo title="Saved event alerts" heading="h3"><p>Control optional seat-opening notifications across your account. Important booking and security updates stay on.</p></SettingsInfo>{message&&<small role="status">{message} {enabled===null&&<button className="linkish" onClick={()=>setRevision(x=>x+1)}>Retry</button>}</small>}</div><button className="btn btn-white btn-sm" disabled={busy||enabled===null} aria-pressed={enabled===true} onClick={()=>void update()}>{busy?"Saving…":enabled===null?"Checking…":enabled?"On · Turn off":"Off · Turn on"}</button></section>;
 }
 
 export function WaitlistOffer({requestId}:{requestId:number}){

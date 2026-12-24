@@ -3,7 +3,6 @@
 // my seat requests from the database, the door pass with its QR code,
 // the calendar button and the bring-a-friend invite.
 import { motion } from "framer-motion";
-import QRCode from "qrcode";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -14,7 +13,7 @@ import { type MeetEvent, cityName, downloadCalendar, fmtDay } from "@/lib/events
 import { eventShareContent, copyShareText, shareEventText, whatsappShareLink } from "@/lib/event-sharing";
 
 export type ReqStatus = "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended";
-export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
+export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; is_complimentary?: boolean; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
 
 /** All my seat requests (newest first). null while loading or when logged out. */
 /** Re-run `load` when the tab comes back into view and every 20 s while it's visible,
@@ -53,7 +52,7 @@ export function useMyRequests() {
     const seq = ++sequence.current;
     const uid = auth.me?.id;
     if (!auth.client || !auth.me) { setOwner(undefined); setRows(null); setLoadError(false); return; }
-    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at").eq("user_id", auth.me.id).order("created_at", { ascending: false })
+    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at,is_complimentary").eq("user_id", auth.me.id).order("created_at", { ascending: false }).order("id", { ascending: false })
       .then(({ data, error }) => {
         if (sequence.current !== seq) return;
         setOwner(uid);
@@ -68,11 +67,11 @@ export function useMyRequests() {
 }
 
 /** An approved seat on a paid plan that hasn't been paid yet (waitlist promotions, older requests). */
-export const needsPayment = (e: { price: number; priceType: string } | undefined, r: { status: string; paid_at?: string | null } | null | undefined) =>
-  !!e && !!r && r.status === "approved" && !r.paid_at && e.priceType !== "free" && e.price > 0;
+export const needsPayment = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; paid_at?: string | null } | null | undefined) =>
+  !!e && !!r && r.status === "approved" && !r.paid_at && !r.is_complimentary && e.priceType !== "free" && e.price > 0;
 
-export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
-  !!e && !!r && ["approved", "attended"].includes(r.status) && !["refunded","pending","failed"].includes(r.refund_status ?? "") && (e.priceType === "free" || e.price === 0 || !!r.paid_at);
+export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
+  !!e && !!r && ["approved", "attended"].includes(r.status) && !["refunded","pending","failed"].includes(r.refund_status ?? "") && (e.priceType === "free" || e.price === 0 || !!r.paid_at || !!r.is_complimentary);
 
 /** Friendly words for every status, upcoming and past. */
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {
@@ -94,6 +93,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
       if (!client) throw new Error();
       const { data, error } = await client.rpc("my_door_token", { p_id: reqId });
       if (error || !data) throw new Error();
+      const { default: QRCode } = await import("qrcode");
       return QRCode.toString("MINGLOS-V2:" + data, { type: "svg", margin: 4, errorCorrectionLevel: "M", color: { dark: "#16122B", light: "#FFFFFF" } });
     }
     generate().then(v => { if (active) setSvg(v); }).catch(() => { if (active) setSvg(""); });
@@ -105,7 +105,7 @@ export function DoorPass({ e, name, reqId, partySize = 1, used = false }: { e: M
         <span className="pass-eyebrow">Your door pass · show at entry</span>
         <b className="pass-title">{e.title}</b>
         <span className="pass-when"><span>{fmtDay(e.date)} · {e.time}</span><span>{[e.area, cityName(e.city)].filter(Boolean).join(", ")}</span></span>
-        <small className="mg-holder">Pass holder</small><span className="pass-name">{name}{partySize > 1 ? <small> +1</small> : null}</span>
+        <small className="mg-holder">Pass holder</small><span className="pass-name">{name}{partySize > 1 ? <small> +{partySize - 1}</small> : null}</span>
         <span className="pass-em" aria-hidden="true">{e.emoji}</span>
       </div>
       <div className="pass-cut" aria-hidden="true" />
@@ -155,3 +155,4 @@ export function InviteBox({ e }: { e?: MeetEvent }) {
     </div>
   );
 }
+

@@ -326,9 +326,9 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       await securityData();
     });
   }
-  if(!ready)return <section className="wrap admin-security-page"><p>Checking your admin access…</p></section>;
+  if(!ready)return <section data-page-pending="true" className="wrap admin-security-page"><p>Checking your admin access…</p></section>;
   if(!session || !team)return <>{children}</>;
-  if(checkedFor!==scope || !status || !status.eligible)return <section className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{statusError || error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  if(checkedFor!==scope || !status || !status.eligible)return <section data-page-pending={!statusError && !error && (checkedFor!==scope || !status) ? "true" : undefined} className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{statusError || error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
   const verifyPanel=<section className="admin-security-panel">
     <h2>{valid?"Verify again":"Unlock admin access"}</h2>
     <p>{valid?"Recent verification is required for financial and team changes.":"Use the six-digit code from your authenticator app. Admin access expires after 30 minutes."}</p>

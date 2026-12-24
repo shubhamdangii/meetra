@@ -4,6 +4,8 @@ name: Deploy site
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 */4 * * *" # Refresh the public event snapshots independently of code changes.
   workflow_dispatch:
 
 # Least privilege: read the code, write only to Pages.
@@ -15,13 +17,13 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,16 +46,17 @@ jobs:
       - name: Test marketplace drafts and conversions
         run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts conversion-report.spec.ts weekend-seo.spec.ts ga4.spec.ts seo-improvements.spec.ts browsing-city.spec.ts
       - name: Test customer booking rules and landing carousel
-        run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts
-      - name: Install browser for admin mobile regression
-        run: npx playwright install --with-deps chromium
-      - name: Verify admin Hosts responsive layout
-        run: node tests/regression/admin-hosts-mobile.test.cjs
+        run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts payment-pause.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts
+      - name: Verify carousel stops animating at rest
+        run: node tests/regression/carousel-idle.test.cjs
+      - name: Verify shared community chat room requests
+        run: node tests/audit/community-chat-entry-regression.cjs
       - name: Optimize published photos in disposable checkout
         run: node scripts/optimize-deploy-images.mjs public
       - name: Build static site
         run: npm run build
         env:
+          NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
       - name: Audit search export
         run: node scripts/search-export-audit.mjs out production
@@ -63,6 +66,74 @@ jobs:
             test -s "out/$page.html"
           done
           test -d out/_next/static
+      # Browser setup is deliberately last, after independent checks and the export.
+      - name: Install Playwright system dependencies
+        timeout-minutes: 12
+        run: npx playwright install-deps chromium webkit
+      - name: Install Playwright browsers
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=15s 6m npx playwright install chromium webkit; then
+              exit 0
+            fi
+            if [ "$attempt" = 1 ]; then sleep 15; fi
+          done
+          exit 1
+      - name: Verify cross-city booking on mobile
+        run: node tests/audit/booking-regression.cjs
+        env:
+          PROFILE_FILTER: '^Cross-city rule:'
+      - name: Verify resource optimization safeguards
+        run: |
+          node tests/regression/performance-resources.test.cjs
+          node tests/regression/phase-clock-performance.test.cjs
+      - name: Verify admin Hosts responsive layout
+        run: node tests/regression/admin-hosts-mobile.test.cjs
+      - name: Verify Activity and User Management mobile layouts
+        run: node tests/regression/admin-activity-users-mobile.test.cjs
+      - name: Verify navigation restoration, Discover and city footer
+        run: node tests/regression/navigation-discover-footer.test.cjs --browser
+      - name: Verify progressive page rendering with slow data
+        run: node tests/regression/progressive-page-loading.test.cjs --browser
+        env:
+          SPEED_BASE_PATH: ""
+      - name: Verify landing carousel event date
+        run: node tests/regression/city-carousel-date.test.cjs --browser
+        env:
+          SPEED_BASE_PATH: ""
+      - name: Verify community chat on Chromium and WebKit
+        run: |
+          node tests/audit/community-chat-browser.cjs
+          CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
+        env:
+          CHAT_BASE_PATH: ""
+          CHAT_SCREENSHOTS: /tmp/minglos-chat-qa
+      - name: Save chat QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-chat-qa
+          path: /tmp/minglos-chat-qa
+          if-no-files-found: ignore
+      - name: Verify multiplayer ready, rematch and legacy rooms
+        run: |
+          node tests/audit/online-ready-browser.cjs
+          GAME_BROWSER=webkit node tests/audit/online-ready-browser.cjs
+        env:
+          GAME_BASE_PATH: ""
+          GAME_SCREENSHOTS: /tmp/minglos-game-qa
+      - name: Save multiplayer QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiplayer-qa
+          path: /tmp/minglos-game-qa
+          if-no-files-found: ignore
+      - name: Verify Discover full cards, touch and mouse interactions
+        run: node tests/regression/discover-viewport-performance.test.cjs
+        env:
+          SPEED_BASE_PATH: ""
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/out

@@ -1,5 +1,6 @@
 "use client";
 import { ManualSeatPayment } from "../ManualSeatPayment";
+import { BOLLYTECH_REF } from "@/lib/booking-cancellation";
 // Seat requests: every plan's requests, filtered by event, host, date, status and profile score.
 // The assigned host or admin can approve or decline. The waiting list moves by itself, first in first out (database queue),
 // and requests still open at the booking cutoff expire: they get their own section and can't be changed.
@@ -12,7 +13,7 @@ import { hasDoorPass } from "../plans";
 import { type MeetEvent, addressDropAt, endsAt, eventUrl, hostNames, hostTba, relDay, startsAt } from "@/lib/events";
 import { Empty, Modal, Pager, cityName, fmtDT, useServerPage, serverPage, useRpc } from "./shared";
 import { rupees } from "@/lib/razorpay";
-import { CONFIG, IS_STAGING } from "@/lib/config";
+import { CONFIG } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { canApproveSeat, declineReasons, seatReviewMessage, type SeatReviewAvailability } from "@/lib/seatReview";
 import { readSeatIcebreaker } from "@/lib/seatIcebreakers";
@@ -21,7 +22,7 @@ import { useEventLocation } from "@/lib/eventMedia";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null;
+  is_complimentary?: boolean; phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean;
 };
 function guestWhatsAppNumber(phone: string | null) {
   const compact = phone?.replace(/[\s()-]/g, "") ?? "";
@@ -39,6 +40,8 @@ function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; e
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
+  if (request.is_complimentary) return <p className="adm-note">{request.status === "pending" ? "Creator request · Approve to release the free entry pass. No payment needed." : "Complimentary creator pass · No payment or refund due."}</p>;
+  if (event && request.plan_ref===BOLLYTECH_REF && request.status==="cancelled") return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (!event || request.expired || request.status !== "approved") return null;
   const start = startsAt(event), end = endsAt(event);
@@ -113,6 +116,8 @@ const EMAIL_STATES = {
 const EMAIL_KINDS = {
   requested: "Request received", waitlisted: "Waitlist", payment_pending: "Payment required",
   confirmed: "Seat confirmed", declined: "Declined", cancelled: "Cancelled",
+  payment_review: "Payment proof received", payment_action: "Payment needs review", payment_reminder: "Payment reminder",
+  refund_recorded: "Refund recorded", event_changed: "Event updated", event_cancelled: "Event cancelled",
 } as const;
 type EmailStatus = {
   request_id: number; kind: keyof typeof EMAIL_KINDS;
@@ -120,7 +125,7 @@ type EmailStatus = {
 };
 
 const DATES = [["upcoming", "Upcoming"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "Next 7 days"], ["past", "Past"], ["all", "Any date"], ["pick", "Pick a date…"]] as const;
-const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["payment_due", "Awaiting payment"], ["approved", "Approved / held"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
+const STATUS = [["", "Any status"], ["pending", "Waiting for you"], ["payment_due", "Awaiting payment"], ["bollytech_refunds","BollyTech refunds"], ["approved", "Approved / held"], ["waitlisted", "Waiting list"], ["attended", "Checked in"], ["declined", "Declined"], ["cancelled", "Cancelled"], ["expired", "Expired"]] as const;
 const SCORES = [["", "Any score"], ["80", "80 and up"], ["60", "60 and up"], ["40", "40 and up"]] as const;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -131,16 +136,17 @@ export type DashboardRequestScope = {
   to: string;
 };
 
-export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }: {
+export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, initialEvent }: {
   cities: string[] | null;
   dashboardScope?: DashboardRequestScope;
   clearScope: () => void;
   onCapacity?: (ref: string) => void;
+  initialEvent?: string;
 }) {   // null = main admin: every city
   const auth = useAuth(); const { adminById: byId, adminAll, today, confirm, toast } = useApp();
   const actionLock = useRef(false);
   const [updating, setUpdating] = useState(false);
-  const [event, setEvent] = useState(""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>("upcoming");
+  const [event, setEvent] = useState(initialEvent ?? ""); const [host, setHost] = useState(""); const [date, setDate] = useState<(typeof DATES)[number][0]>(initialEvent ? "all" : "upcoming");
   const [q, setQ] = useState(""); const [showFilters, setShowFilters] = useState(false);
   const [day, setDay] = useState(""); const [status, setStatus] = useState("pending");
   const [declining,setDeclining]=useState(false);
@@ -161,7 +167,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const hostRefs = host ? adminAll.filter(e => hostNames(e) === host).map(e => e.id) : null;
   const search = q.trim().toLowerCase().replace(/^#/, "");
   const queryRefs = search ? adminAll.filter(e => [e.title, cityName(e.city)].join(" ").toLowerCase().includes(search)).map(e => e.id) : null;
-  const args = { p_from: from, p_to: to, p_city: dashboardScope?.city || null, p_host_refs: hostRefs, p_event: event || null,
+  const args = { p_from: from, p_to: to, p_city: dashboardScope?.city || null, p_host_refs: hostRefs, p_event: initialEvent || event || null,
     p_status: statusFilter, p_score: minScore ? Number(minScore) : null, p_query: search, p_query_refs: queryRefs };
   const key = JSON.stringify(args);
   const paging = useServerPage(key), expiredPaging = useServerPage(key);
@@ -220,19 +226,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   const capacity = useRpc<SeatReviewAvailability[]>("seat_review_availability", { p_ref: review?.plan_ref }, !!review);
   const availability = capacity.data?.[0];
   const reviewEvent = review ? evOf(review) : undefined;
-  const fallbackBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
-  const checkHost = IS_STAGING && !!review && !!reviewEvent?.key.startsWith("x");
-  const {data: checked, error: checkError, reload: refreshHost} =
-    useRpc<{ready:boolean;reason:string;name:string|null;assigned:boolean}>("stg_host_check", {p_ref:review?.plan_ref}, checkHost);
-  const approvalBlock = !checkHost ? fallbackBlock : checkError ? "Unable to verify this event. Retry verification." :
-    !checked ? "Checking host and meeting details…" : checked.ready ? null : checked.reason || "Check the event details.";
-  useEffect(() => {
-    if (!checkHost) return;
-    window.addEventListener("focus",refreshHost);
-    return () => window.removeEventListener("focus",refreshHost);
-  },[checkHost,refreshHost]);
+  const approvalBlock = reviewEvent?.key.startsWith("x") ? hostTba(reviewEvent) ? "Assign a verified host before approving requests." : reviewEvent.verified === false ? "Confirm the event’s venue and meeting point, and verify the host before approving requests." : null : null;
   const refreshCapacity=capacity.reload;
-  useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden){void refreshCapacity(); if(checkHost) void refreshHost();}},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity,checkHost,refreshHost]);
+  useEffect(()=>{if(!reviewId)return; const timer=setInterval(()=>{if(!actionLock.current&&!document.hidden)void refreshCapacity();},15000);return()=>clearInterval(timer);},[reviewId,refreshCapacity]);
   const openReview = (r: R, trigger: HTMLButtonElement) => { reviewTrigger.current = trigger; setApprovedDraft(null); setFeedback(null); setDeclining(false);setReason("");setReviewId(r.request_id); };
   const closeReview = () => { if (actionLock.current) return; setApprovedDraft(null); setReviewId(null); requestAnimationFrame(() => { if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus(); else listHead.current?.focus(); }); };
   useEffect(() => {
@@ -253,27 +249,30 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : ["no", "Not paid"];
+    return r.is_complimentary ? ["ok", "Complimentary"] : r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
   };
-  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && !r.is_complimentary && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
   const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
   const chip = (r: R) => <span className={`rq-st ${r.expired ? "expired" : r.status}`}>{statusLabel(r)}</span>;
   const payChip = (r: R) => { const [tone, label] = payment(r); return <span className={`pay-chip ${tone}`}>{label}</span>; };
-  const clear = () => { setEvent(""); setHost(""); setDate("upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
+  const clear = () => { setEvent(initialEvent ?? ""); setHost(""); setDate(initialEvent ? "all" : "upcoming"); setDay(""); setStatus("pending"); setMinScore(""); setQ(""); };
 
   const confirmedSeats = rows?.confirmed_seats ?? 0;
   const shown = total + expiredTotal;
   const requestedSeats = rows?.requested_seats ?? 0;
 
   async function setTo(r: R, s: "approved" | "declined" | "keep") {
+    if (r.plan_ref===BOLLYTECH_REF && r.status==="declined") return;
     if (actionLock.current || !auth.client || (s==="approved"&&!canApproveSeat(r.status,r.party_size,availability)) || (s==="declined"&&!reason)) return;
     actionLock.current = true; setUpdating(true); setFeedback(null);
     const notify = (text: string, error = false) => { setFeedback({ text, error }); };
     try {
       if (s === "approved") {
-        if (approvalBlock) return notify(approvalBlock,true);
+        const event = evOf(r);
+        if (event?.key.startsWith("x") && hostTba(event)) return notify("Assign a verified host before confirming this seat.", true);
+        if (event?.key.startsWith("x") && event.verified === false) return notify("Confirm the host and meeting details before approving this request.", true);
       }
       if (s==="declined" && !(await confirm({title:`Decline ${r.full_name || r.display_name}?`,body:"They get a 'Not this time' notification for this plan.",danger:true,ok:"Decline"}))) return;
       const {data,error}=await auth.client.rpc("review_event_seat_request", {p_id:r.request_id,p_ref:r.plan_ref,p_expected_status:r.status,p_party_size:r.party_size,p_decision:s,p_reason:s==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
@@ -307,14 +306,14 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
       {!dashboardScope && <>
         <div className="seat-v3-toolbar">
           <div className="ops-search"><input className="adm-search" aria-label="Search seat requests" placeholder="Search guest or event" value={q} onChange={e => setQ(e.target.value)} /><button type="button" className="btn btn-white btn-sm" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters {showFilters ? "↑" : "↓"}</button></div>
-          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["payment_due","Awaiting payment"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
-          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","payment_due","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
+          <div className="seat-v3-status" role="group" aria-label="Request status">{([["pending","Pending"],["payment_due","Awaiting payment"],["bollytech_refunds","Refund review"],["approved","Approved"],["waitlisted","Waitlist"],["","All"]] as const).map(([key,label]) => <button type="button" key={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{label} <span>{rows ? count(key) : "…"}</span></button>)}</div>
+          <div className="ops-filter-summary"><span>{DATES.find(([k]) => k === date)?.[1]}{!["pending","payment_due","bollytech_refunds","approved","waitlisted",""].includes(status) ? " · " + STATUS.find(([k]) => k === status)?.[1] : ""}{event ? " · " + (events.find(x => x.ref === event)?.label ?? "Event selected") : ""}{host ? " · " + host : ""}{minScore ? " · Score " + minScore + "+" : ""}</span><button type="button" className="adm-link" onClick={clear}>Reset filters</button></div>
         </div>
       </>}
       {!dashboardScope && <div className="sr-filters" hidden={!showFilters}>
-        <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
+        {!initialEvent && <label><span>Event</span><select className="select" value={event} onChange={(e) => setEvent(e.target.value)}>
           <option value="">All events ({events.length})</option>
-          {events.map((e) => <option key={e.ref} value={e.ref}>{e.label} ({e.n})</option>)}</select></label>
+          {events.map((e) => <option key={e.ref} value={e.ref}>{e.label} ({e.n})</option>)}</select></label>}
         <label><span>Host</span><select className="select" value={host} onChange={(e) => setHost(e.target.value)}>
           <option value="">All hosts</option>{hosts.map((h) => <option key={h} value={h}>{h}</option>)}</select></label>
         <label><span>Date</span><select className="select" value={date} onChange={(e) => setDate(e.target.value as typeof date)}>
@@ -342,7 +341,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
             <span className="seat-v3-pay">{payChip(r)}</span>
             <span className="seat-v3-state">{chip(r)}<small className="muted" style={{ display: "block" }}>Email · {emailLabel(r.request_id)}{emailByRequest.get(r.request_id)?.state_changed_at && ` · ${fmtDT(emailByRequest.get(r.request_id)?.state_changed_at)}`}</small></span>
-            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : r.status==="approved" && !r.paid_at && (evOf(r)?.price??0)>0 && evOf(r)?.priceType!=="free" ? "Payment" : "Details"}</span> <span aria-hidden="true">›</span></span>
+            <span className="seat-v3-review"><span>{r.status === "pending" || r.status === "waitlisted" ? "Review" : r.status==="approved" && !r.paid_at && !r.is_complimentary && (evOf(r)?.price??0)>0 && evOf(r)?.priceType!=="free" ? "Payment" : "Details"}</span> <span aria-hidden="true">›</span></span>
           </button></div>)}
         </div>
       )}
@@ -355,7 +354,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
         {review && <div className="seat-v3-detail">
           <div className="seat-v3-detail-scroll">
             <div className="seat-v3-detail-person">{avatar(review)}<div><h2 tabIndex={-1} ref={reviewHeading}>{review.full_name || review.display_name}</h2><small>Request #{review.request_id} · {review.party_size} {review.party_size === 1 ? "seat" : "seats"}</small></div>{chip(review)}</div>
-            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {checked ? (checked.assigned ? checked.name || "Assigned host" : "Host pending") : hostOf(review)}</p><p className="seat-capacity">Capacity: <b>{availability?.capacity??"—"}</b> seats · <b>{availability?.available_seats??"—"}</b> available {capacity.error && <button type="button" className="adm-link" onClick={capacity.reload}>Retry availability</button>}</p>{availability&&!availability.review_open&&<p>Booking review is closed.</p>}{review.status==="waitlisted"&&<p>Waiting for enough seats and earlier requests. No action needed.</p>}{availability?.review_open&&onCapacity&&<button type="button" className="adm-link" disabled={updating} onClick={()=>onCapacity(review.plan_ref)}>Manage event capacity ↗</button>}{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
+            <section className="seat-v3-detail-section"><h3>Event</h3><b>{eventTitle(review)}</b><p>{eventInfo(review)} · {hostOf(review)}</p><p className="seat-capacity">Capacity: <b>{availability?.capacity??"—"}</b> seats · <b>{availability?.available_seats??"—"}</b> available {capacity.error && <button type="button" className="adm-link" onClick={capacity.reload}>Retry availability</button>}</p>{availability&&!availability.review_open&&<p>Booking review is closed.</p>}{review.status==="waitlisted"&&<p>Waiting for enough seats and earlier requests. No action needed.</p>}{availability?.review_open&&onCapacity&&<button type="button" className="adm-link" disabled={updating} onClick={()=>onCapacity(review.plan_ref)}>Manage event capacity ↗</button>}{evOf(review) && <Link className="adm-link" href={eventUrl(evOf(review)!)}>View event ↗</Link>}</section>
             <section className="seat-v3-detail-section"><h3>Booking details</h3><dl className="seat-v3-detail-facts">
               <div><dt>Requested</dt><dd>{fmtDT(review.requested_at)}</dd></div>
               <div><dt>Profile score</dt><dd><span className="score-pill">{review.profile_score}</span> / 100</dd></div>
@@ -380,9 +379,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
             </section>
           </div>
           <div className="seat-v3-detail-footer">
-            {approvalBlock && review.status !== "approved" && !review.expired && <p className="seat-v3-feedback" role="status">{approvalBlock} {checkHost && <button type="button" className="adm-link" onClick={refreshHost}>Recheck</button>}</p>}
+            {approvalBlock && review.status !== "approved" && !review.expired && <div className="seat-v3-feedback" role="status">{approvalBlock}{onCapacity && <button type="button" className="btn btn-white btn-sm" onClick={() => onCapacity(review.plan_ref)}>Open event · host & venue</button>}</div>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-            {review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
+            {review.plan_ref===BOLLYTECH_REF && review.status==="declined" ? <p className="muted">Closed booking. If the guest rejoins, review the new booking separately.</p> : review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}
@@ -395,3 +394,5 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity }:
     </motion.section>
   );
 }
+
+

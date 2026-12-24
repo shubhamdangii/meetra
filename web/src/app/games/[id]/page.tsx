@@ -1,3 +1,4 @@
+import "@/app/route-styles/game-player.css";
 import Link from "next/link";
 import { CONFIG } from "@/lib/config";
 import { notFound } from "next/navigation";

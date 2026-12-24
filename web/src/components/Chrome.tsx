@@ -3,11 +3,12 @@ import { responsiveImage } from "@/lib/responsive-images";
 // Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
 import { AnimatePresence, motion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
@@ -23,6 +24,8 @@ import { buzz } from "./fx";
 import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavigation";
 import "./host/host-navigation.css";
 
+const MobileAdminInbox = dynamic(() => import("./admin/MobileAdminInbox").then(module => module.MobileAdminInbox));
+
 const LINKS = [
   { key: "events", href: "/events/", label: "Explore", icon: "🔍" },
   { key: "swipe", href: "/swipe/", label: "Discover", icon: "🔥" },
@@ -36,7 +39,7 @@ const LINKS = [
 export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
   const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
-  return <Link className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+  return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
   </Link>;
@@ -75,7 +78,7 @@ function MoreMenu({ active }: { active: string }) {
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {MORE.map(([href, ic, t, s]) => <Link key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {MORE.map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -139,37 +142,64 @@ const CITY_SELECTOR_COVERS: Record<string, string> = {
   bhilwara: "bhilwara", jaipur: "jaipur", delhi: "delhi", ahmedabad: "ahmedabad", mumbai: "mumbai",
 };
 
-function CityPicker() {
-  const { city, setCity, ready, cities, cityEventSummary, locateCity } = useApp();
+// Show the city list immediately. Covers load independently, with a letter
+// fallback if an image is missing or cannot be downloaded.
+function CityCover({ src, name, title }: { src?: string | null; name: string; title?: string }) {
+  const [failed, setFailed] = useState(false);
+  return src && !failed
+    ? <img src={src} {...responsiveImage(src,"(max-width:600px) 140px, 180px")} alt="" title={title} decoding="async" loading="lazy" onError={() => setFailed(true)} />
+    : <span className="mg-city-fallback" aria-hidden="true">{name.slice(0, 1)}</span>;
+}
+
+function CityPicker({ footer = false }: { footer?: boolean }) {
+  const { city, setCity, ready, cityResolved, cities, cityEventSummary, locateCity } = useApp();
   const [open, setOpen] = useState(false);
+  const keyboardFocus = useRef(false);
   const [cityQuery, setCityQuery] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const unlock = lockScroll();
     panel.current?.focus({ preventScroll: true });
-    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
+    return () => {
+      unlock();
+      if (keyboardFocus.current) trigger.current?.focus({ preventScroll: true });
+      else trigger.current?.blur();
+    };
   }, [open]);
 
   const selectedCity = ready && city ? cityName(city) : "City";
-  const liveCities = cities.filter(c => c.is_live).sort((a,b) => Number(b.slug === city)-Number(a.slug === city) || a.name.localeCompare(b.name));
+  const liveCities = (open ? cities : []).filter(c => c.is_live).sort((a,b) => a.name.localeCompare(b.name, "en-IN", { sensitivity: "base" }));
   const matches = liveCities.filter(c => c.name.toLowerCase().includes(cityQuery.trim().toLowerCase()));
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function close() { setOpen(false); }
+  const openPicker = (keyboard: boolean) => {
+    keyboardFocus.current = keyboard;
+    setCityQuery("");
+    setOpen(true);
+  };
   return (
-    <div className="city-select">
-      <button ref={trigger} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? selectedCity : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setCityQuery(""); setOpen(true); }}>
-        <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
-        <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
-          <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
-      </button>
+    <div className={footer ? footerStyles.cityPicker : "city-select"}>
+      {footer ? (
+        <Link ref={node => { trigger.current = node; }} prefetch={false} href="/meetups/" className={footerStyles.cityLink} data-pointer-focus={open && !keyboardFocus.current ? "true" : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault(); openPicker(event.detail === 0);
+        }}>Other city meetups <span aria-hidden="true">↗︎</span></Link>
+      ) : (
+        <button ref={node => { trigger.current = node; }} className="city-btn" type="button" title={selectedCity} aria-label={ready && city ? undefined : "Choose city"} aria-haspopup="dialog" aria-expanded={open} onClick={event => openPicker(event.detail === 0)}>
+          <svg className="city-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PIN} /></svg>
+          <span className="city-label">{selectedCity.includes("/") ? selectedCity.split("/").map((part,i) =>
+            <span className="city-part" key={i}>{i>0 && <span className="city-slash"> / </span>}{part.trim()}</span>) : selectedCity}</span><i className="caret" aria-hidden="true">▾</i>
+        </button>
+      )}
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
           <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
-            if (e.key === "Escape") { e.preventDefault(); close(); }
+            if (e.key === "Escape") { keyboardFocus.current = true; e.preventDefault(); close(); }
             if (e.key !== "Tab") return;
+            keyboardFocus.current = true;
             const items = Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []);
             const first = items[0], last = items[items.length - 1];
             if (!first || !last) return;
@@ -191,14 +221,14 @@ function CityPicker() {
                 return <button key={c.slug} type="button" aria-current={checked ? "true" : undefined} className="mg-city-card" data-city={c.slug}
                   onClick={() => { close(); setCity(c.slug); }}>
                   <span className="mg-city-cover">
-                    {src ? <img src={src} {...(cover ? {} : responsiveImage(src, "(max-width: 600px) 45vw, 220px"))} alt="" title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} decoding="async" /> : <span className="mg-city-fallback" aria-hidden="true">{c.name.slice(0, 1)}</span>}
+                    <CityCover key={src ?? c.slug} src={src} name={c.name} title={c.slug === "bhilwara" ? "Bajrang Circle, AI-generated illustration" : undefined} />
                     {checked && <span className="mg-city-selected">Selected</span>}
                     {c.is_new && <span className="city-new mg-city-new">New</span>}
                   </span>
                   <span className="mg-city-copy"><span className="mg-city-label"><span className="mg-city-name">{c.name.replace(/\s*\/\s*/g, " / ")}</span>{summary && <span className="mg-city-week">{summary}</span>}</span>{checked && <span className="mg-city-check" aria-label="Selected">✓</span>}</span>
                 </button>;
               })}
-              {!matches.length && <p className="mg-city-empty">{liveCities.length ? "No cities match your search." : "Cities are loading. Please try again in a moment."}</p>}
+              {!matches.length && <p className="mg-city-empty" role="status">{!cityResolved ? "Finding cities…" : liveCities.length ? "No cities match your search." : <>No cities could be loaded. <button type="button" className="linkish" onClick={() => location.reload()}>Retry</button></>}</p>}
             </div>
             <button className="mg-city-done" type="button" onClick={close}>Done</button>
           </div>
@@ -216,7 +246,7 @@ function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | 
 }
 
 function AccountSlot() {
-  const { enabled, ready, session, me, logout, team } = useAuth();
+  const { enabled, ready, session, me, logout, loggingOut, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
@@ -230,10 +260,11 @@ function AccountSlot() {
   useEffect(() => {
     if (open) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }, [open, ref]);
-  useEffect(() => { setOpen(false); }, [path]);
+  const accountId = session?.user.id;
+  useEffect(() => { setOpen(false); setSheet(false); }, [path, accountId]);
   if (!enabled) return null;
   if (!ready && !session) return <span className="btn btn-ink btn-sm login-btn account-placeholder" role="status" aria-label="Loading account" aria-busy="true"><span aria-hidden="true">Log in</span></span>;
-  if (!session) return <Link className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
+  if (!session) return <Link prefetch={false} className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -255,31 +286,43 @@ function AccountSlot() {
               const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
               items[next].focus();
             }}>
-            <div className="acct-head">
-              <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
-              <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
-              <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
+            <div className="acct-menu-items">
+              <div className="acct-head">
+                <span className="acct-avatar"><MemberAvatar name={me?.display_name} photo={me?.avatar_url} /></span>
+                <span className="acct-who"><b>{name}</b><small>Booking priority</small><span className="acct-progress"><i style={{ width: `${me?.profile_score ?? 0}%` }} /></span></span>
+                <b className="acct-score">{me?.profile_score ?? 0}<small>%</small></b>
+              </div>
+              {isHost && <div className="acct-host-section" role="group" aria-label="Host workspace">
+                <div className="acct-host-label"><span aria-hidden="true">✓</span> Verified Host</div>
+                <Link className="acct-host-main" href={HOST_DASHBOARD} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="dashboard"/><span><b>Host Dashboard</b><small>Manage events, guests &amp; QR posters</small></span><i aria-hidden="true">›</i></Link>
+                {hostProfileHref && <Link href={hostProfileHref} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My Host Profile</span><i aria-hidden="true">›</i></Link>}
+                <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
+              </div>}
+              {isHost && <div className="acct-section-label">Personal account</div>}
+              <button type="button" role="menuitem" aria-haspopup="dialog" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
+              <div className="acct-divider" />
+              <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
+              <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
+              <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
+              <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
+              {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
-            {isHost && <div className="acct-host-section" role="group" aria-label="Host workspace">
-              <div className="acct-host-label"><span aria-hidden="true">✓</span> Verified Host</div>
-              <Link className="acct-host-main" href={HOST_DASHBOARD} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="dashboard"/><span><b>Host Dashboard</b><small>Manage events, guests &amp; QR posters</small></span><i aria-hidden="true">›</i></Link>
-              {hostProfileHref && <Link href={hostProfileHref} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>My Host Profile</span><i aria-hidden="true">›</i></Link>}
-              <Link href={HOST_CREATE} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="plus"/><span>Create an Event</span><i aria-hidden="true">›</i></Link>
-            </div>}
-            {isHost && <div className="acct-section-label">Personal account</div>}
-            <button role="menuitem" className={sheet ? "current" : ""} onClick={() => { setOpen(false); setSheet(true); }}><MenuIcon name="bell"/><span>Notifications</span>{notes.unread > 0 && <small className="nt-count">{notes.unread}</small>}</button>
-            <div className="acct-divider" />
-            <Link href="/profile/" role="menuitem" className={path.startsWith("/profile") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{isHost ? "My personal profile" : "My profile"}</span>{me && !me.profile_complete && <small className="dot">●</small>}</Link>
-            <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
-            <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
-            <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-            {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
-            <div className="acct-divider" />
-            <button role="menuitem" className="acct-logout" onClick={async () => { setOpen(false); await logout(); toast("Logged out ✓ See you soon"); }}><MenuIcon name="logout"/><span>Log out</span></button>
+            <div className="acct-menu-footer">
+              <div className="acct-divider" />
+              <button role="menuitem" className="acct-logout" disabled={loggingOut} onClick={async () => {
+                try {
+                  await logout();
+                  setOpen(false);
+                  toast("Logged out ✓ See you soon");
+                } catch {
+                  toast("Couldn’t log out. Please try again.");
+                }
+              }}><MenuIcon name="logout"/><span>{loggingOut ? "Logging out…" : "Log out"}</span></button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
-      <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} />
+      <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} returnFocusRef={trigger} />
     </div>
   );
 }
@@ -304,7 +347,7 @@ function ProfileNudge() {
 }
 
 function TabBar({ active }: { active: string }) {
-  const { session, enabled, ready } = useAuth();
+  const { session, enabled, ready, team } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
   const [typing, setTyping] = useState(false);
@@ -360,6 +403,7 @@ function TabBar({ active }: { active: string }) {
     <nav onFocus={() => setReading(false)} className={`tabbar${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
+        if (t.key === "me" && session && team) return <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
         return (
           <Link prefetch={false} scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}
@@ -417,7 +461,7 @@ function MobileMenu() {
               <span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button>
               {items.map(([em, t, sub, href], i) => (
                 <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.018 * Math.min(i, 5) }}>
-                  <Link href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
+                  <Link prefetch={false} href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
                 </motion.div>
               ))}
               <InstallMenuItem />
@@ -431,23 +475,67 @@ function MobileMenu() {
 
 function usePageStart(path: string) {
   const previous = useRef(path);
-  const pending = useRef<{ destination: string; y: number } | null>(null);
+  const activePath = useRef("");
+  const positions = useRef(new Map<string, number>());
+  const traversal = useRef<{ href: string; y: number | undefined } | null>(null);
   const frame = useRef(0);
-  function toTop(y: number, samePage = false) {
-    cancelAnimationFrame(frame.current);
-    const animate = y > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Limit travel on long pages. The router can reset scroll before layout.
-    const start = animate ? (samePage ? y : Math.min(y, window.innerHeight * 0.7)) : 0;
-    window.scrollTo({ top: start, behavior: "instant" });
-    frame.current = requestAnimationFrame(() => {
-      if (location.hash) return;
-      if (animate && !window.scrollY) window.scrollTo({ top: start, behavior: "instant" });
-      window.scrollTo({ top: 0, behavior: animate ? "smooth" : "instant" });
-    });
+  const restoreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoring = useRef(false);
+  const key = () => location.pathname + location.search;
+  function remember() {
+    if (restoring.current || traversal.current || activePath.current !== location.pathname) return;
+    const k = key();
+    positions.current.delete(k);
+    positions.current.set(k, window.scrollY);
+    if (positions.current.size > 80) {
+      const oldest = positions.current.keys().next().value;
+      if (oldest !== undefined) positions.current.delete(oldest);
+    }
   }
-  const traversal = useRef<string | null>(null);
+  function cancelRestore() {
+    if (restoreTimer.current !== null) clearTimeout(restoreTimer.current);
+    restoreTimer.current = null;
+    restoring.current = false;
+    cancelAnimationFrame(frame.current);
+  }
+  function restore(y: number) {
+    cancelRestore();
+    restoring.current = true;
+    const target = Math.max(0, y);
+    const deadline = performance.now() + 3500;
+    let settled = 0;
+    const retry = () => {
+      if (!restoring.current) return;
+      const max = Math.max(0, (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight);
+      const reachable = max >= target - 2;
+      if (reachable || performance.now() >= deadline) {
+        const next = Math.min(target, max);
+        if (Math.abs(window.scrollY - next) > 2) {
+          window.scrollTo({ top: next, behavior: "instant" });
+          settled = 0;
+        } else {
+          settled++;
+        }
+      } else settled = 0;
+      // Next's router and an asynchronously rendered grid may change the height
+      // after the first paint. Wait briefly for the saved position to settle.
+      if (settled >= 3 || performance.now() >= deadline) {
+        cancelRestore();
+        remember();
+      } else restoreTimer.current = setTimeout(retry, 100);
+    };
+    retry();
+  }
   useLayoutEffect(() => {
-    const onHistory = () => { cancelAnimationFrame(frame.current); pending.current = null; traversal.current = location.href; };
+    activePath.current = location.pathname;
+    const onHistory = () => {
+      cancelRestore();
+      if (location.pathname === activePath.current || location.hash) {
+        traversal.current = null;
+        return;
+      }
+      traversal.current = { href: location.href, y: positions.current.get(key()) };
+    };
     function onLink(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
           event.defaultPrevented || !(event.target instanceof Element)) return;
@@ -455,35 +543,53 @@ function usePageStart(path: string) {
       if (!a || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
       const to = new URL(a.href, location.href);
       if (to.origin !== location.origin || to.hash || a.getAttribute("aria-disabled") === "true") return;
+      cancelRestore();
       traversal.current = null;
-      pending.current = null;
-      cancelAnimationFrame(frame.current);
+      remember();
       if (!a.closest("header,nav,footer,.sheet,.account-menu,.more-pop")) return;
-      const destination = to.pathname.replace(/\/$/, "");
-      const y = window.scrollY;
-      if (destination === location.pathname.replace(/\/$/, "")) {
-        toTop(y, true);
-      } else {
-        pending.current = { destination, y };
+      if (to.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "")) {
+        const animate = window.scrollY > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        frame.current = requestAnimationFrame(() => {
+          if (!location.hash) window.scrollTo({ top: 0, behavior: animate ? "smooth" : "instant" });
+        });
       }
     }
+    const interrupt = () => { if (restoring.current) { cancelRestore(); remember(); } };
+    const onKey = (event: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) interrupt();
+    };
     window.addEventListener("popstate", onHistory, true);
+    window.addEventListener("scroll", remember, { passive: true });
+    window.addEventListener("wheel", interrupt, { passive: true });
+    window.addEventListener("touchstart", interrupt, { passive: true });
+    window.addEventListener("pointerdown", interrupt, { passive: true });
+    window.addEventListener("keydown", onKey);
     document.addEventListener("click", onLink, true);
     return () => {
-      cancelAnimationFrame(frame.current);
+      cancelRestore();
       window.removeEventListener("popstate", onHistory, true);
+      window.removeEventListener("scroll", remember);
+      window.removeEventListener("wheel", interrupt);
+      window.removeEventListener("touchstart", interrupt);
+      window.removeEventListener("pointerdown", interrupt);
+      window.removeEventListener("keydown", onKey);
       document.removeEventListener("click", onLink, true);
     };
   }, []);
   useLayoutEffect(() => {
     if (previous.current === path) return;
     previous.current = path;
-    const restoring = traversal.current === location.href;
+    activePath.current = location.pathname;
+    const back = traversal.current;
     traversal.current = null;
-    const click = pending.current;
-    pending.current = null;
-    if (restoring || location.hash) return;
-    toTop(click?.destination === location.pathname.replace(/\/$/, "") ? click.y : 0);
+    cancelRestore();
+    if (location.hash) return;
+    if (back?.href === location.href) {
+      if (back.y !== undefined) restore(back.y);
+      return; // A previously unseen entry is left to the browser's native restoration.
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+    remember();
   }, [path]);
 }
 
@@ -505,7 +611,7 @@ export function Header() {
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
-              <Link scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
+              <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
@@ -568,29 +674,37 @@ function FooterNazar() {
 }
 
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
-  const explore = <><Link href="/events/?when=weekend">This weekend</Link>{meetupCities.map(city => <Link key={city.slug} href={`/meetups/${city.slug}/`}>Meetups in {city.name}</Link>)}<Link href="/swipe/">Discover by swiping</Link><Link href="/past/">Past experiences</Link><Link href="/hosts/">Meet the hosts</Link></>;
-  const games = <><Link href="/games/" className="foot-more">Browse all games →</Link><Link href="/play/">Online rooms</Link><Link href="/santa/">Secret Santa</Link></>;
-  const help = <><Link href="/safety/#report">Report someone</Link><Link href="/safety/#faq">Common questions</Link><Link href="/about/">How it works</Link><Link href="/guides/">Meetup guides</Link></>;
+  const { city, ready } = useApp();
+  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} />;
+}
+
+const FooterContent = memo(function FooterContent({ city, ready, meetupCities }: {
+  city: string; ready: boolean; meetupCities: { slug: string; name: string }[];
+}) {
+  const localMeetupCity = meetupCities.find(item => item.slug === city);
+  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
+  const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
+  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
-  const brand = <><NotHost><Link href="/host/">Become an IRL creator ↗</Link></NotHost><Link href="/merch/">Merch · Drop 01</Link><Link href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
+  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
-      {/* organic wave: the cream page flows into the sage footer (two layers for a soft in-between tone) */}
+      {/* Two green wave layers over the page surface, with no white separator. */}
       <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0H1440V96C1310 150 1160 162 996 128C842 96 736 54 586 66C424 80 318 158 156 154C78 152 30 134 0 116Z" fill="var(--cream)" fillOpacity="0.55" />
-        <path d="M0 0H1440V60C1318 116 1176 132 1008 100C856 70 752 22 596 36C430 52 326 132 166 124C86 120 34 100 0 78Z" fill="var(--cream)" />
+        <path d="M0 65C34 87 86 107 166 111C326 119 430 39 596 23C752 9 856 57 1008 87C1176 119 1318 103 1440 47V170H0Z" fill="#9DAA78" />
+        <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
       </svg>
       <div className="wrap">
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div><Logo onDark /><p>{CONFIG.tagline}</p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
-              <Link href="/events/">Find a meetup</Link>
-              <Link href="/saved/">Your plans &amp; passes</Link>
+              <Link prefetch={false} href="/events/">Find a meetup</Link>
+              <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
             </nav>
           </div>
           <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
@@ -599,9 +713,10 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
         </motion.div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
-          <Link href="/terms/">Terms</Link>
-          <Link href="/privacy/">Privacy</Link>
-          <Link href="/refunds/">Cancellation &amp; refunds</Link>
+          <Link prefetch={false} href="/terms/">Terms</Link>
+          <Link prefetch={false} href="/privacy/">Privacy</Link>
+          <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>
+          <Link prefetch={false} href="/safety/#contact">Contact</Link>
           <button type="button" onClick={() => {
             document.getElementById("main")?.focus({ preventScroll: true });
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
@@ -611,5 +726,4 @@ export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; n
       <FooterNazar />
     </footer>
   );
-}
-
+});

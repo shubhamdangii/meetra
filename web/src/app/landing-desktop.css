@@ -9,7 +9,8 @@
 .landing-below .laptop-categories { display: none; }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .landing-below { --landing-bg: #fbf7ee; --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 18px 0 32px; }
+  :root { --landing-bg: #fbf7ee; }
+  .landing-below { --landing-border: #d6d8c7; display: block; position: relative; z-index: 2; background: var(--landing-bg); padding: 18px 0 32px; }
   .landing-below .wrap { width: min(1200px, calc(100% - 80px)); max-width: 1200px; margin-inline: auto; }
   .landing-below .laptop-discovery, .landing-below .laptop-categories { display: block; }
   .landing-below .laptop-discovery { scroll-margin-top: 100px; }
@@ -35,7 +36,7 @@
   .landing-below .laptop-discovery .laptop-section-heading { margin: 18px 0 6px; }
   .landing-below .laptop-event-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
   .landing-below .laptop-plan-carousel { text-align: center; min-width: 0; }
-  .landing-below .laptop-plan-ring { width: min(100%, 960px); height: 404px; margin-inline: auto; }
+  .landing-below .laptop-plan-ring { width: min(100%, 1080px); height: 450px; margin-inline: auto; }
   .landing-below .laptop-event-image { display: block; width: min(280px, 100%); aspect-ratio: .8; margin: 0 auto; overflow: hidden; border-radius: 16px; }
   .landing-below .laptop-event-image .poster { height: 100%; width: 100%; aspect-ratio: auto; }
   .landing-below .laptop-event-image img { width: 100%; height: 100%; object-fit: cover; }
@@ -44,7 +45,7 @@
   .landing-below .laptop-event-body h3 { max-width: 100%; font-size: 24px; line-height: 1.25; letter-spacing: -.025em; margin: 0; }
   .landing-below .laptop-event-body p { max-width: 100%; font-size: 14px; color: var(--muted); margin: 0; }
   .landing-below .laptop-event-body .laptop-booking-price { display: flex; width: fit-content; max-width: 100%; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px 10px; text-align: center; padding: 8px 14px; margin: 4px auto 0; }
-  .landing-below .laptop-plan-actions { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 8px; }
+  .landing-below .laptop-plan-actions { align-items: center; }
   .landing-below .laptop-event-skeleton { min-height: 280px; border-radius: 16px; }
   .landing-below .laptop-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px; border: 1px solid var(--landing-border); border-radius: 16px; background: #fffdf8; }
   .landing-below .laptop-category-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
@@ -85,15 +86,17 @@
   .landing-below .laptop-final h2 { font-size: clamp(24px, 2.5vw, 34px); line-height: 1.2; margin: 0; color: #fff; }
   .landing-below :is(a,button,select):focus-visible { outline: 2px solid var(--olive); outline-offset: 3px; }
   .landing-below .laptop-final a:focus-visible { outline-color: white; }
+  /* Match the landing surface through its footer spacing at desktop widths. */
+  #main:has(.landing-below) + .site-footer { margin-top: 0; border-top: 28px solid var(--landing-bg); --footer-surface: var(--landing-bg); }
 }
 
 /* Compact phone layout: larger circular carousel, readable host profiles, no empty space before the footer. */
 @media (max-width: 900px) {
-  .landing-below #deck .deck-circular { height: clamp(180px, 52vw, 244px); margin-block: 3px 0; width: min(calc(100% + 24px), calc(100vw - 8px)); max-width: none; left: 50%; transform: translateX(-50%); margin-inline: 0; }
+  .landing-below #deck .deck-circular { height: clamp(220px, 64vw, 290px); margin-block: 3px 0; width: min(calc(100% + 24px), calc(100vw - 8px)); max-width: none; left: 50%; transform: translateX(-50%); margin-inline: 0; }
   .landing-below #deck .deck-circular .circular-carousel { overflow: hidden; }
-  .landing-below #deck .deck-circular.deck-sparse { height: clamp(210px, 64vw, 270px); }
+  .landing-below #deck .deck-circular.deck-sparse { height: clamp(240px, 72vw, 320px); }
   .landing-below #deck .landing-carousel-dots { margin: 4px 0 2px; gap: 5px; }
-  .landing-below #deck .deck-info { min-height: 0; margin-top: 4px; }
+  .landing-below #deck .deck-info { margin-top: 4px; }
   .landing-below #deck .deck-nav { margin-top: 8px; }
   .landing-below #how { padding-bottom: 20px; }
   .landing-below .hosts-band { padding: 20px 16px 16px; border-radius: 22px; }
@@ -131,3 +134,22 @@
 }
 
 /* Crawlable city navigation, without a new popup or location permission. */
+
+/* Keep distant sections in the document while the browser renders the hero. */
+@supports (content-visibility:auto) {
+  .landing-below :is(.hosts-band,.trip-sec,.price-rows,.laptop-final) {
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto 360px;
+  }
+}
+
+/* Far-offscreen content retains its DOM and links; let the browser skip its
+   layout/paint until near the viewport. Keep the hero/deck and desktop unchanged. */
+@media (max-width: 900px) {
+  @supports (content-visibility:auto) {
+    .landing-below :is(#how,.home-past-experiences) {
+      content-visibility:auto;
+      contain-intrinsic-block-size:auto 430px;
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { cache } from "react";
 import { createHash } from "node:crypto";
 import type { PublicVenue } from "./public-venue";
 import { citySeoTopics } from "./city-topics";
-import { CONFIG, IS_STAGING } from "./config";
+import { CONFIG } from "./config";
 import { bookingPriceText, bookingPriceLabel, bookingState, buildEvents, customPlanId, isDiscoveryEvent, runningCover, startOfToday, startsAt, endsAt, type CustomPlan } from "./events";
 import { publicAreaLabel } from "./geo";
 import { indexedEventPath, isPublicEventId, readableEventSegment } from "./public-event-path";
@@ -26,8 +26,6 @@ export async function readPublicRows<T>(resource: string, params?: URLSearchPara
       cache: "force-cache",
       signal: AbortSignal.timeout(15_000),
     });
-    // The isolated staging database may not have the optional public venue table yet.
-    if (IS_STAGING && resource === "event_public_venues" && res.status === 404) return [];
     if (!res.ok) throw new Error(`Could not export public SEO catalogue (${resource}, HTTP ${res.status})`);
     const page: T[] = await res.json();
     rows.push(...page);
@@ -68,7 +66,7 @@ async function publicSeatCounts(refs: string[]) {
 
 export const getPublicEventSeo = cache(async () => {
   // Standard local and test builds do not depend on the production catalogue.
-  if (!IS_STAGING && process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
+  if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
   const today = startOfToday();
   const since = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 35);
   const from = [since.getFullYear(), since.getMonth() + 1, since.getDate()].map(n => String(n).padStart(2, "0")).join("-");
@@ -140,7 +138,7 @@ export function publicSeoImage(image: string | null) {
     try {
       const url = new URL(image);
       // Only use public images on the same image hosts as the live event page.
-      if (!url.search && ((url.origin === new URL(CONFIG.siteUrl).origin && url.pathname.startsWith(new URL(CONFIG.siteUrl + "/").pathname)) || (url.origin === new URL(CONFIG.supabaseUrl).origin && url.pathname.startsWith("/storage/v1/object/public/")))) return url.href;
+      if (!url.search && (url.origin === CONFIG.siteUrl || (url.origin === new URL(CONFIG.supabaseUrl).origin && url.pathname.startsWith("/storage/v1/object/public/")))) return url.href;
     } catch { /* use the brand image */ }
   }
   return `${CONFIG.siteUrl}/og.png`;
@@ -150,7 +148,13 @@ export type PublicEventSeo = Awaited<ReturnType<typeof getPublicEventSeo>>[numbe
 
 export function publicEventMetadata(event: PublicEventSeo) {
   const revision = createHash("sha256").update(`v6:${event.image}:${event.lastModified ?? ""}`).digest("hex").slice(0, 12);
-  const shareImage = `${CONFIG.siteUrl}${indexedEventPath(event.segment)}share.jpg?v=${revision}`;
+  // A dedicated, price-free share poster for this one event. Keep its actual cover,
+  // structured data, and booking prices unchanged; fall back if the event date changes.
+  const bollytechPoster = !event.ended && event.citySlug === "bhilwara" &&
+    event.segment === "bollytech-pre-new-year-party" && event.dateLabel === "26 Dec 2026";
+  const shareImage = bollytechPoster
+    ? `${CONFIG.siteUrl}/images/event-posters/bollytech-bhilwara-20261226-share.jpg?v=20261224-1`
+    : `${CONFIG.siteUrl}${indexedEventPath(event.segment)}share.jpg?v=${revision}`;
   const meta = pageMeta({ title: `${event.name} · ${event.city} · ${event.dateLabel}`, description: event.description, path: event.path });
   return {
     ...meta,

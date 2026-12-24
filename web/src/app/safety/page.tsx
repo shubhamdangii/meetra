@@ -97,7 +97,7 @@ export default function Page() {
       </section>
 
       <section id="contact" className="sf-sec">
-        <div className="sf-head"><span className="eyebrow">We&apos;re real people</span><h2>Contact support</h2></div>
+        <div className="sf-head"><span className="eyebrow">We&apos;re real people</span><h2>Contact support</h2><p>Minglos is operated by AKASH.</p></div>
         <div className="sf-contact">
           {wa && <a href={wa} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span><b>WhatsApp</b><small>Message the team</small></a>}
           <a href={`mailto:${CONFIG.email}`}><span aria-hidden="true">✉️</span><b>Email</b><small>{CONFIG.email}</small></a>

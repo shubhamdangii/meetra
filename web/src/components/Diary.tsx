@@ -11,16 +11,16 @@ import { usePublicContentPaths } from "./PublicEventLinks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
-import { eventAlbumPhotos } from "@/lib/eventAlbums";
+import { bhilwaraMeetupPhotos, eventAlbumPhotos } from "@/lib/eventAlbums";
 import { Lightbox, type Photo } from "./Photos";
 import { Gallery } from "./fx";
 import { compressImage } from "@/lib/imageCompress";
-import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, typePhotos, type MeetEvent } from "@/lib/events";
 import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
 
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "listing" };
-import { isSoloEvent } from "@/lib/tribes";
+import { isPastSoloEvent } from "@/lib/tribes";
 type HostedPlanRow = Pick<DiaryRow, "plan_ref" | "title" | "city_slug" | "category" | "starts_at" | "area"> & { tags?: string[] | null; ends_at: string; host_id: number | null; status: string; deleted_at: string | null; is_active?: boolean; event_type?: string | null };
 type P = { id: number; url: string; taken_at: string; caption: string | null };
 const DAY = (d: Date) => d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
@@ -171,7 +171,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
     if (!plans || !diaries) return null;
     const diaryByRef = new Map(diaries.map((d) => [d.plan_ref, d]));
     return plans.flatMap((p) => {
-      if (soloOnly && (p.city_slug !== city || !isSoloEvent({ tags: p.tags ?? [] }))) return [];
+      if (soloOnly && !isPastSoloEvent(p.tags ?? [])) return [];
       if (!isPublicEventTitle(p.title) || p.is_active === false || p.status !== "approved" || p.deleted_at || !Number.isFinite(Date.parse(p.ends_at)) || Date.parse(p.ends_at) > Date.now()) return [];
       const diary = diaryByRef.get(p.plan_ref);
       const album = eventAlbumPhotos(p.plan_ref);
@@ -186,20 +186,39 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
   return { rows, loading: rows === null, error: error || catalog.error, reload: () => { catalog.reload(); setRevision(v => v+1); } };
 }
 
-export function DiaryCards({ rows }: { rows: DiaryRow[] }) {
+// Reuse existing public gallery photos for the Solo archive only. The activity
+// match is illustrative; these files are never added to an event's own album.
+const communityPhotoType: Record<string, string> = {
+  books: "Books & Bites",
+  chai: "2AM Deep Talks",
+  music: "Open Mic",
+  night: "Open Mic",
+  games: "Boards & Chai",
+};
+
+function soloCommunityCover(row: DiaryRow, index: number) {
+  const photos = [...typePhotos(row.event_type), ...typePhotos(communityPhotoType[row.category])].filter(isPastEventPhoto);
+  return photos.length ? photos[index % photos.length] : bhilwaraMeetupPhotos[index % bhilwaraMeetupPhotos.length];
+}
+
+export function DiaryCards({ rows, showCommunityCovers = false }: { rows: DiaryRow[]; showCommunityCovers?: boolean }) {
   const { memories } = usePublicContentPaths();
   return (
     <div className="diaries">
-      {rows.map((d, i) => (
-        <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
-          <Link className="diary-card" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {d.cover ? <MemoryImage src={d.cover} alt="" loading="lazy" /> : <span className="memory-photo-unavailable">No photos yet</span>}
-            <span className="dc-n">{d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : d.photoSource === "album" ? "Event photo" : "Event listing"}</span>
-            <div><small>{DAY(new Date(d.starts_at))} · {cityName(d.city_slug)}</small><b>{d.title}</b></div>
-          </Link>
-        </motion.div>
-      ))}
+      {rows.map((d, i) => {
+        const communityCover = !d.cover && showCommunityCovers ? soloCommunityCover(d, i) : undefined;
+        const cover = d.cover || communityCover;
+        return (
+          <motion.div key={d.plan_ref} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 3) * 0.06 }}>
+            <Link className="diary-card" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {cover ? <MemoryImage src={cover} alt={communityCover ? "Photo from another Minglos meetup" : ""} loading="lazy" /> : <span className="memory-photo-unavailable">No photos yet</span>}
+              <span className="dc-n">{communityCover ? "Community photo" : d.photos ? `${d.photos} photo${d.photos === 1 ? "" : "s"}` : d.photoSource === "album" ? "Event photo" : "Event listing"}</span>
+              <div><small>{DAY(new Date(d.starts_at))} · {cityName(d.city_slug)}</small><b>{d.title}</b></div>
+            </Link>
+          </motion.div>
+        );
+      })}
     </div>
   );
 }
@@ -273,10 +292,23 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
   if (!validMemory || !meta) return <section className="diary"><Link className="linkish" href="/past/">‹ Past nights</Link><h1>Memory not available</h1><p className="muted">This page is only for past approved, public meetups.</p></section>;
   const ev = byId(planRef);
   const next = upcoming.find(e => e.city === meta.city_slug && bookingState(e) === "open" && ((meta.event_type && e.eventType === meta.event_type) || e.title === meta.title));
-  // Keep chronological uploaded photos and include the event's supplied recap photos, without duplicates.
-  const photos: (Photo & { uploaded?: P })[] = ps.map(p => ({ src: p.url, caption: p.caption ?? undefined, uploaded: p }));
-  for (const src of album) if (!photos.some(p => p.src === src)) photos.push({ src });
-  if (!photos.length && meta.cover) photos.push({ src: meta.cover, caption: "From the meetup" });
+  // Use each source only once; ignore query/fragment variations of the same media URL.
+  const photoKey = (src: string) => {
+    try { const u = new URL(src, "https://minglos.in"); return u.origin + u.pathname; }
+    catch { return src.split(/[?#]/)[0]; }
+  };
+  const photos: (Photo & { uploaded?: P })[] = [];
+  const seen = new Set<string>();
+  const addPhoto = (p: Photo & { uploaded?: P }) => {
+    const key = photoKey(p.src);
+    if (!seen.has(key)) { seen.add(key); photos.push(p); }
+  };
+  ps.forEach(p => addPhoto({ src: p.url, caption: p.caption ?? undefined, uploaded: p }));
+  album.forEach(src => addPhoto({ src }));
+  if (!photos.length && meta.cover) addPhoto({ src: meta.cover, caption: "From the meetup" });
+  const singleGallery = photos.length <= 4;
+  const storyCount = singleGallery ? 0 : photos.length >= 8 ? 3 : 2;
+  const boothEnd = photos.length >= 8 ? storyCount + 3 : photos.length;
   const thumbnail = (p: Photo, i: number, extra = 0) => (
     <button type="button" className="diary-thumb" key={i} onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1} of ${photos.length}${p.caption ? `: ${p.caption}` : ""}`}>
       <MemoryImage src={p.src} alt={p.caption ?? `Photo from ${meta.title}`} sizes="(max-width: 600px) 160px, 240px" loading="lazy" decoding="async" draggable={false} />
@@ -319,29 +351,37 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
       </dl>
       {canEdit && <div className="acts" style={{ margin: "8px 0" }}><DiaryUploader planRef={planRef} label="📸 Add more photos" /></div>}
       {!photos.length ? <p className="muted">No event photos have been shared yet.</p> :
-        <div className="diary-photo-layout">
-          <section className="diary-photo-panel" aria-label="Storyboard">
-            <div className="diary-photo-head"><h2>Storyboard</h2><small>Highlights</small></div>
-            <div className={`diary-story n${Math.min(photos.length, 3)}`}>{photos.slice(0, 3).map((p, i) => thumbnail(p, i))}</div>
-          </section>
-          <section className="diary-photo-panel" aria-label="Photo Booth">
-            <div className="diary-photo-head"><h2>Photo Booth</h2><small>{photos.length} photo{photos.length === 1 ? "" : "s"}</small></div>
-            <Gallery className="diary-booth" label="Photo booth strip">{photos.map((p, i) => thumbnail(p, i))}</Gallery>
-          </section>
-          <section className="diary-photo-panel diary-photo-diary" aria-label="Photo Diary">
-            <div className="diary-photo-head"><h2>Photo Diary</h2><button className="diary-view-all" type="button" onClick={() => setOpen(0)}>View all photos</button></div>
-            <div className="diary-mini-strip" role="region" aria-label="Photo diary thumbnails" tabIndex={0}>
-              {photos.slice(0, 5).map((p, i) => thumbnail(p, i, i === 4 ? photos.length - 5 : 0))}
-            </div>
-            {ps.length > 0 && <details className="diary-timeline"><summary>{canEdit ? "Photo captions and editing" : "Photo captions and times"}</summary>
-              <div className="diary-timeline-list">{photos.map((p, i) => p.uploaded && <div key={p.uploaded.id} className="diary-timeline-row">
-                {thumbnail(p, i)}
-                <div><small>{fmtTime(new Date(p.uploaded.taken_at))}</small>{p.caption && <p>{p.caption}</p>}
-                {canEdit && <div className="m-edit"><button type="button" aria-label={`Edit caption for photo ${i+1}`} onClick={() => caption(p.uploaded!)}>✏️</button><button type="button" aria-label={`Remove photo ${i+1}`} onClick={() => remove(p.uploaded!)}>🗑</button></div>}</div>
-              </div>)}</div>
-            </details>}
-          </section>
-        </div>}
+        <>
+          <div className="diary-gallery-header"><h2>Event photos <small>({photos.length})</small></h2><button className="diary-view-all" type="button" onClick={() => setOpen(0)}>View all photos</button></div>
+          <div className={`diary-photo-layout${singleGallery ? " diary-single" : ""}`}>
+            {singleGallery ? <section className="diary-photo-panel" aria-label="Photo Gallery">
+              <Gallery className="diary-booth" label="Event photos">{photos.map((p, i) => thumbnail(p, i))}</Gallery>
+            </section> : <>
+              <section className="diary-photo-panel" aria-label="Storyboard">
+                <div className="diary-photo-head"><h2>Storyboard</h2><small>Highlights</small></div>
+                <div className={`diary-story n${storyCount}`}>{photos.slice(0, storyCount).map((p, i) => thumbnail(p, i))}</div>
+              </section>
+              <section className="diary-photo-panel" aria-label="Photo Booth">
+                <div className="diary-photo-head"><h2>Photo Booth</h2><small>{boothEnd - storyCount} photos</small></div>
+                <Gallery className="diary-booth" label="Photo booth strip">{photos.slice(storyCount, boothEnd).map((p, i) => thumbnail(p, i + storyCount))}</Gallery>
+              </section>
+              {photos.length > boothEnd && <section className="diary-photo-panel diary-photo-diary" aria-label="Photo Diary">
+                <div className="diary-photo-head"><h2>Photo Diary</h2><small>{photos.length - boothEnd} more photos</small></div>
+                <Gallery className="diary-booth diary-remaining" label="Remaining event photos">{photos.slice(boothEnd).map((p, i) => thumbnail(p, i + boothEnd))}</Gallery>
+              </section>}
+            </>}
+          </div>
+          {ps.length > 0 && <details className="diary-timeline"><summary>{canEdit ? "Photo captions and editing" : "Photo captions and times"}</summary>
+            <div className="diary-timeline-list">{ps.map(p => {
+              const i = photos.findIndex(photo => photoKey(photo.src) === photoKey(p.url));
+              return <div key={p.id} className="diary-timeline-row">
+                <button type="button" className="diary-view-all" onClick={() => setOpen(i)}>Photo {i+1}</button>
+                <div><small>{fmtTime(new Date(p.taken_at))}</small>{p.caption && <p>{p.caption}</p>}
+                  {canEdit && <div className="m-edit"><button type="button" aria-label={`Edit caption for photo ${i+1}`} onClick={() => caption(p)}>✏️</button><button type="button" aria-label={`Remove photo ${i+1}`} onClick={() => remove(p)}>🗑</button></div>}</div>
+              </div>;
+            })}</div>
+          </details>}
+        </>}
       <Lightbox photos={photos} index={open} onIndex={setOpen} />
       <section className="diary-reviews" aria-label="Guest reviews">
         <div className="diary-review-head">

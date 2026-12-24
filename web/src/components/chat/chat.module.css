@@ -35,3 +35,13 @@
 .messageActions summary {display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:6px}
 .composer:focus-within {border-color:#82995b;box-shadow:0 0 0 2px #e3eccc}
 .composer textarea {font-size:16px;line-height:1.4}
+
+/* Keep genuine message heights, and prevent a long name or attachment-sized
+   string from stretching the chat beyond narrow screens. */
+.shell{min-width:0;grid-template-columns:minmax(0,1fr)}
+.log{min-width:0;overscroll-behavior-y:contain}
+.log > *{flex-shrink:0}
+.sender b,.members li{min-width:0;overflow-wrap:anywhere}
+.sender img,.members img{flex-shrink:0}
+.composer{min-width:0}
+.composer textarea{width:100%;box-sizing:border-box}

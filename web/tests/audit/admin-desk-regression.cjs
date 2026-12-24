@@ -7,11 +7,20 @@ const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-00000
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
 const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
-let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
+let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;try{await fn();passed++;console.log('PASS',name)}catch(error){failed.push(name);console.error('FAIL',name,error);await resetAfterFailure()}}
 (async()=>{
- const server=http.createServer((req,res)=>{let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
- const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];
- async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,initial="/admin/?tab=requests"}={}){
+ let mockHttp=null;
+ const useHttpMock=!!(process.env.HOST_WEBKIT||process.env.HOST_HTTP_FIXTURE);
+ const server=http.createServer(async (req,res)=>{
+  const requestUrl=new URL(req.url,origin);
+  if(requestUrl.pathname.startsWith('/__mock_supabase/')){
+   if(!mockHttp)return res.writeHead(503).end('Isolated fixture missing');
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=Buffer.concat(chunks).toString();
+   try{await mockHttp({request:()=>({url:()=>requestUrl.href,method:()=>req.method,headers:()=>req.headers,postDataJSON:()=>body?JSON.parse(body):null}),fulfill:({status=200,headers={},contentType,body})=>{res.writeHead(status,{...headers,...(contentType?{'content-type':contentType}:{})});res.end(status===204?undefined:body);}});}catch(err){console.error('Isolated HTTP fixture failed',String(err));if(!res.headersSent)res.writeHead(500);res.end();}return;
+  }
+  let name=new URL(req.url,origin).pathname;if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html'?d.toString().replace(/;?\s*upgrade-insecure-requests/g,''):d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
+ const c=process.env.HOST_WEBKIT||process.env.HOST_CHROMIUM_PATH||process.env.HOST_PLAYWRIGHT_CHROMIUM?null:(await import(process.env.CHROMIUM_MODULE)).default;const browser=process.env.HOST_WEBKIT?await webkit.launch():await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH||(c?await c.executablePath():undefined),args:c?.args??['--no-sandbox']});const errors=[];resetAfterFailure=async()=>{await Promise.all(browser.contexts().map(ctx=>ctx.close().catch(()=>{})))};
+ async function fixture({logged=true,verified=false,width=390,role="main",loadFail=false,meFail=false,sameOriginMock=false,initial="/admin/?tab=requests"}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.role=role;state.requestsFail=false;state.eventsFail=false;state.extraFail=false;state.updateFail=false;state.updates=[];state.saves=[];state.submits=[];
   const now=Date.now();
@@ -23,10 +32,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
   state.notes=[{rating:'5',comment:'A lovely evening',first_name:'Asha'},{rating:4,comment:'Good company',first_name:'Bilal'},{rating:99,comment:'Invalid rating',first_name:'Invalid'}];
   state.summary={avg_rating:4.2,rating_count:55,review_count:55};
   const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce',serviceWorkers:'block'});await ctx.routeWebSocket('**/*',s=>s.close());
+  // Isolate the browser's fake API from WebKit's cross-origin network interception.
+  // Actual application fetch logic still runs; no target request can reach Supabase.
+  if(sameOriginMock)await ctx.addInitScript(()=>{
+   const originalFetch=window.fetch.bind(window);
+   window.fetch=(input,init)=>{
+    const address=new URL(input instanceof Request?input.url:String(input),location.href);
+    if(/^[a-z0-9-]+\.supabase\.co$/i.test(address.hostname)){
+     const mock=new URL('/__mock_supabase'+address.pathname+address.search,location.origin);
+     return input instanceof Request?originalFetch(new Request(mock,input),init):originalFetch(mock,init);
+    }
+    return originalFetch(input,init);
+   };
+  });
   if(logged)await ctx.addInitScript(s=>{if(!sessionStorage.getItem('profile-test-seeded')){localStorage.setItem('sb-xzpujadspyhrtassekkd-auth-token',JSON.stringify(s));localStorage.setItem('sb-eqzwolwhecotwiphmjrd-auth-token',JSON.stringify(s));sessionStorage.setItem('profile-test-seeded','1')}},session());
   await ctx.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));
-  await ctx.route('**/*',async r=>{
-   const req=r.request(),url=new URL(req.url());if(url.origin===origin)return r.continue();
+  const mockRoute=async r=>{
+   const req=r.request(),url=new URL(req.url());if(url.origin===origin){if(!url.pathname.startsWith('/__mock_supabase/'))return r.continue();url.pathname=url.pathname.slice('/__mock_supabase'.length);}
+   const cors={'access-control-allow-origin':origin,'access-control-allow-credentials':'true','access-control-allow-methods':'GET, POST, PUT, PATCH, DELETE, OPTIONS','access-control-allow-headers':req.headers()['access-control-request-headers']||'authorization, apikey, content-type, x-client-info, x-supabase-api-version, range, prefer','access-control-expose-headers':'content-range'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors,body:''});
    let i=0;try{i=ids.indexOf(JSON.parse(Buffer.from((req.headers().authorization||'').split('.')[1],'base64url').toString()).sub);if(i<0)i=0}catch{}
    const op=url.pathname.split('/').pop();let body={};try{body=req.postDataJSON()||{}}catch{}
    let data=[],status=200;
@@ -36,9 +60,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
    else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
-   else if(op==='city_admin_operations')data={pending:0,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
+   else if(op==='my_host' && state.mockHost!==undefined)data=state.mockHost;
+   else if(op==='public_host' && state.mockPublicHost!==undefined)data=state.mockPublicHost;
+   else if(op==='host_my_events' && state.mockEvents!==undefined)data=state.mockEvents;
    else if(op==='my_team_access')data=state.role==='member'?null:{is_super:state.role==='main',cities:state.role==='city'?['jaipur']:[]};
+   else if(op==='city_admin_operations')data={pending:0,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:0,upcoming:[],activity:[],escalations:[]};
+   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
+   else if(op==='admin_mobile_inbox')data={unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},...(state.role==='main'?{approvals:{count:0,oldest_at:null},members:{count:0,oldest_at:null}}:{})};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
@@ -83,7 +112,6 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(url.pathname.includes('/storage/v1/object/avatars/')){if(req.method()==='DELETE'){state.removes++;data={}}else if(req.method()==='POST'){state.uploads++;status=state.photoFail?500:200;data=state.photoFail?{message:'Upload failed'}:{Key:'test-avatar'}}else return r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8ioAAAAASUVORK5CYII=','base64')});}
    else if(url.pathname.endsWith('/storage/v1/object/avatars')&&req.method()==='DELETE'){state.removes++;data=[];}
    else if(op==='cities')data=[{slug:'jaipur',name:'Jaipur',is_live:true},{slug:'bhilwara',name:'Bhilwara',is_live:true}];
-   else if(op==='event_catalog_verification')data=state.plans.map(p=>({plan_ref:p.plan_ref,ready:p.verified===true,completed:false}));
    else if(op==='custom_plans'){
      const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');data=ref?state.plans.filter(p=>p.plan_ref===ref):state.plans;
      if(state.memoryFail){status=500;data={message:'Memory unavailable'}}
@@ -120,12 +148,31 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private')data=[state.private[i]];
    else if(op==='my_invites')data={code:'TEST00',joined:0,came:0};
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
-   return r.fulfill({status,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+   return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
+  };
+  const httpFixture=useHttpMock&&sameOriginMock;
+  if(httpFixture)mockHttp=mockRoute;
+  await ctx.route('**/*',r=>{
+   if(httpFixture&&new URL(r.request().url()).pathname.startsWith('/__mock_supabase/'))return r.continue();
+   return mockRoute(r);
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('BROWSER PAGE ERROR',e.stack||e.message)});page.on('console',m=>{if(m.type()==='error')console.error('BROWSER CONSOLE ERROR',m.text())});await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(initial!==null){await page.goto(base+initial);if(initial.startsWith('/admin'))await expect(page.locator('.admin-v2-pagehead h1')).toBeVisible();}
   return{ctx,page,state};
  }
  async function close(f){f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
+ // A missing or malformed queue response must not take down the entire admin page.
+ await check('admin responsive V4 mobile inbox malformed data does not crash',async()=>{
+   const f=await fixture({width:390,initial:null}),p=f.page;
+   try {
+     await p.route('**/rpc/admin_mobile_inbox',r=>r.fulfill({json:[]}));
+     const received=p.waitForResponse(r=>r.url().includes('/rpc/admin_mobile_inbox'));
+     await p.goto(base+'/admin/?tab=dashboard');await received;
+     await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
+     await p.waitForTimeout(300);
+     await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
+     expect(errors).toEqual([]);
+   } finally {await close(f)}
+ });
  // All admin sections share the same shell; verify navigation and overflow with isolated RPC data.
  for(const width of [320,390,768,1024,1280,1440]) await check('admin responsive V4 main sections '+width,async()=>{
    const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
@@ -569,14 +616,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    });
    await p.goto(base+'/admin/?tab=hosts');
    await p.getByRole('button',{name:/Applications/}).click();
-   const row=p.getByRole('row').filter({hasText:'Applicant'}).filter({hasText:'No event yet'});
-   await expect(row.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
-   await expect(row.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
-   await row.getByRole('button',{name:'Schedule call'}).click();
-   await row.getByRole('button',{name:/Approve as host/}).click();
+   await p.getByRole('button',{name:/Applicant.*No event yet/}).click();
+   const review=p.getByRole('dialog',{name:'Review application'});
+   await expect(review).toBeVisible();
+   await expect(review.getByRole('button',{name:/Approve as host/})).toHaveCount(0);
+   await expect(review.getByRole('button',{name:/shortlist|trial/i})).toHaveCount(0);
+   await review.getByRole('button',{name:'Schedule call'}).click();
+   await review.getByRole('button',{name:/Approve as host/}).click();
    await p.getByRole('radio',{name:/No event for now/}).click();
    await p.getByRole('button',{name:/Make them a host/}).click();
-   await expect(row.getByRole('link',{name:/Host/})).toBeVisible();
+   await expect(review.getByRole('link',{name:/Host profile/})).toBeVisible();
    expect(approvals).toBe(1);
    await close(f);
  });
@@ -613,17 +662,16 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,393,1280]) await check('host completed events summary '+width,async()=>{
-   const f=await fixture({role:'member',width,initial:'/host/?dashboard=1'}),p=f.page;
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
    const host={id:74,name:'Test Host',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Test'};
    const event={...f.state.plans[1],host_id:74,title:'Completed mountain meetup',display_status:'completed',seats:8,confirmed:8,attended:8,pending:0};
    const upcoming={...f.state.plans[3],host_id:74,title:'Upcoming board meetup',display_status:'active',confirmed:3,attended:0,pending:1};
    const cancelled={...event,id:809,plan_ref:'cancelled-809',title:'Cancelled meetup',status:'cancelled',display_status:'cancelled',confirmed:0,attended:0};
    const draft={...upcoming,id:810,plan_ref:'draft-810',title:'Draft meetup',status:'draft',display_status:'draft',confirmed:0,pending:0};
    let rows=[event,upcoming,cancelled,draft];
-   await p.route('**/rpc/my_host',r=>r.fulfill({json:host}));
-   await p.route('**/rpc/host_my_events',r=>r.fulfill({json:rows}));
-   await p.route('**/rpc/event_extras',r=>r.fulfill({json:(r.request().postDataJSON().p_ids||[]).map(id=>({id,is_active:true,event_type:'Meetup',image_url:'/qa-images/p1.svg'}))}));
-   await p.reload();
+   f.state.mockHost=host; f.state.mockEvents=rows;
+   await p.goto(base+'/host/?dashboard=1');
+   await expect(p.locator('.hd-head')).toBeVisible({timeout:20000});
    const stat=(label)=>p.locator('.hs-overview-stats > div').filter({has:p.getByText(label,{exact:true})}).locator('strong');
    await expect(stat('Completed events')).toHaveText('1');
    await expect(stat('Guests attended')).toHaveText('8');
@@ -650,12 +698,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(p.locator('.hd-ev')).toContainText('seats left');
    await p.getByLabel('My event status').selectOption('draft');
    await expect(p.locator('.hd-ev')).toContainText('Draft meetup');
-   rows=[{...event,attended:7},...rows.slice(1)];
+   f.state.mockEvents=rows=[{...event,attended:7},...rows.slice(1)];
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await p.getByRole('button',{name:'Overview',exact:true}).click();
    await expect(stat('Guests attended')).toHaveText('7');
    const older=Array.from({length:11},(_,i)=>({...event,id:900+i,plan_ref:'older-'+i,title:'Older meetup '+i,attended:0,confirmed:0,starts_at:new Date(Date.parse(event.starts_at)-(i+1)*86400000).toISOString(),ends_at:new Date(Date.parse(event.ends_at)-(i+1)*86400000).toISOString()}));
-   rows=[...rows,...older];
+   f.state.mockEvents=rows=[...rows,...older];
    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    await expect(stat('Completed events')).toHaveText('12');
    await p.getByRole('button',{name:/Last completed event/}).click();
@@ -666,6 +714,52 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByLabel('Sort events').selectOption('recent');
    await expect(p.locator('.hd-ev').first()).toContainText('Completed mountain meetup');
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   await close(f);
+ });
+ for(const width of [320,393,1280]) await check('compact host profile '+width,async()=>{
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
+   const host={id:74,name:'Asha Verma',city_slug:'jaipur',status:'active',reviews:4,avg_rating:5,bio:'Friendly meetups and weekend trips.'};
+   f.state.mockHost=host;
+   f.state.mockPublicHost={...host,city:'jaipur',photo_url:null,gallery:[],reviews:[{rating:5,comment:'Wonderful meetup with a lovely group.',first_name:'Guest',event:'Mountain meetup',at:new Date().toISOString()}],events:[]};
+   await p.goto(base+'/host-profile/?id=74');
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:15000});
+   await expect(p.getByRole('link',{name:'Edit host profile'})).toBeVisible();
+   await expect(p.getByRole('link',{name:'Host Dashboard',exact:true}).last()).toBeVisible();
+   const measure=()=>p.locator('.hp2').evaluate(el=>{const r=x=>el.querySelector(x).getBoundingClientRect();return {cover:r('.hp2-cover').height,avatar:r('.hp2-av').width,head:r('.hp2-head').height,stats:r('.hp2-stats').height,statsBottom:r('.hp2-stats').bottom,overflow:document.documentElement.scrollWidth-innerWidth}});
+   await expect.poll(async()=>Math.abs(await p.locator('.hp2-av').evaluate(e=>e.getBoundingClientRect().width-e.offsetWidth)),{timeout:5000}).toBeLessThan(1);
+   const m=await measure();
+   console.log('PROFILE_LAYOUT',width,JSON.stringify(m));
+   if(width<600){expect(m.cover).toBeLessThanOrEqual(140);expect(m.avatar).toBeLessThanOrEqual(80);expect(m.head).toBeLessThanOrEqual(180);expect(m.stats).toBeLessThanOrEqual(160);}
+   else expect(m.cover).toBeLessThanOrEqual(245);
+   expect(m.overflow).toBeLessThanOrEqual(1);
+   await expect(p.locator('.hp2-stat')).toHaveCount(4);
+   await expect(p.locator('.hp2-list')).toContainText('Wonderful meetup');
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-own-'+width+'.png')});
+   f.state.mockHost=null;
+   await p.reload();
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:15000});
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'Edit host profile'})).toHaveCount(0);
+   await expect(p.locator('.hp2-cta').getByRole('button',{name:/Share/})).toBeVisible();
+   expect((await measure()).overflow).toBeLessThanOrEqual(1);
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-public-'+width+'.png')});
+   await close(f);
+ });
+ for(const width of [320,820]) await check('compact host profile long content '+width,async()=>{
+   const f=await fixture({role:'member',width,sameOriginMock:true,initial:null}),p=f.page;
+   const host={id:74,name:'AshaVermaLongNameForResponsiveHostProfileTesting',city_slug:'jaipur',status:'active',avg_rating:5,bio:'A'.repeat(250)};
+   f.state.mockHost=host;
+   const next=f.state.plans[3];Object.assign(next,{host_id:74,verified:true});
+   f.state.mockPublicHost={...host,city:'jaipur',photo_url:null,gallery:[],reviews:[{rating:5,comment:'R'.repeat(250),first_name:'LongReviewNameWithoutSpaces',event:'Mountain meetup',at:new Date().toISOString()}],events:[]};
+   await p.goto(base+'/host-profile/?id=74');
+   await expect(p.getByRole('heading',{name:host.name,exact:true})).toBeVisible({timeout:20000});
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'Edit host profile'})).toBeVisible();
+   await expect(p.locator('.hp2-cta').getByRole('link',{name:'See plans'})).toBeVisible();
+   const measureChecks=()=>p.locator('.hp2').evaluate(el=>{
+     const r=el.getBoundingClientRect(), selectors='.hp2-id h1,.hp2 .mg-breadcrumb [aria-current],.hp2-bio p,.hp2-list .top b,.hp2-list p,.hp2-cta .btn,.hp2-stat';
+     return [...el.querySelectorAll(selectors)].map(e=>{const b=e.getBoundingClientRect();return {outside:b.left<r.left-1||b.right>r.right+1,overflow:e.scrollWidth>e.clientWidth+1,short:e.matches('.hp2-cta .btn')&&b.height<43.5};});
+   });
+   await expect.poll(async()=> (await measureChecks()).every(c=>!c.outside&&!c.overflow&&!c.short),{timeout:5000}).toBe(true);
+   if(process.env.HOST_SCREENSHOTS)await p.screenshot({path:path.join(process.env.HOST_SCREENSHOTS,'profile-long-'+width+'.png')});
    await close(f);
  });
  for(const width of [390,1280]) await check('host studio mock '+width,async()=>{
@@ -836,6 +930,42 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(s.manualActions.filter(x=>x.p_action==='confirm')).toHaveLength(1);
    }finally{await close(f)}
  });
+ for(const [party,paise] of [[1,99900],[2,499900],[4,999900]])await check('BollyTech admin verifies '+party+' guest payment',async()=>{
+   const f=await fixture({width:party===4?1366:390,initial:null}),p=f.page,s=f.state;
+   try{
+     const planRef='x1139-bhilwara-20261226';
+     Object.assign(s.plans[3],{plan_ref:planRef,title:'BollyTech Pre-New Year Party',price:999,host_id:17,host_name:'Riya',verified:true,payment_mode:'whatsapp'});
+     Object.assign(s.seats[0],{plan_ref:planRef,status:'approved',party_size:party});
+     const photo=(await require('sharp')({create:{width:210,height:100,channels:3,background:'#eeeeee'}}).jpeg().toBuffer()).toString('base64');
+     const staged={onsite:true,qr_ready:true,state:'reported',paise,available:true,prepared:true,reported_at:new Date().toISOString()};
+     const calls=[];
+     await p.route('**/rpc/review_seat_proof',r=>r.fulfill({json:{photo,token:'isolated-proof',submitted:new Date().toISOString()}}));
+     await p.route('**/rpc/manual_seat_payment',async r=>{
+       const payload=r.request().postDataJSON();
+       if(payload.p_action!=='confirm')return r.fulfill({json:staged});
+       calls.push(payload);
+       s.seats[0].paid_at=new Date().toISOString();
+       s.seats[0].paid_amount=payload.p_paise;
+       return r.fulfill({json:{onsite:true,state:'confirmed',paise,available:false}});
+     });
+     await p.goto(base+'/admin/?tab=requests');
+     await p.getByRole('button',{name:/Awaiting payment/}).click();
+     await p.getByRole('button',{name:/View request for Test Guest/}).click();
+     const panel=p.getByRole('region',{name:'Manual UPI payment'});
+     await expect(panel).toBeVisible();
+     await expect(panel.getByRole('link',{name:/WhatsApp payment/})).toHaveCount(0);
+     await panel.getByRole('button',{name:'View payment screenshot'}).click();
+     await expect(panel.getByRole('img',{name:'Private payment screenshot'})).toBeVisible();
+     const confirm=panel.getByRole('button',{name:'Verify payment & release entry QR'});
+     await expect(confirm).toBeDisabled();
+     await panel.getByLabel('Bank transaction reference (admin only)').fill('123456789012');
+     await expect(confirm).toBeDisabled();
+     await panel.getByRole('checkbox',{name:/matched/}).check();
+     await confirm.click();
+     await expect.poll(()=>s.seats[0].paid_amount).toBe(paise);
+     expect(calls).toEqual([{p_id:91,p_action:'confirm',p_reference:'123456789012',p_paise:paise}]);
+   }finally{await close(f)}
+ });
  await check('seat request failure offers Retry and recovers without fake empty state',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestsFail=true;await p.reload();await expect(p.getByRole('alert').filter({hasText:'Couldn’t load seat requests'})).toBeVisible();s.requestsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await expect(p.locator('.rq-id')).toContainText('Test Guest');await close(f)});
  await check('approval stays blocked until a verified host and meeting details are present',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Assign a verified host before approving requests/)).toBeVisible();expect(s.updates).toHaveLength(0);Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:false});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();await expect(d.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();await expect(d.getByText(/Confirm the event’s venue and meeting point/)).toBeVisible();expect(s.updates).toHaveLength(0);await close(f)});
  await check('seat approval double-click writes once and failure permits retry',async()=>{const f=await fixture(),{page:p,state:s}=f;Object.assign(s.plans[3],{host_id:17,host_name:'Riya',verified:true});await p.reload();await p.getByRole('button',{name:/Review request for Test Guest/}).click();const d=p.getByRole('dialog',{name:'Request details'});await d.getByRole('button',{name:'Approve',exact:true}).dblclick();await expect.poll(()=>s.updates.length).toBe(1);await expect(d.locator('.rq-st')).toContainText('Approved');expect(s.seats[0].status).toBe('approved');await close(f)});
@@ -955,8 +1085,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('combobox',{name:'City'}).selectOption('jaipur');
    await p.getByRole('button',{name:/Confirmed seats/}).click();
    await expect(p.locator('.sr-sum')).toHaveText('1 request · 3 seats');
-   await expect(p.locator('.rq-id')).toHaveText(/Test Guest \+2/);
+   await expect(p.locator('.rq-id')).toHaveText(/Test Guest.*3 seats/);
    await p.getByRole('button',{name:'Clear dashboard filters'}).click();
+   await expect(p.locator('.rq-id')).toHaveCount(1);
+   await p.getByRole('group',{name:'Request status'}).getByRole('button',{name:/^All/}).click();
    await expect(p.locator('.rq-id')).toHaveCount(3);
    await close(f);
  });
@@ -972,6 +1104,23 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  await check('event fetch failure is actionable in default card view',async()=>{const f=await fixture(),{page:p,state:s}=f;s.eventsFail=true;await p.goto(base+'/admin/?tab=events');await expect(p.getByRole('alert').filter({hasText:'Couldn’t load events'})).toBeVisible();s.eventsFail=false;await p.getByRole('button',{name:'Retry',exact:true}).click();await p.getByRole('tab',{name:/Drafts/}).click();await expect(p.getByText('Future meetup',{exact:true}).first()).toBeVisible();await close(f)});
+ await check('BollyTech rollout: event draft saves its invite-only mode',async()=>{
+   const f=await fixture({initial:null}),{page:p,state:s}=f;
+   try{
+     await p.route('**/rpc/event_signup_settings',r=>r.fulfill({json:{join_mode:'instant',invite_emails:[]}}));
+     await p.goto(base+'/admin/?tab=events');
+     await p.getByRole('tab',{name:/Drafts/}).click();
+     await p.getByLabel('More for Future meetup',{exact:true}).click();
+     await p.getByRole('menuitem',{name:/Edit draft/}).click();
+     const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
+     await expect(dialog.getByLabel('How guests join')).toHaveValue('instant');
+     await dialog.getByLabel('How guests join').selectOption('invite');
+     await dialog.getByLabel('Invited email addresses').fill('Guest@example.test\n guest@example.test');
+     await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
+     await expect.poll(()=>s.saves[0]?.p_payload.join_mode).toBe('invite');
+     expect(s.saves[0].p_payload.invite_emails).toEqual(['guest@example.test']);
+   }finally{await close(f)}
+ });
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
  await check('every admin template offers its own six covers when adding a date', async () => {
    const f = await fixture();
@@ -1008,7 +1157,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    await close(f);
  });
- await check('event cover picker offers six illustrated choices and saves a chosen cover', async()=>{
+ await check('event cover picker offers three curated illustrations and saves a chosen cover', async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    await p.goto(base+'/admin/?tab=events');
    await p.getByRole('tab',{name:/Drafts/}).click();
@@ -1016,11 +1165,35 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await p.getByRole('menuitem',{name:/Edit draft/}).click();
    const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
    const covers=dialog.getByRole('group',{name:'Cover picture'});
-   await expect(covers.locator('img[src^="/images/template-covers/boards-and-chai/"]')).toHaveCount(5);
+   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(3);
    await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
    await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
    await close(f);
+ });
+ await check('event cover picker compresses custom uploads without creating past meetup photos on mobile and desktop',async()=>{
+   for(const width of [390,1280]){
+     const f=await fixture({width}),{page:p,state:s}=f;let uploaded=null,legacyWrites=0;
+     try{
+       await p.route('**/storage/v1/object/event-media/covers/**',r=>{
+         if(r.request().method()!=='POST')return r.fallback();
+         uploaded={url:r.request().url(),bytes:r.request().postDataBuffer()?.length||0};
+         return r.fulfill({json:{Key:'event-media/test-cover'}});
+       });
+       await p.route('**/rpc/add_event_image',r=>{legacyWrites++;return r.fulfill({json:true})});
+       await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();
+       await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:/Edit draft/}).click();
+       const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
+       const image=await p.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=1600;canvas.height=900;const ctx=canvas.getContext('2d');const im=ctx.createImageData(1600,900);let value=125;for(let i=0;i<im.data.length;i+=4){value=(value*1664525+1013904223)>>>0;im.data[i]=value>>>24;im.data[i+1]=value>>>16&255;im.data[i+2]=value>>>8&255;im.data[i+3]=255}ctx.putImageData(im,0,0);return canvas.toDataURL('image/png').split(',')[1]});
+       const original=Buffer.from(image,'base64');
+       await dialog.getByLabel('Upload cover image',{exact:true}).setInputFiles({name:'synthetic-cover.png',mimeType:'image/png',buffer:original});
+       await expect(dialog.getByText('Custom cover selected',{exact:true})).toBeVisible({timeout:20000});
+       expect(uploaded).not.toBeNull();expect(uploaded.bytes).toBeGreaterThan(0);expect(uploaded.bytes).toBeLessThan(original.length);expect(legacyWrites).toBe(0);
+       await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
+       await expect.poll(()=>s.saves[0]?.p_payload.image_url).toMatch(/\/storage\/v1\/object\/public\/event-media\/covers\/[a-z0-9-]+\.(webp|jpg)$/i);
+       expect(legacyWrites).toBe(0);
+     }finally{await close(f)}
+   }
  });
  await check('admin host reminder is sent once and cooldown is explained', async () => {
    const f=await fixture({width:390}),p=f.page;let reminders=0;
@@ -1048,7 +1221,35 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
    await close(f);
  });
- await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});await pub.getByRole('radio',{name:'Boards & Chai · Illustration 2',exact:true}).check();await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');expect(s.saves[0].p_payload.image_url).toBe('/images/template-covers/boards-and-chai/2.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
+ await check('event cover picker: preview photos follow a custom reference and stay separate from completed photos',async()=>{
+   for(const width of [390,1280]){
+     const f=await fixture({width,logged:false,initial:'/'}),p=f.page;
+     try {
+       const reads=[];
+       await p.route('**/rpc/event_preview_photos',r=>{
+         reads.push(r.request().postDataJSON().p_ref);
+         return r.fulfill({json:[{id:1,url:'/qa-images/preview.svg'}]});
+       });
+       await p.goto(base+'/event/?id=memory-804');
+       await expect(p.locator('#preview-photos:visible')).toContainText('Event preview photos');
+       expect(reads.length).toBeGreaterThan(0);
+       expect(reads.every(ref=>ref==='memory-804')).toBe(true);
+       await expect(p.locator('#photos:visible')).toHaveCount(0);
+       const count=reads.length;
+       await p.goto(base+'/event/?id=memory-801');
+       await expect(p.locator('#photos:visible')).toBeVisible();
+       await expect(p.locator('#preview-photos')).toHaveCount(0);
+       expect(reads.length).toBe(count);
+     }finally{await close(f)}
+   }
+ });
+ await check('host-less draft publishes and cancellation includes a reason',async()=>{const f=await fixture(),{page:p,state:s}=f;s.adminEvents[0].steps=['Meet at the venue','Play together'];await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'Publish',exact:true}).click();const pub=p.getByRole('dialog',{name:'Publish',exact:true});
+   // Illustrations are curated. Their position in the picker is not the file number.
+   const cover=pub.getByRole('radio',{name:'Boards & Chai · Illustration 1',exact:true});
+   await expect(cover).not.toBeChecked();
+   await cover.check();
+   await expect(cover).toBeChecked();
+   await pub.getByRole('button',{name:'Publish',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(1);expect(s.submits[0].p_action).toBe('create');await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/1.webp');await expect(p.getByRole('dialog',{name:'Event is live'}).getByRole('button',{name:'Copy event link'})).toBeVisible();s.adminEvents[0].status='approved';s.adminEvents[0].display_status='active';await p.reload();await p.getByText('Future meetup',{exact:true}).click();await p.getByRole('dialog',{name:'Future meetup',exact:true}).getByRole('button',{name:'✕ Cancel event',exact:true}).click();const cancel=p.getByRole('dialog',{name:'Cancel "Future meetup"?',exact:true});await cancel.getByRole('textbox').fill('Venue unavailable');await cancel.getByRole('button',{name:'Cancel event',exact:true}).click();await expect.poll(()=>s.submits.length).toBe(2);expect(s.submits[1].p_action).toBe('cancel');expect(s.submits[1].p_payload.reason).toBe('Venue unavailable');await close(f)});
  await check('verified host can open and copy a live event link', async () => {
    const f = await fixture({role:'member',width:390,initial:'/host/'});
    const {page,state} = f;
@@ -1059,8 +1260,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await page.route('**/rpc/event_extras',route=>route.fulfill({json:[{id:event.id,is_active:true}]}));
    await page.addInitScript(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.testHostCopy=value;}}}));
    await page.reload();
+   await page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:/My events/}).click();
    const card = page.locator('.hd-ev').filter({hasText:event.title});
-   await expect(card.getByText(/Share the link with your group/)).toBeVisible();
+   await expect(card).toBeVisible();
+   await card.getByText('More actions',{exact:true}).click();
+   await expect(card.getByRole('link',{name:'View live page'})).toBeVisible();
    await card.getByRole('button',{name:'Copy event link'}).click();
    await expect(card.getByRole('status')).toContainText('Link copied');
    expect(await page.evaluate(()=>window.testHostCopy)).toContain('/event/?id=memory-804');
@@ -1098,7 +1302,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    }
    await close(f);
  });
- await check('admin UX audit: IST, dashboard shortcuts, pending-first approvals and create steps',async()=>{
+ await check('admin UX audit: IST, dashboard shortcuts, pending-first approvals and single-screen creation',async()=>{
    for(const width of [1280,390]){
      const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
      const summary={events:{live:1,upcoming:1,completed:0,hidden:0,no_host:1,seats:12,booked:3},requests:{total:2,confirmed:3,pending:1,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[{id:804,title:'Future meetup',city:'jaipur',starts_at:'2026-12-08T23:15:00Z',seats:12,booked:3,host:null}],hosts:[]};
@@ -1117,20 +1321,93 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await expect(d).toBeVisible();
      await expect(d.getByRole('textbox',{name:'Title *'})).toBeVisible();
      await d.getByRole('textbox',{name:'Title *'}).fill('Example review');
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
      await expect(d.getByRole('textbox',{name:'Area *'})).toBeVisible();
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
      await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
-     await d.getByRole('button',{name:'Continue',exact:true}).click();
-     await expect(d.locator('.event-create-review')).toContainText('Example review');
+     await expect(d.getByRole('textbox',{name:'Title *'})).toHaveValue('Example review');
+     await expect(d.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
+     await expect(d.getByRole('button',{name:'Save & publish',exact:true})).toBeVisible();
+     await expect(d.getByRole('button',{name:/Upload cover image/})).toBeVisible();
+     if(width===390) await expect(p.locator('.admin-v2-nav')).toBeHidden();
      await p.screenshot({path:'test-results/admin-ux-create-'+(process.env.HOST_WEBKIT?'webkit-':'chromium-')+width+'.png',fullPage:true});
-     await d.getByRole('button',{name:'Back',exact:true}).click();
-     await expect(d.getByRole('spinbutton',{name:'Seats *'})).toBeVisible();
      await d.getByRole('button',{name:'Close',exact:true}).last().click();
      await p.goto(base+'/admin/?tab=approvals');
-     await expect(p.getByRole('tab',{name:/Waiting/})).toHaveAttribute('aria-selected','true');
+     await expect(p.getByRole('tab',{name:/^Waiting(?: [0-9…]+)?$/})).toHaveAttribute('aria-selected','true');
      await close(f);
    }
+ });
+ await check('admin UX audit: Studio V6 direct create, edit, host shortcuts and responsive visual layout',async()=>{
+   for(const width of [390,1280]){
+     const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
+     await expect(p.locator('.admin-v6-welcome')).toBeVisible();
+     await p.getByRole('button',{name:/Create event/}).click();
+     const d=p.getByRole('dialog',{name:'New event (draft)'});
+     await expect(d.locator('.event-editor-intro')).toBeVisible();
+     await d.getByRole('textbox',{name:'Title *'}).fill('Staging V6 preview');
+     await expect(d.locator('.event-editor-intro h2')).toHaveText('Staging V6 preview');
+     await d.getByRole('button',{name:'Venue',exact:true}).click();
+     await expect(d.getByRole('textbox',{name:'Area *'})).toBeInViewport();
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+     await d.getByRole('button',{name:'Basics & cover',exact:true}).click();
+     await p.screenshot({path:'test-results/studio-v6-create-'+width+'.png'});
+     await d.getByRole('button',{name:'Close',exact:true}).last().click();
+     await p.goto(base+'/admin/?tab=dashboard');
+     await p.screenshot({path:'test-results/studio-v6-dashboard-'+width+'.png',fullPage:true});
+     await p.getByRole('button',{name:/Assign hosts/}).click();
+     await expect(p.getByRole('button',{name:'Back to event library'})).toBeVisible();
+     await p.getByRole('button',{name:'Back to event library'}).click();
+     await p.getByRole('tab',{name:/Drafts/}).click();
+     await p.getByLabel('More for Future meetup',{exact:true}).click();
+     await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();
+     const e=p.getByRole('dialog',{name:'Edit draft',exact:true});
+     await expect(e.locator('.event-editor-intro h2')).toHaveText('Future meetup');
+     await expect(e.getByRole('button',{name:'Seats & price',exact:true})).toBeVisible();
+     await p.screenshot({path:'test-results/studio-v6-edit-'+width+'.png'});
+     await close(f);
+   }
+ });
+ await check('admin UX audit: V7 event workspace host save and scoped bookings and payments',async()=>{
+  for(const width of [390,1280]){
+    const f=await fixture({width}),p=f.page,st=f.state,e=st.adminEvents[0];
+    Object.assign(e,{status:'approved',display_status:'active',host_id:null,host_name:null});
+    await p.route('**/rpc/admin_hosts',r=>r.fulfill({json:[{id:17,name:'Riya',city_slug:'jaipur',status:'active'},{id:18,name:'Other city',city_slug:'delhi',status:'active'}]}));
+    await p.goto(base+'/admin/?tab=events&event='+e.id);
+    const d=p.getByRole('dialog',{name:'Future meetup',exact:true});
+    await expect(d.locator('.event-manage-metrics')).toContainText('Pending requests');
+    await expect(d.locator('.event-manage-stage')).toContainText('Host and venue must be confirmed');
+    await expect(d.getByRole('combobox',{name:'Choose event host'})).toBeVisible();
+    await expect(d.getByRole('option',{name:'Other city'})).toHaveCount(0);
+    await d.getByRole('combobox',{name:'Choose event host'}).selectOption('17');
+    await d.getByRole('button',{name:'Save host'}).dblclick();
+    await expect.poll(()=>st.submits.length).toBe(1);
+    expect(st.submits[0]).toMatchObject({p_action:'update',p_target:e.id,p_payload:{host_id:17}});
+    await expect(d.getByRole('button',{name:'Saved',exact:true})).toBeDisabled();
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    await p.screenshot({path:'test-results/event-v7-manage-'+width+'.png'});
+    await d.getByRole('button',{name:/Seat requests \(/}).click();
+    await expect(p.getByRole('button',{name:/Back to event/})).toBeVisible();
+    await expect(p).toHaveURL(/plan=memory-804/);
+    await p.getByRole('button',{name:'Reset filters'}).click();
+    await expect(p).toHaveURL(/plan=memory-804/);
+    await p.getByRole('button',{name:/Back to event/}).click();
+    await expect(d).toBeVisible();
+    let transactionsOffline=true;
+    await p.route('**/rpc/admin_payments',r=>r.fulfill(transactionsOffline?{status:400,json:{message:'Unavailable'}}:{json:[]}));
+    await p.route('**/rpc/admin_refunds',r=>r.fulfill({json:[]}));
+    await d.getByRole('button',{name:/^Payments/}).click();
+    await expect(p.getByText('Payments and refunds for this event only. Global totals are available under View all.')).toBeVisible();
+    await expect(p.locator('.v3-payment-summary')).toHaveCount(0);
+    await p.getByRole('button',{name:/Refund management/}).click();
+    const error=p.getByRole('alert').filter({hasText:'transactions'});
+    await expect(error).toBeVisible();
+    transactionsOffline=false;
+    await error.getByRole('button',{name:'Retry'}).click();
+    await expect(error).toHaveCount(0);
+    await p.getByRole('button',{name:/Back to event/}).click();
+    await expect(d).toBeVisible();
+    await d.getByRole('button',{name:'Edit cover image',exact:true}).click();
+    await expect(p.getByRole('dialog',{name:'Edit live event: Future meetup'}).getByRole('button',{name:/Upload cover image/})).toBeVisible();
+    await close(f);
+  }
  });
  await check('admin UX audit: seat capacity and payment filters use isolated server facts',async()=>{
    const f=await fixture({width:1280}),p=f.page;
@@ -1219,6 +1496,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      await close(f);
    }
  });
- expect(errors).toEqual([]);console.log(`${passed} admin browser checks passed with isolated data; no live requests changed`);await browser.close();server.close();
+ console.log(`${passed} admin browser checks passed, ${failed.length} failed with isolated data; no live requests changed`);await browser.close();server.close();if(failed.length)throw Error(`Failed checks: ${failed.join("; ")}`);expect(errors).toEqual([]);
 })().catch(e=>{console.error(e);process.exit(1)});
+
 

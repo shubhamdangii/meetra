@@ -35,9 +35,8 @@ import { HostSupport } from "./HostSupport";
 import { HostGuests } from "./HostGuests";
 import "./host-studio.css";
 
-export type MyHost = { id: number; name: string; city_slug: string; bio: string; photo_url: string | null; status: string; avg_rating: number | null; reviews: number;
-  /** only the host themself gets these (for Edit profile) */
-  cover_preset?: number | null; gallery?: string[]; phone?: string | null; email?: string | null; instagram?: string | null };
+import type { MyHost } from "./useMyHost";
+export type { MyHost } from "./useMyHost";
 const EVENT_STEPS = ["Details", "Place & time", "Tickets & description", "Review"];
 
 type HE = {
@@ -46,29 +45,6 @@ type HE = {
   status: string; display_status: string; confirmed: number; attended: number; pending: number;
   req_id: number | null; req_no: string | null; req_status: string | null; req_remark: string | null;
 };
-
-/** Loads the logged-in member's host profile (null = not a host, undefined = still loading). */
-/** rev: bump it to load again (the /host/ page does when the application changes live). */
-export function useMyHost(rev = 0) {
-  const auth = useAuth();
-  const account = auth.session?.user.id;
-  const [result, setResult] = useState<{ account: string; host: MyHost | null | "error" }>();
-  useEffect(() => {
-    const client = auth.client;
-    if (!auth.ready || !client || !account) return;
-    let current = true;
-    const save = (host: MyHost | null | "error") => {
-      if (current) setResult({ account, host });
-    };
-    void client.rpc("my_host").then(
-      ({ data, error }) => save(error ? "error" : (data as MyHost | null)),
-      () => save("error"),
-    );
-    return () => { current = false; };
-  }, [auth.ready, auth.client, account, rev]);
-  if (!account) return null;
-  return result?.account === account ? result.host : undefined;
-}
 
 export function HostDesk({ host: loaded }: { host: MyHost }) {
   const auth = useAuth(); const { toast, confirm, all, reloadCustom } = useApp();
@@ -154,10 +130,13 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const fetchForm = async (e: HE) => {
     if (!auth.client) return null;
     try {
-      const { data, error } = await auth.client.rpc("event_extras", { p_ids: [e.id] });
+      const [{ data, error }, settings] = await Promise.all([
+        auth.client.rpc("event_extras", { p_ids: [e.id] }),
+        auth.client.rpc("event_signup_settings", { p_id: e.id }),
+      ]);
       const details = (data as EventExtras[] | null)?.find(x => x.id === e.id);
-      if (error || !details) throw new Error("Missing details");
-      return eventToForm({ ...e, ...details });
+      if (error || settings.error || !details) throw new Error("Missing details");
+      return eventToForm({ ...e, ...details, ...settings.data });
     } catch { toast("Couldn’t load full event details. Retry; nothing was changed."); return null; }
   };
   const editEvent = async (e: HE, copy = false) => {
@@ -167,7 +146,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       const f = await fetchForm(e);
       if (!f) { if (copy) setErr("Couldn’t load this event. Try again."); return; }
       if (copy) {
-        openForm(null, { ...f, city_slug: host.city_slug, starts: "", ends: "", closes: "", area: "", maps_url: "", address: "", landmark: "", meeting_point: "" });
+        openForm(null, { ...f, inviteEmails: "", city_slug: host.city_slug, starts: "", ends: "", closes: "", area: "", maps_url: "", address: "", landmark: "", meeting_point: "" });
       } else {
         let savedStep = 0;
         try { savedStep = Number(localStorage.getItem(`${draftKey}:step:${e.id}`) ?? "0"); } catch {}
@@ -323,7 +302,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   ];
 
   return (
-    <section className="hd">
+    <section className="hd" data-page-pending={!events && !loadError ? "true" : undefined}>
       <motion.div className="hd-head" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <HostPhoto h={host} className="hd-av" />
         <div className="grow">
@@ -479,7 +458,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
         {form && <div ref={wizardRef}>
           <p className="adm-note">Online drafts are private until the team approves them. Incomplete drafts are saved in this browser.</p>
           <div className="hs-wizard" aria-label="Event creation steps">{EVENT_STEPS.map((label, i) => <button type="button" key={label} aria-current={step === i ? "step" : undefined} disabled={busy} onClick={() => goToStep(i)}>{i+1}. {label}</button>)}</div>
-          {step < 3 ? <EventForm value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
+          {step < 3 ? <EventForm creating={form.id===null} value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
             <span className="eyebrow">Event preview</span>
             <h3>{form.f.title}</h3>
             {form.f.image_url && <img src={form.f.image_url} alt="Event cover" />}

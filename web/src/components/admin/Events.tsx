@@ -1,5 +1,6 @@
 "use client";
 import { PublicVenueEditor } from "./PublicVenueEditor";
+import EventPreviewPhotos from "./EventPreviewPhotos";
 import { CapacityAction } from "./CapacityAction";
 import { EventPhotoAlbumButton } from "../EventPhotoAlbums";
 // Events: drafts are edited freely; a main admin's change to the live site is applied at once (the other admin gets an FYI).
@@ -10,7 +11,8 @@ import RegistrationPoster from "../RegistrationPoster";
 import { customPlanId } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
-import { ALL_CITIES, cityOpt, CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
+import { paymentImage } from "../ManualSeatPayment";
+import { CATS, CITIES, Chip, Empty, Modal, cityName, fmtDT, fromLocalInput, nowLocalInput, toLocalInput, useAsk, useCall, useRpc, istMs } from "./shared";
 import { cityLabel } from "@/lib/cities";
 import { CATEGORIES } from "@/lib/data";
 import { EventTypePicker } from "../EventBits";
@@ -19,7 +21,7 @@ import { EventLibrary, type DashboardEventScope } from "../EventLibrary";
 import { MAPS_HINT, isMapsUrl } from "@/lib/eventMedia";
 import { useAuth } from "../AuthProvider";
 import { useEffect, useRef } from "react";
-import { CONFIG, IS_STAGING } from "@/lib/config";
+import { CONFIG } from "@/lib/config";
 
 /** Type, photo and exact location live outside the public event lists: load them for the events the caller manages. */
 export type EventExtras = { id: number; event_type: string | null; image_url: string | null; maps_url: string | null; is_active?: boolean; address?: string | null; landmark?: string | null; meeting_point?: string | null; audience?: string; day_part?: string | null };
@@ -41,6 +43,8 @@ export type AdminEvent = {
 export type AdminHost = { id: number; name: string; city_slug: string; status: string };
 
 export type EventFormValue = {
+  joinMode?: string;
+  inviteEmails?: string;
   title: string; city_slug: string; category: string; other: string; host_id: string; starts: string; ends: string; closes: string; area: string;
   price: string; price_type: string; seats: string; emoji: string; blurb: string; steps: string; tags: string;
   event_type: string; image_url: string; maps_url: string; address: string; landmark: string; meeting_point: string; audience: string; day_part: string;
@@ -48,6 +52,8 @@ export type EventFormValue = {
 export const blankEvent = (city = CONFIG.defaultCity): EventFormValue => ({ title: "", city_slug: city, category: "food", other: "", host_id: "", starts: "", ends: "", closes: "", area: "",
   price: "0", price_type: "free", seats: "8", emoji: "✨", blurb: "", steps: "", tags: "", event_type: "", image_url: "", maps_url: "", address: "", landmark: "", meeting_point: "", audience: "mixed", day_part: "" });
 export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): EventFormValue => ({
+  joinMode: typeof e.join_mode === "string" ? e.join_mode : undefined,
+  inviteEmails: Array.isArray(e.invite_emails) ? e.invite_emails.join("\n") : "",
   title: String(e.title ?? ""), city_slug: String(e.city_slug ?? CONFIG.defaultCity), category: String(e.category ?? "food"), other: String(e.category_other ?? ""), host_id: e.host_id != null ? String(e.host_id) : "",
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
   price: String(e.price ?? 0), price_type: String(e.price_type ?? "reservation"), seats: String(e.seats ?? 12), emoji: String(e.emoji ?? "✨"),
@@ -56,6 +62,7 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
   address: String(e.address ?? ""), landmark: String(e.landmark ?? ""), meeting_point: String(e.meeting_point ?? ""), audience: String((e as { audience?: string }).audience ?? "mixed"), day_part: String((e as { day_part?: string | null }).day_part ?? ""),
 });
 export const formToPayload = (f: EventFormValue) => ({
+  ...(f.joinMode ? { join_mode: f.joinMode, ...(f.joinMode === "invite" ? { invite_emails: inviteEmails(f) } : {}) } : {}),
   title: f.title.trim(), city_slug: f.city_slug, category: f.category, category_other: f.category === "other" ? f.other.trim() : null,
   host_id: f.host_id ? Number(f.host_id) : null,
   starts_at: fromLocalInput(f.starts), ends_at: fromLocalInput(f.ends), booking_closes_at: f.closes ? fromLocalInput(f.closes) : defaultBookingClose(f),
@@ -65,6 +72,8 @@ export const formToPayload = (f: EventFormValue) => ({
   event_type: f.event_type.trim() || null, image_url: f.image_url.trim() || null, maps_url: f.maps_url.trim() || null,
   address: f.address.trim() || null, landmark: f.landmark.trim() || null, meeting_point: f.meeting_point.trim() || null, audience: f.audience || "mixed", day_part: f.day_part || null,
 });
+
+const inviteEmails = (f: EventFormValue) => [...new Set((f.inviteEmails ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean))];
 
 export function defaultBookingClose(f: Pick<EventFormValue, "starts" | "ends" | "price_type" | "price">): string | null {
   if (f.price_type === "free" || Number(f.price) === 0) return Number.isFinite(istMs(f.ends)) ? fromLocalInput(f.ends) : null;
@@ -198,7 +207,132 @@ export function RepeatPick({ value, onChange, firstYmd }: { value: Repeat; onCha
   );
 }
 
-export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error }: { value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
+type CreatorCampaign = {token:string;enabled:boolean;limit:number;claimed:number;checked_in:number;remaining:number};
+function BollyTechInvitationQr() {
+  const {client}=useAuth();
+  const [campaign,setCampaign]=useState<CreatorCampaign|null>(null);
+  const [note,setNote]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [art,setArt]=useState<File|null>(null);
+  const lock=useRef(false);
+  async function load(enabled:boolean|null=null) {
+    if(!client || lock.current)return;
+    lock.current=true;setBusy(true);setNote("");
+    try {
+      const {data,error}=await client.rpc("admin_bollytech_invitation",{p_enabled:enabled,p_limit:null});
+      if(error || !data)throw new Error(error?.message ?? "Could not load invitation");
+      setCampaign(data);
+    } catch(e){setNote(e instanceof Error?e.message:"Could not load invitation");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  useEffect(()=>{void load();},[client]);
+  const url=campaign?.enabled ? new URL("/e/bhilwara/bollytech-pre-new-year-party/?invite="+encodeURIComponent(campaign.token),CONFIG.siteUrl).href : "";
+  async function download(poster:boolean) {
+    if(!url || lock.current)return;
+    lock.current=true;setBusy(true);setNote("");
+    let artUrl="";
+    try {
+      const {default:QRCode}=await import("qrcode");
+      const qr=document.createElement("canvas");
+      await QRCode.toCanvas(qr,url,{width:720,margin:4,errorCorrectionLevel:"M",color:{dark:"#141414",light:"#ffffff"}});
+      const {default:scan}=await import("jsqr");
+      const pixels=qr.getContext("2d")!.getImageData(0,0,qr.width,qr.height);
+      if(scan(pixels.data,pixels.width,pixels.height)?.data!==url)throw new Error("QR verification failed");
+      let output=qr;
+      if(poster){
+        output=document.createElement("canvas");output.width=1440;
+        const logo=new Image();logo.src=(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/brand/primary-olive.webp";await logo.decode();
+        let photo:HTMLImageElement|null=null;
+        if(art){artUrl=URL.createObjectURL(art);photo=new Image();photo.src=artUrl;await photo.decode();}
+        const imageHeight=photo?Math.round(output.width*photo.naturalHeight/photo.naturalWidth):640;
+        if(imageHeight>6000)throw new Error("Choose a portrait or square artwork.");
+        const footerOffset=photo?160:0;
+        output.height=imageHeight+1050+footerOffset;
+        const ctx=output.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
+        ctx.fillStyle="#fbf8ea";ctx.fillRect(0,0,output.width,output.height);
+        if(photo){ctx.drawImage(photo,0,0,1440,imageHeight);const lh=120,lw=lh*logo.naturalWidth/logo.naturalHeight;ctx.drawImage(logo,(1440-lw)/2,imageHeight+20,lw,lh);}
+        else {
+          const lh=150,lw=lh*logo.naturalWidth/logo.naturalHeight;
+          ctx.drawImage(logo,(1440-lw)/2,80,lw,lh);
+          ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 128px Arial";ctx.fillText("BOLLYTECH",720,365);ctx.font="700 56px Arial";ctx.fillText("Creator invitation",720,465);
+          ctx.font="400 40px Arial";ctx.fillText("26 December · Bhilwara",720,540);
+        }
+        ctx.fillStyle="#314300";ctx.textAlign="center";ctx.font="800 48px Arial";ctx.fillText("COMPLIMENTARY SOLO PASS · ₹0",720,imageHeight+footerOffset+85);
+        ctx.drawImage(qr,360,imageHeight+footerOffset+120,720,720);
+        ctx.font="700 42px Arial";ctx.fillText("Scan to claim your personal entry pass",720,imageHeight+footerOffset+915);
+        ctx.font="400 30px Arial";ctx.fillText("One guest per account · Limited invitations",720,imageHeight+footerOffset+980);
+        const px=ctx.getImageData(360,imageHeight+footerOffset+120,720,720);
+        if(scan(px.data,px.width,px.height)?.data!==url)throw new Error("Poster QR verification failed");
+      }
+      const blob=await new Promise<Blob|null>(resolve=>output.toBlob(resolve,"image/png"));
+      if(!blob)throw new Error("Image export failed");
+      const link=URL.createObjectURL(blob);const a=document.createElement("a");a.href=link;a.download=poster?"minglos-bollytech-creator-invitation.png":"minglos-bollytech-creator-qr.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),60000);
+      setNote("QR decoded successfully. Image downloaded.");
+    }catch(e){setNote(e instanceof Error?e.message:"QR export failed");}
+    finally{if(artUrl)URL.revokeObjectURL(artUrl);lock.current=false;setBusy(false);}
+  }
+  return <section className="event-advanced" aria-label="BollyTech creator invitations">
+    <h3>Creator invitations</h3>
+    <p>One shareable QR, one complimentary solo pass per account. Regular paid tickets remain separate.</p>
+    {campaign && <><p><b>{campaign.claimed}/{campaign.limit}</b> claimed · {campaign.checked_in} checked in · {campaign.remaining} available</p>
+      <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void load(!campaign.enabled)}>{campaign.enabled?"Pause free invitations":"Enable free invitations"}</button>
+      {url && <><p><a href={url} target="_blank" rel="noopener noreferrer">Open invitation link</a></p><div className="field"><label>Approved logo-free invitation artwork (optional)</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArt(e.target.files?.[0]??null)}/></div><button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void download(true)}>Download invitation + working QR</button> <button className="btn btn-white btn-sm" type="button" disabled={busy} onClick={()=>void download(false)}>Download QR only</button></>}
+    </>}
+    <p role="status">{note || (busy?"Working…":"")}</p>
+  </section>;
+}
+
+function BollyTechPaymentQr({ configured }: { configured: boolean }) {
+  const { client } = useAuth();
+  const [file, setFile] = useState<File|null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(configured);
+  const [note, setNote] = useState("");
+  const lock = useRef(false);
+  async function save() {
+    if (!client || !file || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setNote("");
+    try {
+      const image = await paymentImage(file);
+      const jpeg = new Image();
+      jpeg.src = "data:image/jpeg;base64," + image;
+      await jpeg.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = jpeg.naturalWidth;
+      canvas.height = jpeg.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Couldn’t check the QR.");
+      ctx.drawImage(jpeg, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const { default: scan } = await import("jsqr");
+      const qr = scan(pixels.data, pixels.width, pixels.height)?.data;
+      if (!qr || !/^upi:\/\/pay\?/i.test(qr) || !new URL(qr).searchParams.get("pa")) {
+        throw new Error("Couldn’t scan this UPI QR. Try the original image from the payment app.");
+      }
+      const { error } = await client.rpc("admin_set_bollytech_upi_qr", { p_image: image });
+      if (error) throw new Error(error.message);
+      setReady(true);
+      setFile(null);
+      setNote("Payment QR saved for BollyTech.");
+    } catch (error) {
+      setNote(error instanceof Error && error.message ? error.message : "Couldn’t read the QR image. Use the original from the UPI app.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return <fieldset className="field">
+    <legend>BollyTech payment QR</legend>
+    <small>{ready ? "A QR is configured." : "Upload the official host or Minglos UPI QR before guests pay."} Verify the receiving account before saving.</small>
+    <input type="file" aria-label="UPI QR image" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+    <button type="button" className="btn btn-ink btn-sm" onClick={() => void save()} disabled={busy || !file}>Save payment QR</button>
+    {note && <p role="status">{note}</p>}
+  </fieldset>;
+}
+
+export function EventForm({ creating, value, onChange, hosts, lockCity, hideHost, step, adminUX = true, error, editJoinMode = true }: { editJoinMode?: boolean; creating?: boolean; value: EventFormValue; onChange: (f: EventFormValue) => void; hosts: AdminHost[]; lockCity?: boolean; hideHost?: boolean; step?: number; adminUX?: boolean; error?: { field: string; message: string } | null }) {
   const set = (k: keyof EventFormValue, v: string) => onChange({ ...value, [k]: v, ...(k === "city_slug" ? { host_id: "" } : {}) });
   const cityHosts = hosts.filter((h) => h.city_slug === value.city_slug && h.status === "active");
   const min = nowLocalInput();
@@ -211,38 +345,49 @@ export function EventForm({ value, onChange, hosts, lockCity, hideHost, step, ad
   return (
     <div className="adm-form admin-event-form">
       <div style={{ display: step === undefined || step === 0 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Basic information</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="basics">Basic information</h4>}
       <div className="field span2"><label>Title *</label><input aria-label="Title *" {...errorAttrs("Title *")} value={value.title} maxLength={100} onChange={(e) => set("title", e.target.value)} placeholder="Sunday Board Games Brunch" />{fieldError("Title *")}</div>
-      <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
+      <div className="field"><label>City *</label><select aria-label="City *" value={value.city_slug} disabled={lockCity} onChange={(e) => set("city_slug", e.target.value)}>{!CITIES.includes(value.city_slug) && <option value={value.city_slug} disabled>{value.city_slug ? cityName(value.city_slug) + " (inactive)" : "Choose an active city"}</option>}{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select></div>
       <div className="field"><label>Category *</label><select aria-label="Category *" value={value.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => { const k = cats.find((x) => x.id === c); return <option key={c} value={c}>{k ? `${k.icon} ${k.label}` : c}</option>; })}<option value="other">✦ Other (write your own)</option></select></div>
       <AudiencePick value={value.audience} onChange={(v) => set("audience", v)} />
       <DayPartPick value={value.day_part} starts={value.starts} onChange={(v) => set("day_part", v)} />
       {value.category === "other" && <div className="field"><label>Your category *</label><input aria-label="Your category *" {...errorAttrs("Your category *")} value={value.other} maxLength={40} placeholder="e.g. Poetry, Chess, Gardening" onChange={(e) => set("other", e.target.value)} autoFocus />{fieldError("Your category *")}</div>}
       {!hideHost && <div className="field"><label>Host</label><select aria-label="Host" value={value.host_id} onChange={(e) => set("host_id", e.target.value)}>
         <option value="">Assign later (shows "Host will be assigned soon")</option>{cityHosts.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
-        {!cityHosts.length && <small className="muted">No eligible hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
+        {!cityHosts.length && <small className="muted">No active hosts in {cityName(value.city_slug)} yet. Add one in the Hosts tab.</small>}</div>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="cover">Cover image</h4>}
       <EventTypePicker city={value.city_slug} searchable={adminUX} title={value.title} category={value.category} type={value.event_type} image={value.image_url} onChange={(x) => onChange({ ...value, ...x })} />
       {fieldError("Cover image")}
       </div><div style={{ display: step === undefined || step === 1 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Location</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="location">Location and venue</h4>}
       <div className="field"><label>Area *</label><input aria-label="Area *" {...errorAttrs("Area *")} value={value.area} maxLength={60} onChange={(e) => set("area", e.target.value)} placeholder="e.g. neighbourhood or area" />{fieldError("Area *")}</div>
       <div className="field"><label>Exact location (Google Maps link)</label><input aria-label="Exact location (Google Maps link)" type="url" inputMode="url" value={value.maps_url} maxLength={500} placeholder="https://maps.app.goo.gl/…" onChange={(e) => set("maps_url", e.target.value)} aria-invalid={!!value.maps_url.trim() && !isMapsUrl(value.maps_url)} {...errorAttrs("Exact location (Google Maps link)")} />
         <small className="muted">{value.maps_url.trim() && !isMapsUrl(value.maps_url) ? "⚠️ " + MAPS_HINT : "Optional. Confirmed, paid (or free) guests see it at the scheduled venue release time."}</small>{fieldError("Exact location (Google Maps link)")}</div>
       <div className="field"><label>Landmark <span className="hint">public area only, not the exact venue</span></label><input aria-label="Landmark" value={value.landmark} maxLength={120} placeholder="e.g. Opposite Law Garden, next to the metro exit" onChange={(e) => set("landmark", e.target.value)} /></div>
       <div className="field"><label>Meeting point <span className="hint">private until venue release</span></label><input aria-label="Meeting point" value={value.meeting_point} maxLength={200} placeholder="e.g. Host waits at the entrance with a yellow minglos card" onChange={(e) => set("meeting_point", e.target.value)} /></div>
       <div className="field span2"><label>Full address <span className="hint">only confirmed guests</span></label><input aria-label="Full address" {...errorAttrs("Full address")} value={value.address} maxLength={200} placeholder="Venue name, floor, street" onChange={(e) => set("address", e.target.value)} />{fieldError("Full address")}</div>
-      {adminUX && <h4 className="span2 event-form-section">Schedule (IST)</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="schedule">Schedule (IST)</h4>}
       <div className="field"><label>Starts (IST) *</label><input aria-label="Starts (IST) *" {...errorAttrs("Starts (IST) *")} type="datetime-local" min={min} value={value.starts} onChange={(e) => { const v = e.target.value; onChange({ ...value, starts: v, closes: "", ...(value.ends && value.ends <= v ? { ends: "" } : {}) }); }} />{fieldError("Starts (IST) *")}</div>
       <div className="field"><label>Ends (IST) *</label><input aria-label="Ends (IST) *" {...errorAttrs("Ends (IST) *")} type="datetime-local" min={value.starts || min} value={value.ends} onChange={(e) => onChange({ ...value, ends: e.target.value, closes: "" })} />{fieldError("Ends (IST) *")}</div>
       <div className="field"><label>Booking closes (IST)</label><input aria-label="Booking closes (IST)" {...errorAttrs("Booking closes (IST)")} type="datetime-local" value={closesAt} onChange={(e) => set("closes", e.target.value)} />
         <small className="muted">Default: free until event ends; paid 2 hours before start. Editable.</small><button type="button" className="adm-link" onClick={() => set("closes", "")}>Use default deadline</button>{fieldError("Booking closes (IST)")}</div>
       </div><div style={{ display: step === undefined || step === 2 ? "contents" : "none" }}>
-      {adminUX && <h4 className="span2 event-form-section">Seats and price</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="seats">Seats and price</h4>}
       <div className="field"><label>Seats *</label><input aria-label="Seats *" {...errorAttrs("Seats *")} type="number" min={2} max={500} value={value.seats} onChange={(e) => set("seats", e.target.value)} />{fieldError("Seats *")}</div>
+      {editJoinMode && <div className="field span2">
+        <label>How guests join<select value={value.joinMode ?? "review"} onChange={e => set("joinMode", e.target.value)}>
+          <option value="review">Approval required</option>
+          <option value="instant">Auto-approve</option>
+          <option value="invite">Invite only</option>
+        </select></label>
+        {value.joinMode === "invite" && <label>Invited email addresses
+          <textarea rows={4} maxLength={64000} value={value.inviteEmails ?? ""} onChange={e => set("inviteEmails", e.target.value)} placeholder="One confirmed account email per line"/>
+        </label>}
+      </div>}
       <div className="field"><label>Price type</label><select aria-label="Price type" value={value.price_type} onChange={(e) => onChange({ ...value, price_type: e.target.value, closes: "", ...(e.target.value === "free" ? { price: "0" } : {}) })}>
         {[["reservation", "Seat reservation"], ["per person", "Per person"], ["free", "Free"], ["estimate", "Estimate"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       {value.price_type !== "free" && <div className="field"><label>Price ₹</label><input aria-label="Price ₹" {...errorAttrs("Price ₹")} type="number" inputMode="numeric" min={0} max={100000} value={value.price} onChange={(e) => onChange({ ...value, price: e.target.value, closes: "" })} />{fieldError("Price ₹")}</div>}
-      {adminUX && <h4 className="span2 event-form-section">Event description</h4>}
+      {adminUX && <h4 className="span2 event-form-section" data-editor-section="description">Event description</h4>}
       <div className="field"><label>Emoji</label><input aria-label="Emoji" value={value.emoji} maxLength={4} onChange={(e) => set("emoji", e.target.value)} /></div>
       <div className="field span2"><label>Description, requirements and expenses *</label><textarea aria-label="Description" {...errorAttrs("Description")} rows={3} maxLength={600} placeholder="Activity, equipment, expenses if applicable, and age restriction only if needed." value={value.blurb} onChange={(e) => set("blurb", e.target.value)} />{fieldError("Description")}</div>
       <div className="field span2"><label>How it unfolds (one step per line, max 6)</label><textarea aria-label="How it unfolds (one step per line, max 6)" {...errorAttrs("How it unfolds (one step per line, max 6)")} rows={3} value={value.steps} onChange={(e) => set("steps", e.target.value)} />{fieldError("How it unfolds (one step per line, max 6)")}</div>
@@ -263,7 +408,7 @@ function statusWord(e: AdminEvent): StatusWord {
   return e.is_active === false ? "hidden" : "live";
 }
 
-export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void }) {
+export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, selectEvent, goRequests, goPayments, createRequested, unassignedRequested, consumeShortcut }: { eventId: number | null; selectEvent: (id: number | null) => void; dashboardScope?: DashboardEventScope; clearScope: () => void; goApprovals: (req?: string) => void; goRequests?: (ref: string, id: number) => void; goPayments?: (ref: string, id: number) => void; createRequested?: boolean; unassignedRequested?: boolean; consumeShortcut?: () => void }) {
   const ev = useRpc<AdminEvent[]>("admin_events");
   const hs = useRpc<AdminHost[]>("admin_hosts");
   const call = useCall(); const { ask, ui } = useAsk(); const { reloadCustom, toast, adminById } = useApp() as ReturnType<typeof useApp> & { reloadCustom?: () => void };
@@ -274,36 +419,44 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     const u = new URL(window.location.href); const c = u.searchParams.get("city");
     if (c) { setCity(c); u.searchParams.delete("city"); window.history.replaceState(window.history.state, "", u.toString()); }   // used once, so the tab is not stuck on it later
   }, []); const [st, setSt] = useState<(typeof FILTERS)[number]>("all"); const [qq, setQ] = useState("");
-  const [edit, setEdit] = useState<{ mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
-  const [createStep, setCreateStep] = useState(0);
-  useEffect(() => { setCreateStep(0); }, [edit?.mode, edit?.ev?.id]);
+  const [edit, setEdit] = useState<{ qrReady?: boolean; mode: "new" | "draft" | "change" | "publish"; ev?: AdminEvent; f: EventFormValue } | null>(null);
+  useEffect(()=>{
+    if(createRequested){setView("cards");setErr(null);setEditorTarget(null);setEdit({mode:"new",f:blankEvent(CITIES.includes(CONFIG.defaultCity) ? CONFIG.defaultCity : CITIES[0] ?? "")});consumeShortcut?.();}
+    else if(unassignedRequested){setView("list");setCity("");setHost("team");setSt("active");setQ("");consumeShortcut?.();}
+  },[createRequested,unassignedRequested]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rep, setRep] = useState<Repeat>({ days: [], weeks: 4 });
   useEffect(() => { if (edit?.mode !== "new") setRep({ days: [], weeks: 4 }); }, [edit?.mode]);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [hist, setHist] = useState<AdminEvent | null>(null);
   const setOpen = (event: AdminEvent | null) => selectEvent(event?.id ?? null);
   const openNow = ev.data?.find((event) => event.id === eventId) ?? null;
-  const eligible = useRpc<number[]>("stg_host_check", {}, IS_STAGING);
-  const hosts = (hs.data ?? []).filter(h => !IS_STAGING || eligible.data?.includes(h.id));
+  const hosts = hs.data ?? [];
   const extras = useEventExtras(ev.data ? ev.data.map((x) => x.id) : null, ev.data);
   const withX = (e: AdminEvent): AdminEvent => ({ ...e, ...(extras.get(e.id) ?? {}) });
   const auth = useAuth();
   const editLock = useRef(false);
   const [publishNote, setPublishNote] = useState("");
+  const [editorTarget,setEditorTarget]=useState<string|null>(null);
+  useEffect(()=>{if(!edit||!editorTarget)return;const t=setTimeout(()=>document.querySelector(`.event-editor-v6 [data-editor-section="${editorTarget}"]`)?.scrollIntoView({block:"start",behavior:"instant"}),150);return()=>clearTimeout(t);},[edit?.ev?.id,editorTarget]);
+  function closeEditor(){if(saveLock.current)return;const prev=edit?.ev;setEdit(null);setEditorTarget(null);if(prev)setOpen(prev);}
   const [published, setPublished] = useState<{ title: string; ref: string } | null>(null);
-  async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish") {
+  async function openEditor(e: AdminEvent, mode: "draft" | "change" | "publish", focus?:string) {
     if (!auth.client || editLock.current) return;
     editLock.current = true;
     try {
-      const { data, error } = await auth.client.rpc("event_extras", { p_ids: [e.id] });
+      const [{ data, error }, settings] = await Promise.all([
+        auth.client.rpc("event_extras", { p_ids: [e.id] }),
+        auth.client.rpc("event_signup_settings", { p_id: e.id }),
+      ]);
       if (error) throw error;
+      if (settings.error) throw settings.error;
       const detail = (data as EventExtras[] | null)?.find(x => x.id === e.id);
       if (!detail) throw new Error("Missing event details");
-      const full = { ...e, ...detail };
+      const full = { ...e, ...detail, ...settings.data };
       const f = eventToForm(full);
       const problem = mode === "publish" ? validateEvent(f, { publish: true }) : null;
-      setErr(problem); setPublishNote(""); setOpen(null);
-      setEdit({ mode: problem ? "draft" : mode, ev: full, f });
+      setErr(problem); setPublishNote(""); setEditorTarget(focus??null);setOpen(null);
+      setEdit({ mode: problem ? "draft" : mode, ev: full, f, qrReady: settings.data?.qr_ready === true });
     } catch { toast("Couldn’t load full event details. Please retry editing; nothing was changed."); }
     finally { editLock.current = false; }
   }
@@ -316,7 +469,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
     .sort((a, b) => { const now = Date.now(), pa = new Date(a.ends_at).getTime() < now, pb = new Date(b.ends_at).getTime() < now;
       return pa !== pb ? (pa ? 1 : -1) : (pa ? -1 : 1) * a.starts_at.localeCompare(b.starts_at); }), [ev.data, city, host, st, qq, extras]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f, (ev.data ?? []).filter((e) => f === "all" || (f === "active" ? e.display_status === "active" && extras.get(e.id)?.is_active !== false : e.display_status === f)).length])), [ev.data, extras]);
-  const refresh = () => { ev.reload(); hs.reload(); if (IS_STAGING) void eligible.reload(); reloadCustom?.(); };
+  const refresh = () => { ev.reload(); hs.reload(); reloadCustom?.(); };
   const refreshRef = useRef(refresh); refreshRef.current = refresh;
   useEffect(() => {
     const tick = () => { if (document.visibilityState === "visible") refreshRef.current(); };
@@ -327,6 +480,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   const saveLock = useRef(false);
   async function save(submitAfter: boolean) {
     if (saveLock.current) return;
+    if (document.querySelector('.adm-modal[data-open="true"] [data-cover-uploading="true"]')) { setErr("Wait for the cover upload to finish."); return; }
     saveLock.current = true;
     try { await saveEvent(submitAfter); }
     catch { setErr("Couldn’t confirm the save. Refresh the event status before retrying."); }
@@ -334,7 +488,8 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   }
   async function saveEvent(submitAfter: boolean) {
     if (!edit) return;
-    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) { if (edit.mode === "new") setCreateStep(/^(Title|Enter a category|Select a cover)/.test(problem) ? 0 : /^(Area|Exact location|Start|End|Event|Booking closes)/.test(problem) ? 1 : 2); return setErr(problem); }
+    if ((edit.mode === "new" || edit.f.city_slug !== edit.ev?.city_slug) && !CITIES.includes(edit.f.city_slug)) return setErr("Choose an active city.");
+    const problem = validateEvent(edit.f, { original: edit.ev ? eventToForm(edit.ev as AdminEvent & Record<string, unknown>) : undefined, publish: submitAfter && edit.mode !== "change" }); if (problem) return setErr(problem);
     setErr(null); setBusy(true);
     const payload = formToPayload(edit.f);
     if (edit.mode === "change" && edit.ev) {
@@ -345,7 +500,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       if (note === null) return setBusy(false);
       const no = await call<string>("admin_submit_request", { p_entity: "event", p_action: "update", p_target: edit.ev.id, p_payload: diff, p_note: note }, "Saved ✓ Live now");
       setBusy(false); if (!no) return;
-      setEdit(null); refresh(); return;
+      setEdit(null); setOpen(edit.ev); refresh(); return;
     }
     // a new event repeated on several days (alarm-style): one draft per date, each published
     const more = edit.mode === "new" ? expandRepeat(edit.f, rep).slice(1) : [];
@@ -401,20 +556,19 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {ev.error && <p role="alert">Couldn’t load events. <button type="button" onClick={ev.reload}>Retry</button></p>}
-      {eligible.error && <p role="alert">Host verification unavailable. <button onClick={eligible.reload}>Retry</button></p>}
       {hs.error && <p role="alert">Couldn’t load hosts. <button type="button" onClick={hs.reload}>Retry</button></p>}
       {needsHost.length > 0 && <div className="adm-note" role="status"><b>{needsHost.length} upcoming/live events need a host.</b> Assign an approved host and confirm the venue and activity costs before attendance. <button className="btn btn-white btn-sm" onClick={() => {setView("list");setCity("");setHost("team");setSt("active");setQ("");}}>Review unassigned events</button></div>}
       {view === "list" && <button className="btn btn-white btn-sm" onClick={()=>setView("cards")}>Back to event library</button>}
       {view === "cards" ? <>
         <EventLibrary key={dashboardScope ? "dashboard" : "library"} dashboardScope={dashboardScope} clearScope={clearScope} mode="admin" events={ev.data ? ev.data.map(withX) : null} hosts={hosts} onChange={refresh} goApprovals={goApprovals} newTick={newTick} onOpen={(e) => setOpen(e)}
-          onCreateNew={() => { setErr(null); setEdit({ mode: "new", f: blankEvent(city || CONFIG.defaultCity) }); }}
+          onCreateNew={() => { setErr(null);setEditorTarget(null); setEdit({ mode: "new", f: blankEvent(CITIES.includes(city) ? city : CITIES.includes(CONFIG.defaultCity) ? CONFIG.defaultCity : CITIES[0] ?? "") }); }}
           onEdit={(e, m) => { void openEditor(e, m); }} />
         {!dashboardScope && <EventActivity />}
       </> : <>
       <div className="adm-bar">
         <button className="btn btn-sun btn-sm" onClick={() => { setView("cards"); setNewTick((n) => n + 1); }}>＋ New event</button>
         <input className="adm-search" placeholder="Search title, area, host…" value={qq} onChange={(e) => setQ(e.target.value)} />
-        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{ALL_CITIES.map((c) => <option key={c} value={c}>{cityOpt(c)}</option>)}</select>
+        <select className="select" value={city} onChange={(e) => { setCity(e.target.value); setHost(""); }} aria-label="City"><option value="">All cities</option>{CITIES.map((c) => <option key={c} value={c}>{cityName(c)}</option>)}</select>
         <select className="select" value={host} onChange={(e) => setHost(e.target.value)} aria-label="Host"><option value="">All hosts</option><option value="team">Host not decided yet</option>
           {hosts.filter((h) => !city || h.city_slug === city).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
         <button className="btn btn-white btn-sm" onClick={refresh}>↻</button>
@@ -433,7 +587,7 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
                 <td style={{ whiteSpace: "nowrap" }}>{fmtDT(e.starts_at)}<br /><small className="muted">to {fmtDT(e.ends_at)}</small></td>
                 <td><Chip s={withX(e).is_active === false && e.display_status === "active" ? "inactive" : e.display_status} /></td>
                 <td style={{ minWidth: 110 }}><div className="adm-occ"><div><i style={{ width: `${pct}%` }} /></div><small><b>{e.confirmed}/{e.seats}</b> · {e.pending} pending</small></div></td>
-                <td><button className="adm-cta" onClick={() => setOpen(e)}>Open →</button></td>
+                <td><button className="adm-cta" onClick={() => setOpen(e)}>Open →</button>{["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <QuickEventHost key={`${e.id}:${e.host_id ?? ""}`} event={e} hosts={hosts} onChanged={refresh}/>}</td>
               </tr>
             );
           })}</tbody>
@@ -449,67 +603,104 @@ export function AdminEvents({ goApprovals, dashboardScope, clearScope, eventId, 
       </Modal>
       <Modal open={!!openNow} onClose={() => setOpen(null)} wide title={openNow ? openNow.title : ""}>
         {openNow && (() => { const e = openNow; const pct = Math.min(100, Math.round((e.confirmed / Math.max(1, e.seats)) * 100)); return (
-          <div className="adm-card events-v2-detail" style={{ boxShadow: "none" }}>
-                {!e.host_id && e.status==="approved" && <p className="adm-note" role="status"><b>Host to be announced.</b> Edit this event to choose a host. Verify the venue matches the activity and make any separate activity charges clear in the description.</p>}
-                {e.status==="approved" && new Date(e.ends_at).getTime() > Date.now() && <p className="adm-note"><b>Seat confirmation:</b> Approved active events remain public while host and venue details are pending. Complete verification before approving seats or taking payment.</p>}
-                {e.status==="approved" && <p className="adm-note">Venue review: {e.area}. Confirm this is the actual meeting area for {e.title}. {e.price_type==="free" ? "₹0 is the booking fee only; add confirmed activity charges or an estimated total to the description." : "Check inclusions and any additional venue charges."}</p>}
-                <div className="adm-card-top"><span className="adm-em" aria-hidden="true">{e.emoji}</span>
-                  <div className="grow"><b>{e.title}</b><small>📍 {e.area}, {cityName(e.city_slug)}</small><small className={e.host_name ? "" : "ev-warn"}>🎙️ {e.host_name ?? "No host yet"}</small></div>
-                  <span className={`ev-pill p-${statusWord(withX(e))}`}>{statusWord(withX(e)) === "live" && adminById(e.plan_ref)?.verified !== true ? "Live · confirmation pending" : STATUS_LABEL[statusWord(withX(e))]}</span></div>
-                <div className="adm-meta"><span>🗓 {fmtDT(e.starts_at)} to {fmtDT(e.ends_at)}</span><span>⏱ Booking closes {fmtDT(e.booking_closes_at)}</span>
-                  <span>💸 ₹{e.price} {e.price_type}</span></div>
-                <div className="adm-occ" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><div><i style={{ width: `${pct}%` }} /></div>
-                  <small><b>{e.confirmed}/{e.seats}</b> confirmed · {e.pending} pending · {e.waitlisted} waiting</small></div>
-                {e.display_status === "completed" && <CompletedEventSummary event={e} />}
-                {e.cancel_reason && e.status === "cancelled" && <p className="muted" style={{ fontSize: 13 }}>Cancelled: {e.cancel_reason}</p>}
-                {e.pending_req && <button className="adm-req-link" onClick={() => goApprovals(e.pending_req!)}>⏳ {e.pending_req} still waiting (old request) →</button>}
-                {statusWord(withX(e)) === "live" && !e.pending_req && Date.now() < Math.min(new Date(e.starts_at).getTime(),new Date(e.booking_closes_at || e.starts_at).getTime()) && <CapacityAction key={e.plan_ref} planRef={e.plan_ref} capacity={e.seats} onChanged={refresh} />}
-                <p className="ev-detail-label">Event actions</p>
-                <div className="acts">
-                  {e.status === "draft" && <><button onClick={() => { void openEditor(e, "draft"); }}>Edit</button>
-                    <button className="ev-detail-primary" onClick={() => { void openEditor(e, "publish"); }}>Publish</button><button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "discard"); }}>Discard</button></>}
-                  {["live", "hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button className="ev-detail-primary" onClick={() => { void openEditor(e, "change"); }}>✏️ Edit event</button>
-                    <button onClick={() => { setOpen(null); showHide(withX(e)); }}>{withX(e).is_active === false ? "🟢 Show on the site" : "⏸ Hide from the site"}</button>
-                    <button className="ev-detail-danger" onClick={() => { setOpen(null); act(e, "cancel"); }}>✕ Cancel event</button></>}
-                </div>
-                {auth.team?.is_super && e.status === "approved" && new Date(e.ends_at).getTime() > Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified === true && withX(e).audience === "mixed"} event={{ name: e.title, city: cityName(e.city_slug), category: e.category, categoryOther: e.category_other, active: withX(e).is_active === true, date: e.starts_at, end: e.ends_at, bookingCloses: e.booking_closes_at, description: e.blurb, price: e.price, priceType: e.price_type, seats: e.seats, confirmed: e.confirmed, pending: e.pending, waitlisted: e.waitlisted, ref: e.plan_ref }} />}
-                <p className="ev-detail-label">Site and activity</p>
-                {withX(e).is_active === true && <RegistrationPoster key={e.plan_ref} event={withX(e)} />}
-                <div className="acts">
-                  {e.status !== "draft" && e.status !== "pending" && <Link href={`/event/?id=${e.plan_ref}`}>View on site</Link>}
-                  {e.status === "approved" && <EventPhotoAlbumButton planRef={e.plan_ref} />}
-                  {["active", "completed"].includes(e.display_status) && new Date(e.starts_at).getTime() - Date.now() < 3600e3 && <><DiaryUploader planRef={e.plan_ref} /><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
-                  <button onClick={() => { setOpen(null); setHist(e); }}>History</button>
-                </div>
+          <div className="event-manage-v7">
+            <header className="event-manage-head">
+              <div><span className={`ev-pill p-${statusWord(withX(e))}`}>{STATUS_LABEL[statusWord(withX(e))]}</span><h2>{e.emoji} {e.title}</h2><p>{e.area}, {cityName(e.city_slug)}</p><p>{fmtDT(e.starts_at)} – {fmtDT(e.ends_at)}</p></div>
+              <div className="event-manage-price"><b>{e.price_type==="free"?"Free":`₹${e.price}`}</b><small>{e.price_type==="free"?"Booking fee":e.price_type}</small></div>
+            </header>
+            <div className="event-manage-metrics" aria-label="Booking summary">
+              <div><b>{e.confirmed}/{e.seats}</b><small>Confirmed seats</small></div><div><b>{Math.max(0,e.seats-e.confirmed)}</b><small>Seats available</small></div><div><b>{e.pending}</b><small>Pending requests</small></div><div><b>{e.waitlisted}</b><small>Waiting list</small></div>
+            </div>
+            <div className="event-manage-progress" aria-label={`${e.confirmed} of ${e.seats} seats confirmed`}><i style={{width:`${pct}%`}}/></div>
+            <nav className="event-manage-jump" aria-label="Event management sections">{[["setup","Event & host"],["bookings","Bookings"],["photos","Photos & sharing"],["settings","Settings"]].map(([key,label])=><button key={key} type="button" onClick={x=>x.currentTarget.closest(".event-manage-v7")?.querySelector(`[data-manage-section="${key}"]`)?.scrollIntoView({block:"start",behavior:"instant"})}>{label}</button>)}</nav>
+            <section className="event-manage-panel" data-manage-section="setup">
+              <h3>Event &amp; host</h3>
+              <div className="event-manage-info"><div><small>Host</small><b>{e.host_name || "Not assigned"}</b></div><div><small>Booking closes</small><b>{fmtDT(e.booking_closes_at)}</b></div></div>
+              {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <>
+                <p className="event-manage-stage"><b>{!e.host_id?"Assign a host to get started":adminById(e.plan_ref)?.verified!==true?"Confirm venue and meeting details":"Ready to manage bookings"}</b><small>{!e.host_id || adminById(e.plan_ref)?.verified!==true?"Host and venue must be confirmed before seat approval.":"Host and venue are confirmed."}</small></p>
+                {!e.pending_req && <QuickEventHost key={`${e.id}:${e.host_id??""}`} event={e} hosts={hosts} onChanged={refresh}/>}
+                <p className="muted">Venue: {e.area}. {e.price_type==="free"?"₹0 is the booking fee; clarify any activity charges.":"Check inclusions and additional venue charges."}</p>
+              </>}
+              {e.pending_req && <button className="adm-req-link" onClick={()=>goApprovals(e.pending_req!)}>⏳ {e.pending_req} waiting for approval →</button>}
+              <div className="acts">
+                {e.status==="draft" && <><button onClick={()=>void openEditor(e,"draft")}>Edit</button><button className="ev-detail-primary" onClick={()=>void openEditor(e,"publish")}>Publish</button></>}
+                {["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <button className="ev-detail-primary" onClick={()=>void openEditor(e,"change")}>✏️ Edit event</button>}
+                {e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && !e.pending_req && <button onClick={()=>void openEditor(e,"change","location")}>Confirm venue &amp; details</button>}
+              </div>
+            </section>
+            <section className="event-manage-panel" data-manage-section="bookings">
+              <h3>Bookings &amp; payments</h3>
+              {e.status==="approved" ? <><div className="event-manage-action-grid">
+                {goRequests && <button type="button" onClick={()=>goRequests(e.plan_ref,e.id)}><b>Seat requests ({e.pending})</b><small>Review or manage bookings</small><span aria-hidden="true">›</span></button>}
+                {goPayments && <button type="button" onClick={()=>goPayments(e.plan_ref,e.id)}><b>Payments</b><small>Transactions and refunds</small><span aria-hidden="true">›</span></button>}
+              </div>
+              {statusWord(withX(e))==="live" && !e.pending_req && Date.now()<Math.min(new Date(e.starts_at).getTime(),new Date(e.booking_closes_at||e.starts_at).getTime()) && <CapacityAction key={e.plan_ref} planRef={e.plan_ref} capacity={e.seats} onChanged={refresh}/>}
+              {e.display_status==="completed" && <CompletedEventSummary event={e}/>}</> : <p className="muted">Bookings become available after the event is published.</p>}
+            </section>
+            <section className="event-manage-panel" data-manage-section="photos">
+              <h3>Photos &amp; sharing</h3>
+              {["draft","approved"].includes(e.status) && new Date(e.ends_at).getTime()>Date.now() && <>
+                <p className="muted">Cover image: shown on the event card. Preview photos: optional promotional images, not meetup memories.</p>
+                {!e.pending_req && <button type="button" className="btn btn-white btn-sm" onClick={()=>void openEditor(e,e.status==="draft"?"draft":"change","cover")}>Edit cover image</button>}
+                {auth.team?.is_super && <EventPreviewPhotos key={e.plan_ref} planRef={e.plan_ref} planId={e.id}/>}
+              </>}
+              {e.status==="approved" && new Date(e.ends_at).getTime()<=Date.now() && <><p className="muted">Event completed. Upload real meetup photos here.</p><EventPhotoAlbumButton planRef={e.plan_ref}/><DiaryUploader planRef={e.plan_ref} label="Add actual meetup photos"/><Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link></>}
+              {withX(e).is_active===true && <RegistrationPoster key={e.plan_ref} event={withX(e)}/>}
+              {e.status!=="draft" && e.status!=="pending" && <div className="acts"><Link href={`/event/?id=${e.plan_ref}`}>View on site</Link><CopyPlanLink planRef={e.plan_ref}/></div>}
+            </section>
+            <section className="event-manage-panel" data-manage-section="settings">
+              <h3>Visibility &amp; settings</h3>
+              {auth.team?.is_super && e.status==="approved" && new Date(e.ends_at).getTime()>Date.now() && <PublicVenueEditor key={e.id} planId={e.id} eligible={adminById(e.plan_ref)?.verified===true && withX(e).audience==="mixed"} event={{ name:e.title,city:cityName(e.city_slug),category:e.category,categoryOther:e.category_other,active:withX(e).is_active===true,date:e.starts_at,end:e.ends_at,bookingCloses:e.booking_closes_at,description:e.blurb,price:e.price,priceType:e.price_type,seats:e.seats,confirmed:e.confirmed,pending:e.pending,waitlisted:e.waitlisted,ref:e.plan_ref }}/>}
+              {e.cancel_reason && e.status==="cancelled" && <p className="muted">Cancelled: {e.cancel_reason}</p>}
+              <div className="acts">
+                {e.status==="draft" && <button className="ev-detail-danger" onClick={()=>{setOpen(null);act(e,"discard");}}>Discard</button>}
+                {["live","hidden"].includes(statusWord(withX(e))) && !e.pending_req && <><button onClick={()=>{setOpen(null);showHide(withX(e));}}>{withX(e).is_active===false?"🟢 Show on the site":"⏸ Hide from the site"}</button><button className="ev-detail-danger" onClick={()=>{setOpen(null);act(e,"cancel");}}>✕ Cancel event</button></>}
+                <button onClick={()=>{setOpen(null);setHist(e);}}>History</button>
+              </div>
+            </section>
           </div>); })()}
       </Modal>
-      <Modal open={!!edit} onClose={() => { if (!saveLock.current) setEdit(null); }} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
-        {edit && <>
-          {edit.mode === "new" && <nav className="event-create-steps" aria-label="Create event steps">{["Basic info","Location & time","Seats & details","Review"].map((label,i) => <button type="button" key={label} disabled={busy} aria-current={i === createStep ? "step" : undefined} onClick={() => {setCreateStep(i);setErr(null);}}>{i+1}. {label}</button>)}</nav>}
+      <Modal open={!!edit} onClose={closeEditor} wide title={edit?.mode === "publish" ? "Publish" : edit?.mode === "new" ? "New event (draft)" : edit?.mode === "draft" ? "Edit draft" : `Edit live event: ${edit?.ev?.title}`}>
+        {edit && <div className="event-editor-v6">
+          {edit.mode !== "publish" && <div className="event-editor-intro"><div><span>{edit.mode === "change" ? "Live event" : "Draft workspace"}</span><h2>{edit.f.title || "Create your meetup"}</h2><p>Fill in the essentials, choose a cover and publish when ready.</p></div><div className="event-editor-snapshot"><span>{cityName(edit.f.city_slug)}</span><b>{edit.f.seats || "—"} seats</b><span>{edit.f.price_type==="free"?"Free booking": "₹"+(edit.f.price||"0")}</span><span>{edit.f.host_id?"Host selected":"Host optional"}</span></div></div>}
           {edit.mode === "change" && <p className="adm-note">Saving changes the live event right away.</p>}
           {(edit.mode === "new" || edit.mode === "draft") && <p className="adm-note">Drafts are never shown on the website. Publish it when ready.</p>}
+          {edit.mode !== "publish" && <nav className="event-editor-jump" aria-label="Event form sections">{[["basics","Basics & cover"],["location","Venue"],["schedule","Date & time"],["seats","Seats & price"],["description","Description"]].map(([key,label])=><button type="button" key={key} onClick={e=>e.currentTarget.closest(".event-editor-v6")?.querySelector(`[data-editor-section="${key}"]`)?.scrollIntoView({block:"start",behavior:"instant"})}>{label}</button>)}</nav>}
           <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{edit.mode === "publish" ? <>
             <p><b>{edit.f.title}</b> · {cityName(edit.f.city_slug)}</p>
             <EventTypePicker city={edit.f.city_slug} searchable title={edit.f.title} category={edit.f.category} type={edit.f.event_type} image={edit.f.image_url}
               onChange={(patch) => setEdit({ ...edit, f: { ...edit.f, ...patch } })} />
             <div className="field"><label htmlFor="publish-note">Activity log note (optional)</label>
               <input id="publish-note" maxLength={500} value={publishNote} onChange={(event) => setPublishNote(event.target.value)} /></div>
-          </> : <EventForm value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} step={edit.mode === "new" ? createStep : undefined} />}</fieldset>
-          {edit.mode === "new" && createStep === 1 && <div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div>}
-          {edit.mode === "new" && createStep === 3 && <dl className="event-create-review"><div><dt>Event</dt><dd>{edit.f.title || "Not entered"} · {cityName(edit.f.city_slug)}</dd></div><div><dt>Location</dt><dd>{edit.f.area || "Not entered"}</dd></div><div><dt>Starts (IST)</dt><dd>{edit.f.starts.replace("T"," ") || "Not entered"}</dd></div><div><dt>Ends (IST)</dt><dd>{edit.f.ends.replace("T"," ") || "Not entered"}</dd></div><div><dt>Seats and price</dt><dd>{edit.f.seats} seats · {edit.f.price_type === "free" ? "Free" : "₹" + edit.f.price}</dd></div><div><dt>Host</dt><dd>{hosts.find(h => String(h.id) === String(edit.f.host_id))?.name || "Assign later"}</dd></div></dl>}
+          </> : <EventForm creating={edit.mode==="new"} value={edit.f} onChange={(f) => setEdit({ ...edit, f })} hosts={hosts} lockCity={edit.mode === "change"} editJoinMode={edit.mode !== "change"} />}</fieldset>
+          {edit.ev?.plan_ref === "x1139-bhilwara-20261226" && auth.team?.is_super &&
+            <><BollyTechPaymentQr key={edit.ev.id} configured={!!edit.qrReady}/><BollyTechInvitationQr key={"invite-"+edit.ev.id}/></>}
+          {edit.mode === "new" && <details className="event-advanced"><summary>Repeat this event (optional)</summary><div className="adm-form"><RepeatPick value={rep} firstYmd={edit.f.starts.slice(0, 10)} onChange={setRep} /></div></details>}
+
           {err && <p className="form-msg err" role="alert">{err}</p>}
           <div className="adm-row-end admin-sticky-actions">
-            <button className="btn btn-white btn-sm" disabled={busy} onClick={() => setEdit(null)}>Close</button>
-            {edit.mode === "new" && createStep > 0 && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => {setCreateStep(s => s-1);setErr(null);}}>Back</button>}
-            {(edit.mode === "draft" || (edit.mode === "new" && createStep === 3)) && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
-            {edit.mode === "new" && createStep < 3 ? <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => {setCreateStep(s => s+1);setErr(null);}}>Continue</button> : <button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>}
+            <button className="btn btn-white btn-sm" disabled={busy} onClick={closeEditor}>Close</button>
+            {(edit.mode === "draft" || edit.mode === "new") && <button className="btn btn-white btn-sm" disabled={busy} onClick={() => save(false)}>Save draft</button>}
+            {<button className="btn btn-ink btn-sm" disabled={busy} onClick={() => save(true)}>{edit.mode === "publish" ? "Publish" : edit.mode === "change" ? "Save, live now" : "Save & publish"}</button>}
           </div>
-        </>}
+        </div>}
       </Modal>
       <Modal open={!!hist} onClose={() => setHist(null)} wide title={`History: ${hist?.title ?? ""}`}>{hist && <EventHistory id={hist.id} />}</Modal>
       {ui}
     </motion.section>
   );
+}
+
+function QuickEventHost({event,hosts,onChanged}:{event:AdminEvent;hosts:AdminHost[];onChanged:()=>void}){
+  const call=useCall();const lock=useRef(false);const [busy,setBusy]=useState(false);const [host,setHost]=useState(String(event.host_id??""));const [submitted,setSubmitted]=useState("");
+  const options=hosts.filter(h=>h.status==="active" && h.city_slug===event.city_slug);
+  async function save(){
+    if(lock.current || !host || host===submitted || host===String(event.host_id??"") || !options.some(h=>String(h.id)===host))return;
+    lock.current=true;setBusy(true);
+    try{const result=await call<string>("admin_submit_request",{p_entity:"event",p_action:"update",p_target:event.id,p_payload:{host_id:Number(host)},p_note:"Assign host from event workspace"},"Host assignment saved");if(result){setSubmitted(host);onChanged();}}
+    finally{lock.current=false;setBusy(false);}
+  }
+  return <div className="event-manage-host"><label>Assign or change host<select aria-label="Choose event host" className="select" value={host} disabled={busy} onChange={e=>setHost(e.target.value)}><option value="">Select active host</option>{event.host_id && !options.some(h=>h.id===event.host_id) && <option value={event.host_id}>{event.host_name??"Current host"}</option>}{options.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select></label><button type="button" className="btn btn-ink btn-sm" disabled={busy||!host||host===submitted||host===String(event.host_id??"")} onClick={()=>void save()}>{busy?"Saving…":host===submitted&&host?"Saved":"Save host"}</button>{!options.length && <small>No active hosts available in this city.</small>}</div>
 }
 
 /** Last few admin actions on events (who switched, rescheduled, assigned a host…). The full log is in the Activity tab. */
@@ -572,3 +763,5 @@ function ChangedFields({ d }: { d: Record<string, unknown> | null }) {
   if (!rows.length) return null;
   return <small className="muted" style={{ display: "block" }}>{rows.map((t, i) => <span key={i} style={{ display: "block" }}>{t}</span>)}</small>;
 }
+
+

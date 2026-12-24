@@ -11,8 +11,8 @@ import manifest from "./image-manifest.json";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 type Manifest = { events: Record<string, string[]>; templateCovers: Record<string, string[]> };
 const M = manifest as unknown as Manifest;
-/** Every folder in public/images/events is an event type, named exactly like the folder. */
-export const EVENT_TYPES: string[] = Object.keys(M.events);
+/** Reusable event types only; dated instance photo folders remain available to typeImages. */
+export const EVENT_TYPES: string[] = Object.keys(M.events).filter(type => !/-\d{8}$/.test(type));
 /** Discover uses the reusable type catalogue, never dated event instances. */
 export const DISCOVER_TYPES: string[] = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])];
 /** Site path of an image in an event-type folder (stored in the database as this path). */
@@ -33,6 +33,12 @@ export const TEMPLATE_TYPE: Record<string, string> = {
 };
 /** Discover: an event type with no date yet ("idea"). Swipes on it are stored as plan_ref "idea-<type-slug>-<city>". */
 export const typeSlug = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+// A title can share a slug with another type. Keep the original first-match order.
+const eventTypeBySlug = new Map<string, string>();
+for (const name of EVENT_TYPES) {
+  const slug = typeSlug(name);
+  if (!eventTypeBySlug.has(slug)) eventTypeBySlug.set(slug, name);
+}
 export const ideaRef = (type: string, city: string) => `idea-${typeSlug(type)}-${city}`;
 /** "idea-uno-chaos-ahmedabad" → { type: "UNO Chaos", city: "ahmedabad" } (null for normal plans) */
 export const ideaFromRef = (ref: string): { type: string; city: string } | null => {
@@ -69,8 +75,9 @@ export const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Indian meetup calendar dates are represented as local date-only values.
+const indiaDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 const indiaDay = (instant: Date) => {
-  const [y,m,d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant)
+  const [y,m,d] = indiaDayFormat.formatToParts(instant)
     .reduce((out, part) => { const i = ["year","month","day"].indexOf(part.type); if (i >= 0) out[i] = Number(part.value); return out; }, [] as number[]);
   return new Date(y,m-1,d);
 };
@@ -159,9 +166,9 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
   });
   // A real event added from an example plan (same plan, city and day) replaces that day's example copy: one card, never two.
   const norm = (e: MeetEvent) => `${e.city}|${ymd(e.date)}|${e.title.split(" · ")[0].trim().toLowerCase()}`;
-  const realDays = new Set(all.filter((e) => e.key.startsWith("x")).map(norm));
+  const realDays = CONFIG.samplePlans ? new Set(all.filter((e) => e.key.startsWith("x")).map(norm)) : null;
   const seen = new Set<string>();
-  const list = all.filter((e) => (e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
+  const list = all.filter((e) => (!realDays || e.key.startsWith("x") || !realDays.has(norm(e))) && !seen.has(e.id) && (seen.add(e.id), true));
   list.sort((a, b) => a.date.getTime() - b.date.getTime() || mins(a.time) - mins(b.time));
   return { all: list, upcoming: list.filter((e) => e.day >= 0 || endsAt(e).getTime() > Date.now()), past: list.filter((e) => e.day < 0 && endsAt(e).getTime() <= Date.now()).reverse() };
 }
@@ -205,11 +212,19 @@ const COVER_GROUPS: Record<string, string[]> = {
   other: ["Life & Lunch", "Craft & Chill", "Potluck Picnic", "Photo Walk", "Supper Club", "2AM Deep Talks"],
 };
 
+// Cache only known, immutable manifest entries. Titles from visitors never become cache keys.
+const illustrationPaths = new Map<string, string[]>();
 function templateIllustrations(type: string): string[] {
   const slug = typeSlug(type);
-  return (M.templateCovers[slug] ?? [])
+  const cached = illustrationPaths.get(slug);
+  if (cached) return cached;
+  const files = M.templateCovers[slug];
+  if (!Array.isArray(files)) return [];
+  const paths = files
     .filter(file => /^[123]\.webp$/.test(file))
     .map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
+  illustrationPaths.set(slug, paths);
+  return paths;
 }
 
 function typeCoverPath(type: string | null | undefined): string | null {
@@ -221,10 +236,29 @@ function typeCoverPath(type: string | null | undefined): string | null {
 
 export const typeCover = (type: string | null | undefined) => imgSrc(typeCoverPath(type));
 
-/** Public cover slots use only the illustrated catalogue. Stored photo URLs remain in the source data. */
+/** Only first-party, explicitly uploaded cover URLs can override template illustrations. */
+export function isUploadedEventCover(value: string | null | undefined): boolean {
+  if (!value || !/^https:\/\//i.test(value) || !CONFIG.supabaseUrl) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.origin === new URL(CONFIG.supabaseUrl).origin &&
+      /^\/storage\/v1\/object\/public\/event-media\/covers\/[a-zA-Z0-9-]+\.(webp|jpg|png)$/.test(url.pathname) && !url.search && !url.hash;
+  } catch { return false; }
+}
+
+/** A custom cover is separate from the legacy event-type photo gallery. */
 export function eventCoverPath(type: string | null | undefined, city: string, current?: string | null, category = "other", title = ""): string | null {
-  const titledType = EVENT_TYPES.find(name => typeSlug(name) === typeSlug(title.split(" · ")[0]));
-  const resolvedType = type && typeCoverPath(type) ? type : titledType || type || "";
+  if (city === "bhilwara" && current === "/images/events/bollytech-bhilwara-20261226/cover.webp") return current;
+  if (isUploadedEventCover(current)) return current!;
+  const resolvedType = type && typeCoverPath(type)
+    ? type
+    : eventTypeBySlug.get(typeSlug(title.split(" · ", 1)[0])) || type || "";
+  // Avoid constructing every picker label while rendering event lists.
+  const sport = sportCoverOptions(resolvedType);
+  if (sport.length) return sport.find(option => option.src === current)?.src ?? sport[0].src;
+  if (isRunningCoverType(resolvedType)) return RUN_COVERS.find(src => src === current) ?? RUN_COVERS[0] ?? null;
+  const art = templateIllustrations(resolvedType);
+  if (art.length) return current && art.includes(current) ? current : art[1] ?? art[0];
   const covers = eventCoverChoices(resolvedType, category, city);
   return covers.find(option => option.src === current)?.src ?? covers[0]?.src ?? null;
 }
@@ -248,6 +282,7 @@ export function eventCoverChoices(type: string, category: string, city?: string)
 /** Keep default Run Club covers stable and distinct across consecutive dates. */
 export function runningCover(e: MeetEvent): string | null {
   if (!isRunningCoverType(e.eventType || e.title)) return null;
+  if (isUploadedEventCover(e.image)) return e.image;
   if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
   const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
   const index = ((day % RUN_COVERS.length) + RUN_COVERS.length) % RUN_COVERS.length;
@@ -333,3 +368,5 @@ export function momentPhotos(limit = 24): { src: string; caption?: string }[] {
   }
   return out;
 }
+
+

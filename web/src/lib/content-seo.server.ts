@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { IS_STAGING } from "./config";
 import { DECKS, PARTY } from "./games";
 import { EXTRA_GAMES } from "./extra-games";
 import { MERCH } from "./merch";
@@ -29,7 +28,7 @@ export const merchSeo = (item: typeof MERCH[number]) => ({
 
 type PublicHost = { id: number; name: string; city_slug: string; bio: string | null; photo_url: string | null };
 export const getPublicHosts = cache(async () => {
-  if (!IS_STAGING && process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
+  if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
   const [hosts, cities] = await Promise.all([
     readPublicRows<PublicHost>("host_profiles", new URLSearchParams({ select: "id,name,city_slug,bio,photo_url", status: "eq.active", order: "id.asc" })),
     readPublicRows<{ slug: string; name: string }>("cities", new URLSearchParams({ select: "slug,name", is_live: "eq.true", order: "slug.asc" })),
@@ -53,7 +52,7 @@ export const hostSeo = (host: Awaited<ReturnType<typeof getPublicHosts>>[number]
 
 type MemoryPlan = { plan_ref: string; title: string; city_slug: string; area: string; starts_at: string };
 export const getPublicMemories = cache(async () => {
-  if (!IS_STAGING && process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
+  if (process.env.NEXT_PUBLIC_BASE_PATH !== "") return [];
   const [plans, cities, flags, covers] = await Promise.all([
     readPublicRows<MemoryPlan>("custom_plans", new URLSearchParams({
       select: "plan_ref,title,city_slug,area,starts_at", status: "eq.approved", is_active: "eq.true",

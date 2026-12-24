@@ -241,7 +241,7 @@ function ProfileForm() {
 
   if (!loaded && auth.enabled) return <section className="wrap page-hero" aria-busy={!msg}>
     {(msg && !msg.ok) || (auth.ready && auth.session && !me) ? <div role="alert"><p>{msg?.text || "Couldn’t load your account. Check your connection and retry."}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
-    : <div role="status" aria-label="Loading profile" className="mg-placeholder" style={{minHeight: "55vh"}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
+    : <div data-page-pending="true" role="status" aria-label="Loading profile" className="mg-placeholder" style={{minHeight: "55vh"}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
   </section>;
   const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";
@@ -381,14 +381,17 @@ function ProfileForm() {
       )}
       <h2 id="profile-settings" className="pf-settings-heading">Account settings</h2>
       <TribeSettings />
-      <FamiliarFacesSettings />
+      {auth.session && <details className="pf-extra pf-preferences">
+        <summary><b>Event and privacy preferences</b></summary>
+        <FamiliarFacesSettings />
+        <BookingWhatsAppSettings />
+        <SavedAlertPreference />
+      </details>}
       {auth.session && <section className="pf-extra notify-settings" aria-labelledby="notify-settings-title">
         <h2 id="notify-settings-title">Device notifications</h2>
         <DeviceNotificationSetting />
       </section>}
 
-      {auth.session && <BookingWhatsAppSettings />}
-      {auth.session && <SavedAlertPreference />}
       {auth.enabled && <div style={{ marginTop: 24, textAlign: "center" }}><button className="linkish" type="button" disabled={auth.loggingOut} onClick={async () => { if (dirty && !window.confirm("You have unsaved changes. Log out without saving?")) return; setLogoutError(""); try { await auth.logout(); } catch { setLogoutError("Couldn’t log out. Check your connection and retry."); } }}>Log out</button></div>}
       {logoutError && <p className="form-msg err" role="alert">{logoutError}</p>}
     </div>
