@@ -19,6 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
 import { matchesBrowsingCity } from "@/lib/browsing-city";
+import { crossCityBookingError, PROFILE_CITY_MESSAGE, CROSS_CITY_MIN_LEAD_MS } from "@/lib/cross-city-booking";
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
@@ -291,12 +292,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     const nearbyDeadlines = upcoming
       .filter(plan => plan.city === e.city && (plan.day <= e.day + 7 || samePlan(e, plan)) && bookingState(plan, clock) === "open")
       .map(bookingClosesAt);
-    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines]
+    const travelDeadline = auth.me?.city_slug && auth.me.city_slug !== e.city ? [new Date(startsAt(e).getTime() - CROSS_CITY_MIN_LEAD_MS)] : [];
+    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines, ...travelDeadline]
       .map(date => date.getTime()).filter(at => at > clock).sort((a, b) => a - b)[0];
     if (!next) return;
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
     return () => window.clearTimeout(timer);
-  }, [e, clock, upcoming]);
+  }, [e, clock, upcoming, auth.me?.city_slug]);
   useEffect(() => {
     if (!indexed || !e || e.id !== rawId || !counts) return;
     const node = document.getElementById("public-event-schema");
@@ -378,6 +380,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const inviteFull = left < 1 || (counts?.waitlisted ?? 0) > 0;
   const bookingLoading = !auth.ready || (!!auth.session && checkedBooking !== e.id) || (!!auth.client && !counts);
   const accountUnavailable = auth.ready && !!auth.session && !auth.me;
+  const travelError = auth.me ? crossCityBookingError(auth.me.city_slug, e.city, startsAt(e).getTime(), clock) : null;
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
@@ -434,6 +437,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     if (adminGuestBlocked) return setRequestError("Admin accounts cannot join events as guests. Use Admin Desk.");
     if (hostGuestBlocked) return setRequestError("Hosts cannot join their assigned event as guests. Open Host Desk.");
     if (rejoinLimit) return setRequestError("You have used both rejoin attempts.");
+    if (travelError) return setRequestError(travelError);
     if (auth.enabled && !auth.requireLogin(e.id === rawId ? publicPath : eventUrl(e))) return;
     const icebreaker = bolly ? null : formatSeatIcebreaker(iceQuestion, ice);
     if (!bolly && !icebreaker) return setRequestError("Answer the question before sending your request.");
@@ -448,6 +452,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       const member = await auth.refreshMe();
       setBusy(false);
       if (!member?.setup) return setRequestError("Could not check your contact details. Please retry.");
+      const currentTravelError = crossCityBookingError(member.city_slug, e.city, startsAt(e).getTime(), Date.now());
+      if (currentTravelError) return setRequestError(currentTravelError);
       if (!contactComplete(member)) {
         auth.rememberNext(e.id === rawId ? publicPath : eventUrl(e));
         router.push(CONTACT_PATH + "&booking=1");
@@ -505,6 +511,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }
 
   async function claimInvitation() {
+    if (travelError) return setRequestError(travelError);
     if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
     const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
     if (!auth.requireLogin(next)) return;
@@ -513,6 +520,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     try {
       const member=await auth.refreshMe();
       if(!member?.setup){setRequestError("Could not check your account. Please retry.");return;}
+      const currentTravelError = crossCityBookingError(member.city_slug, e.city, startsAt(e).getTime(), Date.now());
+      if(currentTravelError){setRequestError(currentTravelError);return;}
       if(!contactComplete(member)){auth.rememberNext(next);router.push(CONTACT_PATH+"&booking=1");return;}
       const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:inviteToken});
       if(error || !data){setRequestError(error?.message ?? "Could not submit your invitation request. Please retry.");return;}
@@ -550,7 +559,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : inviteMode ? "View invitation" : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : travelError ? "Booking unavailable" : inviteMode ? "View invitation" : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -683,6 +692,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               {ended ? <p>{nextDate ? "Try the next date for this meetup." : "Find another meetup on Explore."}</p> : <><b>{closedTitle}</b><p>{closedText}</p></>}
               {nextDate ? <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Next date: {fmtDay(nextDate.date)} →</Link> : <Link className="btn btn-white btn-sm" href="/events/">See what&apos;s on →</Link>}
             </motion.div>
+          ) : !showStatus && travelError ? (
+            <div key="travel-restriction" className="status-card s-closed" role="status">
+              <b>{travelError === PROFILE_CITY_MESSAGE ? "Profile city required" : "Other-city registration closed"}</b>
+              <p>{travelError}</p>
+              {travelError === PROFILE_CITY_MESSAGE ? <Link className="btn btn-white btn-sm" href="/profile/">Complete your profile</Link> : <Link className="btn btn-white btn-sm" href="/events/">Explore other events</Link>}
+            </div>
           ) : showStatus ? (
             <motion.div key="status" className={`status-card s-${myReq!.status} ${styles.bookingStatus}${bolly && needsPay ? " "+styles.bollyHeld : ""}`} initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: "spring", stiffness: 300, damping: 22 }}>
               <div className={styles.bookingStatusHeading}>

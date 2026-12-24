@@ -80,6 +80,10 @@ jobs:
             if [ "$attempt" = 1 ]; then sleep 15; fi
           done
           exit 1
+      - name: Verify cross-city booking on mobile
+        run: node tests/audit/booking-regression.cjs
+        env:
+          PROFILE_FILTER: '^Cross-city rule:'
       - name: Verify resource optimization safeguards
         run: |
           node tests/regression/performance-resources.test.cjs

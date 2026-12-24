@@ -45,3 +45,14 @@ test("only the selected city can show an event or collection",()=>{
   expect(matchesBrowsingCity("all","bhilwara")).toBe(false);
   expect(matchesBrowsingCity("all","all")).toBe(false);
 });
+
+import { crossCityBookingError, CROSS_CITY_MESSAGE, PROFILE_CITY_MESSAGE } from "../../src/lib/cross-city-booking";
+test("booking city uses member profile and exact seven-day lead time", () => {
+  const now = Date.parse("2026-12-24T12:00:00+05:30"), day = 86400000;
+  expect(crossCityBookingError("bhilwara","bhilwara",now+day,now)).toBeNull();
+  expect(crossCityBookingError("bhilwara","ahmedabad",now+7*day-1,now)).toBe(CROSS_CITY_MESSAGE);
+  expect(crossCityBookingError("bhilwara","ahmedabad",now+7*day,now)).toBeNull();
+  expect(crossCityBookingError("bhilwara","ahmedabad",now+8*day,now)).toBeNull();
+  expect(crossCityBookingError(null,"ahmedabad",now+8*day,now)).toBe(PROFILE_CITY_MESSAGE);
+  expect(crossCityBookingError("bhilwara","ahmedabad",NaN,now)).toBe(CROSS_CITY_MESSAGE);
+});

@@ -1603,11 +1603,32 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.getByRole('button',{name:'Reopen lobby'})).toBeEnabled();
    await close(f);
  });
+ for (const [label,profileCity,days,blocked,existing] of [
+  ['nearby same city','jaipur',3,false,false],
+  ['nearby other city','bhilwara',3,true,false],
+  ['future other city','bhilwara',8,false,false],
+  ['existing other-city request','bhilwara',3,false,true],
+ ]) await check('Cross-city rule: '+label,async()=>{
+   const f=await fixture({width:390,touch:true,skipInitial:true}),{page:p,state:s}=f;
+   try {
+    s.users[0].city_slug=profileCity;
+    const start=Date.now()+days*86400000;
+    Object.assign(s.plans[3],{starts_on:new Date(start).toISOString().slice(0,10),starts_at:new Date(start).toISOString(),ends_at:new Date(start+7200000).toISOString(),booking_closes_at:new Date(start-3600000).toISOString()});
+    if(existing)s.bookings=[{id:91,plan_ref:'memory-804',status:'pending',party_size:1,paid_at:null,created_at:new Date().toISOString()}];
+    await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+    await p.goto(base+'/event/?id=memory-804');
+    const book=p.locator('#book'), v=expect.configure({timeout:20000});
+    if(blocked){await v(book.getByText('Other-city registration closed')).toBeVisible();await v(book.locator('button[type=submit]')).toHaveCount(0);}
+    else if(existing){await v(book.getByRole('button',{name:'Cancel my request'})).toBeVisible();await v(book.getByText('Other-city registration closed')).toHaveCount(0);}
+    else {await v(book.locator('button[type=submit]')).toBeVisible();await v(book.getByText('Other-city registration closed')).toHaveCount(0);}
+    expect(s.writes).toHaveLength(0);
+   }finally{await close(f);}
+ });
  for (const width of [390,1366]) await check(`Creator complimentary solo invite ${width}`,async()=>{
    const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
    try {
     const v=expect.configure({timeout:20000});
-    const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;
+    const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;s.users[0].city_slug='bhilwara';
     Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',host_id:17,seats:1});
     await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
     await p.goto(base+'/event/?id='+bollyRef+'&invite='+token);
