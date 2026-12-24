@@ -515,9 +515,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       if(!member?.setup){setRequestError("Could not check your account. Please retry.");return;}
       if(!contactComplete(member)){auth.rememberNext(next);router.push(CONTACT_PATH+"&booking=1");return;}
       const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:inviteToken});
-      if(error || !data){setRequestError(error?.message ?? "Could not confirm your invitation. Please retry.");return;}
+      if(error || !data){setRequestError(error?.message ?? "Could not submit your invitation request. Please retry.");return;}
       refreshBooking();
-      toast("You’re on the guest list! Your entry QR is ready.");
+      toast("Creator pass requested. Shivang or the Minglos team will review it.");
     } catch {setRequestError("Connection interrupted. Please retry to check your booking.");}
     finally {bookingLock.current=false;setBusy(false);}
   }
@@ -689,7 +689,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position ${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : myReq!.is_complimentary && myReq!.status === "pending" ? "Your creator request is awaiting approval from the host or Minglos team. Your entry QR unlocks after approval. No payment needed." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
               {needsPay && !ended && (paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
                 <button type="button" className="btn btn-white btn-sm" onClick={()=>setPaymentOpen(false)}>Close</button>
@@ -716,13 +716,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               {!inviteToken || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1 || inviteFull)) ? <>
                 <h2>Invitation unavailable</h2><p>This invitation may be full, closed or invalid.</p><Link href={publicPath} className="btn btn-white btn-block">View regular passes</Link>
               </> : !inviteInfo ? <p role="status">Checking your invitation…</p> : <>
-                <h2>You're on our list.</h2><p>One night. Good music. Great people.</p>
+                <h2>Request your creator pass.</h2><p>One night. Good music. Great people.</p>
                 <motion.div className={styles.inviteTicket} initial={false} animate={{scale:inviteOpened?1:0.96}}>
                   <span>Complimentary solo pass</span><strong>₹0</strong><small>One guest only · No plus one</small>
                 </motion.div>
                 {myReq?.is_complimentary ? <p role="status">This free pass has already been used. <Link href="/saved/">View booking history</Link></p> : <>
-                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Confirming…":auth.session?"Accept invitation · ₹0":"Log in to accept"}</button>}
-                  <p className="fine">Your personal entry QR unlocks after registration. No payment or screenshot needed.</p>
+                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>setInviteOpened(true)}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Submitting…":auth.session?"Request free pass · ₹0":"Log in to request"}</button>}
+                  <p className="fine">The host or Minglos team reviews your request. Your personal entry QR unlocks only after approval. No payment or screenshot needed.</p>
                 </>}
                 {requestError && <p role="alert">{requestError}</p>}
               </>}

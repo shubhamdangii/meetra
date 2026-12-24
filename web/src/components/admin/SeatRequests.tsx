@@ -40,7 +40,7 @@ function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; e
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
-  if (request.is_complimentary) return <p className="adm-note">Complimentary creator pass · No payment or refund due.</p>;
+  if (request.is_complimentary) return <p className="adm-note">{request.status === "pending" ? "Creator request · Approve to release the free entry pass. No payment needed." : "Complimentary creator pass · No payment or refund due."}</p>;
   if (event && request.plan_ref===BOLLYTECH_REF && request.status==="cancelled") return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
   if (!event || request.expired || request.status !== "approved") return null;
