@@ -119,9 +119,11 @@ async function bookingBrowser(){
    await page.getByRole('button',{name:"I can't make it",exact:true}).click({timeout:20000});
    const dialog=page.getByRole('dialog').filter({hasText:/Give up your seat/});
    const select=dialog.locator('select');
-   if(await select.count())await select.selectOption('changed_mind').catch(async()=>{await select.selectOption({index:1});});
+   if(await select.count())await select.selectOption('schedule').catch(async()=>{await select.selectOption({index:1});});
    const radio=dialog.getByRole('radio');if(await radio.count())await radio.first().check();
    await page.getByRole('button',{name:'Yes, cancel',exact:true}).click({timeout:15000});
+   const confirmCancel=page.getByRole('button',{name:'Confirm cancellation',exact:true});
+   if(await confirmCancel.isVisible())await confirmCancel.click({timeout:15000});
    await waitDb(refs[0],'cancelled');
   });
   await check('Browser member: rebook cancelled free event',()=>book(refs[0]));
