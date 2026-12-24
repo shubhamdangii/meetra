@@ -27,6 +27,16 @@ Object.assign(process.env,{
  COIN_STORE_WEBHOOK_URL:'http://127.0.0.1:1/disabled'
 });
 async function run(){
+ // The pinned upstream URI builder omits cu. Apply an INR-only patch to the
+ // private local checkout before loading it, never to the upstream repository.
+ const upiFile=resolve('packages/common/src/upi.js');
+ const original=readFileSync(upiFile,'utf8');
+ const anchor="params.set('am', amountStr);";
+ const patched=original.replace(anchor,anchor+"\n  params.set('cu', 'INR');");
+ if(patched===original)throw Error('Unexpected YouPI revision');
+ writeFileSync(upiFile,patched);
+ try { await import(pathToFileURL(upiFile).href); }
+ finally { writeFileSync(upiFile,original); }
  const {startServer}=await import(pathToFileURL(resolve('apps/payment-api/src/index.js')).href);
  const {startCheckoutServer}=await import(pathToFileURL(resolve('apps/checkout-portal/src/index.js')).href);
  const service=await startServer(6100);
@@ -55,7 +65,7 @@ async function run(){
  const page=await fetch(url);
  if(!page.ok||!(await page.text()).includes('<html'))throw Error('Checkout could not load');
  console.log('YouPI order created and recipient checked. '+url);
- if(state.status!=='ACTIVE'||!state.upiUri)throw Error('No active QR. Wait for the previous test session to expire. Do not pay again if debited.');
+ if(state.currency!=='INR'||state.status!=='ACTIVE'||!state.upiUri)throw Error('No active QR. Wait for the previous test session to expire. Do not pay again if debited.');
  const intent=new URL(state.upiUri);
  if(intent.protocol!=='upi:'||intent.host!=='pay'||intent.searchParams.get('pa')!==vpa||
     Number(intent.searchParams.get('am'))!==1||intent.searchParams.get('cu')!=='INR')throw Error('Invalid YouPI payment details');
@@ -63,7 +73,7 @@ async function run(){
  const svg=await qr.text();
  if(!qr.ok||!svg.includes('<svg'))throw Error('Gateway QR unavailable');
  console.log('YouPI ACTIVE session and server QR verified.');
- if(smoke)process.exit(0);
+ if(smoke){console.log('QR format and expiry checked',Date.parse(state.expiresAt)>Date.now());process.exit(0)}
  const {createServer}=await import('node:http');
  createServer((req,res)=>{
    if(req.headers.host!=='127.0.0.1:8787'||req.method!=='GET'||req.url!=='/minglos'){
