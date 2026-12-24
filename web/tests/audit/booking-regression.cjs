@@ -161,6 +161,7 @@ let passed=0;const failures=[];
    await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
    await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
    await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.locator("details.pf-preferences > summary").click();
    await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
    await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
    await close(f);
@@ -181,6 +182,10 @@ let passed=0;const failures=[];
    const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
    await p.reload();await p.getByRole("button",{name:"Cancel my request"}).click();
    await p.getByLabel("Reason (optional)").selectOption("schedule");await p.getByRole("button",{name:"Yes, cancel"}).click();
+   await expect(p.getByRole("heading",{name:"Are you sure about this?"})).toBeVisible();
+   expect(s.bookings[0].status).toBe("pending");
+   // Actual CancelBooking guard prevents an immediate second tap.
+   await p.waitForTimeout(500);await p.getByRole("button",{name:"Confirm cancellation"}).click();
    await expect.poll(()=>s.bookings[0].status).toBe("cancelled");expect(s.bookings[0].cancellation_reason).toBe("schedule");
    await close(f);
  });

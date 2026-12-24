@@ -367,6 +367,9 @@ try{
  // Phase 3A arithmetic draft, pure private function only, no live or booking mutation.
  await db.exec(await read("supabase/changes/bollytech_tier_refund.draft.sql"));
  await db.exec(await read("web/tests/audit/bollytech-tier-refund.sql"));
- await assert.rejects(as(member,()=>sql("select * from private.bollytech_refund_policy_quote($1,$2,$3,$4,$5,$6)",[bolly,"bollytech-tier-v1",99900,"2026-12-23T10:00:00Z","2026-12-25T10:00:00Z",false])),{code:"42501"});
+ const tierQuote=()=>sql("select * from private.bollytech_refund_policy_quote($1,$2,$3,$4,$5,$6)",[bolly,"bollytech-tier-v1",99900,"2026-12-23T10:00:00Z","2026-12-25T10:00:00Z",false]);
+ for(const who of [member,admin,hostA])await assert.rejects(as(who,tierQuote),{code:"42501"});
+ await db.exec("set role anon");
+ try{await assert.rejects(tierQuote(),{code:"42501"});}finally{await db.exec("reset role");}
  console.log("PASS: frozen BollyTech tier boundaries, verified-credit grace, paise conservation, legacy/organizer full refund and private scope");
 }finally{await db.close();}

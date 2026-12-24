@@ -68,5 +68,25 @@ begin
     perform private.bollytech_refund_policy_quote(ref,ver,0,v_listed,q2,false);
     raise exception 'Zero verified credit with timestamp accepted';
   exception when invalid_parameter_value then null; end;
+  begin
+    perform private.bollytech_refund_policy_quote(ref,ver,-1,null,q2,false);
+    raise exception 'Negative credit accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform private.bollytech_refund_policy_quote(ref,ver,99900,v_listed,'infinity'::timestamptz,false);
+    raise exception 'Infinite cancellation accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform private.bollytech_refund_policy_quote(ref,ver,0,null,v_listed-interval '1 microsecond',false);
+    raise exception 'Cancellation before publication accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform private.bollytech_refund_policy_quote(ref,ver,99900,'infinity'::timestamptz,q2,false);
+    raise exception 'Infinite credit time accepted';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform private.bollytech_refund_policy_quote(ref,ver,99900,v_listed,q2,null);
+    raise exception 'Missing cancellation actor type accepted';
+  exception when invalid_parameter_value then null; end;
 end;
 $test$;
