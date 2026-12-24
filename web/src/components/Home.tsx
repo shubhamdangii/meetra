@@ -654,10 +654,13 @@ function LandingPlanSummary({ card, today, now, counts }: {
   </>;
 }
 
-function LandingCarouselRail({ cards, related, today, counts, now, desktop = false }: {
-  cards: LandingCard[]; related: MeetEvent[]; today: Date; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean;
+function LandingCarouselRail({ cards, related, today, counts, now, desktop = false, design = false }: {
+  cards: LandingCard[]; related: MeetEvent[]; today: Date; counts: ReadonlyMap<string, PlanCount>; now: number; desktop?: boolean; design?: boolean;
 }) {
   const carousel = useRef<CarouselController>(null);
+  const laptop = useLaptopLanding();
+  const { isSaved, toggleSave } = useApp();
+  const compact = design && !laptop;
   const router = useRouter();
   const { events: publicPaths } = usePublicContentPaths();
   const [front, setFront] = useState(0);
@@ -689,9 +692,9 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 330 : 240} minCardWidth={desktop ? 0 : 144} aspectRatio={0.8}
+        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop && !compact ? 330 : 240} minCardWidth={desktop && !compact ? 0 : 144} aspectRatio={0.8}
         gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
-        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
+        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={design ? "#ffffff" : desktop ? "#fbf7ee" : "#fdfdf7"}
         controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
@@ -700,6 +703,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
         onItemClick={(_, index, centered) => { if (centered && cards[index]) router.push(href(cards[index])); }}
       /></Suspense>
     </div>
+    {design && event && <div className="design-ring-actions"><button type="button" className="design-ring-save" aria-label={isSaved(event.id) ? "Remove saved plan" : "Save plan"} aria-pressed={isSaved(event.id)} onClick={() => toggleSave(event.id)}>{isSaved(event.id) ? "♥ Saved" : "♡ Save plan"}</button></div>}
     {cards.length > 1 && <div className="flow-dots landing-carousel-dots" aria-label="Plans">
       {cards.map((item, index) => <button key={item.id} type="button"
         aria-label={`Plan ${index + 1}: ${short(item.title)}`} aria-current={index === front || undefined}
@@ -929,7 +933,9 @@ export function LandingDiscovery() {
   </>;
 }
 
-function DesktopDiscovery() {
+export function DesignDiscovery() { return <DesktopDiscovery design />; }
+
+function DesktopDiscovery({ design = false }: { design?: boolean }) {
   const { ready, list, today } = useCityPlans();
   const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
@@ -948,7 +954,7 @@ function DesktopDiscovery() {
   if (category !== "all") params.set("cat", category);
   const allHref = "/events/?" + params.toString();
   const reset = () => { setQuery(""); setWhen("all"); setCategory("all"); };
-  return <section className="wrap laptop-discovery" id="deck" aria-labelledby="laptop-upcoming">
+  return <section className={`wrap laptop-discovery${design ? " design-discovery" : ""}`} id="deck" aria-labelledby="laptop-upcoming">
     <div className="laptop-search-panel">
       <form className="laptop-search-form" role="search" onSubmit={ev => { ev.preventDefault(); router.push(allHref); }}>
         <label className="laptop-search-field">
@@ -963,6 +969,7 @@ function DesktopDiscovery() {
         <Link prefetch={false} className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
       </form>
       <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
+        {design && <div className="design-date-tabs" role="group" aria-label="Plan dates">{[["all","All"],["today","Today"],["tomorrow","Tomorrow"],["weekend","Weekend"]].map(([value,label])=><button key={value} type="button" aria-pressed={when===value} onClick={()=>setWhen(value)}>{label}</button>)}</div>}
         <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
         <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free events</Link>
         {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
@@ -971,7 +978,7 @@ function DesktopDiscovery() {
     <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link prefetch={false} href={allHref}>View all meetups <Arrow /></Link></div>
     {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
       : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
-      : cards.length ? <LandingCarouselRail desktop
+      : cards.length ? <LandingCarouselRail desktop design={design}
         key={JSON.stringify([city, query.trim(), when, category, cards.map(card => card.id)])}
         cards={cards} related={list} today={today} counts={counts} now={now}
       /> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
