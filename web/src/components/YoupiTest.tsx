@@ -11,7 +11,11 @@ function sdk(){
     const script=document.createElement("script");
     script.type="module";
     script.src=base+"/youpi-checkout.js";
-    script.onload=()=>resolve((window as Window & {Youpi:SDK}).Youpi);
+    script.onload=()=>{
+      const api=(window as Window & {Youpi?:SDK}).Youpi;
+      if(api?.pay)resolve(api);
+      else {loading=undefined;reject(Error("SDK unavailable"))}
+    };
     script.onerror=()=>{loading=undefined;reject(Error("SDK unavailable"))};
     document.head.appendChild(script);
   });
