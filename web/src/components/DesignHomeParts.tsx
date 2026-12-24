@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { EventCard } from "./ui";
-import { cityPhotos, localShots, type Shot } from "@/lib/cityPhotos";
+import { cityPhotos, localShots, publicDiaryCovers, type Shot } from "@/lib/cityPhotos";
 import { isExploreEvent, startsAt, eventSeriesKey } from "@/lib/events";
 
 const stories = [
@@ -32,7 +32,7 @@ export function DesignIntro() {
   const [start, setStart] = useState(0);
   const reduced = useReducedMotion();
   const rail = useRef<HTMLDivElement>(null);
-  useEffect(() => { let active=true; setPhotos(city ? localShots(city) : []); if(city)cityPhotos(city).then(items=>{if(active)setPhotos(items)}).catch(()=>{}); return ()=>{active=false}; },[city]);
+  useEffect(() => { let active=true; const cached=city?localShots(city):[]; setPhotos(cached); if(city)Promise.all([cityPhotos(city).catch(()=>[]), publicDiaryCovers().catch(()=>[])]).then(([items,diaries])=>{if(!active)return; const seen=new Set<string>();setPhotos([...items,...cached,...diaries.filter(p=>p.city===city)].filter(p=>{if(!p.src||seen.has(p.src))return false;seen.add(p.src);return true}));}); return ()=>{active=false}; },[city]);
   const navigate = (n:number) => {setStart(s=>(s+n+stories.length)%stories.length);rail.current?.scrollTo({left:0,behavior:reduced?"instant":"smooth"});};
   return <section className="design-intro" aria-label="Discover Minglos">
     <div className="design-intro-toolbar">
