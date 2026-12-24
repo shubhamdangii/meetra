@@ -65,7 +65,7 @@ const CSP = [
   "font-src 'self'",
   `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")} https://*.razorpay.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com`,
   `media-src 'self' blob: ${supabase}`,   // Secret Santa gift-opening videos (private, signed links)
-  "frame-src "+(IS_STAGING?"'self' ":"")+"https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://maps.google.com https://www.google.com",   // payment window + exact-location map
+  "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com https://maps.google.com https://www.google.com",   // payment window + exact-location map
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -87,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
-        {IS_STAGING && <div role="status" style={{background:"#304404",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · YouPI · Check payment mode before continuing</div>}
+        {IS_STAGING && <div role="status" style={{background:"#304404",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · Test bookings only · Do not transfer money</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>

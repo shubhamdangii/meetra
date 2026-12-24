@@ -5,8 +5,7 @@ const port=Number(process.env.BOOKING_TEST_PORT ?? 3132),base='http://127.0.0.1:
 const configModule={exports:{}};
 new Function('exports',ts.transpileModule(fs.readFileSync(path.join(root,'src/lib/config.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(configModule.exports);
 const authKey='sb-'+new URL(configModule.exports.CONFIG.supabaseUrl).hostname.split('.')[0]+'-auth-token';
-const stage=process.env.NEXT_PUBLIC_APP_ENV==='staging';
-const bollyRef=stage?'x1221-bhilwara-20261226':'x1139-bhilwara-20261226',bollyPrices=stage?{1:100,2:100,4:100}:{1:99900,2:499900,4:999900};
+const bollyRef='x1139-bhilwara-20261226',bollyPrices={1:99900,2:499900,4:999900};
 const ids=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'];
 const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002'];
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
@@ -1630,7 +1629,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    try {
     const v=expect.configure({timeout:20000});
     const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;s.users[0].city_slug='bhilwara';
-    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:stage?1:999,price_type:'reservation',host_id:17,seats:1});
+    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',host_id:17,seats:1});
     await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
     await p.goto(base+'/event/?id='+bollyRef+'&invite='+token);
     const book=p.locator('#book');await v(book.getByText('Complimentary solo pass')).toBeVisible();
@@ -1647,20 +1646,18 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await p.goto(base+'/saved/');await v(p.getByText(/Complimentary creator pass/)).toBeVisible();
    }finally{await close(f);}
  });
- for (const [size,name,price,width] of [[1,'Solo pass',stage?'1':'999',320],[2,'Table for 2',stage?'1':'4,999',390],[4,'Table for 4',stage?'1':'9,999',1366]]) {
+ for (const [size,name,price,width] of [[1,'Solo pass','999',320],[2,'Table for 2','4,999',390],[4,'Table for 4','9,999',1366]]) {
   await check(`BollyTech ${size} guest pass: join, upload, report and entry QR`,async()=>{
    const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
    try {
     const verify=expect.configure({timeout:20000});
     const sharp=require('sharp');
-    const qrSvg=await require('qrcode').toString('upi://pay?pa=qa-only%40example.invalid&pn=Minglos%20Test%20Merchant&am='+String(bollyPrices[size]/100)+'&cu=INR',{type:'svg',errorCorrectionLevel:'M',margin:4});
-    // Entirely synthetic and intercepted: no real transaction or bank reference.
-    const receipt='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#fff"/><g font-family="DejaVu Sans, sans-serif" font-size="40" fill="#111"><text x="35" y="60">QA TEST ONLY</text><text x="35" y="135">Payment successful</text><text x="35" y="210">Amount INR '+String(bollyPrices[size]/100)+'.00</text><text x="35" y="285">Paid to Minglos Test Merchant</text><text x="35" y="360">Transaction ID: QAONLY123456789</text><text x="35" y="435">Synthetic test fixture</text></g></svg>';
-    const sample=await sharp(Buffer.from(receipt)).png().toBuffer();
-    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(460,460,{kernel:'nearest'}).jpeg({quality:95}).toBuffer()).toString('base64');
+    const qrSvg=await require('qrcode').toString('BOLLYTECH OFFLINE TEST ONLY',{type:'svg'});
+    const sample=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200"><rect width="260" height="200" fill="#fff"/><text x="20" y="85" font-size="20">Test payment proof</text></svg>')).png().toBuffer();
+    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
     const start=new Date(s.plans[3].starts_at);
     start.setUTCHours(13,30,0,0);
-    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:stage?1:999,price_type:'reservation',payment_mode:'whatsapp',host_id:17,host_name:'Shivang',
+    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',payment_mode:'whatsapp',host_id:17,host_name:'Shivang',
       starts_at:start.toISOString(),ends_at:new Date(+start+4*3600000).toISOString(),time_label:'7 PM',end_label:'11 PM',
       image_url:'/images/events/bollytech-bhilwara-20261226/cover.webp'});
     s.users[0].city_slug='bhilwara';
@@ -1694,35 +1691,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     }
     await verify(p.getByRole('radio',{name:new RegExp(name)})).toBeChecked();
     if(process.env.BOLLY_SHOTS&&size===2)await p.locator('#book').screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-pass-options.png')});
-    if(stage) await verify(p.locator('#book').getByText('₹1',{exact:true})).toHaveCount(3);
     await p.locator('#book').getByRole('button',{name:'Join the event',exact:true}).click();
     await verify.poll(()=>s.writes[0]?.bollytech_pass_size).toBe(size);
     expect(s.writes[0].party_size).toBe(size);
     const book=p.locator('#book'),paidButton=book.getByRole('button',{name:'I Have Paid'});
-    if(stage){
-      await verify(book.getByText('₹1',{exact:true})).toHaveCount(3);
-    }else await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
-    if(stage){
-      await verify(book.getByText(/Show real ₹1 UPI QR|Recipient UPI ID/)).toHaveCount(0);
-      await verify(paidButton).toHaveCount(0);
-      await book.getByRole('button',{name:/Try YouPI/}).click();
-      const frame=p.frameLocator('.youpi-checkout-iframe');
-      await verify(frame.getByText('₹1.00',{exact:true})).toBeVisible();
-      await frame.getByText('Simulate bank alert').click();
-      await verify(book.getByText(/Demo result · OBSERVED_SUCCESS/)).toBeAttached();
-      await frame.getByText('Simulate statement match').click();
-      await verify(book.getByText(/Demo result · RECONCILED/)).toBeAttached();
-      await frame.getByText('Close demo').click();
-      await verify(p.locator('.youpi-checkout-iframe')).toHaveCount(0);
-      await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
-      expect(s.proofs??[]).toHaveLength(0);
-      await book.getByRole('button',{name:/Try YouPI/}).click();
-      await frame.getByText('Simulate failure').click();
-      await verify(book.getByText(/Demo result · FAILED/)).toBeVisible();
-      await verify(p.locator('.youpi-checkout-iframe')).toHaveCount(0);
-      expect(s.bookings[0]?.paid_at).toBeFalsy();
-      return;
-    }
+    await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
     await verify(paidButton).toBeDisabled();
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
     await book.getByRole('button',{name:'Pay Here'}).click();
@@ -1732,8 +1705,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await verify(paidButton).toBeEnabled();
     expect(s.proofs??[]).toHaveLength(0);
     await paidButton.click();
-    await verify.poll(()=>s.proofs?.length??0,{timeout:90000,message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
-    await verify(book.getByText(/We aim to (?:review|verify) (?:it )?within (?:one|1) hour/)).toBeVisible();
+    await verify.poll(()=>s.proofs?.length??0,{message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
+    await verify(book.getByText(/We aim to review it within one hour/)).toBeVisible();
     expect(s.proofs).toHaveLength(1);
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);

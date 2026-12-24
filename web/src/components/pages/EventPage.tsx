@@ -23,7 +23,7 @@ import { crossCityBookingError, PROFILE_CITY_MESSAGE, CROSS_CITY_MIN_LEAD_MS } f
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
-import { CONFIG, IS_STAGING } from "@/lib/config";
+import { CONFIG } from "@/lib/config";
 import { recordConversionRequest, recordAudienceActivity } from "@/lib/conversion-attribution";
 import { gaEvent } from "@/lib/ga4";
 import { reportSiteMetric } from "@/lib/search-analytics";
@@ -47,9 +47,9 @@ const BOLLYTECH_PASS_KEY = "minglos-bollytech-pass";
 const BOLLYTECH_PIN: [number, number] = [25.367055, 74.626289];
 const BOLLYTECH_MAP = "https://www.google.com/maps/search/?api=1&query=25.367055%2C74.626289";
 const BOLLYTECH_PASSES = [
-  { size: 1, name: "Solo pass", note: "1 guest", paise: IS_STAGING ? 100 : 99900 },
-  { size: 2, name: "Table for 2", note: "2 guests · Full cover", paise: IS_STAGING ? 100 : 499900 },
-  { size: 4, name: "Table for 4", note: "4 guests · Full cover", paise: IS_STAGING ? 100 : 999900 },
+  { size: 1, name: "Solo pass", note: "1 guest", paise: 99900 },
+  { size: 2, name: "Table for 2", note: "2 guests · Full cover", paise: 499900 },
+  { size: 4, name: "Table for 4", note: "4 guests · Full cover", paise: 999900 },
 ] as const;
 const BOLLYTECH_PHOTOS = ["dancefloor", "friends", "toast", "coolers"].map(
   name => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/${name}.webp`
@@ -516,12 +516,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       setMyReq(latest);
       if (bolly) setAttemptCount(n=>Math.min(n+1,3));
       if (bolly) { try { sessionStorage.removeItem(BOLLYTECH_PASS_KEY); } catch {} }
-      if(latest?.status==="approved" && paid && !latest.paid_at)setPaymentOpen(!bolly && !IS_STAGING);
+      if(latest?.status==="approved" && paid && !latest.paid_at)setPaymentOpen(!bolly);
       reportSiteMetric("event", "booking_request");
       gaEvent("seat_request",e.city);
       if (closedAttempt) gaEvent("seat_rebook",e.city);
       if (res.data?.id) recordConversionRequest(auth.client, res.data.id);
-      toast(latest?.status==="approved" ? paid ? "Registered · Complete payment" : "Seat confirmed ✓" : latest?.status === "waitlisted" ? "You’re on the waitlist ✓" : manual ? "Booking request received. Check Your Plans after approval." : "Request received ✓");
+      toast(latest?.status==="approved" ? paid ? "Registered · Complete payment" : "Seat confirmed ✓" : latest?.status === "waitlisted" ? "You’re on the waitlist ✓" : manual ? "Booking request received. Check Your Plans, WhatsApp or email after approval." : "Request received ✓");
       return;
     }
     const what = full ? `a place on the waiting list${friend ? " (2 people)" : ""}` : friend ? "2 seats" : "a seat";
@@ -675,7 +675,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const poster = ended ? (pastPhoto && <div className="ev-hero">
     <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
   </div>) : (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a className={styles.riotPoster} href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><span className={styles.riotBackdrop} aria-hidden="true" style={{backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp")`}}/><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt={IS_STAGING ? "BollyTech · 26 December · Bhilwara · ₹1 test passes" : "BollyTech · 26 December · Bhilwara · from ₹999"} fetchPriority="high" width={1086} height={1448} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a className={styles.riotPoster} href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><span className={styles.riotBackdrop} aria-hidden="true" style={{backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp")`}}/><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" width={1086} height={1448} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
@@ -702,7 +702,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       </div>}
       <div className="book-body">
         {paid && !bolly && !closed && !myReq?.paid_at && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
-        {manual && !IS_STAGING && !bolly && !closed && !myReq?.paid_at && !needsPay && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>{bolly?"Join now, pay later":"Seat request is free"}</strong><p>{bolly?"Register instantly. Your entry QR unlocks after payment review.":e.verified === true ? "After approval, our team shares payment instructions via WhatsApp or email. No transaction number is required from you. Your seat and pass are confirmed only after bank credit is verified." : "Request your seat for free. Once the host and venue are confirmed, we’ll review your request and, if approved, share payment instructions via WhatsApp or email."}</p></div></div>}
+        {manual && !bolly && !closed && !myReq?.paid_at && !needsPay && <div className={styles.paymentHint}><span className={styles.paymentIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19l1-4a8 8 0 1 1 4 4l-5 1Z"/><path d="M9 10h6m-6 3h4"/></svg></span><div><strong>{bolly?"Join now, pay later":"Seat request is free"}</strong><p>{bolly?"Register instantly. Your entry QR unlocks after payment review.":e.verified === true ? "After approval, our team shares payment instructions via WhatsApp or email. No transaction number is required from you. Your seat and pass are confirmed only after bank credit is verified." : "Request your seat for free. Once the host and venue are confirmed, we’ll review your request and, if approved, share payment instructions via WhatsApp or email."}</p></div></div>}
         {!manual && !closed && e.verified !== true && !myReq?.paid_at && !["approved", "attended"].includes(myReq?.status ?? "") && <p className="plan-note">No payment to submit a request. We’ll confirm your seat once a host and meeting details are ready.</p>}
         {!bolly && (!desktop || manual) && bookingDeadline && <p className={styles.cutoff}>{bookingDeadline}</p>}
 
@@ -865,7 +865,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             {!ended && <section className={styles.detailCard} id="before" aria-labelledby="before-title">
               <h2 id="before-title">Before you go</h2>
               <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
-              <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{IS_STAGING && paid ? <p>Open the YouPI test checkout after approval. Simulations do not issue a pass.</p> : bolly?<p>Register, open Pay Here, and submit your payment screenshot. Your entry QR appears in Your Plans after verification.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{bolly?<p>Register, open Pay Here, and submit your payment screenshot. Your entry QR appears in Your Plans after verification.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
               <details className={styles.faq}><summary>What if I can’t make it?</summary><p>{bolly?"Cancel through Your Plans. We aim to return eligible verified payments within 24 hours of cancellation. You can rejoin twice with a new payment while booking is open.":"Cancel through Your Plans. If Minglos cancels, you get a full refund."} <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}

@@ -1,4 +1,4 @@
-export const BOLLYTECH_REF = process.env.NEXT_PUBLIC_APP_ENV === "staging" ? "x1221-bhilwara-20261226" : "x1139-bhilwara-20261226";
+export const BOLLYTECH_REF = "x1139-bhilwara-20261226";
 
 /** Keep cancellation consequences consistent across the booking entry points. */
 export function cancellationNotice(booking: { status: string; is_complimentary?: boolean; paid_at?: string | null }, priceType?: string, planRef?: string) {
