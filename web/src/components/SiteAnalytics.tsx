@@ -1,5 +1,6 @@
 "use client";
-import { recordConversionVisit } from "@/lib/conversion-attribution";
+import { recordAudienceActivity, resetAudiencePage, syncAudienceDevice, audienceOptedOut } from "@/lib/conversion-attribution";
+import { useAuth } from "./AuthProvider";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { analyticsPageGroup } from "@/lib/site-analytics-routes";
@@ -9,11 +10,29 @@ let lastPath = "", initialVitals = false;
 type Shift = PerformanceEntry & { value: number; hadRecentInput: boolean };
 export function SiteAnalytics() {
   const pathname = usePathname() ?? "/";
+  const auth=useAuth();
+  const authId=auth.session?.user.id??null;
+  useEffect(()=>{audienceOptedOut();},[pathname]);
+  useEffect(()=>{
+    if(!auth.ready || !auth.client) return;
+    // Runs on admin/QA routes too, to mark the browser before any later public navigation.
+    void syncAudienceDevice(auth.client,authId);
+    const route=analyticsPageGroup(pathname);
+    if(!route || ["plans","profile"].includes(route)) resetAudiencePage();
+  },[auth.ready,auth.client,authId,pathname]);
+  useEffect(()=>{
+    if(!auth.ready || !auth.client) return;
+    const route=analyticsPageGroup(pathname);
+    if(!route || ["plans","profile","event"].includes(route)) return;
+    const record=()=>recordAudienceActivity(auth.client,authId,pathname,route,"view");
+    record();
+    document.addEventListener("visibilitychange",record);
+    return ()=>document.removeEventListener("visibilitychange",record);
+  },[auth.ready,auth.client,authId,pathname]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !auth.ready || auth.team || audienceOptedOut()) return;
     const route = analyticsPageGroup(pathname);
     if (!route || document.visibilityState !== "visible") { lastPath = ""; return; }
-    if (!["plans","profile"].includes(route)) recordConversionVisit(pathname);
     const firstRoute = !initialVitals;
     initialVitals = true;
     if (lastPath !== pathname) { lastPath = pathname; report(route,"page_view"); }
@@ -33,6 +52,7 @@ export function SiteAnalytics() {
     const visibility = () => { if(document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide",flush);document.addEventListener("visibilitychange",visibility);
     return () => { flush(); lcpObserver?.disconnect(); interactionObserver?.disconnect(); shiftObserver?.disconnect(); window.removeEventListener("pagehide",flush); document.removeEventListener("visibilitychange",visibility); };
-  },[pathname]);
+  },[pathname,auth.ready,auth.team]);
   return null;
 }
+

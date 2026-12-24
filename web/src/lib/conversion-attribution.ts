@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CONFIG } from "./config";
 import { BROWSING_CITY_KEY } from "./browsing-city";
 import { store } from "./store";
 const sources = ["google","other_search","chatgpt","gemini","perplexity","other_ai","district","bookmyshow","social","whatsapp","referral","direct_unknown"] as const;
@@ -48,15 +47,104 @@ function stored(): Attribution | null {
     return a && Date.now()-a.at < ttl && Date.now() >= a.at && sources.includes(a.source) && /^[a-z0-9-]{1,60}$/.test(a.city) ? a : null;
   } catch { return null; }
 }
-export function recordConversionVisit(path: string) {
-  if (!conversionEnabled() || stored() || !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) return;
-  const a: Attribution = {source: conversionSource(document.referrer,new URLSearchParams(location.search).get("utm_source") || ""), city: firstKnownCity(conversionCity(path), selectedCity()), at: Date.now()};
-  try { sessionStorage.setItem(key,JSON.stringify(a)); } catch { return; }
-  void fetch(CONFIG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/rpc/record_conversion_visit", {
-    method:"POST",credentials:"omit",keepalive:true,referrerPolicy:"no-referrer",
-    headers:{"Content-Type":"application/json",apikey:CONFIG.supabaseAnonKey,Authorization:"Bearer "+CONFIG.supabaseAnonKey},
-    body:JSON.stringify({p_city:a.city,p_source:a.source})
-  }).catch(()=>{});
+const visitorKey = "mg-audience-visitor-v1";
+const sessionKey = "mg-audience-session-v1";
+const optOutKey = "mg-audience-internal-v1";
+const validUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+export function isLikelyAnalyticsBot(userAgent: string, webdriver = false) {
+  return webdriver || /bot|crawler|spider|slurp|headless|preview|facebookexternalhit|whatsapp\//i.test(userAgent);
+}
+export type AudienceSession = {id:string; at:number; source:Source};
+export function nextAudienceSession(previous: unknown, now: number, source: Source, randomId: () => string): AudienceSession {
+  const s = previous as Partial<AudienceSession> | null;
+  return s && validUuid(s.id) && typeof s.at === "number" && now >= s.at && now-s.at < ttl && sources.includes(s.source as Source)
+    ? {id:s.id,at:now,source:s.source as Source} : {id:randomId(),at:now,source};
+}
+export function audienceOptOut() {
+  try { localStorage.setItem(optOutKey,"1"); return true; } catch { return false; }
+}
+export function audienceOptedOut() {
+  try {
+    if (new URLSearchParams(location.search).get("analytics") === "off") audienceOptOut();
+    return localStorage.getItem(optOutKey) === "1";
+  } catch { return true; }   // fail closed if storage is unavailable
+}
+function visitorId() {
+  try {
+    const existing=localStorage.getItem(visitorKey);
+    if(validUuid(existing)) return existing;
+    const value=crypto.randomUUID();
+    localStorage.setItem(visitorKey,value);
+    return value;
+  } catch { return null; }
+}
+let checkedDevice: {key:string; promise:Promise<boolean>} | null=null;
+export async function syncAudienceDevice(client: SupabaseClient | null, authId: string | null): Promise<boolean> {
+  // Check all signed-in accounts, not only those with an unlocked Admin Desk.
+  if(!conversionEnabled() || !client || isLikelyAnalyticsBot(navigator.userAgent,navigator.webdriver)) return true;
+  const optedOut=audienceOptedOut();
+  if (!authId) return optedOut;
+  const visitor=visitorId();
+  if(!visitor) return true;
+  const checkKey=authId+":"+visitor;
+  if(checkedDevice?.key!==checkKey){
+    const promise=(async()=>{
+      try {
+        const {data,error}=await client.rpc("sync_audience_device",{p_visitor_id:visitor});
+        if(error) throw error;
+        if(data===true) audienceOptOut();
+        return data!==false;
+      } catch {
+        if(checkedDevice?.key===checkKey) checkedDevice=null;
+        return true; // uncertain authenticated role: never collect
+      }
+    })();
+    checkedDevice={key:checkKey,promise};
+  }
+  return (await checkedDevice.promise) || optedOut || audienceOptedOut();
+}
+function audienceContext(path:string, city?:string) {
+  const visitor=visitorId();
+  if(!visitor) return null;
+  try {
+    const now=Date.now();
+    const source=conversionSource(document.referrer,new URLSearchParams(location.search).get("utm_source") || "");
+    const previous=JSON.parse(localStorage.getItem(sessionKey)||"null");
+    const session=nextAudienceSession(previous,now,source,()=>crypto.randomUUID());
+    localStorage.setItem(sessionKey,JSON.stringify(session));
+    const landingCity=firstKnownCity(city,conversionCity(path),selectedCity());
+    // Existing signup/request attribution stays compatible; no old aggregate visit write.
+    sessionStorage.setItem(key,JSON.stringify({source:session.source,city:stored()?.city??landingCity,at:now}));
+    return {visitor,session,city:landingCity};
+  } catch { return null; }
+}
+let lastAudiencePage="";
+export function resetAudiencePage(){lastAudiencePage="";}
+export function recordAudienceActivity(client:SupabaseClient|null,authId:string|null,path:string,route:string,kind:"view"|"join",eventRef?:string,city?:string) {
+  if(!client || !conversionEnabled() || document.visibilityState!=="visible" || audienceOptedOut() || isLikelyAnalyticsBot(navigator.userAgent,navigator.webdriver)) return;
+  const pageKey=path+":"+route+":"+(eventRef||"");
+  if(kind==="view"){
+    if(lastAudiencePage===pageKey) return;
+    lastAudiencePage=pageKey;
+  }
+  const resetFailed=()=>{if(kind==="view"&&lastAudiencePage===pageKey)lastAudiencePage="";};
+  const context=audienceContext(path,city);
+  if(!context){resetFailed();return;}
+  const args={p_hit_id:crypto.randomUUID(),p_visitor_id:context.visitor,p_session_id:context.session.id,p_city:context.city,p_source:context.session.source,p_route:route,p_event_ref:eventRef??null,p_kind:kind};
+  void (async()=>{
+    if(await syncAudienceDevice(client,authId)){resetFailed();return;}
+    // The server re-checks authorization and the internal-browser exclusion.
+    if(!await retryAttributionWrite(()=>client.rpc("record_audience_hit",args),()=>conversionEnabled()&&!audienceOptedOut())) resetFailed();
+  })().catch(resetFailed);
+}
+function currentAttributionSource(): Source {
+  const a=stored();
+  if(a) return a.source;
+  try {
+    const s=JSON.parse(localStorage.getItem(sessionKey)||"null") as AudienceSession|null;
+    if(s&&validUuid(s.id)&&Date.now()>=s.at&&Date.now()-s.at<ttl&&sources.includes(s.source))return s.source;
+  }catch{}
+  return "direct_unknown";
 }
 /** Request attribution deduplicates by request id and checks ownership, so one retry is safe. Visits are not retried; signups are idempotent by account. */
 export async function retryAttributionWrite(write: () => PromiseLike<{error: unknown}>, enabled: () => boolean = conversionEnabled) {
@@ -69,10 +157,11 @@ export async function retryAttributionWrite(write: () => PromiseLike<{error: unk
 export function recordConversionSignup(client: SupabaseClient, city?: string|null) {
   if (!conversionEnabled()) return;
   const a = stored();
-  void retryAttributionWrite(() => client.rpc("record_conversion_signup",{p_city:firstKnownCity(selectedCity(), city, a?.city),p_source:a?.source || "direct_unknown"}));
+  void retryAttributionWrite(() => client.rpc("record_conversion_signup",{p_city:firstKnownCity(selectedCity(), city, a?.city),p_source:currentAttributionSource()}));
 }
 export function recordConversionRequest(client: SupabaseClient, id: number) {
   if (!conversionEnabled()) return;
-  const source = stored()?.source || "direct_unknown";
+  const source = currentAttributionSource();
   void retryAttributionWrite(() => client.rpc("record_conversion_request",{p_request_id:id,p_source:source}));
 }
+

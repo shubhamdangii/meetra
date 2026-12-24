@@ -2,9 +2,10 @@
 // Admin dashboard (2 Dec 2026): one time filter + one city filter for everything, numbers in one line,
 // two simple charts with every value written out, the next events, and hosts by rating. No chart library.
 import { motion } from "framer-motion";
-import { CONVERSION_FIELDS, conversionCityTotals, conversionTotals, type ConversionRow } from "@/lib/conversion-report";
+import { CONVERSION_FIELDS, conversionCityTotals, conversionTotals, type ConversionRow, AUDIENCE_METRICS, audienceRows, requestViewRatio, type AudiencePeriod, type AudienceReport } from "@/lib/conversion-report";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useApp } from "../AppProvider";
+import { audienceOptOut } from "@/lib/conversion-attribution";
 import { ALL_CITIES, LoadError, Empty, cityOpt, cityName, fmtDT, useCall, useRpc } from "./shared";
 
 import type { DashboardEventScope } from "../EventLibrary";
@@ -180,7 +181,7 @@ function RefreshCache() {
 }
 
 const sourceNames: Record<string,string> = {google:"Google",other_search:"Other search",chatgpt:"ChatGPT",gemini:"Gemini",perplexity:"Perplexity",other_ai:"Other AI",district:"District",bookmyshow:"BookMyShow",social:"Social media",whatsapp:"WhatsApp",referral:"Other referral",direct_unknown:"Direct / unknown"};
-function ConversionPanel({city}:{city:string}) {
+function LegacyConversionPanel({city}:{city:string}) {
   const q = useRpc<ConversionRow[]>("conversion_summary",{p_city:city || null});
   const [source,setSource] = useState("");
   const [view,setView] = useState<"city"|"source">("city");
@@ -189,8 +190,8 @@ function ConversionPanel({city}:{city:string}) {
   const totals = conversionTotals(filtered);
   useEffect(() => { const refresh = () => { if (document.visibilityState === "visible") q.reload(); }; window.addEventListener("focus",refresh); return () => window.removeEventListener("focus",refresh); },[q.reload]);
   return <section className="dash-panel">
-    <h4>Acquisition &amp; conversions · last 30 days</h4>
-    <p className="dash-sub">Visits by landing city; signups by known city; seat requests and current confirmed bookings by event city. New tracking only. These are separate activity counts, not a matched user funnel; unknown landing cities are kept separate.</p>
+    <h4>Legacy acquisition counters · last 30 days</h4>
+    <p className="dash-sub">Historical counters may include internal traffic. They cannot be deduplicated and are not included in the new audience totals.</p>
     <label>Source <select value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{Object.entries(sourceNames).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>{" "}<label>Group by <select value={view} onChange={e=>setView(e.target.value as "city"|"source")}><option value="city">City totals</option><option value="source">City and source</option></select></label>{" "}<button type="button" className="btn btn-white btn-sm" onClick={q.reload} disabled={q.loading}>Refresh</button>
     {q.error ? <LoadError label="conversion data" retry={q.reload}/> : q.loading && !q.data ? <p>Loading…</p> : !rows.length ? <Empty>No attributed activity yet.</Empty> :
     <div role="region" aria-label="Conversion results" tabIndex={0} style={{overflowX:"auto"}}>
@@ -200,5 +201,64 @@ function ConversionPanel({city}:{city:string}) {
         <tfoot><tr style={{borderTop:"2px solid #ddd"}}><th scope="row" colSpan={view==="source"?2:1} style={{padding:8}}>Total shown</th>{CONVERSION_FIELDS.map(field=><td key={field}><strong>{totals[field]}</strong></td>)}</tr></tfoot>
       </table>
     </div>}
+  </section>;
+}
+
+
+function ConversionPanel({city}:{city:string}) {
+  const [period,setPeriod]=useState<AudiencePeriod>("30");
+  const [source,setSource]=useState("");
+  const [view,setView]=useState<"city"|"source">("city");
+  const [eventFilter,setEventFilter]=useState("");
+  const [legacy,setLegacy]=useState(false);
+  const [optOutMessage,setOptOutMessage]=useState("");
+  const q=useRpc<AudienceReport>("audience_report",{p_period:period,p_city:city||null,p_source:source||null});
+  useEffect(()=>{const refresh=()=>{if(document.visibilityState==="visible")q.reload();};window.addEventListener("focus",refresh);return()=>window.removeEventListener("focus",refresh);},[q.reload]);
+  const data=q.data;
+  const rows=audienceRows(data?.groups??[],view);
+  const currentEventFilter=(data?.events??[]).some(e=>e.event_ref===eventFilter)?eventFilter:"";
+  const matchingEvents=(data?.events??[]).filter(e=>!currentEventFilter||e.event_ref===currentEventFilter);
+  const cell={padding:"8px 10px",borderBottom:"1px solid #e6e8dd",whiteSpace:"nowrap" as const};
+  const number=(n:number)=>Number(n||0).toLocaleString("en-IN");
+  return <section className="dash-panel" aria-labelledby="audience-heading">
+    <h4 id="audience-heading">Audience &amp; event analytics</h4>
+    <p className="dash-sub">Traffic since the tracking upgrade. Unique visitors are estimated by browser, visits use 30-minute inactivity sessions. Returning visitors have 2+ visits in the selected period.</p>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
+      <label>Period <select value={period} onChange={e=>setPeriod(e.target.value as AudiencePeriod)}><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
+      <label>Source <select value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{Object.entries(sourceNames).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>
+      <label>Group by <select value={view} onChange={e=>setView(e.target.value as "city"|"source")}><option value="city">City totals</option><option value="source">City and source</option></select></label>
+      <button type="button" className="btn btn-white btn-sm" onClick={q.reload} disabled={q.loading}>Refresh</button>
+    </div>
+    <div style={{background:"#f2f5e8",borderRadius:12,padding:12,marginBottom:14}}>
+      <b>Admin &amp; QA traffic excluded</b>
+      <p className="dash-sub" style={{margin:"4px 0 8px"}}>Signed-in internal accounts and recognized team browsers are excluded. Before logged-out testing in a new or private browser, open <a href="/?analytics=off">this opt-out link</a> there. Copy its URL to the test device.</p>
+      <button className="btn btn-white btn-sm" type="button" onClick={()=>setOptOutMessage(audienceOptOut()?"This browser is excluded from audience tracking.":"Could not save exclusion. Check browser storage.")}>Exclude this browser</button>
+      {optOutMessage&&<p role="status" className="dash-sub">{optOutMessage}</p>}
+    </div>
+    {q.error?<LoadError label="audience analytics" retry={q.reload}/>:q.loading&&!data?<p role="status">Loading analytics…</p>:data&&<>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(132px,1fr))",gap:8,marginBottom:18}}>
+        {AUDIENCE_METRICS.map(([key,label])=><div key={key} style={{background:"#f2f5e8",padding:12,borderRadius:12}}><small>{label}</small><div style={{fontSize:"clamp(22px,3vw,32px)",fontWeight:800,lineHeight:1.2}}>{number(data.totals[key])}</div></div>)}
+        <div style={{background:"#f2f5e8",padding:12,borderRadius:12}}><small>Tracked signups</small><div style={{fontSize:"clamp(22px,3vw,32px)",fontWeight:800,lineHeight:1.2}}>{number(data.signups)}</div></div>
+      </div>
+      <h4>Audience by city {view==="source"?"and source":""}</h4>
+      <p className="dash-sub">Cities are selected or event cities, not GPS location. Totals deduplicate browsers across city/source rows.</p>
+      {rows.length?<div role="region" aria-label="Audience by city" tabIndex={0} style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",textAlign:"left",minWidth:550}}>
+          <thead><tr>{["City",...(view==="source"?["Source"]:[]),...AUDIENCE_METRICS.map(([,label])=>label)].map(label=><th key={label} scope="col" style={cell}>{label}</th>)}</tr></thead>
+          <tbody>{rows.map(row=><tr key={row.city+":"+row.source}><td style={cell}>{row.city==="unknown"?"Unknown":cityName(row.city)}</td>{view==="source"&&<td style={cell}>{sourceNames[row.source]??row.source}</td>}{AUDIENCE_METRICS.map(([key])=><td key={key} style={cell}>{number(row[key])}</td>)}</tr>)}</tbody>
+        </table>
+      </div>:<Empty>No new audience traffic for this filter.</Empty>}
+      <h4 style={{marginTop:20}}>Event performance</h4>
+      <label>Event <select value={currentEventFilter} onChange={e=>setEventFilter(e.target.value)} style={{maxWidth:"100%"}}><option value="">All events</option>{data.events.map(e=><option key={e.event_ref} value={e.event_ref}>{e.title} · {cityName(e.city)} · {e.event_date}</option>)}</select></label>
+      <p className="dash-sub">Joiners are distinct browsers that tapped Join. Requests count booking records created in the period, confirmed and paid show their current status. Requests per visitor is an activity ratio, not a matched conversion funnel. Older or untracked requests may have no recorded visit.</p>
+      {matchingEvents.length?<div role="region" aria-label="Event performance" tabIndex={0} style={{overflowX:"auto"}}>
+        <table style={{width:"100%",borderCollapse:"collapse",textAlign:"left",minWidth:960}}>
+          <thead><tr>{["Event","Unique visitors","Page views","Joiners","Requests","Confirmed","Paid","Creator approved","Confirmed seats","Requests / visitors"].map(label=><th key={label} scope="col" style={cell}>{label}</th>)}</tr></thead>
+          <tbody>{matchingEvents.map(e=><tr key={e.event_ref}><td style={{...cell,whiteSpace:"normal",minWidth:180}}><b>{e.title}</b><div className="muted">{cityName(e.city)} · {e.event_date}</div></td>{(["unique_visitors","page_views","joiners","requests","confirmed","paid","creators","confirmed_seats"] as const).map(key=><td key={key} style={cell}>{number(e[key])}</td>)}<td style={cell}>{requestViewRatio(e.requests,e.unique_visitors)}</td></tr>)}</tbody>
+        </table>
+      </div>:<Empty>No event activity for this filter.</Empty>}
+    </>}
+    <button type="button" className="btn btn-white btn-sm" style={{marginTop:16}} onClick={()=>setLegacy(v=>!v)} aria-expanded={legacy}>{legacy?"Hide legacy counters":"Show legacy counters"}</button>
+    {legacy&&<LegacyConversionPanel city={city}/>}
   </section>;
 }
