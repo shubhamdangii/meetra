@@ -10,7 +10,7 @@ if(parent!==window && /^TEST-\d+-[a-f0-9-]+$/.test(orderId)){
  const image=document.querySelector("img");
  by("amount").textContent="₹"+item.amount;
  by("payee").textContent=item.payee||"Minglos · Demo recipient";
- image.src=item.qr;image.hidden=false;
+
  const action=(label,fn)=>{const btn=document.createElement("button");btn.textContent=label;btn.onclick=fn;by("actions").append(btn)};
  const finish=()=>action("Close demo",()=>emit("modal_close"));
  const end=()=>{clearTimeout(timer);image.hidden=true;by("actions").replaceChildren()};
