@@ -1,14 +1,15 @@
 # TESTING.md
 
 ## BollyTech refund/rebooking candidate (24 Dec 2026, QA branch only, NOT live)
-- [x] Guest single/table2/table4 invalid OCR refusal, valid receipt, screenshot upload, simulated staff rejection and corrected OCR/resubmission, review and simulated verified entry pass - isolated Chromium and iPhone WebKit, all six scenarios PASS in Actions #51477672325.
-- [x] Disposable DB current rejoin/cancellation chain, preserved proof and unique refs, actual simulated credit/refund reconciliation and independent attempt IDs; replacement authorization/stale tokens/hash preservation - PASS #51477672325.
-- [x] Frozen event quarter boundaries, verified-credit 60-minute grace, event start override, exact paise, organizer and legacy full refund, private helper authorization - disposable DB PASS #51477672325.
-- [ ] Prospective assent per attempt / immutable server snapshot / owner-only activation / legacy and other-event preservation - draft; isolated DB validation pending.
-- [ ] Exact server cancellation quote and guarded confirmation, reviewed actual-credit timestamp, partial/no-refund disposition, unresolved review and fresh rebook - not implemented/tested together.
-- [ ] Actual staff browser rejection/review chain, city-admin role, independent concurrent-session tests - pending; no real booking/payment/pass/refund.
-- [ ] Full legacy regression - FAILED #51477672325 (Chromium 30/93, WebKit 19/93; all scenarios retained); fix only evidenced fixture defects or approved genuine bugs.
-- [ ] Combined production DB migration and Pages release, mobile/desktop published verification - NOT attempted. No real-account notification chains or payment operations authorized.
+- [x] Guest single/table2/table4 invalid OCR refusal, valid receipt, screenshot upload, simulated staff rejection/corrected OCR, review and simulated verified entry pass: all six isolated Chromium/iPhone WebKit scenarios PASS in Actions #51487258940.
+- [x] Disposable DB current rejoin/cancellation chain, preserved proof, actual simulated credit/refund, independent IDs; replacement authorization/stale tokens/hash preservation. Verified again locally with pinned SQL.
+- [x] Frozen exact event quarter boundaries, verified-credit 60-minute grace, event start override, exact paise, organizer and legacy full refund/private helper. Local disposable PGlite PASS; fixed-window arithmetic wrapper retained.
+- [x] Phase 3B.1 prospective assent and immutable per-attempt server snapshot, owner activation guard, legacy/other-event preservation. Local isolated PGlite PASS after fixing duplicate `legacy` declaration (CI #51487258940 DB failed to parse before tests).
+- [x] Phase 3B.2a draft: server-owned quote, stale QR and rejected-proof changes require fresh confirmation, cancellation reason retained, exact verified credit vs unresolved vs unopened, immutable server cancellation timestamp, role/ownership, whole-event organizer/decline and unopened system expiry, old verification action refuses missing actual bank time, no pass after cancellation. Local PGlite full suite PASS; independent review found and then verified correction of whole-event/decline coverage. No activation row or production migration.
+- [ ] Staff receipt action with verified actual bank credit time and current proof token, authoritative late-credit and partial/no-refund settlement, unique refs, prior unresolved review/rejoin guard, organizer snapshot statuses/event reopen safety, tier-boundary stale RPC tests, guest and staff UI: pending.
+- [ ] Actual staff browser rejection/review chain, city-admin role and real separate-session PostgreSQL concurrency tests: pending; no actual bookings/payments/passes/refunds.
+- [ ] Full legacy regression FAILED #51487258940 (Chromium 34/93, WebKit 24/93; all scenarios retained, uncaught game-page error remains). Corrected only evidenced outdated History region name; full CI pending. Do not dismiss unrelated failures.
+- [ ] Combined production DB migration and Pages release, published mobile/desktop verification: NOT attempted. No real-account notification chains or payment operations authorized.
 
 ## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
 - [x] Events can start minutes from now (create and edit), any booking close time up to the start, empty = open until the start _(admin/host)_ - **PASS**: `npm run test:event-times` (21/21, rolled back); `npm run test:unit` (2/2)

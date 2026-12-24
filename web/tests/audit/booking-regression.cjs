@@ -1114,7 +1114,7 @@ let passed=0;const failures=[];
    await expect(cancellationCard).toContainText('Booking cancelled');
    if(process.env.REACTION_SHOTS) await cancellationCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'cancel-card.png'),animations:'disabled'});
    await cancellationCard.getByRole('button',{name:'Got it'}).click();
-   const cancelled = page.getByRole('region', {name:'Cancelled bookings', exact:true});
+   const cancelled = page.getByRole('region', {name:'Closed bookings', exact:true});
    await expect(cancelled).toContainText('Boards & Chai');
    await expect(cancelled).toContainText('This booking no longer holds a seat.');
    await expect(cancelled.getByRole('link', {name:/pass|chat/i})).toHaveCount(0);

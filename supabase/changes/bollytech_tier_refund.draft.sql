@@ -5,17 +5,14 @@
 -- previously advertised full verified-credit refund, not the prospective tiers.
 -- The caller must obtain the immutable accepted policy and enforce ownership,
 -- event/booking locks, proof/reconciliation safeguards and quote freshness.
-create function private.bollytech_refund_policy_quote(
+create function private.bollytech_refund_policy_quote_window(
   p_plan_ref text, p_policy_version text, p_verified_amount_paise bigint,
   p_actual_credit_at timestamptz, p_cancelled_at timestamptz,
-  p_organizer_cancelled boolean
+  p_organizer_cancelled boolean, p_listed_at timestamptz, p_starts_at timestamptz
 ) returns table(deduction_percent integer, deduction_paise bigint, refund_paise bigint)
 language plpgsql immutable security invoker set search_path=''
 as $function$
 declare
-  -- Original approval timestamp from the audit record; never edited timestamps.
-  v_listed constant timestamptz := '2026-12-23 09:20:40.197974+00';
-  v_starts constant timestamptz := '2026-12-26 13:30:00+00';
   v_elapsed numeric;
   v_duration numeric;
 begin
@@ -23,7 +20,8 @@ begin
     or (p_policy_version is not null and p_policy_version <> 'bollytech-tier-v1')
     or p_verified_amount_paise is null or p_verified_amount_paise < 0
     or p_cancelled_at is null or not isfinite(p_cancelled_at)
-    or p_cancelled_at < v_listed or p_organizer_cancelled is null then
+    or p_listed_at is null or p_starts_at is null or not isfinite(p_listed_at) or not isfinite(p_starts_at)
+    or p_starts_at<=p_listed_at or p_cancelled_at < p_listed_at or p_organizer_cancelled is null then
     raise exception 'Invalid or unresolved BollyTech refund quote inputs' using errcode='22023';
   end if;
   if p_verified_amount_paise=0 then
@@ -33,7 +31,7 @@ begin
     deduction_percent:=0;
   else
     if p_actual_credit_at is not null and
-      (not isfinite(p_actual_credit_at) or p_actual_credit_at < v_listed
+      (not isfinite(p_actual_credit_at) or p_actual_credit_at < p_listed_at
        or p_actual_credit_at > p_cancelled_at) then
       raise exception 'Verified credit timing requires reconciliation' using errcode='22023';
     end if;
@@ -46,10 +44,10 @@ begin
       if p_actual_credit_at is null then
         raise exception 'Verified actual credit time required' using errcode='22023';
       end if;
-      v_elapsed:=extract(epoch from p_cancelled_at-v_listed);
-      v_duration:=extract(epoch from v_starts-v_listed);
+      v_elapsed:=extract(epoch from p_cancelled_at-p_listed_at);
+      v_duration:=extract(epoch from p_starts_at-p_listed_at);
       deduction_percent:=case
-        when p_cancelled_at>=v_starts then 100
+        when p_cancelled_at>=p_starts_at then 100
         when p_cancelled_at-p_actual_credit_at<=interval '60 minutes' then 0
         when v_elapsed*4<v_duration then 0
         when v_elapsed*2<v_duration then 25
@@ -63,4 +61,16 @@ begin
   return next;
 end;
 $function$;
-revoke all on function private.bollytech_refund_policy_quote(text,text,bigint,timestamptz,timestamptz,boolean) from public,anon,authenticated;
+revoke all on function private.bollytech_refund_policy_quote_window(text,text,bigint,timestamptz,timestamptz,boolean,timestamptz,timestamptz) from public,anon,authenticated,service_role;
+
+-- Fixed-window wrapper retains the original audited arithmetic contract.
+create function private.bollytech_refund_policy_quote(
+  p_plan_ref text,p_policy_version text,p_verified_amount_paise bigint,
+  p_actual_credit_at timestamptz,p_cancelled_at timestamptz,p_organizer_cancelled boolean
+) returns table(deduction_percent integer,deduction_paise bigint,refund_paise bigint)
+language sql immutable security invoker set search_path='' as $$
+ select * from private.bollytech_refund_policy_quote_window(p_plan_ref,p_policy_version,p_verified_amount_paise,
+   p_actual_credit_at,p_cancelled_at,p_organizer_cancelled,'2026-12-23 09:20:40.197974+00'::timestamptz,'2026-12-26 13:30:00+00'::timestamptz)
+$$;
+revoke all on function private.bollytech_refund_policy_quote(text,text,bigint,timestamptz,timestamptz,boolean) from public,anon,authenticated,service_role;
+
