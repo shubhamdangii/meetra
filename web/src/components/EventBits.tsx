@@ -36,23 +36,37 @@ export function Faces({ a, size = 36, expandable = true }: { a: Attendees; size?
 }
 
 /** Confirmed bookings only; never fabricate profiles for unnamed plus-ones. */
-export function WhoComing({ planRef, compact = false, representative }: { planRef: string; representative?: { avatarStrip: string; offlineGuests: number }; seats?: number; compact?: boolean }) {
+export function WhoComing({ planRef, compact = false, seats, representative }: { planRef: string; representative?: { avatarStrip: string; offlineGuests: number }; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
   if (!Number.isInteger(attendees.count) || attendees.count < 0) return null;
-  if (representative) return <RepresentativeGuests count={attendees.count + representative.offlineGuests} src={representative.avatarStrip} />;
+  if (representative) {
+    const count = attendees.count + representative.offlineGuests;
+    if (!count) return <section id="going" className="event-guest-preview is-small guest-empty">
+      <h3 className="guest-preview-title">Who&apos;s coming</h3>
+      <span>Be the first</span>
+    </section>;
+    const limit = seats && seats > 0 ? Math.min(14, Math.max(1, Math.floor(seats * 0.4))) : 14;
+    return <RepresentativeGuests key={planRef} planRef={planRef} count={count} limit={limit}
+      offline={representative.offlineGuests} src={representative.avatarStrip} />;
+  }
   if (!attendees.count) return null;
   return <GuestPreview key={planRef} a={attendees} />;
 }
 
-function RepresentativeGuests({ count, src }: { count: number; src: string }) {
+function RepresentativeGuests({ planRef, count, limit, offline, src }: {
+  planRef: string; count: number; limit: number; offline: number; src: string;
+}) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
   const reduceMotion = useReducedMotion();
-  const remaining = count - 14;
-  return <section id="going" className="event-guest-preview">
+  const shown = Math.min(limit, count);
+  const remaining = count - shown;
+  // Stable per event, even when the booking query refreshes.
+  const start = offline ? 0 : Array.from(planRef).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 14, 0);
+  return <section id="going" className={shown <= 3 ? "event-guest-preview is-small" : "event-guest-preview"}>
     <h3 className="guest-preview-title">Who&apos;s coming
       <button type="button" aria-label="About representative avatars" aria-expanded={open}
         aria-controls={noteId} onClick={() => setOpen(v => !v)}>
@@ -61,10 +75,12 @@ function RepresentativeGuests({ count, src }: { count: number; src: string }) {
         </svg>
       </button>
     </h3>
-    <motion.div className="guest-preview-line" initial={reduceMotion ? false : "rest"}
+    <motion.div className="guest-preview-line" data-fit={remaining ? "more" : "exact"}
+      aria-label={`${count} confirmed ${count === 1 ? "guest" : "guests"}, illustrative avatars`} role="group"
+      style={{ ["--shown" as string]: shown }} initial={reduceMotion ? false : "rest"}
       whileInView="shown" viewport={{ once: true, amount: 0.5 }}>
-      {Array.from({ length: 14 }, (_, i) =>
-        <motion.img key={i} src={src} alt="" draggable={false} style={{ objectPosition: `${100 * i / 13}% center` }}
+      {Array.from({ length: shown }, (_, i) =>
+        <motion.img key={i} src={src} alt="" draggable={false} style={{ objectPosition: `${100 * ((start + i) % 14) / 13}% center` }}
           variants={reduceMotion ? undefined : {
             rest: { y: 5, scale: .92 },
             shown: { y: 0, scale: 1, transition: { delay: i * .022, type: "spring", stiffness: 360, damping: 22 } },
@@ -78,7 +94,8 @@ function RepresentativeGuests({ count, src }: { count: number; src: string }) {
       </strong>}
     </motion.div>
     <div id={noteId} hidden={!open} className="guest-preview-note">
-      These 14 avatars are fictional. {count} guests are confirmed, including offline bookings reported by the organizer. +{remaining} counts guests beyond the first 14.
+      These avatars are fictional. {count} {count === 1 ? "guest is" : "guests are"} confirmed{offline > 0 ? ", including offline bookings reported by the organizer" : ""}.
+      {remaining > 0 && ` +${remaining} means ${remaining} more ${remaining === 1 ? "guest" : "guests"}.`}
       {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
     </div>
   </section>;
