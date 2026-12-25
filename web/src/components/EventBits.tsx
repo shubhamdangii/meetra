@@ -35,13 +35,13 @@ export function Faces({ a, size = 36, expandable = true }: { a: Attendees; size?
 }
 
 /** Confirmed bookings only; never fabricate profiles for unnamed plus-ones. */
-export function WhoComing({ planRef, compact = false, avatarStrip }: { planRef: string; avatarStrip?: string; seats?: number; compact?: boolean }) {
+export function WhoComing({ planRef, compact = false, representative }: { planRef: string; representative?: { avatarStrip: string; offlineGuests: number }; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
   if (!Number.isInteger(attendees.count) || attendees.count < 0) return null;
-  if (avatarStrip) return <RepresentativeGuests count={attendees.count} src={avatarStrip} />;
+  if (representative) return <RepresentativeGuests count={attendees.count + representative.offlineGuests} src={representative.avatarStrip} />;
   if (!attendees.count) return null;
   return <GuestPreview key={planRef} a={attendees} />;
 }
@@ -49,6 +49,7 @@ export function WhoComing({ planRef, compact = false, avatarStrip }: { planRef: 
 function RepresentativeGuests({ count, src }: { count: number; src: string }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
+  const remaining = count - PREVIEW_LIMIT;
   return <section id="going" className="event-guest-preview">
     <h3 className="guest-preview-title">Who&apos;s coming
       <button type="button" aria-label="About representative avatars" aria-expanded={open}
@@ -60,10 +61,10 @@ function RepresentativeGuests({ count, src }: { count: number; src: string }) {
     </h3>
     <div className="guest-preview-line">
       <img src={src} alt="Seven illustrative avatars" width={660} height={124}/>
-      <strong aria-live="polite">{count} going</strong>
+      {remaining > 0 && <strong aria-live="polite" aria-label={`${remaining} more guests`}>+{remaining}</strong>}
     </div>
     <div id={noteId} hidden={!open} className="guest-preview-note">
-      These seven avatars are fictional. They don’t show who booked. The number is the total confirmed guest count, including group bookings.
+      These seven avatars are fictional. The photos and letters don’t identify guests. {count} guests are confirmed, including offline registrations reported by the organizer. The + number counts guests beyond the first seven.
       {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
     </div>
   </section>;
