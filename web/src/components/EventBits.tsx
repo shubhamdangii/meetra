@@ -40,9 +40,27 @@ export function WhoComing({ planRef, compact = false }: { planRef: string; seats
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
-  return <div className="who-coming">
-    {attendees.count > 0 ? <><Faces key={planRef} a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
-  </div>;
+  if (attendees.count <= 0) return null;
+  return <GuestPreview key={planRef} a={attendees} />;
+}
+
+const PREVIEW_LIMIT = 7;
+
+function GuestPreview({ a }: { a: Attendees }) {
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const photos = a.photos
+    .filter((url): url is string => !!url?.trim() && !failed.has(url))
+    .slice(0, Math.min(PREVIEW_LIMIT, a.count));
+  const remaining = a.count - photos.length;
+
+  return <section id="going" className="event-guest-preview">
+    <h3>Who&apos;s coming</h3>
+    <div className="event-guest-row" role="img" aria-label={`${a.count} confirmed ${a.count === 1 ? "guest" : "guests"}`}>
+      {photos.map((url, i) => <img key={`${i}:${url}`} src={url} alt="" loading="lazy" referrerPolicy="no-referrer"
+        onError={() => setFailed(prev => new Set(prev).add(url))} />)}
+      {remaining > 0 && <span>+{remaining}</span>}
+    </div>
+  </section>;
 }
 
 /* ---------- exact location (server decides who sees it) ---------- */
