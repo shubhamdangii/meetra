@@ -40,7 +40,7 @@ export function WhoComing({ planRef, compact = false }: { planRef: string; seats
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
-  if (attendees.count <= 0) return null;
+  if (!Number.isInteger(attendees.count) || attendees.count <= 0) return null;
   return <GuestPreview key={planRef} a={attendees} />;
 }
 
@@ -48,8 +48,8 @@ const PREVIEW_LIMIT = 7;
 
 function GuestPreview({ a }: { a: Attendees }) {
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
-  const photos = a.photos
-    .filter((url): url is string => !!url?.trim() && !failed.has(url))
+  const photos = (Array.isArray(a.photos) ? a.photos : [])
+    .filter((url): url is string => typeof url === "string" && !!url.trim() && !failed.has(url))
     .slice(0, Math.min(PREVIEW_LIMIT, a.count));
   const remaining = a.count - photos.length;
 
