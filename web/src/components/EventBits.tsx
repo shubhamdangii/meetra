@@ -44,30 +44,29 @@ export function WhoComing({ planRef, compact = false, seats, representative }: {
   if (!Number.isInteger(attendees.count) || attendees.count < 0) return null;
   if (representative) {
     const count = attendees.count + representative.offlineGuests;
-    if (!count) return <section id="going" className="event-guest-preview is-small guest-empty">
-      <h3 className="guest-preview-title">Who&apos;s coming</h3>
-      <span>Be the first</span>
-    </section>;
+    const minimum = seats && seats > 0 ? Math.max(1, Math.floor(seats * 0.3)) : 1;
     const limit = seats && seats > 0 ? Math.min(14, Math.max(1, Math.floor(seats * 0.4))) : 14;
-    return <RepresentativeGuests key={planRef} planRef={planRef} count={count} limit={limit}
+    return <RepresentativeGuests key={planRef} planRef={planRef} count={count} limit={limit} minimum={minimum}
       offline={representative.offlineGuests} src={representative.avatarStrip} />;
   }
   if (!attendees.count) return null;
   return <GuestPreview key={planRef} a={attendees} />;
 }
 
-function RepresentativeGuests({ planRef, count, limit, offline, src }: {
-  planRef: string; count: number; limit: number; offline: number; src: string;
+function RepresentativeGuests({ planRef, count, limit, minimum, offline, src }: {
+  planRef: string; count: number; limit: number; minimum: number; offline: number; src: string;
 }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
   const reduceMotion = useReducedMotion();
-  const shown = Math.min(limit, count);
-  const remaining = count - shown;
+  const shown = Math.min(limit, Math.max(minimum, count));
+  const remaining = Math.max(0, count - shown);
   // Stable per event, even when the booking query refreshes.
   const start = offline ? 0 : Array.from(planRef).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 14, 0);
-  return <section id="going" className={shown <= 3 ? "event-guest-preview is-small" : "event-guest-preview"}>
-    <h3 className="guest-preview-title">Who&apos;s coming
+  return <section id="going" className={shown <= 6 && !remaining ? "event-guest-preview is-small" : "event-guest-preview"}>
+    <h3 className="guest-preview-title"><span>Who&apos;s coming
+        {shown > count && <small>Illustrative avatars</small>}
+      </span>
       <button type="button" aria-label="About representative avatars" aria-expanded={open}
         aria-controls={noteId} onClick={() => setOpen(v => !v)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
