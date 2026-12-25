@@ -12,7 +12,7 @@ const picture="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w
 const params=new URLSearchParams(location.search);
 document.body.dataset.ready="yes"; const total=Number(params.get('count')||60);
 const photos=Array.from({length:Number(params.get("photos") ?? total)},(_,i)=>i%3===1?null:i===2?'missing.png':picture);
-function useAttendees(){return {attendees:{count:total,photos},error:false,reload(){}}}
+function useAttendees(){return {attendees:params.has('empty') ? {} : {count:total,photos:params.has('missing') ? undefined : photos},error:false,reload(){}}}
 ${part}
 createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture"/>);`;
 process.chdir(dir);
@@ -42,6 +42,11 @@ try{for (const width of [320,390,768,1440]){
    assert.equal(await card.locator('img').count(),shown);
    assert.equal(await card.locator('.event-guest-row').textContent(),more);
  }
+ await p.goto(url+'?count=6&missing');
+ assert.equal(await card.locator('span').innerText(),'+6');
+ await p.goto(url+'?empty');
+ await p.waitForSelector('body[data-ready=yes]');
+ assert.equal(await card.count(),0);
  await p.goto(url+'?count=0');
  await p.waitForSelector('body[data-ready=yes]');
  assert.equal(await card.count(),0);
