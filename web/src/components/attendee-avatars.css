@@ -75,14 +75,22 @@
   background: transparent;
   cursor: pointer;
 }
-.guest-preview-line { display: flex; align-items: center; gap: 10px; }
+.guest-preview-line { display: flex; align-items: center; gap: 0; }
 .guest-preview-line img { width: 0; min-width: 0; max-width: 280px; height: auto; flex: 1; }
 .guest-preview-line strong {
   white-space: nowrap;
-  font-size: clamp(12px, 4.6cqi, 16px);
+  font-size: clamp(12px, 4.2cqi, 15px);
   background: #ecfacb;
   color: #30420d;
-  padding: 8px 10px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  position: relative;
+  width: min(16cqi, 52px);
+  aspect-ratio: 1;
+  margin-left: max(-12px, -3cqi);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #dedbd0;
   border-radius: 999px;
 }
 .guest-preview-note { margin-top: 10px; font-size: 13px; line-height: 1.5; }
