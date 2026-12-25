@@ -7,7 +7,7 @@ const eventPage=fs.readFileSync(path.join(web,'src/components/pages/EventPage.ts
 assert.doesNotMatch(eventPage,/CommunityIllustration|community-avatar-illustrations/);
 const src=fs.readFileSync(path.join(web,'src/components/EventBits.tsx'),'utf8');
 const part=src.slice(src.indexOf('const AVATAR_COLORS'),src.indexOf('/* ---------- exact location'));
-const fixture=`import React,{useState,useId} from "react"; import {createRoot} from "react-dom/client";
+const fixture=`import {motion,useReducedMotion} from "framer-motion"; import React,{useState,useId} from "react"; import {createRoot} from "react-dom/client";
 const picture="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><rect width="36" height="36" fill="orange"/></svg>');
 const params=new URLSearchParams(location.search);
 document.body.dataset.ready="yes"; const total=Number(params.get('count')||60);
@@ -61,7 +61,17 @@ try{for (const width of [320,390,768,1440]){
    await p.goto(url+'?bolly&count='+count);
    assert.equal(await card.locator('strong').innerText(),'+'+(count+60-14));
    await p.waitForFunction(()=>document.images[0]?.naturalWidth>0);
-   assert.ok(await card.locator('img').evaluate(i=>i.width>100));
+   const row = card.locator('.guest-preview-line');
+   const stats = await row.evaluate(el=>{
+     const imgs = Array.from(el.querySelectorAll('img'));
+     const last = el.querySelector('strong');
+     return [imgs.length, imgs.every(i=>i.complete && i.naturalWidth===1736 && i.offsetWidth>=18),
+       imgs[0].offsetLeft, last.offsetLeft + last.offsetWidth - el.clientWidth,
+       Math.abs(imgs[0].offsetTop - imgs[13].offsetTop)];
+   });
+   assert.equal(stats[0],14);
+   assert.ok(stats[1]);
+   assert.ok(Math.abs(stats[2])<=1 && Math.abs(stats[3])<=1 && stats[4]<=1);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    const info=card.getByRole('button',{name:'About representative avatars'});
    await info.click();
