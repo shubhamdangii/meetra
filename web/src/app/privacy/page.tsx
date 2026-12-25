@@ -16,6 +16,9 @@ export default function Page() {
       <section className="sec" style={{maxWidth: 760, margin: "0 auto", lineHeight: 1.7, overflowWrap: "anywhere"}}>
         <h2 style={{marginTop: "1.5rem"}}>Information we handle</h2>
         <p>Profile and booking-request information is stored using access controls. The platform also keeps saved plans and swipe preferences in your browser. Your private profile information is available to you, the hosts of plans you request and the Minglos team according to access rules. Public profile visibility is controlled by the platform’s profile settings.</p>
+        <h2 style={{marginTop: "1.5rem"}} id="event-avatars">Event avatars and guest counts</h2>
+        <p>On the BollyTech event page, the seven avatars in “Who’s coming” are AI-generated illustrations. They do not identify guests or use their profile photos. The number shows the total confirmed guest count recorded by Minglos, including seats in group bookings. The avatars do not add to that count.</p>
+        <p>Other event pages may show available profile photos of confirmed guests. A plus sign shows how many more guests are confirmed beyond the photos shown.</p>
         <h2 style={{marginTop: "1.5rem"}}>Bookings and payment records</h2>
         <p>We use request status, party size, payment amount, payment status and refund status to manage bookings, issue passes and investigate payment problems. Online checkout providers process payment details under their own privacy policies.</p>
         <h2 style={{marginTop: "1.5rem"}}>Website analytics</h2>
