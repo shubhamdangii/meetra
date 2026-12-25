@@ -17,8 +17,9 @@ ${part.replace('process.env.NEXT_PUBLIC_BASE_PATH','""')}
 createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture" representative={params.has("bolly")?{avatarStrip:"avatars.svg",offlineGuests:60}:undefined}/>);`;
 process.chdir(dir);
 const avatars=fs.readFileSync(path.join(web,'public/images/events/bollytech-bhilwara-20261226/avatars.svg'),'utf8');
-assert.equal(avatars.match(/<image /g).length,5);
-assert.equal(avatars.match(/<text /g).length,2);
+assert.equal(avatars.match(/<image /g).length,14);
+assert.equal(avatars.match(/<text /g).length,26);
+assert.equal([...avatars.matchAll(/>([A-Z])<\/text>/g)].map(m=>m[1]).sort().join(''),'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 assert.match(eventPage,/representative=\{bolly \? \{[^}]*\$\{[^}]*\}[^}]*offlineGuests: 60/);
 fs.writeFileSync('avatars.svg',avatars);
 fs.writeFileSync('fixture.js',ts.transpileModule(fixture,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText);
@@ -58,7 +59,7 @@ try{for (const width of [320,390,768,1440]){
  console.log('PASS '+width+'px: overlap, overflow count, missing photos, empty event');
  for(const count of [0,1,2,60,90]){
    await p.goto(url+'?bolly&count='+count);
-   assert.equal(await card.locator('strong').innerText(),'+'+(count+60-7));
+   assert.equal(await card.locator('strong').innerText(),'+'+(count+60-40));
    await p.waitForFunction(()=>document.images[0]?.naturalWidth>0);
    assert.ok(await card.locator('img').evaluate(i=>i.width>100));
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
