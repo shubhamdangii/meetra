@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   title: { default: HOME_TITLE, template: `%s · ${CONFIG.brand}` },
   description: HOME_DESCRIPTION,
   // Public domain ownership verification for Bing Webmaster Tools (production only).
-  ...(process.env.NEXT_PUBLIC_APP_ENV === "staging" ? {} : { verification: { other: { "msvalidate.01": "FF573069AF6A22CFF5E8AF1E65DB9DCF" } } }),
+  ...(process.env.NEXT_PUBLIC_APP_ENV === "staging" ? {} : { verification: { other: { "msvalidate.01": "FF573069AF6A22CFF5E8AF1E65DB9DCF", "facebook-domain-verification": "wvexcpxep0cmfna70xrho63p6z52r4" } } }),
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
