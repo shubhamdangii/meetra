@@ -64,10 +64,9 @@ function RepresentativeGuests({ planRef, count, limit, minimum, offline, src }: 
   // Stable per event, even when the booking query refreshes.
   const start = offline ? 0 : Array.from(planRef).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 14, 0);
   return <section id="going" className={shown <= 6 && !remaining ? "event-guest-preview is-small" : "event-guest-preview"}>
-    <h3 className="guest-preview-title"><span>Who&apos;s coming
-        {shown > count && <small>Illustrative avatars</small>}
-      </span>
+    <h3 className="guest-preview-title">Who&apos;s coming
       <button type="button" aria-label="About representative avatars" aria-expanded={open}
+        title={`Illustrative avatars · ${count} confirmed ${count === 1 ? "guest" : "guests"}`}
         aria-controls={noteId} onClick={() => setOpen(v => !v)}>
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
           <circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 5.5v1.8"/>

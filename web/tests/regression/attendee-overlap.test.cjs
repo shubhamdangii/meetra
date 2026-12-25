@@ -65,10 +65,15 @@ try{for (const width of [320,390,768,1440]){
    assert.equal(await card.locator('strong').count(),extra?1:0);
    if(extra) assert.equal(await card.locator('strong').innerText(),'+'+extra);
    assert.doesNotMatch(await card.innerText(),/Be the first/);
-   assert.equal(await card.locator('small').count(),count<shown?1:0);
+   assert.equal((await card.locator('h3').innerText()).trim(), "Who's coming");
+   assert.doesNotMatch(await card.innerText(), /Illustrative avatars/i);
+   assert.equal(await card.locator('.guest-preview-note').isVisible(),false);
    await card.getByRole('button').click();
    assert.ok((await card.innerText()).includes(count+(count===1?' guest is':' guests are')+' confirmed'));
    assert.doesNotMatch(await card.innerText(),/offline bookings/);
+   assert.match(await card.innerText(),/avatars are fictional/);
+   await card.getByRole('button').click();
+   assert.equal(await card.locator('.guest-preview-note').isVisible(),false);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  for(const count of [0,1,2,60,90]){
