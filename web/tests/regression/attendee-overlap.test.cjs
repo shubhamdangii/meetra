@@ -3,6 +3,8 @@ const {chromium}=require('playwright');
 const {webpack}=require('next/dist/compiled/webpack/webpack');
 const web=process.cwd();
 const dir=fs.mkdtempSync(path.join(web,'.attendee-test-'));
+const eventPage=fs.readFileSync(path.join(web,'src/components/pages/EventPage.tsx'),'utf8');
+assert.doesNotMatch(eventPage,/CommunityIllustration|community-avatar-illustrations/);
 const src=fs.readFileSync(path.join(web,'src/components/EventBits.tsx'),'utf8');
 const part=src.slice(src.indexOf('const AVATAR_COLORS'),src.indexOf('/* ---------- exact location'));
 const fixture=`import React,{useState,useId} from "react"; import {createRoot} from "react-dom/client";
@@ -24,6 +26,7 @@ try{for (const width of [320,390,768,1440]){
  const p=await b.newPage({viewport:{width,height:800}});
  await p.goto('file://'+path.resolve('index.html'));
  await p.getByRole('button',{name:'Show all 60 profiles'}).waitFor();
+ assert.equal(await p.locator('.who-coming').count(),1);
  assert.equal(await p.locator('.guest-face').count(),11);
  assert.equal(await p.locator('.guest-face-more').innerText(),'+50');
  assert.equal(await p.locator('.who-coming p').innerText(),'60 people are going');

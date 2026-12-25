@@ -42,7 +42,6 @@ export function WhoComing({ planRef, compact = false }: { planRef: string; seats
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
   return <div className="who-coming">
     {attendees.count > 0 ? <><Faces key={planRef} a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
-    <small className="muted">Photos or G (guest) placeholders are shown, never names.</small>
   </div>;
 }
 

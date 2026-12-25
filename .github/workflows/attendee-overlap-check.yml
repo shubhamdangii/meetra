@@ -3,11 +3,7 @@ on:
   pull_request:
     paths:
       - 'web/src/components/EventBits.tsx'
-      - 'web/src/components/CommunityIllustration.tsx'
-      - 'web/src/components/community-illustration.css'
       - 'web/src/components/pages/EventPage.tsx'
-      - 'web/public/community-avatar-illustrations.json'
-      - 'web/tests/regression/community-illustration.test.cjs'
       - 'web/src/components/attendee-avatars.css'
       - 'web/tests/regression/attendee-overlap.test.cjs'
       - '.github/workflows/attendee-overlap-check.yml'
@@ -30,4 +26,3 @@ jobs:
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium
       - run: node tests/regression/attendee-overlap.test.cjs
-      - run: node tests/regression/community-illustration.test.cjs
