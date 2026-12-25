@@ -49,7 +49,7 @@ export function WhoComing({ planRef, compact = false, representative }: { planRe
 function RepresentativeGuests({ count, src }: { count: number; src: string }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
-  const remaining = count - PREVIEW_LIMIT;
+  const remaining = count - 14;
   return <section id="going" className="event-guest-preview">
     <h3 className="guest-preview-title">Who&apos;s coming
       <button type="button" aria-label="About representative avatars" aria-expanded={open}
@@ -60,11 +60,11 @@ function RepresentativeGuests({ count, src }: { count: number; src: string }) {
       </button>
     </h3>
     <div className="guest-preview-line">
-      <img src={src} alt="Seven illustrative avatars" width={660} height={124}/>
+      <img src={src} alt="Fourteen illustrative avatars" width={768} height={248}/>
       {remaining > 0 && <strong aria-live="polite" aria-label={`${remaining} more guests`}>+{remaining}</strong>}
     </div>
     <div id={noteId} hidden={!open} className="guest-preview-note">
-      These seven avatars are fictional. The photos and letters don’t identify guests. {count} guests are confirmed, including offline registrations reported by the organizer. The + number counts guests beyond the first seven.
+      These 14 avatars are fictional. The photos and letters don’t identify guests. {count} guests are confirmed, including offline registrations reported by the organizer. The + number counts guests beyond the first 14.
       {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
     </div>
   </section>;
