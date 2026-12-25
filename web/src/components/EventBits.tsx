@@ -3,6 +3,7 @@
 // and the event type + cover/photo picker (with upload) used by the host and admin event forms.
 import { responsiveImage } from "@/lib/responsive-images";
 import { templateIsAvailable } from "@/lib/template-cities";
+import { motion, useReducedMotion } from "framer-motion";
 import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -49,6 +50,7 @@ export function WhoComing({ planRef, compact = false, representative }: { planRe
 function RepresentativeGuests({ count, src }: { count: number; src: string }) {
   const [open, setOpen] = useState(false);
   const noteId = useId();
+  const reduceMotion = useReducedMotion();
   const remaining = count - 14;
   return <section id="going" className="event-guest-preview">
     <h3 className="guest-preview-title">Who&apos;s coming
@@ -59,12 +61,24 @@ function RepresentativeGuests({ count, src }: { count: number; src: string }) {
         </svg>
       </button>
     </h3>
-    <div className="guest-preview-line">
-      <img src={src} alt="Fourteen illustrative avatars" width={768} height={248}/>
-      {remaining > 0 && <strong aria-live="polite" aria-label={`${remaining} more guests`}>+{remaining}</strong>}
-    </div>
+    <motion.div className="guest-preview-line" initial={reduceMotion ? false : "rest"}
+      whileInView="shown" viewport={{ once: true, amount: 0.5 }}>
+      {Array.from({ length: 14 }, (_, i) =>
+        <motion.img key={i} src={src} alt="" draggable={false} style={{ objectPosition: `${100 * i / 13}% center` }}
+          variants={reduceMotion ? undefined : {
+            rest: { y: 5, scale: .92 },
+            shown: { y: 0, scale: 1, transition: { delay: i * .022, type: "spring", stiffness: 360, damping: 22 } },
+          }}
+          whileHover={reduceMotion ? undefined : { y: -4, scale: 1.08 }}
+          whileTap={reduceMotion ? undefined : { scale: .94 }} />
+      )}
+      {remaining > 0 && <strong aria-live="polite" aria-label={`${remaining} more guests`}>
+        <motion.span key={remaining} initial={reduceMotion ? false : { y: 3, scale: .95 }}
+          animate={{ y: 0, scale: 1 }}>+{remaining}</motion.span>
+      </strong>}
+    </motion.div>
     <div id={noteId} hidden={!open} className="guest-preview-note">
-      These 14 avatars are fictional. The photos and letters don’t identify guests. {count} guests are confirmed, including offline registrations reported by the organizer. The + number counts guests beyond the first 14.
+      These 14 avatars are fictional. {count} guests are confirmed, including offline bookings reported by the organizer. +{remaining} counts guests beyond the first 14.
       {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
     </div>
   </section>;
