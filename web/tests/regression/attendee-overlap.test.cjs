@@ -14,13 +14,14 @@ document.body.dataset.ready="yes"; const total=Number(params.get('count')||60);
 const photos=Array.from({length:Number(params.get("photos") ?? total)},(_,i)=>i%3===1?null:i===2?'missing.png':picture);
 function useAttendees(){return {attendees:params.has('empty') ? {} : {count:total,photos:params.has('missing') ? undefined : photos},error:false,reload(){}}}
 ${part.replace('process.env.NEXT_PUBLIC_BASE_PATH','""')}
-createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture" representative={params.has("bolly")?{avatarStrip:"avatars.svg",offlineGuests:60}:undefined}/>);`;
+createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture" seats={Number(params.get("seats")||150)} representative={params.has("bolly")||params.has("event")?{avatarStrip:"avatars.svg",offlineGuests:params.has("bolly")?60:0}:undefined}/>);`;
 process.chdir(dir);
 const avatars=fs.readFileSync(path.join(web,'public/images/events/bollytech-bhilwara-20261226/avatars.svg'),'utf8');
 assert.equal(avatars.match(/<image /g).length,10);
 assert.equal(avatars.match(/<text /g).length,4);
 assert.equal([...avatars.matchAll(/>([A-Z])<\/text>/g)].map(m=>m[1]).sort().join(''),'AMST');
-assert.match(eventPage,/representative=\{bolly \? \{[^}]*\$\{[^}]*\}[^}]*offlineGuests: 60/);
+assert.match(eventPage,/seats=\{e.seats\} representative=/);
+assert.match(eventPage,/offlineGuests: bolly \? 60 : 0/);
 fs.writeFileSync('avatars.svg',avatars);
 fs.writeFileSync('fixture.js',ts.transpileModule(fixture,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText);
 const base=fs.readFileSync(path.join(web,'src/app/globals.css'),'utf8').split('\n').filter(l=>/^\.faces-row|^\.who-coming/.test(l)).join('\n');
@@ -57,6 +58,19 @@ try{for (const width of [320,390,768,1440]){
  await p.waitForSelector('body[data-ready=yes]');
  assert.equal(await card.count(),0);
  console.log('PASS '+width+'px: overlap, overflow count, missing photos, empty event');
+ for(const [seats,count,shown,extra] of [[20,0,0,0],[20,1,1,0],[20,6,6,0],[20,8,8,0],[20,9,8,1],[20,10,8,2],[12,6,4,2],[2,2,1,1],[150,61,14,47],[20,6,6,0]]){
+   await p.goto(url+'?event&count='+count+'&seats='+seats);
+   await card.locator('h3').waitFor();
+   assert.equal(await card.locator('img').count(),shown);
+   assert.equal(await card.locator('strong').count(),extra?1:0);
+   if(extra) assert.equal(await card.locator('strong').innerText(),'+'+extra);
+   if(!count) assert.match(await card.innerText(),/Be the first/);
+   else {
+     await card.getByRole('button').click();
+     assert.doesNotMatch(await card.innerText(),/offline bookings/);
+   }
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
  for(const count of [0,1,2,60,90]){
    await p.goto(url+'?bolly&count='+count);
    assert.equal(await card.locator('strong').innerText(),'+'+(count+60-14));
