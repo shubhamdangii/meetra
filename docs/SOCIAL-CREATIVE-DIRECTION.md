@@ -33,7 +33,7 @@ Use a QR generator for the verified public event booking URL (not an AI image of
 ## Workflow
 1. Read the provided brief and verify event data in Minglos; do not invent prices, schedule, venue, capacity or activities.
 2. Review references and present a concise storyboard with palette, type hierarchy, visual approach, and purpose of each slide.
-3. Compose **one** cover sample with the actual logo and manually controlled typography. Ask the owner to approve this direction before producing all remaining assets.
+3. Compose **2–3 genuinely distinct creative options by default**, with varied artwork, typography, palettes and layouts, using appropriately chosen original logo variants. For a multi-slide campaign, show 2–3 cover concepts before producing the full set unless the owner directly requests otherwise. Ask the owner to choose the preferred direction.
 4. After approval, produce the other three slides and Story; inspect exports at phone size, verify dimensions, event data, logo, and QR scan.
 5. Export individual high-quality PNGs with descriptive names. Retain reusable design/layout source.
 
