@@ -58,17 +58,17 @@ try{for (const width of [320,390,768,1440]){
  await p.waitForSelector('body[data-ready=yes]');
  assert.equal(await card.count(),0);
  console.log('PASS '+width+'px: overlap, overflow count, missing photos, empty event');
- for(const [seats,count,shown,extra] of [[20,0,0,0],[20,1,1,0],[20,6,6,0],[20,8,8,0],[20,9,8,1],[20,10,8,2],[12,6,4,2],[2,2,1,1],[150,61,14,47],[20,6,6,0]]){
+ for(const [seats,count,shown,extra] of [[20,0,6,0],[20,1,6,0],[20,5,6,0],[20,6,6,0],[20,7,7,0],[2,0,1,0],[150,0,14,0],[20,8,8,0],[20,9,8,1],[20,10,8,2],[12,6,4,2],[2,2,1,1],[150,61,14,47],[20,6,6,0]]){
    await p.goto(url+'?event&count='+count+'&seats='+seats);
    await card.locator('h3').waitFor();
    assert.equal(await card.locator('img').count(),shown);
    assert.equal(await card.locator('strong').count(),extra?1:0);
    if(extra) assert.equal(await card.locator('strong').innerText(),'+'+extra);
-   if(!count) assert.match(await card.innerText(),/Be the first/);
-   else {
-     await card.getByRole('button').click();
-     assert.doesNotMatch(await card.innerText(),/offline bookings/);
-   }
+   assert.doesNotMatch(await card.innerText(),/Be the first/);
+   assert.equal(await card.locator('small').count(),count<shown?1:0);
+   await card.getByRole('button').click();
+   assert.ok((await card.innerText()).includes(count+(count===1?' guest is':' guests are')+' confirmed'));
+   assert.doesNotMatch(await card.innerText(),/offline bookings/);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  for(const count of [0,1,2,60,90]){
