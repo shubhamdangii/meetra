@@ -13,9 +13,12 @@ const params=new URLSearchParams(location.search);
 document.body.dataset.ready="yes"; const total=Number(params.get('count')||60);
 const photos=Array.from({length:Number(params.get("photos") ?? total)},(_,i)=>i%3===1?null:i===2?'missing.png':picture);
 function useAttendees(){return {attendees:params.has('empty') ? {} : {count:total,photos:params.has('missing') ? undefined : photos},error:false,reload(){}}}
-${part}
-createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture"/>);`;
+${part.replace('process.env.NEXT_PUBLIC_BASE_PATH','""')}
+createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture" avatarStrip={params.has("bolly")?"avatars.svg":undefined}/>);`;
 process.chdir(dir);
+const avatars=fs.readFileSync(path.join(web,'public/images/events/bollytech-bhilwara-20261226/avatars.svg'),'utf8');
+assert.equal(avatars.match(/<image /g).length,7);
+fs.writeFileSync('avatars.svg',avatars);
 fs.writeFileSync('fixture.js',ts.transpileModule(fixture,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText);
 const base=fs.readFileSync(path.join(web,'src/app/globals.css'),'utf8').split('\n').filter(l=>/^\.faces-row|^\.who-coming/.test(l)).join('\n');
 fs.writeFileSync('index.html', '<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:14px;font-family:Arial;--bd:#ddd;--paper:white;--ink:#333}.linkish{border:0;background:none;color:#304020}'+base+fs.readFileSync(path.join(web,'src/components/attendee-avatars.css'),'utf8')+'</style><div id="root"></div><script src="bundle.js"></script>');
@@ -51,6 +54,19 @@ try{for (const width of [320,390,768,1440]){
  await p.waitForSelector('body[data-ready=yes]');
  assert.equal(await card.count(),0);
  console.log('PASS '+width+'px: overlap, overflow count, missing photos, empty event');
+ for(const count of [0,1,60,150]){
+   await p.goto(url+'?bolly&count='+count);
+   assert.equal(await card.locator('strong').innerText(),count+' going');
+   await p.waitForFunction(()=>document.images[0]?.naturalWidth>0);
+   assert.ok(await card.locator('img').evaluate(i=>i.width>100));
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   const info=card.getByRole('button',{name:'About representative avatars'});
+   await info.click();
+   assert.match(await card.innerText(),/avatars are fictional/);
+   assert.equal(await card.locator('a').getAttribute('href'),'/privacy/#event-avatars');
+   await info.click();
+   assert.equal(await card.locator('a').isVisible(),false);
+ }
  await p.close();
 }}finally{await b.close(); process.chdir(web);fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

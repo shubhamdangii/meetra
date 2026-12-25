@@ -35,13 +35,38 @@ export function Faces({ a, size = 36, expandable = true }: { a: Attendees; size?
 }
 
 /** Confirmed bookings only; never fabricate profiles for unnamed plus-ones. */
-export function WhoComing({ planRef, compact = false }: { planRef: string; seats?: number; compact?: boolean }) {
+export function WhoComing({ planRef, compact = false, avatarStrip }: { planRef: string; avatarStrip?: string; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
   if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
-  if (!Number.isInteger(attendees.count) || attendees.count <= 0) return null;
+  if (!Number.isInteger(attendees.count) || attendees.count < 0) return null;
+  if (avatarStrip) return <RepresentativeGuests count={attendees.count} src={avatarStrip} />;
+  if (!attendees.count) return null;
   return <GuestPreview key={planRef} a={attendees} />;
+}
+
+function RepresentativeGuests({ count, src }: { count: number; src: string }) {
+  const [open, setOpen] = useState(false);
+  const noteId = useId();
+  return <section id="going" className="event-guest-preview">
+    <h3 className="guest-preview-title">Who&apos;s coming
+      <button type="button" aria-label="About representative avatars" aria-expanded={open}
+        aria-controls={noteId} onClick={() => setOpen(v => !v)}>
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 5.5v1.8"/>
+        </svg>
+      </button>
+    </h3>
+    <div className="guest-preview-line">
+      <img src={src} alt="Seven illustrative avatars" width={660} height={124}/>
+      <strong aria-live="polite">{count} going</strong>
+    </div>
+    <div id={noteId} hidden={!open} className="guest-preview-note">
+      These seven avatars are fictional. They don’t show who booked. The number is the total confirmed guest count, including group bookings.
+      {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
+    </div>
+  </section>;
 }
 
 const PREVIEW_LIMIT = 7;
