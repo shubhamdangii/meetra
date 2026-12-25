@@ -39,6 +39,7 @@ import { PhotoStrip } from "../Photos";
 const AreaMap = dynamic(() => import("../AreaMap").then(m => m.AreaMap), { ssr: false, loading: () => <p role="status" className="muted">Loading map…</p> });
 import { areaPoint, publicAreaLabel, publicAreaMapsUrl } from "@/lib/geo";
 import { WhoComing } from "../EventBits";
+import { CommunityIllustration } from "../CommunityIllustration";
 import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPreviewPhotos } from "@/lib/eventMedia";
 
@@ -848,6 +849,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               {workshopInclusions}
               {agenda}
               {whoComing}
+              {bolly && <CommunityIllustration />}
             </section>
             {venue}
           </div>
@@ -888,6 +890,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               </details>}
               {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
               {whoComing}
+              {bolly && <CommunityIllustration />}
               {hostDetails && (announcedHost ? <section className={styles.mobileHostPreview} id="host" aria-label="Meet your host"><h2>Meet your host</h2>{hostDetails}</section> : <details className={styles.disclosure} id="host" open={bolly || undefined}><summary>Host profile and reviews</summary>{hostDetails}</details>)}
               {venue}
               {!ended && <details className={styles.disclosure} id="before">
