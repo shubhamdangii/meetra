@@ -1,6 +1,6 @@
 # WhatsApp Cloud API readiness — zero-cost, staging-first
 
-Status as of 25 December 2026: minglos.in domain verified in Meta. A single authorized Meta test-account message to the existing verified test recipient was accepted by Meta; phone receipt/delivery is not yet verified. No billing or production WhatsApp was enabled.
+Status as of 25 December 2026: minglos.in domain verified in Meta. A single authorized Meta test-account message was accepted by the API, but Meta's later delivery webhook on 25 Dec 2026 reported failed, error 131031 (Business Account locked). No resend was attempted. Business Support Home lists zero account issues and no reviewable activity violation; business verification remains in progress. This contradiction needs resolution via Meta's official support/review channel before any further outbound testing. No billing or production WhatsApp was enabled.
 
 ## Verified existing implementation
 
@@ -24,7 +24,7 @@ No network requests to Meta or real customer data in these tests. Full synthetic
 ## Remaining gates
 
 1. Keep production disabled; do not add billing, tokens to Git, or customer recipients. Verify why the original worker/webhook are absent, then restore and audit the staging-only functions without touching legacy login webhook.
-2. Verify real Meta test delivery and that business verification is eligible. Connect a signed staging callback without replacing any existing callback unless explicitly approved. Make sure only the authorized test sender/recipient can send, even if configuration is incorrect.
+2. Resolve the provider-reported account lock through Meta's official support/review process, then verify real test delivery and business-verification eligibility. Connect a signed staging callback without replacing any existing callback unless explicitly approved. Make sure only the authorized test sender/recipient can send, even if configuration is incorrect.
 3. Submit only necessary existing utility templates, matching exact names/variables in docs/BOOKING-WHATSAPP.md, after confirming test WABA rules and costs; no paid sends.
 4. Test profile challenge, grant/withdraw, actual controlled free/sandbox booking transitions, durable deduplication, eligible event content and receipt updates. Verify unauthenticated/member isolation, fail closed for missing consent, no message to unverified or unapproved numbers and no stale or regulated-event sends. No paid booking or real customer traffic.
 5. Update website privacy disclosure to accurately identify the provider, purpose and withdrawal options before enabling messaging. Keep marketing disabled. Confirm legal operator/address and partnership documents with the owners before editing legal identity or Meta business verification.
