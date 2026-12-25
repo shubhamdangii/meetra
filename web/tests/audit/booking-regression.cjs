@@ -11,12 +11,20 @@ const uid=['20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-00000
 function session(i=0){const b=o=>Buffer.from(JSON.stringify(o)).toString('base64url');return{access_token:`${b({alg:'HS256',typ:'JWT'})}.${b({sub:ids[i],role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})}.test`,refresh_token:'isolated-test',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:ids[i],aud:'authenticated',role:'authenticated',email:`test${i}@example.invalid`,user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()}}}
 const user=i=>({id:uid[i],display_name:i?'New Account':'Asha',avatar_url:null,bio:'I like meeting new people and playing games.',city_slug:'jaipur',occupation:'Developer',three_words:[],prompt_q:null,prompt_a:null});
 const pri=i=>({user_id:uid[i],full_name:i?'Other person':'Asha Test',date_of_birth:'1998-02-15',gender:'woman',phone:i?'+919123456789':'+919876543210',email:`test${i}@example.invalid`,instagram_url:null,linkedin_url:null,heard_from:null,accepted_rules_at:null});
-let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;await fn();passed++;console.log('PASS',name)}
+let passed=0;const failures=[];
 (async()=>{
  // The isolated static server uses HTTP. Keep the rest of the exported CSP.
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;const prefix=process.env.BOOKING_BASE_PATH||'';if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
- const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
+ const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];let activeScenario='fixture setup';
+ async function check(name,fn){
+  if(process.env.PROFILE_FILTER&&!new RegExp(process.env.PROFILE_FILTER).test(name))return;
+  activeScenario=name;
+  const before=new Set(browser.contexts());
+  try{await fn();passed++;console.log('PASS',name);}
+  catch(error){failures.push(name);console.error('FAIL',name,String(error.stack||error).split('\n').slice(0,24).join('\n'));}
+  finally{for(const ctx of browser.contexts())if(!before.has(ctx))await ctx.close().catch(()=>{});}
+ }
  async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false,skipInitial=false}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.tribes=[[],[]];state.watch=[];state.savedAlerts=true;state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
@@ -52,6 +60,15 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     state.manualReported=true;
     data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};
    }
+   else if(op==='bollytech_replacement_qr'&&state.bolly){
+    if(state.proofRejected)data={image:state.bollyQr,paise:bollyPrices[state.bookings[0].party_size],rejection_token:'fixture-rejected-image-token'};
+    else{status=400;data={message:'Replacement unavailable'};}
+   }
+   else if(op==='bollytech_resubmit_seat_proof'&&state.bolly){
+    if(!state.proofRejected||body.p_token!=='fixture-rejected-image-token'){status=400;data={message:'Replacement unavailable'};}
+    else{state.proofs.push(body);state.proofRejected=false;state.manualReported=true;
+      data={onsite:true,state:'reported',paise:bollyPrices[state.bookings[0].party_size],available:true,prepared:true,qr_ready:true,reported_at:new Date().toISOString()};}
+   }
    else if(op==='event_meeting_info')data=state.meetingInfo ?? [];
    else if(op==='my_event_location'){
      const allowed=state.bookings.some(b=>b.plan_ref===body.p_plan_ref && b.status==='approved');
@@ -65,7 +82,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
     else if(state.bolly){
       if(body.p_action==='open_qr')data={image:state.bollyQr,paise:bollyPrices[booking.party_size]};
-      else data={onsite:true,state:booking.paid_at?'confirmed':state.manualReported?'reported':'ready',paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
+      else data={onsite:true,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',replacement_available:!!state.proofRejected,paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
     }
     else {if(body.p_action==='report')state.manualReported=true;
       data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
@@ -125,7 +142,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const accept=req.headers().accept||'';if(accept.includes('vnd.pgrst.object')&&Array.isArray(data))data=data[0]||null;
    return r.fulfill({status,headers:cors,contentType:'application/json',body:status===204?'':JSON.stringify(data)});
   });
-  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(!skipInitial){await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
+  const page=await ctx.newPage();page.on('pageerror',e=>errors.push({scenario:activeScenario,path:new URL(page.url()).pathname,stack:e.stack||e.message}));await page.route('**/qa-images/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#a8c7a0"/></svg>'}));if(!skipInitial){await page.goto(base+'/event/?id=memory-804');await expect(page.locator('#book')).toBeVisible();
   if(process.env.EXPLORE_WEBKIT) await page.waitForLoadState('networkidle');}
   return{ctx,page,state};
  }
@@ -143,9 +160,12 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: profile preferences save, reload and filter Explore",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.plans[3].category="food";s.plans[3].title="Foodie Dinner";
-   await p.goto(base+"/profile/");await p.getByRole("button",{name:"🍜 Foodies"}).click();
+   // If the real notification opt-in appears, dismiss it through its own control.
+   await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});
+   await p.goto(base+"/profile/");await p.getByRole("button",{name:"Foodies",exact:true}).click();
    await p.getByRole("button",{name:"Save my interests"}).click();await expect.poll(()=>s.tribes[0]).toEqual(["foodies"]);
-   await p.reload();await expect(p.getByRole("button",{name:"🍜 Foodies"})).toHaveAttribute("aria-pressed","true");
+   await p.reload();await expect(p.getByRole("button",{name:"Foodies",exact:true})).toHaveAttribute("aria-pressed","true");
+   await p.locator("details.pf-preferences > summary").click();
    await p.getByRole("button",{name:"On · Turn off"}).click();await expect.poll(()=>s.savedAlerts).toBe(false);
    await p.getByRole("link",{name:"Explore my tribe →"}).click();await expect(p.getByRole("heading",{name:"Foodie Dinner"})).toBeVisible();
    await close(f);
@@ -164,8 +184,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: cancellation sends selected reason atomically",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
+   // If the real notification opt-in appears, dismiss it through its own control.
+   await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});
    await p.reload();await p.getByRole("button",{name:"Cancel my request"}).click();
    await p.getByLabel("Reason (optional)").selectOption("schedule");await p.getByRole("button",{name:"Yes, cancel"}).click();
+   await expect(p.getByRole("heading",{name:"Are you sure about this?"})).toBeVisible();
+   expect(s.bookings[0].status).toBe("pending");
+   // Actual CancelBooking guard prevents an immediate second tap.
+   await p.waitForTimeout(500);await p.getByRole("button",{name:"Confirm cancellation"}).click();
    await expect.poll(()=>s.bookings[0].status).toBe("cancelled");expect(s.bookings[0].cancellation_reason).toBe("schedule");
    await close(f);
  });
@@ -1078,15 +1104,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    const f = await fixture({width:320});
    const {page, state} = f;
    state.bookings = [{...booking(), status:'approved'}];
+   await page.addLocatorHandler(page.locator(".notify-opt-bg"),async()=>{await page.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});
    await page.goto(base + '/saved/');
    await page.getByRole('button', {name:"I can't make it"}).click();
    await page.getByRole('button', {name:'Yes, cancel'}).click();
+   await expect(page.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();
+   expect(state.bookings[0].status).toBe('approved');
+   await page.waitForTimeout(500);await page.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
    const cancellationCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancellationCard).toBeVisible();
    await expect(cancellationCard).toContainText('Booking cancelled');
    if(process.env.REACTION_SHOTS) await cancellationCard.screenshot({path:path.join(process.env.REACTION_SHOTS,'cancel-card.png'),animations:'disabled'});
    await cancellationCard.getByRole('button',{name:'Got it'}).click();
-   const cancelled = page.getByRole('region', {name:'Cancelled bookings', exact:true});
+   const cancelled = page.getByRole('region', {name:'Closed bookings', exact:true});
    await expect(cancelled).toContainText('Boards & Chai');
    await expect(cancelled).toContainText('This booking no longer holds a seat.');
    await expect(cancelled.getByRole('link', {name:/pass|chat/i})).toHaveCount(0);
@@ -1096,9 +1126,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
    await close(f);
  });
- await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
- await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
- await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
+ await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
+ await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    try{
@@ -1652,8 +1682,11 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    try {
     const verify=expect.configure({timeout:20000});
     const sharp=require('sharp');
-    const qrSvg=await require('qrcode').toString('BOLLYTECH OFFLINE TEST ONLY',{type:'svg'});
-    const sample=await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="260" height="200"><rect width="260" height="200" fill="#fff"/><text x="20" y="85" font-size="20">Test payment proof</text></svg>')).png().toBuffer();
+    // Non-routable synthetic payee; never use the real merchant QR in tests.
+    const qrSvg=await require('qrcode').toString('upi://pay?pa=mock-receipt%40example.invalid&pn=Mock%20Merchant',{type:'svg',errorCorrectionLevel:'H'});
+    const renderReceipt=async(lines)=>sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600"><rect width="1000" height="600" fill="#fff"/>'+lines.map((line,i)=>'<text x="55" y="'+(90+i*100)+'" font-family="DejaVu Sans" font-size="44" fill="#000">'+line+'</text>').join('')+'</svg>')).png().toBuffer();
+    const sample=await renderReceipt(['Payment successful','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789012']);
+    const badSample=await renderReceipt(['Payment failed','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789012']);
     s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
     const start=new Date(s.plans[3].starts_at);
     start.setUTCHours(13,30,0,0);
@@ -1701,16 +1734,45 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await book.getByRole('button',{name:'Pay Here'}).click();
     await verify(book.getByRole('img',{name:'BollyTech host UPI payment QR'})).toBeVisible();
     await verify(paidButton).toBeDisabled();
+    await book.locator('input[type=file]').setInputFiles({name:'test-invalid-proof.png',mimeType:'image/png',buffer:badSample});
+    const scanVerify=expect.configure({timeout:75000});
+    await scanVerify(book.getByText(/Please upload a successful UPI payment receipt/)).toBeVisible();
+    await verify(paidButton).toBeDisabled();
+    expect(s.proofs??[]).toHaveLength(0);
     await book.locator('input[type=file]').setInputFiles({name:'test-proof.png',mimeType:'image/png',buffer:sample});
+    await scanVerify(book.getByText(/Receipt looks valid/)).toBeVisible();
     await verify(paidButton).toBeEnabled();
     expect(s.proofs??[]).toHaveLength(0);
     await paidButton.click();
     await verify.poll(()=>s.proofs?.length??0,{message:"A JPEG screenshot reached the upload RPC"}).toBe(1);
-    await verify(book.getByText(/We aim to review it within one hour/)).toBeVisible();
+    await verify(book.getByText(/Screenshot received\. We aim to verify it within 1 hour\./)).toBeVisible();
     expect(s.proofs).toHaveLength(1);
     expect(s.proofs[0].p_image).toMatch(/^\/9j\//);
     await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
     if(process.env.BOLLY_SHOTS&&size===2)await book.screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-payment-in-review.png')});
+    // Simulate the isolated reviewer's rejection; the real admin RPC is also tested against PGlite.
+    s.proofRejected=true;
+    if(process.env.EXPLORE_WEBKIT)await p.waitForLoadState('networkidle');
+    await p.reload();
+    await verify(book.getByText('Corrected screenshot needed',{exact:true})).toBeVisible();
+    await verify(book.getByText(/Do not pay again. Upload a clearer receipt/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+    await book.getByRole('button',{name:'Upload corrected screenshot'}).click();
+    await verify(book.getByRole('img',{name:'BollyTech host UPI payment QR'})).toHaveCount(0);
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeDisabled();
+    await book.locator('input[type=file]').setInputFiles({name:'failed-replacement.png',mimeType:'image/png',buffer:badSample});
+    await scanVerify(book.getByText(/Please upload a successful UPI payment receipt/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeDisabled();
+    const corrected=await renderReceipt(['Payment successful','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789013']);
+    await book.locator('input[type=file]').setInputFiles({name:'corrected-receipt.png',mimeType:'image/png',buffer:corrected});
+    await scanVerify(book.getByText(/Receipt looks valid/)).toBeVisible();
+    await verify(book.getByRole('button',{name:'Submit corrected screenshot'})).toBeEnabled();
+    expect(s.proofs).toHaveLength(1);
+    await book.getByRole('button',{name:'Submit corrected screenshot'}).click();
+    await verify.poll(()=>s.proofs?.length??0).toBe(2);
+    await verify(book.getByText(/Screenshot received\. We aim to verify it within 1 hour\./)).toBeVisible();
+    await verify(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);
+    if(process.env.BOLLY_SHOTS&&size===2)await book.screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-corrected-receipt-review.png')});
     if(process.env.EXPLORE_WEBKIT)await p.waitForLoadState('networkidle');
     await p.goto(base+'/ticket/?id='+bollyRef);
     await verify(p.getByText(/Your entry QR appears after verification/)).toBeVisible();
@@ -1728,7 +1790,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    } finally {await close(f);}
   });
  }
- expect(errors).toEqual([]);console.log(`${passed} booking browser scenarios passed; all requests/payments isolated`);await browser.close();server.close();
+ if(errors.length){failures.push('Uncaught page errors');console.error(errors);}
+ console.log(`${passed} booking browser scenarios passed; ${failures.length} failed; all requests/payments isolated`);
+ await browser.close();server.close();
+ if(failures.length)throw Error('Failed checks: '+failures.join('; '));
 })().catch(e=>{console.error(e);process.exit(1)});
 
 

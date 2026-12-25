@@ -611,3 +611,10 @@ All items below are pending, not verified.
 - [ ] Production migration / cron schedule and live dashboard browser test (awaiting exact SQL approval).
 - [ ] Real Android/iPhone/laptop live read-only test; do not submit bookings or send notifications.
 - New audience counts start at deployment, not retroactively. Existing aggregate counters remain labeled legacy. Unknown logged-out test browsers need the opt-out URL before browsing. No real payment, changes to bookings, or real user data used in isolated tests.
+
+### BollyTech paid proof replacement and current invitation/city compatibility (26 Dec 2026, QA only)
+- [x] Local disposable `web/tests/audit/manual-seat-payment-db.mjs` against current shared payment/admission SQL, manual creator approval, and cross-city guard: historical paid flow, 1/2/4 cancellation/rejoin, creator pending/approved/cancelled entitlement, no financial artefacts; paid and creator other-city booking under seven days and missing city rejected. This is a synthetic role fixture, not production-equivalent access or separate-session testing.
+- [x] Local disposable proof replacement tests: all 1/2/4 paid guards, archive/stale/duplicate proof, cancellation during review, creator pending and approved reject all paid proof RPCs and retain independent pass eligibility only after approval.
+- [x] Local disposable `web/tests/audit/creator-invitation-db.mjs` verifies existing confirmed invitation preservation, pending invite, host/admin approval only, waitlist promotion stays pending, 50 lifetime claims and independent paid instant booking.
+- [ ] Full current Chromium/WebKit booking gate, actual guest/staff browser chain and later tier integration; do not publish until mandatory checks all pass. Prior #51521940630 baseline: database gates passed; Chromium 28/95, WebKit 18/95; browser failures remain blockers. No live bookings or payment tests.
+

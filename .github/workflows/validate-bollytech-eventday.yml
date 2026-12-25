@@ -1,0 +1,155 @@
+# Nonpublishing current-architecture regression. No publishing or production migrations.
+name: Validate BollyTech replacement with current invitations (no publishing)
+on:
+  push:
+    branches: [qa/bollytech-eventday-20261226]
+permissions:
+  contents: read
+concurrency:
+  group: bollytech-eventday-20261226
+  cancel-in-progress: false
+  queue: max
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install exact locked versions
+        run: npm ci --no-fund
+      - name: Stop if a dependency has a known high-severity hole
+        run: npm audit --omit=dev --audit-level=high
+      - name: Install isolated test-only PGlite
+        run: npm install --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
+      - name: Verify payment safeguard and pass release in disposable database
+        id: payment_db
+        continue-on-error: true
+        run: node tests/audit/manual-seat-payment-db.mjs
+      - name: Verify complimentary invitation in disposable database
+        id: invitation_db
+        continue-on-error: true
+        run: node tests/audit/creator-invitation-db.mjs
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Test marketplace drafts and conversions
+        run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts conversion-report.spec.ts weekend-seo.spec.ts ga4.spec.ts seo-improvements.spec.ts browsing-city.spec.ts audience-analytics.spec.ts
+      - name: Test customer booking rules and landing carousel
+        run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts payment-pause.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts bollytech-share-poster.spec.ts
+      - name: Verify carousel stops animating at rest
+        run: node tests/regression/carousel-idle.test.cjs
+      - name: Verify shared community chat room requests
+        run: node tests/audit/community-chat-entry-regression.cjs
+      - name: Optimize published photos in disposable checkout
+        run: node scripts/optimize-deploy-images.mjs public
+      - name: Build static site
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
+          NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
+      - name: Audit search export
+        run: node scripts/search-export-audit.mjs out production
+      - name: Require complete export before publishing
+        run: |
+          for page in index events/index saved/index ticket/index login/index game/index admin/index; do
+            test -s "out/$page.html"
+          done
+          test -d out/_next/static
+      # Browser setup is deliberately last, after independent checks and the export.
+      - name: Install Playwright system dependencies
+        timeout-minutes: 12
+        run: npx playwright install-deps chromium webkit
+      - name: Install Playwright browsers
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2; do
+            if timeout --kill-after=15s 6m npx playwright install chromium webkit; then
+              exit 0
+            fi
+            if [ "$attempt" = 1 ]; then sleep 15; fi
+          done
+          exit 1
+      - name: Verify attendee avatar responsive layout
+        run: node tests/regression/attendee-overlap.test.cjs
+      - name: Verify cross-city booking on mobile
+        id: cross_city
+        continue-on-error: true
+        run: node tests/audit/booking-regression.cjs
+        env:
+          PROFILE_FILTER: '^Cross-city rule:'
+      - name: Verify resource optimization safeguards
+        run: |
+          node tests/regression/performance-resources.test.cjs
+          node tests/regression/phase-clock-performance.test.cjs
+      - name: Verify admin Hosts responsive layout
+        run: node tests/regression/admin-hosts-mobile.test.cjs
+      - name: Verify Activity and User Management mobile layouts
+        run: node tests/regression/admin-activity-users-mobile.test.cjs
+      - name: Verify navigation restoration, Discover and city footer
+        run: node tests/regression/navigation-discover-footer.test.cjs --browser
+      - name: Verify progressive page rendering with slow data
+        run: node tests/regression/progressive-page-loading.test.cjs --browser
+        env:
+          SPEED_BASE_PATH: ""
+      - name: Verify landing carousel event date
+        run: node tests/regression/city-carousel-date.test.cjs --browser
+        env:
+          SPEED_BASE_PATH: ""
+      - name: Verify community chat on Chromium and WebKit
+        run: |
+          node tests/audit/community-chat-browser.cjs
+          CHAT_BROWSER=webkit node tests/audit/community-chat-browser.cjs
+        env:
+          CHAT_BASE_PATH: ""
+          CHAT_SCREENSHOTS: /tmp/minglos-chat-qa
+      - name: Save chat QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-chat-qa
+          path: /tmp/minglos-chat-qa
+          if-no-files-found: ignore
+      - name: Verify multiplayer ready, rematch and legacy rooms
+        run: |
+          node tests/audit/online-ready-browser.cjs
+          GAME_BROWSER=webkit node tests/audit/online-ready-browser.cjs
+        env:
+          GAME_BASE_PATH: ""
+          GAME_SCREENSHOTS: /tmp/minglos-game-qa
+      - name: Save multiplayer QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiplayer-qa
+          path: /tmp/minglos-game-qa
+          if-no-files-found: ignore
+      - name: Verify Discover full cards, touch and mouse interactions
+        run: node tests/regression/discover-viewport-performance.test.cjs
+        env:
+          SPEED_BASE_PATH: ""
+      - name: Measure current booking scenarios, Chromium and iPhone WebKit
+        run: |
+          result=0
+          node tests/audit/booking-regression.cjs || result=1
+          EXPLORE_WEBKIT=1 node tests/audit/booking-regression.cjs || result=1
+          exit "$result"
+        env:
+          BOOKING_BASE_PATH: ""
+
+      - name: Enforce isolated database test result even if browser checks fail
+        if: always()
+        run: |
+          test "${{ steps.payment_db.outcome }}" = "success"
+          test "${{ steps.invitation_db.outcome }}" = "success"
+          test "${{ steps.cross_city.outcome }}" = "success"
+

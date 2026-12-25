@@ -9,9 +9,10 @@ import { screenPaymentProof } from "@/lib/payment-proof-ocr";
 
 type Snapshot = {
   instant?: boolean; image_review?: boolean; onsite?: boolean; qr_ready?: boolean;
-  state: "awaiting_instructions" | "ready" | "instructions_shared" | "reported" | "unmatched" | "confirmed" | "closed" | "refund_due" | "refunded" | "refund_review" | "no_payment";
+  state: "awaiting_instructions" | "ready" | "instructions_shared" | "reported" | "unmatched" | "confirmed" | "closed" | "refund_due" | "refunded" | "refund_review" | "no_payment" | "proof_rejected";
   paise: number; available: boolean; prepared?: boolean; deadline?: string; warning?: string | null;
   sent_at?: string | null; reported_at?: string | null; email?: string | null; refund_due?:boolean; refund_deadline?:string|null;
+  replacement_available?:boolean; proof_token?:string|null;
 };
 type Admin = { phone: string | null; title: string; };
 const amountLabel = (paise:number) => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(paise/100);
@@ -59,6 +60,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
   const [proof,setProof]=useState<{photo:string;token:string;submitted:string}|null>(null);
   const [upload,setUpload]=useState(false);
   const [paymentQr,setPaymentQr]=useState<string|null>(null);
+  const [rejectionToken,setRejectionToken]=useState<string|null>(null);
   const [selectedProof,setSelectedProof]=useState<string|null>(null);
   const [scanning,setScanning]=useState(false);
   const [proofMessage,setProofMessage]=useState("");
@@ -83,11 +85,16 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     }catch{if(mine===generation.current)setError("Payment details could not be loaded. Refresh or contact Minglos; do not pay again.");}
   },[client,id,staff]);
   useEffect(()=>{
-    setProof(null);setUpload(false);setPaymentQr(null);setSelectedProof(null);setProofMessage("");setScanning(false);++generation.current;setSnapshot(null);setHoldDeadline(null);setError("");setNotice("");setRef("");setMatched(false);setNoCredit(false);locked.current=false;setBusy(false);
+    setProof(null);setUpload(false);setPaymentQr(null);setRejectionToken(null);setSelectedProof(null);setProofMessage("");setScanning(false);++generation.current;setSnapshot(null);setHoldDeadline(null);setError("");setNotice("");setRef("");setMatched(false);setNoCredit(false);locked.current=false;setBusy(false);
     void load();
     const timer=window.setInterval(()=>{if(!document.hidden)void load();},20000);
     return()=>{++generation.current;window.clearInterval(timer);};
   },[load,me?.id]);
+
+  // An admin's loaded evidence and attestation belong to one proof version only.
+  useEffect(()=>{
+    if(staff){setProof(null);setRef("");setMatched(false);}
+  },[staff,snapshot?.state,snapshot?.proof_token]);
 
   async function checkScreenshot(file?: File) {
     if (!file || !paymentQr || !snapshot || locked.current) return;
@@ -119,15 +126,22 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         const encoded=snapshot?.onsite?selectedProof:await paymentImage(file);
         if(!encoded)throw Error();
         if(generation.current!==mine)return;
-        const {data,error}=await client.rpc("submit_seat_proof",{p_id:id,p_image:encoded});
+        const replacement=snapshot?.state==="proof_rejected";
+        if(replacement&&!rejectionToken)throw Error();
+        const {data,error}=await client.rpc(replacement?"bollytech_resubmit_seat_proof":"submit_seat_proof",{p_id:id,p_image:encoded,...(replacement?{p_token:rejectionToken}:{})});
         if(error||!data)throw Error();
         if(mine===generation.current){
           setSnapshot(data as Snapshot);
           setSelectedProof(null);setProofMessage("");
-          setPaymentQr(null);
+          setPaymentQr(null);setRejectionToken(null);
         }
       }
-    }catch{if(mine===generation.current)setError(staff?"Couldn’t load proof. Check admin access and refresh.":"Couldn’t save the screenshot. Try a smaller PNG, JPEG or WebP, or contact Minglos. Don’t pay again.");}
+    }catch{if(mine===generation.current){
+      if(!staff&&snapshot?.state==="proof_rejected"){
+        setPaymentQr(null);setRejectionToken(null);setSelectedProof(null);setProofMessage("");
+        setError("Couldn’t submit the corrected receipt. Reopen the upload and try again, or contact Minglos. Don’t pay again.");
+      }else setError(staff?"Couldn’t load proof. Check admin access and refresh.":"Couldn’t save the screenshot. Try a smaller PNG, JPEG or WebP, or contact Minglos. Don’t pay again.");
+    }}
     finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
   }
 
@@ -143,17 +157,42 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
   }
 
+  async function openReplacementReceipt(){
+    if(!client||locked.current||snapshot?.state!=="proof_rejected"||!snapshot.replacement_available)return;
+    const mine=++generation.current;
+    locked.current=true;setBusy(true);setError("");setSelectedProof(null);setProofMessage("");setPaymentQr(null);setRejectionToken(null);
+    try{
+      const {data,error}=await client.rpc("bollytech_replacement_qr",{p_id:id});
+      if(error||!data?.image||!data.rejection_token||data.paise!==snapshot.paise)throw new Error(error?.message??"Receipt replacement is unavailable. Contact Minglos; do not pay again.");
+      if(mine===generation.current){setPaymentQr("data:image/jpeg;base64,"+data.image);setRejectionToken(data.rejection_token);}
+    }catch(e){if(mine===generation.current)setError((e as Error).message);}
+    finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
+  }
+
+  async function rejectProof(){
+    if(!client||locked.current||!staff||!snapshot?.onsite||snapshot.state==="proof_rejected"||!proof||matched)return;
+    const mine=++generation.current;
+    locked.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await client.rpc("bollytech_reject_seat_proof",{p_id:id,p_token:proof.token});
+      if(error||!data||data.state!=="proof_rejected")throw new Error(error?.message??"Unable to request a corrected receipt");
+      if(mine===generation.current){setSnapshot(data as Snapshot);setProof(null);setRef("");setMatched(false);setNotice("Corrected screenshot requested. No payment or refund was confirmed.");}
+    }catch(e){if(mine===generation.current)setError((e as Error).message);}
+    finally{if(mine===generation.current){locked.current=false;setBusy(false);}}
+  }
+
   async function action(kind:"review_image"|"prepare"|"sent"|"report"|"confirm"|"unmatched"|"refund"|"confirm_cancelled"|"close_unpaid"){
     if(!client||locked.current||!snapshot)return;
     if(kind==="refund"?!snapshot.refund_due:kind==="confirm_cancelled"||kind==="close_unpaid"?snapshot.state!=="refund_review":!snapshot.available)return;
     if(kind==="close_unpaid"&&!noCredit)return;
     if(kind==="review_image"&&(!matched||!proof))return;
     if((kind==="confirm"||kind==="refund"||kind==="confirm_cancelled")&&(!matched||!referenceOK(ref)))return;
+    if(kind==="confirm"&&snapshot.onsite&&(!proof||proof.token!==snapshot.proof_token))return;
     locked.current=true;setBusy(true);setError("");setNotice("");
     const mine=++generation.current;
     try{
       const {data,error}=await client.rpc("manual_seat_payment",{
-        p_id:id,p_action:kind,...(kind==="review_image"?{p_reference:proof?.token,p_paise:snapshot.paise}:{}),...((kind==="confirm"||kind==="refund"||kind==="confirm_cancelled")?{p_reference:ref.trim(),p_paise:snapshot.paise}:{})
+        p_id:id,p_action:kind==="confirm"&&snapshot.onsite?"confirm_reviewed":kind,...(kind==="review_image"?{p_reference:proof?.token,p_paise:snapshot.paise}:{}),...((kind==="confirm"||kind==="refund"||kind==="confirm_cancelled")?{p_reference:kind==="confirm"&&snapshot.onsite?ref.trim()+":"+proof?.token:ref.trim(),p_paise:snapshot.paise}:{})
       });
       if(mine!==generation.current)return;
       if(error||!data)throw new Error(error?.message??"Could not save payment status");
@@ -208,7 +247,18 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         {snapshot.warning&&<p role="status">{snapshot.warning}</p>}
         {deadline&&snapshot.available&&!snapshot.reported_at&&<small>Pay by {deadline} IST</small>}
         {!staff?<>
-          {snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
+          {snapshot.onsite&&snapshot.state==="proof_rejected"?<>
+            <div className={styles.reviewState} role="status"><div><strong>Corrected screenshot needed</strong><p>Do not pay again. Upload a clearer receipt for your existing payment. Your entry QR stays locked until verification.</p></div></div>
+            {!snapshot.replacement_available?<p role="status">Receipt replacement is unavailable now. Contact Minglos for payment reconciliation.</p>:(!paymentQr||!rejectionToken)?<button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy} onClick={()=>void openReplacementReceipt()}>Upload corrected screenshot</button>:<div className={styles.verify}>
+              <label>Upload corrected payment screenshot
+                <small>Include the amount, recipient and transaction time. Hide unrelated details.</small>
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value="";if(file)void checkScreenshot(file);}}/>
+              </label>
+              {scanning&&<p role="status">Reading receipt…</p>}
+              {proofMessage&&<p className={styles.proofAccepted} role="status">{proofMessage}</p>}
+              <button type="button" className={`btn btn-ink ${styles.primary}`} disabled={busy||!selectedProof} onClick={()=>void screenshot()}>{scanning?"Checking screenshot…":busy&&selectedProof?"Submitting…":"Submit corrected screenshot"}</button>
+            </div>}
+          </>:snapshot.state==="unmatched"?<p role="status"><strong>Payment needs review.</strong> Do not pay again. Contact Minglos if you have already paid.</p>
           :snapshot.onsite && snapshot.reported_at?<div className={styles.reviewState} role="status"><span className={styles.reviewIcon} aria-hidden="true">✓</span><div><strong>Payment under review</strong><p>Screenshot received. We aim to verify it within 1 hour.</p><small>Your entry QR will unlock in Your Plans. Please don’t pay again.</small></div></div>
           :snapshot.onsite?<>{snapshot.available && snapshot.prepared && snapshot.qr_ready ? <>
             {holdDeadline&&!snapshot.sent_at&&!paymentQr&&<p role="status">Open Pay Here by <strong>{new Date(holdDeadline).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})} IST</strong> to keep your seat. Unopened unpaid holds expire automatically.</p>}
@@ -241,7 +291,7 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
         </>:snapshot.onsite?<>
           {!snapshot.qr_ready && <p>Upload the event’s UPI QR in the BollyTech event editor.</p>}
           {snapshot.available&&!snapshot.prepared&&<button className="btn btn-ink btn-sm" type="button" disabled={busy} onClick={()=>void action("prepare")}>Prepare payment</button>}
-          {snapshot.available&&snapshot.reported_at&&<div className={styles.verify}>
+          {snapshot.state==="proof_rejected"?<p role="status">Corrected screenshot requested. Wait for the guest to submit a replacement. Verify actual bank credit if they cancel.</p>:snapshot.available&&snapshot.reported_at&&<div className={styles.verify}>
             <button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void screenshot()}>View payment screenshot</button>
             {proof&&<>
               <img alt="Private payment screenshot" src={"data:image/jpeg;base64,"+proof.photo} style={{width:"100%",height:"auto"}}/>
@@ -249,7 +299,8 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
                 <input value={ref} onChange={e=>{setRef(e.target.value);setMatched(false);}} maxLength={32} autoComplete="off"/>
               </label>
               <label className={styles.check}><input type="checkbox" checked={matched} onChange={e=>setMatched(e.target.checked)}/> I checked the screenshot and matched {amount} in the receiving account.</label>
-              <button type="button" className="btn btn-ink" disabled={busy||!matched||!referenceOK(ref)} onClick={()=>void action("confirm")}>Verify payment &amp; release entry QR</button>
+              <button type="button" className="btn btn-ink" disabled={busy||!matched||!referenceOK(ref)||proof.token!==snapshot.proof_token} onClick={()=>void action("confirm")}>Verify payment &amp; release entry QR</button>
+              <button type="button" className="btn btn-white btn-sm" disabled={busy||matched} onClick={()=>void rejectProof()}>Request corrected screenshot</button>
             </>}
             {snapshot.state!=="unmatched"&&<button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>void action("unmatched")}>Needs follow-up</button>}
           </div>}
@@ -291,3 +342,4 @@ export function ManualSeatPayment({ id, admin, onConfirmed, onRefunded }: { id:n
     {(error||snapshot?.state!=="confirmed")&&<button type="button" className={`linkish ${styles.refresh}`} disabled={busy} onClick={()=>void load()}>Refresh payment status</button>}
   </section>;
 }
+
