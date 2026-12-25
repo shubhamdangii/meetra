@@ -16,6 +16,7 @@ The owner requires **premium, varied maximalism**, not a single desi/vintage the
 Use an official, unmodified Minglos logo variant appropriate to the composition; **do not default to the three-mascot emblem every time**, and never use typed or AI-redrawn lettering:
 - `web/public/images/brand/primary.webp` for the full transparent emblem.
 - `web/public/images/brand/wordmark.webp` for the standalone graphic wordmark, `compact.webp`, `inverse.webp`, `primary-olive.webp`, and other approved assets from the brand directory; rotate them intentionally according to the campaign.
+- Place the logo as a small brand signature only in the upper-left or lower-right corner. Never center or oversize it; for grid-cropped Reels, check the signature remains inside the profile crop. Use the real unmodified logo file at final export.
 - Respect the logo aspect ratio and approved colors. Preserve clear space on all sides and use a contrasting background. Do not stretch, trace, recolor, or replace the logo with a generic text wordmark.
 - Logo must appear clearly on every campaign creative, not only the cover.
 
