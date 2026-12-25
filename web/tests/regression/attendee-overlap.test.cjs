@@ -10,8 +10,8 @@ const part=src.slice(src.indexOf('const AVATAR_COLORS'),src.indexOf('/* --------
 const fixture=`import React,{useState,useId} from "react"; import {createRoot} from "react-dom/client";
 const picture="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><rect width="36" height="36" fill="orange"/></svg>');
 const params=new URLSearchParams(location.search);
-const total=Number(params.get('count')||60);
-const photos=Array.from({length:total},(_,i)=>i%3===1?null:i===2?'missing.png':picture);
+document.body.dataset.ready="yes"; const total=Number(params.get('count')||60);
+const photos=Array.from({length:Number(params.get("photos") ?? total)},(_,i)=>i%3===1?null:i===2?'missing.png':picture);
 function useAttendees(){return {attendees:{count:total,photos},error:false,reload(){}}}
 ${part}
 createRoot(document.getElementById("root")).render(<WhoComing planRef="fixture"/>);`;
@@ -25,18 +25,27 @@ const b=await chromium.launch({headless:true,args:['--no-sandbox']});
 try{for (const width of [320,390,768,1440]){
  const p=await b.newPage({viewport:{width,height:800}});
  await p.goto('file://'+path.resolve('index.html'));
- await p.getByRole('button',{name:'Show all 60 profiles'}).waitFor();
- assert.equal(await p.locator('.who-coming').count(),1);
- assert.equal(await p.locator('.guest-face').count(),11);
- assert.equal(await p.locator('.guest-face-more').innerText(),'+50');
- assert.equal(await p.locator('.who-coming p').innerText(),'60 people are going');
- await p.locator('.guest-face img[hidden]').waitFor({state:'attached'}); assert.equal(await p.locator('.guest-face img[hidden]').count(),1);
- assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- const boxes=await p.locator('.guest-face').evaluateAll(xs=>xs.slice(0,2).map(x=>({left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right})));assert.ok(boxes[0].right>boxes[1].left);
- await p.getByRole('button',{name:'Show all 60 profiles'}).click();assert.equal(await p.locator('.guest-face').count(),60);assert.equal(await p.locator('.guest-face-more').count(),0);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await p.getByRole('button',{name:'Show fewer profiles'}).click();assert.equal(await p.locator('.guest-face').count(),11);
- await p.goto('file://'+path.resolve('index.html')+'?count=0');await p.getByText('Nobody confirmed yet. Be one of the first!').waitFor();assert.equal(await p.locator('.guest-face').count(),0);
- console.log('PASS '+width+'px: actual component, overlap, fallback, expand/collapse, count, zero state, no overflow');
+ const url='file://'+path.resolve('index.html');
+ const card=p.locator('.event-guest-preview');
+ await card.locator('h3').waitFor();
+ assert.equal(await card.innerText().then(s=>s.replace(/\s+/g,' ')), "Who's coming +53");
+ await p.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0));
+ assert.equal(await card.locator('img').count(),7);
+ const boxes=await card.locator('.event-guest-row > *').evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().toJSON()));
+ assert.equal(boxes.length,8);
+ assert.ok(boxes.every((box,i)=>box.top===boxes[0].top && (!i || box.left<boxes[i-1].right)));
+ assert.ok(boxes.at(-1).right<=width);
+ for(const [count,photos,shown,more] of [[7,15,7,''],[8,15,7,'+1'],[60,3,1,'+59'],[3,0,0,'+3'],[150,150,7,'+143']]){
+   await p.goto(url+'?count='+count+'&photos='+photos);
+   await card.locator('h3').waitFor();
+   await p.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0));
+   assert.equal(await card.locator('img').count(),shown);
+   assert.equal(await card.locator('.event-guest-row').textContent(),more);
+ }
+ await p.goto(url+'?count=0');
+ await p.waitForSelector('body[data-ready=yes]');
+ assert.equal(await card.count(),0);
+ console.log('PASS '+width+'px: overlap, overflow count, missing photos, empty event');
  await p.close();
 }}finally{await b.close(); process.chdir(web);fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});
