@@ -1,41 +1,33 @@
 # WhatsApp Cloud API readiness — zero-cost, staging-first
 
-Status: design and test plan only. No production send, paid message, permanent token, database migration, or Meta template submission is enabled by this document.
+Status as of 25 December 2026: minglos.in domain verified in Meta. A single authorized Meta test-account message to the existing verified test recipient was accepted by Meta; phone receipt/delivery is not yet verified. No billing or production WhatsApp was enabled.
 
-## Verified staging schema
+## Verified existing implementation
 
-`public.user_private` stores phone and phone_verified_at; current app policies resolve membership via `private.current_user_id()` rather than assuming auth.uid() is the public user ID. `public.member_notification_preferences` does not currently contain WhatsApp consent. `public.seat_requests` has event_id, user_id, and status. Existing private phone fields must never be exposed to unrelated members.
+Do not create a second booking opt-in system. The existing staging database already has private booking_whatsapp_subscriptions, booking_whatsapp_challenges, booking_whatsapp_outbox and booking_whatsapp_receipts. Public authenticated RPCs start, read and stop the member's own booking subscription. The existing profile BookingWhatsAppSettings uses an explicit inbound WhatsApp challenge (15 minutes), shows only the last four digits and offers STOP/disconnect. Host-account notifications are an additional independent choice. A number on file, legacy whatsapp_ok, an old booking or offline attendance is not sufficient consent.
 
-## Consent specification
+The main branch's existing `docs/BOOKING-WHATSAPP.md` and `supabase/functions/_shared/booking-whatsapp.ts` specify the actual template identifiers, parameter order and transport controls. Use those identifiers instead of inventing conflicting templates. No promotional messaging, OTP, bulk sends or automated reminders in this initial rollout; each needs separate design, eligibility and consent where applicable.
 
-- Two independent optional, unchecked permissions: reservation/service updates and promotional event announcements. Not required for booking or signup; email and Your plans remain available.
-- Require a verified WhatsApp number and explicit action by the authenticated member. Do not infer consent from a phone on file, past bookings, offline event attendance, or the 91/86 contact list.
-- Proposed append-only consent event records: member user ID (FK to public.users), category (utility or marketing), action (grant or withdraw), server timestamp, policy/version identifier, evidence source, and server-generated number binding (keyed hash of normalized verified number; no plaintext duplication). Current consent is the latest event for category and current verified number; missing, unverifiable, withdrawn, changed number and unclear state are all denied.
-- Keep the table in a non-exposed schema; RLS enabled as defense in depth; no anonymous or general authenticated direct grants. Server-side authenticated consent endpoint derives user ID from the existing trusted mapping, validates verified current number, takes user-selected category and action, and writes server-generated metadata. Never accept user-provided ID, phone-verification state or timestamp. Implement a narrowly scoped authenticated read of own consent state, no public access. Do not give server credentials to the browser.
-- Handle withdrawal in profile and inbound opt-out (including STOP) before any further send. Review retention/deletion with legal owner; keep only necessary consent evidence. No old-contact backfill. No bulk marketing automation.
-- In sender, default disabled and test mode only (verified allowlisted test recipient), check current consent and eligibility immediately before sending, block regulated offerings and ambiguous categories (including alcohol-inclusive events), ensure correct approved template, prevent duplicates by durable logical event key, avoid retrying permanent errors and respect provider limits. No payment changes or production activation.
+Read-only database checks: both staging (xzpujadspyhrtassekkd) and production have booking and photo WhatsApp disabled, with no configured booking worker URL or hook secret. Staging Edge Function inventory does not contain booking-whatsapp-worker or booking-whatsapp-webhook; the legacy wa-webhook is a separate login workflow and must not be overwritten. The original booking-specific worker/webhook implementation exists in repository history (59b4633). Review and restore only staging-isolated functionality, never silently restore production sending.
 
-## Draft utility templates (not submitted; Meta category decision applies)
+## Verified local mock regression
 
-All templates are for an existing user's specific booking, never promotion. Example values: Guest, Board Games & Chai, MG-TEST-001, 27 Dec 2026. Avoid real customer data in tests.
+The exact main-branch shared helper and API test blobs were tested with Node 24:
+- ten template payloads, correct amounts and staging links
+- explicit opt-in parser and STOP
+- sender staging allowlist and project isolation
+- signature verification
+- provider acceptance versus delivery status, rejected, rate limited and ambiguous responses
 
-| Template name | Body | Trigger |
-| --- | --- | --- |
-| minglos_booking_requested | Hi {{1}}, Minglos received your seat request for {{2}}. Your reference is {{3}}. Check Your plans for the status: https://minglos.in/saved/ | Seat request recorded |
-| minglos_booking_approved | Hi {{1}}, your seat request for {{2}} has been approved. Booking reference: {{3}}. Check Your plans for the latest reservation details: https://minglos.in/saved/ | Approval recorded |
-| minglos_payment_confirmed | Hi {{1}}, Minglos has verified your payment for booking {{2}}. Check Your plans for your confirmed booking and pass: https://minglos.in/saved/ | Verified payment only |
-| minglos_event_reminder | Hi {{1}}, this is a reminder for your confirmed booking {{2}} on {{3}}. Check Your plans for the latest meeting details: https://minglos.in/saved/ | Confirmed eligible booking, scheduled once |
-| minglos_booking_cancelled | Hi {{1}}, your Minglos booking {{2}} has been cancelled. Check Your plans for details and any applicable refund updates: https://minglos.in/saved/ | Cancellation recorded |
-| minglos_refund_update | Hi {{1}}, the refund status for your Minglos booking {{2}} has been updated. View the current status in Your plans: https://minglos.in/saved/ | Actual refund state transition |
+No network requests to Meta or real customer data in these tests. Full synthetic database regression remains pending until its disposable PGlite test dependency is available. A mock pass and API acceptance are not proof of a successful real booking notification.
 
-No promotional template is being submitted or used. OTP requires Meta authentication-specific template approval and a separate security design, not utility messaging.
+## Remaining gates
 
-## Required verification before deployment
+1. Keep production disabled; do not add billing, tokens to Git, or customer recipients. Verify why the original worker/webhook are absent, then restore and audit the staging-only functions without touching legacy login webhook.
+2. Verify real Meta test delivery and that business verification is eligible. Connect a signed staging callback without replacing any existing callback unless explicitly approved. Make sure only the authorized test sender/recipient can send, even if configuration is incorrect.
+3. Submit only necessary existing utility templates, matching exact names/variables in docs/BOOKING-WHATSAPP.md, after confirming test WABA rules and costs; no paid sends.
+4. Test profile challenge, grant/withdraw, actual controlled free/sandbox booking transitions, durable deduplication, eligible event content and receipt updates. Verify unauthenticated/member isolation, fail closed for missing consent, no message to unverified or unapproved numbers and no stale or regulated-event sends. No paid booking or real customer traffic.
+5. Update website privacy disclosure to accurately identify the provider, purpose and withdrawal options before enabling messaging. Keep marketing disabled. Confirm legal operator/address and partnership documents with the owners before editing legal identity or Meta business verification.
+6. Production activation requires explicit approval, eligible production number and correct legal identity, approved templates, actual staging delivery and separately approved budget. Until then preserve email/in-app notifications and zero paid activity.
 
-- Test staging user A vs user B, unauthenticated denial, server-only writes and non-forgeable evidence.
-- Grant utility only; marketing remains denied. Withdraw utility; subsequent sends denied immediately. Changed/unverified phone denies sends. Repeated event produces only one attempt. Regulated or ambiguous event denies sends.
-- Tests use mock provider and no outbound customer traffic. Real free Meta test uses test sender and the approved allowlisted recipient only, after explicit temporary-token authorization. Do not store token in repository, staff browser UI, or client bundle.
-- Signed delivery webhook verification, idempotent status update and no raw secrets/phone leakage in logs; acceptance by provider is distinct from delivered status.
-- Production activation depends on verification, eligible production number, explicit user budget approval, correct legal identity and consent capture, approved templates and staging test pass. No billing setup until separately approved.
-
-References: https://business.whatsapp.com/policy and https://supabase.com/docs/guides/database/postgres/row-level-security .
+References: https://business.whatsapp.com/policy and docs/BOOKING-WHATSAPP.md.
