@@ -3,13 +3,13 @@
 Status: draft for brand-owner review (25 December 2026). This is a reusable direction, not a requirement to use the same poster design for every event.
 
 ## Design principles
-The 13 owner-provided references show crisp contemporary Indian graphic design: expressive typography; editorial grids; flat, saturated colors; clear silhouettes; selective folk/street-art ornaments; graphic stickers and photo collage. Keep the design intentionally composed and readable, rather than using a fully AI-rendered poster. Design campaigns to feel like a human graphic designer set the type and assembled the pieces.
+The owner explicitly requires **desi maximalism** for Minglos social content. The supplied references prioritize rich visual storytelling: ornate frames, layered typographic treatments, saturated colors, Indian street/folk and packaging motifs, cutout/editorial photography, stickers, decorative flourishes and print details. The previously proposed minimal ticket-grid direction was rejected. Create compositions that feel art-directed and manually typeset, not like a generic AI-rendered poster.
 
-- Prioritize the event title, date, time, venue, booking CTA and price (where applicable).
-- Choose one distinct campaign concept; keep its palette and type system consistent over the set, with varied slide layouts. Use limited colors (typically 3–4) and intentional contrast.
-- Do not confuse Indian graphic design with maximal illustration. Use motifs selectively where they fit the event; no mandatory lotus, elephant, auto-rickshaw or ornate frame. Avoid fake 3D text, generated lettering, crowded decorative copy and repetitive motifs.
-- Prefer real approved event photos and original illustration/graphics. Label conceptual/promotional imagery appropriately; do not present a staged visual as a photo of an actual event. Generate only individual visual assets if needed, then manually compose typography, logo, QR, and layout.
-- Work with actual typefaces and sharp edges, consistent margins and a clear hierarchy. Retain an editable composition/source for future adjustments. Check a mobile-size preview as well as the full-resolution export.
+- Prioritize the event title, date, time, venue, booking CTA and price with strong hierarchy, even when the surrounding graphic is maximalist.
+- Build dense but intentional detail: layered ornaments, original decorative border systems, bold contrasting colors, interesting combinations of type, and event-specific graphic motifs. Do not impose a minimal or 3–4-color rule; choose a rich palette suited to the campaign, with sufficient contrast.
+- Use Indian cultural ornament and motifs where they fit, including appropriate vernacular/Hindi details, decorative arches, florals, retro screenprint, and photo collage. Avoid irrelevant or repetitive stock decorations and fake AI-rendered lettering. Use different visual concepts across events, and vary slide compositions within a campaign.
+- Prefer real approved event photos and original graphic elements. Existing promotional concept photography is not documentary coverage; do not present it as actual event photography. If generating individual visual assets, manually compose typography, logo, QR and layout.
+- Use real fonts, crisp edges, intentional alignment and hierarchy. Retain editable composition/source for future adjustments. Inspect at mobile size and full-size before publishing.
 
 ## Mandatory logo and identity
 Use the official, unmodified three-mascot Minglos logo asset, not typed or AI-redrawn lettering:
@@ -35,4 +35,4 @@ Use a QR generator for the verified public event booking URL (not an AI image of
 4. After approval, produce the other three slides and Story; inspect exports at phone size, verify dimensions, event data, logo, and QR scan.
 5. Export individual high-quality PNGs with descriptive names. Retain reusable design/layout source.
 
-The initial BollyTech sample uses a proposed lime/cream/pink/black palette, bold condensed type, a flat editorial ticket grid, and a single monochrome existing DJ promotional visual with a vector vinyl motif. It is an example of one direction, not the preset for future unrelated events. Its content must be checked against the live event before publishing.
+The revised BollyTech campaign uses a deep red, marigold, teal, pink and cream palette with the intact lime Minglos logo, decorative floral/geometric border, custom arches, retro music motifs, photo collage and manually typeset bilingual accents. It represents the corrected maximalist art direction, not a fixed template for every event. Verify event details and both QR codes before publishing.
