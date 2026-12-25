@@ -457,5 +457,516 @@ try{
    assert.equal((await sql("select count(*)::int n from private."+table+" where request_id=$1",[creator2Id])).rows[0].n,0);
  }
  console.log("PASS: proof resubmission and staff rejection exclude complimentary applications; team-approved pass remains independent.");
+ // Phase 3A arithmetic draft, pure private function only, no live or booking mutation.
+ await db.exec(await read("supabase/changes/bollytech_tier_refund.draft.sql"));
+ await db.exec(await read("web/tests/audit/bollytech-tier-refund.sql"));
+ const tierQuote=()=>sql("select * from private.bollytech_refund_policy_quote($1,$2,$3,$4,$5,$6)",[bolly,"bollytech-tier-v1",99900,"2026-12-23T10:00:00Z","2026-12-25T10:00:00Z",false]);
+ for(const who of [member,admin,hostA])await assert.rejects(as(who,tierQuote),{code:"42501"});
+ await db.exec("set role anon");
+ try{await assert.rejects(tierQuote(),{code:"42501"});}finally{await db.exec("reset role");}
+ console.log("PASS: frozen BollyTech tier boundaries, verified-credit grace, paise conservation, legacy/organizer full refund and private scope");
+ // Phase 3B.1: prospective assent foundation (no production migration or activation).
+ // Relative disposable dates keep this chain runnable after the real event.
+ // The real frozen instants are tested in phase 3A and checked by owner-only activation.
+ await sql("alter table public.custom_plans add column approved_at timestamptz,add column created_at timestamptz");
+ await sql("update public.custom_plans set approved_at=now()-interval '1 day',created_at=now()-interval '1 day',starts_at=now()+interval '2 days',ends_at=now()+interval '52 hours',booking_closes_at=now()+interval '47 hours',starts_on=current_date+2,seats=150 where plan_ref=$1",[bolly]);
+ const syntheticWindow=(await sql("select approved_at::text listed,starts_at::text starts from custom_plans where plan_ref=$1",[bolly])).rows[0];
+ await db.exec(await read("supabase/changes/bollytech_policy_assent.draft.sql"));
+ const offer=who=>as(who,()=>sql("select bollytech_refund_policy_offer() v").then(r=>r.rows[0].v));
+ const tierBook=(who,size,version,ref=bolly,memberId=who,passSize=size)=>as(who,()=>sql(
+   "insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,bollytech_refund_policy_version,icebreaker) values($1,$2,$3,$4,$5,$6) returning id",
+   [memberId,ref,size,passSize,version,passSize===null?"Q: Favourite track?\nA: A Bollywood track.":null]).then(r=>r.rows[0].id));
+ const assentGuest=async i=>{
+   const who="f2000000-0000-4000-8000-00000000000"+i;
+   await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture member')",[who]);
+   await sql("insert into auth.users values($1,now(),$2)",[who,"assent-"+i+"@example.invalid"]);
+   return who;
+ };
+ const beforeActivation=await assentGuest(1),otherFixture=await assentGuest(2);
+ assert.equal(await offer(beforeActivation),null);
+ await assert.rejects(tierBook(beforeActivation,1,"bollytech-tier-v1"),/Refund terms changed/);
+ const oldBooking=await book(beforeActivation,1);
+ assert.equal((await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[oldBooking])).rows[0].v,null);
+ assert.equal((await sql("select count(*)::int n from private.bollytech_refund_policy_acceptances")).rows[0].n,0);
+
+ // The inactive schema must not alter an ordinary complimentary invitation.
+ const creatorBeforePolicy=await assentGuest("f");
+ const claimFor=who=>as(who,()=>sql("select claim_bollytech_invitation($1) id",[inviteToken]).then(r=>r.rows[0].id));
+ const inactiveCreatorId=await claimFor(creatorBeforePolicy);
+ assert.equal((await stored(inactiveCreatorId)).status,"pending");
+ assert.equal((await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[inactiveCreatorId])).rows[0].v,null);
+ assert.equal(await token(creatorBeforePolicy,inactiveCreatorId),null);
+ // Simulated activation in this disposable DB only; the draft has no activation.
+ // Even an owner must not activate production constants against a changed/fake event.
+ await assert.rejects(sql("select private.activate_bollytech_refund_policy()"),/frozen BollyTech event does not match/);
+ for(const who of [beforeActivation,admin,hostA])await assert.rejects(as(who,()=>sql("select private.activate_bollytech_refund_policy()")),{code:"42501"});
+ await sql("insert into private.bollytech_refund_policy_activation(plan_ref,policy_version,listed_at,starts_at) values($1,'bollytech-tier-v1',$2,$3)",[bolly,syntheticWindow.listed,syntheticWindow.starts]);
+ const activeOffer=await offer(beforeActivation);
+ assert.equal(activeOffer.version,"bollytech-tier-v1");
+ await db.exec("set role anon");
+ try{
+   assert.equal((await sql("select bollytech_refund_policy_offer() v")).rows[0].v.version,"bollytech-tier-v1");
+   await assert.rejects(sql("select * from private.bollytech_refund_policy_activation"),{code:"42501"});
+ }finally{await db.exec("reset role");}
+ for(const who of [beforeActivation,admin,hostA]){
+   await assert.rejects(as(who,()=>sql("select * from private.bollytech_refund_policy_acceptances")),{code:"42501"});
+   await assert.rejects(as(who,()=>sql("update private.bollytech_refund_policy_activation set activated_at=now()")),{code:"42501"});
+ }
+ await assert.rejects(sql("update plan_requests set bollytech_refund_policy_version='bollytech-tier-v1' where id=$1",[oldBooking]),/original booking and accepted refund policy/);
+ await assert.rejects(sql("update private.bollytech_refund_policy_activation set activated_at=activated_at"),/immutable/);
+ await cancel(beforeActivation,oldBooking);
+ const legacyPolicy=(await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[oldBooking])).rows[0].v;
+ assert.equal(legacyPolicy,null);
+ await assert.rejects(book(beforeActivation,1),/Read and accept the current BollyTech refund policy/);
+ const legacyRejoin=await tierBook(beforeActivation,1,"bollytech-tier-v1");
+ assert.notEqual(String(legacyRejoin),String(oldBooking));
+ assert.equal((await sql("select count(*)::int n from private.bollytech_refund_policy_acceptances where request_id=$1",[oldBooking])).rows[0].n,0);
+ assert.equal((await sql("select count(*)::int n from private.bollytech_refund_policy_acceptances where request_id=$1",[legacyRejoin])).rows[0].n,1);
+ await db.exec("set role service_role");
+ try{
+   await assert.rejects(sql("select * from private.bollytech_refund_policy_acceptances"),{code:"42501"});
+   await assert.rejects(sql("select private.activate_bollytech_refund_policy()"),{code:"42501"});
+ }finally{await db.exec("reset role");}
+ // Creator-only admission remains manual and has no assent/ledger record
+ // even after synthetic activation. A direct guest must not forge that marker.
+ const creatorAfterPolicy="f2100000-0000-4000-8000-000000000001";
+ await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture policy creator')",[creatorAfterPolicy]);
+ await sql("insert into auth.users values($1,now(),'policy-creator@example.invalid')",[creatorAfterPolicy]);
+ assert.equal((await sql("select has_column_privilege('authenticated','plan_requests','is_complimentary','INSERT') v")).rows[0].v,false);
+ assert.equal((await sql("select has_column_privilege('authenticated','plan_requests','is_complimentary','UPDATE') v")).rows[0].v,false);
+ await assert.rejects(as(creatorAfterPolicy,()=>sql("insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,is_complimentary) values($1,$2,1,1,true)",[creatorAfterPolicy,bolly])),{code:"42501"});
+ await assert.rejects(sql("insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,is_complimentary,bollytech_refund_policy_version) values($1,$2,1,1,true,'bollytech-tier-v1')",[creatorAfterPolicy,bolly]),/Complimentary admission is not a paid refund policy/);
+ // With a near-start event, both creator and paid admissions keep cross-city policy.
+ await sql("update users set city_slug='other-city' where id=$1",[creatorAfterPolicy]);
+ await assert.rejects(claimFor(creatorAfterPolicy),/another city at least 7 days/);
+ await assert.rejects(tierBook(creatorAfterPolicy,1,"bollytech-tier-v1"),/another city at least 7 days/);
+ await sql("update users set city_slug='test-city' where id=$1",[creatorAfterPolicy]);
+ const activeCreatorId=await claimFor(creatorAfterPolicy);
+ assert.equal(String(await claimFor(creatorAfterPolicy)),String(activeCreatorId));
+ assert.equal((await stored(activeCreatorId)).status,"pending");
+ await assert.rejects(as(creatorAfterPolicy,()=>sql("update plan_requests set status='approved' where id=$1",[activeCreatorId])),/permission denied|Only the assigned host or event admin|can only/);
+ await assert.rejects(as(creatorAfterPolicy,()=>sql("update plan_requests set bollytech_refund_policy_version='bollytech-tier-v1' where id=$1",[activeCreatorId])),{code:"42501"});
+ await assert.rejects(as(creatorAfterPolicy,()=>sql("update plan_requests set is_complimentary=false where id=$1",[activeCreatorId])),{code:"42501"});
+ await assert.rejects(sql("update plan_requests set is_complimentary=false where id=$1",[activeCreatorId]),/Complimentary admission cannot be changed/);
+ assert.equal(await act(hostA,activeCreatorId,bolly,1),"approved");
+ await as(admin,()=>sql("update plan_requests set status='approved' where id=$1",[inactiveCreatorId]));
+ for(const [who,id] of [[creatorBeforePolicy,inactiveCreatorId],[creatorAfterPolicy,activeCreatorId]]){
+   assert.equal((await sql("select is_complimentary and bollytech_refund_policy_version is null v from plan_requests where id=$1",[id])).rows[0].v,true);
+   assert(await token(who,id));
+   assert.equal(await proofRead(admin,id),null);
+   assert.equal((await stored(id)).paid_amount,null);
+   await assert.rejects(payment(who,id,"open_qr"),/Complimentary admission has no payment or refund/);
+ }
+ // Admission after booking cutoff is not permitted, even if the config row exists.
+ await sql("update custom_plans set booking_closes_at=now()-interval '1 minute' where plan_ref=$1",[bolly]);
+ await assert.rejects(tierBook(otherFixture,1,"bollytech-tier-v1"),/Event terms or availability changed|Closed/);
+ await sql("update custom_plans set booking_closes_at=starts_at-interval '1 hour' where plan_ref=$1",[bolly]);
+ const unchangedGuest=await assentGuest(3);
+ const unrelatedId=await event("policy-unrelated");
+ assert(unrelatedId);
+ await assert.rejects(tierBook(unchangedGuest,1,"bollytech-tier-v1","policy-unrelated",unchangedGuest,null),/BollyTech only/);
+ const otherBooking=await book(unchangedGuest,1,"policy-unrelated",null);
+ assert.equal((await sql("select bollytech_refund_policy_version v from plan_requests where id=$1",[otherBooking])).rows[0].v,null);
+ for(const [i,size,amount] of [[4,1,99900],[5,2,499900],[6,4,999900]]){
+   const who=await assentGuest(i);
+   await assert.rejects(book(who,size),/Read and accept the current BollyTech refund policy/);
+   await assert.rejects(tierBook(who,size,"legacy"),/Read and accept the current BollyTech refund policy/);
+   await assert.rejects(tierBook(who,size,"bollytech-tier-v1",bolly,otherFixture),{code:"42501"});
+   const id=await tierBook(who,size,"bollytech-tier-v1");
+   const audit=(await sql("select policy_version,listed_at::text,starts_at::text,accepted_at,expected_amount_paise from private.bollytech_refund_policy_acceptances where request_id=$1",[id])).rows[0];
+   assert.equal(audit.policy_version,"bollytech-tier-v1");
+   assert.equal(audit.listed_at,syntheticWindow.listed);
+   assert.equal(audit.starts_at,syntheticWindow.starts);
+   assert.equal(audit.expected_amount_paise,amount);
+   assert(new Date(audit.accepted_at).getTime()<=Date.now()+1000);
+   const timeOrder=(await sql("select a.accepted_at>=v.activated_at ok from private.bollytech_refund_policy_acceptances a cross join private.bollytech_refund_policy_activation v where a.request_id=$1",[id])).rows[0].ok;
+   assert.equal(timeOrder,true);
+   assert.equal((await stored(id)).status,"approved");
+   assert.equal(await token(who,id),null);
+   await assert.rejects(as(who,()=>sql("update plan_requests set bollytech_refund_policy_version=null where id=$1",[id])),{code:"42501"});
+   await assert.rejects(sql("update plan_requests set bollytech_refund_policy_version=null where id=$1",[id]),/original booking and accepted refund policy/);
+   await assert.rejects(sql("update private.bollytech_refund_policy_acceptances set expected_amount_paise=99900 where request_id=$1",[id]),/immutable/);
+   await assert.rejects(sql("delete from private.bollytech_refund_policy_acceptances where request_id=$1",[id]),/immutable/);
+   await assert.rejects(sql("update plan_requests set plan_ref='policy-unrelated' where id=$1",[id]),/original booking and accepted refund policy/);
+   await assert.rejects(sql("update plan_requests set user_id=$2 where id=$1",[id,otherFixture]),/original booking and accepted refund policy/);
+   await assert.rejects(sql("update plan_requests set bollytech_pass_size=3 where id=$1",[id]),/original booking and accepted refund policy/);
+   await assert.rejects(sql("delete from plan_requests where id=$1",[id]),{code:"23503"});
+ }
+ // An unexpected edit to the frozen live event cannot silently change the policy.
+ await sql("update custom_plans set starts_at=starts_at+interval '1 minute' where plan_ref=$1",[bolly]);
+ await assert.rejects(tierBook(otherFixture,1,"bollytech-tier-v1"),/Event terms or availability changed/);
+ console.log("PASS: prospective BollyTech assent, immutable per-attempt snapshot, 1/2/4 expected amounts, old-client refusal after activation, legacy and other-event preservation");
+ // Phase 3B.2a: server quote and cancellation snapshot, isolated only.
+ await sql("update custom_plans set starts_at=$2 where plan_ref=$1",[bolly,syntheticWindow.starts]);
+ await db.exec(`
+alter table public.plan_requests add column cancellation_reason text
+ check(cancellation_reason in ('schedule','personal','transport','changed_mind','other'));
+grant update(cancellation_reason) on public.plan_requests to authenticated;
+create function private.guard_cancellation_reason() returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.status in ('pending','waitlisted') and old.status='cancelled' then new.cancellation_reason:=null;
+ elsif new.cancellation_reason is distinct from old.cancellation_reason
+   and not (new.status='cancelled' and old.status in ('pending','waitlisted','approved')) then
+   raise exception 'Reason may only be set when cancelling' using errcode='23514';
+ end if;
+ return new;
+end $$;
+revoke all on function private.guard_cancellation_reason() from public,anon,authenticated;
+create trigger plan_requests_cancellation_reason before update on public.plan_requests for each row execute function private.guard_cancellation_reason();
+
+ `);
+ await db.exec(await read("supabase/changes/bollytech_cancellation_quote.draft.sql"));
+ await db.exec(await read("supabase/changes/bollytech_staff_settlement.draft.sql"));
+ // Disposable city-admin fixture matching current production plan-city scope.
+ const cityStaff=await assentGuest("d"),wrongCityStaff=await assentGuest("e");
+ await sql("insert into city_admins(city_slug,user_id) values('test-city',$1),('other-city',$2)",[cityStaff,wrongCityStaff]);
+ await db.exec(`
+ create or replace function private.plan_city(ref text) returns text language sql stable security definer set search_path='' as $$select city_slug from public.custom_plans where plan_ref=ref$$;
+ create or replace function private.can_manage_plan(ref text) returns boolean language sql stable security definer set search_path='' as $$select auth.uid()='${admin}'::uuid or exists(select 1 from public.city_admins c where c.user_id=private.current_user_id() and c.city_slug=private.plan_city(ref))$$;
+ `);
+ const settle=(who,id,action,ref=null,paise=null,when=null,hash=null)=>as(who,()=>sql("select bollytech_staff_reconcile($1,$2,$3,$4,$5,$6) result",[id,action,ref,paise,when,hash]).then(r=>r.rows[0].result));
+ const reviewQueue=()=>as(admin,()=>sql("select admin_seat_requests_page(null,null,null,null,$1,'bollytech_refunds',null,'',null,1,1) result",[bolly]).then(r=>r.rows[0].result));
+ const actualNow=()=>sql("select clock_timestamp()::text t").then(r=>r.rows[0].t);
+ const cancelQuote=(who,id)=>as(who,()=>sql("select bollytech_cancellation_quote($1) q",[id]).then(r=>r.rows[0].q));
+ const cancelQuoted=(who,id,tag,reason=null)=>as(who,()=>sql("select bollytech_cancel_with_quote($1,$2,$3) q",[id,tag,reason]).then(r=>r.rows[0].q));
+ const cancelAudit=id=>sql("select cancelled_at::text,quote from private.bollytech_tier_cancellations where request_id=$1",[id]).then(r=>r.rows[0]);
+ const idFor=who=>sql("select id from plan_requests where user_id=$1 and plan_ref=$2 and status='approved'",[who,bolly]).then(r=>r.rows[0].id);
+ // Exercise the exact combined quote/staff endpoints against both complimentary
+ // attempts after activation, then cancel as the guest without financial records.
+ for(const [who,id] of [[creatorBeforePolicy,inactiveCreatorId],[creatorAfterPolicy,activeCreatorId]]){
+   await assert.rejects(cancelQuote(who,id),{code:"42501"});
+   await assert.rejects(cancelQuoted(who,id,"not-a-paid-token"),{code:"42501"});
+   await assert.rejects(settle(admin,id,"confirm_active","FAKECREATOR999",99900,await actualNow()),{code:"42501"});
+   await assert.rejects(settle(admin,id,"close_no_credit"),{code:"42501"});
+   await assert.rejects(reject(admin,id,"not-a-proof"),{code:"42501"});
+   assert.equal(await proofRead(admin,id),null);
+   await cancel(who,id);
+   assert.equal(await token(who,id),null);
+   await assert.rejects(claimFor(who),/already used/);
+   for(const table of ["bollytech_refund_policy_acceptances","bollytech_tier_cancellations","bollytech_tier_financial_decisions","bollytech_tier_no_refunds","bollytech_cancellation_reviews","bollytech_rejected_proofs","manual_booking_receipts","manual_seat_refunds","manual_seat_payment_intents","seat_proof"]){
+     assert.equal((await sql("select count(*)::int n from private."+table+" where request_id=$1",[id])).rows[0].n,0);
+   }
+ }
+ // A cancelled complimentary invitation doesn't itself create a payment-review
+ // hold when the guest chooses to make a distinct paid tier attempt.
+ const paidAfterCreator=await tierBook(creatorAfterPolicy,1,"bollytech-tier-v1");
+ assert.notEqual(paidAfterCreator,activeCreatorId);
+ assert.equal((await sql("select not is_complimentary and bollytech_refund_policy_version='bollytech-tier-v1' v from plan_requests where id=$1",[paidAfterCreator])).rows[0].v,true);
+ await cancelQuoted(creatorAfterPolicy,paidAfterCreator,(await cancelQuote(creatorAfterPolicy,paidAfterCreator)).token);
+ console.log("PASS: inactive and active tier draft preserves manual complimentary admission, marker ACL, no financial artefacts, host/admin approval and cross-city rule");
+ const qGuests=await Promise.all([4,5,6].map(i=>Promise.resolve("f2000000-0000-4000-8000-00000000000"+i)));
+ const [qSolo,qTwo,qFour]=await Promise.all(qGuests.map(idFor));
+ const noCredit=await cancelQuote(qGuests[0],qSolo);
+ assert.equal(noCredit.state,"no_credit_expected");
+ assert.equal(noCredit.expected_paise,99900);
+ assert.equal(noCredit.refund_paise,0);
+ assert.match(noCredit.token,/^[a-f0-9]{64}$/);
+ await assert.rejects(cancel(qGuests[0],qSolo),/Review your current refund quote/);
+ await assert.rejects(cancelQuote(otherFixture,qSolo),{code:"42501"});
+ await assert.rejects(cancelQuote(admin,qSolo),{code:"42501"});
+ await assert.rejects(cancelQuoted(otherFixture,qSolo,noCredit.token),{code:"42501"});
+ await assert.rejects(cancelQuote(unchangedGuest,otherBooking),{code:"42501"});
+ assert.equal((await cancelQuoted(qGuests[0],qSolo,"wrong-token")).cancelled,false);
+ assert.equal((await stored(qSolo)).status,"approved");
+ assert.equal(await cancelAudit(qSolo),undefined);
+ await assert.rejects(cancelQuoted(qGuests[0],qSolo,noCredit.token,"invalid-reason"),{code:"23514"});
+ assert.equal(await cancelAudit(qSolo),undefined);
+ const done=await cancelQuoted(qGuests[0],qSolo,noCredit.token,"schedule");
+ assert.equal(done.cancelled,true);
+ assert.equal((await stored(qSolo)).status,"cancelled");
+ assert.equal((await cancelAudit(qSolo)).quote.refund_paise,0);
+ assert.equal((await sql("select cancellation_reason from plan_requests where id=$1",[qSolo])).rows[0].cancellation_reason,"schedule");
+ assert.equal(await token(qGuests[0],qSolo),null);
+ await assert.rejects(cancelQuoted(qGuests[0],qSolo,noCredit.token),/cannot be cancelled again/);
+ await assert.rejects(sql("delete from private.bollytech_tier_cancellations where request_id=$1",[qSolo]),/immutable/);
+ const beforeQr=await cancelQuote(qGuests[1],qTwo);
+ assert.equal(beforeQr.state,"no_credit_expected");
+ await payment(qGuests[1],qTwo,"open_qr");
+ const changed=await cancelQuoted(qGuests[1],qTwo,beforeQr.token);
+ assert.equal(changed.cancelled,false);
+ assert.equal(changed.quote_changed,true);
+ assert.equal(changed.quote.state,"review_required");
+ assert.equal(changed.quote.verified_paise,null);
+ assert.equal(changed.quote.refund_paise,null);
+ assert.equal((await stored(qTwo)).status,"approved");
+ assert.equal(await cancelAudit(qTwo),undefined);
+ const tierProof=jpeg("f2");
+ await submit(qGuests[1],qTwo,tierProof);
+ const tierProofReview=await proofRead(admin,qTwo);
+ await reject(admin,qTwo,tierProofReview.token);
+ const proofChange=await cancelQuoted(qGuests[1],qTwo,changed.quote.token);
+ assert.equal(proofChange.cancelled,false);
+ assert.equal(proofChange.quote.state,"review_required");
+ assert.equal(proofChange.quote.refund_paise,null);
+ assert.equal((await stored(qTwo)).status,"approved");
+ assert.equal((await cancelQuoted(qGuests[1],qTwo,proofChange.quote.token)).cancelled,true);
+ assert.equal((await proofRead(admin,qTwo)).photo,tierProof);
+ assert.equal((await cancelAudit(qTwo)).quote.state,"review_required");
+ assert.equal((await sql("select c.cancelled_at=t.cancelled_at ok from private.bollytech_cancellation_reviews c join private.bollytech_tier_cancellations t using(request_id) where c.request_id=$1",[qTwo])).rows[0].ok,true);
+ assert.equal(await token(qGuests[1],qTwo),null);
+ // Simulate bank evidence only in disposable DB. Original staff confirmation
+ // cannot use reviewer timestamp as a substitute; future RPC supplies real time.
+ await payment(qGuests[2],qFour,"open_qr");
+ await submit(qGuests[2],qFour,jpeg("f4"));
+ const paidProofReview=await proofRead(admin,qFour);
+ await assert.rejects(payment(admin,qFour,"confirm_reviewed","SYNTHETIC0099:"+paidProofReview.token,999900),/verified actual bank credit time/);
+ assert.equal((await stored(qFour)).paid_at,null);
+ assert.equal(await token(qGuests[2],qFour),null);
+ await assert.rejects(sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,999900,'SYNTHETIC0099',$2)",[qFour,admin]),/verified actual bank credit time/);
+ await assert.rejects(sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by,verified_actual_credit_at) values($1,999900,'SYNTHETIC0099',$2,now()+interval '1 day')",[qFour,admin]),/verified actual bank credit time/);
+ const creditTime=await actualNow();
+ await assert.rejects(settle(qGuests[2],qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token),{code:"42501"});
+ await assert.rejects(settle(hostA,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token),{code:"42501"});
+ await assert.rejects(settle(admin,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,"stale"),/screenshot changed/);
+ await assert.rejects(settle(admin,qFour,"confirm_active","SYNTHETIC0099",999899,creditTime,paidProofReview.token),/does not match/);
+ await assert.rejects(settle(wrongCityStaff,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token),{code:"42501"});
+ assert.equal((await settle(cityStaff,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token)).state,"confirmed");
+ assert(await token(qGuests[2],qFour));
+ const paidQuote=await cancelQuote(qGuests[2],qFour);
+ assert.equal(paidQuote.state,"credit_verified");
+ assert.equal(paidQuote.verified_paise,999900);
+ assert.equal(paidQuote.deduction_percent,0);
+ assert.equal(paidQuote.refund_paise,999900);
+ assert.equal(Object.hasOwn(paidQuote,"receipt_reference"),false);
+ await assert.rejects(sql("update private.manual_booking_receipts set verified_actual_credit_at=clock_timestamp() where request_id=$1",[qFour]),/immutable/);
+ assert.equal((await cancelQuoted(qGuests[2],qFour,paidQuote.token)).cancelled,true);
+ assert.equal((await stored(qFour)).refund_status,"pending");
+ assert.equal(await token(qGuests[2],qFour),null);
+ assert.equal((await cancelAudit(qFour)).quote.refund_paise,999900);
+ await assert.rejects(as(qGuests[2],()=>sql("select * from private.bollytech_tier_cancellations")),{code:"42501"});
+ await assert.rejects(as(admin,()=>sql("select * from private.bollytech_tier_cancellations")),{code:"42501"});
+ await db.exec("set role anon");
+ try{await assert.rejects(sql("select bollytech_cancellation_quote($1)",[qSolo]),{code:"42501"});}finally{await db.exec("reset role");}
+ // An actual staff cancellation of another guest is organizer initiated;
+ // preserve full refund and immutable reason even if the guest is unpaid.
+ await as(admin,()=>sql("update plan_requests set status='cancelled' where id=$1",[legacyRejoin]));
+ assert.equal((await cancelAudit(legacyRejoin)).quote.organizer_cancelled,true);
+ // Reconciliation and rebooking before the actual whole-event cancellation.
+ assert.equal((await payment(qGuests[1],qTwo,"read")).state,"refund_review");
+ assert((await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ await assert.rejects(tierBook(qGuests[1],2,"bollytech-tier-v1"),/needs payment reconciliation/);
+ await assert.rejects(settle(admin,qTwo,"close_no_credit",null,null,null,"stale"),/screenshot changed/);
+ await sql("update plan_requests set paid_amount=1 where id=$1",[qTwo]);
+ await assert.rejects(settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token),/No-credit disposition/);
+ await sql("update plan_requests set paid_amount=null where id=$1",[qTwo]);
+ assert.equal((await settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token)).state,"no_payment");
+ assert(!(await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ const nextTwo=await tierBook(qGuests[1],2,"bollytech-tier-v1");
+ assert.notEqual(nextTwo,qTwo);
+ // Actual later credit found after a no-credit review: retain the prior audit.
+ const lateSettlement=await settle(cityStaff,qTwo,"confirm_closed","LATEBANK0099",499900,await actualNow(),tierProofReview.token);
+ assert.equal(lateSettlement.state,"refund_due");
+ assert.equal(lateSettlement.refund_basis,"exception_full_return");
+ assert((await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ assert.equal(lateSettlement.refund_paise,499900);
+ assert.equal(lateSettlement.deduction_percent,null);
+ assert.equal((await sql("select count(*)::int n from private.bollytech_cancellation_reviews where request_id=$1 and no_payment_at is not null and reviewed_by=$2",[qTwo,admin])).rows[0].n,1);
+ assert.equal((await sql("select recorded_by from private.manual_booking_receipts where request_id=$1",[qTwo])).rows[0].recorded_by,cityStaff);
+ await cancelQuoted(qGuests[1],nextTwo,(await cancelQuote(qGuests[1],nextTwo)).token);
+ await assert.rejects(tierBook(qGuests[1],2,"bollytech-tier-v1"),/needs payment reconciliation/);
+ await assert.rejects(settle(admin,qTwo,"record_refund","LATEBANK0099",499900),/actual returned amount/);
+ await assert.rejects(settle(admin,qTwo,"record_refund","OUTGOING0099",499899),/actual returned amount/);
+ assert.equal((await settle(admin,qTwo,"record_refund","OUTGOING0099",499900)).state,"refunded");
+ assert(!(await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ const lastTwo=await tierBook(qGuests[1],2,"bollytech-tier-v1");
+ assert.notEqual(lastTwo,nextTwo);
+ assert.equal(await token(qGuests[1],lastTwo),null);
+ await cancelQuoted(qGuests[1],lastTwo,(await cancelQuote(qGuests[1],lastTwo)).token);
+ await assert.rejects(tierBook(qGuests[1],2,"bollytech-tier-v1"),/rejoin attempts/);
+ // Previously verified full refund cannot be recorded through the old UI.
+ await assert.rejects(payment(admin,qFour,"refund","FULLRETURN99",999900),/current settlement review/);
+ await assert.rejects(settle(admin,qFour,"record_refund","OUTGOING0099",999900),/already recorded/);
+ await sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,99900,'LEGACYBANK88',$2)",[otherBooking,admin]);
+ await assert.rejects(settle(admin,qFour,"record_refund","LEGACYBANK88",999900),/actual returned amount/);
+ await assert.rejects(settle(wrongCityStaff,qFour,"record_refund","FULLRETURN99",999900),{code:"42501"});
+ assert.equal((await settle(cityStaff,qFour,"record_refund","FULLRETURN99",999900)).state,"refunded");
+ await assert.rejects(sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,99900,'FULLRETURN99',$2)",[otherBooking,admin]),/opposite ledger/);
+ await assert.rejects(sql("insert into private.manual_seat_refunds(request_id,amount,refund_reference,recorded_by) values($1,99900,'SYNTHETIC0099',$2)",[otherBooking,admin]),/opposite ledger/);
+ await assert.rejects(settle(admin,qFour,"record_refund","FULLRETURN98",999900),/actual returned amount/);
+ await assert.rejects(sql("update private.manual_seat_refunds set amount=1 where request_id=$1",[qFour]),/immutable/);
+ assert.equal((await payment(qGuests[2],qFour,"read")).refund_paise,999900);
+ // Test partial and zero decisions via isolated backdated acceptance fixtures:
+ // real frozen window and exact microsecond boundaries separately tested above.
+ const scenario=async(suffix,zero)=>{
+   const guest=await assentGuest(suffix),id=await tierBook(guest,1,"bollytech-tier-v1");
+   await db.exec("alter table private.bollytech_refund_policy_acceptances disable trigger immutable_bollytech_policy_acceptances");
+   try{
+     await sql("update private.bollytech_refund_policy_acceptances set accepted_at=now()-interval '3 hours', starts_at=case when $2 then now()-interval '1 hour' else starts_at end where request_id=$1",[id,zero]);
+   }finally{await db.exec("alter table private.bollytech_refund_policy_acceptances enable trigger immutable_bollytech_policy_acceptances");}
+   await payment(guest,id,"open_qr");
+   await submit(guest,id,jpeg("a"+suffix));
+   const proof=await proofRead(admin,id);
+   const earlier=(await sql("select (clock_timestamp()-interval '2 hours')::text t")).rows[0].t;
+   await settle(admin,id,"confirm_active","CREDITTEST0"+suffix,99900,earlier,proof.token);
+   const quote=await cancelQuote(guest,id);
+   assert.equal(quote.deduction_percent,zero?100:25);
+   await cancelQuoted(guest,id,quote.token);
+   const view=await payment(guest,id,"read");
+   assert.equal(view.refund_paise,zero?0:74925);
+   assert.equal(await token(guest,id),null);
+   await assert.rejects(tierBook(guest,1,"bollytech-tier-v1"),/needs payment reconciliation/);
+   if(zero){
+     assert.equal(view.state,"no_refund_due");
+     await assert.rejects(settle(admin,id,"record_refund","ZEROREFUND0",0),/actual returned amount/);
+     assert.equal((await settle(admin,id,"close_no_refund")).state,"no_refund");
+     assert.equal((await stored(id)).refund_status,null);
+     assert.equal((await sql("select count(*)::int n from private.manual_seat_refunds where request_id=$1",[id])).rows[0].n,0);
+   }else{
+     await assert.rejects(settle(admin,id,"close_no_refund"),/eligible return/);
+     await assert.rejects(settle(admin,id,"record_refund","PARTIALREF9",99900),/actual returned amount/);
+     assert.equal((await settle(admin,id,"record_refund","PARTIALREF9",74925)).state,"refunded");
+     assert.equal((await sql("select amount from private.manual_seat_refunds where request_id=$1",[id])).rows[0].amount,74925);
+   }
+   assert(await tierBook(guest,1,"bollytech-tier-v1"));
+   return id;
+ };
+ await scenario("a",false);
+ const zeroDispositionId=await scenario("b",true);
+ const mismatchGuest=await assentGuest("c"),mismatchId=await tierBook(mismatchGuest,1,"bollytech-tier-v1");
+ await payment(mismatchGuest,mismatchId,"open_qr");
+ const mismatchTime=await actualNow();
+ await cancelQuoted(mismatchGuest,mismatchId,(await cancelQuote(mismatchGuest,mismatchId)).token);
+ const mismatch=await settle(admin,mismatchId,"confirm_closed","MISMATCH099",10000,mismatchTime);
+ assert.equal(mismatch.refund_basis,"exception_full_return");
+ assert.equal(mismatch.refund_paise,10000);
+ assert.equal(mismatch.verified_paise,10000);
+ assert.equal(await token(mismatchGuest,mismatchId),null);
+ await assert.rejects(tierBook(mismatchGuest,1,"bollytech-tier-v1"),/needs payment reconciliation/);
+ await settle(admin,mismatchId,"record_refund","MISRETURN99",10000);
+ assert(await tierBook(mismatchGuest,1,"bollytech-tier-v1"));
+ // A live RPC quote must change when the *server clock* crosses a tier,
+ // without changing payment/proof/status. Relative synthetic dates are safely
+ // backdated in this disposable database only. Allow setup time before the boundary.
+ const boundaryGuest="f2100000-0000-4000-8000-000000000002";
+ await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture boundary guest')",[boundaryGuest]);
+ await sql("insert into auth.users values($1,now(),'boundary-fixture@example.invalid')",[boundaryGuest]);
+ const boundaryId=await tierBook(boundaryGuest,1,"bollytech-tier-v1");
+ await payment(boundaryGuest,boundaryId,"open_qr");
+ await submit(boundaryGuest,boundaryId,jpeg("c8"));
+ const boundaryProof=await proofRead(admin,boundaryId);
+ await db.exec("alter table private.bollytech_refund_policy_acceptances disable trigger immutable_bollytech_policy_acceptances");
+ try{
+   await sql("update private.bollytech_refund_policy_acceptances set accepted_at=clock_timestamp()-interval '3 hours',listed_at=clock_timestamp()-interval '4 hours',starts_at=clock_timestamp()+interval '12 hours 16 seconds' where request_id=$1",[boundaryId]);
+ }finally{await db.exec("alter table private.bollytech_refund_policy_acceptances enable trigger immutable_bollytech_policy_acceptances");}
+ const boundaryCredit=(await sql("select (clock_timestamp()-interval '2 hours')::text t")).rows[0].t;
+ await settle(admin,boundaryId,"confirm_active","BOUNDARYBANK88",99900,boundaryCredit,boundaryProof.token);
+ const boundaryOld=await cancelQuote(boundaryGuest,boundaryId);
+ assert.equal(boundaryOld.deduction_percent,0);
+ const boundaryWait=(await sql("select ceil(extract(epoch from (listed_at+(starts_at-listed_at)/4-clock_timestamp()))*1000)::int ms from private.bollytech_refund_policy_acceptances where request_id=$1",[boundaryId])).rows[0].ms;
+ await new Promise(r=>setTimeout(r,Math.max(0,boundaryWait)+150));
+ const boundaryChanged=await cancelQuoted(boundaryGuest,boundaryId,boundaryOld.token);
+ assert.equal(boundaryChanged.cancelled,false);
+ assert.equal(boundaryChanged.quote_changed,true);
+ assert.equal(boundaryChanged.quote.deduction_percent,25);
+ assert.equal(boundaryChanged.quote.refund_paise,74925);
+ assert.equal((await stored(boundaryId)).status,"approved");
+ assert.equal(await cancelAudit(boundaryId),undefined);
+ assert.equal((await cancelQuoted(boundaryGuest,boundaryId,boundaryChanged.quote.token)).cancelled,true);
+ assert.equal(await token(boundaryGuest,boundaryId),null);
+ await settle(admin,boundaryId,"record_refund","BOUNDARYRETURN88",74925);
+ console.log("PASS: stale cancellation quote crossing real server tier boundary requires fresh confirmation");
+ // Separate unopened expiry, staff declined, and actual whole-event cancelled paths.
+ const expiryGuest=await assentGuest(7);
+ const expiryId=await tierBook(expiryGuest,1,"bollytech-tier-v1");
+ await sql("update private.manual_seat_payment_intents set hold_expires_at=now()-interval '1 minute' where request_id=$1",[expiryId]);
+ const expired=await sql("select private.expire_bollytech_unopened_holds() n");
+ assert(expired.rows[0].n>=1);
+ assert.equal((await stored(expiryId)).status,"cancelled");
+ assert.equal((await cancelAudit(expiryId)).quote.state,"no_credit_expected");
+ const declineGuest=await assentGuest(8);
+ const declineId=await tierBook(declineGuest,1,"bollytech-tier-v1");
+ await payment(declineGuest,declineId,"open_qr");
+ await as(admin,()=>sql("update plan_requests set status='declined' where id=$1",[declineId]));
+ assert.equal((await cancelAudit(declineId)).quote.organizer_cancelled,true);
+ assert.equal((await cancelAudit(declineId)).quote.state,"review_required");
+ assert.equal((await sql("select count(*)::int n from private.bollytech_cancellation_reviews where request_id=$1",[declineId])).rows[0].n,1);
+ const wholeGuest=await assentGuest(9);
+ const wholeId=await tierBook(wholeGuest,1,"bollytech-tier-v1");
+ await payment(wholeGuest,wholeId,"open_qr");
+ await submit(wholeGuest,wholeId,jpeg("f9"));
+ const wholeProof=await proofRead(admin,wholeId);
+ await settle(admin,wholeId,"confirm_active","SYNTHETIC0199",99900,await actualNow(),wholeProof.token);
+ // Keep an approved free creator admission present during organizer cancellation.
+ const wholeCreator="f2100000-0000-4000-8000-000000000003";
+ await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture organizer creator')",[wholeCreator]);
+ await sql("insert into auth.users values($1,now(),'organizer-creator@example.invalid')",[wholeCreator]);
+ const wholeCreatorId=await claimFor(wholeCreator);
+ await as(admin,()=>sql("update plan_requests set status='approved' where id=$1",[wholeCreatorId]));
+ assert(await token(wholeCreator,wholeCreatorId));
+ // Existing event cancellation does not set the booking status; audit must still exist.
+ await sql("update custom_plans set status='cancelled' where plan_ref=$1",[bolly]);
+ assert.equal((await stored(wholeId)).status,"approved");
+ assert.equal((await stored(wholeId)).refund_status,"pending");
+ assert.equal((await cancelAudit(wholeId)).quote.organizer_cancelled,true);
+ assert.equal(await token(wholeCreator,wholeCreatorId),null);
+ assert.equal((await stored(wholeCreatorId)).refund_status,null);
+ for(const t of ["bollytech_refund_policy_acceptances","bollytech_tier_cancellations","bollytech_tier_financial_decisions","bollytech_cancellation_reviews","manual_booking_receipts","manual_seat_refunds","manual_seat_payment_intents","seat_proof"]){
+   assert.equal((await sql("select count(*)::int n from private."+t+" where request_id=$1",[wholeCreatorId])).rows[0].n,0);
+ }
+
+ assert.equal((await cancelAudit(wholeId)).quote.refund_paise,99900);
+ assert.equal((await sql("select count(*)::int n from private.bollytech_cancellation_reviews where request_id=$1",[wholeId])).rows[0].n,1);
+ await assert.rejects(cancelQuote(wholeGuest,wholeId),/cannot be cancelled again/);
+ assert.equal(await token(wholeGuest,wholeId),null);
+ assert.equal((await cancelAudit(qFour)).quote.organizer_cancelled,false);
+ assert.equal((await stored(zeroDispositionId)).refund_status,null);
+ await assert.rejects(sql("update custom_plans set status='approved' where plan_ref=$1",[bolly]),/cannot reopen/);
+ assert.equal((await payment(wholeGuest,wholeId,"read")).refund_paise,99900);
+ assert.equal((await settle(admin,wholeId,"record_refund","ORGRETURN99",99900)).state,"refunded");
+ assert.equal((await settle(admin,declineId,"close_no_credit")).state,"no_payment");
+ console.log("PASS: tier cancellation server quote, stale evidence refusal, pending vs zero vs verified credit, immutable cancellation snapshot, guest ownership, organizer/whole-event and expiry paths, locked pass");
+ console.log("PASS: tier staff actual credit, stale proof and role guards, full/partial/zero disposition, late and mismatched closed credit, rejoin gating and original ledger conservation");
+ // Production-equivalent authorization predicates, with synthetic JWT-shaped
+ // claims, factors and sessions. Never read real session rows or use real JWTs.
+ // The exact current private predicates are verified separately against the
+ // repository owner-authorized read-only function definitions. This is not a
+ // production authentication/MFA browser or GoTrue integration test.
+ await db.exec(`
+ create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('test.jwt',true),'')::jsonb,'{}'::jsonb)$$;
+ create table auth.sessions(id uuid primary key,user_id uuid,factor_id uuid);
+ create table auth.mfa_factors(id uuid primary key,user_id uuid,factor_type text,status text);
+ create table private.admin_security_config(singleton boolean primary key,enforced boolean);
+ create table private.admin_identity_bindings(auth_id uuid,email text);
+ create table private.admin_security_sessions(session_id uuid primary key,auth_id uuid,revoked_at timestamptz,verified_at timestamptz);
+ insert into private.admin_security_config values(true,true);
+ `);
+ await db.exec(await read("web/tests/audit/bollytech-role-functions.sql"));
+ // plan_city in production parses the canonical event reference, not the fixture city label.
+ await sql("update city_admins set city_slug='bhilwara' where user_id=$1",[cityStaff]);
+ await sql("insert into private.admin_identity_bindings values($1,'c@example.test')",[admin]);
+ const verifiedClaims=async(who,i)=>{
+   const session="f3000000-0000-4000-8000-00000000000"+i,factor="f3100000-0000-4000-8000-00000000000"+i;
+   const when=(await sql("select floor(extract(epoch from clock_timestamp()))::int t")).rows[0].t;
+   await sql("insert into auth.mfa_factors values($1,$2,'totp','verified')",[factor,who]);
+   await sql("insert into auth.sessions values($1,$2,$3)",[session,who,factor]);
+   await sql("insert into private.admin_security_sessions values($1,$2,null,to_timestamp($3)-interval '1 second')",[session,who,when]);
+   return {aal:"aal2",session_id:session,amr:[{method:"totp",timestamp:when}]};
+ };
+ const staffClaims=await verifiedClaims(cityStaff,1),wrongClaims=await verifiedClaims(wrongCityStaff,2),mainClaims=await verifiedClaims(admin,3);
+ const withClaims=async(who,claims,fn)=>{await sql("select set_config('test.jwt',$1,false)",[JSON.stringify(claims)]);try{return await as(who,fn);}finally{await sql("select set_config('test.jwt','',false)");}};
+ const closedBank=()=>sql("select bollytech_staff_reconcile($1,'confirm_closed','MFAFIXTURECREDIT99',99900,$2,null) result",[declineId,mfaCredit]).then(r=>r.rows[0].result);
+ const mfaCredit=await actualNow();
+ await assert.rejects(withClaims(cityStaff,{...staffClaims,aal:"aal1"},closedBank),{code:"42501"});
+ await assert.rejects(withClaims(cityStaff,{...staffClaims,session_id:wrongClaims.session_id},closedBank),{code:"42501"});
+ await assert.rejects(withClaims(wrongCityStaff,wrongClaims,closedBank),{code:"42501"});
+ await assert.rejects(withClaims(cityStaff,{...staffClaims,amr:[{method:"password",timestamp:staffClaims.amr[0].timestamp}]},closedBank),{code:"42501"});
+ await sql("update private.admin_security_sessions set revoked_at=now() where session_id=$1",[staffClaims.session_id]);
+ await assert.rejects(withClaims(cityStaff,staffClaims,closedBank),{code:"42501"});
+ await sql("update private.admin_security_sessions set revoked_at=null,verified_at=now()-interval '31 min' where session_id=$1",[staffClaims.session_id]);
+ await assert.rejects(withClaims(cityStaff,staffClaims,closedBank),{code:"42501"});
+ await sql("update private.admin_security_sessions set verified_at=to_timestamp($2)-interval '1 second' where session_id=$1",[staffClaims.session_id,staffClaims.amr[0].timestamp]);
+ await sql("update auth.users set email_confirmed_at=null where id=$1",[cityStaff]);
+ await assert.rejects(withClaims(cityStaff,staffClaims,closedBank),{code:"42501"});
+ await sql("update auth.users set email_confirmed_at=now() where id=$1",[cityStaff]);
+ await sql("update users set is_banned=true where id=$1",[cityStaff]);
+ await assert.rejects(withClaims(cityStaff,staffClaims,closedBank),{code:"42501"});
+ await sql("update users set is_banned=false where id=$1",[cityStaff]);
+ assert.equal((await withClaims(cityStaff,staffClaims,closedBank)).state,"refund_due");
+ const mfaReturn=()=>sql("select bollytech_staff_reconcile($1,'record_refund','MFAFIXTURERETURN99',99900) result",[declineId]).then(r=>r.rows[0].result);
+ await assert.rejects(withClaims(admin,{...mainClaims,aal:"aal1"},mfaReturn),{code:"42501"});
+ assert.equal((await withClaims(admin,mainClaims,mfaReturn)).state,"refunded");
+ assert.equal(await token(declineGuest,declineId),null);
+ console.log("PASS: production authorization predicates with synthetic AAL2/TOTP, city scope, revoked/stale/mismatched sessions and unconfirmed/banned users; authorized staff credit/refund");
+
 }finally{await db.close();}
 
