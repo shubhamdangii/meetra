@@ -1,0 +1,27 @@
+name: Attendee avatar mobile regression
+on:
+  pull_request:
+    paths:
+      - 'web/src/components/EventBits.tsx'
+      - 'web/src/components/attendee-avatars.css'
+      - 'web/tests/regression/attendee-overlap.test.cjs'
+      - '.github/workflows/attendee-overlap-check.yml'
+permissions:
+  contents: read
+jobs:
+  avatar-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-fund
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/regression/attendee-overlap.test.cjs

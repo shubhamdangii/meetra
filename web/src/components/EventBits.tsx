@@ -12,26 +12,37 @@ import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverT
 import { MAX_PHOTO_MB, mapsEmbed, uploadEventCover, useAttendees, useEventLocation, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
-export function Faces({ a, size = 34 }: { a: Attendees; size?: number }) {
+const AVATAR_COLORS = ["blue", "green", "pink", "violet", "gold", "teal"] as const;
+const VISIBLE_FACES = 10;
+
+export function Faces({ a, size = 36, expandable = true }: { a: Attendees; size?: number; expandable?: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const visible = expanded && expandable ? a.photos : a.photos.slice(0, VISIBLE_FACES);
+  const remaining = a.photos.length - visible.length;
   return (
-    <div className="faces-row" role="img" aria-label={`Profile photos of ${a.photos.length} confirmed guests`} style={{ ["--fs" as string]: `${size}px` }}>
-      {a.photos.map((p, i) => <span key={i} className="guest-face">
-        {p ? <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}} /> : null}
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg>
-      </span>)}
+    <div className="guest-face-group">
+      <div id={id} className="faces-row" role="img" aria-label={`${a.photos.length} confirmed booking profile avatars`} style={{ ["--fs" as string]: `${size}px` }}>
+        {visible.map((p, i) => <span key={`${i}:${p ?? ""}`} className={`guest-face guest-face--${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}>
+          <span className="guest-face-letter" aria-hidden="true">G</span>
+          {p ? <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}} /> : null}
+        </span>)}
+        {remaining > 0 && <span className="guest-face guest-face-more" aria-hidden="true">+{remaining}</span>}
+      </div>
+      {expandable && a.photos.length > VISIBLE_FACES && <button className="guest-face-toggle linkish" type="button" aria-controls={id} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded ? "Show fewer profiles" : `Show all ${a.photos.length} profiles`}</button>}
     </div>
   );
 }
 
-/** All confirmed guest avatars, no names, detail cards or overflow count. */
+/** Confirmed bookings only; never fabricate profiles for unnamed plus-ones. */
 export function WhoComing({ planRef, compact = false }: { planRef: string; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
-  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces a={attendees} size={26}/><small><b>{attendees.count}</b> going</small></div> : null;
+  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
   return <div className="who-coming">
-    {attendees.count > 0 ? <><Faces a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
-    <small className="muted">Only profile photos are shown, never names.</small>
+    {attendees.count > 0 ? <><Faces key={planRef} a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
+    <small className="muted">Photos or G (guest) placeholders are shown, never names.</small>
   </div>;
 }
 
