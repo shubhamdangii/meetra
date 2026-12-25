@@ -629,7 +629,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   );
   // Organizer-confirmed offline guests for Dec 26 only. Reduce this if imported into Minglos.
   const whoComing = !ended && <WhoComing planRef={e.id} representative={bolly ? {
-    avatarStrip: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/avatars.svg?v=2`,
+    avatarStrip: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/avatars.svg?v=14`,
     offlineGuests: 60,
   } : undefined} />;
   const arrivalNote = "Meetups are for ages 18 and up. Arrive 10 minutes early.";
