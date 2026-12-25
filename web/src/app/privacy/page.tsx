@@ -17,8 +17,8 @@ export default function Page() {
         <h2 style={{marginTop: "1.5rem"}}>Information we handle</h2>
         <p>Profile and booking-request information is stored using access controls. The platform also keeps saved plans and swipe preferences in your browser. Your private profile information is available to you, the hosts of plans you request and the Minglos team according to access rules. Public profile visibility is controlled by the platform’s profile settings.</p>
         <h2 style={{marginTop: "1.5rem"}} id="event-avatars">Event avatars and guest counts</h2>
-        <p>On the BollyTech event page, “Who’s coming” uses 14 illustrative avatars with AI-generated portraits and decorative letters. These do not identify guests or use their photos or initials. The + number shows how many confirmed guests there are beyond 14. The total includes seats confirmed through Minglos and separate offline registrations reported by the organizer.</p>
-        <p>Other event pages may show available profile photos of confirmed guests. A plus sign shows how many more guests are confirmed beyond the photos shown.</p>
+        <p>“Who’s coming” shows up to 14 illustrative avatars using AI-generated portraits and decorative letters. They do not identify guests or use their photos or initials. The number of avatars is limited to 40% of event capacity, rounded down, with a minimum of one for a booked event and a maximum of 14. The + number counts additional confirmed guests beyond the avatars shown.</p>
+        <p>Each event uses its own confirmed seat count, including group bookings. For BollyTech, the total also includes separate offline bookings reported by the organizer.</p>
         <h2 style={{marginTop: "1.5rem"}}>Bookings and payment records</h2>
         <p>We use request status, party size, payment amount, payment status and refund status to manage bookings, issue passes and investigate payment problems. Online checkout providers process payment details under their own privacy policies.</p>
         <h2 style={{marginTop: "1.5rem"}}>Website analytics</h2>
