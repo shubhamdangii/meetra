@@ -57,7 +57,11 @@ async function localFetch(input,options){
 async function signup(label){
   const auth=new GoTrueClient({url:authURL,autoRefreshToken:false,persistSession:false,detectSessionInUrl:false,fetch:localFetch});
   const email='bollytech-'+label+'-'+randomBytes(6).toString('hex')+'@example.invalid';
-  const data=ok(await auth.signUp({email,password:'Local-only-'+secret()}),'Local signup');
+  // GoTrue v2.199.0 returns validation_failed for passwords >72 bytes.
+  // Keep 192 random bits without exceeding its bcrypt input limit.
+  const password='Local-only-'+randomBytes(24).toString('hex');
+  assert(Buffer.byteLength(password,'utf8')<=72,'Disposable signup password must fit GoTrue bcrypt limit');
+  const data=ok(await auth.signUp({email,password}),'Local signup');
   assert(data.user&&data.session,'Local autoconfirm must return a session without mail');
   const token=data.session.access_token,claims=decode(token);
   assert(claims.sub===data.user.id&&claims.aal==='aal1'&&claims.role==='authenticated','Expected actual signed initial AAL1 session');
