@@ -74,6 +74,7 @@ function loadEventCatalogue(from: string) {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { ready: authReady, session, me } = useAuth();
   const path = usePathname();
+  const loginPage = /^\/login\/?$/.test(path ?? "");
   const accountId = session?.user.id;
   const profileCity = me?.city_slug ?? "";
   const mayPromptForLocation = authReady && !!path && !/^\/(admin|host|login|ticket|profile)/.test(path)
@@ -170,6 +171,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCityState(selected); if (selected) store.set("mt-city", selected);
     };
     reloadCities().then(selectedCity).catch(() => { if (alive) setCityError(true); }).finally(() => { if (alive) setCityResolved(true); });
+    return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
+  }, [reloadCities]);
+
+  // The login page has no event catalogue consumer. Keep the network clear for authentication.
+  // Start loading on the next route, without caching or guessing any booking/verification status.
+  useEffect(() => {
+    if (loginPage) return;
+    let alive = true;
     const sb = getSupabase();
     const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
     if (!sb) { setPlanError(true); setCustomLoaded(true); }
@@ -181,8 +190,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCustomLoaded(true);
       });
     }, () => { if (alive) { setPlanError(true); setCustomLoaded(true); } });
-    return () => { alive = false; clearTimeout(clock); document.removeEventListener("visibilitychange", refreshDay); };
-  }, [reloadCities]);
+    return () => { alive = false; };
+  }, [loginPage]);
 
   useEffect(() => {
     const sb = getSupabase(); if (!sb) return;
@@ -274,7 +283,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const cityCounts = useMemo(() => cityEventCounts(data.all, eventClock || Date.now()), [data, eventClock]);
   // events published, cancelled or moved by the team show up without a reload: every 2 minutes and when the tab is opened again
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || loginPage) return;
     const sb = getSupabase(); if (!sb) return;
     let lastRefresh = 0;
     const refresh = () => {
@@ -286,7 +295,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const t = setInterval(refresh, 2 * 60_000);
     document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); };
-  }, [ready]);
+  }, [ready, loginPage]);
   // Only build the unfiltered catalogue when a consumer needs admin data.
   const adminCatalogue = useMemo(() => {
     let all: MeetEvent[] | undefined;
