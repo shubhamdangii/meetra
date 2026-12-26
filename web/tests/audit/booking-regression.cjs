@@ -776,6 +776,7 @@ let passed=0;const failures=[];
  });
  for(const width of [390,1366]) await check(`ended meetup stays out of booking recommendations at ${width}px`,async()=>{
    const f=await fixture({width,touch:width<600}),{page:p,state:s}=f;
+   await dismissBookingNotification(p);
    await p.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
    const ended={
      ...s.plans[3],id:951,plan_ref:'x951-jaipur-20261209',title:'Morning Sketch Meetup',
@@ -990,7 +991,10 @@ let passed=0;const failures=[];
    await expect(payment.getByRole('button',{name:"I've paid (optional)"})).toBeVisible();
    await expect(priority.getByRole('button',{name:/Pay .* to confirm|Pay & confirm|Test Cashfree/})).toHaveCount(0);
    expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
-   await expect(priority.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
+   // The legal policy link says "Pass delivery", but is not an entry pass.
+   await expect(priority.getByRole('link',{name:'Pass delivery',exact:true})).toHaveAttribute('href','/delivery/');
+   await expect(priority.getByRole('link',{name:/pass|chat/i}).filter({hasNotText:/^Pass delivery$/})).toHaveCount(0);
+   await expect(priority.locator('a[href^="/ticket/"], a[href^="/chat/"]')).toHaveCount(0);
    const confirmed=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'});
    await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
    await expect(confirmed.getByRole('link',{name:/Community chat.*2 unread/})).toBeVisible();
@@ -1405,6 +1409,11 @@ let passed=0;const failures=[];
    await page.goto(base+'/saved/');
    await page.getByRole('button',{name:"I can't make it"}).tap();
    await page.getByRole('button',{name:'Yes, cancel',exact:true}).tap();
+   await expect(page.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();
+   expect(state.bookings[0].status).toBe('approved');
+   await page.waitForTimeout(500);
+   await page.getByRole('button',{name:'Confirm cancellation',exact:true}).tap();
+   await expect.poll(()=>state.bookings[0].status).toBe('cancelled');
    const cancelledCard = page.getByRole('dialog',{name:/Maybe next time/});
    await expect(cancelledCard).toContainText('Booking cancelled');
    const next = cancelledCard.getByRole('link',{name:'See next plan'});
