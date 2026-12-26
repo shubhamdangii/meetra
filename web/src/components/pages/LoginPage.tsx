@@ -1,8 +1,8 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
@@ -29,10 +29,16 @@ const WaIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#06301A" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" /></svg>
 );
 
+// Render the login form in the static export; read callback parameters after hydration.
+const subscribeSearch = (notify: () => void) => { window.addEventListener("popstate", notify); return () => window.removeEventListener("popstate", notify); };
+const readSearch = () => window.location.search;
+const serverSearch = () => null;
+
 export default function LoginPage() {
   const auth = useAuth();
   const router = useRouter();
-  const params = useSearchParams();
+  const search = useSyncExternalStore<string | null>(subscribeSearch, readSearch, serverSearch);
+  const params = new URLSearchParams(search ?? "");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const [wa, setWa] = useState<WaReq | null>(null);
   const [waState, setWaState] = useState<"waiting" | "done" | "expired" | "error">("waiting");
@@ -71,20 +77,20 @@ export default function LoginPage() {
   // the saved "next" page and bounce people to /profile/ instead of back to the plan they were booking.)
   const went = useRef(false);
   useEffect(() => {
-    if (!auth.ready || !auth.session || went.current || resetMode) return;
+    if (search === null || !auth.ready || !auth.session || went.current || resetMode) return;
     went.current = true;
     (async () => {
       try { sessionStorage.removeItem("mt-login-pending"); } catch {}
       router.replace(await auth.routeAfterLogin("/events/"));
     })();
-  }, [auth.ready, auth.session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auth.ready, auth.session, search, resetMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Came back from Google with a code but no session (the browser lost the PKCE key: another
   // browser/app opened the link, or a privacy shield wiped storage). Retry once automatically:
   // Google remembers the account, so it is one tap. A second failure shows the message + button.
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
-    if (appleReturn || !auth.ready || auth.session || !(cameBack || errText) || !auth.client) return;
+    if (search === null || appleReturn || !auth.ready || auth.session || !(cameBack || errText) || !auth.client) return;
     const t = setTimeout(async () => {
       const { data } = await auth.client!.auth.getSession();
       if (data.session) return;
@@ -95,7 +101,7 @@ export default function LoginPage() {
       try { const { error } = await auth.client!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/") } }); if (error) throw error; } catch { setRetrying(false); setMsg("Couldn’t restart Google login. Check your connection and try again."); }
     }, 1500);
     return () => clearTimeout(t);
-  }, [auth.ready, auth.session, auth.client, cameBack, errText, appleReturn]);
+  }, [auth.ready, auth.session, auth.client, cameBack, errText, appleReturn, search]);
   useEffect(() => { if (auth.session) { try { sessionStorage.removeItem("mt-login-retry"); } catch {} } }, [auth.session]);
 
   // Instagram / Facebook / WhatsApp in-app browsers: Google refuses to log in there.
@@ -223,7 +229,7 @@ export default function LoginPage() {
                 <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
               </motion.section>
             ) : !wa ? (
-              <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+              <motion.section key="choose" initial={false} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
