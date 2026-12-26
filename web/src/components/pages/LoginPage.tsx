@@ -42,6 +42,11 @@ export default function LoginPage() {
   const [waTest, setWaTest] = useState(false);
   const polling = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const bollytechDoor = params.get("bollytech") === "1";
+  useEffect(() => {
+    if (bollytechDoor) auth.rememberNext("/e/bhilwara/bollytech-pre-new-year-party/");
+  }, [bollytechDoor]); // Preserve the door destination across OAuth and profile setup.
+
   const appleReturn = params.get("provider") === "apple";
   const [appleEnabled, setAppleEnabled] = useState(false);
   useEffect(() => {
