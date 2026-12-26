@@ -319,10 +319,18 @@ begin
    end if;
    if exists(select 1 from private.bollytech_tier_cancellations where request_id=r.id) then
      if p_action not in (''read'',''read_admin'') then raise exception ''This cancellation is closed. Review any actual credit with Minglos.''; end if;
-     return private.bollytech_closed_payment_state(r.id);
+     return private.bollytech_closed_payment_state(r.id)||
+        case when p_action=''read_admin'' and r.user_id is distinct from who then jsonb_build_object(
+          ''proof_token'',(select unique_hash from private.seat_proof where request_id=r.id),
+          ''no_credit_reviewed'',exists(select 1 from private.bollytech_cancellation_reviews where request_id=r.id and no_payment_at is not null))
+        else ''{}''::jsonb end;
    end if;
  end if;');
  if f=old_f then raise exception 'Tier payment action guard anchor changed'; end if;
+ old_f:=f;
+ f:=replace(f, 'return jsonb_build_object(''onsite'',onsite,''qr_ready'',', 
+   'return jsonb_build_object(''onsite'',onsite,''tier'',r.bollytech_refund_policy_version,''qr_ready'',');
+ if f=old_f then raise exception 'Tier payment read projection anchor changed'; end if;
  execute f;
 end $patch$;
 
@@ -416,7 +424,28 @@ begin
  f:=replace(f,'exists(select 1 from private.bollytech_cancellation_reviews c where c.request_id=r.id and c.no_payment_at is null and (r.paid_at is null or r.refund_status in (''pending'',''failed''))) as bollytech_refund_review',
    'case when exists(select 1 from private.bollytech_tier_cancellations c where c.request_id=r.id) then
       private.bollytech_closed_payment_state(r.id)->>''state'' in (''refund_review'',''refund_due'',''no_refund_due'')
-    else exists(select 1 from private.bollytech_cancellation_reviews c where c.request_id=r.id and c.no_payment_at is null and (r.paid_at is null or r.refund_status in (''pending'',''failed''))) end as bollytech_refund_review');
+    else exists(select 1 from private.bollytech_cancellation_reviews c where c.request_id=r.id and c.no_payment_at is null and (r.paid_at is null or r.refund_status in (''pending'',''failed''))) end as bollytech_refund_review, exists(select 1 from private.bollytech_tier_cancellations c where c.request_id=r.id) as bollytech_tier_closed');
  if f=old_f then raise exception 'Refund queue projection changed'; end if;
+ old_f:=f;
+ f:=replace(f, 'r.status=''approved'' and r.paid_at is null and not r.is_complimentary and r.auto_closed_at is null and cp.price>0',
+  'r.status=''approved'' and r.paid_at is null and not r.is_complimentary and r.auto_closed_at is null and not exists(select 1 from private.bollytech_tier_cancellations c where c.request_id=r.id) and cp.price>0');
+ if f=old_f then raise exception 'Payment due queue projection changed'; end if;
+ old_f:=f;
+ f:=replace(f, 'status in (''approved'',''attended'') and not coalesce(needs_manual_payment,false)',
+  'status in (''approved'',''attended'') and not bollytech_tier_closed and not coalesce(needs_manual_payment,false)');
+ if f=old_f then raise exception 'Confirmed seats queue projection changed'; end if;
  execute f;
 end $queue$;
+
+-- Owner-facing closure only, including whole-event snapshots where the historical
+-- request status remains approved or attended. No staff identities, bank data,
+-- proof hashes or other members' booking IDs are exposed.
+create function public.my_bollytech_closed_attempts() returns bigint[]
+language sql stable security definer set search_path='' as $$
+ select coalesce(array_agg(r.id),'{}'::bigint[])
+ from public.plan_requests r join private.bollytech_tier_cancellations c on c.request_id=r.id
+ where r.user_id=private.current_user_id() and auth.uid() is not null
+   and r.plan_ref='x1139-bhilwara-20261226' and not r.is_complimentary
+$$;
+revoke all on function public.my_bollytech_closed_attempts() from public,anon,authenticated,service_role;
+grant execute on function public.my_bollytech_closed_attempts() to authenticated;

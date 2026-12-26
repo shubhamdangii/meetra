@@ -53,8 +53,25 @@ let passed=0;const failures=[];
    else if(op==='user'&&req.method()==='GET')data=session().user;
    else if(op==='plan_counts')data=[{approved_seats:state.count,waitlisted:0,interested:0}];
    else if(op==='my_waitlist_position')data=2;
-   else if(op==='my_door_token')data=state.bolly ? ((state.bookings[0]?.paid_at||state.bookings[0]?.is_complimentary)?'isolated-door-pass-for-browser-tests':null) : 'isolated-door-pass-for-browser-tests';
+   else if(op==='my_door_token')data=state.bolly ? ((['approved','attended'].includes(state.bookings[0]?.status)&&!state.bookings[0]?.refund_status&&!state.bookings[0]?.bollytech_tier_closed&&(state.bookings[0]?.paid_at||state.bookings[0]?.is_complimentary))?'isolated-door-pass-for-browser-tests':null) : 'isolated-door-pass-for-browser-tests';
    else if(op==='event_signup_mode')data=body.p_ref===bollyRef?'instant':'review';
+   else if(op==='bollytech_refund_policy_offer'){
+    if(state.policyOffline){status=503;data={message:'Unavailable'};}
+    else if(state.policyMissing){status=404;data={code:'PGRST202',message:'Could not find function public.bollytech_refund_policy_offer'};}
+    else data=state.tierOffer??null;
+   }
+   else if(op==='my_bollytech_closed_attempts'){
+    if(state.policyMissing){status=404;data={code:'PGRST202',message:'Could not find function public.my_bollytech_closed_attempts'};}
+    else data=state.bookings.filter(b=>b.bollytech_refund_policy_version&&(b.status==='cancelled'||b.bollytech_tier_closed)).map(b=>b.id);
+   }
+   else if(op==='bollytech_cancellation_quote')data=state.tierQuote;
+   else if(op==='bollytech_cancel_with_quote'){
+    state.tierCancels??=[];state.tierCancels.push(body);
+    if(state.changedQuote){state.tierQuote=state.changedQuote;state.changedQuote=null;data={cancelled:false,quote_changed:true,quote:state.tierQuote};}
+    else if(body.p_token!==state.tierQuote?.token){status=400;data={message:'Quote changed'};}
+    else {const booking=state.bookings.find(b=>b.id===body.p_id);booking.status='cancelled';booking.cancellation_reason=body.p_reason;data={cancelled:true,quote:state.tierQuote};}
+   }
+
    else if(op==='submit_seat_proof'&&state.bolly){
     state.proofs??=[];state.proofs.push(body);
     state.manualReported=true;
@@ -76,13 +93,18 @@ let passed=0;const failures=[];
    }
    else if(op==='bollytech_invitation_status')data={valid:body.p_token===state.invitationToken,remaining:state.invitationRemaining??1};
    else if(op==='claim_bollytech_invitation'){state.claims??=[];state.claims.push(body);state.bookings=[{id:93,plan_ref:bollyRef,status:'pending',party_size:1,is_complimentary:true,paid_at:null,paid_amount:null,created_at:new Date().toISOString()}];data=93;}
+   else if(op==='manual_seat_payment'&&state.staff){
+     if(body.p_action==='read_admin')data=state.staffSnapshot;
+     else {status=400;data={message:'Tier requires actual bank review'};}
+   }
    else if(op==='manual_seat_payment'){
     state.manualActions??=[];state.manualActions.push(body);
     const booking=state.bookings.find(b=>b.id===body.p_id);
     if(!booking || state.manualFailure){status=400;data={message:'Payment unavailable'};}
     else if(state.bolly){
-      if(body.p_action==='open_qr')data={image:state.bollyQr,paise:bollyPrices[booking.party_size]};
-      else data={onsite:true,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',replacement_available:!!state.proofRejected,paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
+      if(booking.bollytech_refund_policy_version&&(booking.status==='cancelled'||booking.bollytech_tier_closed))data={onsite:true,tier:booking.bollytech_refund_policy_version,state:state.tierQuote.state==='review_required'?'refund_review':state.tierQuote.state==='no_credit_expected'?'no_payment':'refund_due',cancelled_at:new Date().toISOString(),paise:bollyPrices[booking.party_size],available:false,verified_paise:state.tierQuote.verified_paise,refund_paise:state.tierQuote.refund_paise,deduction_paise:state.tierQuote.deduction_paise,deduction_percent:state.tierQuote.deduction_percent};
+      else if(body.p_action==='open_qr')data={image:state.bollyQr,paise:bollyPrices[booking.party_size]};
+      else data={onsite:true,tier:booking.bollytech_refund_policy_version??null,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',replacement_available:!!state.proofRejected,paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
     }
     else {if(body.p_action==='report')state.manualReported=true;
       data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
@@ -93,7 +115,32 @@ let passed=0;const failures=[];
     else data=state.bookings[0]?.paid_at?{payment_status:'paid',request:state.bookings[0]}:{payment_status:'created'};
    }
    else if(op==='community_rooms')data=state.rooms;
-   else if(op==='my_team_access')data={is_super:false,cities:[]};
+   else if(op==='my_team_access')data={is_super:!!state.staff,cities:[]};
+   else if(op==='admin_security_status'&&state.staff)data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
+   else if(op==='admin_mobile_inbox'&&state.staff)data={unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null},members:{count:0,oldest_at:null}};
+   else if(op==='admin_dashboard'&&state.staff)data={approvals:{waiting_for_me:0}};
+   else if(op==='admin_seat_requests_page'&&state.staff){
+     const row=state.adminBooking;
+     const shown=(!body.p_status||body.p_status===row.status||body.p_status==='payment_due'&&row.needs_manual_payment||body.p_status==='bollytech_refunds'&&row.bollytech_refund_review);
+     data={items:shown?[row]:[],total:shown?1:0,expired_items:[],expired_total:0,requested_seats:shown?row.party_size:0,confirmed_seats:row.paid_at&&!row.bollytech_tier_closed?row.party_size:0,counts:{[row.status]:1,payment_due:row.needs_manual_payment?1:0,bollytech_refunds:row.bollytech_refund_review?1:0},all_count:1,events:[]};
+   }
+   else if(op==='seat_review_availability'&&state.staff)data=[{capacity:150,available_seats:149,review_open:true}];
+   else if(op==='review_seat_proof'&&state.staff)data=state.staffSnapshot.proof_token?{photo:state.staffProof,token:state.staffSnapshot.proof_token,submitted:'2026-12-26T00:00:00Z'}:null;
+   else if(op==='bollytech_reject_seat_proof'&&state.staff){
+     state.staffActions.push(body);if(body.p_token!==state.staffSnapshot.proof_token){status=400;data={message:'Screenshot changed'};}
+     else{state.staffSnapshot={...state.staffSnapshot,state:'proof_rejected',proof_token:null,reported_at:null};data=state.staffSnapshot;}
+   }
+   else if(op==='bollytech_staff_reconcile'&&state.staff){
+     state.staffActions.push(body);
+     const q=state.staffSnapshot;
+     if(['confirm_active','confirm_closed','close_no_credit'].includes(body.p_action)&&body.p_proof_token!==q.proof_token){status=400;data={message:'Screenshot changed'};}
+     else if(body.p_action==='confirm_active'){state.adminBooking.paid_at=new Date().toISOString();state.adminBooking.paid_amount=body.p_paise;state.adminBooking.needs_manual_payment=false;state.staffSnapshot={...q,state:'confirmed',available:false};data=state.staffSnapshot;}
+     else if(body.p_action==='close_no_credit'){state.staffSnapshot={...q,state:'no_payment',no_credit_reviewed:true,refund_paise:0};state.adminBooking.bollytech_refund_review=false;data=state.staffSnapshot;}
+     else if(body.p_action==='confirm_closed'){const refund=body.p_paise===q.paise?Math.round(body.p_paise/4):body.p_paise;state.staffSnapshot={...q,state:'refund_due',verified_paise:body.p_paise,refund_paise:refund,deduction_paise:body.p_paise-refund,deduction_percent:refund===body.p_paise?0:75,refund_basis:refund===body.p_paise?'exception_full_return':'tier'};state.adminBooking.bollytech_refund_review=true;data=state.staffSnapshot;}
+     else if(body.p_action==='record_refund'&&body.p_paise===q.refund_paise){state.staffSnapshot={...q,state:'refunded'};state.adminBooking.bollytech_refund_review=false;data=state.staffSnapshot;}
+     else if(body.p_action==='close_no_refund'&&q.refund_paise===0){state.staffSnapshot={...q,state:'no_refund'};state.adminBooking.bollytech_refund_review=false;data=state.staffSnapshot;}
+     else {status=400;data={message:'Invalid settlement'};}
+   }
    else if(op==='save_my_profile'){
     state.saves.push(body);if(state.delay)await new Promise(r=>setTimeout(r,state.delay));
     if(state.saveFail){status=400;data={message:'Save unavailable',code:'P0001'}}else{Object.assign(state.users[i],body.p_public);Object.assign(state.private[i],body.p_private);data=null}
@@ -114,8 +161,17 @@ let passed=0;const failures=[];
    else if(op==='host_profiles')data=[{id:17,name:'Riya',bio:'Your friendly host',photo_url:state.hostPhoto ?? null}];
    else if(op==='plan_reconfirmed'){state.permissionReads++;status=state.canEdit?200:403;data=state.canEdit?[]:{message:'Team or host only'};}
    else if(op==='plan_requests'){
-    if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null,...(state.bolly?{status:'approved'}:{})}];data=state.bolly?[{...state.bookings[0],status:'pending'}]:state.bookings;}}
+    if(req.method()==='POST'&&state.tierOffer){
+     state.writes.push(body);
+     if(body.bollytech_refund_policy_version!==state.tierOffer.version){status=400;data={message:'Accept the refund policy'};}
+     else{const row={...body,id:91+state.bookings.length,status:'approved',paid_at:null,created_at:new Date().toISOString()};state.bookings.unshift(row);data=[row];}
+    }
+    else if(req.method()==='POST'){state.writes.push(body);await new Promise(r=>setTimeout(r,200));if(state.requestFail){status=500;data={message:'Request unavailable'}}else{state.bookings=[{...body,id:91,created_at:new Date().toISOString(),paid_at:null,...(state.bolly?{status:'approved'}:{})}];data=state.bolly?[{...state.bookings[0],status:'pending'}]:state.bookings;}}
     else if(req.method()==='PATCH'){state.writes.push(body);if(state.zeroCancel)data=[];else{Object.assign(state.bookings[0],body);data=[{id:91,status:state.bookings[0].status,party_size:state.bookings[0].party_size}]}}
+    else if(url.searchParams.get('select')==='bollytech_refund_policy_version'){
+     if(state.policyMissing){status=400;data={code:'42703',message:'column plan_requests.bollytech_refund_policy_version does not exist'};}
+     else {const id=Number(url.searchParams.get('id')?.replace(/^eq\./,''));data=state.bookings.filter(b=>b.id===id).map(b=>({bollytech_refund_policy_version:b.bollytech_refund_policy_version??null}));}
+    }
     else{const ref=url.searchParams.get('plan_ref')?.replace(/^eq\./,'');status=state.bookingsFail?500:200;data=state.bookingsFail?{message:'Bookings unavailable'}:state.bookings.filter(b=>!ref||b.plan_ref===ref);}
    }
    else if(op==='host_reviews'){status=state.ownReviewFail?500:200;data=state.ownReviewFail?{message:'Review unavailable'}:state.ownReview?[state.ownReview]:[];}
@@ -1658,12 +1714,12 @@ let passed=0;const failures=[];
    const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
    try {
     const v=expect.configure({timeout:20000});
-    const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;s.users[0].city_slug='bhilwara';
+    const token='10000000-0000-4000-8000-000000000099';s.invitationToken=token;s.bolly=true;s.tierOffer={version:'bollytech-tier-v1',listed_at:'2026-12-23T09:20:40.197974Z',starts_at:'2026-12-26T13:30:00Z'};s.users[0].city_slug='bhilwara';
     Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',host_id:17,seats:1});
     await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
     await p.goto(base+'/event/?id='+bollyRef+'&invite='+token);
     const book=p.locator('#book');await v(book.getByText('Complimentary solo pass')).toBeVisible();
-    await v(book.getByText('₹0',{exact:true})).toBeVisible();await v(book.locator('input[type=radio]')).toHaveCount(0);
+    await v(book.getByText('₹0',{exact:true})).toBeVisible();await v(book.locator('input[type=radio]')).toHaveCount(0);await v(book.getByText('Cancellation & refund policy',{exact:true})).toHaveCount(0);
     await book.getByRole('button',{name:'Open your invitation'}).click();await book.getByRole('button',{name:'Request free pass · ₹0'}).click();
     await v.poll(()=>s.claims?.length).toBe(1);expect(s.claims[0].p_token).toBe(token);
     await v(book.getByText(/creator request is awaiting approval/)).toBeVisible();await v(book.getByRole('link',{name:/My door pass/})).toHaveCount(0);await v(book.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
@@ -1687,7 +1743,7 @@ let passed=0;const failures=[];
     const renderReceipt=async(lines)=>sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600"><rect width="1000" height="600" fill="#fff"/>'+lines.map((line,i)=>'<text x="55" y="'+(90+i*100)+'" font-family="DejaVu Sans" font-size="44" fill="#000">'+line+'</text>').join('')+'</svg>')).png().toBuffer();
     const sample=await renderReceipt(['Payment successful','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789012']);
     const badSample=await renderReceipt(['Payment failed','Amount INR '+(bollyPrices[size]/100)+'.00','Paid to Mock Merchant','UPI transaction ID 123456789012']);
-    s.bolly=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
+    s.bolly=true;s.policyMissing=true;s.bollyQr=(await sharp(Buffer.from(qrSvg)).resize(230,230).jpeg().toBuffer()).toString('base64');
     const start=new Date(s.plans[3].starts_at);
     start.setUTCHours(13,30,0,0);
     Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',area:'Spectrum Restro & Bar',price:999,price_type:'reservation',payment_mode:'whatsapp',host_id:17,host_name:'Shivang',
@@ -1726,7 +1782,7 @@ let passed=0;const failures=[];
     if(process.env.BOLLY_SHOTS&&size===2)await p.locator('#book').screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-pass-options.png')});
     await p.locator('#book').getByRole('button',{name:'Join the event',exact:true}).click();
     await verify.poll(()=>s.writes[0]?.bollytech_pass_size).toBe(size);
-    expect(s.writes[0].party_size).toBe(size);
+    expect(s.writes[0].party_size).toBe(size);expect(s.writes[0]).not.toHaveProperty('bollytech_refund_policy_version');
     const book=p.locator('#book'),paidButton=book.getByRole('button',{name:'I Have Paid'});
     await verify(book.getByText('₹'+price,{exact:true})).toBeVisible();
     await verify(paidButton).toBeDisabled();
@@ -1788,6 +1844,189 @@ let passed=0;const failures=[];
     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     if(process.env.BOLLY_SHOTS&&size===4)await p.locator('.mg-ticket').screenshot({path:path.join(process.env.BOLLY_SHOTS,'bollytech-entry-pass-holder.png')});
    } finally {await close(f);}
+  });
+ }
+
+ const policyVersion='bollytech-tier-v1';
+ for(const [size,width,entry,stateName] of [[1,320,'event','credit_verified'],[2,390,'saved','review_required'],[4,1366,'event','no_credit_expected']]){
+  await check(`BollyTech tier ${size}: prospective assent and server cancellation quote`,async()=>{
+   const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
+   try{
+    const v=expect.configure({timeout:20000});s.bolly=true;s.users[0].city_slug='bhilwara';
+    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',price:999,price_type:'reservation',host_id:17,seats:150});
+    s.tierOffer={version:policyVersion,listed_at:'2026-12-23T09:20:40.197974Z',starts_at:'2026-12-26T13:30:00Z'};
+    await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+    await p.goto(base+'/event/?id='+bollyRef);
+    const book=p.locator('#book'),accept=book.getByRole('checkbox',{name:/I accept these cancellation/}),join=book.getByRole('button',{name:'Join the event',exact:true});
+    await v(book.getByText('Cancellation & refund policy')).toBeVisible();
+    await v(book.getByText(/within 60 minutes of verified bank credit/)).toBeVisible();
+    await v(join).toBeDisabled();expect(s.writes).toHaveLength(0);
+    await accept.check();await v(join).toBeEnabled();
+    await book.getByRole('radio',{name:/Table for 4/}).check();
+    await v(accept).not.toBeChecked();await v(join).toBeDisabled();
+    await book.getByRole('radio',{name:size===1?/Solo pass/:size===2?/Table for 2/:/Table for 4/}).check();
+    await accept.check();await join.click();
+    await v.poll(()=>s.writes[0]?.bollytech_refund_policy_version).toBe(policyVersion);
+    expect(s.writes[0].party_size).toBe(size);
+    await v(book.getByRole('button',{name:"I can't make it"})).toBeVisible();
+    const paise=bollyPrices[size],q={version:policyVersion,request_id:91,token:'quote-initial-'+size,state:stateName,verified_paise:stateName==='credit_verified'?paise:stateName==='no_credit_expected'?0:null,deduction_percent:stateName==='credit_verified'?50:stateName==='no_credit_expected'?0:null,deduction_paise:stateName==='credit_verified'?Math.round(paise/2):stateName==='no_credit_expected'?0:null,refund_paise:stateName==='credit_verified'?paise-Math.round(paise/2):stateName==='no_credit_expected'?0:null};
+    s.tierQuote=q;
+    if(stateName==='credit_verified'){
+     s.bookings[0].paid_at=new Date().toISOString();s.bookings[0].paid_amount=paise;
+     s.changedQuote={...q,token:'quote-fresh-1',deduction_percent:75,deduction_paise:Math.round(paise*.75),refund_paise:paise-Math.round(paise*.75)};
+    }
+    if(entry==='saved')await p.goto(base+'/saved/');else await p.reload();
+    await v(p.getByRole('button',{name:"I can't make it"})).toBeVisible();
+    await p.getByRole('button',{name:"I can't make it",exact:true}).click();
+    const consequence=p.locator('#cancel-consequence');
+    if(stateName==='credit_verified')await v(consequence).toContainText('Eligible refund: ₹499.50');
+    else if(stateName==='review_required')await v(consequence).toContainText('Your payment has not been reconciled yet');
+    else await v(consequence).toContainText('No payment is recorded and no charge or refund is expected');
+    await p.getByLabel('Reason (optional)').selectOption('schedule');
+    await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();
+    await v(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();
+    expect(s.tierCancels??[]).toHaveLength(0);
+    if(stateName==='credit_verified')await v(consequence).toContainText('Eligible refund: ₹499.50');
+    await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
+    if(stateName==='credit_verified'){
+     await v(p.getByRole('heading',{name:'Refund estimate changed'})).toBeVisible();
+     await v(consequence).toContainText('Eligible refund: ₹249.75');
+     expect(s.bookings[0].status).toBe('approved');expect(s.tierCancels).toHaveLength(1);
+     await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();
+     await v(consequence).toContainText('Eligible refund: ₹249.75');
+     expect(s.tierCancels).toHaveLength(1);
+     await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
+    }
+    await v.poll(()=>s.bookings[0].status).toBe('cancelled');
+    expect(s.writes).toHaveLength(1);
+    expect(s.tierCancels.at(-1).p_token).toBe(s.tierQuote.token);
+    if(size===4){
+     const samePageAgain=p.locator('#book').getByRole('button',{name:'Join again',exact:true});
+     await v(samePageAgain).toBeDisabled();
+     await v(p.locator('#book').getByRole('checkbox',{name:/I accept these cancellation/})).not.toBeChecked();
+    }
+    await p.goto(base+'/saved/');await v(p.getByRole('region',{name:'Closed bookings'})).toBeVisible();
+    const history=p.getByRole('region',{name:'Closed bookings'});
+    await v(history.getByText('This booking is closed. No entry pass will be issued. Do not pay again for this booking.')).toBeVisible();
+    await v(history.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+    if(stateName==='credit_verified')await v(history.getByText(/Eligible refund: ₹249.75/)).toBeVisible();
+    if(stateName==='review_required')await v(history.getByText(/actual bank credit and eligible refund still need verification/)).toBeVisible();
+    await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+    if(size===4){
+     await p.goto(base+'/event/?id='+bollyRef);
+     const again=p.locator('#book').getByRole('button',{name:'Join again',exact:true});
+     await v(again).toBeDisabled();await p.locator('#book').getByRole('checkbox',{name:/I accept these cancellation/}).check();
+     await again.click();await v.poll(()=>s.bookings.length).toBe(2);
+     expect(s.bookings[0].id).not.toBe(91);expect(s.bookings[1].status).toBe('cancelled');
+    }
+    expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+   }finally{await close(f);}
+  });
+ }
+
+
+ await check('BollyTech tier offer failure and activation require fresh guest consent',async()=>{
+  const f=await fixture({width:390,touch:true,skipInitial:true}),{page:p,state:s}=f;
+  try{
+   const v=expect.configure({timeout:20000});s.bolly=true;s.users[0].city_slug='bhilwara';s.policyOffline=true;
+   Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',price:999,price_type:'reservation',host_id:17,seats:150});
+   await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+   await p.goto(base+'/event/?id='+bollyRef);
+   const book=p.locator('#book'),join=book.getByRole('button',{name:'Join the event',exact:true});
+   await v(book.getByText('Refund terms could not be checked.')).toBeVisible();
+   await v(join).toBeDisabled();expect(s.writes).toHaveLength(0);
+   s.policyOffline=false;await book.getByRole('button',{name:'Retry',exact:true}).click();await v(join).toBeEnabled();
+   s.tierOffer={version:policyVersion,listed_at:'2026-12-23T09:20:40.197974Z',starts_at:'2026-12-26T13:30:00Z'};
+   await join.click();
+   await v(book.getByText('Please review and accept the refund policy before joining.')).toBeVisible();
+   await v(join).toBeDisabled();expect(s.writes).toHaveLength(0);
+  }finally{await close(f);}
+ });
+ await check('BollyTech organizer cancellation remains in history without catalog or pass',async()=>{
+  const f=await fixture({width:390,touch:true,skipInitial:true}),{page:p,state:s}=f;
+  try{
+   const v=expect.configure({timeout:20000});s.bolly=true;s.users[0].city_slug='bhilwara';
+   s.bookings=[{id:91,plan_ref:bollyRef,status:'approved',bollytech_refund_policy_version:policyVersion,bollytech_tier_closed:true,party_size:1,paid_at:'2026-12-26T00:00:00Z',paid_amount:99900,created_at:'2026-12-26T00:00:00Z',refund_status:'pending'}];
+   s.tierQuote={state:'credit_verified',verified_paise:99900,deduction_percent:0,deduction_paise:0,refund_paise:99900};
+   await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+   await p.goto(base+'/saved/');
+   const history=p.getByRole('region',{name:'Closed bookings'});
+   await v(history.getByText('Event cancelled',{exact:true})).toBeVisible();
+   await v(history.getByText(/Eligible refund: ₹999.00/)).toBeVisible();
+   await v(history.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+   await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+   await v(p.getByText(/Your old pass is no longer valid/)).toBeVisible();
+   expect(s.writes).toHaveLength(0);
+  }finally{await close(f);}
+ });
+ for(const [size,width,scenario] of [[1,390,'active proof'],[2,1366,'closed late credit'],[4,390,'zero return']]){
+  await check(`BollyTech staff ${size}: ${scenario} via admin booking details`,async()=>{
+   const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
+   try{
+    const v=expect.configure({timeout:20000});s.staff=true;s.staffActions=[];s.users[0].city_slug='bhilwara';
+    Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',price:999,price_type:'reservation',host_id:17,seats:150});
+    if(scenario!=='active proof')s.plans[3].status='cancelled';
+    const total=bollyPrices[size],closed=scenario!=='active proof',zero=scenario==='zero return';
+    s.adminBooking={request_id:91,plan_ref:bollyRef,plan_date:new Date(s.plans[3].starts_at).toISOString().slice(0,10),city_slug:'bhilwara',display_name:'Fixture Guest',full_name:'Fixture Guest',status:closed?'declined':'approved',party_size:size,profile_score:80,requested_at:new Date().toISOString(),paid_at:zero?'2026-12-26T00:00:00Z':null,paid_amount:zero?total:null,refund_status:zero?'pending':null,phone:null,bollytech_tier_closed:closed,bollytech_refund_review:closed,needs_manual_payment:!closed};
+    s.staffSnapshot={onsite:true,tier:policyVersion,state:zero?'no_refund_due':closed?'refund_review':'reported',paise:total,available:!closed,prepared:true,qr_ready:true,reported_at:closed?null:'2026-12-26T00:00:00Z',proof_token:zero?null:'fixture-staff-proof-1',...(closed?{cancelled_at:'2026-12-26T00:10:00Z',no_credit_reviewed:false}:{}),...(zero?{verified_paise:total,deduction_percent:100,deduction_paise:total,refund_paise:0,refund_basis:'tier'}:{})};
+    s.staffProof=(await require('sharp')({create:{width:100,height:100,channels:3,background:'#fff'}}).jpeg().toBuffer()).toString('base64');
+    await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+    await p.goto(base+'/admin/?tab=requests');
+    await p.getByRole('group',{name:'Request status'}).getByRole('button',{name:closed?/Refund review/:/Awaiting payment/}).click();
+    await v(p.getByRole('button',{name:/View request for Fixture Guest/})).toBeVisible();
+    await p.getByRole('button',{name:/View request for Fixture Guest/}).click();
+    const panel=p.getByRole('region',{name:'Manual UPI payment'});
+    await v(panel).toBeVisible();
+    if(zero){
+     await v(panel.getByText(/Eligible refund: ₹0.00/)).toBeVisible();
+     await v(panel.getByRole('button',{name:'Record no refund due'})).toBeDisabled();
+     await panel.getByRole('checkbox',{name:/I verified the cancellation decision/}).check();
+     await panel.getByRole('button',{name:'Record no refund due'}).click();
+     await v.poll(()=>s.staffActions.at(-1)?.p_action).toBe('close_no_refund');
+     expect(s.staffActions.at(-1).p_reference).toBeNull();expect(s.staffActions.at(-1).p_paise).toBeNull();
+    }else{
+     const view=panel.getByRole('button',{name:closed?'View current payment screenshot':'View payment screenshot'});
+     await view.click();await v(panel.getByRole('img',{name:'Private payment screenshot'})).toBeVisible();
+     if(!closed){
+      await panel.getByRole('button',{name:'Request corrected screenshot'}).click();
+      await v.poll(()=>s.staffActions.length).toBe(1);expect(s.staffActions[0].p_token).toBe('fixture-staff-proof-1');
+      // A corrected upload arrived through the separate guest flow; reload the actual reviewer component.
+      s.staffSnapshot={...s.staffSnapshot,state:'reported',proof_token:'fixture-staff-proof-2',reported_at:'2026-12-26T00:01:00Z'};
+      await panel.getByRole('button',{name:'Refresh payment status'}).click();
+      await view.click();await v(panel.getByRole('img',{name:'Private payment screenshot'})).toBeVisible();
+     }else{
+      await panel.getByRole('checkbox',{name:/I checked the receiving bank account and found no matching credit/}).check();
+      await panel.getByRole('button',{name:'Close review: no payment found'}).click();
+      await v.poll(()=>s.staffActions.at(-1)?.p_action).toBe('close_no_credit');
+      await v(p.getByRole('dialog',{name:'Request details'})).toHaveCount(0);
+      await p.getByRole('group',{name:'Request status'}).getByRole('button',{name:/^All/}).click();
+      await p.getByRole('button',{name:/View request for Fixture Guest/}).click();
+      await v(panel.getByText(/If bank credit appears later/)).toBeVisible();
+      await view.click();await v(panel.getByRole('img',{name:'Private payment screenshot'})).toBeVisible();
+     }
+     const confirm=panel.getByRole('button',{name:closed?'Verify closed booking credit':'Verify payment & release entry QR'});
+     await v(confirm).toBeDisabled();
+     await panel.getByLabel('Actual incoming bank reference').fill('FIXTUREBANK123');
+     const actual=closed?total+100:total;
+     await panel.getByLabel('Actual credited amount (₹)').fill(String(actual/100));
+     await panel.getByLabel('Actual credit date and time (IST)').fill('2026-12-26T05:30:00');
+     await panel.getByRole('checkbox',{name:/I checked the receiving bank statement/}).check();
+     await v(confirm).toBeEnabled();await confirm.click();
+     await v.poll(()=>s.staffActions.at(-1)?.p_action).toBe(closed?'confirm_closed':'confirm_active');
+     expect(s.staffActions.at(-1).p_actual_credit_at).toBe('2026-12-26T00:00:00.000Z');
+     expect(s.staffActions.at(-1).p_paise).toBe(actual);
+     expect(s.staffActions.at(-1).p_proof_token).toBe(closed?'fixture-staff-proof-1':'fixture-staff-proof-2');
+     if(closed){
+      await v(panel.getByText(/Late or different credit was verified/)).toBeVisible();
+      await panel.getByLabel('Actual refund transaction reference').fill('FIXTURERETURN42');
+      await panel.getByLabel('Actual amount returned (₹)').fill(String(actual/100));
+      await panel.getByRole('checkbox',{name:/I verified an actual completed return/}).check();
+      await panel.getByRole('button',{name:'Record completed refund'}).click();
+      await v.poll(()=>s.staffActions.at(-1)?.p_action).toBe('record_refund');
+      expect(s.staffActions.at(-1).p_paise).toBe(actual);
+     }
+    }
+   }finally{await close(f);}
   });
  }
  if(errors.length){failures.push('Uncaught page errors');console.error(errors);}

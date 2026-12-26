@@ -14,7 +14,7 @@ import styles from "./EventPage.module.css";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SavedSeatWatch, WaitlistOffer } from "../CommunityDiscovery";
 import { isSoloEvent } from "@/lib/tribes";
-import { BOLLYTECH_REF, cancellationNotice } from "@/lib/booking-cancellation";
+import { BOLLYTECH_REF, BOLLYTECH_TIER, type BollytechOffer, offerKey, policyBoundaryLabel, loadBollytechOffer, loadBollytechClosedIds, cancelBookingWithPolicy } from "@/lib/booking-cancellation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
@@ -42,7 +42,7 @@ import { WhoComing } from "../EventBits";
 import { MemoryImage, usePastPhoto } from "../Diary";
 import { useEventLocation, useMeetingInfo, useCompletedEventPhotos, useEventPreviewPhotos } from "@/lib/eventMedia";
 
-type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; is_complimentary?: boolean; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
+type MyReq = { id: number; status: "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended"; party_size: number; is_complimentary?: boolean; bollytech_tier_closed?:boolean; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; auto_closed_at?: string | null } | null;
 const BOLLYTECH_PASS_KEY = "minglos-bollytech-pass";
 const BOLLYTECH_PIN: [number, number] = [25.367055, 74.626289];
 const BOLLYTECH_MAP = "https://www.google.com/maps/search/?api=1&query=25.367055%2C74.626289";
@@ -267,6 +267,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }, [eventRef]);
   function selectPass(size: BollyTechPassSize) {
     setPassSize(size);
+    setPolicyConsent(null);
     try { sessionStorage.setItem(BOLLYTECH_PASS_KEY, String(size)); } catch {}
   }
   const [joinMode, setJoinMode] = useState<JoinMode>("review");
@@ -354,12 +355,37 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     return () => { alive = false; };
   }, [eventRef, auth.client, countRevision]);
   const [bookingError, setBookingError] = useState(false);
+  const [policyOffer,setPolicyOffer]=useState<BollytechOffer|null|undefined>(undefined);
+  const [policyError,setPolicyError]=useState(false);
+  const [policyRevision,setPolicyRevision]=useState(0);
+  const [policyConsent,setPolicyConsent]=useState<string|null>(null);
+  const policyKey=policyOffer?JSON.stringify([memberId,passSize,offerKey(policyOffer)]):null;
+  useEffect(()=>{
+    setPolicyOffer(undefined);setPolicyError(false);setPolicyConsent(null);
+    if(eventRef!==BOLLYTECH_REF||inviteMode||!auth.client)return;
+    let alive=true;
+    loadBollytechOffer(auth.client).then(offer=>{if(alive)setPolicyOffer(offer);},()=>{if(alive)setPolicyError(true);});
+    return ()=>{alive=false;};
+  },[eventRef,inviteMode,auth.client,memberId,policyRevision]);
+
   const generation = useRef(0);
   const loadMine = useCallback(() => {
     if (!eventRef || !auth.client || !memberId) { setMyReq(null); setAttemptCount(0); return; }
     const seq = ++generation.current;
-    auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at,is_complimentary").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3)
-      .then(({ data, error }) => { if (seq !== generation.current) return; setBookingError(!!error); if (!error) { const list=data??[]; setMyReq((list.find(r=>r.status!=="cancelled" && (eventRef!==BOLLYTECH_REF || r.status!=="declined"))??list[0]??null) as MyReq); setAttemptCount(list.length); setCheckedBooking(eventRef); } }, () => { if (seq === generation.current) setBookingError(true); });
+    Promise.resolve(auth.client.from("plan_requests").select("id,status,party_size,paid_at,paid_amount,refund_status,auto_closed_at,is_complimentary").eq("plan_ref", eventRef).eq("user_id", memberId).order("id",{ascending:false}).limit(3))
+      .then(async ({ data, error }) => {
+        if(seq!==generation.current)return;
+        if(error)throw error;
+        const list=(data??[]) as NonNullable<MyReq>[];
+        if(eventRef===BOLLYTECH_REF&&list.some(r=>!r.is_complimentary)){
+          const closed=await loadBollytechClosedIds(auth.client!);
+          for(const r of list)if(!r.is_complimentary)r.bollytech_tier_closed=closed.has(r.id);
+        }
+        if(seq!==generation.current)return;
+        setBookingError(false);
+        setMyReq(list.find(r=>!r.bollytech_tier_closed && r.status!=="cancelled" && (eventRef!==BOLLYTECH_REF || r.status!=="declined"))??list[0]??null);
+        setAttemptCount(list.length);setCheckedBooking(eventRef);
+      }).catch(()=>{if(seq===generation.current){setBookingError(true);setMyReq(null);}});
   }, [eventRef, auth.client, memberId]);
   useEffect(() => {
     loadMine();
@@ -407,7 +433,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
-  const closed = state !== "open";
+  const closed = state !== "open" || (!!myReq?.bollytech_tier_closed && !["cancelled","declined"].includes(myReq.status));
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
@@ -424,7 +450,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }
   const others = [...otherSeries.values()];
   const paid = e.priceType !== "free" && e.price > 0;
-  const closedAttempt = myReq?.status === "cancelled" || (e.id === BOLLYTECH_REF && myReq?.status === "declined");
+  const closedAttempt = !!myReq?.bollytech_tier_closed || myReq?.status === "cancelled" || (e.id === BOLLYTECH_REF && myReq?.status === "declined");
   const rejoinLimit = bolly && closedAttempt && attemptCount >= 3;
   const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
@@ -491,10 +517,29 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
         setCounts(data[0]);
         if (e.seats - data[0].approved_seats < 2) return setRequestError("Two seats are no longer available. Change to one seat if available, or choose another date.");
       }
+      let policyVersion:typeof BOLLYTECH_TIER|undefined;
+      if(bolly){
+        if(member.id!==memberId)return setRequestError("Your account changed. Review the booking terms again.");
+        setBusy(true);
+        let latestOffer:BollytechOffer|null;
+        try{latestOffer=await loadBollytechOffer(auth.client);}
+        catch{setPolicyError(true);setPolicyOffer(undefined);setPolicyConsent(null);return setRequestError("Could not check refund terms. Please retry.");}
+        if(latestOffer){
+          const key=JSON.stringify([memberId,passSize,offerKey(latestOffer)]);
+          if(policyConsent!==key||!policyOffer||offerKey(policyOffer)!==offerKey(latestOffer)){
+            setPolicyOffer(latestOffer);setPolicyConsent(null);setPolicyError(false);
+            return setRequestError("Please review and accept the refund policy before joining.");
+          }
+          policyVersion=latestOffer.version;
+        }else if(policyOffer!==null){
+          setPolicyOffer(null);setPolicyConsent(null);setPolicyError(false);
+          return setRequestError("Refund terms changed. Review and join again.");
+        }
+      }
       // Requests are free; approval is required before checkout.
       setBusy(true);
       const row = { party_size: bolly ? passSize : friend ? 2 : 1, icebreaker, status: full ? "waitlisted" : "pending",
-        companion_name: companionName, companion_phone: companionPhone, ...(bolly ? { bollytech_pass_size: passSize } : {}) };
+        companion_name: companionName, companion_phone: companionPhone, ...(bolly ? { bollytech_pass_size: passSize } : {}), ...(policyVersion ? {bollytech_refund_policy_version:policyVersion}: {}) };
       // asked before (and cancelled)? re-send that request instead of creating a duplicate
       if (myReq && !closedAttempt) { loadMine(); return toast("You already requested this plan. Status refreshed."); }
       const res = myReq && !bolly
@@ -507,6 +552,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       setBusy(false);
       if (res.error) return setRequestError("Couldn't send your request: " + res.error.message);
       generation.current++;
+      if(bolly)setPolicyConsent(null);
       burstFrom(submitBtn, full ? ["⏳", "✨", "🙌"] : ["🎉", "🥳", "✨", "💖", "🍕"]);
       let latest = res.data as MyReq;
       if(latest && (latest.status==="pending" || latest.status==="waitlisted")){
@@ -563,21 +609,18 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     cancelLock.current = true;
     setCancelling(true);
     try {
-    let cancellationReason: string | null = null;
-    const ok = await confirm({ reason: v=>{cancellationReason=v;}, title: myReq.status === "approved" ? "Give up your seat?" : "Cancel your request?", danger: true, ok: "Yes, cancel", cancel: "Keep my spot",
-      body: `${e.title} · ${fmtDay(e.date)}.${cancellationNotice(myReq, e.priceType, e.id)}` });
-    if (!ok) return;
-    const { data, error } = await auth.client.from("plan_requests").update({ status: "cancelled", cancellation_reason:cancellationReason }).eq("id", myReq.id).eq("status", myReq.status).select("id");
-    if (error) return toast("Couldn't cancel: " + error.message);
-    if (!data?.length) { loadMine(); return toast("Your booking changed. Status refreshed; cancellation was not confirmed."); }
+    const result=await cancelBookingWithPolicy(auth.client,myReq,e.id,e.priceType,`${e.title} · ${fmtDay(e.date)}`,confirm);
+    if(result==="kept")return;
+    if(result==="changed"){loadMine();return toast("Your booking changed. Status refreshed; cancellation was not confirmed.");}
     generation.current++;
     gaEvent("seat_cancel",e.city);
     setMyReq({ ...myReq, status: "cancelled" });
+    if(bolly)setPolicyConsent(null);
     refreshBooking();
     if (myReq.is_complimentary) toast("Invitation cancelled. No payment or refund is due.");
     else if (bolly) toast("Booking cancelled. Check Your Plans for the payment review.");
     else showPlanReaction({ kind: "cancelled", nextPlan: nextPlanAfterCancellation(upcoming, e) });
-    } catch { toast("Couldn’t cancel. Check your connection and retry."); }
+    } catch (error) { toast(error instanceof Error ? "Couldn’t cancel: "+error.message : "Couldn’t cancel. Check your connection and retry."); }
     finally { cancelLock.current = false; setCancelling(false); }
   }
 
@@ -739,12 +782,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               </dialog> : <ManualSeatPayment key={myReq!.id} id={myReq!.id} onConfirmed={refreshBooking} />)}
               {myReq!.is_complimentary && <p className={styles.inviteConfirmed}>Creator guest · Complimentary solo pass · ₹0</p>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
+              {bolly && !!myReq!.refund_status && !myReq!.is_complimentary && !needsPay && <ManualSeatPayment key={myReq!.id} id={myReq!.id} closedOnly/>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
                 <Link className="btn btn-white btn-sm" href="/saved/">Your Plans →</Link>
                 {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <CommunityChatLink planRef={e.id} />}
               </div>}
-              {!ended && !needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <>
+              {!ended && !needsPay && !myReq!.refund_status && (myReq!.status === "approved" || myReq!.status === "attended") && <>
                 <a className="linkish" href="#where">View meeting details</a>
                 <div className="plan-btns" style={{ justifyContent: "center" }}><Link className="btn btn-ink btn-sm" href={`/ticket/?id=${e.id}`}>My door pass 🎫</Link><CalendarButton e={e} /><CommunityChatLink planRef={e.id} /></div>
               </>}
@@ -782,6 +826,25 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                   <b>{rupees(pass.paise)}</b>
                 </label>)}
               </fieldset>}
+              {bolly && !rejoinLimit && auth.enabled && <>
+                {policyError?<p role="alert">Refund terms could not be checked. <button className="linkish" type="button" onClick={()=>setPolicyRevision(n=>n+1)}>Retry</button></p>
+                :policyOffer===undefined?<p role="status">Checking refund terms…</p>
+                :policyOffer&&<fieldset className={styles.passes}>
+                  <legend>Cancellation &amp; refund policy</legend>
+                  <div style={{fontSize:14,lineHeight:1.5}}>
+                    <p>For this new paid booking only. The schedule is based on time elapsed between the original event listing ({policyBoundaryLabel(policyOffer,0)}) and event start. Times shown in IST; exact boundaries are enforced on the server.</p>
+                    <ul style={{paddingLeft:20}}>
+                      <li>First 25% of the listing period (until about {policyBoundaryLabel(policyOffer,0.25)}): no deduction.</li>
+                      <li>25–50% elapsed (until about {policyBoundaryLabel(policyOffer,0.5)}): 25% deduction.</li>
+                      <li>50–75% elapsed (until about {policyBoundaryLabel(policyOffer,0.75)}): 50% deduction.</li>
+                      <li>75% elapsed until {policyBoundaryLabel(policyOffer,1)} (event start): 75% deduction.</li>
+                      <li>At or after event start: no guest refund.</li>
+                    </ul>
+                    <p>Full eligible refund when you cancel within 60 minutes of verified bank credit, before the event starts, or if the organizer cancels. No charge if unpaid. We aim for eligible refunds within 24 hours after cancellation, subject to verification and bank processing. Your exact quote comes from the server.</p>
+                    <label className="check"><input type="checkbox" checked={policyConsent===policyKey} onChange={ev=>setPolicyConsent(ev.target.checked?policyKey:null)}/><span>I accept these cancellation and refund terms for this pass.</span></label>
+                  </div>
+                </fieldset>}
+              </>}
               {!bolly && joinMode === "invite" && <p className="fine">Invite only. Sign in with the email on your invitation.</p>}
               {!bolly && (!auth.enabled || auth.session) && <>
                 <div className={`field ${styles.icebreaker}`}><label htmlFor="ice">{iceQuestion} <small>(required)</small></label><textarea id="ice" required rows={2} placeholder="Your answer" maxLength={seatIcebreakerLimit(iceQuestion)} value={ice} onChange={(x) => setIce(x.target.value)} /></div>
@@ -796,7 +859,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               {paid && !full && manual && !bolly && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && !bolly && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
-              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed || rejoinLimit}>
+              <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed || rejoinLimit || (bolly && auth.enabled && (policyOffer===undefined || policyError || (!!policyOffer && policyConsent!==policyKey)))}>
                 {rejoinLimit ? "Rejoin limit reached" : closed ? "Requests are closed" : busy ? "Sending…" : bolly && !full ? (auth.enabled && !auth.session ? "Log in to join" : closedAttempt ? "Join again" : "Join the event") : auth.enabled && !auth.session ? (full ? "Log in to join the waiting list" : freeBooking ? "Log in to request a free seat" : "Log in · ₹0 now") : full ? "Join the waiting list (free)" : joinMode !== "review" ? "Join the event" : freeBooking ? "Request a free seat" : "Request · ₹0 now"}
               </motion.button>
               {(!auth.enabled || auth.session) && (!paid || full || !auth.enabled) && <p className="fine">{!auth.enabled

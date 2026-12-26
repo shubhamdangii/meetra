@@ -709,6 +709,12 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await payment(qGuests[2],qFour,"open_qr");
  await submit(qGuests[2],qFour,jpeg("f4"));
  const paidProofReview=await proofRead(admin,qFour);
+ const activeGuestView=await payment(qGuests[2],qFour,"read");
+ const activeStaffView=await payment(admin,qFour,"read_admin");
+ assert.equal(activeGuestView.tier,"bollytech-tier-v1");
+ assert.equal(activeGuestView.proof_token,null);
+ assert.equal(activeStaffView.tier,"bollytech-tier-v1");
+ assert.equal(activeStaffView.proof_token,paidProofReview.token);
  await assert.rejects(payment(admin,qFour,"confirm_reviewed","SYNTHETIC0099:"+paidProofReview.token,999900),/verified actual bank credit time/);
  assert.equal((await stored(qFour)).paid_at,null);
  assert.equal(await token(qGuests[2],qFour),null);
@@ -742,7 +748,12 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await as(admin,()=>sql("update plan_requests set status='cancelled' where id=$1",[legacyRejoin]));
  assert.equal((await cancelAudit(legacyRejoin)).quote.organizer_cancelled,true);
  // Reconciliation and rebooking before the actual whole-event cancellation.
- assert.equal((await payment(qGuests[1],qTwo,"read")).state,"refund_review");
+ const closedGuestView=await payment(qGuests[1],qTwo,"read");
+ const closedStaffView=await payment(admin,qTwo,"read_admin");
+ assert.equal(closedGuestView.state,"refund_review");
+ assert.equal(Object.hasOwn(closedGuestView,"proof_token"),false);
+ assert.equal(closedStaffView.proof_token,tierProofReview.token);
+ assert.equal(closedStaffView.no_credit_reviewed,false);
  assert((await reviewQueue()).items.some(r=>r.request_id===qTwo));
  await assert.rejects(tierBook(qGuests[1],2,"bollytech-tier-v1"),/needs payment reconciliation/);
  await assert.rejects(settle(admin,qTwo,"close_no_credit",null,null,null,"stale"),/screenshot changed/);
@@ -751,6 +762,7 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await sql("update plan_requests set paid_amount=null where id=$1",[qTwo]);
  assert.equal((await settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token)).state,"no_payment");
  assert(!(await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ assert.equal((await payment(admin,qTwo,"read_admin")).no_credit_reviewed,true);
  const nextTwo=await tierBook(qGuests[1],2,"bollytech-tier-v1");
  assert.notEqual(nextTwo,qTwo);
  // Actual later credit found after a no-credit review: retain the prior audit.
@@ -768,6 +780,7 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await assert.rejects(settle(admin,qTwo,"record_refund","OUTGOING0099",499899),/actual returned amount/);
  assert.equal((await settle(admin,qTwo,"record_refund","OUTGOING0099",499900)).state,"refunded");
  assert(!(await reviewQueue()).items.some(r=>r.request_id===qTwo));
+ assert.equal((await payment(admin,qTwo,"read_admin")).no_credit_reviewed,true);
  const lastTwo=await tierBook(qGuests[1],2,"bollytech-tier-v1");
  assert.notEqual(lastTwo,nextTwo);
  assert.equal(await token(qGuests[1],lastTwo),null);
@@ -896,6 +909,13 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  // Existing event cancellation does not set the booking status; audit must still exist.
  await sql("update custom_plans set status='cancelled' where plan_ref=$1",[bolly]);
  assert.equal((await stored(wholeId)).status,"approved");
+ const closedIds=who=>as(who,()=>sql("select public.my_bollytech_closed_attempts() result").then(r=>r.rows[0].result.map(Number)));
+ assert((await closedIds(wholeGuest)).includes(wholeId));
+ assert(!(await closedIds(qGuests[2])).includes(wholeId));
+ assert(!(await closedIds(wholeCreator)).includes(wholeCreatorId));
+ await db.exec("set role anon");
+ try{await assert.rejects(sql("select public.my_bollytech_closed_attempts()"),{code:"42501"});}finally{await db.exec("reset role");}
+ assert((await reviewQueue()).items.some(r=>r.request_id===wholeId&&r.bollytech_tier_closed===true));
  assert.equal((await stored(wholeId)).refund_status,"pending");
  assert.equal((await cancelAudit(wholeId)).quote.organizer_cancelled,true);
  assert.equal(await token(wholeCreator,wholeCreatorId),null);

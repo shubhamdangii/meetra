@@ -22,7 +22,7 @@ import { useEventLocation } from "@/lib/eventMedia";
 type R = {
   request_id: number; plan_ref: string; plan_date: string; city_slug: string; display_name: string; full_name: string | null; avatar_url: string | null;
   phone: string | null; instagram_url: string | null; linkedin_url: string | null; occupation: string | null; profile_score: number;
-  is_complimentary?: boolean; phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean;
+  is_complimentary?: boolean; phone_verified: boolean; email_verified: boolean; status: string; party_size: number; icebreaker: string | null; requested_at: string; decided_at: string | null; paid_amount: number | null; paid_at: string | null; refund_status: string | null; expired?: boolean; line_no?: number; needs_manual_payment?: boolean; manual_reported_at?: string | null; bollytech_refund_review?: boolean; bollytech_tier_closed?: boolean;
 };
 function guestWhatsAppNumber(phone: string | null) {
   const compact = phone?.replace(/[\s()-]/g, "") ?? "";
@@ -34,15 +34,15 @@ const whatsappDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata",
 const whatsappTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-function BookingWhatsApp({ request, event, onPaid, onRefunded }: { request: R; event: MeetEvent | undefined; onPaid?: () => void; onRefunded?: () => void }) {
+function BookingWhatsApp({ request, event, onPaid, onRefunded, onReviewChanged }: { request: R; event: MeetEvent | undefined; onPaid?: () => void; onRefunded?: () => void; onReviewChanged?: () => void }) {
   const { client } = useAuth();
   const [includeExactVenue, setIncludeExactVenue] = useState(false);
   const phone = guestWhatsAppNumber(request.phone);
   const available = hasDoorPass(event, request) && !["pending", "failed"].includes(request.refund_status ?? "");
   const loc = useEventLocation(client, event?.id ?? null, !!phone && available && request.status === "approved" && !request.expired);
   if (request.is_complimentary) return <p className="adm-note">{request.status === "pending" ? "Creator request · Approve to release the free entry pass. No payment needed." : "Complimentary creator pass · No payment or refund due."}</p>;
-  if (event && request.plan_ref===BOLLYTECH_REF && request.status==="cancelled") return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
-  if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} />;
+  if (request.plan_ref===BOLLYTECH_REF && (request.status==="cancelled" || request.bollytech_refund_review || request.bollytech_tier_closed)) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event?.title??"BollyTech"}} onRefunded={onRefunded} onReviewChanged={onReviewChanged} closedOnly/>;
+  if (event && request.paid_at && ["pending","failed"].includes(request.refund_status ?? "")) return <ManualSeatPayment key={request.request_id} id={request.request_id} admin={{phone:phone ? `91${phone}` : null,title:event.title}} onRefunded={onRefunded} onReviewChanged={onReviewChanged} />;
   if (!event || request.expired || request.status !== "approved") return null;
   const start = startsAt(event), end = endsAt(event);
   const now = Date.now();
@@ -249,9 +249,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
   useEffect(() => { if (reviewId != null && rows && !review && !requestQuery.loading) setReviewId(null); }, [reviewId, rows, review, requestQuery.loading]);
   const payment = (r: R) => {
     const e = evOf(r); const free = e && (e.priceType === "free" || e.price === 0);
-    return r.is_complimentary ? ["ok", "Complimentary"] : r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
+    return r.is_complimentary ? ["ok", "Complimentary"] : r.bollytech_tier_closed ? (r.bollytech_refund_review ? ["ref","Payment review"] : r.refund_status==="refunded" ? ["ref","Refunded"] : ["no","Closed · see review"]) : r.paid_at ? (r.refund_status === "refunded" ? ["ref", "Refunded"] : r.refund_status === "pending" ? ["ref", "Refunding"] : r.refund_status === "failed" ? ["bad", "Refund failed"] : ["ok", `Paid ${rupees(r.paid_amount)}`]) : free ? ["ok", "Free"] : r.status==="approved" ? ["no",r.manual_reported_at ? "Payment reported" : "Awaiting payment"] : r.bollytech_refund_review ? ["ref","Review cancelled payment"] : ["no", "Not paid"];
   };
-  const statusLabel = (r: R) => r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && !r.is_complimentary && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
+  const statusLabel = (r: R) => r.bollytech_tier_closed ? "Closed" : r.expired ? "Expired" : r.status === "waitlisted" ? `Waitlist #${r.line_no ?? "?"}` : r.status === "pending" ? "Pending" : r.status === "attended" ? "Checked in" : r.status==="approved" && !r.paid_at && !r.is_complimentary && evOf(r)?.priceType!=="free" && (evOf(r)?.price??0)>0 ? "Seat held" : r.status==="approved" ? "Confirmed" : r.status.charAt(0).toUpperCase() + r.status.slice(1);
   const eventTitle = (r: R) => evOf(r)?.title.split(" · ")[0] || r.plan_ref;
   const eventInfo = (r: R) => { const e = evOf(r); return `${e ? `${relDay(e.date, today)} · ${e.time}` : r.plan_date} · ${cityName(r.city_slug)}`; };
   const avatar = (r: R) => r.avatar_url ? <img className="rq-av" src={r.avatar_url} alt="" /> : <span className="rq-av ph" aria-hidden="true">{(r.display_name || "?")[0]}</span>;
@@ -335,7 +335,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
       {requestQuery.error ? <p role="alert">Couldn’t load seat requests. <button type="button" onClick={load}>Retry</button></p> : !rows ? <div className="skeleton" style={{ minHeight: 160 }} /> : !total ? <Empty>No seat requests match these filters.</Empty> : (
         <div className="seat-v3-list" role="list" aria-label="Seat requests">
           <div className="seat-v3-columns" aria-hidden="true"><span>Guest</span><span>Event</span><span>Score</span><span>Payment</span><span>Status</span><span>Action</span></div>
-          {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${r.status === "pending" || r.status === "waitlisted" ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}, email ${emailLabel(r.request_id)}`} onClick={e => openReview(r, e.currentTarget)}>
+          {pg.items.map(r => <div key={r.request_id} role="listitem"><button type="button" className={`seat-v3-row s-${r.expired ? "expired" : r.status}`} aria-label={`${!r.bollytech_tier_closed && (r.status === "pending" || r.status === "waitlisted") ? "Review" : "View"} request for ${r.full_name || r.display_name}, ${eventTitle(r)}, ${statusLabel(r)}, email ${emailLabel(r.request_id)}`} onClick={e => openReview(r, e.currentTarget)}>
             <span className="seat-v3-person">{avatar(r)}<span className="rq-id"><b>{r.full_name || r.display_name}</b><small>#{r.request_id} · {r.party_size} {r.party_size === 1 ? "seat" : "seats"}</small></span></span>
             <span className="seat-v3-event"><b>{eventTitle(r)}</b><small>{eventInfo(r)}</small></span>
             <span className="seat-v3-score"><span className="seat-v3-mobile-label">Score </span><span className="score-pill">{r.profile_score}</span></span>
@@ -363,7 +363,7 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
               {review.paid_at && <div><dt>Paid at</dt><dd>{fmtDT(review.paid_at)}</dd></div>}
               {review.decided_at && <div><dt>Decided at</dt><dd>{fmtDT(review.decided_at)}</dd></div>}
             </dl></section>
-            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{toast("Payment verified · Seat confirmed");setApprovedDraft(null);setReviewId(null);setStatus("payment_due");void load();window.dispatchEvent(new Event("city-operations-changed"));}} onRefunded={()=>{toast("Actual refund recorded");void load();}} />
+            <BookingWhatsApp key={review.request_id} request={review} event={evOf(review)} onPaid={()=>{toast("Payment verified · Seat confirmed");setApprovedDraft(null);setReviewId(null);setStatus("payment_due");void load();window.dispatchEvent(new Event("city-operations-changed"));}} onRefunded={()=>{toast("Actual refund recorded");void load();}} onReviewChanged={()=>{void load();}} />
             <section className="seat-v3-detail-section"><h3>Booking email</h3>
               <p>{emailLabel(review.request_id)}{reviewEmail && ` · ${EMAIL_KINDS[reviewEmail.kind]}`}</p>
               {reviewEmail && <p className="muted">{reviewEmail.state_changed_at
@@ -379,9 +379,9 @@ export function SeatRequests({ cities, dashboardScope, clearScope, onCapacity, i
             </section>
           </div>
           <div className="seat-v3-detail-footer">
-            {approvalBlock && review.status !== "approved" && !review.expired && <div className="seat-v3-feedback" role="status">{approvalBlock}{onCapacity && <button type="button" className="btn btn-white btn-sm" onClick={() => onCapacity(review.plan_ref)}>Open event · host & venue</button>}</div>}
+            {approvalBlock && !review.bollytech_tier_closed && review.status !== "approved" && !review.expired && <div className="seat-v3-feedback" role="status">{approvalBlock}{onCapacity && <button type="button" className="btn btn-white btn-sm" onClick={() => onCapacity(review.plan_ref)}>Open event · host & venue</button>}</div>}
             {feedback && <p className={"seat-v3-feedback " + (feedback.error ? "error" : "")} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
-            {review.plan_ref===BOLLYTECH_REF && review.status==="declined" ? <p className="muted">Closed booking. If the guest rejoins, review the new booking separately.</p> : review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
+            {review.bollytech_tier_closed || (review.plan_ref===BOLLYTECH_REF && review.status==="declined") ? <p className="muted">Closed booking. If the guest rejoins, review the new booking separately.</p> : review.expired ? <p className="muted">Expired. No changes allowed.</p> : (availability?.review_open || review.status==="approved") && ["pending", "waitlisted", "approved", "declined"].includes(review.status) ? <>
               <div className="rq-acts">
               {["pending","waitlisted"].includes(review.status) && <button type="button" className="btn btn-white btn-sm" disabled={updating || requestQuery.loading} onClick={()=>remindHost(review)}>Notify host</button>}
               {review.status !== "declined" && <button type="button" className="no" disabled={updating || requestQuery.loading} onClick={()=>{setDeclining(true);setReason("");}}>Decline</button>}

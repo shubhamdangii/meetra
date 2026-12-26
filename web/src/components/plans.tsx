@@ -10,10 +10,11 @@ import { burstFrom, buzz } from "./fx";
 import { noteInvite } from "./xp";
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName, downloadCalendar, fmtDay } from "@/lib/events";
+import { BOLLYTECH_REF, loadBollytechClosedIds } from "@/lib/booking-cancellation";
 import { eventShareContent, copyShareText, shareEventText, whatsappShareLink } from "@/lib/event-sharing";
 
 export type ReqStatus = "pending" | "approved" | "waitlisted" | "declined" | "cancelled" | "attended";
-export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; is_complimentary?: boolean; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
+export type MyRequest = { id: number; plan_ref: string; status: ReqStatus; party_size: number; is_complimentary?: boolean; bollytech_tier_closed?:boolean; bollytech_closure_unknown?:boolean; checked_in_at?: string | null; created_at: string; decided_at: string | null; paid_at?: string | null; paid_amount?: number | null; refund_status?: string | null; reconfirmed_at?: string | null; auto_closed_at?: string | null };
 
 /** All my seat requests (newest first). null while loading or when logged out. */
 /** Re-run `load` when the tab comes back into view and every 20 s while it's visible,
@@ -52,13 +53,23 @@ export function useMyRequests() {
     const seq = ++sequence.current;
     const uid = auth.me?.id;
     if (!auth.client || !auth.me) { setOwner(undefined); setRows(null); setLoadError(false); return; }
-    auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at,is_complimentary").eq("user_id", auth.me.id).order("created_at", { ascending: false }).order("id", { ascending: false })
-      .then(({ data, error }) => {
+    Promise.resolve(auth.client.from("plan_requests").select("id,plan_ref,status,party_size,checked_in_at,created_at,decided_at,paid_at,paid_amount,refund_status,reconfirmed_at,auto_closed_at,is_complimentary").eq("user_id", auth.me.id).order("created_at", { ascending: false }).order("id", { ascending: false }))
+      .then(async ({ data, error }) => {
         if (sequence.current !== seq) return;
-        setOwner(uid);
-        setLoadError(!!error);
-        setRows(error ? null : (data as MyRequest[]) ?? []);
-      }, () => { if (sequence.current === seq) { setOwner(uid); setLoadError(true); setRows(null); } });
+        const list=(data as MyRequest[])??[];
+        if(error)throw error;
+        if(list.some(r=>r.plan_ref===BOLLYTECH_REF&&!r.is_complimentary)){
+          try{
+            const closed=await loadBollytechClosedIds(auth.client!);
+            for(const r of list)if(r.plan_ref===BOLLYTECH_REF&&!r.is_complimentary)r.bollytech_tier_closed=closed.has(r.id);
+          }catch{
+            // A BollyTech-only projection failure must not hide unrelated bookings.
+            for(const r of list)if(r.plan_ref===BOLLYTECH_REF&&!r.is_complimentary)r.bollytech_closure_unknown=true;
+          }
+        }
+        if (sequence.current !== seq) return;
+        setOwner(uid);setLoadError(false);setRows(list);
+      }).catch(() => { if (sequence.current === seq) { setOwner(uid); setLoadError(true); setRows(null); } });
   }, [auth.client, auth.me]);
   useEffect(load, [load]);
   useLiveRefresh(load, 60000);
@@ -67,11 +78,11 @@ export function useMyRequests() {
 }
 
 /** An approved seat on a paid plan that hasn't been paid yet (waitlist promotions, older requests). */
-export const needsPayment = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; paid_at?: string | null } | null | undefined) =>
-  !!e && !!r && r.status === "approved" && !r.paid_at && !r.is_complimentary && e.priceType !== "free" && e.price > 0;
+export const needsPayment = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; bollytech_tier_closed?:boolean; bollytech_closure_unknown?:boolean; paid_at?: string | null } | null | undefined) =>
+  !!e && !!r && !r.bollytech_tier_closed && !r.bollytech_closure_unknown && r.status === "approved" && !r.paid_at && !r.is_complimentary && e.priceType !== "free" && e.price > 0;
 
-export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
-  !!e && !!r && ["approved", "attended"].includes(r.status) && !["refunded","pending","failed"].includes(r.refund_status ?? "") && (e.priceType === "free" || e.price === 0 || !!r.paid_at || !!r.is_complimentary);
+export const hasDoorPass = (e: { price: number; priceType: string } | undefined, r: { status: string; is_complimentary?: boolean; bollytech_tier_closed?:boolean; bollytech_closure_unknown?:boolean; paid_at?: string | null; refund_status?: string | null } | null | undefined) =>
+  !!e && !!r && !r.bollytech_tier_closed && !r.bollytech_closure_unknown && ["approved", "attended"].includes(r.status) && !["refunded","pending","failed"].includes(r.refund_status ?? "") && (e.priceType === "free" || e.price === 0 || !!r.paid_at || !!r.is_complimentary);
 
 /** Friendly words for every status, upcoming and past. */
 export const STATUS_UI: Record<string, { label: string; tone: string; past?: string }> = {

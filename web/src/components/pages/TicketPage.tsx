@@ -21,14 +21,14 @@ export default function TicketPage() {
   const { rows, loadError, reload } = useMyRequests();
   const pastEvents = usePastBookedEvents(rows?.filter(x => x.plan_ref === id), byId, customLoaded);
   const e = byId(id) ?? pastEvents?.get(id);
-  const r = rows?.find((x) => x.plan_ref === id && x.status !== "cancelled" && (id !== BOLLYTECH_REF || x.status !== "declined")) ?? rows?.find((x) => x.plan_ref === id);
+  const r = rows?.find((x) => x.plan_ref === id && !x.bollytech_tier_closed && x.status !== "cancelled" && (id !== BOLLYTECH_REF || x.status !== "declined")) ?? rows?.find((x) => x.plan_ref === id);
   const unpaid = needsPayment(e, r);
   const ok = hasDoorPass(e, r);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const tick = () => setNow(Date.now()); const timer = setInterval(tick, 30000); document.addEventListener("visibilitychange", tick); return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); }; }, []);
 
-  if (loadError) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
-  if (!ready || (auth.enabled && auth.session && !rows) || (!e && auth.me && r && ["approved", "attended"].includes(r.status) && (!customLoaded || !pastEvents))) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
+  if (loadError || r?.bollytech_closure_unknown) return <p className="wrap" role="alert">Couldn’t load your pass. <button onClick={reload}>Retry</button></p>;
+  if (!ready || (auth.enabled && auth.session && !rows) || (!e && auth.me && r && !r.bollytech_tier_closed && ["approved", "attended"].includes(r.status) && (!customLoaded || !pastEvents))) return <div className="wrap" style={{ padding: "60px 20px" }}><div className="skeleton" style={{ minHeight: 480, maxWidth: 420, margin: "0 auto" }} /></div>;
   if (auth.enabled && !auth.session) return (
     <section className="wrap page-hero"><h1>Log in to see <span className="serif">your pass.</span></h1>
       <div style={{ marginTop: 24 }}><button className="btn btn-sun" onClick={() => auth.requireLogin(`/ticket/?id=${id}`)}>Log in →</button></div></section>
@@ -36,7 +36,7 @@ export default function TicketPage() {
   if (!e || !ok) return (
     <section className="wrap page-hero">
       <h1>No pass <span className="serif">here yet.</span></h1>
-      <p>{r?.status === "cancelled" ? "Your booking was cancelled. Your old pass is no longer valid for entry." : r?.status === "declined" && id === BOLLYTECH_REF ? "This booking was declined. If rejoining is still available, start a new booking on the event page." : unpaid && e ? e.id === "x1139-bhilwara-20261226" ? "Complete payment on the event page. Your entry QR appears after verification." : e.paymentMode === "whatsapp" ? `Your seat at ${e.title} is awaiting WhatsApp payment verification. Your pass appears after confirmation.` : `A seat at ${e.title} is yours. Pay in Your plans to confirm it, then your door pass appears here.` : r && e ? `Your status for ${e.title}: ${STATUS_UI[r.status]?.label ?? r.status}. The door pass appears once you're in.` : "Door passes appear once the team confirms your seat."}</p>
+      <p>{(r?.status === "cancelled" || r?.bollytech_tier_closed) ? "Your booking was cancelled. Your old pass is no longer valid for entry." : r?.status === "declined" && id === BOLLYTECH_REF ? "This booking was declined. If rejoining is still available, start a new booking on the event page." : unpaid && e ? e.id === "x1139-bhilwara-20261226" ? "Complete payment on the event page. Your entry QR appears after verification." : e.paymentMode === "whatsapp" ? `Your seat at ${e.title} is awaiting WhatsApp payment verification. Your pass appears after confirmation.` : `A seat at ${e.title} is yours. Pay in Your plans to confirm it, then your door pass appears here.` : r && e ? `Your status for ${e.title}: ${STATUS_UI[r.status]?.label ?? r.status}. The door pass appears once you're in.` : "Door passes appear once the team confirms your seat."}</p>
       <div style={{ marginTop: 24, display: "flex", gap: 10, flexWrap: "wrap" }}>
         <Link className="btn btn-sun" href="/saved/">Your plans →</Link>{e && <Link className="btn btn-white" href={eventUrl(e)}>See the plan</Link>}
       </div>

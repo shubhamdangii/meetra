@@ -114,9 +114,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastRed = toastMsg ? negativeNotice.test(toastMsg) : false;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [ask, setAsk] = useState<(ConfirmOpts & { resolve: (v: boolean) => void }) | null>(null);
+  const [ask, setAsk] = useState<(ConfirmOpts & { resolve: (v: boolean) => void; confirmationId:number }) | null>(null);
   const [reason,setReason]=useState("");
-  const confirmFn = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => {setReason("");setAsk({ ...o, resolve });}), []);
+  const confirmationId=useRef(0);
+  const confirmFn = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => {setReason("");setAsk({ ...o, resolve, confirmationId:++confirmationId.current });}), []);
   const answer = (v: boolean) => { if(v) ask?.reason?.(reason||null); ask?.resolve(v); setAsk(null); };
   useEffect(() => {
     if (!ask) return;
@@ -381,7 +382,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {ask?.reason && <CancelBooking ask={ask} reason={reason} change={setReason} answer={answer} />}
+        {ask?.reason && <CancelBooking key={ask.confirmationId} ask={ask} reason={reason} change={setReason} answer={answer} />}
         {ask && !ask.reason && (
           <motion.div className="cfm-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => answer(false)}>
             <motion.div className={`cfm ${tone.surface} ${ask.danger ? tone.red : tone.green}`} role="alertdialog" aria-modal="true" aria-labelledby="cfm-t" onClick={(e) => e.stopPropagation()}
