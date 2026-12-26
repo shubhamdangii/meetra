@@ -108,7 +108,7 @@ let passed=0;const failures=[];
       else data={onsite:true,tier:booking.bollytech_refund_policy_version??null,state:booking.paid_at?'confirmed':state.proofRejected?'proof_rejected':state.manualReported?'reported':'ready',replacement_available:!!state.proofRejected,paise:bollyPrices[booking.party_size],available:!booking.paid_at,prepared:true,qr_ready:true,reported_at:state.manualReported?new Date().toISOString():null};
     }
     else {if(body.p_action==='report')state.manualReported=true;
-      data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
+      data={state:booking.paid_at?'confirmed':state.manualReported?'reported':'instructions_shared',paise:state.manualPaise??19900,available:!booking.paid_at&&state.plans[3].verificationPending!==true,prepared:true,sent_at:new Date().toISOString(),reported_at:state.manualReported?new Date().toISOString():null,warning:state.plans[3].verificationPending?'Payment is not available. Contact Minglos.':null};}
    }
    else if(op==='payments'){
     if(body.action==='order'){state.orders++;state.orderIcebreaker=body.icebreaker;data={order_id:'order_isolated',key_id:'test',amount:state.orderAmount ?? 19900,currency:'INR'};}
@@ -617,7 +617,7 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('Explore preserves search when date filters return zero results',async()=>{
-   const f=await fixture(),p=f.page;
+   const f=await fixture(),p=f.page;await dismissBookingNotification(p);
    await p.goto(base+'/events/?q=chai%20boards&when=today');
    await expect(p.getByRole('heading',{name:'No meetups match these filters.',exact:true})).toBeVisible();
    await p.getByRole('button',{name:'Browse all dates'}).click();
@@ -669,7 +669,7 @@ let passed=0;const failures=[];
    await expect(panel.getByRole('button',{name:'Food & cafés',exact:true})).toHaveAttribute('aria-pressed','true');
    const dateSelector=panel.getByRole('combobox',{name:'Choose a specific date'});
    await expect(dateSelector.locator('option')).toHaveCount(29);
-   const oneDate=await dateSelector.locator('option').filter({hasText:/ · 1 date$/}).first().getAttribute('value');
+   const oneDate=await dateSelector.locator('option').filter({hasText:/ · 1 meetup$/}).first().getAttribute('value');
    await dateSelector.selectOption(oneDate);
    await expect(panel.getByRole('button',{name:'Show 1 date',exact:true})).toBeVisible();
    await panel.getByRole('button',{name:'Show 1 date',exact:true}).click();
@@ -698,7 +698,7 @@ let passed=0;const failures=[];
    await close(f);
  });
  for(const width of [320,390,1366]) await check(`customer discovery UX at ${width}px`,async()=>{
-   const f=await fixture({width,touch:width<600}),{page:p,state:s}=f;
+   const f=await fixture({width,touch:width<600}),{page:p,state:s}=f;await dismissBookingNotification(p);
    s.plans.push({...s.plans[3],id:999,plan_ref:'qa-hidden',title:'QA TEST ONLY · push notification'});
    await p.goto(base+'/events/');
    await expect(p.getByRole('link',{name:'Boards & Chai, free booking',exact:true})).toBeVisible();
@@ -724,16 +724,23 @@ let passed=0;const failures=[];
    s.cities=[{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},{slug:'jaipur',name:'Jaipur',is_live:true}];
    const description='Chai and board games in a small group. Meet people and try the games your host will bring. Bonus round: keep the conversation going over another cup.';
    Object.assign(s.plans[3],{title,area:place,city_slug:'ahmedabad',tags:['Board Games'],blurb:description});
+   s.users[0].city_slug='ahmedabad';
+   await p.evaluate(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur')));
    await p.goto(base+'/events/');
-   const cityButton=p.getByRole('button',{name:/Choose city|Ahmedabad|Jaipur/}).first();
+   const cityButton=p.getByRole('button',{name:'Jaipur',exact:true});
+   await expect(cityButton).toBeVisible();
+   await expect(p.getByRole('link',{name:title+', free booking',exact:true})).toHaveCount(0);
    await cityButton.click();
    const picker=p.getByRole('dialog',{name:'Choose your city'});
-   await picker.getByRole('button',{name:/Ahmedabad\/Gandhinagar/}).click();
-   const city=p.getByRole('button',{name:'Ahmedabad/Gandhinagar',exact:true});
+   await picker.getByRole('button',{name:/Ahmedabad \/ Gandhinagar/}).click();
+   const city=p.getByRole('button',{name:'Ahmedabad / Gandhinagar',exact:true});
    await expect(city).toBeVisible();
-   await expect(city.locator('span')).toHaveCount(1);
+   await expect(city.locator('.city-label')).toHaveCount(1);
+   await expect(city.locator('.city-part')).toHaveCount(2);
+   await expect(city.locator('.city-part').first()).toHaveText('Ahmedabad');
+   await expect(city.locator('.city-part').last()).toHaveText(/Gandhinagar$/);
    expect(await city.evaluate(el=>{const r=el.getBoundingClientRect(), last=el.parentElement.parentElement.lastElementChild.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&last.right<=innerWidth;})).toBe(true);
-   const card=p.locator('article.card').filter({has:p.getByRole('link',{name:title,exact:true})});
+   const card=p.locator('article.card').filter({has:p.getByRole('link',{name:title+', free booking',exact:true})});
    const cardTitle=card.getByRole('heading',{name:title,exact:true});
    const cardPlace=card.getByText(place,{exact:true});
    for(const line of [cardTitle,cardPlace]){
@@ -749,7 +756,7 @@ let passed=0;const failures=[];
    expect(save.y).toBeGreaterThanOrEqual(badge.y+badge.height);
    if(process.env.COMPACT_CAPTURE) await p.getByText('Showing Ahmedabad/Gandhinagar',{exact:false}).waitFor({state:'hidden'});
    if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-cards-${width}.png`,animations:'disabled'});
-   await card.getByRole('link',{name:title,exact:true}).click();
+   await card.getByRole('link',{name:title+', free booking',exact:true}).click();
    await expect(p.getByRole('heading',{level:1,name:title,exact:true})).toBeVisible();
    await expect(p.getByText('Host not confirmed yet',{exact:false})).toHaveCount(1);
    await expect(p.locator('#book')).toContainText('Venue expenses may apply');
@@ -761,7 +768,7 @@ let passed=0;const failures=[];
    await expect(p.locator('#book .priority')).toHaveCount(0);
    await expect(p.locator('#book')).not.toContainText(/Everyone|18\+/);
    await expect(p.getByText('Apni entry choose karo',{exact:true})).toHaveCount(0);
-   await expect(p.getByRole('button',{name:/Log in to request|Request a seat/}).first()).toBeVisible();
+   await expect(p.getByRole('button',{name:width===320?'Log in to request a free seat':'Request a free seat',exact:true})).toBeVisible();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(process.env.COMPACT_CAPTURE) await p.screenshot({path:`${process.env.COMPACT_CAPTURE}-detail-${width}.png`,animations:'disabled'});
    expect(s.writes).toHaveLength(0);
@@ -781,7 +788,7 @@ let passed=0;const failures=[];
    s.plans.push(ended,upcoming);
    await p.reload();
    const recommendations=p.getByRole('heading',{name:'More plans to try'}).locator('..').locator('..');
-   await expect(recommendations.getByRole('link',{name:'Lakeside Sketch Meetup',exact:true})).toHaveCount(1);
+   await expect(recommendations.getByRole('link',{name:'Lakeside Sketch Meetup, free booking',exact:true})).toHaveCount(1);
    await expect(recommendations.getByRole('link',{name:'Morning Sketch Meetup',exact:true})).toHaveCount(0);
    s.hostProfile={id:17,name:'Riya',city:'jaipur',bio:'',gallery:[],reviews:[],events:[]};
    if(process.env.EXPLORE_WEBKIT) await p.waitForLoadState('networkidle');
@@ -816,7 +823,7 @@ let passed=0;const failures=[];
      ['x962-jaipur-20261209','2026-12-09','2026-12-09T13:02:00Z','2026-12-09T15:00:00Z'],
      ['x963-jaipur-20261210','2026-12-10','2026-12-10T14:00:00Z','2026-12-10T16:00:00Z'],
    ];
-   s.plans=dates.map(([plan_ref,starts_on,starts_at,ends_at],i)=>({...s.plans[3],id:961+i,plan_ref,starts_on,starts_at,ends_at}));
+   s.plans=dates.map(([plan_ref,starts_on,starts_at,ends_at],i)=>({...s.plans[3],id:961+i,plan_ref,starts_on,starts_at,ends_at,booking_closes_at:new Date(Date.parse(starts_at)-3600000).toISOString()}));
    await p.goto(base+'/event/?id='+dates[0][0]);
    const next=p.locator('#book').getByRole('link',{name:/Next date:/});
    await expect(next).toHaveAttribute('href','/event/?id='+dates[1][0]);
@@ -921,7 +928,7 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('Explore series count matches the event page and all alternative dates open',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);
    const first=s.plans[3];
    for(let i=1;i<=6;i++){
      const shift=value=>new Date(Date.parse(value)+i*864e5).toISOString();
@@ -960,11 +967,11 @@ let passed=0;const failures=[];
    await close(f);
  });
  for(const width of [320,390,1366]) await check('Your Plans premium tabs, booking actions, chat access, review and saved removal at '+width,async()=>{
-   const f=await fixture({width}),{page:p,state:s}=f;
+   const f=await fixture({width}),{page:p,state:s}=f;await dismissBookingNotification(p);
    const next=s.plans[3], shift=(v,n)=>new Date(Date.parse(v)+n*86400000).toISOString();
    s.plans.push({...next,id:901,plan_ref:'memory-901',title:'Pottery & Chai',image_url:'/images/events/Pottery & Chai/cover.webp',price:499,price_type:'reservation',starts_at:shift(next.starts_at,1),ends_at:shift(next.ends_at,1),starts_on:shift(next.starts_at,1).slice(0,10),booking_closes_at:shift(next.booking_closes_at,1)});
    s.plans.push({...next,id:902,plan_ref:'memory-902',title:'Coffee Rave',image_url:'/images/events/Coffee Rave/cover.webp',starts_at:shift(next.starts_at,2),ends_at:shift(next.ends_at,2),starts_on:shift(next.starts_at,2).slice(0,10),booking_closes_at:shift(next.booking_closes_at,2)});
-   next.image_url='/images/events/Boards & Chai/cover.webp';
+   next.image_url='/images/events/Boards & Chai/cover.webp';s.manualPaise=99800;
    s.plans[0].title='Mafia Night';s.plans[0].image_url='/images/events/Mafia Night/cover.webp';
    s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved',party_size:2},{...booking(),id:93,plan_ref:'memory-902'},{...booking(),id:94,plan_ref:'memory-801',status:'approved',paid_at:new Date().toISOString()}];
    s.rooms=[{plan_ref:'memory-804',title:'Boards & Chai',can_send:true,unread:2},{plan_ref:'memory-801',title:'Mafia Night',can_send:false,unread:0}];
@@ -974,8 +981,15 @@ let passed=0;const failures=[];
    const nav=p.getByRole('navigation',{name:'Your plans sections'}), upcoming=p.getByRole('region',{name:'Upcoming plans'});
    await expect(nav.getByRole('button',{name:'Upcoming 3'})).toHaveAttribute('aria-pressed','true');
    await expect(upcoming.getByRole('heading',{name:'Action needed'})).toBeVisible();
-   await expect(upcoming.getByRole('button',{name:'Pay ₹998 to confirm →'})).toBeVisible();
    const priority=upcoming.locator('.plan-row').first();await expect(priority).toContainText('Pottery & Chai');
+   const payment=priority.getByRole('region',{name:'Payment and confirmation'});
+   await expect(payment).toBeVisible();
+   await expect(payment).toContainText('Payment total');
+   await expect(payment.getByText('₹998.00',{exact:true})).toBeVisible();
+   await expect(payment).toContainText('payment instructions as shared');
+   await expect(payment.getByRole('button',{name:"I've paid (optional)"})).toBeVisible();
+   await expect(priority.getByRole('button',{name:/Pay .* to confirm|Pay & confirm|Test Cashfree/})).toHaveCount(0);
+   expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
    await expect(priority.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
    const confirmed=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'});
    await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
@@ -1025,7 +1039,7 @@ let passed=0;const failures=[];
    try {
      const {page:p,state:s}=f;
      s.plans[3]={...s.plans[3],plan_ref:'x1125-bhilwara-20261213',title:'Yeh Shaam Mastani · Sunday Jamming Session',city_slug:'bhilwara',host_id:17,host_name:'Riya'};
-     s.hostPhoto='/qa-images/host-17.svg';
+     s.hostPhoto='/qa-images/host-17.svg';s.users[0].city_slug='bhilwara';
      await p.goto(base+'/event/?id=x1125-bhilwara-20261213');
      const poster=p.getByRole('img',{name:'Cover for Yeh Shaam Mastani · Sunday Jamming Session',exact:true});
      const card=p.locator('#book');
