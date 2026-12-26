@@ -407,7 +407,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
-  const closed = state !== "open";
+  const lateCreatorOpen = inviteMode && !!inviteToken && !!inviteInfo?.valid && !ended && clock < Date.parse("2026-12-26T23:00:00+05:30");
+  const closed = state !== "open" && !lateCreatorOpen;
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
   const series = eventSeriesKey(e);
