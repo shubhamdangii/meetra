@@ -61,7 +61,8 @@ let passed=0;const failures=[];
     else data=state.tierOffer??null;
    }
    else if(op==='my_bollytech_closed_attempts'){
-    if(state.policyMissing){status=404;data={code:'PGRST202',message:'Could not find function public.my_bollytech_closed_attempts'};}
+    if(state.closedOffline){status=503;data={message:'Closure status unavailable'};}
+    else if(state.policyMissing){status=404;data={code:'PGRST202',message:'Could not find function public.my_bollytech_closed_attempts'};}
     else data=state.bookings.filter(b=>b.bollytech_refund_policy_version&&(b.status==='cancelled'||b.bollytech_tier_closed)).map(b=>b.id);
    }
    else if(op==='bollytech_cancellation_quote')data=state.tierQuote;
@@ -204,6 +205,12 @@ let passed=0;const failures=[];
  }
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
+ // For the named scenarios where CI recorded the visible notification
+ // prompt intercepting the intended control, follow the real user's Not now
+ // path. Never disable the prompt globally or change notification tests.
+ const dismissBookingNotification=p=>p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{
+   await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();
+ });
  const request=p=>p.locator('#book button[type=submit]');
  await check("Community discovery: solo event excludes companions and filters actual events",async()=>{
    const f=await fixture({width:390}),{page:p,state:s}=f;
@@ -227,13 +234,13 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check("Community discovery: full event seat alerts can be toggled",async()=>{
-   const f=await fixture(),{page:p,state:s}=f;s.count=12;await p.reload();
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);s.count=12;await p.reload();
    await p.getByRole("button",{name:"🔔 Notify when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
    await p.reload();await p.getByRole("button",{name:"🔔 Stop seat alerts"}).click();await expect.poll(()=>s.watch).toEqual([]);
    await close(f);
  });
  await check("Community discovery: waitlist invite confirms interest without booking approval",async()=>{
-   const f=await fixture(),{page:p,state:s}=f;s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);s.bookings=[{id:91,plan_ref:"memory-804",status:"pending",party_size:1}];
    s.offer={expires_at:new Date(Date.now()+3600000).toISOString(),accepted_at:null,expired_at:null};
    await p.reload();await p.getByRole("button",{name:"I'm still interested"}).click();await expect(p.getByText("Interest confirmed · awaiting host/team approval.")).toBeVisible();
    expect(s.bookings[0].status).toBe("pending");await close(f);
@@ -997,7 +1004,7 @@ let passed=0;const failures=[];
    await expect(guest.page.getByRole('region',{name:'Upcoming plans'}).getByRole('button',{name:'Log in',exact:true})).toBeVisible();
    await guest.page.getByRole('navigation',{name:'Your plans sections'}).getByRole('button',{name:'Saved 0'}).click();
    await expect(guest.page.getByText('Nothing saved yet')).toBeVisible();await close(guest);
-   const f=await fixture();f.state.bookingsFail=true;await f.page.goto(base+'/saved/');
+   const f=await fixture();await dismissBookingNotification(f.page);f.state.bookingsFail=true;await f.page.goto(base+'/saved/');
    await expect(f.page.getByRole('alert').filter({hasText:'Couldn’t load your bookings'})).toBeVisible();
    await expect(f.page.getByRole('region',{name:'Upcoming plans'}).locator('.skeleton')).toHaveCount(0);
    f.state.bookingsFail=false;await f.page.getByRole('button',{name:'Retry',exact:true}).click();
@@ -1074,7 +1081,7 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('plus one requires name and a valid mobile before sending', async()=>{
-   const f=await fixture({width:390}),{page:p,state:s}=f;
+   const f=await fixture({width:390}),{page:p,state:s}=f;await dismissBookingNotification(p);
    await p.locator('#ice').fill('I would sing a classic.');
    await p.getByRole('checkbox',{name:/bringing a friend/}).check();
    await expect(p.getByLabel('Full name',{exact:true})).toHaveAttribute('required','');
@@ -1091,7 +1098,7 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('booking status stays compact after joining on desktop and mobile',async()=>{
-   const f=await fixture({width:1366}),{page:p,state:s}=f;
+   const f=await fixture({width:1366}),{page:p,state:s}=f;await dismissBookingNotification(p);
    try {
      await p.locator('#ice').fill('I’m looking forward to meeting everyone.');
      await request(p).click();
@@ -1113,7 +1120,7 @@ let passed=0;const failures=[];
    } finally { await close(f); }
  });
  await check('booking requires valid WhatsApp and verified email, then resumes original plan',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);
    try {
      s.private[0].phone=null;
      await p.locator('#ice').fill('Looking forward to meeting everyone.');
@@ -1134,7 +1141,7 @@ let passed=0;const failures=[];
    } finally { await close(f); }
  });
  await check('unverified email blocks booking and contact completion',async()=>{
-   const f=await fixture({emailVerified:false}),{page:p,state:s}=f;
+   const f=await fixture({emailVerified:false}),{page:p,state:s}=f;await dismissBookingNotification(p);
    try { await p.locator('#ice').fill('Looking forward to meeting everyone.');await request(p).click();
      await expect(p).toHaveURL(/profile\/\?contact=1&booking=1/);
      await p.getByRole('button',{name:'Save and continue'}).click();
@@ -1152,10 +1159,10 @@ let passed=0;const failures=[];
      await expect(p.getByRole('button',{name:'Skip for now'})).toHaveCount(0);
    }finally{await close(f);}
  });
- await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');await close(f)});
+ await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');await close(f)});
  await check('hostless event accepts free requests but blocks payment until verified',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('Free seat request');await expect(request(p)).toBeVisible();await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.writes.length).toBe(1);await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.reload();await expect(p.locator('#book')).toContainText('Payment is currently unavailable');await expect(p.getByRole('button',{name:'Pay & confirm my seat →'})).toHaveCount(0);expect(s.orders).toBe(0);await close(f)});
  await check('hostless live events discoverable on desktop; QA and inactive excluded',async()=>{const f=await fixture({width:1440}),{page:p,state:s}=f;s.plans[3].verificationPending=true;s.plans.push({...s.plans[3],id:900,plan_ref:'qa-900',title:'QA TEST ONLY fake'},{...s.plans[3],id:901,plan_ref:'inactive-901',title:'Inactive meetup',is_active:false});await p.goto(base+'/events/');await expect(p.getByText('Boards & Chai',{exact:true}).first()).toBeVisible();await expect(p.getByText('QA TEST ONLY fake',{exact:true})).toHaveCount(0);await expect(p.getByText('Inactive meetup',{exact:true})).toHaveCount(0);await p.goto(base+'/event/?id=qa-900');await expect(request(p)).toHaveCount(0);await close(f)});
- await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;s.requestFail=true;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);expect(s.writes.at(-1)?.icebreaker).toContain('I’m looking forward to meeting everyone.');await close(f)});
+ await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);s.requestFail=true;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);expect(s.writes.at(-1)?.icebreaker).toContain('I’m looking forward to meeting everyone.');await close(f)});
  await check('cancelled guest booking remains in History with no pass or payment actions', async () => {
    const f = await fixture({width:320});
    const {page, state} = f;
@@ -1186,7 +1193,7 @@ let passed=0;const failures=[];
  await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.addLocatorHandler(p.locator(".notify-opt-bg"),async()=>{await p.locator(".notify-opt-bg").getByRole("button",{name:"Not now",exact:true}).click();});s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.getByRole('heading',{name:'Are you sure about this?'})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
  for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
-   const f=await fixture({width}),{page:p,state:s}=f;
+   const f=await fixture({width}),{page:p,state:s}=f;await dismissBookingNotification(p);
    try{
     s.plans[3].price=199;s.plans[3].price_type='reservation';s.plans[3].payment_mode='whatsapp';
     s.bookings=[{...booking(),status:'approved'}];
@@ -1243,7 +1250,7 @@ let passed=0;const failures=[];
  });
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
  await check('manual UPI booking retry when payment status unavailable',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;try{
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);try{
     s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];
     s.manualFailure=true;await p.goto(base+'/event/?id=memory-804');
     const panel=p.getByRole('region',{name:'Payment and confirmation'});
@@ -1957,6 +1964,57 @@ let passed=0;const failures=[];
    await p.goto(base+'/ticket/?id='+bollyRef);await v(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
    await v(p.getByText(/Your old pass is no longer valid/)).toBeVisible();
    expect(s.writes).toHaveLength(0);
+  }finally{await close(f);}
+ });
+ await check('BollyTech closure outage hides only affected booking and retry restores history',async()=>{
+  const f=await fixture({width:390,touch:true,skipInitial:true}),{page:p,state:s}=f;
+  try{
+   const v=expect.configure({timeout:20000});s.bolly=true;s.users[0].city_slug='bhilwara';s.closedOffline=true;
+   Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',price:999,price_type:'reservation',host_id:17,seats:150});
+   s.plans.push({...s.plans[3],id:806,plan_ref:'memory-806',title:'Unrelated open meetup',price:0,price_type:'free'});
+   const stamp=new Date().toISOString();
+   s.bookings=[{id:91,plan_ref:bollyRef,status:'approved',party_size:1,bollytech_refund_policy_version:policyVersion,bollytech_tier_closed:true,paid_at:stamp,paid_amount:99900,refund_status:'pending',created_at:stamp},
+    {id:92,plan_ref:'memory-806',status:'approved',party_size:1,paid_at:null,created_at:stamp}];
+   s.tierQuote={state:'credit_verified',verified_paise:99900,deduction_percent:0,deduction_paise:0,refund_paise:99900};
+   await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+   await p.goto(base+'/saved/');
+   await v(p.getByText('Could not check your BollyTech bookings.')).toBeVisible();
+   await v(p.getByText('Unrelated open meetup',{exact:true})).toBeVisible();
+   await v(p.locator('.plan-list').getByText('BollyTech Pre-New Year Party',{exact:true})).toHaveCount(0);
+   await p.goto(base+'/ticket/?id='+bollyRef);
+   await v(p.getByText('Couldn’t load your pass.')).toBeVisible();
+   await v(p.getByRole('img',{name:/Door pass for/})).toHaveCount(0);
+   await p.goto(base+'/saved/');
+   await v(p.getByRole('button',{name:'Retry BollyTech status'})).toBeVisible();
+   s.closedOffline=false;await p.getByRole('button',{name:'Retry BollyTech status'}).click();
+   await v(p.getByText('Could not check your BollyTech bookings.')).toHaveCount(0);
+   await v(p.getByText('Unrelated open meetup',{exact:true})).toBeVisible();
+   await p.getByRole('navigation',{name:'Your plans sections'}).getByRole('button',{name:/History/}).click();
+   const history=p.getByRole('region',{name:'Closed bookings'});
+   await v(history.getByText('Event cancelled',{exact:true})).toBeVisible();
+   await v(history.getByRole('button',{name:'Pay Here'})).toHaveCount(0);
+   expect(s.writes).toHaveLength(0);
+  }finally{await close(f);}
+ });
+ await check('BollyTech pre-migration missing policy column preserves legacy cancellation',async()=>{
+  const f=await fixture({width:390,touch:true,skipInitial:true}),{page:p,state:s}=f;
+  try{
+   const v=expect.configure({timeout:20000});s.bolly=true;s.users[0].city_slug='bhilwara';s.policyMissing=true;
+   Object.assign(s.plans[3],{plan_ref:bollyRef,title:'BollyTech Pre-New Year Party',city_slug:'bhilwara',price:999,price_type:'reservation',host_id:17,seats:150});
+   s.bookings=[{id:91,plan_ref:bollyRef,status:'approved',party_size:1,paid_at:null,created_at:new Date().toISOString()}];
+   await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
+   await p.goto(base+'/event/?id='+bollyRef);
+   await v(p.getByRole('button',{name:"I can't make it",exact:true})).toBeVisible();
+   await p.getByRole('button',{name:"I can't make it",exact:true}).click();
+   const consequence=p.locator('#cancel-consequence');
+   await v(consequence).toContainText('full eligible amount');
+   await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();
+   await v(consequence).toContainText('full eligible amount');
+   expect(s.writes).toHaveLength(0);
+   await p.waitForTimeout(500);await p.getByRole('button',{name:'Confirm cancellation',exact:true}).click();
+   await v.poll(()=>s.bookings[0].status).toBe('cancelled');
+   expect(s.writes).toHaveLength(1);expect(s.tierCancels??[]).toHaveLength(0);
+   expect(s.writes[0]).not.toHaveProperty('bollytech_refund_policy_version');
   }finally{await close(f);}
  });
  for(const [size,width,scenario] of [[1,390,'active proof'],[2,1366,'closed late credit'],[4,390,'zero return']]){

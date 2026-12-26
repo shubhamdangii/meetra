@@ -153,3 +153,37 @@ jobs:
           test "${{ steps.invitation_db.outcome }}" = "success"
           test "${{ steps.cross_city.outcome }}" = "success"
 
+
+  independent_postgres:
+    # Separate from PGlite and browser gates, mandatory result. No network
+    # credentials or production URL, an empty ephemeral runner-local service.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bollytech_disposable_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only-not-a-live-secret
+        ports:
+          - 55432:5432
+        options: --health-cmd "pg_isready -U postgres -d bollytech_disposable_qa" --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install exact locked versions for independent PostgreSQL test
+        run: npm ci --no-fund
+      - name: Verify actual independent PostgreSQL transactions and isolation
+        run: node tests/audit/manual-seat-payment-db.mjs
+        env:
+          BOLLYTECH_DISPOSABLE_PG: "1"

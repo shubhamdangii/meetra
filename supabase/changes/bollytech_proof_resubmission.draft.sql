@@ -13,27 +13,66 @@ create table private.bollytech_rejected_proofs (
   jpeg bytea check (jpeg is null or (octet_length(jpeg) between 200 and 320000 and encode(sha256(jpeg),'hex')=unique_hash))
 );
 alter table private.bollytech_rejected_proofs enable row level security;
-revoke all on private.bollytech_rejected_proofs from public,anon,authenticated;
+revoke all on private.bollytech_rejected_proofs from public,anon,authenticated,service_role;
 create index bollytech_rejected_proofs_request on private.bollytech_rejected_proofs(request_id);
 create unique index bollytech_one_pending_proof_rejection on private.bollytech_rejected_proofs(request_id) where replaced_at is null;
 select cron.schedule('bollytech-rejected-proof-retention','18 2 * * *',$job$
   update private.bollytech_rejected_proofs set jpeg=null where jpeg is not null and submitted_at<now()-interval '14 days'
 $job$);
 
--- Preserve duplicate detection across original and archived proofs, including concurrent uploads.
+-- Both active writes and archive inserts acquire the same hash lock after the
+-- booking/event locks. An advisory lock alone cannot refresh a REPEATABLE READ
+-- snapshot. Touch a persistent fingerprint row as well: a stale snapshot must
+-- retry before consulting either ledger, even if the old active image vanished.
+-- Do not store raw images or booking identifiers in this lock table.
+create table private.bollytech_proof_hash_locks (
+  fingerprint text primary key check (fingerprint ~ '^[0-9a-f]{64}$'),
+  touched_at timestamptz not null
+);
+alter table private.bollytech_proof_hash_locks enable row level security;
+revoke all on private.bollytech_proof_hash_locks from public,anon,authenticated,service_role;
+
+create function private.lock_bollytech_proof_hash(h text) returns void
+language plpgsql security definer set search_path='' as $fn$
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('seat-proof-hash:'||h,0)) then
+    raise exception 'This screenshot is being reviewed. Refresh and retry.' using errcode='55P03';
+  end if;
+  insert into private.bollytech_proof_hash_locks(fingerprint,touched_at)
+    values(h,clock_timestamp()) on conflict(fingerprint) do update set touched_at=excluded.touched_at;
+end $fn$;
+revoke all on function private.lock_bollytech_proof_hash(text) from public,anon,authenticated,service_role;
+
 create function private.guard_rejected_proof_hash() returns trigger
 language plpgsql security definer set search_path='' as $fn$
 declare h text:=encode(sha256(new.jpeg),'hex');
 begin
-  perform pg_advisory_xact_lock(hashtextextended('seat-proof-hash:'||h,0));
+  perform private.lock_bollytech_proof_hash(h);
   if exists(select 1 from private.bollytech_rejected_proofs p where p.unique_hash=h) then
     raise exception 'This screenshot was already rejected. Upload a different receipt.';
   end if;
   return new;
 end $fn$;
-revoke all on function private.guard_rejected_proof_hash() from public,anon,authenticated;
+revoke all on function private.guard_rejected_proof_hash() from public,anon,authenticated,service_role;
 create trigger guard_rejected_proof_hash before insert or update of jpeg on private.seat_proof
   for each row execute function private.guard_rejected_proof_hash();
+
+-- The archive may intentionally coexist with its own current active proof.
+-- It must never archive a different booking's image. Lock on INSERT even for
+-- privileged callers so no alternate archive writer bypasses serialization.
+create function private.guard_bollytech_archive_hash() returns trigger
+language plpgsql security definer set search_path='' as $fn$
+begin
+  perform private.lock_bollytech_proof_hash(new.unique_hash);
+  if not exists(select 1 from private.seat_proof p where p.request_id=new.request_id
+    and p.unique_hash=new.unique_hash and p.created_at=new.submitted_at) then
+    raise exception 'Only the current booking screenshot can be archived';
+  end if;
+  return new;
+end $fn$;
+revoke all on function private.guard_bollytech_archive_hash() from public,anon,authenticated,service_role;
+create trigger guard_bollytech_archive_hash before insert on private.bollytech_rejected_proofs
+  for each row execute function private.guard_bollytech_archive_hash();
 
 create function private.bollytech_proof_rejected(p_id bigint) returns boolean
 language sql stable security definer set search_path='' as $fn$
@@ -66,7 +105,6 @@ begin
        and p.status in ('created','paid','refund_pending','refund_failed','partially_refunded')) then
     raise exception 'This screenshot cannot be rejected. Refresh and review the current booking.';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('seat-proof-hash:'||s.unique_hash,0));
   if private.bollytech_proof_rejected(r.id) or exists(select 1 from private.bollytech_rejected_proofs p where p.unique_hash=s.unique_hash) then
     raise exception 'This screenshot was already rejected';
   end if;

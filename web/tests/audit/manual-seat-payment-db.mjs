@@ -1,8 +1,9 @@
 // Disposable PGlite database: no production credentials or external notifications.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
-const db = new PGlite();
+const concurrent=process.env.BOLLYTECH_DISPOSABLE_PG==="1" ? await import("./bollytech-concurrent-postgres.mjs") : null;
+const db=concurrent ? await concurrent.createDisposablePg() :
+ new (await import(process.env.PGLITE_MODULE || "@electric-sql/pglite")).PGlite();
 const read = name => readFile(new URL("../../../"+name,import.meta.url),"utf8");
 const sql = (q,p=[])=>db.query(q,p);
 const migration = n=>read("supabase/migrations/"+n+".sql");
@@ -435,6 +436,55 @@ try{
    }
  }
  console.log("PASS: BollyTech rejected proof history, authorized replacement 1/2/4, stale-token refusal, duplicate hashes, bank-credit gate and cancellation reconciliation");
+ // Both active/rejected hash paths share a persistent fingerprint; security
+ // definer triggers expose neither the lock table nor helper to application roles.
+ for(const who of [member,admin,hostA]){
+   await assert.rejects(as(who,()=>sql("select * from private.bollytech_proof_hash_locks")),{code:"42501"});
+   await assert.rejects(as(who,()=>sql("select private.lock_bollytech_proof_hash($1)",["a".repeat(64)])),{code:"42501"});
+ }
+ if(concurrent){
+   const {raceCommit,asLocal}=concurrent;
+   const guest=async i=>{
+     const who="f1100000-0000-4000-8000-00000000000"+i;
+     await sql("insert into users(id,auth_id,display_name) values($1,$1,'Concurrent proof fixture')",[who]);
+     await sql("insert into auth.users values($1,now(),$2)",[who,"concurrent-proof-"+i+"@example.invalid"]);
+     const id=await book(who,1);
+     await payment(who,id,"open_qr");return {who,id};
+   };
+   const first=await guest(1),oldJpeg=jpeg("91"),nextJpeg=jpeg("92");
+   await submit(first.who,first.id,oldJpeg);
+   const proof=await proofRead(admin,first.id);
+   // A real reject + replacement removes the original active unique row but
+   // preserves its archive. B targets the shared proof table from an unrelated
+   // booking (privileged disposable fixture only; guests cannot do this).
+   await raceCommit({label:"archive/replacement vs cross-event active proof hash",
+     contention:"55P03",fresh:"P0001",
+     write:async c=>{
+       await asLocal(c,admin,"select bollytech_reject_seat_proof($1,$2) result",[first.id,proof.token]);
+       const {result}=await asLocal(c,first.who,"select bollytech_resubmit_seat_proof($1,$2,$3) result",[first.id,nextJpeg,proof.token]);
+       assert.equal(result.state,"reported");return result;
+     },
+     compete:c=>c.query("insert into private.seat_proof(request_id,jpeg) values($1,decode($2,'base64'))",[free,oldJpeg])
+   });
+   assert.equal((await proofRead(admin,first.id)).photo,nextJpeg);
+   assert.equal((await sql("select count(*)::int n from private.bollytech_rejected_proofs where unique_hash=$1 and request_id=$2",[proof.token,first.id])).rows[0].n,1);
+   assert.equal(await token(first.who,first.id),null);
+   await cancel(first.who,first.id);await payment(admin,first.id,"close_unpaid");
+
+   // Reverse direction: active writer A vs archive writer B. B is a
+   // deliberately wrong request in the disposable fixture. A legitimate
+   // archive for A still works on a new transaction.
+   const second=await guest(2),image=jpeg("93");
+   const h=(await sql("select encode(sha256(decode($1,'base64')),'hex') h",[image])).rows[0].h;
+   await raceCommit({label:"active proof vs cross-request archive hash",contention:"55P03",fresh:"P0001",
+     write:async c=>{const {result}=await asLocal(c,second.who,"select submit_seat_proof($1,$2) result",[second.id,image]);assert.equal(result.state,"reported");},
+     compete:c=>c.query("insert into private.bollytech_rejected_proofs(unique_hash,request_id,submitted_at,rejected_by,jpeg) values($1,$2,now(),$3,decode($4,'base64'))",[h,free,admin,image])
+   });
+   assert.equal((await proofRead(admin,second.id)).token,h);
+   assert.equal((await reject(admin,second.id,h)).state,"proof_rejected");
+   await cancel(second.who,second.id);await payment(admin,second.id,"close_unpaid");
+   assert.equal((await sql("select count(*)::int n from private.seat_proof where request_id=$1",[free])).rows[0].n,0);
+ }
  // Keep the new manual complimentary flow outside the paid-only proof functions.
  const creator2="f0100000-0000-4000-8000-000000000002";
  await sql("insert into users(id,auth_id,display_name) values($1,$1,'Fixture creator two')",[creator2]);
@@ -726,7 +776,19 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await assert.rejects(settle(admin,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,"stale"),/screenshot changed/);
  await assert.rejects(settle(admin,qFour,"confirm_active","SYNTHETIC0099",999899,creditTime,paidProofReview.token),/does not match/);
  await assert.rejects(settle(wrongCityStaff,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token),{code:"42501"});
- assert.equal((await settle(cityStaff,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token)).state,"confirmed");
+ if(concurrent){
+   const beforeCredit=await cancelQuote(qGuests[2],qFour);
+   assert.equal(beforeCredit.state,"review_required");
+   const {raceCommit,asLocal}=concurrent;
+   const confirmed=await raceCommit({label:"staff credit vs stale cancellation snapshot",allowFresh:true,
+     write:async c=>(await asLocal(c,cityStaff,"select bollytech_staff_reconcile($1,'confirm_active',$2,$3,$4,$5) result",[qFour,"SYNTHETIC0099",999900,creditTime,paidProofReview.token])).result,
+     compete:async c=>{
+       const {result}=await asLocal(c,qGuests[2],"select bollytech_cancel_with_quote($1,$2,null) result",[qFour,beforeCredit.token]);
+       assert.equal(result.cancelled,false);assert.equal(result.quote_changed,true);
+     }
+   });
+   assert.equal(confirmed.state,"confirmed");
+ } else assert.equal((await settle(cityStaff,qFour,"confirm_active","SYNTHETIC0099",999900,creditTime,paidProofReview.token)).state,"confirmed");
  assert(await token(qGuests[2],qFour));
  const paidQuote=await cancelQuote(qGuests[2],qFour);
  assert.equal(paidQuote.state,"credit_verified");
@@ -760,13 +822,26 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await sql("update plan_requests set paid_amount=1 where id=$1",[qTwo]);
  await assert.rejects(settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token),/No-credit disposition/);
  await sql("update plan_requests set paid_amount=null where id=$1",[qTwo]);
- assert.equal((await settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token)).state,"no_payment");
+ if(concurrent){
+   const {raceCommit,asLocal}=concurrent;
+   const closed=await raceCommit({label:"unresolved review vs fresh rebooking under event lock",
+     contention:"40001",allowFresh:true,
+     write:async c=>(await asLocal(c,admin,"select bollytech_staff_reconcile($1,'close_no_credit',null,null,null,$2) result",[qTwo,tierProofReview.token])).result,
+     compete:async c=>{const row=await asLocal(c,qGuests[1],"insert into plan_requests(user_id,plan_ref,party_size,bollytech_pass_size,bollytech_refund_policy_version) values($1,$2,2,2,'bollytech-tier-v1') returning id",[qGuests[1],bolly]);assert.notEqual(row.id,qTwo);}
+   });
+   assert.equal(closed.state,"no_payment");
+ } else assert.equal((await settle(admin,qTwo,"close_no_credit",null,null,null,tierProofReview.token)).state,"no_payment");
  assert(!(await reviewQueue()).items.some(r=>r.request_id===qTwo));
  assert.equal((await payment(admin,qTwo,"read_admin")).no_credit_reviewed,true);
  const nextTwo=await tierBook(qGuests[1],2,"bollytech-tier-v1");
  assert.notEqual(nextTwo,qTwo);
  // Actual later credit found after a no-credit review: retain the prior audit.
- const lateSettlement=await settle(cityStaff,qTwo,"confirm_closed","LATEBANK0099",499900,await actualNow(),tierProofReview.token);
+ const lateTime=await actualNow();
+ const lateSettlement=concurrent ? await concurrent.raceCommit({label:"tier incoming credit vs legacy outgoing reference",
+   contention:"55P03",fresh:"22023",
+   write:async c=>(await concurrent.asLocal(c,cityStaff,"select bollytech_staff_reconcile($1,'confirm_closed',$2,$3,$4,$5) result",[qTwo,"LATEBANK0099",499900,lateTime,tierProofReview.token])).result,
+   compete:c=>c.query("insert into private.manual_seat_refunds(request_id,amount,refund_reference,recorded_by) values($1,15000,'LATEBANK0099',$2)",[b,admin])
+ }) : await settle(cityStaff,qTwo,"confirm_closed","LATEBANK0099",499900,lateTime,tierProofReview.token);
  assert.equal(lateSettlement.state,"refund_due");
  assert.equal(lateSettlement.refund_basis,"exception_full_return");
  assert((await reviewQueue()).items.some(r=>r.request_id===qTwo));
@@ -792,7 +867,12 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  await sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,99900,'LEGACYBANK88',$2)",[otherBooking,admin]);
  await assert.rejects(settle(admin,qFour,"record_refund","LEGACYBANK88",999900),/actual returned amount/);
  await assert.rejects(settle(wrongCityStaff,qFour,"record_refund","FULLRETURN99",999900),{code:"42501"});
- assert.equal((await settle(cityStaff,qFour,"record_refund","FULLRETURN99",999900)).state,"refunded");
+ const fullReturn=concurrent ? await concurrent.raceCommit({label:"tier outgoing refund vs legacy incoming reference",
+   contention:"55P03",fresh:"22023",
+   write:async c=>(await concurrent.asLocal(c,cityStaff,"select bollytech_staff_reconcile($1,'record_refund',$2,$3) result",[qFour,"FULLRETURN99",999900])).result,
+   compete:c=>c.query("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,99900,'FULLRETURN99',$2)",[free,admin])
+ }) : await settle(cityStaff,qFour,"record_refund","FULLRETURN99",999900);
+ assert.equal(fullReturn.state,"refunded");
  await assert.rejects(sql("insert into private.manual_booking_receipts(request_id,amount,upi_reference,recorded_by) values($1,99900,'FULLRETURN99',$2)",[otherBooking,admin]),/opposite ledger/);
  await assert.rejects(sql("insert into private.manual_seat_refunds(request_id,amount,refund_reference,recorded_by) values($1,99900,'SYNTHETIC0099',$2)",[otherBooking,admin]),/opposite ledger/);
  await assert.rejects(settle(admin,qFour,"record_refund","FULLRETURN98",999900),/actual returned amount/);
