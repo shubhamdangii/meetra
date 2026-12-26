@@ -719,6 +719,7 @@ let passed=0;const failures=[];
  });
  for(const width of [320,390,768,1366]) await check(`compact city, cards and event page at ${width}px`,async()=>{
    const f=await fixture({width,touch:width<600,logged:width!==320}),{page:p,state:s}=f;
+   if(width>=768) await dismissBookingNotification(p);
    const title='An Extremely Long Board Games & Chai Night With Friends';
    const place='Corner Café by the Long Named Shopping Centre in Sargasan';
    s.cities=[{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},{slug:'jaipur',name:'Jaipur',is_live:true}];
@@ -1426,7 +1427,9 @@ let passed=0;const failures=[];
    await page.goto(base+'/past/');
    await page.locator('a[href="/past/?diary=memory-801"]').tap();
    await expect(page.getByRole('heading',{name:'Boards & Chai',exact:true})).toBeVisible();
-   await expect(page.getByRole('button',{name:'Open photo',exact:true})).toHaveCount(2);
+   await expect(page.getByRole('button',{name:/^Open photo \d+ of 2(?:: .+)?$/})).toHaveCount(2);
+   await expect(page.getByRole('button',{name:'Open photo 1 of 2: First hello',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'Open photo 2 of 2: Games together',exact:true})).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    if(shots) await page.screenshot({path:path.join(shots,`05-diary-${width}.png`), animations:'disabled'});
    await pauseForDemo();
