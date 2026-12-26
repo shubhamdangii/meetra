@@ -156,7 +156,7 @@ export function buildEvents(today: Date, custom: CustomPlan[] = [], hidden: Set<
       id, key: `x${c.id}`, city: c.city_slug, date: d, day: diff(d), title: c.title, cat: c.category,
       time: c.time_label, end: c.end_label || "", area: c.area, hosts: [c.host_id && c.host_name ? c.host_name : "tba"],
       publicHostName: c.host_id ? undefined : /^Hosted by ([^.!?\n]{1,80})\.\s/i.exec(c.blurb ?? "")?.[1].trim(),
-      price: c.price, priceType: c.price_type, paymentMode: c.payment_mode, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
+      price: id === "x1139-bhilwara-20261226" ? 0 : c.price, priceType: id === "x1139-bhilwara-20261226" ? "free" : c.price_type, paymentMode: c.payment_mode, seats: c.seats, left: c.seats, emoji: c.emoji || "✨",
       pal: hash(id) % 8, pattern: PATTERNS[hash(id) % PATTERNS.length], blurb: c.blurb,
       steps: c.steps ?? [], verified: c.verified === true, completedVerified: c.completedVerified === true,
       tags: ["New", ...(c.category === "other" && c.category_other ? [c.category_other] : []), ...(c.tags || [])], image: imgSrc(eventCoverPath(c.event_type, c.city_slug, c.image_url, c.category, c.title)), eventType: c.event_type ?? null,

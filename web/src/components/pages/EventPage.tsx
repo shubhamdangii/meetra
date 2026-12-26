@@ -279,17 +279,19 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     return () => { current = false; };
   }, [auth.client, eventRef]);
   const inviteToken = rawId === BOLLYTECH_REF && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invitationToken) ? invitationToken : "";
-  const inviteMode = rawId === BOLLYTECH_REF && !!invitationToken;
+  const [clock, setClock] = useState(() => Date.now());
+  const walkIn = rawId === BOLLYTECH_REF && !invitationToken && clock >= Date.parse("2026-12-26T19:00:00+05:30") && clock < Date.parse("2026-12-26T23:00:00+05:30");
+  const inviteMode = walkIn || (rawId === BOLLYTECH_REF && !!invitationToken);
   const [inviteInfo, setInviteInfo] = useState<{valid:boolean; remaining:number} | null>(null);
   const [inviteOpened, setInviteOpened] = useState(false);
   const [inviteFailed, setInviteFailed] = useState(false);
   useEffect(() => {
     setInviteInfo(null); setInviteFailed(false);
-    if (!inviteToken || !auth.client) return;
+    if ((!inviteToken && !walkIn) || !auth.client) return;
     let active=true;
-    void auth.client.rpc("bollytech_invitation_status", {p_token:inviteToken}).then(({data,error})=>{if(active){if(error || !data)setInviteFailed(true);else setInviteInfo(data);}},()=>{if(active)setInviteFailed(true);});
+    void auth.client.rpc("bollytech_invitation_status", {p_token:walkIn ? null : inviteToken}).then(({data,error})=>{if(active){if(error || !data)setInviteFailed(true);else setInviteInfo(data);}},()=>{if(active)setInviteFailed(true);});
     return ()=>{active=false;};
-  }, [auth.client,inviteToken]);
+  }, [auth.client,inviteToken,walkIn]);
   const [myReq, setMyReq] = useState<MyReq>(null);
   const [attemptCount,setAttemptCount] = useState(0);
   const [checkedBooking, setCheckedBooking] = useState<string | null>(null);
@@ -306,7 +308,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const [waText, setWaText] = useState<string | null>(null);
   // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
   const [bookOnScreen, setBookOnScreen] = useState(false);
-  const [clock, setClock] = useState(() => Date.now());
+
   const previews = useEventPreviewPhotos(e?.id ?? null, !!e?.startInstant && eventPhase(e, clock) !== "ended");
   const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
   const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
@@ -407,7 +409,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
   const state = bookingState(e, clock);
-  const lateCreatorOpen = inviteMode && !!inviteToken && !!inviteInfo?.valid && !ended && clock < Date.parse("2026-12-26T23:00:00+05:30");
+  const lateCreatorOpen = inviteMode && (!!inviteToken || walkIn) && !!inviteInfo?.valid && !ended && clock < Date.parse("2026-12-26T23:00:00+05:30");
   const closed = state !== "open" && !lateCreatorOpen;
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
@@ -539,8 +541,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     if (!e) return;
     trackJoin();
     if (travelError) return setRequestError(travelError);
-    if (!inviteToken || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
-    const next=publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
+    if ((!inviteToken && !walkIn) || !inviteInfo?.valid || inviteInfo.remaining < 1 || bookingLock.current || cancelLock.current || closed || inviteFull || adminGuestBlocked || hostGuestBlocked || bookingLoading || countsError || bookingError) return;
+    const next=walkIn ? publicPath : publicPath + (publicPath.includes("?")?"&":"?") + "invite=" + encodeURIComponent(inviteToken);
     if (!auth.requireLogin(next)) return;
     if (!auth.client || !auth.me) return toast("Still loading your account. Please retry.");
     bookingLock.current=true; setBusy(true); setRequestError("");
@@ -550,11 +552,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       const currentTravelError = crossCityBookingError(member.city_slug, e.city, startsAt(e).getTime(), Date.now());
       if(currentTravelError){setRequestError(currentTravelError);return;}
       if(!contactComplete(member)){auth.rememberNext(next);router.push(CONTACT_PATH+"&booking=1");return;}
-      const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:inviteToken});
+      const {data,error}=await auth.client.rpc("claim_bollytech_invitation",{p_token:walkIn ? null : inviteToken});
       if(error || !data){setRequestError(error?.message ?? "Could not submit your invitation request. Please retry.");return;}
       recordConversionRequest(auth.client, Number(data));
       refreshBooking();
-      toast("Creator pass requested. Shivang or the Minglos team will review it.");
+      toast("Seat requested. Shivang or the Minglos team will review it.");
     } catch {setRequestError("Connection interrupted. Please retry to check your booking.");}
     finally {bookingLock.current=false;setBusy(false);}
   }
@@ -587,7 +589,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
 
   const bookingCta = bookingError || countsError || accountUnavailable ? "Check booking" : bookingLoading ? "Checking availability…" : showStatus
     ? lapsed ? "Request closed" : needsPay ? bolly ? "Complete payment" : manual ? "Payment instructions" : e.verified === true && !closed ? "Pay to confirm" : "View request" : MOBILE_STATUS[myReq.status] ?? "View request"
-    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : travelError ? "Booking unavailable" : inviteMode ? "View invitation" : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
+    : adminGuestBlocked ? "Admin only" : hostGuestBlocked ? "Host only" : rejoinLimit ? "Rejoin limit reached" : closed ? closedTitle : travelError ? "Booking unavailable" : walkIn ? "Request a seat" : inviteMode ? "View invitation" : full ? "Join waiting list" : auth.enabled && !auth.session ? "Sign in to request" : freeBooking ? "Request a free seat" : e.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
 
   const [title, ...subtitleParts] = e.title.split(" · ");
   const subtitle = subtitleParts.join(" · ");
@@ -675,7 +677,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const poster = ended ? (pastPhoto && <div className="ev-hero">
     <MemoryImage className={styles.memoryPhoto} src={pastPhoto} alt={`Photo from ${e.title}`} loading="lazy" />
   </div>) : (
-      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a className={styles.riotPoster} href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><span className={styles.riotBackdrop} aria-hidden="true" style={{backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp")`}}/><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" width={1086} height={1448} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
+      <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <img src={BOLLYTECH_PHOTOS[0]} alt="BollyTech dance floor" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
     <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
@@ -732,13 +734,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                 <motion.span aria-hidden="true" className="st-ic" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: "spring", stiffness: 400, damping: 10, delay: 0.1 }}>{lapsed ? "⌛" : statusText(myReq!.status)[0]}</motion.span>
                 <b>{lapsed ? "Request closed" : myReq!.status === "waitlisted" && pos ? `Waitlist position ${pos}` : ended && needsPay ? "Seat was not confirmed" : needsPay ? "Seat held" : ended && myReq!.status === "approved" ? "Booking history" : ended && myReq!.status === "attended" ? "You attended" : statusText(myReq!.status)[1]}</b>
               </div>
-              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : myReq!.is_complimentary && myReq!.status === "pending" ? "Your creator request is awaiting approval from the host or Minglos team. Your entry QR unlocks after approval. No payment needed." : statusText(myReq!.status)[2]}</p>
+              <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : myReq!.is_complimentary && myReq!.status === "pending" ? "Your seat request is awaiting approval from the host or Minglos team. Your entry QR unlocks after approval. No payment needed." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
               {needsPay && !ended && (paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
                 <button type="button" className="btn btn-white btn-sm" onClick={()=>setPaymentOpen(false)}>Close</button>
                 <ManualSeatPayment id={myReq!.id} onConfirmed={refreshBooking}/>
               </dialog> : <ManualSeatPayment key={myReq!.id} id={myReq!.id} onConfirmed={refreshBooking} />)}
-              {myReq!.is_complimentary && <p className={styles.inviteConfirmed}>Creator guest · Complimentary solo pass · ₹0</p>}
+              {myReq!.is_complimentary && <p className={styles.inviteConfirmed}>Complimentary solo pass · ₹0</p>}
               {myReq!.paid_at && <p className="paid-tag">💳 Paid{myReq!.paid_amount ? " " + rupees(myReq!.paid_amount) : ""}{myReq!.refund_status === "refunded" ? " · refunded ↩" : myReq!.refund_status === "pending" ? " · refund processing ↩" : myReq!.refund_status === "failed" ? " · refund needs attention, contact support" : ""}</p>}
               {!needsPay && (myReq!.status === "approved" || myReq!.status === "attended") && <EventPhotoAlbumLink planRef={e.id} />}
               {ended && <div className="plan-btns" style={{ justifyContent: "center" }}>
@@ -755,16 +757,16 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           ) : inviteMode ? (
             <motion.section key="creator-invitation" className={styles.creatorInvite} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} aria-label="Creator invitation">
               <span className={styles.inviteOrnament}><RiotEmoji name="sparkles"/></span>
-              <span className={styles.inviteEyebrow}>MINGLOS · CREATOR INVITATION</span>
-              {!inviteToken || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1 || inviteFull)) ? <>
+              <span className={styles.inviteEyebrow}>{walkIn ? "BOLLYTECH · FREE ENTRY" : "MINGLOS · CREATOR INVITATION"}</span>
+              {(!inviteToken && !walkIn) || inviteFailed || (inviteInfo && (!inviteInfo.valid || inviteInfo.remaining<1 || inviteFull)) ? <>
                 <h2>Invitation unavailable</h2><p>This invitation may be full, closed or invalid.</p><Link href={publicPath} className="btn btn-white btn-block">View regular passes</Link>
               </> : !inviteInfo ? <p role="status">Checking your invitation…</p> : <>
-                <h2>Request your creator pass.</h2><p>One night. Good music. Great people.</p>
+                <h2>{walkIn ? "Request a seat" : "Request your creator pass."}</h2><p>One night. Good music. Great people.</p>
                 <motion.div className={styles.inviteTicket} initial={false} animate={{scale:inviteOpened?1:0.96}}>
                   <span>Complimentary solo pass</span><strong>₹0</strong><small>One guest only · No plus one</small>
                 </motion.div>
                 {myReq?.is_complimentary ? <p role="status">This free pass has already been used. <Link href="/saved/">View booking history</Link></p> : <>
-                  {!inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>{trackJoin();setInviteOpened(true);}}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Submitting…":auth.session?"Request free pass · ₹0":"Log in to request"}</button>}
+                  {!walkIn && !inviteOpened && auth.session ? <button className="btn btn-sun btn-block" type="button" onClick={()=>{trackJoin();setInviteOpened(true);}}>Open your invitation</button> : <button className="btn btn-sun btn-block" type="button" disabled={busy || inviteFull || rejoinLimit} onClick={claimInvitation}>{busy?"Submitting…":auth.session?(walkIn?"Request a seat · ₹0":"Request free pass · ₹0"):"Log in to request"}</button>}
                   <p className="fine">The host or Minglos team reviews your request. Your personal entry QR unlocks only after approval. No payment or screenshot needed.</p>
                 </>}
                 {requestError && <p role="alert">{requestError}</p>}
@@ -865,9 +867,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             {!ended && <section className={styles.detailCard} id="before" aria-labelledby="before-title">
               <h2 id="before-title">Before you go</h2>
               <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
-              <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{bolly?<p>Register, open Pay Here, and submit your payment screenshot. Your entry QR appears in Your Plans after verification.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary>{bolly?<p>Request a free seat. Your entry QR appears in Your Plans after host or admin approval.</p>:<p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p>}</details>
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
-              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>{bolly?"Cancel through Your Plans. We aim to return eligible verified payments within 24 hours of cancellation. You can rejoin twice with a new payment while booking is open.":"Cancel through Your Plans. If Minglos cancels, you get a full refund."} <Link href="/safety/">Help &amp; safety</Link></p></details>
+              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>{bolly?"Cancel through Your Plans if you can’t make it.":"Cancel through Your Plans. If Minglos cancels, you get a full refund."} <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}
           </div>}
         </div>
@@ -913,7 +915,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       </section>}
       {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Free entry · Approval required" : bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
 
     </div>
   );
