@@ -230,7 +230,7 @@ export default function LoginPage() {
                 <p className="login-intro">Log in to request seats, manage your plans and view your passes.</p>
                 {appleEnabled && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-apple" style={{ background: "#000", color: "#fff" }} type="button" disabled={busy} onClick={apple}>Continue with Apple</motion.button>}
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
+                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<PasswordlessEmailBox /></>}
                 {auth.enabled && showWa && <div className="or">or</div>}
                 {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
@@ -260,6 +260,68 @@ export default function LoginPage() {
 
 /* ---------- email + password: log in, sign up, forgot password ---------- */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+function PasswordlessEmailBox() {
+  const auth = useAuth();
+  const [passwordMode, setPasswordMode] = useState(false);
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [note, setNote] = useState<{ t: string; ok: boolean } | null>(null);
+  const [resendAt, setResendAt] = useState(0);
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (!resendAt) return;
+    const tick = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [resendAt]);
+  const seconds = Math.max(0, Math.ceil((resendAt - clock) / 1000));
+
+  async function send() {
+    if (lock.current || !auth.client || seconds > 0) return;
+    const em = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(em)) return setNote({ t: "Enter a valid email address.", ok: false });
+    if (!adult) return setNote({ t: "Please confirm you are 18 or older and agree to the terms.", ok: false });
+    lock.current = true; setBusy(true); setNote(null);
+    try {
+      auth.markLoginStarted();
+      try { sessionStorage.removeItem("mt-login-retry"); } catch {}
+      const { error } = await auth.client.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: absUrl("/login/") } });
+      if (error) { setNote({ t: /rate|seconds/i.test(error.message) ? "Please wait a minute before requesting another email." : "Could not send the sign-in email. Try again or use another login option.", ok: false }); }
+      else {
+        setSentTo(em); setCode(""); setResendAt(Date.now() + 60000); setClock(Date.now());
+        setNote({ t: "Check your inbox and spam folder. Open the sign-in link on this phone, or enter the code if your email contains one.", ok: true });
+      }
+    } catch { setNote({ t: "Network problem. Please try again.", ok: false }); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!sentTo) { await send(); return; }
+    if (!auth.client || lock.current) return;
+    if (!/^\d{6,8}$/.test(code)) return setNote({ t: "Enter the code from your email.", ok: false });
+    lock.current = true; setBusy(true); setNote(null);
+    try {
+      auth.markLoginStarted();
+      const { error } = await auth.client.auth.verifyOtp({ email: sentTo, token: code, type: "email" });
+      if (error) setNote({ t: "That code is invalid or expired. Check the latest email or request another.", ok: false });
+    } catch { setNote({ t: "Network problem. Please try again.", ok: false }); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  if (passwordMode) return <><EmailBox /><p className="login-email-actions"><button type="button" className="linkish" onClick={() => setPasswordMode(false)}>Use email code or sign-in link instead</button></p></>;
+  return <form className="email-box" onSubmit={submit} noValidate>
+    <div className="field"><label htmlFor="otp-email">Email</label><input id="otp-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} disabled={busy || !!sentTo} placeholder="you@example.com" required /></div>
+    {!sentTo && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} /> I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></label>}
+    {sentTo && <div className="field"><label htmlFor="otp-code">Email verification code</label><input id="otp-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0,8))} placeholder="Enter code" disabled={busy} /></div>}
+    <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy || (!sentTo && seconds > 0)}>{busy ? "Please wait…" : sentTo ? "Verify code →" : "Send sign-in email →"}</motion.button>
+    {sentTo && <div className="login-email-actions"><button className="linkish" type="button" disabled={busy || seconds > 0} onClick={send}>{seconds > 0 ? "Resend in " + seconds + "s" : "Resend email"}</button>{" · "}<button type="button" className="linkish" disabled={busy} onClick={() => { setSentTo(""); setCode(""); setNote(null); }}>Change email</button></div>}
+    {note && <p className={`form-msg ${note.ok ? "ok" : "err"}`} role="status">{note.t}</p>}
+    <p className="login-email-actions"><button type="button" className="linkish" disabled={busy} onClick={() => setPasswordMode(true)}>Use email and password instead</button></p>
+  </form>;
+}
+
 function EmailBox() {
   const auth = useAuth();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
