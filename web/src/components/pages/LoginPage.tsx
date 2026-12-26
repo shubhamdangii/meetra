@@ -42,6 +42,19 @@ export default function LoginPage() {
   const [waTest, setWaTest] = useState(false);
   const polling = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const appleReturn = params.get("provider") === "apple";
+  const [appleEnabled, setAppleEnabled] = useState(false);
+  useEffect(() => {
+    if (!auth.enabled) return;
+    const controller = new AbortController();
+    fetch(CONFIG.supabaseUrl + "/auth/v1/settings", {
+      headers: { apikey: CONFIG.supabaseAnonKey }, signal: controller.signal, cache: "no-store",
+    }).then(r => r.ok ? r.json() : null).then(settings => {
+      if (!controller.signal.aborted) setAppleEnabled(settings?.external?.apple === true);
+    }).catch(() => {}); // Keep the other providers available if settings cannot load.
+    return () => controller.abort();
+  }, [auth.enabled]);
+
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";   // came back from a "reset password" email
@@ -66,7 +79,7 @@ export default function LoginPage() {
   // Google remembers the account, so it is one tap. A second failure shows the message + button.
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
-    if (!auth.ready || auth.session || !(cameBack || errText) || !auth.client) return;
+    if (appleReturn || !auth.ready || auth.session || !(cameBack || errText) || !auth.client) return;
     const t = setTimeout(async () => {
       const { data } = await auth.client!.auth.getSession();
       if (data.session) return;
@@ -77,7 +90,7 @@ export default function LoginPage() {
       try { const { error } = await auth.client!.auth.signInWithOAuth({ provider: "google", options: { redirectTo: absUrl("/login/") } }); if (error) throw error; } catch { setRetrying(false); setMsg("Couldn’t restart Google login. Check your connection and try again."); }
     }, 1500);
     return () => clearTimeout(t);
-  }, [auth.ready, auth.session, auth.client, cameBack, errText]);
+  }, [auth.ready, auth.session, auth.client, cameBack, errText, appleReturn]);
   useEffect(() => { if (auth.session) { try { sessionStorage.removeItem("mt-login-retry"); } catch {} } }, [auth.session]);
 
   // Instagram / Facebook / WhatsApp in-app browsers: Google refuses to log in there.
@@ -115,6 +128,7 @@ export default function LoginPage() {
   useEffect(() => { const f = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); }; window.addEventListener("pageshow", f); return () => window.removeEventListener("pageshow", f); }, []);
   useEffect(() => {
     if (!auth.client) return;
+    if (new URLSearchParams(window.location.search).get("provider") === "apple") return;
     const h = new URLSearchParams(window.location.hash.slice(1));
     const token = h.get("id_token"); const err = h.get("error");
     if (!token && !err) return;
@@ -128,6 +142,22 @@ export default function LoginPage() {
       if (error) { setGoogleBack(false); setMsg("Google login didn't finish: " + error.message); }   // on success AuthProvider sees the session and the effect above moves on
     }).catch(() => { setGoogleBack(false); setMsg("Couldn’t finish Google login. Check your connection and try again."); });
   }, [auth.client]);
+
+  async function apple() {
+    if (!auth.client || busy || !appleEnabled) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      auth.markLoginStarted();
+      const { error } = await auth.client.auth.signInWithOAuth({
+        provider: "apple", options: { redirectTo: absUrl("/login/?provider=apple") },
+      });
+      if (error) throw error;
+    } catch {
+      setBusy(false);
+      setMsg("Couldn’t start Apple login. Please try again or use email.");
+    }
+  }
 
   async function google() {
     if (!auth.client || busy) return;
@@ -171,7 +201,7 @@ export default function LoginPage() {
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
           {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
           {auth.enabled && auth.ready && !auth.session && !retrying && (errText || cameBack) && (
-            <div className="setup-note"><b>Login didn&apos;t finish.</b> {errText ? errText.replace(/\+/g, " ") : "Google sent you back, but this browser blocked the last step."}<br />
+            <div className="setup-note"><b>Login didn&apos;t finish.</b> {errText ? errText.replace(/\+/g, " ") : "You came back to Minglos, but this browser blocked the last step."}<br />
               Try again. If it keeps happening: turn off ad/tracker blocking for this site (in Brave: the lion icon → Shields off), or use Chrome or an incognito window.</div>
           )}
           {auth.enabled && CONFIG.loginWithGoogle && inApp && !auth.session && (
@@ -193,6 +223,7 @@ export default function LoginPage() {
                 <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
                 <p className="login-intro">Log in to request seats, manage your plans and view your passes.</p>
+                {appleEnabled && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-apple" style={{ background: "#000", color: "#fff" }} type="button" disabled={busy} onClick={apple}>Continue with Apple</motion.button>}
                 {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
                 {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
                 {auth.enabled && showWa && <div className="or">or</div>}
