@@ -257,7 +257,7 @@ export default function LoginPage() {
               </motion.section>
             )}
           </AnimatePresence>
-          <p className="fine login-legal">By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
+          <p className="fine login-legal">By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/terms/" style={{ textDecoration: "underline" }}>terms</Link>, <Link href="/privacy/" style={{ textDecoration: "underline" }}>privacy policy</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
         </motion.div>
       </div>
     </div>
@@ -310,7 +310,7 @@ function EmailBox() {
         <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
           <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div></div>}
       {mode === "login" && <div className="login-email-actions login-forgot"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button></div>}
-      {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></label>}
+      {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I&apos;m 18 or older and agree to the <Link href="/terms/" style={{ textDecoration: "underline" }}>terms</Link></label>}
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>

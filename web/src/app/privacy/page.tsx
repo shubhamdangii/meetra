@@ -26,6 +26,9 @@ export default function Page() {
         <h2 style={{marginTop: "1.5rem"}}>Optional Google Analytics</h2>
         <p>With permission, Google Analytics receives coarse page categories, referral source, browsing city and activity events. Names, contact details, booking or game-room codes and raw URLs are not sent for this measurement. Ads personalization is disabled.</p>
         <AnalyticsPreferences />
+        <h2 style={{marginTop: "1.5rem"}}>Communications and WhatsApp</h2>
+        <p>We use your contact information to respond to support requests and communicate about your account and reservations. Automated WhatsApp notifications are not currently enabled. Before enabling them, we will ask for explicit permission for booking updates, with separate optional consent for promotions. You can decline or withdraw WhatsApp consent without losing access to email support or Your plans. We will not send unsolicited WhatsApp promotions.</p>
+        <p>When a WhatsApp notification service is enabled, we will update this policy to identify its provider, the information shared and how to manage consent. To withdraw consent or ask about your contact information, email <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a>.</p>
         <h2 style={{marginTop: "1.5rem"}}>Your account and information</h2>
         <p>To ask a privacy question or request deletion of your account, contact support from your registered email address.</p>
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>
