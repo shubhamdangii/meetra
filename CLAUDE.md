@@ -106,3 +106,7 @@ There is ONE Supabase project: live (https://minglos.in, project eqzwolwhecotwip
 - Before creating any Minglos post, invitation, promotional poster, email graphic, social content, QR artwork, website visual or branded document, inspect the existing logo kit in `web/public/images/brand/` and brand styles in `web/public/brand.css`.
 - Use the actual approved logo asset that best fits the format and background: `primary.webp`, `primary-olive.webp`, `wordmark.webp`, `compact.webp` or `inverse.webp`. Inspect the asset before choosing it. Use characters only as supplementary artwork, never a replacement logo.
 - Preserve the official logo proportions, color, spacing and legibility. Never redraw, retype, recolor, stretch, invent, or generate a substitute logo. If using image generation, generate artwork without the logo and composite the original asset onto the final output. If the asset cannot be accessed, disclose that and leave a clearly identified placeholder instead of inventing a logo. Verify the final creative before delivery.
+
+## Shared AI handoff and responsive workflow
+
+Read `AGENTS.md`, `docs/AI_HANDOFF.md` and `docs/DESIGN_SYSTEM.md` at the start of a new session. Follow the existing approval and testing rules, and update the shared handoff after significant changes so other authorized coding assistants can resume from GitHub. Do not assume an external tool is authenticated merely because it is documented.
