@@ -75,10 +75,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (inflight.current?.uid !== s.user.id) { setProfile(null); setTeam(null); }
     const generation = ++profileGeneration.current;
     const p = (async () => {
-      const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
+      const [{ data, error }, t, pr] = await Promise.all([
+        c.rpc("me"), c.rpc("my_team_access"),
+        c.from("user_private").select("full_name,phone").eq("user_id", s.user.id).maybeSingle(),
+      ]);
       const m = error ? null : ((Array.isArray(data) ? data[0] : data) as Me) || null;
-      if (m) {   // own private row (full name, mobile): only to know which setup details are missing
-        const pr = await c.from("user_private").select("full_name,phone").eq("user_id", m.id).maybeSingle();
+      if (m && m.id === s.user.id) {   // own private row, fetched in parallel with profile and team access
         if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!whatsappContact(pr.data?.phone), city: !!m.city_slug };
       }
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
