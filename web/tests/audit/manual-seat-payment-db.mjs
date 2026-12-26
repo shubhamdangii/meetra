@@ -973,6 +973,22 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  assert.equal((await cancelAudit(declineId)).quote.organizer_cancelled,true);
  assert.equal((await cancelAudit(declineId)).quote.state,"review_required");
  assert.equal((await sql("select count(*)::int n from private.bollytech_cancellation_reviews where request_id=$1",[declineId])).rows[0].n,1);
+ // Extra closed attempt only in the separate issued-auth job. The existing
+ // synthetic suite and separate connection cases below remain unchanged.
+ let issuedAuthFixture=null;
+ if(process.env.BOLLYTECH_ISSUED_AUTH_QA==="1"){
+   assert(concurrent && process.env.GITHUB_ACTIONS==="true","Issued auth requires the disposable CI database");
+   const guestId="f2500000-0000-4000-8000-000000000001";
+   await sql("insert into users(id,auth_id,display_name) values($1,$1,'Disposable auth fixture')",[guestId]);
+   await sql("insert into auth.users values($1,now(),'issued-auth-member@example.invalid')",[guestId]);
+   const bookingId=await tierBook(guestId,1,"bollytech-tier-v1");
+   await payment(guestId,bookingId,"open_qr");
+   const q=await cancelQuote(guestId,bookingId);
+   assert.equal(q.state,"review_required");
+   assert.equal((await cancelQuoted(guestId,bookingId,q.token)).cancelled,true);
+   assert.equal(await token(guestId,bookingId),null);
+   issuedAuthFixture={guestId,bookingId};
+ }
  const wholeGuest=await assentGuest(9);
  const wholeId=await tierBook(wholeGuest,1,"bollytech-tier-v1");
  await payment(wholeGuest,wholeId,"open_qr");
@@ -1068,5 +1084,10 @@ create trigger plan_requests_cancellation_reason before update on public.plan_re
  assert.equal(await token(declineGuest,declineId),null);
  console.log("PASS: production authorization predicates with synthetic AAL2/TOTP, city scope, revoked/stale/mismatched sessions and unconfirmed/banned users; authorized staff credit/refund");
 
+ if(issuedAuthFixture){
+   // Disposable-only actual issuer + PostgREST test, after all base/race checks.
+   const {verifyIssuedAuth}=await import("./bollytech-issued-auth.mjs");
+   await verifyIssuedAuth({db,sql,...issuedAuthFixture,cityId:cityStaff,otherCityId:wrongCityStaff,mainId:admin});
+ }
 }finally{await db.close();}
 

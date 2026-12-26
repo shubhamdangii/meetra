@@ -187,3 +187,42 @@ jobs:
         run: node tests/audit/manual-seat-payment-db.mjs
         env:
           BOLLYTECH_DISPOSABLE_PG: "1"
+
+  issued_auth_postgres:
+    # Mandatory additional signed-auth proof, same isolated fixture DB and
+    # real local issuer + REST gateway. Existing build and PG race jobs retained.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bollytech_disposable_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only-not-a-live-secret
+        ports:
+          - 55432:5432
+        options: --health-cmd "pg_isready -U postgres -d bollytech_disposable_qa" --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install exact locked versions for issued-auth test
+        run: npm ci --no-fund
+      - name: Pull pinned official local Auth and REST images
+        run: |
+          docker pull supabase/gotrue:v2.199.0
+          docker pull postgrest/postgrest:v14.18
+      - name: Run actual issued AAL1 and TOTP AAL2 with the exact staff and cancellation SQL
+        run: node tests/audit/manual-seat-payment-db.mjs
+        env:
+          BOLLYTECH_DISPOSABLE_PG: "1"
+          BOLLYTECH_ISSUED_AUTH_QA: "1"
