@@ -597,13 +597,23 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('changing group size updates the total before payment',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);
    Object.assign(s.plans[3],{price:199,price_type:'reservation'});
    await p.reload();
-   await expect(p.locator('#book')).toContainText('Total for 1 seat: ₹199');
+   const book=p.locator('#book');
+   await expect(book.locator('.amt')).toHaveText('₹199');
+   await expect(book).toContainText('per person');
+   await expect(book).toContainText('₹0 due now');
+   await expect(request(p)).toHaveText('Request · ₹0 now');
    await p.getByRole('checkbox',{name:/I’m bringing a friend/}).check();
-   await expect(p.locator('#book')).toContainText('Total for 2 seats: ₹398');
-   expect(s.orders).toBe(0);
+   await expect(book.getByText('Total for 2 seats',{exact:true})).toBeVisible();
+   await expect(book.getByText('₹398',{exact:true})).toBeVisible();
+   await expect(book).toContainText('₹0 due now');
+   await expect(request(p)).toHaveText('Request · ₹0 now');
+   await p.getByRole('checkbox',{name:/I’m bringing a friend/}).uncheck();
+   await expect(book.getByText('Total for 2 seats',{exact:true})).toHaveCount(0);
+   await expect(book.locator('.amt')).toHaveText('₹199');
+   expect(s.orders).toBe(0);expect(s.verifies).toBe(0);expect(s.writes).toHaveLength(0);
    await close(f);
  });
  await check('Explore preserves search when date filters return zero results',async()=>{
@@ -1050,9 +1060,9 @@ let passed=0;const failures=[];
  });
 
  await check('seat icebreaker stays stable and saves the matching question and requires an answer',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);
    const question=p.locator('label[for="ice"]');
-   await expect(question).toHaveText(/chai.*board-game rule|board-game piece/i);
+   await expect(question).toHaveText(/^(Which board game always gets your group laughing\?|What board game have you been wanting to try\?)\s*\(required\)$/);
    const prompt=(await question.textContent()).trim().replace(/\s*\(required\)$/, '');
    await p.reload();
    await expect(question).toContainText(prompt);
@@ -1064,20 +1074,42 @@ let passed=0;const failures=[];
    await close(f);
  });
  await check('paid seat request records icebreaker and blocks checkout until approval',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+   const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);
    s.plans[3].price=199;s.plans[3].price_type='reservation';
    await p.reload();
-   await expect(request(p)).toHaveText(/Request a seat/);
+   await expect(request(p)).toHaveText('Request · ₹0 now');
+   await expect(p.locator('#book')).toContainText('₹0 due now');
    const question=p.locator('label[for="ice"]');
    const prompt=(await question.textContent()).trim().replace(/\s*\(required\)$/, '');
    await p.locator('#ice').fill('Nobody can flip the board.');
    await request(p).click();
    await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: Nobody can flip the board.');
-   expect(s.orders).toBe(0);
+   expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
    await expect.poll(()=>s.bookings[0]?.status).toBe('pending');
+   await expect(p.locator('#book .status-card')).toContainText('Awaiting team approval');
+   const panel=p.getByRole('region',{name:'Payment and confirmation'});
+   await expect(panel).toHaveCount(0);
+   await expect(p.getByRole('button',{name:/Pay & confirm|Test Cashfree/})).toHaveCount(0);
+   expect(s.manualActions??[]).toHaveLength(0);
    s.bookings[0].status='approved'; await p.reload();
-   await p.getByRole('button',{name:'Pay & confirm my seat →',exact:true}).click();
-   await expect.poll(()=>s.verifies).toBe(1); expect(s.orders).toBe(1);
+   await expect(panel).toBeVisible();
+   await expect(panel).toContainText('199');
+   await expect(panel).toContainText('payment instructions as shared');
+   await expect(p.getByRole('button',{name:/Pay & confirm|Test Cashfree/})).toHaveCount(0);
+   await expect(panel.locator('input')).toHaveCount(0);
+   await panel.getByRole('button',{name:"I've paid (optional)"}).click();
+   await expect(panel).toContainText('Payment reported');
+   expect(s.manualActions.filter(x=>x.p_action==='report')).toHaveLength(1);
+   expect(s.manualActions.find(x=>x.p_action==='report').p_reference).toBeUndefined();
+   expect(s.bookings[0].paid_at).toBeNull();
+   expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+   await p.goto(base+'/ticket/?id=memory-804');
+   await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();
+   // Simulate a separate authorized bank-credit confirmation, not the guest report.
+   s.bookings[0].paid_at=new Date().toISOString();s.bookings[0].paid_amount=19900;
+   await p.goto(base+'/ticket/?id=memory-804&verified=1');
+   await expect(p.getByRole('img',{name:/Door pass for/})).toBeVisible();
+   expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
    await close(f);
  });
  await check('plus one requires name and a valid mobile before sending', async()=>{
@@ -1114,7 +1146,7 @@ let passed=0;const failures=[];
      s.count=12;
      await p.setViewportSize({width:390,height:844});
      await p.reload();
-     await expect(card).toContainText('Waitlist position #2');
+     await expect(card).toContainText('Waitlist position 2');
      await expect(cancel).toBeVisible();
      expect((await metrics()).height).toBeLessThanOrEqual(175);
    } finally { await close(f); }
@@ -1160,7 +1192,7 @@ let passed=0;const failures=[];
    }finally{await close(f);}
  });
  await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');await close(f)});
- await check('hostless event accepts free requests but blocks payment until verified',async()=>{const f=await fixture(),{page:p,state:s}=f;s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('Free seat request');await expect(request(p)).toBeVisible();await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.writes.length).toBe(1);await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.reload();await expect(p.locator('#book')).toContainText('Payment is currently unavailable');await expect(p.getByRole('button',{name:'Pay & confirm my seat →'})).toHaveCount(0);expect(s.orders).toBe(0);await close(f)});
+ await check('hostless event accepts free requests but blocks payment until verified',async()=>{const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);s.plans[3].verificationPending=true;await p.reload();await expect(p.locator('#book')).toContainText('No payment to submit a request');await expect(request(p)).toHaveText('Request a free seat');await expect(request(p)).toBeVisible();await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.writes.length).toBe(1);await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();s.plans[3].price=199;s.plans[3].price_type='reservation';s.bookings=[{...booking(),status:'approved'}];await p.reload();const panel=p.getByRole('region',{name:'Payment and confirmation'});await expect(panel).toBeVisible();await expect(panel).toContainText('Payment is not available. Contact Minglos.');await expect(panel.getByRole('button',{name:"I've paid (optional)"})).toHaveCount(0);await expect(p.getByRole('button',{name:/Pay & confirm|Test Cashfree/})).toHaveCount(0);await expect(p.getByRole('link',{name:/My door pass/})).toHaveCount(0);expect(s.orders).toBe(0);expect(s.verifies).toBe(0);expect((s.manualActions??[]).filter(x=>x.p_action==='report')).toHaveLength(0);await close(f)});
  await check('hostless live events discoverable on desktop; QA and inactive excluded',async()=>{const f=await fixture({width:1440}),{page:p,state:s}=f;s.plans[3].verificationPending=true;s.plans.push({...s.plans[3],id:900,plan_ref:'qa-900',title:'QA TEST ONLY fake'},{...s.plans[3],id:901,plan_ref:'inactive-901',title:'Inactive meetup',is_active:false});await p.goto(base+'/events/');await expect(p.getByText('Boards & Chai',{exact:true}).first()).toBeVisible();await expect(p.getByText('QA TEST ONLY fake',{exact:true})).toHaveCount(0);await expect(p.getByText('Inactive meetup',{exact:true})).toHaveCount(0);await p.goto(base+'/event/?id=qa-900');await expect(request(p)).toHaveCount(0);await close(f)});
  await check('request failure unlocks retry; full event joins waitlist without payment',async()=>{const f=await fixture(),{page:p,state:s}=f;await dismissBookingNotification(p);s.requestFail=true;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect(p.getByText("Couldn't send your request: Request unavailable",{exact:true})).toBeVisible();s.requestFail=false;s.count=12;await p.reload();await expect(request(p)).toContainText('Join the waiting list');await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0]?.status).toBe('waitlisted');expect(s.orders).toBe(0);expect(s.writes.at(-1)?.icebreaker).toContain('I’m looking forward to meeting everyone.');await close(f)});
  await check('cancelled guest booking remains in History with no pass or payment actions', async () => {
@@ -1235,7 +1267,7 @@ let passed=0;const failures=[];
          aligned:Math.abs(pass.width-facts.width)<1 && Math.abs(pass.width-invite.width)<1 &&
            Math.abs(leftColumn.top-facts.top)<1 && Math.abs(pass.bottom-invite.bottom)<1};
      });
-     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:230,qrHeight:230,fits:true,aligned:true});
+     await expect.poll(layout).toMatchObject({width:1120,sideBySide:true,stacked:false,qrWidth:260,qrHeight:260,fits:true,aligned:true});
      await expect(p.getByRole('link',{name:'Plan details',exact:true})).toBeVisible();
      await expect(p.getByRole('button',{name:/Invite friends/})).toBeVisible();
      await p.reload();
@@ -1245,7 +1277,7 @@ let passed=0;const failures=[];
      await p.setViewportSize({width:960,height:768});
      await expect.poll(layout).toMatchObject({sideBySide:true,aligned:true,fits:true});
      await p.setViewportSize({width:390,height:844});
-     await expect.poll(layout).toMatchObject({width:390,sideBySide:false,stacked:true,qrWidth:230,qrHeight:230,fits:true});
+     await expect.poll(layout).toMatchObject({width:390,sideBySide:false,stacked:true,qrWidth:260,qrHeight:260,fits:true});
    } finally { await close(f); }
  });
  await check('pending, cancelled and refunded bookings never expose a door pass',async()=>{const f=await fixture(),{page:p,state:s}=f;for(const v of[{status:'pending',paid_at:'2026-12-01'},{status:'cancelled',paid_at:'2026-12-01'},{status:'approved',paid_at:'2026-12-01',refund_status:'refunded'}]){s.bookings=[{...booking(),...v}];await p.goto(base+'/ticket/?id=memory-804&case='+v.status+(v.refund_status||''));await expect(p.getByRole('heading',{name:'No pass here yet.'})).toBeVisible();await expect(p.locator('.pass')).toHaveCount(0)}await close(f)});
