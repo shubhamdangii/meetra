@@ -4,9 +4,9 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to review the complete homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=23cf888). The whole-page screenshots supersede the earlier two-chunk scope.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). The [published UI revision](https://github.com/shubhamdangii/meetra/commit/23cf88809ed5ba8c8b7d5dc13b60cb725554516a) is confirmed by [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
-- Production and Design 1 remain unchanged. No database schema changes were made.
+- CONTINUE • Shubham to review the complete homepage and corrected scrolling interaction on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=0d1fd0f).
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/0d1fd0f26931defbac030e052ccd185c33e03741) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- Production and Design 1 remain unchanged. No database changes.
 
 ## How to maintain this file
 
@@ -83,3 +83,13 @@ PENDING • Treat staging consolidation, production parity, database cleanup and
 - PENDING • Shubham’s visual approval, physical device checks and authenticated staging verification. Production deployment requires explicit approval.
 
 CONTINUE • Review the whole homepage with Shubham and address his feedback before starting another page.
+
+### 29 December 2026 • Shubham • Homepage scrolling correction
+
+- Screen recording showed a stationary rounded sheet edge and floating search below navigation. The previous sheet scrolled under the header with square clipped corners and a hardcoded search offset.
+- COMPLETED • Updated homepage-only CSS and scroll alignment in Home.tsx. The rounded upper edge remains visible below the navigation, and the search stays 12px below the measured header height. The original green theme and existing routes remain.
+- COMPLETED • Local production build, search export audit, type check and 131 unit tests passed (one skipped). Added browser regression assertions for rounded clipping, pinned search, and restoring the initial layout after scrolling back. Full homepage interaction checks passed at 320, 390, 768, 1024, 1366 and 1900px using synthetic data. Before and after screenshots saved.
+- COMPLETED • [Normal staging workflow](https://github.com/shubhamdangii/meetra-staging/actions/runs/52584830204) build, booking regression and deployment passed. Published UI checked at 390, 768, 1366 and 1900px. No console or network errors reported in those scroll checks. Separate design preview and QA files unchanged.
+- CONTINUE • Existing four-account staging login timeouts persist. Authenticated journeys remain unverified. PENDING • Shubham’s visual review and physical device testing.
+
+CONTINUE • Review the corrected homepage before starting the next page.
