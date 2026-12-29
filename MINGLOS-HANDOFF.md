@@ -4,10 +4,9 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- Updated 29 December 2026. Shubham is reviewing homepage chunks 01 and 02 on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=5fefbde).
-- CONTINUE • Wait for Shubham's review. Apply only his feedback on these two chunks. If he approves moving forward, the next item is chunk 03, the navigation bar. Do not implement it automatically.
-- Source is [shubhamdangii/meetra on staging](https://github.com/shubhamdangii/meetra/tree/staging). The [tested UI commit](https://github.com/shubhamdangii/meetra/commit/5fefbde257925c6c5b7b3b22809803bef1dbd0a2) is separate from this documentation update. Check the deployed UI revision at [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
-- Production and Design 1 are outside this release. No production approval. No database schema changes requested.
+- CONTINUE • Shubham to review the complete homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=23cf888). The whole-page screenshots supersede the earlier two-chunk scope.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). The [published UI revision](https://github.com/shubhamdangii/meetra/commit/23cf88809ed5ba8c8b7d5dc13b60cb725554516a) is confirmed by [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- Production and Design 1 remain unchanged. No database schema changes were made.
 
 ## How to maintain this file
 
@@ -34,26 +33,26 @@ End each handoff with a status and a concrete next action. Check for concurrent 
 
 | Chunk | Scope | Status |
 | --- | --- | --- |
-| 01 | Green gradient, typography, colours, spacing and shadows | COMPLETED for staging, review pending |
-| 02 | Original logo, city picker, login/profile and My plans | CONTINUE, deployed. Signed-in verification pending |
-| 03 | Floating navigation bar and active indicators | PENDING |
-| 04 | Background photos and motion | PENDING |
-| 05 | Main white container and responsive spacing | CONTINUE, basic panel exists |
-| 06 | People and testimonials slider | PENDING |
-| 07 | Search, saved plans and filter entry point | CONTINUE, basic search exists |
-| 08 | Date and category navigation | CONTINUE, existing selectors |
-| 09 | Fan carousel and motion | CONTINUE, initial interaction implemented |
-| 10 | Plan details, pagination and booking action | CONTINUE, initial controls implemented |
-| 11 | Request your plan | PENDING |
-| 12 | Recommended plans | PENDING |
-| 13 | Coming up | PENDING |
-| 14 | Most wanted | PENDING |
-| 15 | City experiences | PENDING |
-| 16 | Footer | PENDING |
-| 17 | Navigation menu | PENDING |
-| 18 | All plans list | PENDING |
-| 19 | Table, People and filters | PENDING |
-| 20 | Logged-in homepage and final integration testing | PENDING |
+| 01 | Green gradient, typography, colours, spacing and shadows | COMPLETED for staging preview, review pending |
+| 02 | Original logo, city picker, login/profile and My plans | CONTINUE, authenticated staging checks pending |
+| 03 | Floating navigation bar and active indicators | COMPLETED for staging preview, review pending |
+| 04 | Background photos and motion | COMPLETED for staging preview, review pending |
+| 05 | Main white container and responsive spacing | COMPLETED for staging preview, review pending |
+| 06 | People and testimonials slider | COMPLETED for staging preview, review pending |
+| 07 | Search, saved plans and filter entry point | COMPLETED for staging preview, review pending |
+| 08 | Date and category navigation | COMPLETED for staging preview, review pending |
+| 09 | Fan carousel and motion | COMPLETED for staging preview, review pending |
+| 10 | Plan details, pagination and booking action | COMPLETED for staging preview, review pending |
+| 11 | Request your plan | COMPLETED for staging preview, review pending |
+| 12 | Recommended plans | COMPLETED for staging preview, review pending |
+| 13 | Coming up | COMPLETED for staging preview, review pending |
+| 14 | Most wanted | COMPLETED for staging preview, review pending |
+| 15 | City experiences | COMPLETED for staging preview, review pending |
+| 16 | Footer | COMPLETED for staging preview, review pending |
+| 17 | Navigation menu | COMPLETED for staging preview, review pending |
+| 18 | All plans list | COMPLETED for staging preview, review pending |
+| 19 | Table, People and filters | COMPLETED for staging preview, review pending |
+| 20 | Logged-in homepage and final integration testing | CONTINUE, authenticated staging checks pending |
 
 ## Other modules and decisions
 
@@ -74,4 +73,13 @@ PENDING • Treat staging consolidation, production parity, database cleanup and
 - CONTINUE • [Role audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52529887756/job/162523760292) failed after publication. Browser login timed out after 25 seconds for the synthetic admin, subadmin, host and user. This also happened on the [previous deployment](https://github.com/shubhamdangii/meetra-staging/actions/runs/52526385007). The cause is unverified. Do not claim authenticated staging journeys passed. If requested, inspect the staging test account setup and web/scripts/staging-four-role-audit.mjs before changing login code. Recheck the signed-in header after test access is restored.
 - PENDING • Physical phone verification and user review. A previous local audit found an unrelated login-note assertion failing on the baseline. Do not change login without a request.
 
-CONTINUE • Review chunks 01 and 02 with Shubham before starting chunk 03.
+### 29 December 2026 • Shubham • Complete homepage
+
+- Implemented the green background, white sheet, navigation, side photo and word carousels, People and Table, sticky search, filters, date and category tabs, plan fan, request choices, horizontal plan rows and footer.
+- Existing hosts, games and introductory content remain under More from Minglos. Plan ideas are labelled when dates are unavailable. Hosted memories are shown without a popularity ranking.
+- COMPLETED • Local type check, production build, search export audit and 131 unit tests passed, with one skipped. Chromium checked 320, 390, 768, 1024, 1366 and 1900 pixels using synthetic data. Verified popup dismissal restores scrolling.
+- COMPLETED • [Staging build, isolated booking regression and deployment](https://github.com/shubhamdangii/meetra-staging/actions/runs/52580924683) passed. Published revision confirmed. Browser checks at 390, 768, 1366 and 1900 passed with no console or network errors reported. Separate design previews and QA assets matched previous versions.
+- CONTINUE • Post-deploy audit failed because all four synthetic role logins timed out after 25 seconds. The cause remains unverified. Investigate staging test access before claiming authenticated journeys pass. External integrations remain disabled.
+- PENDING • Shubham’s visual approval, physical device checks and authenticated staging verification. Production deployment requires explicit approval.
+
+CONTINUE • Review the whole homepage with Shubham and address his feedback before starting another page.
