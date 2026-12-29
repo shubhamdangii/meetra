@@ -593,6 +593,66 @@ function usePageStart(path: string) {
   }, [path]);
 }
 
+/** Homepage-only glass navigation. Keep actual location separate from hover/focus
+ * so the sliding highlight does not change aria-current or the link destinations. */
+function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) {
+  const [location, setLocation] = useState("#deck");
+  const [hover, setHover] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  useEffect(() => {
+    const sync = () => setLocation(window.location.hash === "#around-city" ? "#around-city" : "#deck");
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, []);
+  const items = [
+    ["#deck", "Plans"], ["/swipe/", "Ideas"], ["#around-city", "Things to do"],
+    ["/games/", "Games"], ["/guides/", "Guides"], ["/partners/", "Partner"],
+    [hostSt === "active" ? HOST_DASHBOARD : "/host/", hostSt === "active" ? "Host Dashboard" : "Host"],
+    ["/about/", "About"],
+  ];
+  const preview = hover ?? focus;
+  const highlighted = items.some(([href]) => href === preview) ? preview : location;
+  useLayoutEffect(() => {
+    const bar = nav.current;
+    const link = bar?.querySelector<HTMLElement>("[data-glass-active]");
+    if (!bar || !link) return;
+    const measure = () => {
+      const next = { x: link.offsetLeft, y: link.offsetTop, width: link.offsetWidth, height: link.offsetHeight };
+      setBox(prev => prev && Object.keys(next).every(key => prev[key as keyof typeof next] === next[key as keyof typeof next]) ? prev : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    bar.querySelectorAll("a").forEach(item => observer.observe(item));
+    return () => observer.disconnect();
+  }, [highlighted, hostSt]);
+  return <nav ref={nav} className="nav-links" aria-label="Main" data-glass-ready={box ? "" : undefined}
+    onPointerLeave={() => setHover(null)}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null); }}>
+    {box && <span aria-hidden="true" className="home-nav-glass"
+      style={{ width: box.width, height: box.height, transform: `translate3d(${box.x}px,${box.y}px,0)` }} />}
+    {items.map(([href, label]) => <Link key={href} href={href}
+      aria-current={href === location ? href === "#deck" ? "page" : "location" : undefined}
+      data-glass-active={href === highlighted ? "" : undefined}
+      onPointerEnter={e => { if (e.pointerType === "mouse") { setFocus(null); setHover(href); } }}
+      onFocus={e => {
+        const keyboard = e.currentTarget.matches(":focus-visible");
+        if (keyboard) setHover(null);
+        setFocus(keyboard ? href : null);
+      }}
+      onClick={() => { if (href.startsWith("#")) setLocation(href); }}>
+      <span className="home-nav-label">{label}</span>
+    </Link>)}
+  </nav>;
+}
+
 export function Header() {
   const path = usePathname();
   usePageStart(path);
@@ -610,24 +670,15 @@ export function Header() {
       <header className={`site-header ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
-          <nav className="nav-links" aria-label="Main">
-            {home ? <>
-              <Link href="#deck" aria-current="page">Plans</Link>
-              <Link href="/swipe/">Ideas</Link>
-              <Link href="#around-city">Things to do</Link>
-              <Link href="/games/">Games</Link>
-              <Link href="/guides/">Guides</Link>
-              <Link href="/partners/">Partner</Link>
-              <Link href={hostSt === "active" ? HOST_DASHBOARD : "/host/"}>{hostSt === "active" ? "Host Dashboard" : "Host"}</Link>
-              <Link href="/about/">About</Link>
-            </> : LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
+          {home ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
+            {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
             ))}
-            {!home && <MoreMenu active={active} />}
-          </nav>
+            <MoreMenu active={active} />
+          </nav>}
           <div className="nav-right">
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {home && <Link prefetch={false} href="/saved/" className="home-plans"><Icon d={I.plans} />My plans</Link>}

@@ -58,6 +58,66 @@ try {
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
      await expect(p.locator('.story-rail:visible')).toHaveCount(width>=1100?2:0);
+     // The actual self-hosted faces must load, including the Urbanist italic.
+     await p.evaluate(()=>document.fonts.ready);
+     await expect(p.locator('#deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
+     await expect(p.locator('.feed-heading p').first()).toHaveCSS('font-family',/Urbanist/);
+     await expect(p.locator('.story-note > span').first()).toHaveCSS('font-family',/Urbanist/);
+     await expect(p.locator('.story-note > span').first()).toHaveCSS('font-style','italic');
+     assert.ok(await p.evaluate(()=>{
+       return ['#deck .feed-heading h2','.feed-heading p','.story-note > span'].every(selector=>{
+         const style=getComputedStyle(document.querySelector(selector));
+         return [...document.fonts].some(face=>face.status==='loaded' &&
+           style.fontFamily.includes(face.family.replace(/"/g,'')) && face.style===style.fontStyle);
+       });
+     }),'A requested homepage font is not loaded');
+     const glassNav=header.getByRole('navigation',{name:'Main'});
+     const plans=glassNav.getByRole('link',{name:'Plans',exact:true});
+     const things=glassNav.getByRole('link',{name:'Things to do',exact:true});
+     await expect(plans).toHaveAttribute('aria-current','page');
+     await expect(plans).toHaveAttribute('data-glass-active','');
+     await expect(glassNav.locator('.home-nav-glass')).toHaveCount(1);
+     await expect(glassNav).toHaveCSS('backdrop-filter',/blur/);
+     if(!touch){
+       await things.hover();
+       await expect(things).toHaveAttribute('data-glass-active','');
+       await expect(plans).toHaveAttribute('aria-current','page');
+       await p.mouse.move(width/2,250);
+       await expect(plans).toHaveAttribute('data-glass-active','');
+     }
+     // Actual anchor navigation selects the proper section, not just a hovered link.
+     await things.click();
+     await expect(things).toHaveAttribute('aria-current','location');
+     await expect(things).toHaveAttribute('data-glass-active','');
+     await plans.click();
+     await expect(plans).toHaveAttribute('aria-current','page');
+     await expect(plans).toHaveAttribute('data-glass-active','');
+     await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     const logoImage=header.locator('.brand-animated img');
+     await p.emulateMedia({reducedMotion:'reduce'});
+     await expect(logoImage).toHaveCSS('animation-name','none');
+     if(!touch){
+       // Keyboard focus previews the glass highlight without changing the selected anchor.
+       await p.keyboard.press('Tab');
+       await things.focus();
+       await expect(things).toHaveAttribute('data-glass-active','');
+       await expect(plans).toHaveAttribute('aria-current','page');
+       await p.locator('.feed-search input').focus();
+       await expect(plans).toHaveAttribute('data-glass-active','');
+       await p.emulateMedia({reducedMotion:'no-preference'});
+       await expect(logoImage).toHaveCSS('animation-name',/home-logo-wiggle/);
+       assert.ok(await logoImage.evaluate(img=>{
+         const animation=img.getAnimations().find(a=>a.animationName==='home-logo-wiggle');
+         if(!animation)return false;
+         const {delay,duration}=animation.effect.getTiming();
+         animation.pause();animation.currentTime=delay;
+         const before=getComputedStyle(img).transform;
+         animation.currentTime=delay+Number(duration)*.05;
+         return getComputedStyle(img).transform!==before;
+       }),'Logo animation does not move');
+       await p.emulateMedia({reducedMotion:'reduce'});
+     }
+
      await p.locator('.people-toggle button').first().click();
      await expect(p.locator('.people-strip')).toContainText('Board Games & Chai');
      await p.locator('.people-toggle button').last().click();

@@ -5,7 +5,7 @@ import "./site-polish.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { Caveat, Inter, Manrope, Montserrat, Plus_Jakarta_Sans, Urbanist } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -22,10 +22,12 @@ import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
-// All four are SIL Open Font License fonts, served locally by Next.js.
+// The homepage uses Montserrat and Urbanist; other pages retain their existing families.
 const brand = Plus_Jakarta_Sans({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-brand", display: "swap", preload: false });
 const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap", preload: false });
+const homeHeading = Montserrat({ subsets: ["latin"], variable: "--font-home-heading", display: "swap", preload: false });
+const homeBody = Urbanist({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-home-body", display: "swap", preload: false });
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -79,7 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
-    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
+    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable} ${homeHeading.variable} ${homeBody.variable}`}>
       <head>
         {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}
