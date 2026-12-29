@@ -2,21 +2,27 @@
 body:has(.plan-sheet) {
   --sheet: calc(100% - 12px);
   --gutter: 14px;
-  --forest: #164c35;
-  --leaf: #206744;
-  --paper-green: #f1f6f2;
+  --forest: #243d18;
+  --leaf: #386622;
+  --paper-green: #f3f6f0;
   --feed-radius:24px;
-  --home-backdrop: radial-gradient(ellipse at 5% 78%,#64ad84 0%,transparent 57%),
-    radial-gradient(ellipse at 96% 72%,#4aa779 0%,transparent 54%),
-    linear-gradient(155deg,#123f30 0%,#1c6547 54%,#2d8054 100%);
-  --feed-action: linear-gradient(115deg,#14543a,#27794e);
+  --home-backdrop: radial-gradient(ellipse at 0 42%,#97bd50,transparent 56%),
+    radial-gradient(ellipse at 98% 65%,#709e37,transparent 51%),
+    linear-gradient(116deg,#21491d,#518131 48%,#224615);
+  --feed-action: linear-gradient(115deg,var(--forest),var(--leaf));
   background-image:var(--home-backdrop);
   background-attachment:fixed;
   background-size:100vw 100vh;
   background-position:center top;
 }
-body .site-header.home-header { background:transparent; color:white; backdrop-filter:none; }
-body .home-header.scrolled,
+/* Only the central feed needs a backing behind its sticky navigation.
+   Keep the fixed side photos visible and interactive through the outer gutters. */
+body .site-header.home-header { background:transparent; color:white; backdrop-filter:none; pointer-events:none; }
+.home-header.scrolled::before {
+  content:""; position:absolute; inset:0; width:var(--sheet); margin-inline:auto;
+  pointer-events:none; z-index:-1;
+}
+.home-header.scrolled::before,
 .home-header[data-feed-edge]::after {
   background-image:var(--home-backdrop);
   background-attachment:fixed;
@@ -34,7 +40,7 @@ body .site-header.home-header.scrolled { box-shadow:none; }
     radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/var(--feed-radius) var(--feed-radius) no-repeat;
 }
 
-.home-header .nav.wrap { width:var(--sheet); padding-inline:4px; }
+.home-header .nav.wrap { width:var(--sheet); padding-inline:4px; pointer-events:auto; }
 .home-header .account-menu,.home-header .more-pop { color:#172014; }
 .home-header .nav .menu-btn { display:grid; place-items:center; width:44px; height:44px; }
 .home-header .nav .menu-btn svg { width:21px; }
@@ -61,7 +67,7 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 .plan-sheet :is(.people-strip,.feed-row) .g-arrow { display:grid;place-items:center;width:36px;height:36px;min-height:0;box-shadow:none;border:1px solid #dfe6da;background:white;color:#193b20; }
 .people-toggle { display:inline-flex; padding:3px; border-radius:26px; background:#eff1ec; margin-bottom:6px; }
 .people-toggle button { font:700 13px var(--font-body),sans-serif; border:0; background:none; color:inherit; padding:0 18px; border-radius:22px; min-height:38px; }
-.people-toggle button[aria-pressed=true] { background:#dcefe0; color:#14543a; box-shadow:0 1px 3px #163f271a; }
+.people-toggle button[aria-pressed=true] { background:#e8efdc; color:var(--forest); box-shadow:0 1px 3px #163f271a; }
 .people-strip .story-note { width:min(84%,324px); display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:16px; border:1px solid #e7e8df; border-radius:18px; background:linear-gradient(120deg,#fff,#fcfaf5); box-shadow:0 2px 5px #30441c0a; }
 .story-note:not(:has(.story-art))>span {grid-column:1/-1}
 .story-note>span { font:italic 600 18px/1.2 Georgia,serif; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; min-height:64px; }
@@ -74,7 +80,7 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 .story-note b,.feed-heading>a { text-align:right; color:var(--leaf); font-weight:700; }
 .feed-search { position:sticky; top:var(--feed-top,137px); z-index:12; padding:6px 0; margin:0 auto; max-width:694px; }
 .feed-search[data-pinned] {
-  background:#eef6f0f2;
+  background:#f3f6f0f2;
   border-radius:36px;
   box-shadow:0 2px 9px #203f1c15;
   backdrop-filter:blur(8px);
@@ -106,8 +112,8 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 #main #deck :is(.deck-nav,.laptop-plan-actions) button { position:absolute;top:224px;left:0; }
 #main #deck :is(.deck-nav,.laptop-plan-actions) button:last-child {left:auto;right:0}
 #main #deck :is(.deck-nav,.laptop-plan-actions) a { width:min(100%,360px);min-height:44px;background:var(--feed-action);color:white; }
-#main #deck :is(.deck-nav,.laptop-plan-actions) a:hover { background:#14543a;color:white; }
-body .site-header.home-header .nav .nav-right .login-btn {background:#e6efb0;color:#193f2c}
+#main #deck :is(.deck-nav,.laptop-plan-actions) a:hover { background:var(--forest);color:white; }
+body .site-header.home-header .nav .nav-right .login-btn {background:#e6efb0;color:var(--forest)}
 .feed-dialog .btn-sun {background:var(--feed-action);color:white}
 
 .all-plans {display:block;margin:12px auto;width:fit-content;color:var(--leaf);font-size:14px;font-weight:700}

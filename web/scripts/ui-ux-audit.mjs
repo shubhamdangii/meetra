@@ -99,7 +99,7 @@ try {
        await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      }
      // Check the gradient and rounded edge, and never allow category labels to cross the pinned search.
-     for (const y of [200,260,320,540,950]) {
+     for (const y of [200,260,320,540,950,260]) {
        await p.evaluate(y=>window.scrollTo({top:y,behavior:'instant'}),y);
        await expect.poll(()=>p.evaluate(()=>{
          const header=document.querySelector('.home-header');
@@ -109,8 +109,21 @@ try {
          const tabs=document.querySelector('.feed-tabs');
          const rect=tabs.getBoundingClientRect();
          const overlap=rect.top < bar.bottom-1 && rect.bottom>bar.top && getComputedStyle(tabs).visibility!=='hidden';
+         const bodyBg=getComputedStyle(document.body).backgroundImage;
+         const sheet=document.querySelector('.plan-sheet').getBoundingClientRect();
+         const center=getComputedStyle(header,'::before');
+         const sidePoints=[...document.querySelectorAll('.story-rail button,.story-rail a')].flatMap(el=>{
+           const r=el.getBoundingClientRect();
+           const x=r.left+r.width/2,y=r.top+r.height/2;
+           return r.width>0 && x>0 && x<innerWidth && (x<sheet.left || x>sheet.right) && y>0 && y<bottom ? [{x,y}] : [];
+         });
          return header.hasAttribute('data-feed-edge') &&
-           getComputedStyle(header).backgroundImage===getComputedStyle(document.body).backgroundImage &&
+           bodyBg.includes('rgb(151, 189, 80)') &&
+           getComputedStyle(header).backgroundImage==='none' &&
+           getComputedStyle(header).backgroundColor==='rgba(0, 0, 0, 0)' &&
+           center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width)<2 &&
+           (innerWidth<1100 || sidePoints.length>0) &&
+           sidePoints.every(({x,y})=>document.elementFromPoint(x,y)?.closest('.story-rail')) &&
            getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
            !overlap && (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
        })).toBe(true);
