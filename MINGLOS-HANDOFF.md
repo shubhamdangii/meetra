@@ -4,8 +4,9 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=a83849c). The original forest/olive green gradient is locked. The side photo carousels remain unchanged and fully visible. Both rounded white-panel corners now blend into the one continuous green backdrop without visible vertical or horizontal mask seams; do not restore panel shadows that create a visible sticky-header boundary.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/a83849c6daa38c1552aa8c9588f872d4bb9450a6) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=c5cf432). The original forest/olive green gradient is locked. The side photo carousels remain unchanged and fully visible. Both rounded white-panel corners now blend into the one continuous green backdrop without visible vertical or horizontal mask seams. Do not restore panel shadows that create a visible sticky-header boundary.
+- COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/c5cf432d3f0c62ae0376afa16a46943d68597b56) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts.
 
 ## How to maintain this file
@@ -124,3 +125,13 @@ CONTINUE • Review the normal staging homepage with Shubham before proceeding t
 - CONTINUE • Post-deploy authenticated audit again timed out in the four role logins; user/host/admin/subadmin journeys remain unverified. Physical device verification and Shubham's visual approval pending. No production deployment, database changes, real notifications or real payments.
 
 CONTINUE • Await Shubham's visual check of both corners, then continue the homepage review. Do not start another page without approval.
+
+### 30 December 2026 • Shubham • Homepage title separator
+
+- CONTINUE • Keep the homepage review open, including both rounded corners, the original gradient and side carousels. Shubham approved the title edit and normal staging deployment only.
+- COMPLETED • Reproduced the dash on the published homepage. Changed HOME_TITLE in web/src/lib/seo.ts to use the requested middle dot (U+00B7). Added a homepage title assertion to web/scripts/search-export-audit.mjs. It failed on the previous HTML and passed on the new export. Page content, controls, styling and routes are unchanged.
+- COMPLETED • Local TypeScript, optimized build with synthetic responses, search export audit and 131 unit tests passed with one skipped. Tab, Open Graph and Twitter titles passed on load and reload in iPhone WebKit, Pixel Chromium, tablet and desktop emulation. Homepage controls passed at 320, 390, 768 and 1366px. WebKit still reports the existing unsupported interactive-widget viewport setting.
+- COMPLETED • Shubham’s [normal staging run](https://github.com/shubhamdangii/meetra-staging/actions/runs/52598391857) passed build, isolated booking and QR regression, and deployment. Verified [staging source c5cf432](https://github.com/shubhamdangii/meetra/commit/c5cf432d3f0c62ae0376afa16a46943d68597b56) in ui-version.txt and all three titles on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=c5cf432). Reviewed Chromium screenshots before and after at phone and desktop widths, also checked tablet. The separate design version, Design 1 HTML/CSS/JS and three QA assets matched the prior release. No production or database changes.
+- CONTINUE • The separate [post-deployment audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52598391857/job/162761408154) again hit 25-second login timeouts for admin, subadmin, host and user. Authenticated journeys remain unverified. Physical device checks and visual sign-off are pending.
+
+CONTINUE • Shubham to review the homepage corners and tab title on normal staging. Keep the login audit open and wait for approval before starting another page.
