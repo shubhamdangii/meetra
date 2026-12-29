@@ -5,7 +5,7 @@ body:has(.plan-sheet) {
   --forest: #243d18;
   --leaf: #386622;
   --paper-green: #f3f6f0;
-  background: radial-gradient(ellipse at 0 42%,#97bd50,transparent 56%),
+  background-image: radial-gradient(ellipse at 0 42%,#97bd50,transparent 56%),
     radial-gradient(ellipse at 98% 65%,#709e37,transparent 51%),
     linear-gradient(116deg,#21491d,#518131 48%,#224615);
 }

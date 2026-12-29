@@ -53,6 +53,7 @@ try {
      await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
      const header=p.locator('header.site-header');
      await expect(p.locator('body')).toHaveCSS('background-image',/linear-gradient/);
+     await expect(p.locator('body')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
      await expect(p.locator('.story-rail:visible')).toHaveCount(width>=1100?2:0);
