@@ -58,6 +58,28 @@ try {
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
      await expect(p.locator('.story-rail:visible')).toHaveCount(width>=1100?2:0);
+     // Verify homepage-only palette, phone section order, and actual original logo.
+     await expect(header.locator('.brand-animated img')).toHaveAttribute('src',/\/images\/brand\/compact\.webp$/);
+     await expect(p.locator('.feed-search')).toBeVisible();
+     await expect.poll(()=>p.evaluate(()=>{
+       const search=document.querySelector('.feed-search');
+       const people=document.querySelector('.people-strip');
+       const deck=document.querySelector('#deck');
+       const request=document.querySelector('#request-plan');
+       const firstShelf=document.querySelector('.feed-row');
+       return search && people && deck && request && firstShelf &&
+         Boolean(search.compareDocumentPosition(deck)&Node.DOCUMENT_POSITION_FOLLOWING) &&
+         Boolean(deck.compareDocumentPosition(request)&Node.DOCUMENT_POSITION_FOLLOWING) &&
+         Boolean(request.compareDocumentPosition(firstShelf)&Node.DOCUMENT_POSITION_FOLLOWING) &&
+         (innerWidth<640?Boolean(firstShelf.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING):Boolean(people.compareDocumentPosition(search)&Node.DOCUMENT_POSITION_FOLLOWING));
+     })).toBe(true);
+     await expect(p.locator('.mood-picture:visible')).toHaveCount(width<640?8:0);
+     if(width<640){
+       await p.locator('#request-plan').scrollIntoViewIfNeeded();
+       await expect.poll(()=>p.locator('.mood-picture').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
+       await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     }
+     await expect(p.locator('body')).toHaveCSS('background-image',/rgb\(216, 239, 255\)/);
      // The actual self-hosted faces must load, including the Urbanist italic.
      await p.evaluate(()=>document.fonts.ready);
      await expect(p.locator('#deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
@@ -121,6 +143,7 @@ try {
      await p.locator('.people-toggle button').first().click();
      await expect(p.locator('.people-strip')).toContainText('Board Games & Chai');
      await p.locator('.people-toggle button').last().click();
+     await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      await expect(p.locator('#request-plan .moods-grid button')).toHaveCount(8);
      await expect(p.locator('.feed-row')).toHaveCount(5);
      await p.getByRole('button',{name:'Plan filters',exact:true}).click();
@@ -180,7 +203,7 @@ try {
            return r.width>0 && x>0 && x<innerWidth && (x<sheet.left || x>sheet.right) && y>0 && y<bottom ? [{x,y}] : [];
          });
          return header.hasAttribute('data-feed-edge') &&
-           bodyBg.includes('rgb(151, 189, 80)') &&
+           bodyBg.includes('rgb(216, 239, 255)') &&
            getComputedStyle(header).backgroundImage==='none' &&
            getComputedStyle(header).backgroundColor==='rgba(0, 0, 0, 0)' &&
            center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width-4)<1 &&
@@ -217,7 +240,7 @@ try {
        }
      }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
+     if(width>=640) await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
      await expect(p.locator('.feed-tabs')).not.toHaveAttribute('data-under-search','');
      const peopleImages=await p.locator('.people-strip .story-note img').evaluateAll(images=>images.map(img=>img.getAttribute('src')));
      assert.ok(peopleImages.length>=3 && new Set(peopleImages).size===peopleImages.length,'People prompts should have distinct relevant covers');

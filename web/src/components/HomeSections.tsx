@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cityName, eventUrl, fmtDay, priceShort, typeCover, type MeetEvent } from "@/lib/events";
 import { discoverPlans, sessionId } from "@/lib/discover-catalog";
 import { eventShareContent, shareEventText } from "@/lib/event-sharing";
@@ -16,6 +16,10 @@ import { Gallery } from "./fx";
 
 const music = eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF);
 const pictures = [...music, ...bhilwaraMeetupPhotos];
+// Reuse existing Minglos activity illustrations. The phone tiles use the
+// images, while the established tablet and desktop emoji tiles stay unchanged.
+const moodCovers = ["smash-and-chai","boards-and-chai","home-cinema","karaoke-chaos","street-food-walk","2am-deep-talks","craft-and-chill","sunrise-trek"];
+const moodCover = (index:number) => (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/template-covers/"+moodCovers[index]+"/1.webp";
 const activities = [
   ["Sport","🏸","Badminton","sports"],["Games","🎲","Board games","games"],
   ["Movies","🍿","Movie night","film"],["Party","🎤","Karaoke night","night"],
@@ -115,7 +119,7 @@ export function RequestPlan(){
     finally{setBusy(false)}
   }
   return <section id="request-plan"><h2>Request your plan</h2><p>Missing something? Pick a mood or tell us your idea.</p>
-    <div className="moods-grid">{activities.map(([name,icon,title])=><button type="button" disabled={busy} key={name} aria-pressed={title===value} onClick={()=>{setValue(title);setMessage("");input.current?.focus({preventScroll:true})}}><span aria-hidden="true">{icon}</span>{name}</button>)}</div>
+    <div className="moods-grid">{activities.map(([name,icon,title],index)=><button type="button" disabled={busy} key={name} aria-pressed={title===value} onClick={()=>{setValue(title);setMessage("");input.current?.focus({preventScroll:true})}}><span aria-hidden="true">{icon}<img className="mood-picture" src={moodCover(index)} {...responsiveImage(moodCover(index),"(max-width: 639px) 21vw, 120px")} alt="" loading="lazy" decoding="async" /></span>{name}</button>)}</div>
     <form onSubmit={send}><input ref={input} disabled={busy} aria-label="Your plan idea" value={value} onChange={e=>{setValue(e.target.value);setMessage("")}} placeholder="Or say it: football at night" maxLength={80}/><button disabled={busy}>{busy?"Sending…":"Request"}</button></form>
     <div role="status">{message}</div>
   </section>;
@@ -137,7 +141,7 @@ function Shelf({title,caption,href,tiles,wide=false}:{title:string;caption:strin
   </section>
 }
 
-export function PlanShelves({events,today}:{events:MeetEvent[];today:Date}){
+export function PlanShelves({events,today,afterShelves}:{events:MeetEvent[];today:Date;afterShelves?:ReactNode}){
   const {city}=useApp();
   const {events:paths}=usePublicContentPaths();
   const {rows}=useHostedMemories(city || undefined);
@@ -156,6 +160,7 @@ export function PlanShelves({events,today}:{events:MeetEvent[];today:Date}){
     <Shelf title={weekend.length?"Next weekend":"Next weekend · Ideas"} caption={weekend.length?"Make room in your weekend.":"Pick a favourite and help us choose what happens next."} href={weekend.length?"/events/?when=next":"/swipe/"} tiles={weekend.length?weekend.map(toTile):suggestions.slice(18,27)}/>
     <Shelf title="Everyone wanted in" caption="A look back at hosted meetups." href="/past/" tiles={past.length?past:[{title:"Gouransh Is Live",image:music[0],detail:"Bhilwara · 6 Dec",past:true,href:"/past/?diary="+GOURANSH_LIVE_PLAN_REF},{title:"Bhilwara meetups",image:bhilwaraMeetupPhotos[0],detail:"Community photos",past:true,href:"/past/"}]}/>
     <Shelf wide title="More to do around the city" caption={"Explore ideas for "+cityName(city)+"."} href="/swipe/" tiles={cityIdeas.length?cityIdeas:suggestions}/>
+    {afterShelves}
     <section className="feed-end"><h2>That’s all for now</h2><p>Help us pick what happens next.</p><Link href="/swipe/">Swipe to choose a plan →</Link></section>
   </>;
 }

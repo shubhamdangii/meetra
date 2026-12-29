@@ -850,6 +850,14 @@ export function useLaptopLanding() {
   return useSyncExternalStore(subscribeLaptop, laptopSnapshot, serverLaptopSnapshot);
 }
 
+const PHONE_FEED_QUERY = "(max-width: 639px)";
+function subscribePhoneFeed(callback: () => void) {
+  const media = window.matchMedia(PHONE_FEED_QUERY);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const phoneFeedSnapshot = () => window.matchMedia(PHONE_FEED_QUERY).matches;
+
 export function LandingDiscovery() {
   const { city } = useApp();
   return <CityFeed key={city} />;
@@ -902,6 +910,7 @@ function CityFeed() {
   const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
   const desktop = useLaptopLanding();
+  const phone = useSyncExternalStore(subscribePhoneFeed, phoneFeedSnapshot, serverLaptopSnapshot);
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState("all");
   const [category, setCategory] = useState("all");
@@ -920,7 +929,7 @@ function CityFeed() {
   const allHref = "/events/" + (params.size ? "?"+params : "");
   const reset = () => {setQuery(""); setCategory("all"); setWhen("all");};
   return <>
-    <PeopleStrip events={list} />
+    {!phone && <PeopleStrip events={list} />}
     <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(allHref);}}>
         <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -958,7 +967,7 @@ function CityFeed() {
       <Link className="all-plans" href={allHref}>{filtered.length === 1 ? "See 1 plan" : filtered.length ? "See all "+filtered.length+" plans" : "Explore plans"} ›</Link>
     </section>
     <RequestPlan />
-    {ready && <PlanShelves events={list} today={today} />}
+    {ready && <PlanShelves events={list} today={today} afterShelves={phone ? <PeopleStrip events={list} /> : undefined} />}
   </>;
 }
 
