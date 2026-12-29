@@ -4,9 +4,9 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to review the unified green gradient and homepage scrolling polish on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=6bca652). The side photo carousels are approved as they were and should remain unchanged.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/6bca6525492944a4695dc147eae14cd9303ad7bb) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
-- Production and Design 1 remain unchanged. No database changes.
+- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=40bcdab). Restore the exact original forest/olive green gradient, not emerald; use one continuous viewport backdrop. The sticky header must remain transparent in the side gutters and never hide or intercept the approved floating photo carousels. The white feed and navigation overlap the backdrop, and the rounded edge and floating search remain intact.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/40bcdabb1804e0536d21a7a2bdad62fe046d87ed) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts.
 
 ## How to maintain this file
 
@@ -103,3 +103,14 @@ CONTINUE • Review the corrected homepage before starting the next page.
 - CONTINUE • The existing four-account staging login audit still times out. Authenticated journeys remain unverified. PENDING • Shubham's visual review and physical device checks. No production deployment.
 
 CONTINUE • Wait for Shubham’s visual review. Address only his feedback before proceeding to the next page.
+
+### 30 December 2026 • Shubham • Restore original green gradient and unblock side carousels
+
+- Reproduced the reported issue on the published normal staging site at 1366px and 1900px. The full-width sticky header was painting across the side gutters and intercepting photo interactions; the newest palette was emerald instead of the original branding.
+- COMPLETED • Restored exact original gradient stops and original forest/leaf tokens from revision 0d1fd0f. The backdrop remains viewport-fixed. Restricted the sticky gradient backing to the central feed width and removed gutter pointer interception. Preserved all side photos, carousel positions, content, animation, navigation and search behavior. Changes are confined to homepage CSS and the existing UI smoke test.
+- COMPLETED • Local optimized production build and TypeScript compilation, staging search export audit, 131 unit tests (one skipped), homepage regression checks at 320/390/768/1366px and interaction checks at 320/390/768/1024/1366/1900px. Added original gradient, transparent header and side photo hit-testing assertions while scrolling down and back up.
+- COMPLETED • [Normal staging run](https://github.com/shubhamdangii/meetra-staging/actions/runs/52592669792) build, isolated browser/booking regression and deployment passed. Confirmed published source 40bcdabb1804e0536d21a7a2bdad62fe046d87ed. Real browser scroll checks at 390/768/1366/1900px (20 positions) passed, with both side rails unobstructed on desktop, no reported console/network errors, and before/after screenshots reviewed. Separate Design 1 and associated QA assets byte-identical.
+- CONTINUE • The post-deploy authenticated audit still reports 25-second login timeouts for admin, subadmin, host and user. Role journeys and physical devices remain unverified. No production deployment, database changes, customer notifications or real payments.
+- PENDING • Shubham's visual approval. Do not change the original green palette, side photo carousels or other homepage sections without a specific request.
+
+CONTINUE • Review the normal staging homepage with Shubham before proceeding to another page.
