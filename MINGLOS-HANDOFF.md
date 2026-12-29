@@ -4,10 +4,10 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=c5cf432). The original forest/olive green gradient is locked. The side photo carousels remain unchanged and fully visible. Both rounded white-panel corners now blend into the one continuous green backdrop without visible vertical or horizontal mask seams. Do not restore panel shadows that create a visible sticky-header boundary.
+- CONTINUE • Shubham to visually review Montserrat headings, Urbanist text, the sliding glass navigation and subtle original logo motion alongside both rounded corners and the tab title on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=ab36e3b). The logo motion is an original preview based on the still reference. The original forest/olive green gradient is locked. The side photo carousels remain unchanged and fully visible. Both rounded white-panel corners now blend into the one continuous green backdrop without visible vertical or horizontal mask seams. Do not restore panel shadows that create a visible sticky-header boundary.
 - COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/c5cf432d3f0c62ae0376afa16a46943d68597b56) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
-- Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/ab36e3b29a3c100b9fdedd1e564fc1501a5c5dbc) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts. The audit also flags the intentional homepage font difference from production.
 
 ## How to maintain this file
 
@@ -135,3 +135,14 @@ CONTINUE • Await Shubham's visual check of both corners, then continue the hom
 - CONTINUE • The separate [post-deployment audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52598391857/job/162761408154) again hit 25-second login timeouts for admin, subadmin, host and user. Authenticated journeys remain unverified. Physical device checks and visual sign-off are pending.
 
 CONTINUE • Shubham to review the homepage corners and tab title on normal staging. Keep the login audit open and wait for approval before starting another page.
+
+### 30 December 2026 • Shubham • Homepage type, glass navigation and logo motion
+
+- CONTINUE • Keep the homepage review open. Shubham to check the type, sliding highlight and logo motion along with the existing corner and tab title review. Only a still reference was available for the animation. The approved logo asset, green gradient and side photos remain in place.
+- COMPLETED • Resumed the existing [normal staging run](https://github.com/shubhamdangii/meetra-staging/actions/runs/52602479470) for [meetra staging ab36e3b](https://github.com/shubhamdangii/meetra/commit/ab36e3b29a3c100b9fdedd1e564fc1501a5c5dbc). Verified the published revision in ui-version.txt and the [normal preview](https://shubhamdangii.github.io/meetra-staging/?v=ab36e3b). The deployed commit adds self-hosted Montserrat and Urbanist in layout.tsx, homepage styles and reduced motion in home-feed.css, a single sliding indicator in Chrome.tsx and regression coverage in ui-ux-audit.mjs.
+- COMPLETED • CI type check, 131 unit tests with one skipped, build, 15 isolated booking browser scenarios and deploy passed. Local optimized build, search export audit and homepage interactions at 320/390/768/1366px passed with synthetic responses, including rounded edge and side photo checks. Local horizontal navigation swipes passed at 320 and 390px.
+- COMPLETED • Published Chromium checks at 320/390/768/1024/1366/1900px confirmed the loaded font faces, actual intermediate positions of the same sliding indicator, anchor selection, touch or keyboard controls, reduced motion, green backdrop and no horizontal page overflow. No reported Chromium console or HTTP errors. Local iPhone WebKit emulation at 390px initially sampled too early. Retesting through transition end confirmed movement and alignment. WebKit reports the existing unsupported interactive-widget viewport setting. Compared before/after screenshots at 390/768/1366px. Separate design revision, Design 1 HTML/CSS/JS and three QA assets matched the prior release.
+- CONTINUE • The [post-deploy audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52602479470/job/162774827461) failed separately. Admin, subadmin, host and user logins each timed out after 25 seconds, blocking the signed-in browser checks. The 390px and 1366px homepage comparisons also flagged the approved staging Urbanist font against production Inter. Keep both findings visible. No changes to the audit, login, database or production. No real notifications or payments.
+- PENDING • Shubham’s visual approval and physical device checks.
+
+CONTINUE • Review the glass navigation, fonts, logo motion, corners and tab title with Shubham on normal staging. Keep authenticated QA open. Wait for approval before moving to another page or production.
