@@ -97,6 +97,13 @@ try {
        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
        await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      }
+     if (width===390 || width===1366) {
+       await p.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
+       const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions'});
+       await expect(dismiss).toBeVisible({timeout:7500});
+       await dismiss.click();
+       await expect(p.locator('body')).not.toHaveCSS('overflow','hidden');
+     }
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
  });

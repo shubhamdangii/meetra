@@ -54,20 +54,19 @@ export default async function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
       <SideStories />
+      <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below plan-stage">
         <div className="plan-sheet">
           <Suspense fallback={<div aria-hidden="true" style={{ minHeight: 480 }} />}><LandingDiscovery /></Suspense>
           <details className="home-more" id="community">
             <summary>More from Minglos · Hosts, community, games and how it works</summary>
             <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
-            <Suspense fallback={null}><WeekendScrollCard /></Suspense>
             <div className="landing-below">
               <Suspense fallback={null}><CommunityDiscovery /></Suspense>
               <Suspense fallback={null}><FamiliarFaces /></Suspense>
               <Suspense fallback={null}><LaptopCategories /></Suspense>
               <Suspense fallback={null}><PriceRows /></Suspense>
               <Suspense fallback={null}><TripBanner /></Suspense>
-
 
               <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
                 <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
