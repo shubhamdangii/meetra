@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { cityName } from "@/lib/events";
-import { discoverPlans } from "@/lib/discover-catalog";
+import { discoverPlans, sessionId } from "@/lib/discover-catalog";
 import { store } from "@/lib/store";
 import { useTribes } from "../CommunityDiscovery";
 import { tribeScore, isSoloEvent } from "@/lib/tribes";
@@ -28,20 +28,6 @@ type Direction = "right" | "left";
 type Plan = { category?:string; id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
-const memoryIds = new Map<string, string>();
-const memoryOwners = new Map<string, string>();
-function sessionId(scope: string) {
-  const key = `minglos-discover-device-${scope}`;
-  let id = store.get<string>(key, "") || memoryIds.get(key);
-  const guestKey = "minglos-discover-device-visitor";
-  const guest = store.get<string>(guestKey, "") || memoryIds.get(guestKey) || "";
-  if (!id && scope !== "visitor" && guest && !(store.get<string>(`minglos-device-owner-${guest}`, "") || memoryOwners.get(guest))) id = guest;
-  if (scope === "visitor" && id && (store.get<string>(`minglos-device-owner-${id}`, "") || memoryOwners.get(id))) id = undefined;
-  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) id = crypto.randomUUID();
-  if (scope !== "visitor") { store.set(`minglos-device-owner-${id}`, scope); memoryOwners.set(id,scope); }
-  memoryIds.set(key, id); store.set(key, id); return id;
-}
-
 function validChoices(value: unknown): Record<string, Choice> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([id, choice]) => id !== "__proto__" && id !== "constructor" && id !== "prototype" && choice && typeof choice === "object" && ["left","right"].includes(choice.direction) && ["button","gesture"].includes(choice.source)));
@@ -213,6 +199,8 @@ function SwipeSession() {
   }, [key, scope, auth.client]);
   useEffect(() => { setHistory([]); setMessage(""); }, [city]);
 
+  const [requestedIdea,setRequestedIdea] = useState<string|null>(null);
+  useEffect(()=>setRequestedIdea(new URLSearchParams(window.location.search).get("idea")),[]);
   const plans = useMemo<Plan[]>(() => discoverPlans(city), [city]);
   const refsKey = plans.map(p => p.id).join("|");
   const refs = useMemo(() => (refsKey ? refsKey.split("|") : []), [refsKey]);
@@ -239,7 +227,7 @@ function SwipeSession() {
     document.addEventListener("visibilitychange",refresh);
     return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
   }, [refs,revision,auth.client]);
-  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items]);
+  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>Number(b.id===requestedIdea)-Number(a.id===requestedIdea) || tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items, requestedIdea]);
   const top = remaining[0];
   const topId = useRef(top?.id); topId.current=top?.id;
   function remember(id: string, choice?: Choice) {

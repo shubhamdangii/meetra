@@ -12,11 +12,13 @@ import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import PastExperiences from "@/components/PastExperiences";
 import { Hosts, HowItWorks, LandingDiscovery, LaptopCategories, PriceRows, SwapHero, TripBanner } from "@/components/Home";
-import { DeferredHomepageReviews, DeferredHomepageTrending } from "@/components/DeferredHomepageSections";
+import { DeferredHomepageTrending } from "@/components/DeferredHomepageSections";
 import { HomepageTrendingPromo } from "@/components/HomepageTrendingPromo";
 import { DEFAULT_TRENDING_GAME, trendingGame } from "@/lib/trending-games";
 import { Reveal } from "@/components/ui";
 import "./landing-desktop.css";
+import "./home-feed.css";
+import { SideStories } from "@/components/HomeSections";
 import { NotHost } from "@/components/host/useIsHost";
 
 const STEPS = [
@@ -51,48 +53,51 @@ export default async function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
+      <SideStories />
       <div className="landing-below plan-stage">
         <div className="plan-sheet">
           <Suspense fallback={<div aria-hidden="true" style={{ minHeight: 480 }} />}><LandingDiscovery /></Suspense>
+          <details className="home-more" id="community">
+            <summary>More from Minglos · Hosts, community, games and how it works</summary>
+            <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
+            <Suspense fallback={null}><WeekendScrollCard /></Suspense>
+            <div className="landing-below">
+              <Suspense fallback={null}><CommunityDiscovery /></Suspense>
+              <Suspense fallback={null}><FamiliarFaces /></Suspense>
+              <Suspense fallback={null}><LaptopCategories /></Suspense>
+              <Suspense fallback={null}><PriceRows /></Suspense>
+              <Suspense fallback={null}><TripBanner /></Suspense>
+
+
+              <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
+                <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
+                <HowItWorks items={STEPS} />
+                <p><Link href="/guides/">First meetup, booking and local event guides →</Link></p>
+              </section>
+
+              <PastExperiences />
+              <section className="wrap home-hosts-section">
+                <Reveal className="band hosts-band">
+                  <div className="sec-head">
+                    <div><h2 className="h2">Meet your <span className="serif">hosts.</span></h2><p>Meet the verified people bringing your city together.</p></div>
+                    <Link className="btn btn-white" href="/hosts/">All hosts →</Link>
+                  </div>
+                  <Hosts />
+                  <NotHost><div className="home-host-join"><span>Love bringing people together?</span><Link href="/host/">Become a host →</Link></div></NotHost>
+                </Reveal>
+              </section>
+
+              <DeferredHomepageTrending>
+                <HomepageTrendingPromo game={trendingGame(DEFAULT_TRENDING_GAME)!} />
+              </DeferredHomepageTrending>
+              <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
+                <h2 id="laptop-final-heading">Your next connection starts here.</h2>
+                <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
+              </section>
+            </div>
+          </details>
           <Suspense fallback={null}><GiftSurprise /></Suspense>
         </div>
-      </div>
-      {/* Keep the public first photo visible while a returning visitor's city resolves. */}
-      <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
-      <Suspense fallback={null}><WeekendScrollCard /></Suspense>
-      <div className="landing-below">
-        <Suspense fallback={null}><CommunityDiscovery /></Suspense>
-        <Suspense fallback={null}><FamiliarFaces /></Suspense>
-        <Suspense fallback={null}><LaptopCategories /></Suspense>
-        <Suspense fallback={null}><PriceRows /></Suspense>
-        <Suspense fallback={null}><TripBanner /></Suspense>
-        <DeferredHomepageReviews />
-
-        <section className="wrap sec" id="how" style={{ scrollMarginTop: "8rem" }}>
-          <h2 className="h2 how-h">Solo to <span className="serif">squad</span> in 3 steps.</h2>
-          <HowItWorks items={STEPS} />
-          <p><Link href="/guides/">First meetup, booking and local event guides →</Link></p>
-        </section>
-
-        <PastExperiences />
-        <section className="wrap home-hosts-section">
-          <Reveal className="band hosts-band">
-            <div className="sec-head">
-              <div><h2 className="h2">Meet your <span className="serif">hosts.</span></h2><p>Meet the verified people bringing your city together.</p></div>
-              <Link className="btn btn-white" href="/hosts/">All hosts →</Link>
-            </div>
-            <Hosts />
-            <NotHost><div className="home-host-join"><span>Love bringing people together?</span><Link href="/host/">Become a host →</Link></div></NotHost>
-          </Reveal>
-        </section>
-
-        <DeferredHomepageTrending>
-          <HomepageTrendingPromo game={trendingGame(DEFAULT_TRENDING_GAME)!} />
-        </DeferredHomepageTrending>
-        <section className="wrap laptop-final" aria-labelledby="laptop-final-heading">
-          <h2 id="laptop-final-heading">Your next connection starts here.</h2>
-          <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
-        </section>
       </div>
     </>
   );

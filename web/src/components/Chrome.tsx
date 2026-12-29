@@ -611,13 +611,22 @@ export function Header() {
         <div className="wrap nav">
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
-            {LINKS.filter((l) => !MORE_KEYS.includes(l.key) && !(home && l.key === "saved")).map((l) => (
+            {home ? <>
+              <Link href="#deck" aria-current="page">Plans</Link>
+              <Link href="/swipe/">Ideas</Link>
+              <Link href="#around-city">Things to do</Link>
+              <Link href="/games/">Games</Link>
+              <Link href="/guides/">Guides</Link>
+              <Link href="/partners/">Partner</Link>
+              <Link href={hostSt === "active" ? HOST_DASHBOARD : "/host/"}>{hostSt === "active" ? "Host Dashboard" : "Host"}</Link>
+              <Link href="/about/">About</Link>
+            </> : LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
               </Link>
             ))}
-            <MoreMenu active={active} />
+            {!home && <MoreMenu active={active} />}
           </nav>
           <div className="nav-right">
             {!(path ?? "").startsWith("/admin") && <CityPicker />}

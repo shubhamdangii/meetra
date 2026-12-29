@@ -481,6 +481,8 @@ const CircularCarousel = ({
       const minimumFit = Math.min(1, s.minCardWidth / s.cardW, width / s.cardW, height / s.cardH);
       const fit = Math.max(wholeRingFit, minimumFit);
       state.fit = fit;
+      // Fit nine separate cards on large screens and crop the outer pairs on phones.
+      if (s.layout.fan) state.fanSpacing = clamp(rect.width / (6.8 * s.cardW * fit), 0.96, 1.04);
       state.shift = -((minY + maxY) / 2) * fit - room / 2;
       state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
       stage.style.perspective = `${P}px`;
@@ -625,7 +627,7 @@ const CircularCarousel = ({
           const offset = wrap(base + angle) / s.step;
           const distance = Math.abs(offset);
           const side = clamp(offset, -1, 1);
-          const x = s.cardW * (offset * 0.525 + side * 0.055);
+          const x = s.cardW * ((offset * (1 + 0.073 * distance) + side * 0.04) * state.fanSpacing);
           const edge = Math.min(5, s.count / 2);
           card.style.transform = `translate3d(${x}px,0,${-distance * 116}px) rotateY(${side * -28}deg)`;
           card.style.opacity = String(clamp((edge - distance) * 2, 0, 1));

@@ -1,4 +1,5 @@
 "use client";
+import { PeopleStrip, PlanActions, PlanShelves, RequestPlan } from "./HomeSections";
 import {CityCarousel} from "./CityCarousel";
 import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
@@ -680,6 +681,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     onClickCapture={primeCarouselSound} onKeyDownCapture={primeCarouselSound}
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
     <div className={desktop ? "laptop-plan-ring" : "deck-fan deck-circular"}>
+      {event && <PlanActions event={event} />}
       <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
           src: item.kind==="event" && item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
@@ -688,7 +690,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset="fan" intro="none" cardWidth={desktop ? 246 : 218} minCardWidth={180} aspectRatio={0.88}
+        preset="fan" intro="none" cardWidth={desktop ? 166 : 160} minCardWidth={148} aspectRatio={0.88}
         gap={4} curve={0} tilt={0} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor="#fff"
         controllerRef={carousel} ariaLabel="Meetups and plan ideas"
@@ -732,37 +734,6 @@ function useLandingCarouselCounts(cards: LandingCard[], now: number) {
   return usePlanCounts(refs);
 }
 
-export function Deck() {
-  const [preview, near] = useNearby<HTMLDivElement>(80);
-  const { catalogError, customLoaded, city } = useApp();
-  const { ready, list, today } = useCityPlans();
-  const [when, setWhen] = useState("all");
-  const candidates = list;
-  const now = useEventPhaseClock(candidates);
-  const prefs = useTribes();
-  const cards = useMemo(() => near && ready && customLoaded ? landingCards(filterLandingEvents(candidates, today, now, "", "all", when, true), now, when === "all", prefs.items) : [], [near, ready, customLoaded, candidates, today, now, when, prefs.items]);
-  const counts = useLandingCarouselCounts(cards, now);
-  return <section className="deck-sec" id="deck">
-    <div className="wrap">
-      <div className="deck-head">
-        <span className="eyebrow">This week&apos;s hand</span>
-        <h2 className="h2">Deal me <span className="serif">in</span></h2>
-      </div>
-      <div className="deck-tabs" role="tablist" aria-label="When">
-        {WHENS.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={when === value}
-          className={`pill ${when === value ? "on" : ""}`} onClick={() => { setWhen(value); buzz(); }}>{label}</button>)}
-      </div>
-      {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button className="pill" onClick={() => location.reload()}>Retry</button></div>
-        : !ready || !customLoaded || !near ? <div ref={preview} className="deck-fan deck-preview"><div className="skeleton deck-skel" /></div>
-        : !cards.length ? <div className="deck-empty"><Empty title="No plans for these dates."><Link prefetch={false} href="/events/">See every plan</Link></Empty></div>
-        : <LandingCarouselRail key={`${city}:${when}:${cards.map(card => card.id).join("|")}`}
-            cards={cards} related={list} today={today} counts={counts} now={now} />}
-      <div className="more-row"><Link prefetch={false} className="btn btn-white" href="/events/">See all meetups</Link></div>
-    </div>
-  </section>;
-}
-
-/* ---------- moods: big editorial lines, one per kind of plan that is on now ---------- */
 export function Moods() {
   const { ready, list } = useCityPlans();
   const rows = useMemo(() => {
@@ -867,44 +838,6 @@ export function HostBandPhoto() {
    ========================================================= */
 
 /* ---------- search + kinds of plans: sticks under the header while you scroll ---------- */
-const QUICK_CATS = ["food", "games", "sports", "night", "outing", "trips", "art", "music"];
-export function PlanSearch() {
-  const { list: cityPlans } = useCityPlans();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
-  const list = cityPlans.filter(e => isExploreEvent(e, now));
-  const router = useRouter();
-  const [q, setQ] = useState("");
-  const counts = useMemo(() => { const m: Record<string, number> = {}; for (const e of list) m[e.cat] = (m[e.cat] ?? 0) + 1; return m; }, [list]);
-  const cats = QUICK_CATS.filter((c) => counts[c]);
-  return (
-    <>
-      <div className="plan-search">
-        <div className="wrap">
-          <form className="srch-bar" role="search" onSubmit={(ev) => { ev.preventDefault(); const t = q.trim(); router.push(t ? `/events/?q=${encodeURIComponent(t)}` : "/events/"); }}>
-            <svg className="ps-ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <label className="sr" htmlFor="ps-q">Search plans</label>
-            <input id="ps-q" type="search" placeholder="Search plans" value={q} onChange={(ev) => setQ(ev.target.value)} enterKeyHint="search" />
-            {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("ps-q")?.focus(); }}>×</button>}
-            <button type="submit" className="btn btn-sun btn-sm">Search</button>
-            <Link prefetch={false} href="/saved/" className="ps-btn" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
-          </form>
-        </div>
-      </div>
-        {cats.length > 0 && (
-        <div className="wrap ps-cats-wrap">
-            <nav className="ps-cats" aria-label="Kinds of plans">
-              <Link prefetch={false} href="/events/" className="ps-cat on">All <small>{list.length}</small></Link>
-              {cats.map((c) => <Link prefetch={false} key={c} href={`/events/?cat=${c}`} className="ps-cat">{CAT_LABEL[c] ?? c} <small>{counts[c]}</small></Link>)}
-            </nav>
-        </div>
-      )}
-    </>
-  );
-}
-const CAT_LABEL: Record<string, string> = { food: "Food & cafés", games: "Games & talk", sports: "Sports", night: "Nightlife", outing: "City outings", trips: "Trips", art: "Art", music: "Music" };
-
-/* Desktop-only landing discovery. Mobile/tablet retain the original search and deck. */
 const LAPTOP_QUERY = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 function subscribeLaptop(callback: () => void) {
   const media = window.matchMedia(LAPTOP_QUERY);
@@ -918,63 +851,73 @@ export function useLaptopLanding() {
 }
 
 export function LandingDiscovery() {
-  const laptop = useLaptopLanding();
-  return laptop ? <DesktopDiscovery /> : <>
-    <div className="laptop-discovery-placeholder wrap" aria-hidden="true">
-      <div className="skeleton laptop-search-skeleton" />
-      <div className="laptop-event-grid">{[0, 1, 2].map(i => <div className="skeleton laptop-event-skeleton" key={i} />)}</div>
-    </div>
-    <PlanSearch /><Deck />
-  </>;
+  const { city } = useApp();
+  return <CityFeed key={city} />;
 }
 
-function DesktopDiscovery() {
+function CityFeed() {
   const { ready, list, today } = useCityPlans();
   const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
+  const desktop = useLaptopLanding();
   const [query, setQuery] = useState("");
   const [when, setWhen] = useState("all");
   const [category, setCategory] = useState("all");
+  const filters = useRef<HTMLDialogElement>(null);
   const now = useEventPhaseClock(list);
-  const categories = (CATEGORIES as { id: string; label: string; icon: string }[]).filter(c => c.id !== "all" && list.some(e => e.cat === c.id));
-  const filtered = useMemo(() => filterLandingEvents(list, today, now, query, category, when, true), [list, today, now, query, category, when]);
   const prefs = useTribes();
-  const cards = useMemo(() => landingCards(filtered, now, !query.trim() && category === "all" && when === "all", prefs.items), [filtered, now, query, category, when, prefs.items]);
-  const counts = useLandingCarouselCounts(cards, now);
+  const categories = (CATEGORIES as {id:string; label:string}[]).filter(c => c.id !== "all" && (["games","sports","food","art","outing"].includes(c.id) || list.some(e=>e.cat===c.id)));
+  const filtered = filterLandingEvents(list,today,now,query,category,when,true);
+  const defaults = !query.trim() && category==="all" && when==="all";
+  const cards = landingCards(filtered,now,defaults,prefs.items);
+  const counts = useLandingCarouselCounts(cards,now);
   const params = new URLSearchParams();
-  if (query.trim()) params.set("q", query.trim());
-  if (when !== "all") params.set("when", when);
-  if (category !== "all") params.set("cat", category);
-  const allHref = "/events/?" + params.toString();
-  const reset = () => { setQuery(""); setWhen("all"); setCategory("all"); };
-  return <section className="wrap laptop-discovery" id="deck" aria-labelledby="laptop-upcoming">
-    <div className="laptop-search-panel">
-      <form className="laptop-search-form" role="search" onSubmit={ev => { ev.preventDefault(); router.push(allHref); }}>
-        <label className="laptop-search-field">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-          <span className="sr">Search meetups</span>
-          <input type="search" placeholder="Search plans" value={query} onChange={ev => setQuery(ev.target.value)} />
-        </label>
-        <label className="laptop-date"><span className="sr">Select date</span><select value={when} onChange={ev => setWhen(ev.target.value)}>
-          <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option>
-        </select></label>
-        <button className="btn btn-sun btn-sm" type="submit">Search <Arrow /></button>
-        <Link prefetch={false} className="laptop-saved" href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg></Link>
+  if (query.trim()) params.set("q",query.trim());
+  if (when !== "all") params.set("when",when);
+  if (category !== "all") params.set("cat",category);
+  const allHref = "/events/" + (params.size ? "?"+params : "");
+  const reset = () => {setQuery(""); setCategory("all"); setWhen("all");};
+  return <>
+    <PeopleStrip events={list} />
+    <div className="feed-search">
+      <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(allHref);}}>
+        <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+        <input type="search" aria-label="Search plans" placeholder="Search plans" value={query} onChange={ev=>setQuery(ev.target.value)} />
+        <button type="button" aria-label="Plan filters" aria-haspopup="dialog" onClick={()=>{filters.current?.querySelector("form")?.reset();filters.current?.showModal()}}><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+        <Link href="/saved/" aria-label="Saved plans"><svg viewBox="0 0 24 24"><path d="M12 21S2 15 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 7-10 13-10 13Z"/></svg></Link>
       </form>
-      <div className="laptop-filters" role="group" aria-label="Meetup categories" style={{ "--filter-columns": Math.ceil((categories.length + 2) / Math.ceil((categories.length + 2) / 6)) } as CSSProperties}>
-        <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")}>All meetups</button>
-        <Link prefetch={false} className="free-quick-filter" href={"/events/?price=free&booking=open"}>Free events</Link>
-        {categories.map(c => <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{c.label}</button>)}
-      </div>
     </div>
-    <div className="laptop-section-heading"><h2 id="laptop-upcoming">Deal me in</h2><Link prefetch={false} href={allHref}>View all meetups <Arrow /></Link></div>
-    {catalogError ? <div className="laptop-empty" role="alert">Meetups couldn’t load. <button className="btn btn-white btn-sm" onClick={() => location.reload()}>Retry</button></div>
-      : !ready || !customLoaded ? <div className="laptop-event-grid" role="status" aria-label="Loading meetups">{[0,1,2].map(i => <div key={i} className="skeleton laptop-event-skeleton" />)}</div>
-      : cards.length ? <LandingCarouselRail desktop
-        key={JSON.stringify([city, query.trim(), when, category, cards.map(card => card.id)])}
-        cards={cards} related={list} today={today} counts={counts} now={now}
-      /> : <div className="laptop-empty"><b>No upcoming meetups match your filters.</b><button type="button" className="btn btn-white btn-sm" onClick={reset}>Clear filters</button></div>}
-  </section>;
+    <dialog ref={filters} className="feed-dialog" aria-label="Filter plans">
+      <form method="dialog" key={when+category} onSubmit={ev=>{
+        ev.preventDefault();
+        filters.current?.close();
+        if((ev.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="apply"){
+          const values=new FormData(ev.currentTarget); setWhen(String(values.get("when")));setCategory(String(values.get("cat")));
+        }
+      }}>
+        <button className="close-filter" aria-label="Close filters">×</button><h2>Filter plans</h2>
+        <label>When<select name="when" defaultValue={when}>{[...WHENS,["week","This week"],["next","Next week"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        <label>Activity<select name="cat" defaultValue={category}><option value="all">All activities</option>{categories.map(c=><option value={c.id} key={c.id}>{c.label}</option>)}</select></label>
+        <button type="button" onClick={()=>{reset();filters.current?.close();}}>Clear filters</button>
+        <button className="btn btn-sun" value="apply">Apply filters</button>
+      </form>
+    </dialog>
+    <section id="deck" className="feed-deck">
+      <div className="feed-tabs" role="group" aria-label="Browse plans">
+        {WHENS.map(([v,label])=><button key={v} aria-pressed={v==="all"?defaults:when===v} onClick={()=>v==="all"?reset():setWhen(when===v?"all":v)}>{label}</button>)}
+        {categories.map(c=><button key={c.id} aria-pressed={category===c.id} onClick={()=>setCategory(c.id===category?"all":c.id)}>{c.label}</button>)}
+        <Link href="/events/?price=free&booking=open">Free events</Link>
+      </div>
+      <div className="feed-heading"><h2>{defaults ? filtered.length ? (filtered.every(e=>e.day<=6) ? "Plans this week" : "Upcoming plans") : "Plan ideas" : "Matching plans"}</h2><Link href={allHref}>See all</Link></div>
+      {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
+        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading plans"/>
+        : cards.length ? <LandingCarouselRail key={JSON.stringify([when,category,cards.map(c=>c.id)])} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
+        : <div className="deck-empty">No matching plans. <button onClick={reset}>Clear filters</button></div>}
+      <Link className="all-plans" href={allHref}>{filtered.length === 1 ? "See 1 plan" : filtered.length ? "See all "+filtered.length+" plans" : "Explore plans"} ›</Link>
+    </section>
+    <RequestPlan />
+    {ready && <PlanShelves events={list} today={today} />}
+  </>;
 }
 
 function LandingSeatCount({ event, counts }: { event: MeetEvent; counts: ReadonlyMap<string, PlanCount> }) {
