@@ -19,8 +19,8 @@ async function open(ctx, path) {
   assert.ok(response?.ok(), 'Page unavailable: '+path);
   return page;
 }
-async function context(width, mock = local, hasTouch = false) {
-  const ctx=await browser.newContext({hasTouch,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1) {
+  const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -46,7 +46,7 @@ async function context(width, mock = local, hasTouch = false) {
 try {
  for (const width of [320,390,768,1366]) await check('Homepage plan controls at '+width+'px',async()=>{
    const touch=width<1024;
-   const ctx=await context(width,true,touch);
+   const ctx=await context(width,true,touch,width>=1100?1.25:1);
    try {
      const p=await open(ctx,'');
      const deck=p.locator('#deck');
@@ -138,16 +138,21 @@ try {
        const edge=await p.evaluate(()=>{
          const panel=document.querySelector('.plan-sheet').getBoundingClientRect();
          const h=document.querySelector('.home-header').getBoundingClientRect();
-         return {left:panel.left,right:panel.right,bottom:h.bottom};
+         return {left:panel.left,right:panel.right,bottom:h.bottom,scale:devicePixelRatio};
        });
        const {data,info}=await sharp(await p.screenshot()).removeAlpha().raw().toBuffer({resolveWithObject:true});
-       const rgb=(x,y)=>Array.from(data.subarray((Math.floor(y)*info.width+Math.floor(x))*info.channels,(Math.floor(y)*info.width+Math.floor(x))*info.channels+3));
+       const rgb=(x,y)=>{
+         const offset=(Math.floor(y*edge.scale)*info.width+Math.floor(x*edge.scale))*info.channels;
+         return Array.from(data.subarray(offset,offset+3));
+       };
        for(const x of [edge.left,edge.right]){
          const rows=[-28,-22,-16,-10].map(offset=>edge.bottom+offset);
          const maxJump=rows.map(y=>Math.max(...rgb(x-3,y).map((v,i)=>Math.abs(v-rgb(x+3,y)[i]))));
          assert.ok(maxJump.reduce((a,b)=>a+b,0)/rows.length<=3,'Visible gradient seam at the sticky header edge');
-         for(const y of [edge.bottom+8,edge.bottom+12,edge.bottom+16,edge.bottom+20]){
-           assert.ok(rgb(x,y)[0]<175,'White panel fringe outside rounded corner');
+         const inside=x===edge.left?1:-1;
+         for(let dy=-2;dy<=20;dy+=1/edge.scale){
+           const y=edge.bottom+dy;
+           assert.ok(rgb(x+inside,y)[0]-rgb(x-5*inside,y)[0]<15,'White panel fringe or horizontal mask seam');
          }
        }
      }

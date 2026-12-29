@@ -19,7 +19,7 @@ body:has(.plan-sheet) {
    Keep the fixed side photos visible and interactive through the outer gutters. */
 body .site-header.home-header { background:transparent; color:white; backdrop-filter:none; pointer-events:none; }
 .home-header.scrolled::before {
-  content:""; position:absolute; inset:0; width:calc(var(--sheet) + 4px); margin-inline:auto;
+  content:""; position:absolute; inset:0 0 -2px; width:calc(var(--sheet) + 4px); margin-inline:auto;
   pointer-events:none; z-index:-1;
 }
 .home-header.scrolled::before,
@@ -30,14 +30,14 @@ body .site-header.home-header { background:transparent; color:white; backdrop-fi
   background-position:center top;
 }
 body .site-header.home-header.scrolled { box-shadow:none; }
-/* Extend the corner mask 2px past each sheet edge to cover fractional-pixel fringes. */
+/* Overlap all mask joins by 2px to avoid thin white seams at fractional display scales. */
 .home-header[data-feed-edge]::after {
-  content:""; position:absolute; top:100%; left:0; right:0; margin-inline:auto;
-  width:calc(var(--sheet) + 4px); height:calc(6px + var(--feed-radius)); pointer-events:none;
+  content:""; position:absolute; top:calc(100% - 2px); left:0; right:0; margin-inline:auto;
+  width:calc(var(--sheet) + 4px); height:calc(8px + var(--feed-radius)); pointer-events:none;
   mask:
-    linear-gradient(#000 0 0) top center/100% 6px no-repeat,
-    radial-gradient(circle at bottom right,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom left/calc(var(--feed-radius) + 2px) var(--feed-radius) no-repeat,
-    radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/calc(var(--feed-radius) + 2px) var(--feed-radius) no-repeat;
+    linear-gradient(#000 0 0) top center/100% 8px no-repeat,
+    radial-gradient(circle at bottom right,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom left/calc(var(--feed-radius) + 2px) calc(var(--feed-radius) + 2px) no-repeat,
+    radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/calc(var(--feed-radius) + 2px) calc(var(--feed-radius) + 2px) no-repeat;
 }
 
 .home-header .nav.wrap { width:var(--sheet); padding-inline:4px; pointer-events:auto; }
