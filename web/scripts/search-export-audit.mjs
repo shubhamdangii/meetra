@@ -20,6 +20,7 @@ for (const p of pages) {
   if(mode==="staging") assert.match(html,/<meta name="robots" content="noindex, nofollow"/);
 }
 const home=read("index.html");
+assert.ok(home.includes("<title>Minglos · "), "Expected a middle dot after Minglos in the homepage title");
 assert.ok(home.includes("/guides/"),"homepage guide link");
 assert.ok(read("partners/index.html").includes("/guides/host-a-meetup/"),"partner hosting guide link");
 assert.ok(schema(home).some(s=>s["@graph"]?.some(x=>x["@type"]==="Organization"&&x.name==="Minglos")));
