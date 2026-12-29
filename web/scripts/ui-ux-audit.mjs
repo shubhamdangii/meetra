@@ -1,6 +1,7 @@
 // Read-only smoke test of a locally served export. Never submit a booking/account form.
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 const base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
 const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
@@ -110,7 +111,8 @@ try {
          const rect=tabs.getBoundingClientRect();
          const overlap=rect.top < bar.bottom-1 && rect.bottom>bar.top && getComputedStyle(tabs).visibility!=='hidden';
          const bodyBg=getComputedStyle(document.body).backgroundImage;
-         const sheet=document.querySelector('.plan-sheet').getBoundingClientRect();
+         const panel=document.querySelector('.plan-sheet');
+         const sheet=panel.getBoundingClientRect();
          const center=getComputedStyle(header,'::before');
          const sidePoints=[...document.querySelectorAll('.story-rail button,.story-rail a')].flatMap(el=>{
            const r=el.getBoundingClientRect();
@@ -121,12 +123,33 @@ try {
            bodyBg.includes('rgb(151, 189, 80)') &&
            getComputedStyle(header).backgroundImage==='none' &&
            getComputedStyle(header).backgroundColor==='rgba(0, 0, 0, 0)' &&
-           center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width)<2 &&
+           center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width-4)<1 &&
+           getComputedStyle(panel).boxShadow==='none' &&
+           Math.abs(parseFloat(getComputedStyle(header,'::after').width)-sheet.width-4)<1 &&
            (innerWidth<1100 || sidePoints.length>0) &&
            sidePoints.every(({x,y})=>document.elementFromPoint(x,y)?.closest('.story-rail')) &&
            getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
            !overlap && (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
        })).toBe(true);
+     }
+     if(width>=1100){
+       // Verify rendered pixels, not just CSS: a shadow or an uncovered subpixel
+       // of the panel must not appear as a vertical stripe on the green backdrop.
+       const edge=await p.evaluate(()=>{
+         const panel=document.querySelector('.plan-sheet').getBoundingClientRect();
+         const h=document.querySelector('.home-header').getBoundingClientRect();
+         return {left:panel.left,right:panel.right,bottom:h.bottom};
+       });
+       const {data,info}=await sharp(await p.screenshot()).removeAlpha().raw().toBuffer({resolveWithObject:true});
+       const rgb=(x,y)=>Array.from(data.subarray((Math.floor(y)*info.width+Math.floor(x))*info.channels,(Math.floor(y)*info.width+Math.floor(x))*info.channels+3));
+       for(const x of [edge.left,edge.right]){
+         const rows=[-28,-22,-16,-10].map(offset=>edge.bottom+offset);
+         const maxJump=rows.map(y=>Math.max(...rgb(x-3,y).map((v,i)=>Math.abs(v-rgb(x+3,y)[i]))));
+         assert.ok(maxJump.reduce((a,b)=>a+b,0)/rows.length<=3,'Visible gradient seam at the sticky header edge');
+         for(const y of [edge.bottom+8,edge.bottom+12,edge.bottom+16,edge.bottom+20]){
+           assert.ok(rgb(x,y)[0]<175,'White panel fringe outside rounded corner');
+         }
+       }
      }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');

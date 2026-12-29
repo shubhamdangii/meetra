@@ -19,7 +19,7 @@ body:has(.plan-sheet) {
    Keep the fixed side photos visible and interactive through the outer gutters. */
 body .site-header.home-header { background:transparent; color:white; backdrop-filter:none; pointer-events:none; }
 .home-header.scrolled::before {
-  content:""; position:absolute; inset:0; width:var(--sheet); margin-inline:auto;
+  content:""; position:absolute; inset:0; width:calc(var(--sheet) + 4px); margin-inline:auto;
   pointer-events:none; z-index:-1;
 }
 .home-header.scrolled::before,
@@ -30,14 +30,14 @@ body .site-header.home-header { background:transparent; color:white; backdrop-fi
   background-position:center top;
 }
 body .site-header.home-header.scrolled { box-shadow:none; }
-/* A stationary gradient mask preserves the rounded edge without clipping and repainting the entire sheet during scroll. */
+/* Extend the corner mask 2px past each sheet edge to cover fractional-pixel fringes. */
 .home-header[data-feed-edge]::after {
   content:""; position:absolute; top:100%; left:0; right:0; margin-inline:auto;
-  width:var(--sheet); height:calc(6px + var(--feed-radius)); pointer-events:none;
+  width:calc(var(--sheet) + 4px); height:calc(6px + var(--feed-radius)); pointer-events:none;
   mask:
     linear-gradient(#000 0 0) top center/100% 6px no-repeat,
-    radial-gradient(circle at bottom right,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom left/var(--feed-radius) var(--feed-radius) no-repeat,
-    radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/var(--feed-radius) var(--feed-radius) no-repeat;
+    radial-gradient(circle at bottom right,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom left/calc(var(--feed-radius) + 2px) var(--feed-radius) no-repeat,
+    radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/calc(var(--feed-radius) + 2px) var(--feed-radius) no-repeat;
 }
 
 .home-header .nav.wrap { width:var(--sheet); padding-inline:4px; pointer-events:auto; }
@@ -54,7 +54,7 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 .site-header.home-header .nav .nav-links>a[aria-current] { background:white; color:var(--leaf); }
 .home-header .nav .nav-links>a:focus-visible {outline:2px solid #efff00; outline-offset:-2px}
 #main .plan-stage { padding:6px 0 0; background:transparent; position:relative; z-index:2; }
-#main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#172014; box-shadow:0 6px 36px #19351b20; }
+#main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#172014; box-shadow:none; }
 .plan-sheet :is(h2,p) { margin:0; }
 .plan-sheet :is(.feed-heading,#request-plan,.feed-end) h2 { font:800 clamp(17px,1.15vw,23px)/1.25 var(--font-display),sans-serif; letter-spacing:-.04em; }
 .plan-sheet :is(.feed-heading,#request-plan,.feed-end) p { color:#586251; font-size:13px; line-height:1.45; margin:4px 0 0; }
