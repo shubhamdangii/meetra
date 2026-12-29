@@ -51,11 +51,16 @@ export default async function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
+      <div className="landing-below plan-stage">
+        <div className="plan-sheet">
+          <Suspense fallback={<div aria-hidden="true" style={{ minHeight: 480 }} />}><LandingDiscovery /></Suspense>
+          <Suspense fallback={null}><GiftSurprise /></Suspense>
+        </div>
+      </div>
       {/* Keep the public first photo visible while a returning visitor's city resolves. */}
       <SwapHero initialCity={first} initialCities={cities.map(c=>c.slug)} initialPhotos={initialPhotos} initialTheme={initialTheme} initialTime={Date.now()} />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below">
-        <Suspense fallback={<div aria-hidden="true" style={{minHeight:480}} />}><LandingDiscovery /></Suspense>
         <Suspense fallback={null}><CommunityDiscovery /></Suspense>
         <Suspense fallback={null}><FamiliarFaces /></Suspense>
         <Suspense fallback={null}><LaptopCategories /></Suspense>
@@ -69,7 +74,7 @@ export default async function HomePage() {
           <p><Link href="/guides/">First meetup, booking and local event guides →</Link></p>
         </section>
 
-        <Suspense fallback={null}><PastExperiences /></Suspense>
+        <PastExperiences />
         <section className="wrap home-hosts-section">
           <Reveal className="band hosts-band">
             <div className="sec-head">
@@ -89,7 +94,6 @@ export default async function HomePage() {
           <Link className="btn btn-sun" href="/events/">Explore meetups →</Link>
         </section>
       </div>
-      <Suspense fallback={null}><GiftSurprise /></Suspense>
     </>
   );
 }

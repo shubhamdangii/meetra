@@ -663,7 +663,6 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   const [front, setFront] = useState(0);
   const shown = useRef(0);
   const card = cards[front] ?? cards[0];
-  const sparse = cards.length < 5;
   const event = card.kind === "event" ? card.event : null;
   const open = event && bookingState(event, now) === "open";
   const href = (item: LandingCard) => {
@@ -680,7 +679,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     onPointerDownCapture={primeCarouselSound} onPointerUpCapture={primeCarouselSound}
     onClickCapture={primeCarouselSound} onKeyDownCapture={primeCarouselSound}
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
-    <div className={desktop ? "laptop-plan-ring" : `deck-fan deck-circular${sparse ? " deck-sparse" : ""}`}>
+    <div className={desktop ? "laptop-plan-ring" : "deck-fan deck-circular"}>
       <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
           src: item.kind==="event" && item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
@@ -689,10 +688,10 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset={sparse ? "orbit" : "cylinder"} intro="none" cardWidth={desktop ? 330 : 240} minCardWidth={desktop ? 0 : 144} aspectRatio={0.8}
-        gap={sparse ? 10 : 4} curve={0} tilt={sparse ? -8 : -5} autoplay="off" momentum={0.30}
-        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor={desktop ? "#fbf7ee" : "#fdfdf7"}
-        controllerRef={carousel} ariaLabel="Meetups and plan ideas" frontCardTitles
+        preset="fan" intro="none" cardWidth={desktop ? 246 : 218} minCardWidth={180} aspectRatio={0.88}
+        gap={4} curve={0} tilt={0} autoplay="off" momentum={0.30}
+        parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor="#fff"
+        controllerRef={carousel} ariaLabel="Meetups and plan ideas"
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
           shown.current = index; setFront(index);
@@ -708,7 +707,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     <div className="landing-plan-summaries">
       {cards.map(item => <div key={item.id} className={desktop ? "laptop-event-body" : "deck-info"}
         aria-hidden={item !== card || undefined}>
-        {item === card && <h3 className="visually-hidden">{item.title}</h3>}
+        <h3 className="plan-title">{item.title}</h3>
         <LandingPlanSummary card={item} today={today} now={now} counts={counts} />
       </div>)}
     </div>
@@ -954,7 +953,7 @@ function DesktopDiscovery() {
         <label className="laptop-search-field">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           <span className="sr">Search meetups</span>
-          <input type="search" placeholder="Search meetups, activities or areas" value={query} onChange={ev => setQuery(ev.target.value)} />
+          <input type="search" placeholder="Search plans" value={query} onChange={ev => setQuery(ev.target.value)} />
         </label>
         <label className="laptop-date"><span className="sr">Select date</span><select value={when} onChange={ev => setWhen(ev.target.value)}>
           <option value="all">All dates</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="weekend">This weekend</option><option value="week">This week</option><option value="next">Next week</option>

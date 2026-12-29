@@ -16,7 +16,7 @@ type CarouselItem = {
 
 declare const CircularCarousel: ComponentType<{
   items: CarouselItem[];
-  preset: "cylinder" | "orbit";
+  preset: "cylinder" | "orbit" | "fan";
   intro: "none";
   cardWidth: number;
   minCardWidth?: number;

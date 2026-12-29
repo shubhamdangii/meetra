@@ -18,12 +18,12 @@ async function open(ctx, path) {
   assert.ok(response?.ok(), 'Page unavailable: '+path);
   return page;
 }
-async function context(width) {
-  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
-  if (local) await ctx.routeWebSocket('**/*', socket=>socket.close());
+async function context(width, mock = local, hasTouch = false) {
+  const ctx=await browser.newContext({hasTouch,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+  if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
-    if (local && url.origin !== u.origin) {
+    if (mock && url.origin !== u.origin) {
       if (!url.pathname.startsWith('/rest/v1/')) return r.abort();
       const endpoint = url.pathname.split('/').pop();
       const start = new Date(Date.now()+2*86400000).toISOString();
@@ -43,6 +43,33 @@ async function context(width) {
   return ctx;
 }
 try {
+ for (const width of [320,390,768,1366]) await check('Homepage plan controls at '+width+'px',async()=>{
+   const touch=width<1024;
+   const ctx=await context(width,true,touch);
+   try {
+     const p=await open(ctx,'');
+     const deck=p.locator('#deck');
+     const active=deck.locator('.landing-carousel-dots [aria-current=true]');
+     await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
+     const next=deck.getByRole('button',{name:'Next plan',exact:true});
+     await next.click();
+     await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
+     await deck.getByRole('button',{name:'Previous plan',exact:true}).click();
+     await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
+     if(touch){
+       const rail=deck.getByRole('region',{name:'Meetups and plan ideas'});
+       await rail.scrollIntoViewIfNeeded();
+       const box=await rail.boundingBox();
+       const session=await ctx.newCDPSession(p);
+       for(let i=0;i<=8;i++) await session.send('Input.dispatchTouchEvent',{
+         type:i?'touchMove':'touchStart',touchPoints:[{x:width*.65-i*16,y:box.y+box.height/2}]
+       });
+       await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+       await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
+     }
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
  for (const width of [320,360,390,430,600,601,768,820,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
    const ctx=await context(width);
    try {
