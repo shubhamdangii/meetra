@@ -4,8 +4,8 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=40bcdab). Restore the exact original forest/olive green gradient, not emerald; use one continuous viewport backdrop. The sticky header must remain transparent in the side gutters and never hide or intercept the approved floating photo carousels. The white feed and navigation overlap the backdrop, and the rounded edge and floating search remain intact.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/40bcdabb1804e0536d21a7a2bdad62fe046d87ed) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- CONTINUE • Shubham to visually review the corrected homepage on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=a83849c). The original forest/olive green gradient is locked. The side photo carousels remain unchanged and fully visible. Both rounded white-panel corners now blend into the one continuous green backdrop without visible vertical or horizontal mask seams; do not restore panel shadows that create a visible sticky-header boundary.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/a83849c6daa38c1552aa8c9588f872d4bb9450a6) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts.
 
 ## How to maintain this file
@@ -114,3 +114,13 @@ CONTINUE • Wait for Shubham’s visual review. Address only his feedback befor
 - PENDING • Shubham's visual approval. Do not change the original green palette, side photo carousels or other homepage sections without a specific request.
 
 CONTINUE • Review the normal staging homepage with Shubham before proceeding to another page.
+
+### 30 December 2026 • Shubham • Eliminate seams at both homepage panel corners
+
+- User supplied close-up screenshots of visible gradient boundaries and white fringes near both rounded corners. Reproduced and measured the gradient discontinuity at the sticky-header/sheet junction on published normal staging.
+- COMPLETED • Removed the panel's outer shadow that created the vertical contrast discontinuity and extended the existing central mask 2px per side. Found additional one-pixel horizontal gaps at 125% display scaling and overlapped the adjoining masks vertically by 2px. The original green gradient, panel size, rounded shape, header controls, search, other homepage content and floating photo carousels are unchanged. Only homepage CSS and existing UI smoke test changed.
+- COMPLETED • Local optimized production build, TypeScript compilation, search export audit, 131 unit tests passed (one skipped), homepage browser controls and new pixel-based seam checks passed at 320/390/768/1366px, including 125% at desktop. Six-width interaction checks passed; an initial 1900px carousel readiness timeout at five seconds passed on isolated retest with a 15-second timeout. Additional scroll checks passed at 1101/1280/1441/1537px at 125% scale.
+- COMPLETED • [Normal staging workflow](https://github.com/shubhamdangii/meetra-staging/actions/runs/52596602396) build, isolated browser/booking regression and deployment passed. Earlier intermediate workflow was superseded and cancelled before deployment. Confirmed published revision a83849c6daa38c1552aa8c9588f872d4bb9450a6. Verified 40 scroll positions across eight viewport/scale combinations, including published pixel checks at 125% and before/after screenshots. No console/network errors reported by these checks. Separate Design 1 and QA assets byte-identical.
+- CONTINUE • Post-deploy authenticated audit again timed out in the four role logins; user/host/admin/subadmin journeys remain unverified. Physical device verification and Shubham's visual approval pending. No production deployment, database changes, real notifications or real payments.
+
+CONTINUE • Await Shubham's visual check of both corners, then continue the homepage review. Do not start another page without approval.
