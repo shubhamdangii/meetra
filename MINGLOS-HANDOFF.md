@@ -4,8 +4,8 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to review the complete homepage and corrected scrolling interaction on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=0d1fd0f).
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/0d1fd0f26931defbac030e052ccd185c33e03741) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- CONTINUE • Shubham to review the unified green gradient and homepage scrolling polish on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=6bca652). The side photo carousels are approved as they were and should remain unchanged.
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/6bca6525492944a4695dc147eae14cd9303ad7bb) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes.
 
 ## How to maintain this file
@@ -93,3 +93,13 @@ CONTINUE • Review the whole homepage with Shubham and address his feedback bef
 - CONTINUE • Existing four-account staging login timeouts persist. Authenticated journeys remain unverified. PENDING • Shubham’s visual review and physical device testing.
 
 CONTINUE • Review the corrected homepage before starting the next page.
+
+### 30 December 2026 • Shubham • Homepage gradient and scroll polish
+
+- Approved corrections based on cropped screen recording. User clarified that side floating cover images were already correct. Preserved their assets, layout and animation.
+- COMPLETED • Reproduced the flat scrolled header and overlapping category labels at 260/320px scroll offsets. Used one viewport-aligned emerald gradient across header and background, stationary rounded panel edge, translucent navigation, narrower desktop search and lighter shadow. Category controls retain normal scrolling and temporarily hide only while physically crossing the search bar. Adjusted primary accents and centered fan card width. People prompts now show relevant existing activity artwork, and reviews use their own supplied event album when available.
+- COMPLETED • Local production build, search export audit, type check, 131 unit tests passed (one skipped). Homepage interaction checks passed at 320, 390, 768, 1024, 1366 and 1900px using synthetic data. Added regression checks for gradient, panel edge, search position, category overlap and distinct People card covers. Before and after desktop/mobile screenshots saved.
+- COMPLETED • [Normal staging workflow](https://github.com/shubhamdangii/meetra-staging/actions/runs/52589300292) build, isolated booking regression and deployment passed. Published revision confirmed. 24 scroll-position checks at 390, 768, 1366 and 1900px passed with no category overlap and no reported console/network errors. Separate design preview and QA files unchanged.
+- CONTINUE • The existing four-account staging login audit still times out. Authenticated journeys remain unverified. PENDING • Shubham's visual review and physical device checks. No production deployment.
+
+CONTINUE • Wait for Shubham’s visual review. Address only his feedback before proceeding to the next page.
