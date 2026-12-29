@@ -597,6 +597,7 @@ export function Header() {
   const path = usePathname();
   usePageStart(path);
   const active = activeKey(path);
+  const home = path === "/";
   const hostSt = useHostStatus();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -606,11 +607,11 @@ export function Header() {
   }, []);
   return (
     <>
-      <header className={`site-header ${scrolled ? "scrolled" : path === "/" ? "on-hero" : ""}`}>
+      <header className={`site-header ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
           <nav className="nav-links" aria-label="Main">
-            {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
+            {LINKS.filter((l) => !MORE_KEYS.includes(l.key) && !(home && l.key === "saved")).map((l) => (
               <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span style={{ position: "relative" }}>{l.key === "host" && hostSt && hostSt !== "none" ? "Host Dashboard" : l.label}</span>
@@ -618,7 +619,12 @@ export function Header() {
             ))}
             <MoreMenu active={active} />
           </nav>
-          <div className="nav-right">{!(path ?? "").startsWith("/admin") && <CityPicker />}<div className="mg-account-slot"><AccountSlot /></div><MobileMenu /></div>
+          <div className="nav-right">
+            {!(path ?? "").startsWith("/admin") && <CityPicker />}
+            {home && <Link prefetch={false} href="/saved/" className="home-plans"><Icon d={I.plans} />My plans</Link>}
+            <div className="mg-account-slot"><AccountSlot /></div>
+            <MobileMenu />
+          </div>
         </div>
       </header>
       <ProfileNudge />
