@@ -58,20 +58,20 @@ export function PeopleStrip({events}:{events:MeetEvent[]}) {
   const [table,setTable]=useState(false);
   const {events:paths}=usePublicContentPaths();
   const prompts=[
-    ["Coming solo? Start with a table game.","Games","/events/?cat=games"],
-    ["Swap a quiet Sunday for a chai walk.","Outdoors","/events/?cat=outing"],
-    ["Meet someone over a shared plate.","Food","/events/?cat=food"],
-    ["Make something with your hands.","Creative","/events/?cat=art"],
-    ["Pick a song. Find your chorus.","Music","/events/?cat=music"],
-  ];
-  const notes=reviews.filter(r=>r.comment?.trim()).map(r=>['“'+r.comment+'”',r.first_name,paths[r.plan_ref]??eventUrl(r.plan_ref)]);
-  const rows=table?events.slice(0,10).map(e=>[e.title,fmtDay(e.date)+' · '+e.time,paths[e.id]??eventUrl(e)]):[...notes,...prompts.slice(0,Math.max(0,5-notes.length))];
+    ["Coming solo? Start with a table game.","Games","/events/?cat=games","Boards & Chai"],
+    ["Swap a quiet Sunday for a chai walk.","Outdoors","/events/?cat=outing","Sunrise Trek"],
+    ["Meet someone over a shared plate.","Food","/events/?cat=food","Street Food Walk"],
+    ["Make something with your hands.","Creative","/events/?cat=art","Cake Painting"],
+    ["Pick a song. Find your chorus.","Music","/events/?cat=music","Karaoke Chaos"],
+  ].map(([text,by,href,type])=>({text,by,href,images:[typeCover(type)].filter((src):src is string=>!!src)}));
+  const notes=reviews.filter(r=>r.comment?.trim()).map(r=>({text:'“'+r.comment+'”',by:r.first_name,href:paths[r.plan_ref]??eventUrl(r.plan_ref),images:eventAlbumPhotos(r.plan_ref).slice(0,3)}));
+  const rows=table?events.slice(0,10).map(e=>({text:e.title,by:fmtDay(e.date)+' · '+e.time,href:paths[e.id]??eventUrl(e),images:[e.image||typeCover(e.eventType)].filter((src):src is string=>!!src)})):[...notes,...prompts.slice(0,Math.max(0,5-notes.length))];
   return <section className="people-strip">
     <div className="people-toggle">{["Table","People"].map((name,i)=><button key={name} aria-pressed={table===(i===0)} onClick={()=>setTable(i===0)}>{name}</button>)}</div>
     {rows.length?<Gallery label={table?"Open plans":"Community"} auto={5000} key={String(table)+rows.length}>
-      {rows.map(([text,by,href],i)=><Link key={i} href={href} className="story-note">
+      {rows.map(({text,by,href,images},i)=><Link key={i} href={href} className="story-note">
         <span>{text}</span>
-        <div aria-hidden="true">{[0,1,2].map(n=>{const pic=pictures[(i*3+n)%pictures.length];return <img key={n} src={pic} {...responsiveImage(pic,"58px")} alt=""/>})}</div>
+        {images.length>0&&<div className="story-art" aria-hidden="true">{images.map(pic=><img key={pic} src={pic} {...responsiveImage(pic,"86px")} alt=""/>)}</div>}
         <small>{by}</small><b>{table||i<notes.length?"View plan":"Explore"} ›</b>
       </Link>)}
     </Gallery>:<p>No dates announced here yet. <a href="#request-plan">Request a plan</a></p>}

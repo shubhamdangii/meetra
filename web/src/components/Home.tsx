@@ -690,7 +690,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
           tone: landingCardTone(item, now),
           fallback: item.kind === "event" ? item.event.emoji : "✦",
         }))}
-        preset="fan" intro="none" cardWidth={desktop ? 166 : 160} minCardWidth={148} aspectRatio={0.88}
+        preset="fan" intro="none" cardWidth={desktop ? 158 : 160} minCardWidth={148} aspectRatio={0.88}
         gap={4} curve={0} tilt={0} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor="#fff"
         controllerRef={carousel} ariaLabel="Meetups and plan ideas"
@@ -857,21 +857,25 @@ export function LandingDiscovery() {
 
 function CityFeed() {
   const search = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = search.current;
+    const categories = tabs.current;
     const sheet = field?.closest<HTMLElement>(".plan-sheet");
     const header = document.querySelector<HTMLElement>(".home-header");
-    if (!field || !sheet || !header) return;
+    if (!field || !sheet || !header || !categories) return;
     let frame = 0;
     const sync = () => {
       frame = 0;
       const bottom = header.getBoundingClientRect().bottom;
-      const { top, height } = sheet.getBoundingClientRect();
-      const edge = Math.max(0, Math.min(height, bottom + 6 - top));
+      const panel = sheet.getBoundingClientRect();
+      const hasEdge = panel.top <= bottom + 6 && panel.bottom > bottom + 6;
+      header.toggleAttribute("data-feed-edge", hasEdge);
       sheet.style.setProperty("--feed-top", `${bottom + 12}px`);
-      sheet.style.setProperty("--feed-clip", `${edge}px`);
-      sheet.toggleAttribute("data-feed-clipped", edge > 0);
-      field.toggleAttribute("data-pinned", Math.abs(field.getBoundingClientRect().top - bottom - 12) < 2 && edge > 0);
+      const bar = field.getBoundingClientRect();
+      field.toggleAttribute("data-pinned", Math.abs(bar.top - bottom - 12) < 2 && hasEdge);
+      const filters = categories.getBoundingClientRect();
+      categories.toggleAttribute("data-under-search", filters.top < bar.bottom - 1 && filters.bottom > bar.top);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(sync);
@@ -879,6 +883,7 @@ function CityFeed() {
     const observer = new ResizeObserver(schedule);
     observer.observe(header);
     observer.observe(sheet);
+    observer.observe(field);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     sync();
@@ -888,8 +893,8 @@ function CityFeed() {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       sheet.style.removeProperty("--feed-top");
-      sheet.style.removeProperty("--feed-clip");
-      sheet.removeAttribute("data-feed-clipped");
+      header.removeAttribute("data-feed-edge");
+      categories.removeAttribute("data-under-search");
       field.removeAttribute("data-pinned");
     };
   }, []);
@@ -940,7 +945,7 @@ function CityFeed() {
       </form>
     </dialog>
     <section id="deck" className="feed-deck">
-      <div className="feed-tabs" role="group" aria-label="Browse plans">
+      <div className="feed-tabs" ref={tabs} role="group" aria-label="Browse plans">
         {WHENS.map(([v,label])=><button key={v} aria-pressed={v==="all"?defaults:when===v} onClick={()=>v==="all"?reset():setWhen(when===v?"all":v)}>{label}</button>)}
         {categories.map(c=><button key={c.id} aria-pressed={category===c.id} onClick={()=>setCategory(c.id===category?"all":c.id)}>{c.label}</button>)}
         <Link href="/events/?price=free&booking=open">Free events</Link>

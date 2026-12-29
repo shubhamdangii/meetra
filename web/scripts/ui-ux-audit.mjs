@@ -98,20 +98,28 @@ try {
        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
        await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      }
-     // Verify the search floats inside the rounded panel while the page scrolls.
-     await p.evaluate(()=>window.scrollTo({top:540,behavior:'instant'}));
-     await expect.poll(()=>p.evaluate(()=>{
-       const header=document.querySelector('.home-header').getBoundingClientRect();
-       const sheet=document.querySelector('.plan-sheet');
-       const search=document.querySelector('.feed-search');
-       const {left}=sheet.getBoundingClientRect();
-       return sheet.hasAttribute('data-feed-clipped') && search.hasAttribute('data-pinned') &&
-         Math.abs(search.getBoundingClientRect().top-header.bottom-12)<2 &&
-         !sheet.contains(document.elementFromPoint(left+2,header.bottom+9));
-     })).toBe(true);
+     // Check the gradient and rounded edge, and never allow category labels to cross the pinned search.
+     for (const y of [200,260,320,540,950]) {
+       await p.evaluate(y=>window.scrollTo({top:y,behavior:'instant'}),y);
+       await expect.poll(()=>p.evaluate(()=>{
+         const header=document.querySelector('.home-header');
+         const bottom=header.getBoundingClientRect().bottom;
+         const search=document.querySelector('.feed-search');
+         const bar=search.getBoundingClientRect();
+         const tabs=document.querySelector('.feed-tabs');
+         const rect=tabs.getBoundingClientRect();
+         const overlap=rect.top < bar.bottom-1 && rect.bottom>bar.top && getComputedStyle(tabs).visibility!=='hidden';
+         return header.hasAttribute('data-feed-edge') &&
+           getComputedStyle(header).backgroundImage===getComputedStyle(document.body).backgroundImage &&
+           getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
+           !overlap && (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
+       })).toBe(true);
+     }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     await expect(p.locator('.plan-sheet')).not.toHaveAttribute('data-feed-clipped','');
      await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
+     await expect(p.locator('.feed-tabs')).not.toHaveAttribute('data-under-search','');
+     const peopleImages=await p.locator('.people-strip .story-note img').evaluateAll(images=>images.map(img=>img.getAttribute('src')));
+     assert.ok(peopleImages.length>=3 && new Set(peopleImages).size===peopleImages.length,'People prompts should have distinct relevant covers');
      if (width===390 || width===1366) {
        await p.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
        const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions'});
