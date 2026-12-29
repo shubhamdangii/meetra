@@ -856,6 +856,43 @@ export function LandingDiscovery() {
 }
 
 function CityFeed() {
+  const search = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const field = search.current;
+    const sheet = field?.closest<HTMLElement>(".plan-sheet");
+    const header = document.querySelector<HTMLElement>(".home-header");
+    if (!field || !sheet || !header) return;
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      const bottom = header.getBoundingClientRect().bottom;
+      const { top, height } = sheet.getBoundingClientRect();
+      const edge = Math.max(0, Math.min(height, bottom + 6 - top));
+      sheet.style.setProperty("--feed-top", `${bottom + 12}px`);
+      sheet.style.setProperty("--feed-clip", `${edge}px`);
+      sheet.toggleAttribute("data-feed-clipped", edge > 0);
+      field.toggleAttribute("data-pinned", Math.abs(field.getBoundingClientRect().top - bottom - 12) < 2 && edge > 0);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(header);
+    observer.observe(sheet);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    sync();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      sheet.style.removeProperty("--feed-top");
+      sheet.style.removeProperty("--feed-clip");
+      sheet.removeAttribute("data-feed-clipped");
+      field.removeAttribute("data-pinned");
+    };
+  }, []);
   const { ready, list, today } = useCityPlans();
   const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
@@ -879,7 +916,7 @@ function CityFeed() {
   const reset = () => {setQuery(""); setCategory("all"); setWhen("all");};
   return <>
     <PeopleStrip events={list} />
-    <div className="feed-search">
+    <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(allHref);}}>
         <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <input type="search" aria-label="Search plans" placeholder="Search plans" value={query} onChange={ev=>setQuery(ev.target.value)} />

@@ -98,6 +98,20 @@ try {
        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
        await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      }
+     // Verify the search floats inside the rounded panel while the page scrolls.
+     await p.evaluate(()=>window.scrollTo({top:540,behavior:'instant'}));
+     await expect.poll(()=>p.evaluate(()=>{
+       const header=document.querySelector('.home-header').getBoundingClientRect();
+       const sheet=document.querySelector('.plan-sheet');
+       const search=document.querySelector('.feed-search');
+       const {left}=sheet.getBoundingClientRect();
+       return sheet.hasAttribute('data-feed-clipped') && search.hasAttribute('data-pinned') &&
+         Math.abs(search.getBoundingClientRect().top-header.bottom-12)<2 &&
+         !sheet.contains(document.elementFromPoint(left+2,header.bottom+9));
+     })).toBe(true);
+     await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     await expect(p.locator('.plan-sheet')).not.toHaveAttribute('data-feed-clipped','');
+     await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
      if (width===390 || width===1366) {
        await p.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
        const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions'});

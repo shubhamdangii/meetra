@@ -10,7 +10,7 @@ body:has(.plan-sheet) {
     linear-gradient(116deg,#21491d,#518131 48%,#224615);
 }
 body .site-header.home-header { background: transparent; color: white; backdrop-filter:none; }
-body .home-header.scrolled { background:#25491df5; backdrop-filter:blur(14px); }
+body .home-header.scrolled { background:#25491d; backdrop-filter:blur(14px); }
 .home-header .nav.wrap { width:var(--sheet); padding-inline:4px; }
 .home-header .account-menu,.home-header .more-pop { color:#172014; }
 .home-header .nav .menu-btn { display:grid; place-items:center; width:44px; height:44px; }
@@ -25,7 +25,11 @@ body .home-header.scrolled { background:#25491df5; backdrop-filter:blur(14px); }
 .site-header.home-header .nav .nav-links>a[aria-current] { background:white; color:var(--leaf); }
 .home-header .nav .nav-links>a:focus-visible {outline:2px solid #efff00; outline-offset:-2px}
 #main .plan-stage { padding:6px 0 0; background:transparent; position:relative; z-index:2; }
-#main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:24px 24px 0 0; color:#172014; box-shadow:0 6px 36px #19351b20; }
+#main .plan-sheet { --feed-radius:24px; width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#172014; box-shadow:0 6px 36px #19351b20; }
+/* Keep the rounded leading edge visible as the document scrolls under the header. */
+#main .plan-sheet[data-feed-clipped] {
+  clip-path: inset(var(--feed-clip,0px) 0 0 round var(--feed-radius) var(--feed-radius) 0 0);
+}
 .plan-sheet :is(h2,p) { margin:0; }
 .plan-sheet :is(.feed-heading,#request-plan,.feed-end) h2 { font:800 clamp(17px,1.15vw,23px)/1.25 var(--font-display),sans-serif; letter-spacing:-.04em; }
 .plan-sheet :is(.feed-heading,#request-plan,.feed-end) p { color:#586251; font-size:13px; line-height:1.45; margin:4px 0 0; }
@@ -47,7 +51,13 @@ body .home-header.scrolled { background:#25491df5; backdrop-filter:blur(14px); }
 .story-note img:last-child{top:18px;left:22px;transform:rotate(3deg)}
 .story-note small,.story-note b { font-size:12px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .story-note b,.feed-heading>a { text-align:right; color:var(--leaf); font-weight:700; }
-.feed-search { position:sticky; top:125px; z-index:12; padding:8px 0; margin:0 auto; max-width:694px; }
+.feed-search { position:sticky; top:var(--feed-top,137px); z-index:12; padding:8px 0; margin:0 auto; max-width:694px; }
+.feed-search[data-pinned] {
+  background:linear-gradient(110deg,#e3efdaed,#f8faf4f0,#d3e8c5ed);
+  border-radius:36px;
+  box-shadow:0 5px 18px #203f1c20;
+  backdrop-filter:blur(12px);
+}
 .feed-search form,#request-plan form { border-radius:40px; display:flex; align-items:center; background:#fff; padding:3px 6px; border:1px solid #d6e1d0; box-shadow:0 3px 16px #15370c14; }
 .feed-search :is(button,a),.tile-actions button { display:grid; place-items:center; width:44px; height:44px; background:none; color:#263620; border:none; flex:none; border-radius:50%; }
 .plan-sheet :is(.feed-search,#request-plan) input { background:none; border:none; box-shadow:none; padding:0 6px; font:inherit; font-size:16px; flex:1; min-width:0; outline:none; }
@@ -129,7 +139,6 @@ body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";
   #deck .tile-actions {right:calc(50% - 78px);top:21px}
 }
 @media(min-width:821px){
-  .feed-search{top:126px}
   .home-header .nav .nav-right {gap:8px}
   .site-header.home-header .nav .nav-links>a {min-height:34px}
   .home-header .nav .nav-links {margin-bottom:12px}
@@ -137,7 +146,7 @@ body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";
 }
 @media(min-width:1100px){
   body:has(.plan-sheet){--sheet:min(68%,1228px);--gutter:clamp(26px,2vw,42px)}
-  #main .plan-sheet {border-radius:32px 32px 0 0;padding-top:18px}
+  #main .plan-sheet {--feed-radius:32px;padding-top:18px}
   .side-stories {display:block;position:fixed;inset:0;pointer-events:none;z-index:3}
   .story-rail {position:absolute;top:0;bottom:0;width:calc((100% - var(--sheet)) / 2);overflow:hidden}
   .east {right:0}
