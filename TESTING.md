@@ -644,3 +644,5 @@ All items below are pending, not verified.
 
 - [x] Follow-up isolated admin browser checks: all paginated template cards (including shared city-specific types) show their current image choices, Candle Making cover selection and mock save/submit passed, Boards & Chai edit/save passed, mobile+desktop custom upload passed. Test-only correction in d6e8e96c40d9e0435061f81770ba8a78d05c8fb0; no shipped product changes.
 - [x] GitHub release 52709578340 staging build and isolated browser payment/QR gate passed; landing gate and public publication verification pending at this update.
+
+- [x] Release 52709578340 build, browser and landing gates and deploy succeeded; public revision exactly 0ce824f29c6093b32cc916fc7297a5254bd19e2b; 360/360 public original URLs verified (150 exact SHA-256/200, 210 removed/404); 15/15 sampled mobile variants status correct; public homepage browser 41 loaded images and zero completed broken images. Four poster HTTP payloads 578,378 → 76,958 bytes; browser full page speed not benchmarked. Separate post-deployment role audit still in progress.
