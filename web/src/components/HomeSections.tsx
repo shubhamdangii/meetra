@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { bookingPriceText, bookingState, cityName, eventPhase, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
+import { bookingPriceText, bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
 import type { LandingDay } from "@/lib/landing-carousel";
 import type { PlanCount } from "@/lib/eventMedia";
 import { discoverPlans, sessionId } from "@/lib/discover-catalog";
@@ -15,6 +15,7 @@ import { useAuth } from "./AuthProvider";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useHostedMemories } from "./Diary";
 import { Gallery } from "./fx";
+import { TicketCard } from "./ApprovedMinglosUi";
 
 const music = eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF);
 const pictures = [...music, ...bhilwaraMeetupPhotos];
@@ -131,6 +132,7 @@ const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "long" });
 
 export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:ReadonlyMap<string,PlanCount>;now:number}){
   const {events:paths}=usePublicContentPaths();
+  const weekEvents = days.flatMap(group => group.events);
   return <section id="weekly-schedule" className="weekly-schedule" aria-labelledby="weekly-schedule-title">
     <h2 className="sr" id="weekly-schedule-title">Events by day</h2>
     {days.map(group=><section className="week-day" key={group.day} aria-labelledby={"week-day-"+group.day}>
@@ -146,15 +148,11 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
             ? booked>=capacity?"Join the waitlist":booked+" booked · "+Math.max(0,capacity-booked)+" seats left"
             : capacity!==undefined?"Planned for "+capacity:"Taking requests"
           : live?"Live · booking closed":"Booking closed";
+        const repeats = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)).map(other => fmtDay(other.date)) : [];
         return <li key={event.id}>
-          <Link prefetch={false} className="week-event-link" href={paths[event.id]??eventUrl(event)}>
-            <span className="week-event-image" aria-hidden="true">{cover?<img src={cover} {...responsiveImage(cover,"(max-width: 639px) 88px, 108px")} width={108} height={108} loading="lazy" decoding="async" alt=""/>:<span>{event.emoji||"✦"}</span>}</span>
-            <div className="week-event-copy">
-              <h4 className="week-event-title">{event.title}</h4>
-              <p className="week-event-meta"><span>{event.time}</span><span>{bookingPriceText(event)}</span>{event.area&&<span>{event.area}</span>}</p>
-              <span className={"week-event-status"+(open?" taking":"")}>{live&&open?"Live · ":""}{status}</span>
-            </div>
-          </Link>
+          <TicketCard href={paths[event.id]??eventUrl(event)} title={event.title} image={cover} fallback={event.emoji}
+            dateTime={fmtDay(event.date)+" · "+event.time} price={bookingPriceText(event)} venue={event.area}
+            repeatDates={repeats} status={(live&&open?"Live · ":"")+status} capacity={capacity} open={open}/>
         </li>;
       })}</ul>
     </section>)}

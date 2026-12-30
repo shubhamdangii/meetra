@@ -68,3 +68,31 @@
   :global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) :global(button.x-quick-date) {font-size:clamp(11px,3.3vw,14px);padding:4px 1px;width:100%;min-width:0;white-space:nowrap}
   .tools :global(.x-filter-btn) {padding-inline:12px}
 }
+
+/* The existing EventCard owns save, booking, audience, host and links.
+   Restyle only the Explore lists, preserving all controls and card data. */
+:global(main .explore .x-grid).ticketList {grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:900px){:global(main .explore .x-grid).ticketList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:global(main .explore .x-grid).ticketList > :global(.card) {
+  grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr);
+  grid-template-rows:auto auto;gap:10px 0;
+  padding:9px 9px 64px;border:1px solid #d7e4f5;border-radius:20px;
+  background:white;color:#172c4a;box-shadow:0 6px 18px #1c4b8210;
+}
+:global(main .explore .x-grid).ticketList > :global(.card) > :global(.poster) {aspect-ratio:3/4;border-radius:12px;align-self:start}
+:global(main .explore .x-grid).ticketList > :global(.card) > :global(.card-body) {
+  position:relative;min-width:0;border-left:1px dashed #b8cde6;padding:6px 8px 6px 13px;margin-left:8px;
+}
+.ticketList :global(.card-body)::before,.ticketList :global(.card-body)::after {
+  content:"";position:absolute;left:-8px;width:15px;height:15px;border-radius:50%;background:white;outline:1px solid #d7e4f5;pointer-events:none;
+}
+.ticketList :global(.card-body)::before{top:-7px}.ticketList :global(.card-body)::after{bottom:-7px}
+:global(main .explore .x-grid).ticketList :global(.event-card-heading h3) {font-size:clamp(14px,2.5vw,20px);color:#172c4a;overflow-wrap:anywhere}
+:global(main .explore .x-grid).ticketList :global(.event-card-heading .when) {color:#586b87}
+.ticketList :global(.card-place),.ticketList :global(.by) {color:#586b87}
+.ticketList :global(.card-foot) {border-color:#d7e4f5}
+.ticketList :global(.card-stats) {color:#224f8d}
+:global(main .explore .x-grid).ticketList :global(.save-btn:not(.on)) {color:#235ba6;border-color:#d7e4f5}
+:global(main .explore .x-grid).ticketList :global(.x-card-action) {background:#e8f1ff;color:#224f8d}
+.ticketList :global(.card):focus-within :global(.x-card-action),.ticketList :global(.card):hover :global(.x-card-action){box-shadow:inset 0 0 0 2px #aac9ec}
+.ticketList .repeatDates {color:#235ba6;font-weight:700;overflow-wrap:anywhere}

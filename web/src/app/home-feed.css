@@ -7,13 +7,12 @@ body:has(.plan-sheet) {
   --serif:var(--font-body),Arial,sans-serif;
   --sheet: calc(100% - 12px);
   --gutter: 14px;
-  --forest: #234c78;
-  --leaf: #2869a5;
+  --forest: #234a85;
+  --leaf: #2d65ad;
   --paper-green: #f1f7fc;
   --feed-radius:24px;
-  --home-backdrop: radial-gradient(ellipse at 0 42%,#d8efff,transparent 56%),
-    radial-gradient(ellipse at 98% 65%,#afdafa,transparent 51%),
-    linear-gradient(116deg,#b9dffa,#e2f3ff 48%,#b9dffa);
+  --home-backdrop: radial-gradient(ellipse at 78% 8%,#639add88,transparent 60%),
+    linear-gradient(125deg,#234a85,#2d65ad 58%,#3e7fc3);
   --feed-action: linear-gradient(115deg,var(--forest),var(--leaf));
   background-image:var(--home-backdrop);
   background-attachment:fixed;
@@ -64,16 +63,6 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 .home-header .nav-links:not([data-glass-ready])>a[data-glass-active] {background:white}
 .home-nav-glass {position:absolute;top:0;left:0;border-radius:999px;background:linear-gradient(145deg,#fff,#f1f7fc);box-shadow:0 2px 6px #234c7820,inset 0 1px 1px #fff;pointer-events:none;transition:transform .28s cubic-bezier(.2,.75,.2,1),width .28s cubic-bezier(.2,.75,.2,1)}
 @media(prefers-reduced-motion:reduce){.home-nav-glass{transition:none}}
-@media(prefers-reduced-motion:no-preference){
-  .home-header .brand-animated img {animation:brand-enter .42s ease-out,home-logo-wiggle 7s 1s ease-in-out infinite;transform-origin:center}
-  @keyframes home-logo-wiggle {
-    0%,18%,100% {transform:none}
-    5% {transform:translateY(-3px) rotate(-3deg) scale(1.03)}
-    10% {transform:translateY(-1px) rotate(3deg) scale(1.02)}
-    14% {transform:rotate(-1deg)}
-  }
-}
-
 .home-header .nav .nav-links>a:focus-visible {outline:2px solid #4298dc; outline-offset:-2px}
 #main .plan-stage { padding:6px 0 0; background:transparent; position:relative; z-index:2; }
 #main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#20344a; box-shadow:none; }
@@ -180,7 +169,7 @@ body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;col
 .week-explore a {display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px;background:#e0effd;border:1px solid #b3d7f6;color:#234c78;border-radius:24px;min-height:44px;font:700 14px/1.3 var(--display);text-decoration:none}
 .week-explore a:focus-visible {outline:2px solid #2869a5;outline-offset:3px}
 @media(min-width:640px) {
-  .week-events {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .week-events {gap:12px}
   .week-event-link {grid-template-columns:clamp(80px,9vw,108px) minmax(0,1fr);height:100%;gap:14px;padding:12px}
   .week-day-heading span {font-size:15px}
   .week-event-status {font-size:13px}
@@ -329,3 +318,20 @@ body:has(.plan-sheet) #deck .skeleton {background:linear-gradient(110deg,#e4f0fa
   body:has(.plan-sheet) #main + footer.site-footer {padding-top:22px}
   body:has(.plan-sheet) .site-footer .wrap::before {margin-bottom:22px}
 }
+
+/* Sapphire backdrop is scoped to the existing homepage. Preserve layout,
+   sticky mask, gallery hit testing, city selector and white feed surface. */
+body .site-header.home-header {color:#fff}
+body .site-header.home-header .nav .nav-links > a {color:#fff}
+body .site-header.home-header .nav .nav-links > a[data-glass-active] {color:#234a85}
+body .site-header.home-header .nav .nav-right :is(.city-btn,.city-part,.caret,.city-pin) {color:#fff}
+body .site-header.home-header .nav .city-btn .city-label::before {color:#eaf2fd}
+body .site-header.home-header .nav .nav-right :is(.menu-btn,.avatar-btn),
+body .site-header.home-header .nav .home-plans {background:#f1f7fc;color:#234a85;border-color:#d7e4f5}
+body .site-header.home-header .nav :is(.city-btn,.logo,.menu-btn,.login-btn,.avatar-btn,.home-plans,.nav-links a):focus-visible {outline-color:#fff;outline-offset:2px}
+body:has(.plan-sheet) {--olive:#2d65ad;--sun:#eaf2fd}
+@media(min-width:900px){.week-events {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+
+body .site-header.home-header .nav .nav-links {background:linear-gradient(165deg,#13345a9e,#13345a78);border-color:#ffffff78}
+body .site-header.home-header .nav .nav-right .city-btn {background:#173f72;color:#fff;border-color:#ffffff78}
+body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.city-pin) {color:#fff}

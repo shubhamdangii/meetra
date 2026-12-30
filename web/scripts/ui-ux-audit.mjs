@@ -127,6 +127,11 @@ try {
      await expect(page.getByRole('heading',{name:/^Next weekend/})).toHaveCount(0);
      await expect(page.locator('#request-plan')).toHaveCount(0);
      const rows=schedule.locator('.week-event-link');
+     await expect(schedule.locator('[data-ticket-card="week"]')).toHaveCount(4);
+     await expect(rows.first().locator('.week-event-image img')).toBeVisible();
+     await expect.poll(()=>schedule.locator('.week-events').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(width>=900?2:1);
+     assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
+
      await expect(rows.first()).toContainText('Free booking');
      await expect(rows.first()).toContainText('Riverfront');
      await rows.first().scrollIntoViewIfNeeded();
@@ -149,6 +154,12 @@ try {
      }
      await schedule.getByRole('link',{name:'Explore all events'}).click();
      await expect(page).toHaveURL(/\/events\/$/);
+     const exploreCards=page.locator('.explore .x-grid .card');
+     await expect(exploreCards.first()).toBeVisible({timeout:20000});
+     await expect(exploreCards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=/);
+     await expect(exploreCards.first().locator('.save-btn')).toBeVisible();
+     assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore ticket overflow');
+     await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(width>=900?2:1);
      await page.goBack();
      await expect(schedule.locator('.week-event-title')).toHaveCount(4);
      await page.locator('header .city-btn').click();
@@ -276,8 +287,11 @@ try {
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
      await expect(p.locator('.story-rail:visible')).toHaveCount(width>=1100?2:0);
-     // Verify homepage-only palette, phone section order, and actual original logo.
-     await expect(header.locator('.brand-animated img')).toHaveAttribute('src',/\/images\/brand\/compact\.webp$/);
+     // Verify approved scoped palette, phone section order and original split wordmark.
+     const wordmark=header.locator('[data-minglos-wordmark]');
+     await expect(wordmark).toHaveAttribute('aria-label','Minglos');
+     await expect(wordmark.locator('[data-wordmark-icon]')).toHaveCount(4);
+     await expect(header.getByRole('link',{name:/minglos home/i})).toHaveAttribute('href',/\/$/);
      await expect(p.locator('.feed-search')).toBeVisible();
      await expect.poll(()=>p.evaluate(()=>{
        const search=document.querySelector('.feed-search');
@@ -297,7 +311,7 @@ try {
        await expect.poll(()=>p.locator('.mood-picture').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
        await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      }
-     await expect(p.locator('body')).toHaveCSS('background-image',/rgb\(216, 239, 255\)/);
+     await expect(p.locator('body')).toHaveCSS('background-image',/rgb\(35, 74, 133\)/);
      // The actual self-hosted faces must load, including the Urbanist italic.
      await p.evaluate(()=>document.fonts.ready);
      await expect(p.locator('#deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
@@ -333,9 +347,11 @@ try {
      await expect(plans).toHaveAttribute('aria-current','page');
      await expect(plans).toHaveAttribute('data-glass-active','');
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     const logoImage=header.locator('.brand-animated img');
+     const slot=wordmark.locator('[data-wordmark-slot]');
      await p.emulateMedia({reducedMotion:'reduce'});
-     await expect(logoImage).toHaveCSS('animation-name','none');
+     await expect(slot).toHaveCSS('animation-name','none');
+     await expect(slot).toHaveCSS('width','0px');
+     await expect(wordmark.locator('[data-wordmark-icon]').first()).toHaveCSS('display','none');
      if(!touch){
        // Keyboard focus previews the glass highlight without changing the selected anchor.
        await p.keyboard.press('Tab');
@@ -345,16 +361,27 @@ try {
        await p.locator('.feed-search input').focus();
        await expect(plans).toHaveAttribute('data-glass-active','');
        await p.emulateMedia({reducedMotion:'no-preference'});
-       await expect(logoImage).toHaveCSS('animation-name',/home-logo-wiggle/);
-       assert.ok(await logoImage.evaluate(img=>{
-         const animation=img.getAnimations().find(a=>a.animationName==='home-logo-wiggle');
-         if(!animation)return false;
-         const {delay,duration}=animation.effect.getTiming();
-         animation.pause();animation.currentTime=delay;
-         const before=getComputedStyle(img).transform;
-         animation.currentTime=delay+Number(duration)*.05;
-         return getComputedStyle(img).transform!==before;
-       }),'Logo animation does not move');
+       await expect(slot).not.toHaveCSS('animation-name','none');
+       const spriteDecoded=await wordmark.evaluate(async el=>{
+         const css=getComputedStyle(el.querySelector('[data-wordmark-icon]')).backgroundImage;
+         const image=new Image(); image.src=css.slice(5,-2); await image.decode(); return image.naturalWidth===288 && image.naturalHeight===288;
+       });
+       assert.ok(spriteDecoded,'Approved 3D icon sprite must decode');
+       const before=await wordmark.boundingBox();
+       for(const [index,time] of [1300,2350,3400,4450].entries()){
+         const state=await wordmark.evaluate((el,t)=>{
+           for(const animation of el.getAnimations({subtree:true})){animation.pause();animation.currentTime=t;}
+           return [...el.querySelectorAll('[data-wordmark-icon]')].map(icon=>Number(getComputedStyle(icon).opacity));
+         },time);
+         assert.ok(state[index]>.9,'Expected activity pop-in '+(index+1));
+       }
+       const closed=await wordmark.evaluate(el=>{
+         for(const a of el.getAnimations({subtree:true}))a.currentTime=9400;
+         return parseFloat(getComputedStyle(el.querySelector('[data-wordmark-slot]')).width);
+       });
+       assert.equal(closed,0,'Wordmark must close');
+       const after=await wordmark.boundingBox();
+       assert.ok(before&&after&&Math.abs(before.width-after.width)<1,'Wordmark must not shift navigation');
        await p.emulateMedia({reducedMotion:'reduce'});
      }
 
@@ -412,7 +439,7 @@ try {
            return r.width>0 && x>0 && x<innerWidth && (x<sheet.left || x>sheet.right) && y>0 && y<bottom ? [{x,y}] : [];
          });
          return header.hasAttribute('data-feed-edge') &&
-           bodyBg.includes('rgb(216, 239, 255)') &&
+           bodyBg.includes('rgb(35, 74, 133)') &&
            getComputedStyle(header).backgroundImage==='none' &&
            getComputedStyle(header).backgroundColor==='rgba(0, 0, 0, 0)' &&
            center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width-4)<1 &&
