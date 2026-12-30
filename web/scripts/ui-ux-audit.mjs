@@ -1,11 +1,38 @@
 // Read-only smoke test of a locally served export. Never submit a booking/account form.
-import { chromium, expect } from '@playwright/test';
+import { chromium, webkit, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-const base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+// Optional disposable server for CI: serve the exact exported staging files.
+let server;
+let base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
+if(process.env.UI_AUDIT_SERVE==='1'){
+  const root=resolve('out');
+  const prefix=process.env.NEXT_PUBLIC_BASE_PATH??'/meetra-staging';
+  const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.txt':'text/plain','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.ico':'image/x-icon'};
+  server=createServer(async(req,res)=>{
+    try{
+      const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+      if(!pathname.startsWith(prefix+'/'))return res.writeHead(404).end();
+      const relative=pathname.slice(prefix.length);
+      const file=resolve(root,'.'+relative+(relative.endsWith('/')?'index.html':''));
+      if(!file.startsWith(root+sep))return res.writeHead(403).end();
+      const data=await readFile(file);
+      const type=extname(file);
+      res.writeHead(200,{'Content-Type':mime[type]||'application/octet-stream'});
+      res.end(type==='.html'?data.toString().replaceAll('; upgrade-insecure-requests',''):data);
+    }catch{res.writeHead(404).end();}
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  base='http://127.0.0.1:'+server.address().port+prefix+'/';
+}
 const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
-const browser = await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
+const landingOnly = process.argv.includes('--landing-only');
+const safari = process.env.UI_AUDIT_BROWSER === 'webkit';
+const browser = await (safari ? webkit : chromium).launch(!safari && process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {}).catch(error=>{server?.close();throw error;});
 const local = u.pathname === '/meetra/';
 const failures = [];
 async function check(label, fn) {
@@ -19,8 +46,9 @@ async function open(ctx, path) {
   assert.ok(response?.ok(), 'Page unavailable: '+path);
   return page;
 }
-async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1) {
+async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
   const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+  if(landing) await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('ahmedabad')));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -37,6 +65,22 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           area:'Riverfront',price_type:'free',time_label:'5:30 PM',end_label:'7:30 PM',capacity:10,
           starts_time:'17:30',steps:[],tags:[]}],
       };
+      if(landing==='error' && endpoint==='custom_plans') return r.fulfill({status:503,json:{message:'Synthetic catalogue failure'}});
+      if(landing){
+        const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
+        sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
+        const plan = (id,city_slug,title,day,category='games') => {
+          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+day*86400000));
+          return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
+            starts_at:date+'T12:00:00Z',ends_at:date+'T14:00:00Z',event_type:'Boards & Chai'};
+        };
+        sample.custom_plans=[
+          plan(985,'ahmedabad','Board Games & Chai',2),plan(986,'ahmedabad','Riverfront Run',6,'sports'),plan(987,'ahmedabad','Later Dinner',7,'food'),
+          plan(988,'ahmedabad','QA TEST ONLY',2),plan(989,'ahmedabad','Finished Meetup',-1),
+          plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
+          plan(994,'bhilwara','Bhilwara Games',2),
+        ];
+      }
       return r.fulfill({json:sample[endpoint]??[]});
     }
     return ['minglos.in','www.minglos.in'].includes(url.hostname) || (url.hostname.endsWith('.supabase.co') && url.origin!=='https://xzpujadspyhrtassekkd.supabase.co') ? r.abort() : r.continue();
@@ -44,9 +88,93 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
   return ctx;
 }
 try {
+ for (const width of [320,390,768,1366]) await check('Landing seven-day events and city-specific request threshold at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<640,1,true);
+   try{
+     const page=await open(ctx,'');
+     const errors=[]; page.on('pageerror',error=>errors.push(error.message));
+     page.on('response',res=>{if(new URL(res.url()).origin===u.origin && res.status()>=400)errors.push(res.status()+' '+new URL(res.url()).pathname)});
+     const deck=page.locator('#deck');
+     const request=page.locator('#request-plan');
+     const titles=deck.locator('.landing-plan-summaries .plan-title');
+     await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
+     await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await expect(deck.getByRole('link',{name:'See all'})).toHaveAttribute('href',/\/events\/\?when=week$/);
+     await expect(deck.locator('.feed-tabs')).toHaveCount(0);
+     await expect(deck.getByText(/Coming soon|Discover ideas|Want to host/)).toHaveCount(0);
+     await expect(page.getByRole('heading',{name:/First time\? Start here|^Coming up/})).toHaveCount(0);
+     await expect(request).toBeVisible();
+     await expect(request.locator('.moods-grid button')).toHaveCount(8);
+     const search=page.getByRole('searchbox',{name:'Search plans'});
+     await search.fill('not a match');
+     await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await expect(request).toBeVisible();
+     await page.getByRole('button',{name:'Plan filters'}).click();
+     const filters=page.locator('.feed-dialog');
+     await filters.locator('[name=when]').selectOption('today');
+     await filters.locator('[name=cat]').selectOption('sports');
+     await filters.getByRole('button',{name:'Clear filters'}).click();
+     await expect(filters.locator('[name=when]')).toHaveValue('all');
+     await expect(filters.locator('[name=cat]')).toHaveValue('all');
+     await filters.locator('[name=when]').selectOption('tomorrow');
+     await filters.locator('[name=cat]').selectOption('sports');
+     await filters.getByRole('button',{name:'Apply filters'}).click();
+     await expect(page).toHaveURL(/\/events\/\?q=not\+a\+match&when=tomorrow&cat=sports/);
+     await page.goBack();
+     await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await search.fill('Board Games');
+     await search.press('Enter');
+     await expect(page).toHaveURL(/\/events\/\?q=Board\+Games/);
+     await page.goBack();
+     await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
+     const rail=deck.getByRole('region',{name:'Upcoming events'});
+     await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
+     const active=deck.locator('.landing-carousel-dots [aria-current=true]');
+     await deck.getByRole('button',{name:'Next plan'}).click();
+     await expect(active).toHaveAttribute('aria-label',/Riverfront Run/);
+     await deck.getByRole('button',{name:'Previous plan'}).click();
+     await expect(active).toHaveAttribute('aria-label',/Board Games & Chai/);
+     await expect(deck.getByRole('link',{name:'Request a free seat'})).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985/);
+     const changeCity=async slug=>{
+       await page.locator('header .city-btn').click();
+       await page.locator('.mg-city-card[data-city="'+slug+'"]').click();
+     };
+     await changeCity('jaipur');
+     await expect(titles).toHaveText(['Jaipur Games']);
+     await expect(request).toHaveCount(0);
+     await expect(deck.getByRole('button',{name:'Next plan'})).toBeDisabled();
+     await expect(deck.getByRole('button',{name:'Previous plan'})).toBeDisabled();
+     await changeCity('delhi');
+     await expect(deck).toContainText('No events in the next 7 days.');
+     await expect(deck.locator('.landing-carousel')).toHaveCount(0);
+     await expect(request).toBeVisible();
+     await changeCity('bhilwara');
+     await expect(titles).toHaveText(['Bhilwara Games']);
+     await expect(request).toBeVisible();
+     await changeCity('ahmedabad');
+     await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await expect(request).toBeVisible();
+     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+     assert.deepEqual(errors,[]);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+       await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+       await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/after-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
+   }finally{await ctx.close()}
+ });
+ await check('Landing catalogue failure hides request section',async()=>{
+   const ctx=await context(390,true,true,1,'error');
+   try{
+     const page=await open(ctx,'');
+     await expect(page.locator('#deck').getByRole('alert')).toContainText('Events couldn’t load',{timeout:20000});
+     await expect(page.locator('#request-plan')).toHaveCount(0);
+     await expect(page.locator('#deck .landing-carousel')).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
+ if(!landingOnly) {
  for (const width of [320,390,768,1366]) await check('Homepage plan controls at '+width+'px',async()=>{
    const touch=width<1024;
-   const ctx=await context(width,true,touch,width>=1100?1.25:1);
+   const ctx=await context(width,true,touch,width>=1100?1.25:1,true);
    try {
      const p=await open(ctx,'');
      const deck=p.locator('#deck');
@@ -145,15 +273,9 @@ try {
      await p.locator('.people-toggle button').last().click();
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      await expect(p.locator('#request-plan .moods-grid button')).toHaveCount(8);
-     await expect(p.locator('.feed-row')).toHaveCount(5);
-     await p.getByRole('button',{name:'Plan filters',exact:true}).click();
-     const filters=p.locator('.feed-dialog');
-     await filters.locator('[name=when]').selectOption('today');
-     await filters.locator('[value=apply]').click();
-     await expect(filters).toBeHidden();
-     await expect(deck).toContainText('No matching plans');
-     await deck.locator('.deck-empty button').click();
-     await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
+     await expect(p.locator('.feed-row')).toHaveCount(3);
+     await expect(deck.locator('.feed-tabs')).toHaveCount(0);
+     await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
      const city=header.locator('.city-btn');
      const logo=header.locator('.logo');
      const account=header.locator('.login-btn');
@@ -172,7 +294,7 @@ try {
      await deck.getByRole('button',{name:'Previous plan',exact:true}).click();
      await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
      if(touch){
-       const rail=deck.getByRole('region',{name:'Meetups and plan ideas'});
+       const rail=deck.getByRole('region',{name:'Upcoming events'});
        await rail.scrollIntoViewIfNeeded();
        const box=await rail.boundingBox();
        const session=await ctx.newCDPSession(p);
@@ -182,7 +304,7 @@ try {
        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
        await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      }
-     // Check the gradient and rounded edge, and never allow category labels to cross the pinned search.
+     // Check the gradient, rounded edge and pinned search.
      for (const y of [200,260,320,540,950,260]) {
        await p.evaluate(y=>window.scrollTo({top:y,behavior:'instant'}),y);
        await expect.poll(()=>p.evaluate(()=>{
@@ -190,9 +312,6 @@ try {
          const bottom=header.getBoundingClientRect().bottom;
          const search=document.querySelector('.feed-search');
          const bar=search.getBoundingClientRect();
-         const tabs=document.querySelector('.feed-tabs');
-         const rect=tabs.getBoundingClientRect();
-         const overlap=rect.top < bar.bottom-1 && rect.bottom>bar.top && getComputedStyle(tabs).visibility!=='hidden';
          const bodyBg=getComputedStyle(document.body).backgroundImage;
          const panel=document.querySelector('.plan-sheet');
          const sheet=panel.getBoundingClientRect();
@@ -212,7 +331,7 @@ try {
            (innerWidth<1100 || sidePoints.length>0) &&
            sidePoints.every(({x,y})=>document.elementFromPoint(x,y)?.closest('.story-rail')) &&
            getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
-           !overlap && (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
+           (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
        })).toBe(true);
      }
      if(width>=1100){
@@ -241,7 +360,7 @@ try {
      }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      if(width>=640) await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
-     await expect(p.locator('.feed-tabs')).not.toHaveAttribute('data-under-search','');
+     await expect(p.locator('.feed-tabs')).toHaveCount(0);
      const peopleImages=await p.locator('.people-strip .story-note img').evaluateAll(images=>images.map(img=>img.getAttribute('src')));
      assert.ok(peopleImages.length>=3 && new Set(peopleImages).size===peopleImages.length,'People prompts should have distinct relevant covers');
      if (width===390 || width===1366) {
@@ -254,6 +373,8 @@ try {
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
  });
+ }
+ if(!landingOnly && !process.argv.includes('--homepage-only')) {
  for (const width of [320,360,390,430,600,601,768,820,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
    const ctx=await context(width);
    try {
@@ -497,7 +618,8 @@ try {
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
  });
-} finally {await browser.close()}
+ }
+} finally {await browser.close();server?.close()}
 if(failures.length)throw Error('UI/UX regression failures: '+failures.join('; '));
 console.log('All targeted UI/UX smoke checks passed.');
 

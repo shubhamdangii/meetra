@@ -22,9 +22,7 @@ import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHo
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
-import { filterLandingEvents } from "@/lib/landing-discovery";
-import { useTribes } from "./CommunityDiscovery";
-import { landingCards, landingCardTone, type LandingCard } from "@/lib/landing-carousel";
+import { landingCards, landingCardTone, shouldShowRequestPlan, type LandingCard } from "@/lib/landing-carousel";
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
@@ -635,7 +633,6 @@ function useEventPhaseClock(events: MeetEvent[]) {
 const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"]];
 
 function carouselBadge(card: LandingCard, now: number) {
-  if (card.kind !== "event") return card.kind === "host" ? "Want to host?" : "Coming soon";
   const phase = eventPhase(card.event, now);
   if (phase === "live") return bookingState(card.event, now) === "open" ? "Live · enroll now" : "Live · booking closed";
   return phase === "ended" ? "Ended" : "Upcoming";
@@ -644,9 +641,6 @@ function carouselBadge(card: LandingCard, now: number) {
 function LandingPlanSummary({ card, today, now, counts }: {
   card: LandingCard; today: Date; now: number; counts: ReadonlyMap<string, PlanCount>;
 }) {
-  if (card.kind !== "event") {
-    return <p>{card.kind === "host" ? "Make a plan, meet new people, and bring your city together." : "An idea for a future meetup. No date announced."}</p>;
-  }
   const { event } = card;
   return <>
     <p>{relDay(event.date, today)} · {event.time} · {hostLine(event)}</p>
@@ -664,16 +658,12 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   const [front, setFront] = useState(0);
   const shown = useRef(0);
   const card = cards[front] ?? cards[0];
-  const event = card.kind === "event" ? card.event : null;
-  const open = event && bookingState(event, now) === "open";
-  const href = (item: LandingCard) => {
-    if (item.kind !== "event") return item.kind === "host" ? "/host/" : "/swipe/";
-    return publicPaths[item.event.id] ?? eventUrl(item.event);
-  };
-  const action = card.kind === "host" ? "Become a host" : card.kind === "idea" ? "Discover ideas"
-    : !open || !event ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
+  const event = card.event;
+  const open = bookingState(event, now) === "open";
+  const href = (item: LandingCard) => publicPaths[item.event.id] ?? eventUrl(item.event);
+  const action = !open ? "View details" : isSoldOut(event, counts) ? "Join the waitlist"
     : hasFreeBooking(event) ? "Request a free seat" : event.id==="x1139-bhilwara-20261226"?"Join · ₹0 now":"Request · ₹0 now";
-  const dateLinks = cards.filter(item => item.kind === "event" && bookingState(item.event, now) === "open" &&
+  const dateLinks = cards.filter(item => bookingState(item.event, now) === "open" &&
     related.some(other => other.id !== item.event.id && eventSeriesKey(other) === eventSeriesKey(item.event) && bookingState(other, now) === "open"));
 
   return <div className={desktop ? "laptop-plan-carousel landing-carousel" : "landing-carousel"}
@@ -681,19 +671,19 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     onClickCapture={primeCarouselSound} onKeyDownCapture={primeCarouselSound}
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
     <div className={desktop ? "laptop-plan-ring" : "deck-fan deck-circular"}>
-      {event && <PlanActions event={event} />}
+      <PlanActions event={event} />
       <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
         items={cards.map(item => ({
-          src: item.kind==="event" && item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage((item.kind === "event" ? coverOf(item.event) : typeCover(item.type)) ?? ""),
+          src: item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage(coverOf(item.event) ?? ""),
           title: short(item.title),
           badge: carouselBadge(item, now),
           tone: landingCardTone(item, now),
-          fallback: item.kind === "event" ? item.event.emoji : "✦",
+          fallback: item.event.emoji,
         }))}
         preset="fan" intro="none" cardWidth={desktop ? 158 : 160} minCardWidth={148} aspectRatio={0.88}
         gap={4} curve={0} tilt={0} autoplay="off" momentum={0.30}
         parallax={0} stretch={0} cornerRadius={16} preloadCards={1} fadeColor="#fff"
-        controllerRef={carousel} ariaLabel="Meetups and plan ideas"
+        controllerRef={carousel} ariaLabel="Upcoming events"
         onChange={index => {
           if (shown.current !== index) playCarouselTick();
           shown.current = index; setFront(index);
@@ -729,7 +719,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
 }
 
 function useLandingCarouselCounts(cards: LandingCard[], now: number) {
-  const key = cards.flatMap(card => card.kind === "event" && bookingState(card.event, now) === "open" ? [card.id] : []).join("|");
+  const key = cards.flatMap(card => bookingState(card.event, now) === "open" ? [card.id] : []).join("|");
   const refs = useMemo(() => key ? key.split("|") : [], [key]);
   return usePlanCounts(refs);
 }
@@ -865,13 +855,11 @@ export function LandingDiscovery() {
 
 function CityFeed() {
   const search = useRef<HTMLDivElement>(null);
-  const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = search.current;
-    const categories = tabs.current;
     const sheet = field?.closest<HTMLElement>(".plan-sheet");
     const header = document.querySelector<HTMLElement>(".home-header");
-    if (!field || !sheet || !header || !categories) return;
+    if (!field || !sheet || !header) return;
     let frame = 0;
     const sync = () => {
       frame = 0;
@@ -882,8 +870,6 @@ function CityFeed() {
       sheet.style.setProperty("--feed-top", `${bottom + 12}px`);
       const bar = field.getBoundingClientRect();
       field.toggleAttribute("data-pinned", Math.abs(bar.top - bottom - 12) < 2 && hasEdge);
-      const filters = categories.getBoundingClientRect();
-      categories.toggleAttribute("data-under-search", filters.top < bar.bottom - 1 && filters.bottom > bar.top);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(sync);
@@ -902,7 +888,6 @@ function CityFeed() {
       window.removeEventListener("resize", schedule);
       sheet.style.removeProperty("--feed-top");
       header.removeAttribute("data-feed-edge");
-      categories.removeAttribute("data-under-search");
       field.removeAttribute("data-pinned");
     };
   }, []);
@@ -912,26 +897,23 @@ function CityFeed() {
   const desktop = useLaptopLanding();
   const phone = useSyncExternalStore(subscribePhoneFeed, phoneFeedSnapshot, serverLaptopSnapshot);
   const [query, setQuery] = useState("");
-  const [when, setWhen] = useState("all");
-  const [category, setCategory] = useState("all");
   const filters = useRef<HTMLDialogElement>(null);
   const now = useEventPhaseClock(list);
-  const prefs = useTribes();
   const categories = (CATEGORIES as {id:string; label:string}[]).filter(c => c.id !== "all" && (["games","sports","food","art","outing"].includes(c.id) || list.some(e=>e.cat===c.id)));
-  const filtered = filterLandingEvents(list,today,now,query,category,when,true);
-  const defaults = !query.trim() && category==="all" && when==="all";
-  const cards = landingCards(filtered,now,defaults,prefs.items);
+  const cards = landingCards(list, now);
   const counts = useLandingCarouselCounts(cards,now);
-  const params = new URLSearchParams();
-  if (query.trim()) params.set("q",query.trim());
-  if (when !== "all") params.set("when",when);
-  if (category !== "all") params.set("cat",category);
-  const allHref = "/events/" + (params.size ? "?"+params : "");
-  const reset = () => {setQuery(""); setCategory("all"); setWhen("all");};
+  const eventsHref = (when = "all", category = "all") => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q",query.trim());
+    if (when !== "all") params.set("when",when);
+    if (category !== "all") params.set("cat",category);
+    return "/events/" + (params.size ? "?"+params : "");
+  };
+  const showRequest = ready && customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now);
   return <>
     {!phone && <PeopleStrip events={list} />}
     <div className="feed-search" ref={search}>
-      <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(allHref);}}>
+      <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(eventsHref());}}>
         <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         <input type="search" aria-label="Search plans" placeholder="Search plans" value={query} onChange={ev=>setQuery(ev.target.value)} />
         <button type="button" aria-label="Plan filters" aria-haspopup="dialog" onClick={()=>{filters.current?.querySelector("form")?.reset();filters.current?.showModal()}}><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
@@ -939,34 +921,28 @@ function CityFeed() {
       </form>
     </div>
     <dialog ref={filters} className="feed-dialog" aria-label="Filter plans">
-      <form method="dialog" key={when+category} onSubmit={ev=>{
+      <form method="dialog" onSubmit={ev=>{
         ev.preventDefault();
         filters.current?.close();
         if((ev.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="apply"){
-          const values=new FormData(ev.currentTarget); setWhen(String(values.get("when")));setCategory(String(values.get("cat")));
+          const values=new FormData(ev.currentTarget); router.push(eventsHref(String(values.get("when")),String(values.get("cat"))));
         }
       }}>
         <button className="close-filter" aria-label="Close filters">×</button><h2>Filter plans</h2>
-        <label>When<select name="when" defaultValue={when}>{[...WHENS,["week","This week"],["next","Next week"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-        <label>Activity<select name="cat" defaultValue={category}><option value="all">All activities</option>{categories.map(c=><option value={c.id} key={c.id}>{c.label}</option>)}</select></label>
-        <button type="button" onClick={()=>{reset();filters.current?.close();}}>Clear filters</button>
+        <label>When<select name="when" defaultValue="all">{[...WHENS,["week","This week"],["next","Next week"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        <label>Activity<select name="cat" defaultValue="all"><option value="all">All activities</option>{categories.map(c=><option value={c.id} key={c.id}>{c.label}</option>)}</select></label>
+        <button type="button" onClick={()=>filters.current?.querySelector("form")?.reset()}>Clear filters</button>
         <button className="btn btn-sun" value="apply">Apply filters</button>
       </form>
     </dialog>
     <section id="deck" className="feed-deck">
-      <div className="feed-tabs" ref={tabs} role="group" aria-label="Browse plans">
-        {WHENS.map(([v,label])=><button key={v} aria-pressed={v==="all"?defaults:when===v} onClick={()=>v==="all"?reset():setWhen(when===v?"all":v)}>{label}</button>)}
-        {categories.map(c=><button key={c.id} aria-pressed={category===c.id} onClick={()=>setCategory(c.id===category?"all":c.id)}>{c.label}</button>)}
-        <Link href="/events/?price=free&booking=open">Free events</Link>
-      </div>
-      <div className="feed-heading"><h2>{defaults ? filtered.length ? (filtered.every(e=>e.day<=6) ? "Plans this week" : "Upcoming plans") : "Plan ideas" : "Matching plans"}</h2><Link href={allHref}>See all</Link></div>
-      {catalogError ? <div className="deck-empty" role="alert">Plans couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
-        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading plans"/>
-        : cards.length ? <LandingCarouselRail key={JSON.stringify([when,category,cards.map(c=>c.id)])} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
-        : <div className="deck-empty">No matching plans. <button onClick={reset}>Clear filters</button></div>}
-      <Link className="all-plans" href={allHref}>{filtered.length === 1 ? "See 1 plan" : filtered.length ? "See all "+filtered.length+" plans" : "Explore plans"} ›</Link>
+      <div className="feed-heading"><h2>Next 7 days</h2><Link href="/events/?when=week">See all</Link></div>
+      {catalogError ? <div className="deck-empty" role="alert">Events couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
+        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"/>
+        : cards.length ? <LandingCarouselRail key={JSON.stringify(cards.map(c=>c.id))} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
+        : <div className="deck-empty">No events in the next 7 days.</div>}
     </section>
-    <RequestPlan />
+    {showRequest && <RequestPlan />}
     {ready && <PlanShelves events={list} today={today} afterShelves={phone ? <PeopleStrip events={list} /> : undefined} />}
   </>;
 }

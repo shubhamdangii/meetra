@@ -4,7 +4,7 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Akash requested landing-page simplification on staging only. Await his explicit implementation approval per CLAUDE.md. See the latest Akash entry below for the exact scope and acceptance checks. Shubham’s visual review of the deployed light-blue, phone-only layout, physical device review and authenticated QA remain open.
+- CONTINUE • Akash approved and requested publication of the landing-page simplification on normal staging. Implementation and local acceptance checks passed; next action is to pin and verify the source commit in the normal staging workflow. Shubham's visual review, physical devices and authenticated QA remain open.
 - COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
 - Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/f984d78b896a10cec8c2104e1ec49ef557824134) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts. The audit also flags the intentional homepage font and color differences from production.
@@ -41,12 +41,12 @@ End each handoff with a status and a concrete next action. Check for concurrent 
 | 05 | Main white container and responsive spacing | COMPLETED for staging preview, review pending |
 | 06 | People and testimonials slider | COMPLETED for staging preview, review pending |
 | 07 | Search, saved plans and filter entry point | COMPLETED for staging preview, review pending |
-| 08 | Date and category navigation | COMPLETED for staging preview, review pending |
-| 09 | Fan carousel and motion | COMPLETED for staging preview, review pending |
+| 08 | Date and category navigation | COMPLETED locally: removed from opening carousel at Akash’s request; search/filter go to Events, staging publish pending |
+| 09 | Fan carousel and motion | COMPLETED locally: real events in selected city, next seven days only; staging publish pending |
 | 10 | Plan details, pagination and booking action | COMPLETED for staging preview, review pending |
-| 11 | Request your plan | COMPLETED for staging preview, review pending |
+| 11 | Request your plan | COMPLETED locally: visible for 0–3 real upcoming/live city events, hidden for 4+; staging publish pending |
 | 12 | Recommended plans | COMPLETED for staging preview, review pending |
-| 13 | Coming up | COMPLETED for staging preview, review pending |
+| 13 | Coming up | REMOVED locally at Akash’s request, along with First time? Start here; staging publish pending |
 | 14 | Most wanted | COMPLETED for staging preview, review pending |
 | 15 | City experiences | COMPLETED for staging preview, review pending |
 | 16 | Footer | COMPLETED for staging preview, review pending |
@@ -175,3 +175,14 @@ CONTINUE • Shubham to review the new phone layout and light-blue palette acros
 - CONTINUE • Handoff and code inspected at source branch baseline f5ac1dcf18bc861ba88d5d28c7726b16c6d6a17a; no website code changed, build, tests or deployment performed. Latest published UI remains f984d78, deployment owner Shubham, [normal staging](https://shubhamdangii.github.io/meetra-staging/). Production, database and Design 1 remain unchanged. Akash's implementation and deployment approval pending.
 
 CONTINUE • Obtain Akash’s explicit approval before editing website files. Implement only the listed landing changes, run the required regression and responsive checks, record evidence and any gaps, then confirm normal staging deployment. Do not deploy to production.
+
+
+### 30 December 2026 • Akash • Implement and test landing-page simplification
+
+- COMPLETED • Akash explicitly approved the implementation and normal staging publication. Homepage-only changes in Home.tsx, HomeSections.tsx, landing-carousel.ts and home-feed.css: removed First time? Start here and Coming up shelves; removed date/category tabs and redundant Explore plans action from the opening carousel. Next 7 days shows published, non-ended selected-city events whose Indian calendar day offset is 0–6, chronologically, without idea/host fillers or interest/search/filter ranking. Retained the existing up-to-ten distinct-series fan, more-dates navigation, event badges, seats, prices and booking action. See all links to Events for this week; homepage search and filter dialog navigate to Events. Empty and failure states show truthful messaging.
+- COMPLETED • Request your plan uses the count of distinct real non-ended upcoming/live occurrences in the entire selected city, even outside the seven-day window. Shown at 0–3, hidden at 4+, during loading and when the catalogue fails. No change to request submission, city data, other pages, logo, light-blue palette or desktop side rails.
+- COMPLETED • Regression tests in landing-carousel.spec.ts failed on the baseline (3 failures, 2 passes) and passed with the correction. Updated the existing ui-ux-audit.mjs and city-carousel-date.test.cjs expectations for real events instead of Idea/Host filler; no application changes outside the homepage. Local TypeScript, optimized staging export with synthetic public backend responses, staging search-export audit and unit suite passed (130 passed, one pre-existing skipped). Nine Chromium homepage browser checks passed at 320/390/768/1366px, including 0/1/3/4 event counts, 7-day boundary, no removed shelves, city changes, search/filter route, empty/error state, booking CTA link, touch, arrow controls, pinned header, scroll, original palette/logo, and no horizontal overflow. Targeted checks observed no page exceptions or same-origin HTTP failures. Before and after mobile screenshots were captured and reviewed. Source static city-photo regression passed; its separate full browser suite was not run.
+- CONTINUE • The local Playwright browser download was blocked, so Chromium was run with a locally installed temporary executable and the WebKit browser must run in the normal staging release gate. The existing authenticated role audit and physical iPhone/Android verification remain open. No separate reviewer subagent was run. No real notifications, request submissions, payments, database changes or production deployment.
+- CONTINUE • Branch staging; baseline 199f745f4cc9383dd0f111bf319e613b047cb099. Deployment owner Akash. [Normal staging preview](https://shubhamdangii.github.io/meetra-staging/) still needs confirmation of the exact published source revision. Design and Design 1 must remain pinned and unchanged. Implementation/deployment approved by Akash; visual review pending.
+
+CONTINUE • Publish the tested staging source through the existing isolated meetra-staging workflow, require Chromium and WebKit landing tests before deployment, verify ui-version.txt and the live preview, and record the outcome and role-audit gap. Do not deploy to production.

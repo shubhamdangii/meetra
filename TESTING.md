@@ -611,3 +611,13 @@ All items below are pending, not verified.
 - [ ] Production migration / cron schedule and live dashboard browser test (awaiting exact SQL approval).
 - [ ] Real Android/iPhone/laptop live read-only test; do not submit bookings or send notifications.
 - New audience counts start at deployment, not retroactively. Existing aggregate counters remain labeled legacy. Unknown logged-out test browsers need the opt-out URL before browsing. No real payment, changes to bookings, or real user data used in isolated tests.
+
+
+## Landing-page simplification (30 Dec 2026, Akash, staging only)
+- [x] Baseline regression failed for dates outside the seven-day window and missing Request-your-plan threshold: landing-carousel.spec.ts (3 failures before, all 5 tests pass after).
+- [x] Only real selected-city non-ended events on day 0–6 appear; no idea/host fillers; chronological ordering, ten distinct-series cap preserved; city count includes dates outside this window, ignores QA/ended events, counts separate occurrences.
+- [x] Local Chromium public-visitor checks in `web/scripts/ui-ux-audit.mjs --homepage-only`: 9 passed across 320, 390, 768 and 1366px. Removed shelves/tabs; 0, 1, 3, 4 city events; date limit; request section hidden on catalogue error; search/filter navigation; empty state; event detail/booking CTA link; arrows and touch; sticky header, original blue palette, logo, overflow and side rails. No target-check page exceptions or same-origin HTTP failures. Synthetic data and before/after screenshot evidence only.
+- [x] Local TypeScript, full optimized staging static export, staging search-export audit and unit suite (130 passed, 1 skipped); source-only city-carousel-date regression.
+- [ ] CI WebKit and deployed browser verification; local browser download blocked, only Chromium ran locally.
+- [ ] Physical iPhone, Android and desktop visual sign-off; full authenticated role journeys and actual request submission untested (existing staging login timeouts; no writes or notifications authorized for this UI-only regression).
+- [ ] Separate reviewer subagent; source self-review and targeted regressions performed.

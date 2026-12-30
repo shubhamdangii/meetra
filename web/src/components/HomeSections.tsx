@@ -148,15 +148,11 @@ export function PlanShelves({events,today,afterShelves}:{events:MeetEvent[];toda
   const ideas=useMemo(()=>discoverPlans(city),[city]);
   const toTile=(e:MeetEvent):Tile=>({title:e.title,detail:priceShort(e)+" · "+fmtDay(e.date)+", "+e.time,image:e.image||typeCover(e.eventType),href:paths[e.id]??eventUrl(e),event:e});
   const suggestions=ideas.map(p=>({title:p.title,detail:"Plan idea · Discover",image:p.image||typeCover(p.type),href:"/swipe/?idea="+encodeURIComponent(p.id)}));
-  const starters=events.filter(e=>["games","chai","food","art"].includes(e.cat));
-  const next=events.filter(e=>e.day>6);
   const saturday=(6-today.getDay()+7)%7+(today.getDay()===0?0:7);
   const weekend=events.filter(e=>e.day===saturday||e.day===saturday+1);
   const past:Tile[]=(rows??[]).filter(r=>r.cover).map(r=>({title:r.title,detail:new Date(r.starts_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}),image:r.cover,href:"/past/?diary="+encodeURIComponent(r.plan_ref),past:true}));
   const cityIdeas=suggestions.filter((_,i)=>["outing","food","art","trips","sports"].includes(ideas[i].category));
   return <>
-    <Shelf title="First time? Start here" caption="Come solo. Find your first group over something you enjoy." href={starters.length?"/events/":"/swipe/"} tiles={starters.length?starters.map(toTile):suggestions.slice(0,9)}/>
-    <Shelf title={next.length?"Coming up":"Coming up · Plan ideas"} caption={next.length?"After this week. Book early.":"Swipe for the ones you’d like us to host."} href={next.length?"/events/":"/swipe/"} tiles={next.length?next.map(toTile):suggestions.slice(9,18)}/>
     <Shelf title={weekend.length?"Next weekend":"Next weekend · Ideas"} caption={weekend.length?"Make room in your weekend.":"Pick a favourite and help us choose what happens next."} href={weekend.length?"/events/?when=next":"/swipe/"} tiles={weekend.length?weekend.map(toTile):suggestions.slice(18,27)}/>
     <Shelf title="Everyone wanted in" caption="A look back at hosted meetups." href="/past/" tiles={past.length?past:[{title:"Gouransh Is Live",image:music[0],detail:"Bhilwara · 6 Dec",past:true,href:"/past/?diary="+GOURANSH_LIVE_PLAN_REF},{title:"Bhilwara meetups",image:bhilwaraMeetupPhotos[0],detail:"Community photos",past:true,href:"/past/"}]}/>
     <Shelf wide title="More to do around the city" caption={"Explore ideas for "+cityName(city)+"."} href="/swipe/" tiles={cityIdeas.length?cityIdeas:suggestions}/>

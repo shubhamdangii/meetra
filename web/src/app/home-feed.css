@@ -79,7 +79,7 @@ body .site-header.home-header.scrolled { box-shadow:none; }
 #main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#20344a; box-shadow:none; }
 .plan-sheet :is(h2,p) { margin:0; }
 body:has(.plan-sheet) :is(h3,h4,h5,h6,.foot-heading,.plan-title) {font-family:var(--display);font-weight:600}
-body:has(.plan-sheet) :is(.btn,.home-plans,.login-btn,.city-btn,.people-toggle button,.feed-tabs button,.feed-end a,#request-plan form button) {font-family:var(--display)}
+body:has(.plan-sheet) :is(.btn,.home-plans,.login-btn,.city-btn,.people-toggle button,.feed-end a,#request-plan form button) {font-family:var(--display)}
 body:has(.plan-sheet) :is(.story-words,.serif) {font-family:var(--body);font-style:italic}
 
 .plan-sheet :is(.feed-heading,#request-plan,.feed-end) h2 { font:700 clamp(17px,1.15vw,23px)/1.25 var(--font-display),sans-serif; letter-spacing:-.04em; }
@@ -120,12 +120,8 @@ body:has(.plan-sheet) :is(.story-words,.serif) {font-family:var(--body);font-sty
 .feed-dialog::backdrop {background:#16375488;backdrop-filter:blur(4px)}
 .feed-dialog label,.feed-dialog select {display:block;width:100%;margin:12px 0}
 .feed-dialog select {padding:12px;background:#f1f7fc;border-radius:12px;border:1px solid #d3e3f2}
-.feed-dialog button:not(.btn),.feed-tabs button {border:0;background:none;color:inherit;padding:0 10px;min-height:44px;font:inherit}
+.feed-dialog button:not(.btn) {border:0;background:none;color:inherit;padding:0 10px;min-height:44px;font:inherit}
 .close-filter {float:right;font-size:24px!important}
-.feed-tabs { background:white; display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid #e0e9f1; overflow:auto; scrollbar-width:none; }
-.feed-tabs[data-under-search] {visibility:hidden;pointer-events:none}
-.feed-tabs :is(a,button) { display:flex;align-items:center;flex:none; min-height:44px;font-size:13px;font-weight:600;white-space:nowrap; }
-.feed-tabs button[aria-pressed=true] { color:var(--leaf); box-shadow:inset 0 -3px; }
 .feed-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 6px}
 .feed-heading>a {font-size:13px;flex:none;white-space:nowrap}
 #deck,#request-plan,#around-city,.home-more { scroll-margin-top:195px; }
@@ -142,7 +138,6 @@ body:has(.plan-sheet) :is(.story-words,.serif) {font-family:var(--body);font-sty
 body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;color:var(--forest)}
 .feed-dialog .btn-sun {background:var(--feed-action);color:white}
 
-.all-plans {display:block;margin:12px auto;width:fit-content;color:var(--leaf);font-size:14px;font-weight:700}
 .tile-actions {display:flex;gap:4px;position:absolute;right:6px;top:6px;z-index:4}
 .tile-actions button {background:white;width:32px;height:32px;box-shadow:0 1px 5px #2222}
 .tile-actions button svg {width:16px!important;height:16px!important}
@@ -274,8 +269,6 @@ body:has(.plan-sheet) #deck .skeleton {background:linear-gradient(110deg,#e4f0fa
   .feed-search {padding:3px 0 6px}
   .feed-search form {border-color:#d3e3f2}
   .feed-search :is(button,a) {width:44px;height:44px}
-  .feed-tabs {gap:4px;border-color:#e6eef5}
-  .feed-tabs :is(a,button) {font-size:12px;padding-inline:9px}
   .feed-heading {margin:10px 0 4px}
   .plan-sheet :is(.feed-heading,#request-plan,.feed-end) h2 {font-size:17px;letter-spacing:-.035em}
   .plan-sheet .feed-heading p {font-size:12px;margin:3px 0 0}
@@ -284,7 +277,6 @@ body:has(.plan-sheet) #deck .skeleton {background:linear-gradient(110deg,#e4f0fa
   #main #deck .landing-plan-summaries .plan-title {font-size:15px}
   #main #deck .deck-nav a {background:#dceeff;color:#234c78;min-height:44px;font-size:13px}
   #main #deck .deck-nav a:hover {background:#c4e4ff;color:#173b63}
-  #deck .all-plans {display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;border-radius:28px;background:#e6f2ff;margin:9px 0 0;color:#2869a5}
   #request-plan {margin:16px 0 20px;padding:12px;border-radius:16px}
   #request-plan h2 {font-size:18px}
   .moods-grid {gap:8px;margin:12px 0}

@@ -1,38 +1,28 @@
-import { tribeScore, isSoloEvent, validTribes } from "./tribes";
-import { DISCOVER_TYPES, eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
+import { eventPhase, eventSeriesKey, isDiscoveryEvent, startsAt, type MeetEvent } from "./events";
 
-export type LandingCard =
-  | { id: string; kind: "event"; title: string; event: MeetEvent }
-  | { id: string; kind: "idea" | "host"; title: string; type: string };
-
-const ideas = [
-  ["Boards & Chai", "Boards & Chai"],
-  ["Book Swap", "Book Swap"],
-  ["Cake Painting", "Cake Painting"],
-  ["Pottery & Chai", "Pottery & Chai"],
-  ["Street Food Walk", "Street Food Walk"],
-  ["Sunday Breakfast Club", "Sunday Breakfast Club"],
-  ["Karaoke Chaos", "Karaoke Chaos"],
-  ["Sketch Walk", "Sketch Walk"],
-  ["Mafia Night", "Mafia Night"],
-  ["Sunrise Trek", "Sunrise Trek"],
-  ["Pickleball & Dinner", "Pickleball & Dinner"],
-  ["Stargazing Trip", "Stargazing Trip"],
-] as const;
+export type LandingCard = { id: string; kind: "event"; title: string; event: MeetEvent };
 
 const carouselSize = 10;
 
+const isCurrentEvent = (event: MeetEvent, now: number) =>
+  isDiscoveryEvent(event) && eventPhase(event, now) !== "ended";
+
+/** The request section depends on every published occurrence in the selected city. */
+export function shouldShowRequestPlan(events: readonly MeetEvent[], now: number): boolean {
+  return new Set(events.filter(event => isCurrentEvent(event, now)).map(event => event.id)).size <= 3;
+}
+
 export function landingCardTone(card: LandingCard, now: number): "live" | "color" | "muted" {
-  if (card.kind !== "event") return "muted";
   const phase = eventPhase(card.event, now);
   return phase === "live" ? "live" : phase === "upcoming" ? "color" : "muted";
 }
 
-export function landingCards(events: readonly MeetEvent[], now: number, fill: boolean, interests: string[] = []): LandingCard[] {
-  const prefs = validTribes(interests);
-  const order = { live: 0, upcoming: 1, ended: 2 } as const;
-  const ranked = events.filter(event => isDiscoveryEvent(event) && eventPhase(event, now) !== "ended").sort((a, b) =>
-    order[eventPhase(a, now)] - order[eventPhase(b, now)] || (prefs.length ? tribeScore(b.cat, isSoloEvent(b), prefs) - tribeScore(a.cat, isSoloEvent(a), prefs) : 0) || +startsAt(a) - +startsAt(b));
+/** The homepage carousel is independent of search, filters and personal preferences.
+ * Dates are city-calendar offsets: today (0) through the following six days.
+ */
+export function landingCards(events: readonly MeetEvent[], now: number): LandingCard[] {
+  const ranked = events.filter(event => event.day >= 0 && event.day <= 6 && isCurrentEvent(event, now))
+    .sort((a, b) => +startsAt(a) - +startsAt(b));
   const distinct = new Set<string>();
   const cards: LandingCard[] = [];
   for (const event of ranked) {
@@ -43,20 +33,5 @@ export function landingCards(events: readonly MeetEvent[], now: number, fill: bo
     }
     if (cards.length === carouselSize) break;
   }
-  if (!fill || cards.length >= carouselSize) return cards;
-  const shownTypes = new Set(ranked.flatMap(e => [e.eventType, e.title].filter(Boolean).map(t => t!.toLowerCase())));
-  const ideasByType = new Map<string, LandingCard>();
-  for (const [title, type] of ideas) {
-    if (!shownTypes.has(type.toLowerCase())) ideasByType.set(type.toLowerCase(), { id: `idea:${type}`, kind: "idea", title, type });
-  }
-  for (const type of DISCOVER_TYPES) {
-    const key = type.toLowerCase();
-    if (!shownTypes.has(key) && !ideasByType.has(key)) ideasByType.set(key, { id: `idea:${type}`, kind: "idea", title: type, type });
-    if (ideasByType.size >= carouselSize) break;
-  }
-  return [
-    ...cards,
-    ...[...ideasByType.values()].slice(0, carouselSize - cards.length - 1),
-    { id: "host", kind: "host", title: "Want to host?", type: "Life & Lunch" },
-  ];
+  return cards;
 }
