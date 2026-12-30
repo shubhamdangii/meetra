@@ -17,11 +17,23 @@ export function SplitWordmark() {
   </span>;
 }
 
+/** A calendar date in its own visual stub, using the same event date as the existing schedule. */
+export function TicketDate({ date }: { date: Date }) {
+  const month = new Intl.DateTimeFormat("en-IN", { month: "short" }).format(date);
+  const day = date.getDate();
+  const year = date.getFullYear();
+  const calendarDate = [year, String(date.getMonth() + 1).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
+  return <time className={styles.date} data-ticket-date dateTime={calendarDate} aria-label={`${day} ${month} ${year}`}>
+    <span>{month}</span><strong>{day}</strong><span>{year}</span>
+  </time>;
+}
+
 type TicketCardProps = {
   title: string;
   image?: string | null;
   fallback?: string;
-  dateTime: string;
+  date: Date;
+  time: string;
   price: string;
   venue?: string;
   repeatDates?: string[];
@@ -32,19 +44,22 @@ type TicketCardProps = {
 };
 
 /** Presentation only: preserve the exact public link and caller-computed booking status. */
-export function TicketCard({ title, image, fallback, dateTime, price, venue, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
+export function TicketCard({ title, image, fallback, date, time, price, venue, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
   const repeats = [...new Set(repeatDates.map(date => date.trim()).filter(Boolean))];
   const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && !status.includes("seats left") && open;
   return <Link prefetch={false} href={href} className={`week-event-link ${styles.ticket}`} data-ticket-card="week">
     <span className={`week-event-image ${styles.image}`} aria-hidden="true">
-      {image ? <img src={image} {...responsiveImage(image, "(max-width: 639px) 24vw, 122px")} alt="" width={600} height={800} loading="lazy" decoding="async"/> : <span className={styles.fallback}>{fallback || "✦"}</span>}
+      {image ? <img src={image} {...responsiveImage(image, "(max-width: 639px) 26vw, 220px")} alt="" width={600} height={800} loading="lazy" decoding="async"/> : <span className={styles.fallback}>{fallback || "✦"}</span>}
     </span>
-    <div className={`week-event-copy ${styles.content}`}>
-      <h4 className="week-event-title">{title}</h4>
-      <p className={`week-event-meta ${styles.meta}`}><span className={styles.clock} aria-hidden="true"/><span>{[dateTime, price, venue].filter(Boolean).join(" · ")}</span></p>
-      {!!repeats.length && <p className={styles.repeats}>Also {repeats.join(", ")}</p>}
-      <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · Planned for ${capacity}`}</span>
+    <div className={styles.ticketBody} data-ticket-body>
+      <div className={`week-event-copy ${styles.content}`}>
+        <p className={styles.ticketTime}>{time}</p>
+        <h4 className="week-event-title">{title}</h4>
+        <p className={`week-event-meta ${styles.meta}`}>{[price, venue].filter(Boolean).join(" · ")}</p>
+        {!!repeats.length && <p className={styles.repeats}>Also {repeats.join(", ")}</p>}
+        <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · Planned for ${capacity}`}</span>
+      </div>
+      <TicketDate date={date}/>
     </div>
-    <span className={styles.arrow} aria-hidden="true">→</span>
   </Link>;
 }

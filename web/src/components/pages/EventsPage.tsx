@@ -257,7 +257,7 @@ export default function EventsPage() {
       ) : visible.length ? (
         groupDates ? <div className={`grid x-grid x-discovery-grid ${styles.ticketList}`}>{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
+          return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
         })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -267,7 +267,7 @@ export default function EventsPage() {
               </div>
               <div className={`grid x-grid ${styles.ticketList}`}>{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
               })}</div>
             </motion.section>
           ))}

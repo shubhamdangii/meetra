@@ -12,31 +12,55 @@
 @media(prefers-reduced-motion:reduce){.wordmarkSlot,.wordmarkElement{animation:none}.wordmarkSlot{width:0}.wordmarkElement{display:none}}
 @media(max-width:600px){.wordmark {width:clamp(73px,24vw,100px);height:47px;font-size:clamp(16px,5.4vw,20px)}}
 
+/* Program-ticket layout: two rounded halves with a dotted tear line, a substantial
+   photo stub, large title and a separate calendar date. No booking state changes. */
 .ticket:global(.week-event-link) {
-  --ticket-edge:#d7e4f5;--ticket-accent:#235ba6;
-  display:grid;grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr) auto;align-items:stretch;
-  width:100%;min-width:0;height:100%;gap:0;padding:0;background:#fff;color:#172c4a;text-align:left;
-  border:1px solid var(--ticket-edge);border-radius:20px;overflow:hidden;
-  box-shadow:0 6px 18px #1c4b8210,0 1px 3px #1c4b820a;text-decoration:none;
-  font-family:var(--font-home-body,var(--font-body)),Arial,sans-serif;
+  --ticket-accent:#234a85;
+  --ticket-radius:clamp(14px,3vw,27px);
+  display:grid;grid-template-columns:minmax(68px,27%) minmax(0,1fr);align-items:stretch;
+  width:100%;min-width:0;gap:0;padding:0;border:0;background:transparent;color:#234a85;text-align:left;
+  border-radius:var(--ticket-radius);text-decoration:none;min-height:0;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
-.ticket:global(.week-event-link):hover {border-color:#a8cce8;background:#f9fbfe}
-.ticket:focus-visible {outline:3px solid #2869a5;outline-offset:3px}
-.image:global(.week-event-image) {position:relative;min-width:0;display:grid;place-items:center;padding:8px;border-right:1px dashed #b8cde6;background:#f9fbfe;aspect-ratio:auto;overflow:visible;border-radius:0}
-.image:global(.week-event-image) img {width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block}
-.image::before,.image::after {content:"";position:absolute;right:-8px;width:15px;height:15px;border-radius:50%;background:#fff;outline:1px solid #d7e4f5;z-index:1}
-.image::before {top:-8px}.image::after {bottom:-8px}
-.fallback {display:grid;place-items:center;width:100%;aspect-ratio:3/4;background:#e8f1ff;border-radius:12px}
-.content {min-width:0;align-self:center;display:grid;justify-items:start;gap:5px;padding:12px 8px 12px 13px}
-.ticket .content :global(.week-event-title) {font:700 clamp(14px,2vw,20px)/1.24 var(--font-home-heading,var(--font-display)),Arial,sans-serif;letter-spacing:-.035em;overflow-wrap:anywhere;margin:0;text-wrap:pretty;color:#172c4a}
-.ticket .content .meta,.repeats,.group {margin:0;font-size:clamp(12px,1.6vw,14px);line-height:1.36;overflow-wrap:anywhere}
-.ticket .content .meta {display:flex;flex-wrap:nowrap;align-items:baseline;gap:6px;color:#586b87}
-.ticket .meta span::before {content:none}
-.clock {display:inline-block;width:12px;height:12px;flex:0 0 12px;border:1.4px solid currentColor;border-radius:50%;position:relative;align-self:flex-start;margin-top:3px}
-.clock::after {content:"";position:absolute;left:4px;top:2px;width:3px;height:4px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-20deg)}
-.repeats {color:#235ba6;font-weight:700}
-.ticket .content .group {display:inline;border-radius:999px;padding:5px 8px;background:#e8f1ff;color:#224f8d;font-size:clamp(11px,1.45vw,13px);font-weight:700;max-width:100%}
-.statusDot {display:inline-block;width:6px;height:6px;border-radius:100%;background:#3279d4;margin:0 5px 1px 0}
-.arrow {align-self:center;color:#235ba6;padding:8px 10px 8px 0}
-@media(min-width:620px){.image:global(.week-event-image){padding:10px}.content{padding:16px 15px;gap:7px}.ticket:global(.week-event-link){border-radius:24px}}
-@media(min-width:900px){.ticket:global(.week-event-link){grid-template-columns:clamp(96px,25%,122px) minmax(0,1fr) auto}.content{padding:13px 12px}}
+.ticket:global(.week-event-link):hover {background:transparent}
+.ticket:focus-visible {outline:3px solid #efff55;outline-offset:3px}
+.image:global(.week-event-image) {
+  position:relative;min-width:0;display:flex;align-items:center;justify-content:center;
+  padding:clamp(5px,1.2vw,13px);border-radius:var(--ticket-radius);background:#fff;aspect-ratio:auto;overflow:hidden;
+}
+.image:global(.week-event-image) img {width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;border-radius:calc(var(--ticket-radius) * .74);display:block}
+.fallback {display:grid;place-items:center;width:100%;aspect-ratio:1;background:#e8f1ff;border-radius:calc(var(--ticket-radius) * .74)}
+.ticketBody {
+  background:#fff;border-radius:var(--ticket-radius);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  position:relative;min-width:0;gap:clamp(4px,1.8vw,18px);padding:clamp(10px,2vw,22px) clamp(7px,2.4vw,24px) clamp(10px,2vw,22px) clamp(11px,2.8vw,27px);
+}
+.ticketBody::before {
+  position:absolute;content:"";left:0;top:clamp(13px,3vw,24px);bottom:clamp(13px,3vw,24px);
+  border-left:clamp(2px,.4vw,4px) dotted #2d65ad;pointer-events:none;
+}
+.content {min-width:0;display:grid;justify-items:start;gap:clamp(3px,.9vw,7px)}
+.ticket .content :global(.week-event-title) {
+  font:800 clamp(15px,3vw,32px)/1.1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:-.04em;color:#234a85;overflow-wrap:anywhere;text-wrap:pretty;margin:0;
+}
+.ticketTime {font:600 clamp(11px,1.6vw,16px)/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#315f97;margin:0}
+.ticket .content .meta,.repeats,.group {margin:0;font-size:clamp(12px,1.6vw,16px);line-height:1.36;overflow-wrap:anywhere}
+.ticket .content .meta {display:block;color:#315577;font-weight:500}
+.repeats {color:#235ba6;font-weight:650}
+.ticket .content .group {display:inline;color:#244f86;font-size:clamp(11px,1.45vw,14px);font-weight:650;background:#edf4ff;border-radius:10px;padding:4px 6px;max-width:100%;line-height:1.3}
+.statusDot {display:inline-block;width:6px;height:6px;border-radius:50%;background:#3279d4;margin:0 4px 1px 0}
+.date {
+  display:grid;align-content:center;justify-items:center;gap:2px;flex:none;min-width:clamp(39px,8.1vw,92px);max-width:100%;
+  text-align:center;color:#234a85;white-space:nowrap;font:650 clamp(11px,1.8vw,18px)/1.1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.date strong {font-size:clamp(27px,5.7vw,62px);font-weight:850;letter-spacing:-.075em;line-height:1;color:#235ba6;font-variant-numeric:tabular-nums}
+@media(max-width:400px){
+  .ticket:global(.week-event-link){grid-template-columns:minmax(59px,25%) minmax(0,1fr)}
+  .ticketBody{gap:4px;padding:10px 6px 10px 10px}
+  .date{min-width:37px;font-size:11px}
+  .date strong{font-size:27px}
+  .ticket .content .meta,.repeats{font-size:11px}
+}
+@media(min-width:700px){
+  .ticket:global(.week-event-link){grid-template-columns:minmax(126px,27%) minmax(0,1fr)}
+}

@@ -134,7 +134,7 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
   const {events:paths}=usePublicContentPaths();
   const weekEvents = days.flatMap(group => group.events);
   return <section id="weekly-schedule" className="weekly-schedule" aria-labelledby="weekly-schedule-title">
-    <h2 className="sr" id="weekly-schedule-title">Events by day</h2>
+    <h2 className="week-schedule-title" id="weekly-schedule-title">Events by day</h2>
     {days.map(group=><section className="week-day" key={group.day} aria-labelledby={"week-day-"+group.day}>
       <h3 className="week-day-heading" id={"week-day-"+group.day}>{group.day===0?"Today":group.day===1?"Tomorrow":weekday.format(group.date)} <span>{fmtDay(group.date)}</span></h3>
       <ul className="week-events">{group.events.map(event=>{
@@ -151,7 +151,7 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
         const repeats = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)).map(other => fmtDay(other.date)) : [];
         return <li key={event.id}>
           <TicketCard href={paths[event.id]??eventUrl(event)} title={event.title} image={cover} fallback={event.emoji}
-            dateTime={fmtDay(event.date)+" · "+event.time} price={bookingPriceText(event)} venue={event.area}
+            date={event.date} time={event.time} price={bookingPriceText(event)} venue={event.area}
             repeatDates={repeats} status={(live&&open?"Live · ":"")+status} capacity={capacity} open={open}/>
         </li>;
       })}</ul>

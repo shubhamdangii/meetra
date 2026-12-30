@@ -696,50 +696,6 @@ export function Header() {
   );
 }
 
-const NAZAR_SURPRISES = [
-  { title: "Touch me and you’ll stay single. 🌶️", detail: "Just kidding. Go say hello at a meetup!" },
-  { title: "Drop me and you owe me ₹30. 🍋", detail: "Have you seen lemon prices lately? Keep the receipt." },
-  { title: "Bad luck’s gone. Time to make plans!", detail: "Stay home again and even the lemon will judge you. 🍋" },
-  { title: "I’ll handle the bad luck. You make the first move. 👀", detail: "Just say hello. Let the tea do the rest." },
-  { title: "Easy! I’m a lemon, not a maraca. 🪇", detail: "Save some energy for the weekend." },
-];
-
-function FooterNazar() {
-  const { showPlanReaction } = useApp();
-  const pendulum = useRef<HTMLDivElement>(null);
-  const swing = useRef<Animation | null>(null);
-  const previousIndex = useRef<number | null>(null);
-
-  function nudge() {
-    const previous = previousIndex.current;
-    const option = Math.floor(Math.random() * (previous === null ? NAZAR_SURPRISES.length : NAZAR_SURPRISES.length - 1));
-    const index = previous !== null && option >= previous ? option + 1 : option;
-    previousIndex.current = index;
-    showPlanReaction({ kind: "nazar", ...NAZAR_SURPRISES[index] });
-    const charm = pendulum.current;
-    if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    swing.current?.cancel();
-    swing.current = charm.animate(
-      [
-        { transform: "rotate(0deg)" },
-        { transform: "rotate(var(--tap-angle))", offset: .24 },
-        { transform: "rotate(calc(var(--tap-angle) * -.7))", offset: .56 },
-        { transform: "rotate(calc(var(--tap-angle) * .36))", offset: .8 },
-        { transform: "rotate(0deg)" },
-      ],
-      { duration: 1400, easing: "ease-in-out", composite: "add" },
-    );
-  }
-
-  return <div className={footerStyles.nazar}>
-    <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} {...responsiveImage((process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp", "96px")} width={312} height={510} alt="" loading="lazy" />
-    </div>
-    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
-  </div>;
-}
-
 export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
   const { city, ready } = useApp();
   return <FooterContent city={city} ready={ready} meetupCities={meetupCities} />;
@@ -753,7 +709,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
   const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
   const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
-  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
+  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`} aria-label={CONFIG.email}>{CONFIG.email.split("@")[0]}<wbr />@{CONFIG.email.split("@").slice(1).join("@")}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
       {/* Two green wave layers over the page surface, with no white separator. */}
@@ -764,7 +720,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
       <div className="wrap">
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div><Logo onDark /><p>{CONFIG.tagline}</p>
+          <div className={footerStyles.brandPanel}><Logo onDark /><p>{CONFIG.tagline}</p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
               <Link prefetch={false} href="/events/">Find a meetup</Link>
               <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
@@ -775,9 +731,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
-        <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
-          come solo<i>.</i>
-        </motion.div>
+        <div className="wordmark" aria-hidden="true">come solo<i>.</i></div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/terms/">Terms</Link>
@@ -790,7 +744,6 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
           }}>Back to top ↑</button>
         </span></div>
       </div>
-      <FooterNazar />
     </footer>
   );
 });
