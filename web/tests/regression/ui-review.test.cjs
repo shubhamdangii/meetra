@@ -54,13 +54,14 @@ const server = http.createServer((req, res) => {
         assert.ok(full.includes("Also 13 and 20 Jan"));
         assert.ok(full.includes("Group forming · Planned for 16"));
         assert.ok(!(await cards.last().innerText()).includes("Planned for"));
+        assert.ok(!full.includes("Sports") && !(await cards.nth(1).innerText()).includes("Conversation"), "No redundant category");
         assert.ok(await cards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)), "Ticket must not overflow");
         const mark=page.locator('[role="img"][class*="MinglosUiPreview"]');
         assert.equal(await mark.count(),1);
         assert.equal(await mark.locator('[class*="wordmarkSlot"]').evaluate(e=>getComputedStyle(e).animationName),"none");
         if(width===390){
           await page.emulateMedia({reducedMotion:"no-preference"});
-          for(const [i,time] of [1200,2800,4400,6000].entries()){
+          for(const [i,time] of [1300,2350,3400,4450].entries()){
             const symbols=await mark.evaluate((e,t)=>{for(const a of e.getAnimations({subtree:true})){a.pause();a.currentTime=t;}return Array.from(e.querySelectorAll('[class*="wordmarkElement"]')).map(x=>Number(getComputedStyle(x).opacity));},time);
             assert.ok(symbols[i]>.9, "Expected activity pop-in "+(i+1));
           }
