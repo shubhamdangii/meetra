@@ -1,0 +1,39 @@
+/* Batch 4: presentation-only workspaces. No layout mechanics, role controls,
+   visibility, tabs, check-in, form field names, or semantic status colours change. */
+main [data-mg-ui="workspace"] .admin-v2 .admin-v2-content {min-width:0;}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v2-pagehead h1 {
+  color:var(--mg-navy);font-family:var(--font-display),Arial,sans-serif;line-height:1.15;letter-spacing:-.035em;text-wrap:balance;
+}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v2-pagehead :is(.admin-v2-description,.admin-v2-kicker) {color:var(--mg-muted);}
+main [data-mg-ui="workspace"] .admin-v2 :is(.adm-card,.admin-v6-start) {border-color:var(--mg-hair);box-shadow:var(--mg-lift);}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v6-welcome {background:var(--mg-navy);color:#fff;}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v6-welcome h2 {color:#fff;text-wrap:balance;}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v6-actions>button {border-color:var(--mg-hair);}
+main [data-mg-ui="workspace"] .admin-v2 :is(.adm-search,.adm-bar .select) {border-color:var(--mg-hair);}
+main [data-mg-ui="workspace"] .admin-v2 .admin-v2-nav :is(button,a):focus-visible {outline-color:#2062ac;}
+main [data-mg-ui="workspace"] .creator-page :is(.creator-hero-copy h1,.creator-section-heading h2) {color:var(--mg-navy);font-family:var(--font-display),Arial,sans-serif;line-height:1.14;text-wrap:balance;}
+main [data-mg-ui="workspace"] .creator-page .creator-section-heading p {color:var(--mg-muted);line-height:1.6;}
+main [data-mg-ui="workspace"] .creator-page :is(.creator-benefit-grid>*,.creator-intro-strip,.creator-application) {border-color:var(--mg-hair);}
+main [data-mg-ui="workspace"] .creator-page .creator-actions .btn-sun {background:var(--mg-navy);border-color:var(--mg-navy);color:white;}
+main [data-mg-ui="workspace"] .creator-page .creator-actions .btn-white {border-color:var(--mg-hair);color:var(--mg-navy);}
+main [data-mg-ui="workspace"] .creator-page .host-wizard-question {line-height:1.35;text-wrap:pretty;}
+main [data-mg-ui="workspace"] .creator-page .host-wizard-actions {flex-wrap:wrap;}
+main [data-mg-ui="workspace"] .hp2 :is(.hp2-bio,.hp2-stat) {border-color:var(--mg-hair);}
+main [data-mg-ui="workspace"] .hp2 .hp2-id h1 {color:var(--mg-navy);}
+main [data-mg-ui="workspace"]>.wrap>.page-hero h1 {color:var(--mg-navy);font-family:var(--font-display),Arial,sans-serif;line-height:1.15;text-wrap:balance;}
+main [data-mg-ui="workspace"]>.wrap>.page-hero .btn-sun {background:var(--mg-navy);color:white;}
+@media(max-width:600px) {
+  main [data-mg-ui="workspace"] .admin-v2 .admin-v2-pagehead h1 {font-size:clamp(26px,7vw,36px);}
+  main [data-mg-ui="workspace"] .creator-page .creator-section-heading h2 {font-size:clamp(25px,6vw,34px);}
+}
+/* Authenticated host studio and the co-host workspace are separate from the
+   public application journey. Keep the event/status selectors unmodified. */
+main [data-mg-ui="workspace"] .hd :is(.hd-head,.hd-ev,.hd-lib,.hs-next,.hs-help,.hs-guests,.hs-event-filters,.hs-stats>div) {
+  border-color:var(--mg-hair);box-shadow:var(--mg-lift);
+}
+main [data-mg-ui="workspace"] .hd :is(.hd-head h2,.hd-group-heading,.hs-events-head h3) {color:var(--mg-navy);line-height:1.25;text-wrap:balance;}
+main [data-mg-ui="workspace"] .hd .hd-head .eyebrow {color:var(--mg-blue);}
+main [data-mg-ui="workspace"] .hd .hd-head .muted {color:var(--mg-muted);}
+main [data-mg-ui="workspace"] .hd .hd-head-btns .btn-ink {background:var(--mg-navy);border-color:var(--mg-navy);color:#fff;}
+main [data-mg-ui="workspace"] .hd .hd-head-btns .btn-white {border-color:var(--mg-hair);color:var(--mg-navy);}
+main [data-mg-ui="workspace"] .hd .hs-tabs button[aria-pressed=true] {background:var(--mg-navy);color:#fff;}

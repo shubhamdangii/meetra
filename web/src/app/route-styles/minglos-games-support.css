@@ -1,0 +1,39 @@
+/* Batch 3: games discovery, playable rooms, help and customer information.
+   Do not remap game colours, card mechanics, or active room status. */
+main [data-mg-route="games"] .games-hero {color:var(--mg-navy);}
+main [data-mg-route="games"] :is(.mg-game-discovery,.mg-game-search,.mg-game-empty) {background:var(--mg-surface);border-color:var(--mg-hair);}
+main [data-mg-route="games"] .mg-game-search input {min-width:0;color:var(--mg-text);}
+main [data-mg-route="games"] :is(.game-filter-tabs,.mg-game-mode) {min-width:0;}
+main [data-mg-route="games"] :is(.deck-tile,.game-cover) {border-color:var(--mg-hair);}
+main [data-mg-route="games"] .deck-name {line-height:1.35;text-wrap:balance;}
+main [data-mg-route="games"] .cta-band {border-radius:var(--mg-radius);}
+main [data-mg-ui="play"] :is(.page-hero,.og-wrap,.game-wrap,.ss-wrap) {--mg-hair:#d6e1ee;min-width:0;}
+main [data-mg-ui="play"] .page-hero h1 {font-family:var(--font-display),Arial,sans-serif;color:var(--mg-navy);font-size:clamp(30px,4.2vw,50px);line-height:1.14;letter-spacing:-.04em;text-wrap:balance;}
+main [data-mg-ui="play"] .page-hero h1 .serif {color:var(--mg-blue);font-style:normal;font-weight:800;}
+main [data-mg-ui="play"] .page-hero>p {color:var(--mg-muted);line-height:1.6;max-width:66ch;}
+main [data-mg-ui="play"] .page-hero .btn-sun {background:var(--mg-navy);color:#fff;min-height:44px;}
+main [data-mg-route="play"] .og-wrap :is(.og-panel,.og-columns) {min-width:0;}
+main [data-mg-route="play"] .og-wrap .og-panel {border-radius:18px;border-color:var(--mg-hair);}
+main [data-mg-route="game"] .game-wrap :is(.gm-panel,.gm-setup) {border-radius:18px;}
+main [data-mg-route="santa"] .page-hero {padding-block:clamp(24px,4vw,44px);}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.page-hero {
+  max-width:760px;margin-inline:auto;
+}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec {
+  background:#fff;border:1px solid var(--mg-hair);border-radius:var(--mg-radius);padding:clamp(18px,4vw,36px);
+  margin-bottom:clamp(28px,4vw,52px);box-shadow:var(--mg-lift);
+}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec h2 {
+  font:800 clamp(19px,2.2vw,25px)/1.3 var(--display);color:var(--mg-navy);margin-bottom:10px;text-wrap:balance;
+}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec :is(p,li) {font-size:15px;line-height:1.75;color:var(--mg-text);margin-bottom:12px;overflow-wrap:anywhere;}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec a:not(.btn) {color:var(--mg-blue);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec nav {border-top:1px solid var(--mg-hair);padding-top:16px;gap:8px 16px;}
+main :is([data-mg-route="contact"],[data-mg-route="delivery"],[data-mg-route="privacy"],[data-mg-route="refunds"],[data-mg-route="terms"]) .wrap>.sec nav a {display:inline-flex;align-items:center;min-height:44px;}
+main [data-mg-route="safety"] .sf :is(.sf-sec,.sf-contact,.acc) {border-color:var(--mg-hair);}
+main [data-mg-route="safety"] .sf .sf-contact {background:var(--mg-surface);color:var(--mg-text);}
+main [data-mg-route="safety"] .sf .sf-jump {flex-wrap:wrap;}
+main [data-mg-route="safety"] .sf .acc summary {min-height:44px;line-height:1.4;}
+main [data-mg-route="partners"] .mg-partner-actions {flex-wrap:wrap;}
+main [data-mg-route="partners"] :is(.steps .step,.partner-form,.panel) {border-color:var(--mg-hair);border-radius:var(--mg-radius);}
+main [data-mg-ui="error"] .page-hero {max-width:720px;margin-inline:auto;}

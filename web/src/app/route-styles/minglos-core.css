@@ -1,0 +1,55 @@
+/* Batch 1: compact customer journeys; the existing ticket geometry remains untouched. */
+main [data-mg-route="events"] .explore .x-hero {max-width:760px;}
+main [data-mg-route="events"] .explore :is(.x-search,.x-panel,.x-view,.x-chip,.xf-group) {border-color:var(--mg-hair);}
+main [data-mg-route="events"] .explore :is(.x-search,.x-panel) {background:#fff;color:var(--mg-text);}
+main [data-mg-route="events"] .explore :is(.x-view button[aria-pressed=true],.x-quick-dates button[aria-pressed=true],.x-category-quick button[aria-pressed=true]) {background:var(--mg-navy);color:#fff;border-color:var(--mg-navy);}
+main [data-mg-route="events"] .explore .x-day-head {color:var(--mg-navy);}
+main [data-mg-route="events"] .explore .x-clear {color:var(--mg-blue);}
+main [data-mg-route="events"] .explore .x-quick-dates:not(.x-category-quick) {background:var(--mg-surface-2);}
+main [data-mg-route="events"] .explore .x-view {background:var(--mg-surface-2);}
+main [data-mg-route="events"] .explore .x-search:focus-within {outline-color:var(--mg-focus);}
+main [data-mg-route="events"] .explore .x-search {background:var(--mg-surface);}
+main [data-mg-route="events"] .explore .x-filter-btn:not(.set) {color:var(--mg-navy);border-color:var(--mg-hair);}
+main [data-mg-route="events"] .explore .x-filter-btn.set {background:var(--mg-navy);color:#fff;}
+main :is([data-mg-route="event"],[data-mg-route="e"]) .ev-hero {border-radius:22px;border-color:var(--mg-hair);box-shadow:var(--mg-lift);}
+main :is([data-mg-route="event"],[data-mg-route="e"]) :is(.ev-layout,.ev-layout>*,.mg-event-facts>div,.book) {min-width:0;}
+main :is([data-mg-route="event"],[data-mg-route="e"]) .mg-event-facts {background:var(--mg-surface);border-radius:14px;}
+main :is([data-mg-route="event"],[data-mg-route="e"]) .mg-event-facts>div svg {color:var(--mg-blue);}
+main [data-mg-route="saved"] .booking-journey {border-color:var(--mg-hair);}
+main [data-mg-route="saved"] .booking-journey li[data-state=done]::after {background:var(--mg-blue);}
+main :is([data-mg-route="event"],[data-mg-route="e"]) .ev-head h1 {color:var(--mg-navy);line-height:1.12;text-wrap:balance;}
+main [data-mg-route="login"] .login-layout .auth-card {border-color:var(--mg-hair);border-radius:22px;box-shadow:0 12px 34px #234a8512;}
+main [data-mg-route="login"] .login-layout .auth-card h1 {color:var(--mg-navy);font-family:var(--display);font-weight:800;line-height:1.16;letter-spacing:-.035em;}
+main [data-mg-route="login"] .login-layout .auth-card h1 .serif {color:var(--mg-blue);font-weight:800;font-style:normal;}
+main [data-mg-route="login"] .login-layout .auth-card .provider-google {border-color:var(--mg-hair);background:#fff;color:var(--mg-text);}
+main [data-mg-route="login"] .login-layout .login-hero-copy {text-wrap:pretty;}
+main [data-mg-route="login"] .login-layout .auth-seg {background:var(--mg-surface);border-color:var(--mg-hair);}
+main [data-mg-route="saved"] .your-plans .yp-tabs button[aria-pressed=true] {background:var(--mg-navy);border-color:var(--mg-navy);color:#fff;}
+main [data-mg-route="saved"] .your-plans .yp-tabs button[aria-pressed=true] span {background:#e7f0fb;color:var(--mg-navy);}
+main [data-mg-route="saved"] .your-plans .empty {border-color:var(--mg-hair);background:var(--mg-surface);border-radius:18px;}
+main [data-mg-route="saved"] .your-plans .empty::before {border-color:var(--mg-navy);background:linear-gradient(#f3ff25 10px,var(--mg-navy) 10px 12px,transparent 12px),radial-gradient(circle at 50% 64%,#cf236d 4px,transparent 5px),white;box-shadow:5px 5px #d6e1ee;}
+main [data-mg-route="saved"] .your-plans .plan-row {box-shadow:var(--mg-lift);border-radius:18px;}
+main [data-mg-route="saved"] .your-plans .plan-row.is-past {background:#f5f8fc;}
+main [data-mg-route="saved"] .your-plans .yp-heading h1 {color:var(--mg-navy);text-wrap:balance;}
+main [data-mg-route="ticket"] .wrap :is(.ticket-facts,.plan-btns) {min-width:0;overflow-wrap:anywhere;}
+main [data-mg-route="ticket"] .wrap .back-btn {margin-block:12px;}
+main [data-mg-route="profile"] .pf.pf-premium .pf-top {background:linear-gradient(115deg,#e7f0fb,#fff 80%);border-color:var(--mg-hair);}
+main [data-mg-route="profile"] .pf.pf-premium .pf-av {box-shadow:0 0 0 5px #d6e1ee;}
+main [data-mg-route="profile"] .pf.pf-premium .pf-who small {color:var(--mg-muted);}
+main [data-mg-route="profile"] .pf.pf-premium :is(.pcard,.pf-extra,.mj-panel,.pf-completion) {border-color:var(--mg-hair);border-radius:18px;background:#fff;}
+main [data-mg-route="profile"] .pf-page-title {color:var(--mg-navy);}
+main [data-mg-route="swipe"] [role="tablist"] {background:var(--mg-surface-2);border-color:var(--mg-hair);}
+main [data-mg-route="swipe"] [role="tab"][aria-selected="true"] {background:var(--mg-navy);color:#fff;box-shadow:0 3px 12px #234a8520;}
+main [data-mg-route="swipe"] [role="tab"] {min-height:44px;}
+main [data-mg-route="swipe"] [aria-labelledby="most-wanted"] {border-color:var(--mg-hair);}
+main [data-mg-route="chat"]>.wrap {max-width:920px;padding-block:clamp(24px,4vw,48px);}
+main [data-mg-route="chat"]>.wrap h1 {font:800 clamp(29px,4vw,44px)/1.15 var(--display);color:var(--mg-navy);letter-spacing:-.035em;text-wrap:balance;}
+main [data-mg-route="chat"]>.wrap>p {margin-block:12px 20px;max-width:62ch;line-height:1.6;}
+@media(max-width:600px) {
+  main [data-mg-route="login"] .login-layout .auth-card {padding-inline:clamp(15px,4.5vw,24px);}
+  main [data-mg-route="saved"] .your-plans .yp-tabs {gap:6px;}
+  main :is([data-mg-route="event"],[data-mg-route="e"]) .mg-event-facts {padding:12px;}
+}
+
+main [data-mg-route="chat"] [class$="_log"] {background:var(--mg-surface);border-color:var(--mg-hair);}
+main [data-mg-route="chat"] [class$="_message"][data-own="true"] {background:var(--mg-surface-2);border-color:var(--mg-hair);}

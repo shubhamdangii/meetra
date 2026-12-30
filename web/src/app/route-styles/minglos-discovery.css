@@ -1,0 +1,36 @@
+/* Batch 2: public city, hosts, memories and editorial pages. */
+main [data-mg-ui="discovery"] :is(.mg-breadcrumb,.page-hero>p) {max-width:70ch;}
+main [data-mg-route="meetups"]>.wrap>h1 {color:var(--mg-navy);font-size:clamp(29px,4.1vw,50px);letter-spacing:-.04em;font-family:var(--display);line-height:1.15;text-wrap:balance;}
+main [data-mg-route="meetups"]>.wrap>p {line-height:1.65;color:var(--mg-text);max-width:75ch;}
+main [data-mg-route="meetups"]>.wrap :is(h2,h3) {line-height:1.28;text-wrap:balance;color:var(--mg-navy);}
+main [data-mg-route="meetups"]>.wrap ul[class$="_events"]>li {background:#fff;border-color:var(--mg-hair);box-shadow:var(--mg-lift);border-radius:var(--mg-radius);}
+main [data-mg-route="meetups"]>.wrap ul[class$="_dates"] a {background:var(--mg-surface);color:var(--mg-navy);border-color:var(--mg-hair);}
+main [data-mg-route="meetups"]>.wrap a:not(.btn) {text-underline-offset:3px;}
+main [data-mg-route="hosts"]>.wrap>header h1 {color:var(--mg-navy);font-family:var(--display);font-size:clamp(30px,4.2vw,50px);letter-spacing:-.04em;line-height:1.13;text-wrap:balance;}
+main [data-mg-route="hosts"]>.wrap>header p {color:var(--mg-muted);line-height:1.6;}
+main [data-mg-route="hosts"]>.wrap :is(input,select) {border-color:var(--mg-hair);background:#fff;}
+main [data-mg-route="hosts"]>.wrap article:has(a) {border-color:var(--mg-hair);box-shadow:var(--mg-lift);}
+main [data-mg-route="hosts"] .hp2 :is(.hp2-bio,.hp2-stat) {border-color:var(--mg-hair);background:var(--mg-surface);}
+main [data-mg-route="hosts"] .hp2 .hp2-id h1 {color:var(--mg-navy);}
+main [data-mg-route="past"] :is(.past-memories,.past-host-invite) {min-width:0;}
+main [data-mg-route="past"] .past-host-invite {border-color:var(--mg-hair);background:var(--mg-surface);}
+main [data-mg-route="past"] :is(.page-hero,.group-head) h2 {color:var(--mg-navy);}
+main [data-mg-route="event-photos"] .wrap {padding-block:clamp(14px,3vw,32px);}
+main [data-mg-route="event-photos"] :is(h1,h2) {color:var(--mg-navy);}
+main [data-mg-route="guides"] :is(article,section).page-hero {max-width:920px;padding-bottom:clamp(30px,5vw,64px);}
+main [data-mg-route="guides"] :is(article,section).page-hero>p {margin-block:12px 20px;color:var(--mg-muted);}
+main [data-mg-route="guides"] :is(article,section).page-hero h2 {color:var(--mg-navy);line-height:1.35;}
+main [data-mg-route="guides"] .page-hero [class$="_guideList"]>li {background:#fff;border-color:var(--mg-hair);box-shadow:var(--mg-lift);border-radius:var(--mg-radius);}
+main [data-mg-route="guides"] .page-hero [class$="_guideList"]>li h2::after {background:var(--mg-surface-2);color:var(--mg-navy);}
+main [data-mg-route="guides"] .page-hero [class$="_guideList"]>li p {color:var(--mg-muted);}
+main [data-mg-route="guides"] .page-hero [class$="_answer"] {border-color:var(--mg-hair);padding-block:clamp(18px,3vw,28px);}
+main [data-mg-route="guides"] .page-hero [class$="_answer"] p {line-height:1.75;color:var(--mg-text);}
+main [data-mg-route="guides"] .page-hero a:not(.btn) {color:var(--mg-blue);}
+main [data-mg-route="about"] :is(.step,.faq-big,.acc) {border-color:var(--mg-hair);}
+main [data-mg-route="about"] .steps .step {background:var(--mg-surface);border-radius:var(--mg-radius);}
+main [data-mg-route="about"] .steps .num {color:var(--mg-navy);}
+main [data-mg-route="about"] .acc summary {min-height:44px;line-height:1.4;}
+@media(max-width:600px) {
+  main [data-mg-route="guides"] .page-hero :is(.btn,.mg-breadcrumb) {margin-bottom:6px;}
+  main [data-mg-route="meetups"]>.wrap ul[class$="_events"]>li {padding:14px;}
+}
