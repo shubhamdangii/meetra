@@ -1,130 +1,85 @@
-:global(.explore .x-grid) .card:global(.card) {
-  grid-template-columns: minmax(78px, 29%) minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  align-content: start;
-  gap: 8px 12px;
-  padding: 10px 10px 54px;
-  border-radius: 16px;
+/* Approved shared Minglos ticket treatment. Scope all layout overrides to real event cards. */
+:global(main) .ticket.ticket.ticket {
+  --ticket-edge:#d7e4f5;
+  --ticket-accent:#235ba6;
+  position:relative;
+  display:grid;
+  grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr) 27px;
+  grid-template-rows:1fr;
+  align-items:stretch;
+  gap:0;
+  width:100%;
+  min-width:0;
+  height:100%;
+  padding:0;
+  background:#fff;
+  color:#172c4a;
+  text-align:left;
+  border:1px solid var(--ticket-edge);
+  border-radius:20px;
+  overflow:hidden;
+  box-shadow:0 6px 18px #1c4b8210,0 1px 3px #1c4b820a;
+  text-decoration:none;
+  font-family:var(--font-home-body,var(--font-body,Arial)),Arial,sans-serif;
+}
+:global(main) .ticket.ticket.ticket:hover {border-color:#a8cce8;box-shadow:0 8px 20px #1c4b821a}
+:global(main) .ticket.ticket.ticket .image {
+  position:relative;min-width:0;display:grid;align-content:center;justify-items:center;
+  grid-area:1/1; padding:8px;border-right:1px dashed #b8cde6;background:#f9fbfe;
+}
+:global(main) .ticket.ticket.ticket .image .cover {
+  display:grid;place-items:center;width:100%;height:auto;aspect-ratio:3/4 !important;grid-area:auto;align-self:center;
+  margin:0;border:0;border-radius:12px;overflow:hidden;min-width:0;
+}
+:global(main) .ticket.ticket.ticket .image .cover img {width:100%;height:100%;object-fit:cover;display:block}
+.image::before,.image::after {content:"";position:absolute;right:-8px;width:15px;height:15px;border-radius:50%;background:var(--ticket-surface,#eaf2fd);outline:1px solid var(--ticket-edge);z-index:1}
+.image::before {top:-8px}.image::after {bottom:-8px}
+:global(main) .ticket.ticket.ticket .content {grid-area:1/2;min-width:0;align-self:center;display:grid;justify-items:start;gap:5px;padding:12px 10px 12px 13px}
+:global(main) .ticket.ticket.ticket .title {
+  font:700 clamp(14px,2vw,20px)/1.24 var(--font-home-heading,var(--font-display,Arial)),Arial,sans-serif;
+  letter-spacing:-.035em;overflow-wrap:anywhere;margin:0;text-wrap:pretty;color:#172c4a;
+  display:block;white-space:normal;overflow:visible;
+}
+:global(main) .ticket.ticket.ticket :is(.meta,.repeats,.group) {margin:0;font-size:clamp(12px,1.6vw,14px);line-height:1.36;overflow-wrap:anywhere;white-space:normal}
+:global(main) .ticket.ticket.ticket .meta {display:flex;align-items:baseline;gap:6px;color:#586b87;font-weight:500}
+:global(main) .ticket.ticket.ticket .meta :global(.card-place) {display:inline;white-space:normal;font:inherit;color:inherit;overflow:visible}
+:global(main) .ticket.ticket.ticket .meta span::before {content:none}
+.clock {display:inline-block;width:12px;height:12px;flex:0 0 12px;border:1.4px solid currentColor;border-radius:50%;position:relative;align-self:flex-start;margin-top:3px}
+.clock::after {content:"";position:absolute;left:4px;top:2px;width:3px;height:4px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-20deg)}
+:global(main) .ticket.ticket.ticket .repeats {color:var(--ticket-accent);font-weight:700}
+:global(main) .ticket.ticket.ticket .group {display:inline;max-width:100%;text-align:left;border:0;border-radius:999px;padding:5px 8px;background:#e8f1ff;color:#224f8d;font-size:clamp(11px,1.45vw,13px);font-weight:700}
+.statusDot {display:inline-block;width:6px;height:6px;border-radius:100%;background:#3279d4;margin:0 5px 1px 0}
+.availability {font-weight:600}
+:global(main) .ticket.ticket.ticket .arrow {display:grid;place-items:center;align-self:center;color:var(--ticket-accent);padding:8px 12px 8px 0;position:static;text-decoration:none;font-size:18px;line-height:1;min-width:24px;min-height:44px;background:transparent;border:0;box-shadow:none}
+:global(main) .ticket.ticket.ticket :global(.card-link) {display:flex;align-items:center;justify-content:flex-end;border-radius:inherit}
+:global(main) .ticket.ticket.ticket .save {position:absolute;top:auto;bottom:4px;left:4px;right:auto;min-width:44px;min-height:44px;width:44px;height:44px;z-index:5;background:#fff;color:#235ba6;box-shadow:0 2px 7px #172c4a22;border:1px solid var(--ticket-edge)}
+:global(main) .ticket.ticket.ticket .save:global(.on) {color:#b71655}
+.notes {display:flex;flex-wrap:wrap;gap:3px 8px;min-width:0;align-items:baseline}
+.qualifier {font-size:11px;line-height:1.3;color:#586b87;overflow-wrap:anywhere}
+:global(main) .ticket.ticket.ticket:focus-visible,:global(main) .ticket.ticket.ticket :global(.card-link):focus-visible {outline:3px solid #2869a5;outline-offset:-3px}
+:global(main) :global(.grid):has(> .ticket),:global(main) :global(.grid):has(> .skeletonCard),:global(main) .list {grid-template-columns:minmax(0,1fr);gap:10px}
+:global(main) .skeletonCard {display:grid;grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr);gap:12px;min-height:132px;padding:8px}
+:global(main) .skeletonCard :global(.ecs-image) {aspect-ratio:3/4;height:auto}
+@media(min-width:620px){
+  :global(main) .ticket.ticket.ticket {border-radius:24px}
+  :global(main) .ticket.ticket.ticket .image {padding:10px}
+  :global(main) .ticket.ticket.ticket .content {padding:16px 20px;gap:7px}
+}
+@media(min-width:900px){
+  :global(main) :global(.grid):has(> .ticket),:global(main) :global(.grid):has(> .skeletonCard),:global(main) .list {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  :global(main) .ticket.ticket.ticket {grid-template-columns:clamp(96px,25%,148px) minmax(0,1fr) 27px}
+  :global(main) .ticket.ticket.ticket .content {padding:13px 15px}
+}
+@media(max-width:359px){
+  :global(main) .ticket.ticket.ticket .content {padding:10px 5px 10px 9px}
+  :global(main) .ticket.ticket.ticket {grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr) 18px}
+  :global(main) .ticket.ticket.ticket .arrow {padding-right:5px;min-width:17px}
 }
 
-:global(.explore .x-grid) .card .cover:global(.poster) {
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  grid-area: 1 / 1;
-  border: 0;
-  border-radius: 10px;
-}
+:global(main) .ticket.ticket.ticket :global(.card-link) .arrow {position:absolute;top:50%;right:0;bottom:auto;transform:translateY(-50%)}
+:global(main) .ticket.ticket.ticket .image .save {bottom:4px;left:4px;right:auto;top:auto}
+:global(main .explore .x-grid) .ticket:global(.card) {padding:0;gap:0}
+/* Override the legacy Explore card's explicitly disabled shadow only for tickets. */
+:global(main .explore .x-grid) .ticket:global(.card) {box-shadow:0 6px 18px #1c4b8210,0 1px 3px #1c4b820a!important}
 
-.cover :global(.dbadge) {
-  inset: 6px auto auto 6px;
-  width: 38px;
-  border-radius: 8px;
-}
-
-.cover :global(.dbadge b),
-.cover :global(.dbadge small) { font-size: 9px; }
-.cover :global(.dbadge i) { font-size: 17px; }
-
-.cover :global(.free-card-badge) {
-  inset: auto 4px 5px;
-  justify-content: center;
-  max-width: none;
-  width: fit-content;
-  max-inline-size: calc(100% - 8px);
-  padding: 4px 3px;
-  font-size: 9px;
-  line-height: 1.2;
-  letter-spacing: 0;
-  white-space: normal;
-  text-align: center;
-}
-
-:global(.explore .x-grid) .card > :global(.card-body) {
-  grid-area: 1 / 2;
-  padding: 2px 0;
-  gap: 4px;
-}
-
-.card :global(.event-card-heading) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 6px;
-}
-
-:global(.explore .x-grid) .card :global(.event-card-heading h3) {
-  flex: 1 1 125px;
-  font-size: clamp(16px, 4.2vw, 19px);
-}
-
-.card :global(.event-card-line) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.card :global(.card-body > small) {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.card :global(.event-audience) {
-  font-size: 12px;
-  font-weight: 650;
-}
-
-:global(.explore .x-grid) .card .booking {
-  grid-area: 2 / 1 / 3 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--bd);
-}
-
-:global(.explore .x-grid) .card .booking :global(.cf-price) {
-  width: auto;
-  padding: 0;
-  background: transparent;
-  gap: 3px 7px;
-}
-
-.card .booking :global(.card-stats) { margin: 0; }
-
-:global(.explore .x-grid) .card :global(.save-btn) {
-  inset: auto auto 5px 9px;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--bd);
-  box-shadow: none;
-}
-
-.card :global(.x-card-action) {
-  bottom: 5px;
-  right: 9px;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 7px;
-}
-
-:global(main .explore .x-grid) .card:global(.card) {
-  padding:12px 12px 64px; border-radius:20px; align-content:start;
-  grid-template-rows:1fr auto; background:#fff; gap:12px; box-shadow:0 4px 14px #2834080a;
-}
-:global(main .explore .x-grid) .card .cover:global(.poster) { aspect-ratio:1/1.12; border-radius:14px }
-:global(.explore .x-grid) .card :global(.event-card-heading) {align-items:start;flex-direction:column;gap:4px}
-:global(main .explore .x-grid) .card :global(.event-card-heading h3) {flex:none; width:100%; font-size:18px;line-height:1.28}
-:global(main .explore .x-grid) .card :global(.event-card-heading .when) {font-size:12px;color:#53653c;font-weight:700}
-.card :global(.event-card-line.card-place) {font-size:13px;line-height:1.4}
-:global(main .explore .x-grid) .card .booking {padding-top:10px;gap:6px}
-.card .booking :global(.card-stats) {font-size:13px;line-height:1.35}
-:global(main .explore .x-grid) .card :global(.save-btn) {bottom:10px;left:12px;color:#304404}
-:global(main .explore .x-grid) .card :global(.save-btn.on) {color:#b71655}
-:global(main .explore .x-grid) .card :global(.x-card-action) {
-  bottom:10px;right:12px;min-height:44px;border-radius:14px;display:flex;justify-content:center;
-  background:#f1f6e5;padding:8px 16px;font-size:14px;letter-spacing:0;text-decoration:none;
-  max-width:calc(100% - 80px);text-align:center;line-height:1.3;color:var(--olive);
-}
-.card:focus-within :global(.x-card-action),.card:hover :global(.x-card-action){box-shadow:inset 0 0 0 2px #acbd91}
+.media {position:relative;width:100%;min-width:0}

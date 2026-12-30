@@ -8,7 +8,7 @@ import { useApp } from "./AppProvider";
 import { burstFrom, buzz, useTilt } from "./fx";
 import { CONFIG } from "@/lib/config";
 import { CATEGORIES } from "@/lib/data";
-import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
+import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover, relDay, startOfToday } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 import exploreCard from "./ExploreEventCard.module.css";
 
@@ -138,22 +138,53 @@ export function FitLine({ as: Tag = "span", className = "", min = 10, group, flo
   return <T ref={ref} className={`fit1 ${className}`}>{children}</T>;
 }
 
-function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> & { compact: boolean }) {
-  if (!compact) return <FitLine {...props} />;
-  const Tag = props.as || "span";
-  return <Tag className={props.className}>{props.children}</Tag>;
-}
-
 import { isSoloEvent } from "@/lib/tribes";
 
-export function EventCard({ e, index = 0, extra, compact = false, showCity = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean }) {
+/** Confirmed alternate calendar dates only; the selected occurrence is never repeated. */
+export function ticketRepeatDates(e: MeetEvent, occurrences: MeetEvent[] = []): string {
+  const selected = e.date.getTime();
+  const dates = [...new Map(occurrences.filter(other => other.date.getTime() > selected)
+    .map(other => [other.date.getTime(), other.date])).values()].sort((a, b) => +a - +b);
+  const labels = dates.map((date, i) => {
+    const next = dates[i + 1];
+    return next && next.getMonth() === date.getMonth() && next.getFullYear() === date.getFullYear()
+      ? String(date.getDate()) : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(date.getFullYear() !== e.date.getFullYear() ? {year: "numeric"} : {}) });
+  });
+  return labels.length > 1 ? labels.slice(0, -1).join(", ") + " and " + labels.at(-1) : labels[0] ?? "";
+}
+
+/** Shared ticket copy; no changes to booking eligibility, price or event routes. */
+export function EventTicketDetails({ e, place, now, status, repeatEvents, capacity, availability, children, weekly = false, extra }: {
+  e: MeetEvent; place: string; now: number; status: string; repeatEvents?: MeetEvent[]; capacity?: number;
+  availability?: string; children?: React.ReactNode; weekly?: boolean; extra?: React.ReactNode;
+}) {
+  const ended = eventPhase(e, now) === "ended";
+  const open = bookingState(e, now) === "open";
+  const repeats = open ? ticketRepeatDates(e, repeatEvents) : "";
+  const Heading = weekly ? "h4" : "h3";
+  return <div className={`${exploreCard.content} ${weekly ? "week-event-copy" : "card-body"}`}>
+    <Heading className={`${exploreCard.title} ${weekly ? "week-event-title" : "event-card-line"}`}>{e.title}</Heading>
+    <p className={`${exploreCard.meta} ${weekly ? "week-event-meta" : ""}`}>
+      <span className={exploreCard.clock} aria-hidden="true" />
+      <span>{relDay(e.date, startOfToday())}, {e.time}{!ended && <> · {bookingPriceText(e)}</>}{place && <> · <span className="card-place">{place}</span></>}</span>
+    </p>
+    {repeats && <p className={exploreCard.repeats}>Also {repeats}</p>}
+    {extra}
+    <p className={`${exploreCard.group} ${weekly ? "week-event-status" + (open ? " taking" : "") : open ? "card-stats" : "card-event-status"}`}>
+      {open && <span className={exploreCard.statusDot} aria-hidden="true" />}{status}{open && capacity !== undefined && <> · Planned for {capacity}</>}
+      {open && availability && <span className={exploreCard.availability}> · {availability}</span>}
+    </p>
+    {children}
+  </div>;
+}
+
+export function EventCard({ e, index = 0, extra, repeatEvents, compact = false, showCity = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; repeatEvents?: MeetEvent[]; compact?: boolean; showCity?: boolean }) {
   const { city } = useApp();
   const publicPath = usePublicEventPath(e.id);
   const real = e.key.startsWith("x");
   const cnt = usePlanCount(e.id, real);
   const left = cnt ? Math.max(0, e.seats - cnt.approved_seats) : e.left;
   const hasCapacity = Number.isFinite(left) && Number.isFinite(e.seats) && e.seats > 0;
-  const low = left > 0 && left / Math.max(1, e.seats) <= 0.25;
   const cityLabel = cityName(e.city);
   const place = (showCity || city === "all") && e.area && e.area !== cityLabel ? `${e.area} · ${cityLabel}` : e.area || cityLabel;
   const [clock, setClock] = useState(() => Date.now());
@@ -170,42 +201,35 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
   const free = hasFreeBooking(e);
   const animated = !compact && !ended;
   const tilt = useTilt(6);
-  const bookingDetails = !ended && (
-    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`}>
-      {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
-      {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{!hasCapacity ? "Check availability" : left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
-        {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
-    </div>
-  );
+  const capacity = Number.isFinite(e.seats) && e.seats > 0 ? e.seats : undefined;
+  const status = ended ? "Ended" : st !== "open" ? live ? "Live · booking closed" : "Booking closed"
+    : hasCapacity && left === 0 ? "Full · join the waitlist" : live ? "Live · group forming" : hasCapacity ? "Group forming" : "Check availability";
+  const availability = st === "open" && hasCapacity && left > 0 && left < e.seats
+    ? `${left} seats left${cnt && cnt.waitlisted > 0 ? ` · ${cnt.waitlisted} waiting` : ""}`
+    : st === "open" && cnt && cnt.waitlisted > 0 ? `${cnt.waitlisted} waiting` : undefined;
   return (
-    <motion.article className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+    <motion.article className={`card ${exploreCard.ticket}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
       initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
-      transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
-      whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
-      <span className="glare" aria-hidden="true" />
-      <Poster e={e} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
-      {!ended && <SaveButton id={e.id} />}
-      <div className="card-body">
-        {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
-        {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
-        <div className="event-card-heading">
-          <span className="when">{e.time}</span>
-          <h3 className="event-card-line" title={e.title}>{e.title}</h3>
-        </div>
-        <div className="event-card-line card-place" title={place}>{place}</div>
-        {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
-        <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
-        {!compact && bookingDetails}</>}
-      </div>
-      {compact && bookingDetails}
-      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
+      transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}>
+      <div className={exploreCard.image}><div className={exploreCard.media}><Poster e={e} badge={false} className={exploreCard.cover} freeBooking={false} />
+        {!ended && <SaveButton id={e.id} className={exploreCard.save} />}
+      </div></div>
+      <EventTicketDetails e={e} place={place} now={clock} status={status} capacity={capacity} repeatEvents={repeatEvents} availability={availability} extra={st === "open" ? extra : undefined}>
+        {!ended && <div className={exploreCard.notes}>
+          {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
+          {(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
+          <span className={exploreCard.qualifier}>{bookingPriceLabel(e)}</span>
+          <span className={exploreCard.qualifier}>{hostLine(e)}</span>
+        </div>}
+      </EventTicketDetails>
+      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}><span className={`${exploreCard.arrow} x-card-action`} aria-hidden="true">→</span></Link>
     </motion.article>
   );
 }
 
 /** Shimmer placeholder matching the event card's image and text proportions. */
 export function EventCardSkeleton() {
-  return <div className="event-card-skeleton" aria-hidden="true"><div className="skeleton ecs-image" /><div className="ecs-copy"><div className="skeleton ecs-line wide" /><div className="skeleton ecs-line" /><div className="skeleton ecs-line short" /></div></div>;
+  return <div className={`event-card-skeleton ${exploreCard.skeletonCard}`} aria-hidden="true"><div className="skeleton ecs-image" /><div className="ecs-copy"><div className="skeleton ecs-line wide" /><div className="skeleton ecs-line" /><div className="skeleton ecs-line short" /></div></div>;
 }
 
 export function EventGridSkeleton({ count = 6, className = "" }: { count?: number; className?: string }) {
@@ -281,3 +305,4 @@ export function SortBar({ v, onChange, withCat = true, id }: { v: SortF; onChang
     </div>
   );
 }
+

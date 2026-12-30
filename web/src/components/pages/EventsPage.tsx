@@ -257,7 +257,7 @@ export default function EventsPage() {
       ) : visible.length ? (
         groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} repeatEvents={dates} />;
         })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -267,7 +267,7 @@ export default function EventsPage() {
               </div>
               <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} repeatEvents={dates} />;
               })}</div>
             </motion.section>
           ))}
@@ -308,4 +308,5 @@ function PastSolo() {
       </> : <p>No past Solo meetups to show yet.</p>}
   </section>;
 }
+
 
