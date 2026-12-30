@@ -659,3 +659,10 @@ All items below are pending, not verified.
 - [x] TypeScript check passed; 133 unit tests passed, 1 skipped.
 - [ ] Normal staging CI gates, published source revision, original/thumbnail bytes, retired SVG URL deletion and real browser smoke/performance checks pending.
 - [ ] Real signed-in roles, payments, game multiplayer and booking mutations not performed in this image-only scope.
+
+### 30 December 2026 — Shubham game covers post-deployment evidence
+- [x] Normal staging release [52714111843](https://github.com/shubhamdangii/meetra-staging/actions/runs/52714111843): build, browser regression, landing regression and deploy passed; published source exact `6433fb922171c1deea7af7fce382cc4195ad71f5`.
+- [x] 135/135 public asset URL checks: 28 originals and 84 thumbnails HTTP 200, SHA-256 and dimensions verified, all <20,000 bytes; 23 retired SVGs HTTP 404.
+- [x] Browser smoke: 28/28 game covers loaded, zero broken; Housie detail images and back navigation passed. Catalog and Mafia detail HTTP 200.
+- [x] Six same-path public image payloads reduced from 527,188 to 102,854 bytes (80.49%); single HTTP page requests did not show a speed improvement, and no controlled full page-load benchmark was performed.
+- [ ] Separate post-deployment role audit is outside this image-only smoke scope; no real signed-in or multiplayer checks claimed.
