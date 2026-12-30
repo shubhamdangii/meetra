@@ -592,6 +592,7 @@ try {
    try{
      for (const route of ['login/','events/','swipe/','meetups/','profile/','saved/','past/','games/','play/','guides/','about/','safety/','ticket/']){
        const p=await open(ctx,route);
+       await p.waitForLoadState('networkidle',{timeout:15000});
        await p.evaluate(()=>document.fonts.ready);
        await isolation.assertViewportIsolation(p,390);
        await expect(p.locator('#main')).toBeVisible();
