@@ -103,6 +103,10 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           sample.plan_counts=[{plan_ref:'ui-audit-demo-985',approved_seats:3,waitlisted:0,interested:0,skipped:0}];
         }
       }
+      if(endpoint==='plan_counts' && landing==='details' && r.request().method()==='POST'){
+        const refs=r.request().postDataJSON()?.p_refs;
+        if(Array.isArray(refs))return r.fulfill({json:(sample.plan_counts??[]).filter(row=>refs.includes(row.plan_ref))});
+      }
       return r.fulfill({json:sample[endpoint]??[]});
     }
     return ['minglos.in','www.minglos.in'].includes(url.hostname) || (url.hostname.endsWith('.supabase.co') && url.origin!=='https://xzpujadspyhrtassekkd.supabase.co') ? r.abort() : r.continue();
@@ -156,6 +160,109 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await row.scrollIntoViewIfNeeded();await row.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-saved-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      await p.close();await ex.close();await plans.close();
    }finally{await ctx.close();}
+ });
+ // Reference event detail: actual layout and controls, mock bookings only.
+ for(const width of [320,390,430,767,768,1024,1366]) await check('Reference event detail at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<1024,1,'details');
+   try {
+     const p=await open(ctx,'event/?id=ui-audit-demo-985');
+     await expect(p.locator('.ev-head h1')).toHaveText('Board Games & Chai',{timeout:20000});
+     await expect(p.locator('#book')).toContainText('7 of 10 seats left');
+     await p.evaluate(()=>document.fonts.ready);
+     await p.waitForTimeout(650);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/reference-event-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+     await isolation.assertReferenceEventLayout(p,width);
+     await expect(p.locator('.mg-event-facts')).toContainText('5:30 PM – 7:30 PM');
+     await expect(p.locator('.mg-event-facts')).toContainText('Riverfront');
+     await expect(p.locator('#book').getByRole('button',{name:'Log in to request a free seat'})).toBeVisible();
+     if(width<768){
+       const details=p.getByRole('navigation',{name:'Event section links'});
+       await expect(details.getByRole('link',{name:'Details',exact:true})).toBeVisible();
+       await expect(p.locator('#event-details')).toContainText('Meet new people over a table game.');
+       const more=p.getByRole('region',{name:'More plans to try'});
+       const ticket=more.locator('[data-program-ticket]').filter({hasText:'Long Evening Creative Workshop'});
+       await expect(ticket).toContainText('₹499');
+       await expect(ticket).toContainText('5:30 PM – 7:30 PM');
+       await expect(ticket.locator('[data-ticket-date]')).toBeVisible();
+       await expect(ticket.locator('.save-btn')).toBeVisible();
+       await expect(ticket.locator('.card-link')).toBeVisible();
+       assert.ok(await ticket.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Related ticket clipped');
+       await ticket.scrollIntoViewIfNeeded();
+       const placement=await ticket.evaluate(el=>{
+         const r=el.getBoundingClientRect(),a=el.querySelector('.x-card-action').getBoundingClientRect(),s=el.querySelector('.save-btn').getBoundingClientRect();
+         const title=el.querySelector('.event-card-heading h3').getBoundingClientRect();
+         return {actionBottom:r.bottom-a.bottom,actionHeight:a.height,saveLeft:s.left,saveRight:s.right,actionLeft:a.left,titleWidth:title.width,ticketHeight:r.height};
+       });
+       assert.ok(placement.actionBottom>=0 && placement.actionBottom<=15 && placement.actionHeight>=43,'Related action is not aligned to ticket bottom');
+       assert.ok(placement.saveRight<=placement.actionLeft,'Save and detail action overlap');
+       assert.ok(placement.titleWidth>=90 && placement.ticketHeight<=420,'Related ticket title is too narrow or card is oversized');
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await ticket.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/reference-related-ticket-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+       await more.scrollIntoViewIfNeeded();
+       await expect(p.locator('.mobile-book:not(.away) a')).toBeVisible();
+       await p.locator('.mobile-book:not(.away) a').click();
+       await expect.poll(()=>p.locator('#book').evaluate(el=>el.getBoundingClientRect().top<innerHeight&&el.getBoundingClientRect().bottom>0)).toBe(true);
+       await expect(p.locator('#book')).toBeFocused();
+       const paid=await open(ctx,'event/?id=ui-audit-demo-986');
+       await expect(paid.locator('.ev-head h1')).toContainText('Long Evening Creative Workshop',{timeout:20000});
+       await expect(paid.locator('#book')).toContainText('₹499');
+       await isolation.assertReferenceEventLayout(paid,width);
+       await expect(paid.locator('#book')).toContainText(/waitlist|waiting list/i);
+       await expect(paid.locator('.mg-event-facts')).toContainText('Central Arts District');
+       await expect(paid.locator('.mg-venue')).toContainText(/shared once the meeting arrangements are confirmed|shared in Your plans after confirmation/i);
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/reference-paid-event-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+       await paid.close();
+       if(width===767) {
+         await p.setViewportSize({width:768,height:850});
+         await expect(p.locator('[data-mobile-event-detail]')).toHaveCount(0);
+         await isolation.assertReferenceEventLayout(p,768);
+         await p.setViewportSize({width:767,height:850});
+         await expect(p.locator('[data-mobile-event-detail]')).toHaveCount(1);
+         await p.locator('#more-plans-heading').scrollIntoViewIfNeeded();
+         await expect(p.locator('.mobile-book:not(.away) a')).toBeVisible();
+       }
+     }
+     await p.close();
+   }finally{await ctx.close()}
+ });
+ await check('Reference remaining public phone page surfaces',async()=>{
+   const ctx=await context(390,true,true,1,'schedule');
+   try{
+     for(const route of ['contact/','delivery/','privacy/','refunds/','terms/']){
+       const p=await open(ctx,route);
+       const content=p.locator('#main .wrap > .page-hero + .sec');
+       await expect(content).toHaveCSS('border-radius','18px');
+       await expect(content).toHaveCSS('background-color','rgb(255, 255, 255)');
+       await isolation.assertViewportIsolation(p,390);
+       await p.close();
+     }
+     const partner=await open(ctx,'partners/');
+     await expect(partner.locator('.steps .step').first()).toHaveCSS('background-color','rgb(255, 255, 255)');
+     await expect(partner.locator('#pn')).toHaveCSS('font-size','16px');
+     await partner.close();
+     const guide=await open(ctx,'guides/first-solo-meetup/');
+     await expect(guide.locator('article.page-hero > section').first()).toHaveCSS('border-radius','16px');
+     await guide.close();
+     const swipe=await open(ctx,'swipe/');
+     await swipe.waitForLoadState('networkidle',{timeout:15000});
+     await expect(swipe.locator('[data-compact-footer]')).not.toHaveAttribute('data-page-pending','true',{timeout:20000});
+     await expect(swipe.locator('h1 em')).toHaveCSS('color','rgb(35, 74, 133)');
+     await swipe.getByRole('tab',{name:'Add Idea'}).click();
+     await expect(swipe.getByRole('tab',{name:'Add Idea'})).toHaveAttribute('aria-selected','true');
+     const form=swipe.locator('#panel-idea form');
+     await expect(form).toBeVisible();
+     await expect(form).toHaveCSS('border-radius','18px');
+     await expect(form.locator('input').first()).toHaveCSS('font-size','16px');
+     await isolation.assertViewportIsolation(swipe,390);
+     await swipe.getByRole('tab',{name:'Swipe'}).click();
+     await expect(swipe.getByRole('tab',{name:'Swipe'})).toHaveAttribute('aria-selected','true');
+     await swipe.close();
+     const login=await open(ctx,'login/');
+     await expect(login.locator('.auth-card')).toHaveCSS('border-radius','20px');
+     await login.close();
+     const games=await open(ctx,'games/');
+     await expect(games.locator('.mg-game-discovery')).toHaveCSS('border-radius','18px');
+     await games.close();
+   }finally{await ctx.close()}
  });
  // Reference-inspired navigation: phone-only, no changes to wider or special-role layouts.
  for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Compact navigation responsive at '+width+'px',async()=>{

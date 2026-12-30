@@ -137,6 +137,13 @@ const samePlan = (a: MeetEvent, b: MeetEvent) =>
 const desktopEventQuery = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 const isDesktopEvent = () => window.matchMedia(desktopEventQuery).matches;
 const serverDesktopEvent = () => false;
+const phoneEventQuery = "(max-width: 767px)";
+const isPhoneEvent = () => window.matchMedia(phoneEventQuery).matches;
+function subscribePhoneEvent(onChange: () => void) {
+  const media = window.matchMedia(phoneEventQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 // BollyTech uses the approved two-column layout on touch tablets as well as laptops.
 const bollyWideQuery = "(min-width: 700px)";
 const isBollyWide = () => window.matchMedia(bollyWideQuery).matches;
@@ -186,6 +193,7 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
 }
 
 function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationToken }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null; invitationToken: string }) {
+  const phone = useSyncExternalStore(subscribePhoneEvent, isPhoneEvent, serverDesktopEvent);
   const standardDesktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const bollyWide = useSyncExternalStore(subscribeBollyWide, isBollyWide, serverDesktopEvent);
   const desktop = rawId === BOLLYTECH_REF ? bollyWide : standardDesktop;
@@ -339,8 +347,22 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
+    // On phones, keep the shortcut available until the actual booking action is
+    // visible, rather than hiding it as soon as the top of the card appears.
+    if (phone && rawId !== BOLLYTECH_REF) {
+      let observed: Element | null = null;
+      const observe = () => {
+        const next = el.querySelector('button[type="submit"]') ?? el.querySelector(".status-card") ?? el;
+        if (next === observed) return;
+        io.disconnect(); observed = next; io.observe(next);
+      };
+      observe();
+      const changes = new MutationObserver(observe);
+      changes.observe(el, { childList: true, subtree: true });
+      return () => { changes.disconnect(); io.disconnect(); };
+    }
     io.observe(el); return () => io.disconnect();
-  }, [e?.id, ready, desktop, browsingCity]);
+  }, [e?.id, ready, desktop, phone, browsingCity, rawId]);
 
   // Don't display guessed availability or allow a request until live counts have loaded.
   const [countsError, setCountsError] = useState(false);
@@ -390,6 +412,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const phase = eventPhase(e, clock);
   const ended = phase === "ended";
   const bolly = !ended && e.id === BOLLYTECH_REF;
+  // The previously approved BollyTech layout is intentionally retained.
+  const modernPhone = phone && !bolly;
   const pastPhoto = ended ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
@@ -821,7 +845,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     {!ended && <a href="#before">Before you go</a>}
   </nav>;
   return (
-    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} data-mobile-event-detail={modernPhone ? "" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""} ${modernPhone ? styles.phoneEvent : ""}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
@@ -871,6 +895,50 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             </section>}
           </div>}
         </div>
+      ) : modernPhone ? (
+        <>
+          {poster && <div className={styles.phoneCover}>{poster}</div>}
+          {heading}
+          <div className={`ev-layout ${styles.layout} ${styles.phoneLayout}`}>
+            {booking}
+            <div className={styles.phoneDetails}>
+              <nav className={styles.phoneLinks} aria-label="Event section links">
+                <a href="#event-details">Details</a>
+                {agenda && <a href="#unfolds">The plan</a>}
+                {(previewStrip || photoStrip) && <a href={previewStrip ? "#preview-photos" : "#photos"}>Photos</a>}
+                <a href="#where">Location</a>
+                {hostDetails && <a href="#host">Host</a>}
+                {!ended && <a href="#before">FAQs</a>}
+              </nav>
+              <section className={styles.phoneSection} id="event-details" aria-labelledby="phone-about-heading">
+                <h2 id="phone-about-heading">About this plan</h2>
+                <EventIntro key={e.id} text={introText} />
+                {workshopInclusions}
+              </section>
+              {agenda && <section className={styles.phoneSection} id="unfolds" aria-labelledby="phone-agenda-heading">
+                <h2 id="phone-agenda-heading">What to expect</h2>{agenda}
+              </section>}
+              {previewStrip && <section className={styles.phoneSection} id="preview-photos" aria-labelledby="phone-preview-heading">
+                <h2 id="phone-preview-heading">Event preview photos</h2>{previewStrip}
+              </section>}
+              {photoStrip && <section className={styles.phoneSection} id="photos" aria-labelledby="phone-photos-heading">
+                <h2 id="phone-photos-heading">{media?.pastLabel ?? "Event photos"}</h2>{photoStrip}
+              </section>}
+              {whoComing}
+              {hostDetails && <section className={styles.phoneSection} id="host" aria-labelledby="phone-host-heading">
+                <h2 id="phone-host-heading">Meet your host</h2>{hostDetails}
+              </section>}
+              {venue}
+              {!ended && <section className={styles.phoneSection} id="before" aria-labelledby="phone-faq-heading">
+                <h2 id="phone-faq-heading">Before you go</h2>
+                <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
+                <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid && (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.")}</p></details>
+                <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in. {arrivalNote}</p></details>
+                <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
+              </section>}
+            </div>
+          </div>
+        </>
       ) : (
         <>
           {heading}
@@ -911,9 +979,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
-      {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
+      {others.length > 0 && <section className={`sec ${modernPhone ? styles.phoneRelated : ""}`} aria-labelledby="more-plans-heading"><div className="group-head"><h3 id="more-plans-heading">More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} ticket={modernPhone} compact={modernPhone} />)}</div></section>}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);if(modernPhone) document.getElementById("book")?.focus({preventScroll:true});}}>{bookingCta}</a></div>}
 
     </div>
   );

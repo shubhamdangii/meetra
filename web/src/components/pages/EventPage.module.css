@@ -516,3 +516,90 @@
   .bollyRiot .detailLinks a {padding:7px 10px;font-size:12px}
   .bollyRiot .layout :global(.ev-sec) {padding:16px 0}
 }
+
+/* Reference-inspired phone layout only. Keep tablet, laptop and BollyTech's
+   approved layout intact; all content and booking state come from the event. */
+@media (max-width: 767px) {
+  :global(body):has(.phoneEvent) {background:#f6faff}
+  .phoneEvent:global(.wrap) {
+    --riot-ink:#17365c;--riot-paper:#fff;--riot-lime:#234a85;
+    --riot-gold:#edf5ff;--riot-pink:#edf5ff;
+    max-width:560px;padding-inline:16px;padding-bottom:24px;color:#17365c;
+  }
+  .phoneEvent .toolbar {border:0;padding:12px 0 10px;margin:0;flex-wrap:wrap;gap:6px}
+  .phoneEvent .toolbar nav {color:#48617d;min-width:0;flex:1 1 105px;line-height:1.4;overflow-wrap:anywhere;display:flex;flex-wrap:nowrap;align-items:center}
+  .phoneEvent .actions button {background:#fff;border:1px solid #d1e1f3;box-shadow:none;border-radius:12px;color:#234a85}
+  .phoneEvent .actions button:global(.on) {background:#edf5ff;color:#234a85}
+  .phoneEvent .phoneCover {margin-bottom:16px;min-width:0}
+  .phoneEvent .phoneCover :global(.ev-hero) {border:0;border-radius:20px;box-shadow:0 5px 18px #17365c15;overflow:hidden}
+  .phoneEvent .phoneCover :global(.poster) {aspect-ratio:16/10;min-height:0;max-height:none}
+  .phoneEvent .phoneCover :global(.poster img) {object-fit:contain;background:#edf5ff}
+  .phoneEvent .phoneCover :global(.poster:has(img)::after) {display:none}
+  .phoneEvent .phoneCover :global(.poster:has(img[src*="/template-covers/"])) {aspect-ratio:4/3}
+  .phoneEvent .phoneCover :global(.poster img[src*="/template-covers/"]) {object-fit:cover}
+  .phoneEvent .heading:global(.ev-head) {background:transparent;margin:0 0 14px;padding:0;border:0;box-shadow:none}
+  .phoneEvent .heading:global(.ev-head) h1 {font:800 clamp(27px,7.7vw,38px)/1.13 var(--mg-m-title);letter-spacing:-.035em;text-transform:none;text-wrap:pretty;color:#17365c;margin:0 0 8px}
+  .phoneEvent .facts {width:100%;margin:12px 0 0;background:#edf5ff;border:1px solid #d1e1f3;border-radius:16px;padding:12px;gap:10px;color:#17365c}
+  .phoneEvent .facts > div {align-items:flex-start;font-size:14px;line-height:1.45}
+  .phoneEvent .facts > div span {min-width:0;overflow-wrap:anywhere}
+  .phoneEvent .facts svg {background:white;color:#234a85;border:0;border-radius:8px;padding:5px}
+  .phoneEvent .heading :global(.meta) {margin:9px 0 0;padding:0;border:0;color:#355578}
+  .phoneEvent .headingAvatars :global(.av) {border:2px solid white;border-radius:50%}
+  .phoneEvent .phoneLayout:global(.ev-layout) {grid-template-columns:minmax(0,1fr);grid-template-areas:"booking" "content";gap:16px}
+  .phoneEvent .phoneLayout > aside {grid-area:booking;min-width:0}
+  .phoneEvent .phoneDetails {grid-area:content;min-width:0;display:grid;gap:12px}
+  .phoneEvent .bookingCard:global(.book) {border:1px solid #d1e1f3;background:#fff;border-radius:20px;box-shadow:0 5px 20px #17365c0c;scroll-margin-top:100px}
+  .phoneEvent .priceBand:global(.book-top) {background:#234a85;color:#fff;border:0;border-radius:19px 19px 0 0;padding:14px 16px;gap:6px 12px}
+  .phoneEvent .priceBand :global(.amt) {color:#fff;font:800 23px/1.2 var(--mg-m-title)}
+  .phoneEvent .priceBand small {color:#edf5ff;font-size:13px;line-height:1.45}
+  .phoneEvent .bookingCard :global(.book-body) {padding:14px;gap:12px;color:#355578}
+  .phoneEvent .bookingCard .paymentHint {background:#edf5ff;border-color:#d1e1f3}
+  .phoneEvent .paymentIcon {color:#234a85}
+  .phoneEvent .bookingCard .bookingForm > button[type="submit"] {background:#234a85;color:white;border:1px solid #234a85;box-shadow:none;border-radius:14px;font:750 15px/1.35 var(--mg-m-body);min-height:48px}
+  .phoneEvent .bookingCard .bookingForm > button[type="submit"]:disabled {opacity:.6}
+  .phoneEvent .phoneLinks {display:flex;align-items:center;gap:6px;overflow-x:auto;padding:5px;background:#edf5ff;border:1px solid #d1e1f3;border-radius:15px;scrollbar-width:thin}
+  .phoneEvent .phoneLinks a {display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:8px 12px;min-height:44px;background:white;color:#234a85;font-weight:700;font-size:13px;border-radius:10px;text-decoration:none;white-space:nowrap}
+  .phoneEvent .phoneLinks a:focus-visible,.phoneEvent .phoneLinks a:hover {background:#234a85;color:white}
+  .phoneEvent .phoneSection,.phoneEvent .phoneDetails :global(.ev-sec),.phoneEvent .phoneDetails > .disclosure {margin:0;padding:16px;background:white;border:1px solid #d1e1f3;border-radius:18px;box-shadow:0 4px 16px #17365c09;scroll-margin-top:100px;min-width:0}
+  .phoneEvent .phoneSection h2,.phoneEvent .layout :global(.ev-sec) h2 {font:750 20px/1.25 var(--mg-m-title);letter-spacing:-.025em;text-transform:none;color:#17365c;margin:0 0 10px}
+  .phoneEvent .intro {margin:0;font:400 15px/1.6 var(--mg-m-body);color:#355578}
+  .phoneEvent .intro button {color:#234a85}
+  .phoneEvent .layout :global(.timeline) {margin:0}
+  .phoneEvent .layout :global(.timeline li) {min-width:0;padding-top:8px}
+  .phoneEvent .layout :global(.timeline b) {font-weight:650;color:#17365c}
+  .phoneEvent .faq,.phoneEvent .disclosure {border:0;border-bottom:1px solid #d1e1f3}
+  .phoneEvent .faq:last-child,.phoneEvent .disclosure:last-child {border-bottom:0}
+  .phoneEvent .faq summary,.phoneEvent .disclosure summary {font-size:14px;font-weight:750;line-height:1.4;color:#17365c;min-height:44px;cursor:pointer}
+  .phoneEvent .faq p,.phoneEvent .disclosure p,.phoneEvent .location p {font-size:14px;line-height:1.6;color:#355578}
+  .phoneEvent :global(.host-row) {background:#edf5ff;border:1px solid #d1e1f3;border-radius:14px;box-shadow:none;margin:0!important;padding:12px;gap:12px}
+  .phoneEvent :global(.host-row .av) {width:54px;height:54px;flex:0 0 54px;border:2px solid white;border-radius:50%;box-shadow:none}
+  .phoneEvent :global(.mobile-book) {background:white;border:1px solid #d1e1f3;box-shadow:0 4px 22px #17365c26;border-radius:16px;gap:8px;padding:10px;min-width:0;color:#17365c}
+  .phoneEvent :global(.mobile-book > div) {min-width:0;overflow-wrap:anywhere}
+  .phoneEvent :global(.mobile-book b) {font-size:18px;color:#17365c}
+  .phoneEvent :global(.mobile-book .btn) {min-height:44px;max-width:60%;white-space:normal!important;line-height:1.25;border-radius:12px}
+  .phoneEvent :global(.mobile-book .btn-sun) {background:#234a85;color:white;border:1px solid #234a85}
+  .phoneEvent .dates {gap:8px}
+  .phoneEvent .dates :global(.btn) {min-height:44px;border-color:#d1e1f3;color:#234a85;border-radius:12px}
+  .phoneRelated :global(.group-head) {align-items:center;gap:8px;margin-bottom:12px}
+  .phoneRelated :global(.group-head h3) {font:750 20px/1.2 var(--mg-m-title);color:#17365c}
+  .phoneRelated :global(.group-head .btn) {min-height:44px;color:#234a85;border-color:#d1e1f3;white-space:nowrap}
+  .phoneRelated :global(.grid) {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:#234a85;padding:8px;border-radius:18px}
+  .phoneRelated :global(.card[data-program-ticket]) {
+    --ticket-stub:clamp(60px,24%,90px);position:relative;display:grid;
+    grid-template-columns:var(--ticket-stub) minmax(0,1fr) auto;grid-template-rows:auto auto auto;
+    gap:0;align-items:start;padding:10px 8px 54px 0;min-width:0;background:white;color:#234a85;
+    border:0;border-radius:14px;box-shadow:none;overflow:hidden;
+  }
+  .phoneRelated :global(.card[data-program-ticket] > .poster) {grid-area:1/1/3/2;width:calc(100% - 12px);margin:0 auto;align-self:center;aspect-ratio:1;border-radius:10px;min-width:0}
+  .phoneRelated :global([data-ticket-perforation]) {position:absolute;left:calc(var(--ticket-stub) - 1px);top:10px;bottom:10px;border-left:2px dotted #6298d3;pointer-events:none}
+  .phoneRelated :global(.card-body) {grid-area:1/2;min-width:0;display:grid;gap:5px;margin:0;padding:0 6px 0 10px;border:0}
+  .phoneRelated :global([data-ticket-date]) {grid-area:1/3;margin:0;min-width:0}
+  .phoneRelated :global(.card-foot) {grid-area:2/2/3/4;margin:8px 0 0 10px;padding:8px 0 0;min-width:0;gap:5px;border-color:#d1e1f3;display:grid}
+  .phoneRelated :global(.event-card-heading) {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+  .phoneRelated :global(.event-card-heading h3) {width:100%;min-width:0;font:750 15px/1.25 var(--mg-m-title);letter-spacing:-.015em;color:#17365c}
+  .phoneRelated :global(.event-card-heading .when) {color:#355578}
+  .phoneRelated :global(.when),.phoneRelated :global(.card-place),.phoneRelated :global(.by),.phoneRelated :global(.card-stats),.phoneRelated :global(.ticket-description) {font-size:12px!important;line-height:1.4;display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:unset;color:#355578}
+  .phoneRelated :global(.card-link) {height:auto;border-radius:0}
+  .phoneRelated :global(.x-card-action) {position:absolute;bottom:7px;right:8px;max-width:calc(100% - 70px);display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 12px;background:#edf5ff;color:#234a85;border-radius:10px;min-height:44px}
+  .phoneRelated :global(.save-btn) {z-index:4;bottom:7px;top:auto;left:8px;right:auto;color:#234a85;background:#edf5ff;border-color:#d1e1f3;min-width:44px;min-height:44px}
+}

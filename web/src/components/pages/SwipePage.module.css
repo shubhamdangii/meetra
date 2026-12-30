@@ -235,3 +235,24 @@
 @media(min-width:821px) and (max-height:740px){.swipePage{padding-top:6px}.swipePage .heading h1{font-size:clamp(29px,3vw,34px)}.swipePage .tabs{margin:6px 0}.swipePage .tabs button{padding:8px}.swipeLayout .body h2{font-size:24px}.swipeLayout .where{display:none}.swipeLayout .body{padding:6px 10px 8px}.swipeLayout .cardButtons{margin-top:6px}.swipeLayout .cardButtons>*{min-height:36px}.swipeLayout .summary{font-size:12px}.swipeLayout .actions{gap:6px}.swipeLayout .stage{margin-bottom:8px;height:var(--discover-stage-height,clamp(340px,calc(100svh - 270px),500px))}}
 @media(min-width:821px) and (max-width:899px){.swipeLayout .photo{min-height:200px}.swipeLayout .body{padding:8px 12px 10px}.swipeLayout .ghostMid{transform:translateY(4px) scale(.98)}.swipeLayout .ghostBack{transform:translateY(7px) scale(.96)}}
 @media(min-width:821px) and (max-height:650px){.swipePage .heading .eyebrow{display:none}.swipePage .heading h1{margin-top:0}.swipePage .tabs button{padding:6px}}
+
+/* Original Minglos phone design: calmer controls and consistent surfaces.
+   Nothing here changes drag, voting, flip state or protected-width layouts. */
+@media (max-width: 767px) {
+  .page{--terra:#234a85;--mint:#dceeff;--neon:#edf5ff;--sun:#dceeff;--paper:#fff;--sage:#edf5ff;--sage-2:#f6faff;--bd:#d1e1f3}
+  .page .heading em{color:#234a85}
+  .page .counter,.page .tabs{background:#edf5ff;border-color:#d1e1f3}
+  .page .tabs .tabOn{background:#234a85;box-shadow:0 3px 10px #17365c16}
+  .page .face{border:1px solid #d1e1f3;border-radius:18px;box-shadow:0 6px 22px #17365c13}
+  .page .ghost{border-radius:18px;background:#dceeff;border-color:#d1e1f3}
+  .page .cardButtons button{color:#234a85}
+  .page .actions .save{background:#234a85;border-color:#234a85;color:white;box-shadow:none}
+  .page .actions .save span{background:#ffffff24}
+  .page .actions .save:disabled{opacity:.5}
+  .page .ranking{border:1px solid #d1e1f3;background:white;padding:14px;border-radius:18px}
+  .page .rankList li.winner{background:#edf5ff;border-color:#bdd5ef}
+  .page .idea{border-radius:18px;box-shadow:0 4px 16px #17365c0c}
+  .page .idea :is(input,textarea){border-color:#91aac4;background:white}
+  .page .idea input[aria-invalid=true]{border-color:#b72c50}
+  .page .idea :is(input,textarea):focus{box-shadow:0 0 0 3px #dceeff}
+}

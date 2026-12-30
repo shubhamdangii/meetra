@@ -51,7 +51,21 @@ async function assertCustomerTheme(page, width) {
     }
   }
 }
-module.exports = { assertSourceIsolation, assertViewportIsolation, assertCustomerTheme };
+async function assertReferenceEventLayout(page, width) {
+  const state = await page.evaluate(() => {
+    const main = document.querySelector('#main'), cover = main?.querySelector('.ev-hero'), title = main?.querySelector('.ev-head h1'), book = main?.querySelector('#book');
+    const y = el => el?.getBoundingClientRect().top ?? -1;
+    return {cover: y(cover), title: y(title), book: y(book), phone: !!main?.querySelector('[data-mobile-event-detail]'),
+      books: main?.querySelectorAll('#book').length, overflow: document.documentElement.scrollWidth > innerWidth + 1};
+  });
+  assert.equal(state.books, 1, 'Exactly one active booking form');
+  assert.equal(state.overflow, false, 'Event detail has horizontal overflow');
+  if (width < 768) {
+    assert.ok(state.cover >= 0 && state.cover < state.title && state.title < state.book, 'Event cover and key facts must precede the booking form');
+    assert.equal(state.phone, true, 'Missing reference-inspired phone event detail');
+  } else assert.equal(state.phone, false, 'Phone event layout leaked onto protected widths');
+}
+module.exports = { assertSourceIsolation, assertViewportIsolation, assertCustomerTheme, assertReferenceEventLayout };
 if (require.main === module) {
   assertSourceIsolation();
   console.log('PASS mobile design stylesheet restricted to <=767px');

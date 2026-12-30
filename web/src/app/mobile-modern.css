@@ -425,4 +425,79 @@
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a) {
     overflow-wrap:anywhere;
   }
+
+  /* Third pass: remaining public page contents, not shared roles or game-state
+     controls. Style real rendered sections instead of painting every element. */
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main > .wrap:has(> .page-hero) {
+    padding-inline:16px;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main .wrap > .page-hero {
+    padding-block:20px 16px;
+  }
+  body:has(header[data-customer-ui]) #main .wrap > .page-hero + .sec {
+    padding:18px 16px;
+    margin:0 auto 24px!important;
+    border:1px solid var(--mg-m-line);
+    border-radius:18px;
+    background:white;
+    box-shadow:var(--mg-m-shadow);
+    font-size:15px;
+    line-height:1.65;
+  }
+  body:has(header[data-customer-ui]) #main .wrap > .page-hero + .sec h2 {
+    font:750 19px/1.3 var(--mg-m-title);
+    color:var(--mg-m-ink);
+    margin:18px 0 8px!important;
+  }
+  body:has(header[data-customer-ui]) #main .wrap > .page-hero + .sec h2:first-child {margin-top:0!important}
+  body:has(header[data-customer-ui]) #main .wrap > .page-hero + .sec p {color:var(--mg-m-muted);overflow-wrap:anywhere}
+  body:has(header[data-customer-ui]) #main :is(.mg-partner-hero + .mg-partner-actions + .steps,.wrap:has(> .page-hero) > .steps) .step {
+    background:white;border:1px solid var(--mg-m-line);border-radius:18px;box-shadow:var(--mg-m-shadow);color:var(--mg-m-ink);
+  }
+  body:has(header[data-customer-ui]) #main .wrap:has(> .page-hero) > .steps .step .num {
+    color:var(--mg-m-blue);background:var(--mg-m-wash);
+  }
+  body:has(header[data-customer-ui]) #main .wrap:has(> .mg-partner-hero) :is(.panel,.split > form) {
+    border:1px solid var(--mg-m-line);background:white;border-radius:18px;box-shadow:var(--mg-m-shadow);
+  }
+  body:has(header[data-customer-ui]) #main .wrap:has(> .mg-partner-hero) :is(input,textarea,select),
+  body:has(header[data-customer-ui]) #main .wrap:has(input[placeholder="Search by name or city"]) :is(input,select) {
+    border-color:var(--mg-m-input-line);border-radius:12px;font-size:16px;min-height:44px;
+  }
+  body:has(header[data-customer-ui]) #main .wrap:has(input[placeholder="Search by name or city"]) .btn-sun {
+    color:white;background:var(--mg-m-blue);border-color:var(--mg-m-blue);
+  }
+  /* Guides, city and local-topic content retain their actual SEO links/text. */
+  body:has(header[data-customer-ui]) #main article.page-hero:has(.mg-breadcrumb a[href*="/guides/"]) > section {
+    margin:12px 0;padding:16px;border:1px solid var(--mg-m-line);border-radius:16px;background:white;
+  }
+  body:has(header[data-customer-ui]) #main article.page-hero:has(.mg-breadcrumb a[href*="/guides/"]) > section h2 {
+    color:var(--mg-m-ink);font:750 18px/1.35 var(--mg-m-title);
+  }
+  body:has(header[data-customer-ui]) #main article.page-hero:has(.mg-breadcrumb a[href*="/guides/"]) > section p {font-size:15px;line-height:1.65}
+  body:has(header[data-customer-ui]) #main .page-hero:has(> ul > li > h2 > a[href*="/guides/"]) > ul > li {
+    background:white;border-color:var(--mg-m-line);border-radius:16px;padding:16px;box-shadow:var(--mg-m-shadow);
+  }
+  body:has(header[data-customer-ui]) #main .page-hero:has(> ul > li > h2 > a[href*="/guides/"]) > ul > li h2::after {background:var(--mg-m-wash);color:var(--mg-m-blue)}
+  body:has(header[data-customer-ui]) #main .page-hero:has(> ul > li > h2 > a[href*="/guides/"]) > ul > li p {color:var(--mg-m-muted)}
+  body:has(header[data-customer-ui]) #main .page-hero:has(a[href*="/meetups/"]) :is(h2,h3) {
+    color:var(--mg-m-ink);line-height:1.3;text-wrap:pretty;
+  }
+  body:has(header[data-customer-ui]) #main .page-hero:has(a[href*="/meetups/"]) .btn-white {background:white;border-color:var(--mg-m-line);color:var(--mg-m-blue)}
+  /* Account and plan history. Status, error, warning and payment indicators
+     keep their own semantics; only neutral cards and form controls change. */
+  body:has(header[data-customer-ui]) #main .login-layout .auth-card {border:1px solid var(--mg-m-line);border-radius:20px;background:white;box-shadow:var(--mg-m-shadow)}
+  body:has(header[data-customer-ui]) #main .pf-premium :is(.pcard,.pf-extra,.pf-completion) {background:white}
+  body:has(header[data-customer-ui]) #main .pf-premium :is(.q-card,.profile-jump a) {border-color:var(--mg-m-line);border-radius:14px}
+  body:has(header[data-customer-ui]) #main .your-plans :is(.plan-row,.empty,.history-row) {border-color:var(--mg-m-line);border-radius:16px}
+  body:has(header[data-customer-ui]) #main .diary :is(.diary-facts,.diary-photo-panel) {background:white;border-color:var(--mg-m-line);border-radius:16px}
+  body:has(header[data-customer-ui]) #main .diary :is(.diary-gallery-header,.diary-photo-head) h2 {font:750 20px/1.3 var(--mg-m-title);color:var(--mg-m-ink)}
+  body:has(header[data-customer-ui]) #main .diary-view-all {color:var(--mg-m-blue);min-height:44px}
+  /* Games discovery and lobby shell, not the active round or scoring UI. */
+  body:has(header[data-customer-ui]) #main .mg-game-discovery {padding:14px;border:1px solid var(--mg-m-line);border-radius:18px;background:var(--mg-m-wash)}
+  body:has(header[data-customer-ui]) #main .game-wrap .gm-head h1 {font:750 27px/1.2 var(--mg-m-title);text-wrap:pretty}
+  body:has(header[data-customer-ui]) #main .game-wrap .gm-head h1 .serif {color:var(--mg-m-blue)}
+  body:has(header[data-customer-ui]) #main .og-wrap .og-columns > .og-panel {background:white;border:1px solid var(--mg-m-line);border-radius:18px;padding:16px}
+  body:has(header[data-customer-ui]) #main .og-wrap .og-columns :is(input,select) {border-color:var(--mg-m-input-line);border-radius:12px;font-size:16px;min-height:44px}
+  body:has(header[data-customer-ui]) #main .sf .sf-sec {background:white}
 }
