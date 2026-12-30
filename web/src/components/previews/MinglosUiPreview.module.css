@@ -1,0 +1,24 @@
+.wordmark { display: inline-flex; align-items: center; justify-content: center; font: 800 clamp(29px, 4.8vw, 46px)/1.1 var(--font-home-heading, var(--font-display)), Arial, sans-serif; letter-spacing: -.073em; white-space: nowrap; vertical-align: middle; }
+.wordmarkSlot { position: relative; flex: 0 0 auto; display: inline-block; width: 0; height: 1.1em; animation: split 13s ease-in-out infinite; }
+.wordmarkElement { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; font: normal .78em/1 Arial,sans-serif; letter-spacing: 0; transform: scale(.3) translateY(.4em); animation: pop 13s cubic-bezier(.2,.8,.2,1) infinite; animation-delay: var(--element-delay); }
+@keyframes split { 0%, 4%, 59%, 100% { width: 0; } 9%, 53% { width: 1.22em; } }
+@keyframes pop { 0%, 5% { opacity: 0; transform: scale(.3) translateY(.4em); } 8%, 13% { opacity: 1; transform: scale(1) translateY(0); } 16%,100% { opacity: 0; transform: scale(.4) translateY(-.3em); } }
+@media (prefers-reduced-motion: reduce) { .wordmarkSlot, .wordmarkElement { animation: none; } .wordmarkSlot { width: 0; } .wordmarkElement { display: none; } }
+.ticket { --ticket-bg:#fff; --ticket-edge:#dce4d8; --ticket-accent:#3b6843; display:grid; grid-template-columns:clamp(78px,25%,144px) minmax(0,1fr) auto; align-items:center; gap:0; width:100%; max-width:760px; overflow:hidden; background:var(--ticket-bg); border:1px solid var(--ticket-edge); border-radius:20px; color:#20291f; font-family:var(--font-home-body,var(--font-body)),Arial,sans-serif; text-decoration:none; text-align:left; box-shadow:0 3px 10px #20392708; }
+.image { position:relative; align-self:stretch; display:grid; place-items:center; padding:7px; border-right:1px dashed #b5c5b0; }
+.image img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:12px; display:block; }
+.image::before,.image::after { content:""; position:absolute; right:-9px; width:17px; height:17px; border-radius:50%; background:var(--ticket-surface,#f1f4ef); outline:1px solid var(--ticket-edge); }
+.image::before { top:-9px; } .image::after { bottom:-9px; }
+.content { min-width:0; padding:10px 11px; display:grid; justify-items:start; gap:5px; }
+.content h3 { font:700 clamp(14px,2.2vw,18px)/1.3 var(--font-home-heading,var(--font-display)),Arial,sans-serif; letter-spacing:-.025em; overflow-wrap:anywhere; margin:0; }
+.meta,.repeats,.group,.extra { margin:0; font-size:clamp(12px,1.5vw,14px); line-height:1.4; overflow-wrap:anywhere; }
+.meta { display:flex; align-items:baseline; gap:6px; color:#596357; }
+.clock { display:inline-block; width:12px; height:12px; flex:0 0 12px; border:1.4px solid currentColor; border-radius:50%; position:relative; align-self:flex-start; margin-top:3px; }
+.clock::after { content:""; position:absolute; left:4px; top:2px; width:3px; height:4px; border-left:1px solid currentColor; border-bottom:1px solid currentColor; transform:rotate(-20deg); }
+.repeats { color:var(--ticket-accent); font-weight:700; }
+.group { display:inline; border-radius:8px; padding:4px 7px; background:#e9f2e4; color:#315a36; font-size:12px; font-weight:650; }
+.statusDot { display:inline-block; width:7px; height:7px; border-radius:100%; background:#3c8044; margin:0 6px 1px 0; }
+.extra { color:#687268; font-size:12px; }
+.arrow { color:var(--ticket-accent); padding:8px 12px 8px 0; }
+.ticket:focus-visible { outline:3px solid #376f42; outline-offset:3px; }
+@media (min-width: 620px) { .image { padding:12px; } .content { padding:16px 20px; gap:6px; } .group { font-size:13px; } }
