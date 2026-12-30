@@ -276,9 +276,38 @@ try {
        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
        await expect(grid.locator('.foot-heading')).toHaveCount(4);
        if(!path) await expect(grid.locator('.foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
-       for(const name of ['Find a meetup','Your plans & passes','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+       for(const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
          const link=grid.getByRole('link',{name,exact:true});
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
+       }
+       const shortcuts=footer.locator('nav[aria-label="Meetup shortcuts"]');
+       const slogan=footer.locator('[class*="mobileSlogan"]');
+       const logo=grid.locator('a.brand-footer img');
+       if(width<768) {
+         await expect(shortcuts).toBeHidden();
+         await expect(slogan).toBeVisible();
+         await expect(slogan).toHaveCSS('opacity','0.15');
+         await expect(slogan).toContainText('FROM SOLO');
+         await expect(slogan).toContainText('TO SQUAD.');
+         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/footer-logo\.png$/);
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
+         await expect(grid.getByRole('link',{name:'This weekend',exact:true})).toHaveCSS('font-family',/Poppins/i);
+         await expect(grid.locator('a.brand-footer').locator('..')).toHaveCSS('border-bottom-width','0px');
+         const fits=await slogan.evaluate(el=>{
+           const b=el.getBoundingClientRect();
+           return b.width>=el.parentElement.getBoundingClientRect().width-2 && [...el.children].every(child=>{
+             const range=document.createRange();range.selectNodeContents(child);
+             return [...range.getClientRects()].every(r=>r.left>=b.left-2&&r.right<=b.right+2);
+           });
+         });
+         assert.ok(fits,'Mobile slogan must span its full footer width without clipping');
+       } else {
+         await expect(shortcuts).toBeVisible();
+         await expect(shortcuts.getByRole('link',{name:'Find a meetup',exact:true})).toBeVisible();
+         await expect(shortcuts.getByRole('link',{name:'Your plans & passes',exact:true})).toBeVisible();
+         await expect(slogan).toBeHidden();
+         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
        await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
@@ -290,7 +319,7 @@ try {
            const box=col.getBoundingClientRect();
            for(const el of col.querySelectorAll('a:not(.logo),p,.foot-heading')){
              const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-             if(!r.width||!r.height)bad.push('hidden '+el.textContent);
+             if(!r.width||!r.height){if(innerWidth<768&&el.closest('nav[aria-label="Meetup shortcuts"]'))continue;bad.push('hidden '+el.textContent);}
              const range=document.createRange();range.selectNodeContents(el);
              if([...range.getClientRects()].some(t=>t.right>box.right+2||t.left<box.left-2))bad.push('overflow '+el.textContent);
              if(parseFloat(cs.fontSize)<12)bad.push('small '+el.textContent);
@@ -774,7 +803,7 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
-      for (const name of ['Find a meetup','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+      for (const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();

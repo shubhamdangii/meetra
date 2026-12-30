@@ -42,7 +42,7 @@ export function Logo({ className = "logo", animated = false, onDark = false }: {
   const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
   return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {animated && !onDark ? <SplitWordmark /> : <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />}
+    {animated && !onDark ? <SplitWordmark /> : onDark ? <picture style={{ display: "contents" }}><source media="(max-width: 767px)" srcSet={`${base}/footer-logo.png`} /><img src={src} {...responsiveImage(src, "160px")} decoding="async" loading="lazy" alt="Minglos" width={160} height={126} /></picture> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
   </Link>;
 }
 
@@ -744,6 +744,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
         <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
       </svg>
       <div className="wrap">
+        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO</span><span>TO SQUAD.</span></div>
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div className={footerStyles.brandPanel}><Logo onDark /><p>{CONFIG.tagline}</p>

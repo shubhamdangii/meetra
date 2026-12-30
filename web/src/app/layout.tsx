@@ -6,7 +6,7 @@ import "./mobile-modern.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Caveat, Inter, Manrope, Montserrat, Plus_Jakarta_Sans, Urbanist } from "next/font/google";
+import { Caveat, Inter, Manrope, Montserrat, Plus_Jakarta_Sans, Poppins, Urbanist } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -29,6 +29,7 @@ const display = Manrope({ subsets: ["latin"], variable: "--font-display", displa
 const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap", preload: false });
 const homeHeading = Montserrat({ subsets: ["latin"], variable: "--font-home-heading", display: "swap", preload: false });
 const homeBody = Urbanist({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-home-body", display: "swap", preload: false });
+const footerFont = Poppins({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-footer", display: "swap", preload: false });
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -82,7 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
-    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable} ${homeHeading.variable} ${homeBody.variable}`}>
+    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable} ${homeHeading.variable} ${homeBody.variable} ${footerFont.variable}`}>
       <head>
         {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}

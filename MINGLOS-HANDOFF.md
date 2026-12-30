@@ -1,5 +1,11 @@
 # Minglos project handoff
 
+## CONTINUE • 31 December 2026 • Shubham mobile footer refinement
+- Shubham approved a new narrowly scoped phone-only footer task in this session after the other mobile UI session completed its combined staging release. All prior CONTINUE items remain open as recorded; no overlapping navigation/customer page work or Akash functionality changes.
+- Approved footer: full-width oversized FROM SOLO TO SQUAD lettering at 15% opacity, original monochrome transparent PNG logo, hide the two meetup shortcut buttons and their divider on phones, Poppins and consistent heading/link spacing. Tablet/desktop layout and existing legal links remain unchanged. Stage only after regression QA and release approval.
+- Corrected future business contact supplied by Shubham: +91 7852090270 and Shubham19Dangi@gmail.com. GST registration is in process; GSTIN pending. Full legal proprietor name, trade name, registered business address and sitewide contact/legal update remain pending confirmed details and separate approval. Do not claim registration or change payment/WhatsApp credentials, role ownership or the production site. Public legal/contact text is not changed in this mobile-only visual task.
+- CONTINUE • Isolated mobile footer candidate and QA first; verify staging deployment and preserve concurrent work before integrating. No image cleanup or other page design changes.
+
 ## OWNER HANDOFF • 31 December 2026 • Mobile UI continuation
 
 - Shubham explicitly confirmed that the other active mobile UI session has priority and sole responsibility for continuing both approved tracks (compact phone navigation and the phone-only design-system/customer-page modernization) together, including completing and verifying their consolidated normal staging deployment. The current session stops development and deployment work; no further edits, merges, releases, image changes or parallel implementation from this session. The latest integrated candidate and release run are recorded immediately below; the receiving session should continue from that actual state rather than duplicate work. Preserve tablet/desktop layouts, original Minglos branding and approved assets; do not touch production or Akash's independent work. Keep all remaining CONTINUE items in the handoff.
