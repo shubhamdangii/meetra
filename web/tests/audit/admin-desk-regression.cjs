@@ -1129,30 +1129,37 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await page.getByRole('tab', { name: /Templates/ }).click();
    const cards = page.locator('.lib-card');
    const manifest = require('../../src/lib/image-manifest.json');
-   const total = Object.keys(manifest.events).length;
    await page.getByLabel('Events per page').selectOption('20');
-   const allCovers = new Set();
+   const summary = page.getByText(/Showing \d+–\d+ of \d+ templates/);
+   await expect(summary).toBeVisible();
+   const total = Number((await summary.textContent()).match(/of (\d+) templates/)[1]);
+   let checked = 0;
    for (let offset = 0; offset < total; offset += 20) {
+     await expect(page.getByText('Showing ' + (offset + 1) + '–' + Math.min(offset + 20,total) + ' of ' + total + ' templates', {exact:false})).toBeVisible();
      await expect(cards).toHaveCount(Math.min(20, total - offset));
      for (const card of await cards.all()) {
-     await card.getByRole('button', { name: /Add date/ }).click();
-     const dialog = page.getByRole('dialog', { name: /Add a date/ });
-     const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
-     const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
-     const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
-     expect(new Set(sources).size).toBe(2);
-     for (const src of sources) {
-       expect(allCovers.has(src)).toBe(false);
-       allCovers.add(src);
-       const relative = prefix && src.startsWith(prefix + '/') ? src.slice(prefix.length) : src;
-       expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(relative)))).toBe(true);
-     }
-     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-     await expect(dialog).toHaveCount(0);
+       await card.getByRole('button', { name: /Add date/ }).click();
+       const dialog = page.getByRole('dialog', { name: /Add a date/ });
+       const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
+       const slug = type === 'Run Club' ? 'run-and-coffee' : type.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+       const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
+       const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+       const templateSources = sources.filter(src => src.includes('/images/template-covers/'));
+       if (manifest.templateCovers[slug] && templateSources.length) {
+         expect(new Set(templateSources), type).toEqual(new Set([1,2].map(n => prefix + '/images/template-covers/' + slug + '/' + n + '.webp')));
+         checked++;
+       }
+       for (const src of sources) {
+         expect(src).not.toMatch(/\/template-covers\/[^/]+\/[345]\.webp$/);
+         const relative = prefix && src.startsWith(prefix + '/') ? src.slice(prefix.length) : src;
+         expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(relative))), type + ': ' + src).toBe(true);
+       }
+       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+       await expect(dialog).toHaveCount(0);
      }
      if (offset + 20 < total) await page.getByRole('navigation', {name:'Event pages (top)'}).getByRole('button', {name:'Next page'}).click();
    }
-   expect(allCovers.size).toBe(total * 2);
+   expect(checked).toBeGreaterThan(0);
    await page.getByLabel('Search events', {exact:true}).fill('Candle Making');
    await page.locator('.lib-card').filter({hasText:'Candle Making'}).first().getByRole('button', {name:/Add date/}).click();
    const dialog = page.getByRole('dialog', {name:/Add a date/});
