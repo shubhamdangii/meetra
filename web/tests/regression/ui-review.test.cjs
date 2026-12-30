@@ -47,6 +47,8 @@ const server = http.createServer((req, res) => {
         assert.ok(!(await faq.evaluate(e=>e.open)));
         await page.goto(base + "ui-preview/");
         await page.evaluate(() => document.fonts.ready);
+        const sheet=page.locator('[class*="ticketSheet"]');
+        assert.equal(await sheet.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length), width>=900?2:1);
         const cards=page.locator("article");
         assert.equal(await cards.count(),4);
         const full=await cards.first().innerText();
@@ -59,8 +61,20 @@ const server = http.createServer((req, res) => {
         const mark=page.locator('[role="img"][class*="MinglosUiPreview"]');
         assert.equal(await mark.count(),1);
         assert.equal(await mark.locator('[class*="wordmarkSlot"]').evaluate(e=>getComputedStyle(e).animationName),"none");
+        const detail=page.locator('[class*="eventPreview"]');
+        assert.equal(await detail.getByRole("heading",{name:"What's included"}).count(),1);
+        const eventFaq=detail.locator("details").first();
+        await eventFaq.locator("summary").click();
+        assert.ok(await eventFaq.evaluate(e=>e.open));
+        await eventFaq.locator("summary").click();
+        assert.ok(!(await eventFaq.evaluate(e=>e.open)));
         if(width===390){
           await page.emulateMedia({reducedMotion:"no-preference"});
+          const spriteLoaded=await mark.evaluate(async e=>{
+            const css=getComputedStyle(e.querySelector('[class*="wordmarkElement"]')).backgroundImage;
+            const image=new Image();image.src=css.slice(5,-2);await image.decode();return image.naturalWidth===288;
+          });
+          assert.ok(spriteLoaded,"3D icon sprite must load");
           for(const [i,time] of [1300,2350,3400,4450].entries()){
             const symbols=await mark.evaluate((e,t)=>{for(const a of e.getAnimations({subtree:true})){a.pause();a.currentTime=t;}return Array.from(e.querySelectorAll('[class*="wordmarkElement"]')).map(x=>Number(getComputedStyle(x).opacity));},time);
             assert.ok(symbols[i]>.9, "Expected activity pop-in "+(i+1));

@@ -64,3 +64,11 @@
 .eventTabs a {display:grid;place-items:center;min-height:40px;border-radius:999px;font-size:13px;font-weight:700;color:#284f7d;text-decoration:none;transition:background .2s}
 .eventTabs a:hover,.eventTabs a:focus-visible {background:#dceaff;outline-offset:2px}
 .eventSection[id] {scroll-margin-top:90px}
+/* Same ticket component at every size; wide screens can fit two chronological
+   cards side by side without stretching information across an empty row. */
+@media(min-width:900px){
+  .ticketSheet{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .previewHeading,.dayHeading{grid-column:1/-1}
+  .ticket{grid-template-columns:clamp(96px,25%,122px) minmax(0,1fr) auto}
+  .content{padding:13px 15px}
+}
