@@ -17,6 +17,66 @@
     --mg-m-body: var(--font-home-body, system-ui), sans-serif;
   }
 
+  /* Scoped palette for customer surfaces that still inherited the old olive
+     theme. Semantic alert/status colors and role workspaces are untouched. */
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-head,.ev-layout,
+    .ticket-wrap,.game-wrap,.og-wrap,.sf,.wrap:has(> .games-hero),
+    .wrap:has(> .past-memories),.wrap:has(> .faq-grid),
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"]),
+    [data-compact-footer]:has([aria-label="Discover"])) {
+    --ink: #17365c;
+    --ink-2: #355578;
+    --muted: #48617d;
+    --olive: #234a85;
+    --olive-2: #17365c;
+    --violet: #234a85;
+    --line: #234a85;
+    --bd: #d1e1f3;
+    --soft: #edf5ff;
+    --sky: #edf5ff;
+    --sage: #edf5ff;
+    --sage-2: #f6faff;
+    --sun: #dceeff;
+    --neon: #dceeff;
+    --faded: #48617d;
+    --mg-hair: #d1e1f3;
+    --mg-lift: var(--mg-m-shadow);
+    color: var(--mg-m-ink);
+  }
+  #main .login-layout .auth-card .serif { color: var(--mg-m-blue); }
+  #main .login-layout .auth-card :is(.field input,.provider:not(.wa),.auth-seg) {
+    border-color: var(--mg-m-line);
+  }
+  #main .login-layout .auth-card .auth-seg { background: var(--mg-m-wash); }
+  #main .login-layout .auth-card .auth-seg button.on {
+    color: var(--mg-m-blue);
+    background: var(--mg-m-surface);
+  }
+  #main .login-layout .auth-card .email-box .btn-ink:not(:disabled),
+  #main .login-layout .auth-card .email-box .btn-sun:not(:disabled) {
+    color: #fff;
+    background: var(--mg-m-blue);
+  }
+
+  /* Customer navigation only. Keep the existing light foreground on dark sapphire
+     for contrast; the admin/host desks do not match these customer surface hooks. */
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar:not(.reading):not(.typing) {
+    background: #234a85;
+    border-color: #3e7fc3;
+  }
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar a.active {
+    background: #dceeff;
+    color: #17365c;
+  }
+
   /* 01: Preserve the original logo, sliding indicator and homepage layout. */
   .home-header .nav-links {
     border-color: #b9d2ee;
