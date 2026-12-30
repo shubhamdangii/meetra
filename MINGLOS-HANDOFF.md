@@ -278,3 +278,10 @@ CONTINUE • Await Akash’s explicit approval of the proposed files and Familia
 - PENDING • Revised proposed palette: Electric Blue #245BFF and Vibrant Red #FF3025 fixed, Sunshine #FFD000, Tangerine #FF7900, Deep Emerald #009D4D (15% darker), Deep Electric Violet #6734E0 (12% darker), Dark Sky Blue #187FBC replacing turquoise. Optional neon lime #BFFF00 and neon yellow #E7FF00 only after confirmation. No hot pink, turquoise or terracotta. Continue 73 template categories in approval batches, two covers each, <20 KB at 600×800. Preserve previous approved covers and Akash's concurrent work.
 
 CONTINUE • Wait for Shubham's swatch approval before generating the next cover batch; no staging replacement or production changes without separate approval.
+
+
+### 30 December 2026 • Shubham • HDR-like bright poster lighting
+
+- CONTINUE • Shubham requested HDR-like brighter website artwork. Apply vivid controlled studio highlights, rich saturated colours, crisp material details, readable shadows and SDR tone-mapped brightness. Avoid dark vignette, crushed shadows, blown highlights and over-saturation. Standard web-compatible SDR WebP remains required, not device-dependent true HDR. Revised electric-blue chrome music-note preview generated and compressed at 600 × 800, 19,650 bytes, WebP quality 54; visual review pending. No stage image replacement, other website changes or deployment. Continue modern/90s style, modest object margin, revised colour palette and strictly under 20 KB per cover. No production changes.
+
+CONTINUE • Confirm HDR-like preview and palette before continuing small review batches for remaining 73 event types. No staging replacements without approval.
