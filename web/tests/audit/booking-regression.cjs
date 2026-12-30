@@ -643,7 +643,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(f);
  });
  for(const width of [320,390,768,1366]) await check(`compact city, cards and event page at ${width}px`,async()=>{
-   const f=await fixture({width,touch:width<600,logged:width!==320,skipInitial:true}),{page:p,state:s}=f;
+   const f=await fixture({width,touch:width<600,logged:width!==320}),{page:p,state:s}=f;
    const title='An Extremely Long Board Games & Chai Night With Friends';
    const place='Corner Café by the Long Named Shopping Centre in Sargasan';
    s.cities=[{slug:'ahmedabad',name:'Ahmedabad/Gandhinagar',is_live:true},{slug:'jaipur',name:'Jaipur',is_live:true}];
@@ -849,9 +849,36 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(f.page.locator('.ps-checks')).toBeVisible();
    await close(f);
  });
+ for(const width of [320,390,768,1366]) await check(`approved ticket Explore layout at ${width}px`,async()=>{
+   const f=await fixture({width,touch:width<600,skipInitial:true}),{page:p,state:s}=f;
+   try{
+     const title='Long Board Games and Chai Night With Friends';
+     const place='Corner Café by the Shopping Centre';
+     Object.assign(s.plans[3],{title,area:place,image_url:'/images/template-covers/boards-and-chai/1.webp',price:999,price_type:'per person'});
+     await p.goto(base+'/events/');
+     const card=p.locator('article.card').filter({has:p.getByRole('link',{name:title,exact:true})});
+     await expect(card.getByRole('heading',{name:title,exact:true})).toBeVisible();
+     await expect(card).toContainText('5 PM · ₹999 · '+place);
+     await expect(card).toContainText('Group forming · Planned for 12');
+     await expect(card.getByRole('button',{name:'Save',exact:true})).toBeVisible();
+     await card.scrollIntoViewIfNeeded();
+     await expect.poll(()=>card.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+     expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+     const cover=await card.locator('.poster').boundingBox(),save=await card.locator('.save-btn').boundingBox();
+     expect(cover.height/cover.width).toBeCloseTo(4/3,1);
+     expect(save.width).toBeGreaterThanOrEqual(44);
+     expect(save.x).toBeGreaterThanOrEqual(cover.x);
+     expect(save.y+save.height).toBeLessThanOrEqual(cover.y+cover.height+1);
+     if(process.env.COMPACT_CAPTURE) await card.screenshot({path:`${process.env.COMPACT_CAPTURE}-ticket-${width}.png`,animations:'disabled'});
+     await card.getByRole('link',{name:title,exact:true}).click();
+     await expect(p.locator('#book')).toBeVisible();
+     expect(s.writes).toHaveLength(0);
+   }finally{await close(f)}
+ });
  for(const width of [320,390,768,1366]) await check(`homepage ticket cards at ${width}px`,async()=>{
    const f=await fixture({width,touch:width<600,logged:false,skipInitial:true}),{page:p,state:s}=f;
    const first=s.plans[3];
+   first.image_url='/images/template-covers/boards-and-chai/1.webp';
    const shift=value=>new Date(Date.parse(value)+864e5).toISOString();
    s.plans.push({...first,id:819,plan_ref:'memory-819',starts_on:shift(first.starts_at).slice(0,10),
      starts_at:shift(first.starts_at),ends_at:shift(first.ends_at),booking_closes_at:shift(first.booking_closes_at)});
@@ -863,6 +890,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(tickets.first()).toContainText('Also ');
    expect(await tickets.first().evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
    await tickets.first().scrollIntoViewIfNeeded();
+   await expect.poll(()=>tickets.first().locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
    if(process.env.COMPACT_CAPTURE) await p.locator('#weekly-schedule').screenshot({path:`${process.env.COMPACT_CAPTURE}-weekly-${width}.png`,animations:'disabled'});
    await tickets.first().click();
    await expect(p).toHaveURL(/id=memory-804/);

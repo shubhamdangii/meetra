@@ -41,7 +41,8 @@
   display:block;white-space:normal;overflow:visible;
 }
 :global(main) .ticket.ticket.ticket :is(.meta,.repeats,.group) {margin:0;font-size:clamp(12px,1.6vw,14px);line-height:1.36;overflow-wrap:anywhere;white-space:normal}
-:global(main) .ticket.ticket.ticket .meta {display:flex;align-items:baseline;gap:6px;color:#586b87;font-weight:500}
+:global(main) .ticket.ticket.ticket .meta {display:flex;flex-wrap:nowrap;align-items:baseline;gap:6px;color:#586b87;font-weight:500}
+:global(main) .ticket.ticket.ticket .meta > span:last-child {min-width:0}
 :global(main) .ticket.ticket.ticket .meta :global(.card-place) {display:inline;white-space:normal;font:inherit;color:inherit;overflow:visible}
 :global(main) .ticket.ticket.ticket .meta span::before {content:none}
 .clock {display:inline-block;width:12px;height:12px;flex:0 0 12px;border:1.4px solid currentColor;border-radius:50%;position:relative;align-self:flex-start;margin-top:3px}
