@@ -9,6 +9,7 @@
     --mg-m-muted: #48617d;
     --mg-m-wash: #edf5ff;
     --mg-m-line: #d1e1f3;
+    --mg-m-input-line: #778fa9;
     --mg-m-surface: #fff;
     --mg-m-space: 8px;
     --mg-m-radius: 20px;
@@ -46,6 +47,13 @@
   #main .login-layout .auth-card .serif { color: var(--mg-m-blue); }
   #main .login-layout .auth-card :is(.field input,.provider:not(.wa),.auth-seg) {
     border-color: var(--mg-m-line);
+  }
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-layout,.game-wrap,.og-wrap)
+    .field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea),
+  #main .login-layout .auth-card .field input,
+  #main .mg-game-discovery :is(input,select),
+  #main .explore #explore-search {
+    border-color: var(--mg-m-input-line);
   }
   #main .login-layout .auth-card .auth-seg { background: var(--mg-m-wash); }
   #main .login-layout .auth-card .auth-seg button.on {
