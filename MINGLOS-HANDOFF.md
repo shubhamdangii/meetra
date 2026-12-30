@@ -4,6 +4,7 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
+- CONTINUE • Shubham's image track: modern or 90s-inspired 3D icons; no cute toy-like props, dark gradients, or tiny subjects. Electric blue and red fixed; remove hot pink, turquoise and terracotta. Proposed darker emerald/violet and dark sky replacement plus optional neon colours; awaiting final swatch approval before new generation or staging replacements.
 - CONTINUE • Akash requested the next landing-only chunk: remove the legacy expandable “More from Minglos” homepage, avoid reintroducing earlier UI, and list real selected-city events chronologically by day for today through day six, with later dates reachable through Explore. Proposed exact scope below; implementation approval pending. Preserve Shubham's image-only work.
 
 - CONTINUE • Shubham approved the first four published posters, requested the remaining 73 categories (146 posters) in reviewed batches, and rejected realistic guitar artwork, dark gradient, and oversized empty margins. Revised Acoustic Jam pair (watermelon 3D microphones, sunshine 3D bongo/tambourine) uses bold clean studio backgrounds, playful slightly realistic rounded 3D objects, approximately 10% smaller than original reference hero scale, and 600×800 WebP under 20 KB. Await review before replacing any staging covers; continue with 72 other categories only after confirming the style. Seven approved palette colours unchanged.
@@ -269,3 +270,11 @@ CONTINUE • Await Shubham's confirmation of the corrected scale and 3D artwork.
 - CONTINUE • Read-only inspection at current staging branch; latest recorded published source 91ee0a94aec51e6f45c581c259e4592a3f43cfea, deployment owner Akash for this chunk, preview https://shubhamdangii.github.io/meetra-staging/. No website file edit, build, tests, deploy or database write for this task yet; existing authenticated QA gap stays open. Coordinate with Shubham's independent image track and re-read latest staging head before changes.
 
 CONTINUE • Await Akash’s explicit approval of the proposed files and Familiar Faces placement. Reproduce with failing tests then implement and test on staging only; obtain separate staging publication approval. Production and Design/Design 1 unchanged.
+
+
+### 30 December 2026 • Shubham • Modern/90s artwork and revised colour proposal
+
+- Shubham preferred the chrome music-note/electric-blue and 90s translucent cassette direction to the rejected toy microphones/bongos, but rejected the hot-pink background. These are drafts only; no source image or staging data changes.
+- PENDING • Revised proposed palette: Electric Blue #245BFF and Vibrant Red #FF3025 fixed, Sunshine #FFD000, Tangerine #FF7900, Deep Emerald #009D4D (15% darker), Deep Electric Violet #6734E0 (12% darker), Dark Sky Blue #187FBC replacing turquoise. Optional neon lime #BFFF00 and neon yellow #E7FF00 only after confirmation. No hot pink, turquoise or terracotta. Continue 73 template categories in approval batches, two covers each, <20 KB at 600×800. Preserve previous approved covers and Akash's concurrent work.
+
+CONTINUE • Wait for Shubham's swatch approval before generating the next cover batch; no staging replacement or production changes without separate approval.
