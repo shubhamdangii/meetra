@@ -126,3 +126,27 @@
   :global(main .explore .x-grid).ticketList :global(.x-card-action) {font-size:12px;padding-inline:10px}
   .ticketList :global(.card-stats),.ticketList :global(.by),.ticketList :global(.card-place) {font-size:11px}
 }
+
+/* Keep one compact ticket per row on mouse/trackpad desktops.
+   The original mobile and touch-tablet layout and controls remain intact. */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+  :global(main .explore .x-grid).ticketList{width:100%;max-width:880px;margin-inline:auto;padding:16px;gap:12px;border-radius:20px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]){
+    --ticket-stub:128px;--ticket-radius:18px;padding-bottom:54px
+  }
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::before,
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::after{
+    left:calc(var(--ticket-stub) - 7px);width:14px;height:14px
+  }
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::before{top:-7px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::after{bottom:-7px}
+  .ticketList :global([data-ticket-perforation]){top:12px;bottom:12px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster){width:calc(100% - 16px)}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body){padding:12px 8px 0 16px;gap:4px}
+  .ticketList :global([data-ticket-date]){margin-right:16px;margin-top:6px}
+  :global(main .explore .x-grid).ticketList :global(.event-card-heading h3){font-size:22px;line-height:1.14}
+  :global(main .explore .x-grid).ticketList :global(.event-card-heading .when){font-size:13px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot){margin:5px 16px 0 16px;padding-top:5px;gap:4px 10px}
+  :global(main .explore .x-grid).ticketList :global(.save-btn){bottom:6px;left:10px}
+  :global(main .explore .x-grid).ticketList :global(.x-card-action){bottom:6px;right:10px}
+}

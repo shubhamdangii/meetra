@@ -344,3 +344,13 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
 .story-rail .story-words span:first-child {background:#e8f1ff;color:#234a85}
 .story-rail .story-words span:nth-child(even) {opacity:.82}
 .story-rail .story-words span:nth-child(2),.story-rail .story-words span:last-child {opacity:.5}
+
+/* A compact desktop schedule, with the same single-column chronological order. */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+  .weekly-schedule{width:100%;max-width:780px;margin-inline:auto;padding:20px;border-radius:22px}
+  .plan-sheet .week-schedule-title{font-size:30px;margin-bottom:12px}
+  .plan-sheet .week-day-heading{font-size:21px;margin-bottom:8px}
+  .week-day + .week-day{margin-top:16px;padding-top:12px}
+  .week-events{gap:10px}
+  .week-explore{margin-top:14px}
+}

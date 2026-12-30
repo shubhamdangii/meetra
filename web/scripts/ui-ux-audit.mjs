@@ -147,8 +147,8 @@ try {
      }
    }finally{await ctx.close()}
  });
- for (const width of [320,390,768,1366]) await check('Day-wise homepage schedule at '+width+'px',async()=>{
-   const ctx=await context(width,true,width<640,1,'schedule');
+ for (const [width,touch] of [[320,true],[390,true],[768,true],[1024,true],[1024,false],[1366,false],[1440,false]]) await check('Day-wise homepage schedule at '+width+'px'+(touch&&width>=768?' (touch)':''),async()=>{
+   const ctx=await context(width,true,touch,1,'schedule');
    try{
      const page=await ctx.newPage();
      await page.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
@@ -183,9 +183,17 @@ try {
      const geometry=await rows.first().evaluate(card=>{
        const r=card.getBoundingClientRect(),stub=card.querySelector('.week-event-image').getBoundingClientRect();
        const title=card.querySelector('.week-event-title').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-       return {photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=date.left+1&&date.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
+       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=date.left+1&&date.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
      });
-     assert.ok(geometry.photo>=.22&&geometry.photo<=.34&&geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
+     const compactDesktop=width>=900&&!touch;
+     assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
+     assert.ok(geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
+     if(compactDesktop){
+       assert.ok(geometry.stub>=118&&geometry.stub<=122&&geometry.width<=742,'Desktop ticket width/stub must remain compact: '+JSON.stringify(geometry));
+       assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=155)),'Desktop homepage tickets are oversized: '+JSON.stringify(geometry));
+     }else{
+       assert.ok(geometry.photo>=.22&&geometry.photo<=.34,'Mobile or touch tablet ticket proportions changed: '+JSON.stringify(geometry));
+     }
 
      await expect(rows.first()).toContainText('Free booking');
      await expect(rows.first()).toContainText('Riverfront');
@@ -205,7 +213,7 @@ try {
          window.scrollBy({top:y-end-20,behavior:'instant'});
        },heading.y);
        await page.mouse.move(1,1);
-       await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/schedule-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/schedule-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png'});
      }
      await schedule.getByRole('link',{name:'Explore all events'}).click();
      await expect(page).toHaveURL(/\/events\/$/);
@@ -222,10 +230,17 @@ try {
        return cover.right<=body.left+1&&body.right<=date.left+1;
      })),'Explore ticket photo, details and date must have separate columns');
      assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore ticket overflow');
+     if(compactDesktop){
+       const sizes=await exploreCards.evaluateAll(cards=>cards.map(card=>{
+         const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
+         return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||foot.bottom<=action.top+1)&&(!save||save.right<=action.left+1)};
+       }));
+       assert.ok(sizes.every(g=>g.width<=850&&g.photo>=110&&g.photo<=114&&g.height<=195&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed desktop Explore ticket: '+JSON.stringify(sizes));
+     }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
        await exploreCards.first().scrollIntoViewIfNeeded();
-       await exploreCards.first().screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/explore-ticket-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       await exploreCards.first().screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/explore-ticket-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png'});
      }
      await page.goBack();
      await expect(schedule.locator('.week-event-title')).toHaveCount(4);
