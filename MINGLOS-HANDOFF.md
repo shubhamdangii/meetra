@@ -4,7 +4,7 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Akash approved and requested publication of the landing-page simplification on normal staging. Implementation and local acceptance checks passed; next action is to pin and verify the source commit in the normal staging workflow. Shubham's visual review, physical devices and authenticated QA remain open.
+- CONTINUE • Akash approved and requested publication of the landing-page simplification. Tested source commit f4eabf714ff542015a741152f1316d4cba049f1a is on staging. Normal staging publication is blocked pending separate approval for the existing workflow's source pin change and landing-browser gate. Shubham's visual review, physical devices and authenticated QA remain open.
 - COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
 - Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/f984d78b896a10cec8c2104e1ec49ef557824134) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts. The audit also flags the intentional homepage font and color differences from production.
@@ -186,3 +186,8 @@ CONTINUE • Obtain Akash’s explicit approval before editing website files. Im
 - CONTINUE • Branch staging; baseline 199f745f4cc9383dd0f111bf319e613b047cb099. Deployment owner Akash. [Normal staging preview](https://shubhamdangii.github.io/meetra-staging/) still needs confirmation of the exact published source revision. Design and Design 1 must remain pinned and unchanged. Implementation/deployment approved by Akash; visual review pending.
 
 CONTINUE • Publish the tested staging source through the existing isolated meetra-staging workflow, require Chromium and WebKit landing tests before deployment, verify ui-version.txt and the live preview, and record the outcome and role-audit gap. Do not deploy to production.
+
+
+- CONTINUE • The tested implementation is committed on staging as [f4eabf7](https://github.com/shubhamdangii/meetra/commit/f4eabf714ff542015a741152f1316d4cba049f1a). Normal staging workflow modification was rejected during review because publication approval did not explicitly cover the proposed CI gate. Asked Akash for specific approval to update the existing workflow source pin and add only the Chromium/WebKit landing gate; the payment/booking regression, existing deployment checks and separate design pins must remain unchanged. No hosting workflow modification or publication occurred. Last known published UI remains f984d78.
+
+CONTINUE • Wait for Akash's workflow-change approval, then verify the narrow workflow diff and release; do not deploy to production or bypass required checks.
