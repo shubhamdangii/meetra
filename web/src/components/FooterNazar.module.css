@@ -28,7 +28,7 @@
 }
 .footer .brandPanel :global(.brand-footer) {display:inline-flex;margin:0;padding:0;width:96px;max-width:100%;height:auto}
 .footer .brandPanel :global(.brand-footer) img {display:block;width:100%;height:auto;max-height:82px;object-fit:contain}
-.footer .brandPanel p {margin:0;max-width:40ch;font:500 15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;color:var(--footer-text)}
+.footer:global(.site-footer) .footLinks > .brandPanel p {margin:0;max-width:40ch;font:500 15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;color:var(--footer-text)}
 .footer .shortcuts {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .footer .shortcuts a {
   display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 15px;margin:0;
@@ -36,7 +36,7 @@
   font-size:14px;font-weight:650;line-height:1.3;text-align:center;white-space:normal;text-decoration:none;max-width:100%;
 }
 .footer .shortcuts a:first-child {background:var(--footer-button);color:var(--footer-button-text);border-color:transparent}
-.footer .footLinks :global(.foot-heading) {
+.footer:global(.site-footer) .footLinks :global(.foot-heading) {
   color:var(--footer-heading);font:750 12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   letter-spacing:.08em;margin:0 0 9px;text-transform:uppercase;
 }

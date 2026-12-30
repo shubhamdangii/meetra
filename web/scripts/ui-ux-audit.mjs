@@ -137,7 +137,7 @@ try {
          }
          return {bad,overflow:document.documentElement.scrollWidth>innerWidth+1};
        });
-       assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive');
+       assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
        await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await footer.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
        // Existing back-to-top must remain operable.
