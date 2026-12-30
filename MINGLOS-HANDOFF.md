@@ -1,5 +1,9 @@
 # Minglos project handoff
 
+## CONTINUE • 31 December 2026 • Shubham compact phone-footer spacing correction
+- Shubham rejected the previous footer vertical spacing and tagline wrapping and explicitly approved the narrowly scoped correction and staging release. Phone-only (<768px): keep existing two-column sections/logo/full-width slogan, decrease single-line footer-link minimum height from 38px to 24px with 3px vertical padding and 1.3 line height, 6px heading gap, 16px group row gap, and exactly two balanced tagline lines ("Hosted meetups for" / "people coming solo."). Preserve desktop/tablet, existing destinations, legal details, GSTIN pending and Akash's other work.
+- CONTINUE • Reproduce over-spaced footer on published baseline, verify new spacing/tagline at 320/360/390/430px and protected widths with real-browser screenshots, then test and publish exact candidate using normal staging workflow; record actual results. No live, contact/legal identity, booking or image changes.
+
 ## CONTINUE • 31 December 2026 • Shubham mobile footer refinement
 - Shubham approved a new narrowly scoped phone-only footer task in this session after the other mobile UI session completed its combined staging release. All prior CONTINUE items remain open as recorded; no overlapping navigation/customer page work or Akash functionality changes.
 - Approved footer: full-width oversized FROM SOLO TO SQUAD lettering at 15% opacity, original monochrome transparent PNG logo, hide the two meetup shortcut buttons and their divider on phones, Poppins and consistent heading/link spacing. Tablet/desktop layout and existing legal links remain unchanged. Stage only after regression QA and release approval.

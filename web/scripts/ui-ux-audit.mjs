@@ -263,7 +263,7 @@ try {
    } finally {await ctx.close()}
  });
  // Run against the exact static export using read-only mock catalogue data.
- for (const width of [320,390,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
+ for (const width of [320,360,390,430,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
    try {
      for(const path of ['','saved/']){
@@ -294,6 +294,23 @@ try {
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
          await expect(grid.getByRole('link',{name:'This weekend',exact:true})).toHaveCSS('font-family',/Poppins/i);
+         const firstLink=grid.getByRole('link',{name:'This weekend',exact:true});
+         await expect(firstLink).toHaveCSS('min-height','24px');
+         await expect(firstLink).toHaveCSS('padding-top','3px');
+         await expect(firstLink).toHaveCSS('padding-bottom','3px');
+         assert.ok((await firstLink.boundingBox()).height<=26,'Single-line footer links must be compact');
+         await expect(grid).toHaveCSS('row-gap','16px');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','6px');
+         const mobileTagline=grid.locator('[class*="mobileTagline"]');
+         await expect(mobileTagline).toBeVisible();
+         const taglineLines=await mobileTagline.locator(':scope > span').evaluateAll(lines=>lines.map(line=>{
+           const range=document.createRange();range.selectNodeContents(line);
+           const rects=[...range.getClientRects()];
+           const parent=line.parentElement.getBoundingClientRect();
+           return {text:line.textContent,rows:rects.length,inside:rects.every(r=>r.left>=parent.left-1&&r.right<=parent.right+1)};
+         }));
+         assert.deepEqual(taglineLines,[{text:'Hosted meetups for',rows:1,inside:true},{text:'people coming solo.',rows:1,inside:true}],'Tagline must use two balanced, unbroken lines');
+
          await expect(grid.locator('a.brand-footer').locator('..')).toHaveCSS('border-bottom-width','0px');
          const fits=await slogan.evaluate(el=>{
            const b=el.getBoundingClientRect();
@@ -310,6 +327,8 @@ try {
          await expect(shortcuts.getByRole('link',{name:'Find a meetup',exact:true})).toBeVisible();
          await expect(shortcuts.getByRole('link',{name:'Your plans & passes',exact:true})).toBeVisible();
          await expect(slogan).toBeHidden();
+         await expect(grid.locator('[class*="mobileTagline"]')).toBeHidden();
+         await expect(grid.locator('a.brand-footer').locator('..').locator('p')).toContainText('Hosted meetups for people coming solo.');
          await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
