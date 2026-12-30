@@ -1,5 +1,9 @@
 # Minglos project handoff
 
+## OWNER HANDOFF • 31 December 2026 • Mobile UI continuation
+
+- Shubham explicitly confirmed that the other active mobile UI session has priority and sole responsibility for continuing both approved tracks (compact phone navigation and the phone-only design-system/customer-page modernization) together, including completing and verifying their consolidated normal staging deployment. The current session stops development and deployment work; no further edits, merges, releases, image changes or parallel implementation from this session. The latest integrated candidate and release run are recorded immediately below; the receiving session should continue from that actual state rather than duplicate work. Preserve tablet/desktop layouts, original Minglos branding and approved assets; do not touch production or Akash's independent work. Keep all remaining CONTINUE items in the handoff.
+
 ## 31 Dec 2026 – Shubham integrated mobile UI
 - Approved compact navigation and phone customer-page modernization combined in [bc99c5c](https://github.com/shubhamdangii/meetra/commit/bc99c5c80819c23144dab8bbd2286a60ecad6238). Changes are scoped to phones; tablet and desktop header comparisons unchanged.
 - Combined isolated QA [52818538055](https://github.com/shubhamdangii/meetra-staging/actions/runs/52818538055) passed all three jobs: build/unit/typecheck, booking/QR regression, and Chromium/WebKit UI regression (94 checks). Local full homepage suite: 46 passed; 11 additional footer/navigation widths passed. Real authenticated and physical-device review remains open.
