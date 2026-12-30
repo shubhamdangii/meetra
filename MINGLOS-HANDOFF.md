@@ -4,7 +4,7 @@ Read this first, then check the latest user request, applicable repository instr
 
 ## Resume here
 
-- CONTINUE • Shubham to visually review the light-blue homepage and phone-only layout on [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=f984d78). The mobile search-first layout, plan fan, illustrated request tiles and experience shelves are deployed. Tablet and desktop preserve their existing layout and side carousels. The original Minglos logo and middle-dot title remain. Physical device review and authenticated QA remain open.
+- CONTINUE • Akash requested landing-page simplification on staging only. Await his explicit implementation approval per CLAUDE.md. See the latest Akash entry below for the exact scope and acceptance checks. Shubham’s visual review of the deployed light-blue, phone-only layout, physical device review and authenticated QA remain open.
 - COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
 - Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/f984d78b896a10cec8c2104e1ec49ef557824134) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts. The audit also flags the intentional homepage font and color differences from production.
@@ -164,3 +164,14 @@ CONTINUE • Resume with the mobile reference and cross-device light-blue theme.
 - CONTINUE • [Post-deployment audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52606608063/job/162789402791) failed independently: all four browser logins timed out after 25 seconds. Homepage production parity comparisons at 390/1366px flagged approved Urbanist and light-blue color changes. Authenticated journeys remain unverified and physical devices remain pending. No production deployment, database changes, real notifications or payments.
 
 CONTINUE • Shubham to review the new phone layout and light-blue palette across devices on normal staging. Keep the authenticated audit open and wait for approval before moving to another page or production.
+
+
+### 30 December 2026 • Akash • Landing-page simplification request
+
+- PENDING • Landing page only on `staging`: remove the entire “First time? Start here” and “Coming up” / “Coming up · Plan ideas” shelves. Keep unrelated homepage sections and the existing light-blue responsive design.
+- PENDING • Opening event carousel should show real published events in the selected city for today through the following six calendar days, excluding ended events. No date/category/interest filtering of the carousel, no idea or host filler cards, no Discover or plan-idea CTA. Preserve the original carousel and event details/booking actions; show a clear empty state if no real events qualify. Proposed: remove the carousel's date/category chips; keep search and filter controls as navigation to the existing Events page.
+- PENDING • Show “Request your plan” only when the selected city has at most three real non-ended upcoming/live event occurrences (0–3, regardless of the carousel's seven-day window); hide it for four or more. Hide while the catalog is loading or failed. This count interpretation is proposed for Akash's approval.
+- PENDING • Expected implementation paths: `web/src/components/Home.tsx`, `web/src/components/HomeSections.tsx`, `web/src/lib/landing-carousel.ts`, `web/src/app/home-feed.css` (remove obsolete carousel tabs styles), `web/tests/unit/landing-carousel.spec.ts`, `web/scripts/ui-ux-audit.mjs`, `TESTING.md`, and this handoff. Add boundary and empty-state regression checks, test filters/search navigation, carousel controls, request section counts and responsive layouts with synthetic responses. The existing four-role login timeouts are unresolved.
+- CONTINUE • Handoff and code inspected at source branch baseline f5ac1dcf18bc861ba88d5d28c7726b16c6d6a17a; no website code changed, build, tests or deployment performed. Latest published UI remains f984d78, deployment owner Shubham, [normal staging](https://shubhamdangii.github.io/meetra-staging/). Production, database and Design 1 remain unchanged. Akash's implementation and deployment approval pending.
+
+CONTINUE • Obtain Akash’s explicit approval before editing website files. Implement only the listed landing changes, run the required regression and responsive checks, record evidence and any gaps, then confirm normal staging deployment. Do not deploy to production.
