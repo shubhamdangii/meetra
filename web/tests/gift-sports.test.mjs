@@ -25,7 +25,7 @@ const builder=Function("TEMPLATES","CONFIG","GIFT_CITY_SLUGS","GIFT_CITY_AREA","
 const catOk=c=>CATEGORIES.some(x=>x.id===c)?c:"other";
 const typeImages=t=>(M.events[t]??[]).map(f=>"/images/events/"+encodeURIComponent(t)+"/"+encodeURIComponent(f));
 const eventImages=k=>typeImages(TEMPLATE_TYPE[k]);
-return {exampleCards,giftSportsCards,typeCards};`);
+return {exampleCards,giftSportsCards,typeCards,normalizeRetiredTemplateCover};`);
 const make=(manifest=M)=>builder(TEMPLATES,{cities,defaultCity:"ahmedabad"},GIFT_CITY_SLUGS,GIFT_CITY_AREA,GIFT_CITY_ADDRESS,GIFT_SPORTS_TEMPLATES,GIFT_SPORTS,TYPE_CONTENT,manifest,CATEGORIES,sportCoverOptions);
 test("eight venue-dependent sports are restricted to GIFT city slugs",()=>{
  const {giftSportsCards}=make(), cards=giftSportsCards(null,new Set());
@@ -72,7 +72,7 @@ test("every template defaults to zero booking fee in every city",()=>{
 
 // Exercise actual form logic independent of React and database.
 const formSource=ev.slice(ev.indexOf("export const blankEvent"),ev.indexOf("/** Who can come"));
-const formFns=Function("CONFIG","toLocalInput","fromLocalInput","istMs","isMapsUrl",stripTypeScriptTypes(formSource.replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"})+"\nreturn {blankEvent,formToPayload,validateEvent,defaultBookingClose};")({defaultCity:"ahmedabad"},v=>v??"",v=>v?new Date(v+":00+05:30").toISOString():"",v=>v?Date.parse(v+":00+05:30"):NaN,v=>v.startsWith("https://maps.app.goo.gl/"));
+const formFns=Function("CONFIG","toLocalInput","fromLocalInput","istMs","isMapsUrl","normalizeRetiredTemplateCover",stripTypeScriptTypes(formSource.replaceAll("export const ","const ").replaceAll("export function ","function "),{mode:"strip"})+"\nreturn {blankEvent,formToPayload,validateEvent,defaultBookingClose};")({defaultCity:"ahmedabad"},v=>v??"",v=>v?new Date(v+":00+05:30").toISOString():"",v=>v?Date.parse(v+":00+05:30"):NaN,v=>v.startsWith("https://maps.app.goo.gl/"),make().normalizeRetiredTemplateCover);
 test("manual schedule, capacity and new deadline defaults",()=>{
  const {blankEvent,formToPayload,validateEvent}=formFns;
  const f={...blankEvent(),title:"Test sports",area:"Gift City",address:"Court address",starts:"2030-01-01T18:00",ends:"2030-01-01T20:00",blurb:"Meet the group and play friendly games.",steps:"Meet\\nPlay",image_url:"/images/sport.webp"};

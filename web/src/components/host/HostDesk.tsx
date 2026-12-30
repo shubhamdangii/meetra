@@ -21,7 +21,7 @@ import { EventLibrary } from "../EventLibrary";
 import type { AdminEvent } from "../admin/Events";
 import { usePlanCount } from "@/lib/eventMedia";
 import { hostEventDisplayStatus, sortHostEvents } from "@/lib/hostEvents";
-import { cityName } from "@/lib/events";
+import { cityName, imgSrc, normalizeRetiredTemplateCover } from "@/lib/events";
 
 function WaitCount({ planRef }: { planRef: string }) {
   const c = usePlanCount(planRef, true, 15000);
@@ -461,7 +461,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           {step < 3 ? <EventForm creating={form.id===null} value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
             <span className="eyebrow">Event preview</span>
             <h3>{form.f.title}</h3>
-            {form.f.image_url && <img src={form.f.image_url} alt="Event cover" />}
+            {form.f.image_url && <img src={imgSrc(normalizeRetiredTemplateCover(form.f.image_url))!} alt="Event cover" />}
             <div className="hs-review-line"><div><b>Event details</b><p>{cityName(form.f.city_slug)} · {form.f.event_type || form.f.category}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit event details" onClick={() => goToStep(0)}>Edit</button></div>
             <div className="hs-review-line"><div><b>Place and time</b><p>{form.f.area} · {form.f.starts.replace("T", " ")} to {form.f.ends.replace("T", " ")} IST</p><p>Booking closes {(form.f.closes || toLocalInput(defaultBookingClose(form.f))).replace("T", " ")} IST</p>{form.f.address && <p>Guest-only address · {form.f.address}</p>}{form.f.maps_url && <p>Guest-only map link added</p>}<p>{draftDateCount} event date{draftDateCount !== 1 ? "s" : ""}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit place and time" onClick={() => goToStep(1)}>Edit</button></div>
             <div className="hs-review-line"><div><b>Tickets and description</b><p>{form.f.seats} seats · {form.f.price_type === "free" || Number(form.f.price) === 0 ? "Free" : `₹${form.f.price} · ${form.f.price_type}`}</p><p>{form.f.blurb}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit tickets and description" onClick={() => goToStep(2)}>Edit</button></div>

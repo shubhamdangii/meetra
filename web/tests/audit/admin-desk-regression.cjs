@@ -1122,42 +1122,54 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    }finally{await close(f)}
  });
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
- await check('every admin template offers its own six covers when adding a date', async () => {
+ await check('every admin template offers its own two covers when adding a date', async () => {
    const f = await fixture();
    const { page, state } = f;
    await page.goto(base + '/admin/?tab=events');
    await page.getByRole('tab', { name: /Templates/ }).click();
    const cards = page.locator('.lib-card');
    const manifest = require('../../src/lib/image-manifest.json');
-   await expect(cards).toHaveCount(Object.keys(manifest.events).length);
+   const total = Object.keys(manifest.events).length;
+   await page.getByLabel('Events per page').selectOption('20');
    const allCovers = new Set();
-   for (const card of await cards.all()) {
+   for (let offset = 0; offset < total; offset += 20) {
+     await expect(cards).toHaveCount(Math.min(20, total - offset));
+     for (const card of await cards.all()) {
      await card.getByRole('button', { name: /Add date/ }).click();
      const dialog = page.getByRole('dialog', { name: /Add a date/ });
      const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
      const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
      const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
-     expect(new Set(sources).size).toBe(type === 'Run & Coffee' ? 8 : 6);
+     expect(new Set(sources).size).toBe(2);
      for (const src of sources) {
        expect(allCovers.has(src)).toBe(false);
        allCovers.add(src);
-       expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(src)))).toBe(true);
+       const relative = prefix && src.startsWith(prefix + '/') ? src.slice(prefix.length) : src;
+       expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(relative)))).toBe(true);
      }
-     if (type === 'Candle Making') {
-       const cover = dialog.getByRole('radio', { name: 'Candle Making · Illustration 4' });
+     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+     await expect(dialog).toHaveCount(0);
+     }
+     if (offset + 20 < total) await page.getByRole('navigation', {name:'Event pages (top)'}).getByRole('button', {name:'Next page'}).click();
+   }
+   expect(allCovers.size).toBe(total * 2);
+   await page.getByLabel('Search events', {exact:true}).fill('Candle Making');
+   await page.locator('.lib-card').filter({hasText:'Candle Making'}).first().getByRole('button', {name:/Add date/}).click();
+   const dialog = page.getByRole('dialog', {name:/Add a date/});
+       const cover = dialog.getByRole('radio', { name: 'Candle Making · Illustration 1' });
        await cover.check();
        await dialog.getByLabel('Area *', { exact: true }).fill('Test workshop');
+       await dialog.getByLabel('Date *', { exact: true }).fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+       await dialog.getByLabel('Starts *', { exact: true }).fill('16:00');
+       await dialog.getByLabel('Ends *', { exact: true }).fill('18:00');
+       await dialog.getByLabel('Exact venue address', { exact: true }).fill('Mock workshop venue, Test Road');
        await dialog.getByRole('button', { name: 'Add, live now' }).click();
-       await expect.poll(() => state.saves.at(-1)?.p_payload.image_url).toBe('/images/template-covers/candle-making/4.webp');
+       await expect.poll(() => state.saves.at(-1)?.p_payload.image_url).toBe('/images/template-covers/candle-making/1.webp');
        await expect.poll(() => state.submits.at(-1)?.p_action).toBe('create');
-     } else {
-       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-     }
-     await expect(dialog).toHaveCount(0);
-   }
+   await expect(dialog).toHaveCount(0);
    await close(f);
  });
- await check('event cover picker offers three curated illustrations and saves a chosen cover', async()=>{
+ await check('event cover picker offers two curated illustrations and saves a chosen cover', async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    await p.goto(base+'/admin/?tab=events');
    await p.getByRole('tab',{name:/Drafts/}).click();
@@ -1165,10 +1177,10 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await p.getByRole('menuitem',{name:/Edit draft/}).click();
    const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
    const covers=dialog.getByRole('group',{name:'Cover picture'});
-   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(3);
-   await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
+   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(2);
+   await covers.getByRole('radio',{name:'Boards & Chai · Illustration 1',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
-   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
+   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/1.webp');
    await close(f);
  });
  await check('event cover picker compresses custom uploads without creating past meetup photos on mobile and desktop',async()=>{

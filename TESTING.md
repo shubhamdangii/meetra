@@ -634,3 +634,10 @@ All items below are pending, not verified.
 
 
 - [x] Separate [four-role audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52704702022/job/163115174874) result reviewed: 13 PASS, 7 FAIL, 6 BLOCKED. Rolled-back DB checks and fixture cleanup passed, as did 10 public non-homepage parity checks. Four browser logins timed out, dependent browser fixture check failed, and the approved homepage differs from production typography/color at both sizes. Authenticated journeys remain unverified; no auth or account changes performed. Next step: approved sanitized staging-only audit diagnostics, not a production login change.
+
+### 30 Dec 2026 - Shubham, approved template cover replacement (staging only)
+- [x] Before change, updated Discover picker test reproduced 3 choices instead of 2.
+- [x] 75 template directories, exactly 150 WebPs; all 600×800, <20,000 bytes; 146 approved files installed, 210 obsolete variant assets removed. Existing four Bowling/Techies covers preserved.
+- [x] Unit suite 133 pass / 1 skipped; template pair, Run Club selection, retired URL fallback and other image preservation covered in discover-catalog.spec.ts. Gift sports fixtures 9 pass; TypeScript passes.
+- [ ] Normal staging build/browser gates and deployed public asset verification pending.
+- [ ] Real signed-in host/admin chain not tested; no account, notification, booking, or live data changes authorized. Prior four-role audit login limitation remains.

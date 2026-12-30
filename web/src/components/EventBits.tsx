@@ -59,7 +59,7 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
   const coverGroup = useId(); const typeId = useId(); const [typeSearch, setTypeSearch] = useState("");
   const running = isRunningCoverType(type || title);
   const choices = eventCoverChoices(running ? "Run Club" : type, category, city);
-  const selectedCover = image && !running ? eventCoverPath(type, city ?? "", image, category, title) : image;
+  const selectedCover = image ? eventCoverPath(running ? "Run Club" : type, city ?? "", image, category, title) : image;
   const customCover = isUploadedEventCover(image);
   const availableTypes = [...new Set([...EVENT_TYPES, ...GIFT_SPORTS.map(s => s.eventType)])].sort((a,b) => a.localeCompare(b));
   const known = !type || availableTypes.includes(type);
@@ -99,7 +99,7 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
         <legend>Cover picture</legend>
         <p className="muted">Choose one image for the event card and main event page.</p>
         {customCover && <div className="event-custom-cover"><img src={image} alt="Selected custom cover" width={224} height={126} style={{objectFit:"cover",borderRadius:12,maxWidth:"100%"}} /><strong>Custom cover selected</strong></div>}
-        {running && <label><input type="radio" name={coverGroup} checked={!customCover && !choices.some((choice) => choice.src === image)}
+        {running && <label><input type="radio" name={coverGroup} checked={!customCover && !choices.some((choice) => choice.src === selectedCover)}
           onChange={() => onChange({ event_type: type, image_url: "" })} /> Use the default illustration</label>}
         <div className="img-grid">
           {choices.map(({src, label}) => (
