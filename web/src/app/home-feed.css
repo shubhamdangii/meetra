@@ -354,3 +354,21 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
   .week-events{gap:10px}
   .week-explore{margin-top:14px}
 }
+
+/* Phone-only header has its own sapphire surface rather than the desktop feed mask. */
+@media(max-width:767px){
+  body .site-header.home-header.mg-compact-header {
+    pointer-events:auto;
+    background:linear-gradient(118deg,#204780 0%,#2d65ad 68%,#24568f 100%);
+    box-shadow:0 4px 14px #18396029;
+  }
+  body .site-header.home-header.mg-compact-header::before,
+  body .site-header.home-header.mg-compact-header::after {content:none}
+  body .site-header.home-header.mg-compact-header .nav.wrap {width:100%;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  body .site-header.home-header.mg-compact-header .nav .nav-links {display:none}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .city-btn {background:transparent;border:0;color:white}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .login-btn {background:#173e72;color:white}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .avatar-btn {background:#173e72;color:white}
+  body:has(.site-header.mg-compact-header) #main :is(#deck,#request-plan,#around-city,#weekly-schedule) {scroll-margin-top:135px}
+  body:has(.plan-sheet) nav.tabbar.mg-compact-tabs {background:#f8fbff;color:#234a85;box-shadow:0 5px 24px #173f7230}
+}

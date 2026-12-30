@@ -2,6 +2,7 @@
 import { chromium, webkit, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import isolation from '../tests/regression/mobile-isolation.test.cjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -102,6 +103,165 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
   return ctx;
 }
 try {
+ await check('Mobile modernization CSS source boundary', async()=>isolation.assertSourceIsolation());
+ for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Mobile modernization isolation at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<1024,1,'schedule');
+   try{
+     const p=await open(ctx,'');
+     await p.evaluate(()=>document.fonts.ready);
+     await isolation.assertViewportIsolation(p,width);
+     await p.close();
+   }finally{await ctx.close()}
+ });
+ // Reference-inspired navigation: phone-only, no changes to wider or special-role layouts.
+ for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Compact navigation responsive at '+width+'px',async()=>{
+   const phone=width<768,ctx=await context(width,true,width<=1024,1,'schedule');
+   try {
+     const p=await open(ctx,'');
+     const header=p.locator('header.site-header'),nav=p.getByRole('navigation',{name:'Main (mobile)'});
+     const logo=header.getByRole('link',{name:/minglos home/i}),city=header.locator('.city-btn');
+     const login=header.getByRole('link',{name:'Log in or sign up'});
+     await expect(login).toBeVisible({timeout:15000});
+     if(!phone) {
+       await expect(header.getByRole('navigation',{name:'Main',exact:true})).toBeVisible();
+       await expect(header.locator('.nav-links')).toHaveCSS('display','flex');
+       await expect(p.locator('.mg-floating-menu')).toBeHidden();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await header.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/protected-header-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       if(width===768) {
+         await expect(nav.getByRole('link')).toHaveCount(5);
+         for(const link of await nav.getByRole('link').all()) await expect(link).toBeVisible();
+       }
+       return;
+     }
+     const menu=nav.getByRole('button',{name:'Menu',exact:true});
+     await expect(header.getByRole('navigation',{name:'Main',exact:true})).toBeHidden();
+     await expect(menu).toBeVisible();
+     await expect(nav.getByRole('link')).toHaveCount(1);
+     const plans=nav.getByRole('link',{name:'Your plans',exact:true});
+     await expect(plans).toBeVisible();
+     const [c,l,a,n,m,h]=await Promise.all([city,logo,login,plans,menu,header].map(e=>e.boundingBox()));
+     assert.ok(c&&l&&a&&n&&m&&h,'All controls have rendered bounds');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-navigation-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     assert.ok(c.x+c.width<=l.x+1&&l.x+l.width<=a.x+1,'Header overlap: '+JSON.stringify({c,l,a}));
+     assert.ok(Math.abs(l.x+l.width/2-width/2)<2,'Wordmark center');
+     assert.ok([c,l,a,n,m].every(r=>r.height>=44&&r.width>=44),'44px touch targets');
+     assert.ok(h.height<=86,'Compact header exceeds 86px: '+h.height);
+     assert.ok(await city.evaluate(e=>[...e.querySelectorAll('.city-part')].every(part=>part.getBoundingClientRect().height<=22)),'City names must not break mid-word');
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Phone overflow');
+     await expect(header).toHaveCSS('background-image',/linear-gradient/);
+     await city.tap();
+     const cities=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(cities).toBeVisible();
+     await cities.getByRole('button',{name:/Close city selector/}).click();
+     await expect(cities).toHaveCount(0);
+     await menu.tap();
+     const dialog=p.getByRole('dialog',{name:'More',exact:true});
+     await expect(dialog).toBeVisible();
+     await expect(menu).toHaveAttribute('aria-expanded','true');
+     await expect(dialog.getByRole('button',{name:'Close menu'})).toBeFocused();
+     const b=await dialog.boundingBox();
+     assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<850,'Menu is contained in viewport');
+     await expect(dialog.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('href',/\/$/);
+     for(const [label,path] of [['Explore meetups','events'],['Discover','swipe'],['Party games','games'],['Online rooms','play'],['Meetup guides','guides'],['Privacy','privacy'],['Terms','terms']]){
+       await expect(dialog.getByRole('link',{name:label,exact:false})).toHaveAttribute('href',new RegExp('/'+path+'/$'));
+     }
+     assert.equal(await dialog.getByRole('link',{name:/merch/i}).count(),0);
+     await dialog.getByRole('link',{name:'Terms',exact:true}).scrollIntoViewIfNeeded();
+     await expect(dialog.getByRole('link',{name:'Terms',exact:true})).toBeInViewport();
+     await p.keyboard.press('Shift+Tab');
+     assert.ok(await dialog.evaluate(e=>e.contains(document.activeElement)),'Menu focus escaped');
+     await p.keyboard.press('Escape');
+     await expect(menu).toBeFocused();
+     await expect(menu).toHaveAttribute('aria-expanded','false');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-navigation-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     await menu.tap();
+     await expect(dialog).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-menu-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     if(width===390) {
+       // Real link navigation, no app data mutations.
+       await dialog.getByRole('link',{name:'Things to do',exact:true}).click();
+       await expect(p).toHaveURL(/#around-city$/);
+       await expect(dialog).toHaveCount(0);
+       await expect(p.locator('#around-city')).toBeInViewport();
+       assert.equal(await p.evaluate(()=>document.documentElement.style.overflow),'');
+       await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+       await menu.click();
+       await expect(dialog).toBeVisible();
+       await dialog.getByRole('link',{name:'Explore meetups',exact:true}).click();
+       await expect(p).toHaveURL(/\/events\/$/);
+       await expect(header).toHaveCSS('background-image',/linear-gradient/);
+       await expect(p.locator('nav.mg-compact-tabs')).toHaveCSS('background-color','rgb(248, 251, 255)');
+       await expect(p.getByRole('dialog',{name:'More',exact:true})).toHaveCount(0);
+       await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Your plans',exact:true}).click();
+       await expect(p).toHaveURL(/\/saved\/$/);
+       const activePlans=p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:'Your plans',exact:true});
+       await expect(activePlans).toHaveAttribute('aria-current','page');
+       await expect(activePlans).toHaveCSS('background-color','rgb(220, 236, 255)');
+       await expect(activePlans).toHaveCSS('color','rgb(23, 63, 114)');
+       await p.getByRole('button',{name:'Menu',exact:true}).click();
+       await expect(p.getByRole('dialog',{name:'More',exact:true})).toBeVisible();
+       await p.setViewportSize({width:768,height:850});
+       await expect(p.getByRole('dialog',{name:'More',exact:true})).toHaveCount(0);
+       await expect(p.locator('.mg-floating-menu')).toBeHidden();
+     } else {
+       await p.locator('.mg-floating-menu-overlay').click({position:{x:3,y:3}});
+       await expect(dialog).toHaveCount(0);
+       await expect(menu).toBeFocused();
+     }
+   } finally {await ctx.close()}
+ });
+ // Local browser fixtures only: no real accounts, no external network or app mutations.
+ for(const variant of ['member-no-photo','member-with-photo','team']) await check('Compact navigation signed-in '+variant,async()=>{
+   const ctx=await context(390,true,true,1,'schedule');
+   const uid='10000000-0000-4000-8000-000000000001';
+   const user={id:uid,email:'nav-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Navigation Member'}};
+   const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+   const exp=Math.floor(Date.now()/1000)+3600;
+   const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-navigation',expires_in:3600,expires_at:exp,token_type:'bearer',user};
+   const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
+   await ctx.addInitScript(({session,uid})=>{
+     for(const project of ['localfixture','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
+     localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));
+     localStorage.setItem('minglos-notify-dismissed:'+uid,'1');
+   },{session,uid});
+   await ctx.route('**/*',async r=>{
+     const req=r.request(),url=new URL(req.url());
+     if(!url.hostname.endsWith('.supabase.co'))return r.fallback();
+     const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
+     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+     const endpoint=url.pathname.split('/').pop();
+     const fixture={me,my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
+     if(endpoint==='admin_notifications')return r.fulfill({status:200,headers:{...headers,'Content-Range':'0-0/1','Access-Control-Expose-Headers':'Content-Range'},...(req.method()==='HEAD'?{}:{json:[]})});
+     if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
+     return r.fallback();
+   });
+   try {
+     const p=await open(ctx,'saved/');
+     const header=p.locator('header.site-header'),account=header.getByRole('button',{name:/Your account/});
+     await expect(account).toBeVisible({timeout:20000});
+     if(variant==='team') {
+       await expect(header).not.toHaveClass(/mg-compact-header/);
+       await expect(p.locator('.mg-floating-menu')).toHaveCount(0);
+       await expect(p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:/Account/})).toBeVisible();
+       return;
+     }
+     await expect(header.locator('.mg-mobile-priority')).toBeVisible();
+     await expect(header.locator('.mg-mobile-priority')).toContainText('72%');
+     await expect(account).toHaveAttribute('aria-describedby','mg-mobile-priority');
+     assert.ok(await account.evaluate(e=>[...e.children].filter(c=>!c.classList.contains('mg-mobile-priority')&&!c.classList.contains('avatar-badge')).every(c=>getComputedStyle(c).display==='none')),'Avatar competes with score');
+     await account.click();
+     const popup=p.getByRole('menu',{name:'Your account'});
+     await expect(popup).toBeVisible();
+     await expect(popup).toContainText('Navigation Member');
+     await expect(popup).toContainText('72');
+     await p.keyboard.press('Escape');
+     await expect(popup).toHaveCount(0);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-'+variant+'-'+(safari?'webkit':'chromium')+'.png'});
+     await p.setViewportSize({width:768,height:850});
+     await expect(header.locator('.mg-mobile-priority')).toBeHidden();
+     await expect(account).toBeVisible();
+   } finally {await ctx.close()}
+ });
  // Run against the exact static export using read-only mock catalogue data.
  for (const width of [320,390,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
@@ -410,6 +570,7 @@ try {
      const glassNav=header.getByRole('navigation',{name:'Main'});
      const plans=glassNav.getByRole('link',{name:'Plans',exact:true});
      const things=glassNav.getByRole('link',{name:'Things to do',exact:true});
+     if(width>=768){
      await expect(plans).toHaveAttribute('aria-current','page');
      await expect(plans).toHaveAttribute('data-glass-active','');
      await expect(glassNav.locator('.home-nav-glass')).toHaveCount(1);
@@ -429,6 +590,14 @@ try {
      await expect(plans).toHaveAttribute('aria-current','page');
      await expect(plans).toHaveAttribute('data-glass-active','');
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     } else {
+       await expect(glassNav).toBeHidden();
+       await p.getByRole('button',{name:'Menu',exact:true}).click();
+       const menu=p.getByRole('dialog',{name:'More',exact:true});
+       await expect(menu.getByRole('link',{name:'Things to do',exact:true})).toHaveAttribute('href',/#around-city$/);
+       await menu.getByRole('button',{name:'Close menu'}).click();
+       await expect(menu).toHaveCount(0);
+     }
      const slot=wordmark.locator('[data-wordmark-slot]');
      await p.emulateMedia({reducedMotion:'reduce'});
      await expect(slot).toHaveCSS('animation-name','none');
@@ -522,6 +691,11 @@ try {
            const x=r.left+r.width/2,y=r.top+r.height/2;
            return r.width>0 && x>0 && x<innerWidth && (x<sheet.left || x>sheet.right) && y>0 && y<bottom ? [{x,y}] : [];
          });
+         if(innerWidth<768) return header.classList.contains('mg-compact-header') &&
+           getComputedStyle(header).backgroundImage.includes('linear-gradient') &&
+           getComputedStyle(header,'::before').content==='none' &&
+           getComputedStyle(header,'::after').content==='none' &&
+           (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
          return header.hasAttribute('data-feed-edge') &&
            bodyBg.includes('rgb(35, 74, 133)') &&
            getComputedStyle(header).backgroundImage==='none' &&
@@ -576,6 +750,20 @@ try {
  });
  }
  if(!landingOnly && !process.argv.includes('--homepage-only')) {
+ await check('Mobile modernization customer page route coverage',async()=>{
+   const ctx=await context(390,true,true,1,'schedule');
+   try{
+     for (const route of ['login/','events/','swipe/','meetups/','profile/','saved/','past/','games/','play/','guides/','about/','safety/','ticket/']){
+       const p=await open(ctx,route);
+       await p.waitForLoadState('networkidle',{timeout:15000});
+       await p.evaluate(()=>document.fonts.ready);
+       await isolation.assertViewportIsolation(p,390);
+       await expect(p.locator('#main')).toBeVisible();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/mobile-modern-'+route.replace(/\//g,'')+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  for (const width of [320,360,390,430,600,601,768,820,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
    const ctx=await context(width);
    try {

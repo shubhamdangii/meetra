@@ -1,0 +1,348 @@
+/* Shubham's mobile-only modernization. No declarations outside this boundary.
+   Use existing DOM/hooks so booking, roles, games and desktop rendering stay intact. */
+@media (max-width: 767px) {
+  :root {
+    --mg-mobile-modern: 1;
+    --mg-m-ink: #17365c;
+    --mg-m-blue: #234a85;
+    --mg-m-action: #2d65ad;
+    --mg-m-muted: #48617d;
+    --mg-m-wash: #edf5ff;
+    --mg-m-line: #d1e1f3;
+    --mg-m-input-line: #778fa9;
+    --mg-m-surface: #fff;
+    --mg-m-space: 8px;
+    --mg-m-radius: 20px;
+    --mg-m-shadow: 0 4px 20px #234a8510;
+    --mg-m-title: var(--font-home-heading, system-ui), sans-serif;
+    --mg-m-body: var(--font-home-body, system-ui), sans-serif;
+  }
+
+  /* Scoped palette for customer surfaces that still inherited the old olive
+     theme. Semantic alert/status colors and role workspaces are untouched. */
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-head,.ev-layout,
+    .ticket-wrap,.game-wrap,.og-wrap,.sf,.wrap:has(> .games-hero),
+    .wrap:has(> .past-memories),.wrap:has(> .faq-grid),
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"]),
+    [data-compact-footer]:has([aria-label="Discover"])) {
+    --ink: #17365c;
+    --ink-2: #355578;
+    --muted: #48617d;
+    --olive: #234a85;
+    --olive-2: #17365c;
+    --violet: #234a85;
+    --line: #234a85;
+    --bd: #d1e1f3;
+    --soft: #edf5ff;
+    --sky: #edf5ff;
+    --sage: #edf5ff;
+    --sage-2: #f6faff;
+    --sun: #dceeff;
+    --neon: #dceeff;
+    --faded: #48617d;
+    --mg-hair: #d1e1f3;
+    --mg-lift: var(--mg-m-shadow);
+    color: var(--mg-m-ink);
+  }
+  #main .login-layout .auth-card .serif { color: var(--mg-m-blue); }
+  #main .login-layout .auth-card :is(.field input,.provider:not(.wa),.auth-seg) {
+    border-color: var(--mg-m-line);
+  }
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-layout,.game-wrap,.og-wrap)
+    .field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea),
+  #main .login-layout .auth-card .field input,
+  #main .mg-game-discovery :is(input,select),
+  #main .explore #explore-search {
+    border-color: var(--mg-m-input-line);
+  }
+  #main .login-layout .auth-card .auth-seg { background: var(--mg-m-wash); }
+  #main .login-layout .auth-card .auth-seg button.on {
+    color: var(--mg-m-blue);
+    background: var(--mg-m-surface);
+  }
+  #main .login-layout .auth-card .email-box .btn-ink:not(:disabled),
+  #main .login-layout .auth-card .email-box .btn-sun:not(:disabled) {
+    color: #fff;
+    background: var(--mg-m-blue);
+  }
+
+  /* Customer navigation only. Keep the existing light foreground on dark sapphire
+     for contrast; the admin/host desks do not match these customer surface hooks.
+     The new phone-only compact plans/menu dock has its own scoped sapphire styling. */
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar:not(.mg-compact-tabs):not(.reading):not(.typing) {
+    background: #234a85;
+    border-color: #3e7fc3;
+  }
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar:not(.mg-compact-tabs) a.active {
+    background: #dceeff;
+    color: #17365c;
+  }
+
+  /* 01: Preserve the original logo, sliding indicator and homepage layout. */
+  .home-header .nav-links {
+    border-color: #b9d2ee;
+    box-shadow: 0 6px 24px #17365c1c;
+  }
+  /* The existing shared bottom bar already has a glass treatment and is also
+     used by the role workspaces. Keep its foreground/background intact. */
+  #main [data-ticket-card="week"].week-event-link {
+    --ticket-radius: 16px;
+    grid-template-columns: minmax(64px, 27%) minmax(0,1fr);
+    font-family: var(--mg-m-body);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main [data-ticket-card="week"] [data-ticket-body] {
+    gap: 8px;
+    padding: 12px 8px 12px 12px;
+  }
+  #main [data-ticket-card="week"] .week-event-title {
+    font-family: var(--mg-m-title);
+    font-size: 16px;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+  }
+  #main [data-ticket-card="week"] .week-event-meta,
+  #main [data-ticket-card="week"] .week-event-status {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  #main [data-ticket-card="week"] [data-ticket-date] { color: var(--mg-m-blue); }
+
+  /* 02: Login, with native form controls and no changes to providers. */
+  #main .login-layout .auth-card {
+    padding: 24px 16px;
+    border: 1px solid var(--mg-m-line);
+    border-radius: 24px;
+    background: radial-gradient(ellipse at 50% 0%, #e8f3ff 0%, #fff 58%);
+    box-shadow: var(--mg-m-shadow);
+    font-family: var(--mg-m-body);
+  }
+  #main .login-layout .auth-card h1 {
+    font: 750 28px/1.18 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    text-wrap: balance;
+  }
+  #main .login-layout .provider, #main .login-layout .auth-seg button {
+    min-height: 48px;
+    border-radius: 12px;
+  }
+  #main .login-layout .field input {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  /* 03: Live plan tickets: preserve the large date, real cover, perforation,
+     price, status and existing click targets. The booking flow is not modified. */
+  #main .explore .x-grid:has(> [data-program-ticket]) {
+    padding: 8px;
+    gap: 16px;
+    border-radius: 24px;
+    background: var(--mg-m-blue);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] {
+    --ticket-radius: 16px;
+    font-family: var(--mg-m-body);
+    background: var(--mg-m-surface);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .event-card-heading h3 {
+    font-family: var(--mg-m-title);
+    font-size: 16px;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .card-place,
+  #main .explore .x-grid > .card[data-program-ticket] .by {
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--mg-m-muted);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .x-card-action {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  #main .ev-head h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  #main .ev-head .mg-event-facts {
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    color: var(--mg-m-ink);
+    gap: 8px;
+  }
+  #main .ev-layout .ev-hero, #main .ev-head + .ev-hero {
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  #main .ev-layout .ev-sec, #main .ev-layout #book {
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .ev-layout .ev-sec { padding-inline: 16px; }
+  #main .ev-layout #book .book-top {
+    border-radius: 16px;
+  }
+  #main .ev-layout #book .amt { font-family: var(--mg-m-title); }
+  #main .ev-layout details > summary { min-height: 44px; }
+  #main .ticket-wrap .ticket-facts {
+    border-radius: var(--mg-m-radius);
+    border: 1px solid var(--mg-m-line);
+    padding: 16px;
+    background: var(--mg-m-wash);
+  }
+
+  /* 04: Discover, using stable existing semantic hooks rather than CSS module hashes. */
+  #main [data-compact-footer]:has([aria-label="Discover"]) h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+  }
+  #main [data-compact-footer] [aria-label="Discover"] {
+    border-radius: 16px;
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+  }
+  #main [data-compact-footer] [aria-label="Discover"] button {
+    min-height: 44px;
+    font-family: var(--mg-m-body);
+  }
+  #main [aria-labelledby="most-wanted"] {
+    padding-block: 16px;
+  }
+  #main #most-wanted { font: 750 20px/1.25 var(--mg-m-title); }
+
+  /* 05/09: City collections and activities. No additional city/catalogue data. */
+  #main .page-hero:has(a[href*="/meetups/"]) > h1,
+  #main .explore h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    text-wrap: balance;
+  }
+  #main .explore #explore-search { font-size: 16px; min-height: 48px; }
+  #main .explore [role="tablist"] { gap: 8px; }
+  #main .explore [role="tablist"] button { min-height: 44px; }
+  #main [aria-label="Weekend activity ideas"] {
+    border: 1px solid var(--mg-m-line);
+    padding: 16px;
+    border-radius: var(--mg-m-radius);
+    background: var(--mg-m-wash);
+  }
+
+  /* 06: Personal profile/settings only, never host or admin workspaces. */
+  #main .pf-premium .pf-page-title h1 { font: 750 28px/1.2 var(--mg-m-title); }
+  #main .pf-premium .pf-top {
+    border-radius: 24px;
+    border: 1px solid var(--mg-m-line);
+    background: radial-gradient(ellipse at 0 0, #dcecff, #fff 72%);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .pf-premium .pf-completion,
+  #main .pf-premium .pcard,
+  #main .pf-premium .pf-extra {
+    border-radius: var(--mg-m-radius);
+    border-color: var(--mg-m-line);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .pf-premium .profile-jump { gap: 8px; }
+  #main .pf-premium .profile-jump a { min-height: 44px; }
+  #main .pf-premium .field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) {
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  /* 07: Your Plans. Ticket presentation must not imply admission before approval. */
+  #main .your-plans .yp-heading h1 { font: 750 28px/1.2 var(--mg-m-title); }
+  #main .your-plans .yp-tabs {
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    border-radius: 16px;
+    gap: 4px;
+  }
+  #main .your-plans .yp-tabs button { min-height: 46px; }
+  #main .your-plans .yp-section-head h2 { font: 750 20px/1.25 var(--mg-m-title); }
+  #main .your-plans .plan-row {
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .your-plans .plan-row .plan-acts {
+    border-top: 2px dashed var(--mg-m-line);
+    padding-top: 12px;
+  }
+  #main .your-plans .empty {
+    border: 1px dashed #9ebcde;
+    border-radius: var(--mg-m-radius);
+    padding: 24px 16px;
+  }
+
+  /* 08: Past events and memory sections, original album assets unchanged. */
+  #main .wrap:has(> .past-memories) > .page-hero h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+  }
+  #main .past-memories .group-head h3 { font: 750 20px/1.25 var(--mg-m-title); }
+  #main .past-host-invite {
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    padding: 24px 16px;
+  }
+
+  /* 10: Game discovery, room lobby and game information, no game mechanics edits. */
+  #main .games-hero h1, #main .game-wrap .gm-head h1, #main .og-wrap h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+  }
+  #main .mg-game-discovery {
+    padding: 16px;
+    border-radius: var(--mg-m-radius);
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    gap: 8px;
+  }
+  #main .mg-game-discovery :is(input,select) { font-size: 16px; min-height: 48px; border-radius: 12px; }
+  #main .game-filter-tabs { gap: 8px; }
+  #main .game-filter-tabs button { min-height: 44px; }
+  #main .deck-grid { gap: 16px 8px; }
+  #main .deck-tile .deck-face { border-radius: 16px; }
+  #main .deck-tile .deck-name { font: 700 16px/1.3 var(--mg-m-title); }
+  #main .og-wrap .og-panel {
+    border-radius: var(--mg-m-radius);
+    border-color: var(--mg-m-line);
+    box-shadow: var(--mg-m-shadow);
+  }
+
+  /* 11/12: Existing guide, safety and informational surfaces. */
+  #main .page-hero:has(a[href*="/guides/"]) h1,
+  #main .sf .page-hero h1,
+  #main .wrap:has(> .faq-grid) > .page-hero h1 {
+    font: 750 28px/1.2 var(--mg-m-title);
+    text-wrap: balance;
+  }
+  #main .page-hero:has(.mg-breadcrumb a[href*="/guides/"]) p,
+  #main .sf .sf-sec p {
+    font: 500 16px/1.6 var(--mg-m-body);
+  }
+  #main .sf .sf-sec, #main .wrap:has(> .faq-grid) .faq-grid .acc {
+    border-radius: 16px;
+    border-color: var(--mg-m-line);
+  }
+
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.game-wrap,.og-wrap,.ev-layout)
+    :is(button,a,input,select,textarea,summary):focus-visible {
+    outline: 2px solid #2d65ad;
+    outline-offset: 2px;
+  }
+}
