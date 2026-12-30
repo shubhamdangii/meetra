@@ -1721,9 +1721,6 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .rep-weeks select{border:1px solid var(--bd);border-radius:10px;padding:5px 8px;font:inherit;font-size:13px;background:var(--paper)}
 .rep small{display:block;margin-top:6px}
 
-/* ===== merch: Drop 01 ===== */
-/* product sheet */
-
 /* ---------- profile, short version ---------- */
 .pf{max-width:760px}
 .pf-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:28px 0 14px}

@@ -637,29 +637,14 @@ try {
     }finally{await ctx.close()}
    }
  });
- await check('merch catalog front, back and detail assets resolve under staging base path',async()=>{
+ await check('retired merchandise routes and links are absent',async()=>{
    const ctx=await context(1366);
    try{
-    const p=await open(ctx,'merch/');
-    const covers=p.locator('.mx-grid img.mx-product-cover');
-    await expect(covers.first()).toBeVisible();
-    const count=await covers.count();assert.ok(count>=10,'Missing merch cards');
-    for(let i=0;i<count;i++){
-      const img=covers.nth(i);await img.scrollIntoViewIfNeeded();
-      await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0),{timeout:15000}).toBe(true);
-      assert.ok((await img.getAttribute('src')).startsWith(u.pathname+'images/merch/'),'Invalid merch base path');
-    }
-    await p.locator('.mx-flip').first().click();
-    await expect(covers.first()).toHaveAttribute('src', /-back\.webp$/);
-    await expect.poll(()=>covers.first().evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
-    // A standalone product page uses the same asset helper as the catalog.
-    const detail=await open(ctx,'merch/come-alone-baby-tee/');
-    const images=detail.locator('img.mx-product-cover,img.mx-product-detail');
-    await expect(images.first()).toBeVisible();
-    for(const image of await images.all()){
-      await image.scrollIntoViewIfNeeded();
-      await expect.poll(()=>image.evaluate(el=>el.complete&&el.naturalWidth>0),{timeout:15000}).toBe(true);
-      assert.ok((await image.getAttribute('src')).startsWith(u.pathname+'images/merch/'));
+    const p=await open(ctx,'');
+    await expect(p.locator('a[href*="/merch/"]')).toHaveCount(0);
+    for(const route of ['merch/','merch/come-alone-baby-tee/','images/merch/come-alone-baby-tee-cover.webp']) {
+      const response=await ctx.request.get(new URL(route,u).href);
+      assert.equal(response.status(),404,route);
     }
    } finally {await ctx.close()}
  });
