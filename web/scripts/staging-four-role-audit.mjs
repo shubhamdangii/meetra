@@ -87,11 +87,20 @@ async function bookingBrowser(){
  const refs=[];
  try{
   const hostId=(await q("select h.id from public.host_profiles h join public.users u on u.id=h.user_id join auth.users a on a.id=u.auth_id where a.email='qa-h@example.invalid'"))[0].id;
-  await q("update public.user_private set phone='+916000000000', email='qa-u@example.invalid',email_verified_at=now(),whatsapp_ok=false where user_id=$1",[uid]);
-  for(const [suffix,days] of [['Host',70],['Admin',72]]){
-   const [f]=await q("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+$2*interval '1 day')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic browser audit only. No actual event.',array['Test'],array['Staging'],'approved',$3,now()+$2*interval '1 day',now()+$2*interval '1 day'+interval '2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[title+' '+suffix,days,hostId]);
-   refs.push(f.plan_ref);
-   await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address only','Practice landmark','Practice check-in area')",[f.id]);
+  // Publication validation is deferred until transaction end; create each plan and its venue atomically.
+  await db.query('begin');
+  try{
+   await q("update public.user_private set phone='+916000000000', email='qa-u@example.invalid',email_verified_at=now(),whatsapp_ok=false where user_id=$1",[uid]);
+   for(const [suffix,days] of [['Host',70],['Admin',72]]){
+    const [f]=await q("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+$2*interval '1 day')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic browser audit only. No actual event.',array['Test'],array['Staging'],'approved',$3,now()+$2*interval '1 day',now()+$2*interval '1 day'+interval '2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[title+' '+suffix,days,hostId]);
+    refs.push(f.plan_ref);
+    await q("insert into public.event_locations(plan_id,address,landmark,meeting_point) values($1,'Synthetic staging address only','Practice landmark','Practice check-in area')",[f.id]);
+   }
+   await db.query('commit');
+  }catch(error){
+   await db.query('rollback');
+   refs.length=0; // a rolled-back fixture never became publicly visible
+   throw error;
   }
   const page=user.page;
   async function book(ref){
