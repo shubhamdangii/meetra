@@ -197,7 +197,11 @@ try {
        assert.ok(placement.saveRight<=placement.actionLeft,'Save and detail action overlap');
        assert.ok(placement.titleWidth>=90 && placement.ticketHeight<=420,'Related ticket title is too narrow or card is oversized');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await ticket.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/reference-related-ticket-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
-       await more.scrollIntoViewIfNeeded();
+       // A partially visible More Plans section can leave the primary booking
+       // button in the viewport at the 767px breakpoint. Test the shortcut
+       // only after explicitly moving beyond the primary action.
+       await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+       await expect.poll(()=>p.locator('#book button[type=submit]').evaluate(el=>el.getBoundingClientRect().bottom<=0)).toBe(true);
        await expect(p.locator('.mobile-book:not(.away) a')).toBeVisible();
        await p.locator('.mobile-book:not(.away) a').click();
        await expect.poll(()=>p.locator('#book').evaluate(el=>el.getBoundingClientRect().top<innerHeight&&el.getBoundingClientRect().bottom>0)).toBe(true);
@@ -217,7 +221,8 @@ try {
          await isolation.assertReferenceEventLayout(p,768);
          await p.setViewportSize({width:767,height:850});
          await expect(p.locator('[data-mobile-event-detail]')).toHaveCount(1);
-         await p.locator('#more-plans-heading').scrollIntoViewIfNeeded();
+         await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+         await expect.poll(()=>p.locator('#book button[type=submit]').evaluate(el=>el.getBoundingClientRect().bottom<=0)).toBe(true);
          await expect(p.locator('.mobile-book:not(.away) a')).toBeVisible();
        }
      }
