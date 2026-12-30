@@ -201,7 +201,17 @@ async function perform(entry){
       }
       return {heading:h?.innerText?.trim()||'',headingColor:h?getComputedStyle(h).color:'',content:(main?.innerText||'').trim().slice(0,1100),marker:marker?.getAttribute('data-mg-ui')||'',routeMarker:marker?.getAttribute('data-mg-route')||'',pending:!!main?.querySelector('[data-page-pending=true],.route-loading'),token:marker?getComputedStyle(marker).getPropertyValue('--mg-navy').trim():'',overflow:document.documentElement.scrollWidth-innerWidth,clipped,header:!!document.querySelector('.site-header'),footer:!!document.querySelector('.site-footer'),admin:!!main?.querySelector('.admin-v2'),bodyWidth:innerWidth};
     });
+    // Next's authentication redirect may replace the page after the original
+    // workspace placeholder first appears. Wait for the destination itself.
+    if(allowedGuestRedirect&&new URL(p.url()).pathname.slice(prefix.length).startsWith('/login')){
+      await p.locator('main input[type=email]').first().waitFor({state:'visible',timeout:20000}).catch(()=>{});
+    }
     let data;try{data=await inspect();}catch(e){if(!String(e).includes('Execution context was destroyed'))throw e;await p.waitForLoadState('domcontentloaded');await p.waitForTimeout(800);data=await inspect();}
+    if(!data.content||data.pending||(checkMarker&&data.marker!=='home'&&!data.token)){
+      await p.waitForFunction(()=>{const m=document.querySelector('main#main');return !!m?.innerText.trim()&&!m.querySelector('.route-loading,[data-page-pending=true]');},{},{timeout:15000}).catch(()=>{});
+      await p.waitForTimeout(500);
+      data=await inspect();
+    }
     result.finalRoute=new URL(p.url()).pathname.slice(prefix.length);
     if(eventDetail&&!await p.locator('main [class*="eventPage"]').count())result.issues.push('event detail did not hydrate');
     Object.assign(result,data);result.errors=[...new Set(errors)];result.consoleErrors=[...new Set(consoleErrors)];
