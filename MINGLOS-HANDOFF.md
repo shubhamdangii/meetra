@@ -309,3 +309,57 @@ CONTINUE • Publish only validated staging source, verify live homepage and rec
 - CONTINUE • Tested source [24d7487](https://github.com/shubhamdangii/meetra/commit/24d7487ef4bac20d096f7d5351ea8418c3ffb0a4) is committed on staging. Verified all eleven code/test blobs match the local tested sources and exact thirteen changed paths including these two docs; preserved concurrent Shubham docs and image changes. Akash separately approved normal staging publication. Workflow [d5bd9a9](https://github.com/shubhamdangii/meetra-staging/commit/d5bd9a9ad3067333f72031894072dcd3ba6bb6a6) changed only five old source-pin occurrences, byte-identical when reversed; existing payment/QR, Chromium/WebKit, post-deploy audit and independent preview preservation blocks remain. [Release 52704702022](https://github.com/shubhamdangii/meetra-staging/actions/runs/52704702022) build in progress. Last public ui-version.txt verified 91ee0a94aec51e6f45c581c259e4592a3f43cfea. Pre-release Design/Design 1 and attendee preview bytes captured for verification. No production changes.
 
 CONTINUE • Monitor release, verify exact live revision and all requested public landing behavior. If release fails, keep previous published revision and report blocker; do not bypass gates. Record post-deployment audit separately.
+
+
+### 30 December 2026 • Shubham • All 73 remaining template categories generated
+
+- COMPLETED • 73/73 remaining template categories, two independent posters each = 146/146 distinct WebP review drafts. Exact automated check against all 75 template-cover directory slugs excluding the already-deployed Bowling Bash and Techies Unwind: 0 missing, 0 invalid, 0 duplicate SHA-256; all successfully decoded at 600×800, strictly below 20,000 bytes (range 10,948–19,998 bytes, total 2,746,500 bytes). Including the prior four approved covers, 150 covers across 75 templates planned. Reviewed the source sheets visually and sampled compressed thumbnails; image cards on actual staging not yet tested for these 146. Some textured covers needed strong compression; visual approval still required. The sheet crops are 543×724 nominal and scaled to 600×800. HDR-like studio lighting is SDR WebP, not actual HDR. No hot-pink/turquoise/terracotta backgrounds; some scene objects use contrasting colors.
+- COMPLETED • New art generated as original four-up preview sheets (top-left/top-right first category, bottom-left/bottom-right second category) and two individual Acoustic Jam sources. Previews shown in generation batches in chat. Working exports `image-preview-optimized/batch-all/<slug>/{1,2}.webp`; validation manifest `poster-validation.csv`, source map `source-sheets.json` in same scratch folder. Source PNGs left intact in `generated_images/`. Scratch is temporary; generated previews are returned through chat. No ZIP. Source sheet mapping below supports reconstruction if required.
+- COMPLETED • Completed category slugs: 2am-deep-talks, acoustic-jam, back-to-back-draw, bluff-and-deal, boards-and-chai, bollywood-charades, bonfire-jam, book-swap, books-and-bites, cake-painting, candle-making, chai-and-poetry, chugli-club, city-scavenger-hunt, coffee-rave, cooking-club, craft-and-chill, cycling-club, escape-room, fake-shaadi, find-your-pair, go-karting-night, gta-goat, heritage-walk, home-cinema, hoop-and-chill, hot-seat, hot-takes-night, human-bingo, improv-comedy, introverts-dinner, jenga-questions, karaoke-chaos, laser-tag, life-and-lunch, listening-party, mafia-night, most-likely-to, mountain-getaway, movie-pitch, murder-mystery, mystery-dinner, open-mic, origami-and-coffee, photo-walk, pickleball-and-dinner, potluck-picnic, pottery-and-chai, powerpoint-night, quiz-night, rage-room, rock-climbing, run-and-coffee, salsa-social, silent-reading, sip-and-paint, sketch-walk, smash-and-chai, spyfall, stargazing-trip, street-food-walk, sunday-breakfast-club, sunrise-trek, supper-club, tote-painting, turf-showdown, two-truths-lie, undercover, uno-chaos, vision-board, volunteer-drive, wavelength, whose-story.
+- PENDING • Staging replacements: all 146 new covers await Shubham's visual approval and explicit permission for repository edits and normal staging deployment. No source asset replacements, old image deletion, UI/functionality edits, preview-event changes or production changes performed for this batch. Prior four stage previews unchanged. Existing image references must be audited before removing extra old variants; regenerate manifests, test event creation/admin/host selection and browser cards, check fallbacks, then deployment only on approval. Akash's separate UI work unaffected.
+- PENDING • Non-template images were not part of this task. Local source inventory: `events/` 135, `merch/` 140, `games/` 51, `run-club/` 16, `gift-sports/` 16, `recaps/` 15, `brand/` 7, `cities/` 5, `event-riot/` 4, `landing/` 4, `city-experiences/` 4, root 3, `event-posters/` 2, `seasonal/` 1 (403 external-to-template images; not approved for removal or replacement). Re-check latest staging branch before future work. Keep logo and real event photographs unless separately directed.
+
+**Source mapping (review only; not website assets)**
+
+| Top row: variant 1 / 2 | Bottom row: variant 1 / 2 | Source PNG filename |
+| --- | --- | --- |
+| 2am-deep-talks | back-to-back-draw | `exec-ff633093-2cac-4c17-81bc-d92a5486dfc6.png` |
+| bluff-and-deal | boards-and-chai | `exec-ed57a45a-e89e-4694-b274-8c1192d2aa4f.png` |
+| bollywood-charades | bonfire-jam | `exec-a8457c71-d4df-4417-8bc4-11943dc53a8e.png` |
+| book-swap | books-and-bites | `exec-c1ef1093-ea80-468e-a121-bb1e34088642.png` |
+| cake-painting | candle-making | `exec-fcbf649b-db5d-4f14-8f10-0b75f9dda313.png` |
+| chai-and-poetry | chugli-club | `exec-d017aa67-d148-4bc9-8e23-0bba59aaee4f.png` |
+| city-scavenger-hunt | coffee-rave | `exec-4a81c28f-a074-4ec0-afa2-ee87b49113ae.png` |
+| cooking-club | craft-and-chill | `exec-f63fcfab-2fc7-4194-8430-95069be40e01.png` |
+| cycling-club | escape-room | `exec-61c16512-3191-4975-b825-c5b40dd2e9a1.png` |
+| fake-shaadi | find-your-pair | `exec-6445bd58-083c-4a01-8472-379b264dd3c6.png` |
+| go-karting-night | gta-goat | `exec-66ab21bb-9675-4974-9ea9-95e70437c3ed.png` |
+| heritage-walk | home-cinema | `exec-b8a8b6d9-3f5a-4d34-864b-051d8baa140c.png` |
+| hoop-and-chill | hot-seat | `exec-4ab1a251-35f5-4eb2-b086-6d9d2c898e0e.png` |
+| hot-takes-night | human-bingo | `exec-94ef9ba2-b023-40a2-907c-8b920e605bb4.png` |
+| improv-comedy | introverts-dinner | `exec-612fe454-c517-4b2a-a93c-8c07f711c099.png` |
+| jenga-questions | karaoke-chaos | `exec-3ccdf74e-b5a8-4650-95fb-c8ed2e263cfd.png` |
+| laser-tag | life-and-lunch | `exec-66954839-9b5e-41bb-b97f-75b1e023d5df.png` |
+| listening-party | mafia-night | `exec-6d33e0dd-d15d-4ada-ab26-31be6564ceb9.png` |
+| most-likely-to | mountain-getaway | `exec-94c5ac76-bdfc-4c61-8077-9f2a09dc8b3e.png` |
+| movie-pitch | murder-mystery | `exec-618a9eb7-8489-4327-958b-66784181feda.png` |
+| mystery-dinner | open-mic | `exec-dfa71853-3c0e-4b43-87ef-348dac707264.png` |
+| origami-and-coffee | photo-walk | `exec-51021d9f-230b-41b6-bcf6-2c599a00fa4c.png` |
+| pickleball-and-dinner | potluck-picnic | `exec-33bae76b-78c0-43af-8ef6-9005e9283ae6.png` |
+| pottery-and-chai | powerpoint-night | `exec-c6518baa-0353-4a0b-a30a-ea45428fee10.png` |
+| quiz-night | rage-room | `exec-b11febde-9707-4953-9447-16a88d88067b.png` |
+| rock-climbing | run-and-coffee | `exec-166c92fa-801d-4609-af36-4362c887c3b2.png` |
+| salsa-social | silent-reading | `exec-e9fa16bb-30b8-42b3-bdd5-9eb49ff50790.png` |
+| sip-and-paint | sketch-walk | `exec-25067ef9-ea9b-46a6-b90d-84b815da05b6.png` |
+| smash-and-chai | spyfall | `exec-54bd4011-a3e4-4bf9-9e4a-78ce4212f5ff.png` |
+| stargazing-trip | street-food-walk | `exec-96ada4ec-05db-46bb-ae0f-5ba7120a9c16.png` |
+| sunday-breakfast-club | sunrise-trek | `exec-8170811b-623b-464e-b1a1-29f772952ea2.png` |
+| supper-club | tote-painting | `exec-701549c3-833d-451f-a221-9e8ec5b9049f.png` |
+| turf-showdown | two-truths-lie | `exec-9281a14f-1796-485c-bb4c-427a9b2028e7.png` |
+| undercover | uno-chaos | `exec-08493eaa-d475-4d67-9b93-608d5d61c06e.png` |
+| vision-board | volunteer-drive | `exec-92d5b463-a00e-4591-b933-ac3ec39675ef.png` |
+| wavelength | whose-story | `exec-38327f00-ce8b-4598-90e3-dc174e81ed02.png` |
+
+Acoustic Jam individual original files: variant 1 `exec-591fd489-a689-4092-a1ea-59fb64d96f1e.png`; variant 2 `exec-40d94e0a-7752-4a27-a4c9-8e84b8398afb.png`. Source files are not deployed.
+
+CONTINUE • Generation complete, no template cover generation remaining. Await Shubham's batch visual approval; if any covers rejected, regenerate only those slugs/variants. For approved images, obtain explicit authorization for replacing `web/public/images/template-covers/<slug>/1.webp` and `2.webp`, retiring additional variants after fallback/reference checks, refreshing manifests, and normal staging deployment. No production or Akash UI changes. Remaining non-template assets require separate scope/approval. Deployment owner Shubham.
