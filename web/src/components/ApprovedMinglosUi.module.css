@@ -1,7 +1,7 @@
 /* Approved sapphire wordmark and ticket. Header scale is deliberately bounded. */
 .wordmark {
   display:inline-flex;align-items:center;justify-content:center;flex:none;width:108px;height:44px;
-  color:#234a85;font:italic 900 20px/1.08 var(--font-home-body,var(--font-display)),Arial,sans-serif;
+  color:#234a85;font:italic 900 23px/1.08 var(--font-home-body,var(--font-display)),Arial,sans-serif;
   letter-spacing:-.085em;white-space:nowrap;vertical-align:middle;
 }
 :global(.home-header) .wordmark {color:#fff;text-shadow:0 2px 1px #ffffff20,0 5px 14px #10274c52}
@@ -10,7 +10,7 @@
 @keyframes split {0%,5%,56%,100%{width:0}10%,49%{width:1.44em}}
 @keyframes pop {0%,7%{opacity:0;transform:translate(-50%,-35%) scale(.35) rotate(-8deg)}10%{opacity:1;transform:translate(-50%,-52%) scale(1.1) rotate(3deg)}12%,14.5%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}17%,100%{opacity:0;transform:translate(-50%,-65%) scale(.55) rotate(6deg)}}
 @media(prefers-reduced-motion:reduce){.wordmarkSlot,.wordmarkElement{animation:none}.wordmarkSlot{width:0}.wordmarkElement{display:none}}
-@media(max-width:600px){.wordmark {width:clamp(73px,24vw,100px);height:47px;font-size:clamp(14px,4.3vw,19px)}}
+@media(max-width:600px){.wordmark {width:clamp(73px,24vw,100px);height:47px;font-size:clamp(16px,5.4vw,20px)}}
 
 .ticket:global(.week-event-link) {
   --ticket-edge:#d7e4f5;--ticket-accent:#235ba6;

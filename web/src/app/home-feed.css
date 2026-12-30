@@ -162,7 +162,6 @@ body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;col
 .week-event-copy {min-width:0}
 .plan-sheet .week-event-title {font:700 clamp(14px,3.9vw,18px)/1.28 var(--display);letter-spacing:-.025em;margin:0 0 5px;overflow-wrap:anywhere;text-wrap:pretty}
 .plan-sheet .week-event-meta {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;font:600 clamp(12px,3.4vw,15px)/1.4 var(--body);color:#526477;margin:0 0 7px;overflow-wrap:anywhere}
-.week-event-meta span:not(:first-child)::before {content:"·";padding:0 .35em;color:#72879a}
 .week-event-status {display:inline-block;max-width:100%;font:650 12px/1.35 var(--body);background:#e9eff4;color:#526477;border-radius:20px;padding:4px 8px;overflow-wrap:anywhere}
 .week-event-status.taking {background:#e2f0fc;color:#234c78}
 .week-explore {margin-top:20px;display:flex;justify-content:center}
@@ -335,3 +334,9 @@ body:has(.plan-sheet) {--olive:#2d65ad;--sun:#eaf2fd}
 body .site-header.home-header .nav .nav-links {background:linear-gradient(165deg,#13345a9e,#13345a78);border-color:#ffffff78}
 body .site-header.home-header .nav .nav-right .city-btn {background:#173f72;color:#fff;border-color:#ffffff78}
 body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.city-pin) {color:#fff}
+
+/* Side-rail controls remain readable on the darker approved background. */
+.story-rail .story-words {color:#f5f9ff}
+.story-rail .story-words span:first-child {background:#e8f1ff;color:#234a85}
+.story-rail .story-words span:nth-child(even) {opacity:.82}
+.story-rail .story-words span:nth-child(2),.story-rail .story-words span:last-child {opacity:.5}

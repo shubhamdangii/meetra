@@ -34,7 +34,7 @@ type TicketCardProps = {
 /** Presentation only: preserve the exact public link and caller-computed booking status. */
 export function TicketCard({ title, image, fallback, dateTime, price, venue, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
   const repeats = [...new Set(repeatDates.map(date => date.trim()).filter(Boolean))];
-  const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && open;
+  const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && !status.includes("seats left") && open;
   return <Link prefetch={false} href={href} className={`week-event-link ${styles.ticket}`} data-ticket-card="week">
     <span className={`week-event-image ${styles.image}`} aria-hidden="true">
       {image ? <img src={image} {...responsiveImage(image, "(max-width: 639px) 24vw, 122px")} alt="" width={600} height={800} loading="lazy" decoding="async"/> : <span className={styles.fallback}>{fallback || "✦"}</span>}
