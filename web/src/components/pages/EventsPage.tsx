@@ -255,9 +255,9 @@ export default function EventsPage() {
       ) : view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <div data-page-pending="true"><EventGridSkeleton count={6} className="x-grid" /></div>
       ) : visible.length ? (
-        groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
+        groupDates ? <div className={`grid x-grid x-discovery-grid ${styles.ticketList}`}>{visibleCards.map((e, i) => {
           const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
         })}</div> : <AnimatePresence mode="popLayout">
           {visible.map(([k, evs]) => (
             <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -265,9 +265,9 @@ export default function EventsPage() {
                 <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
                 <span>{evs.length} event date{evs.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
+              <div className={`grid x-grid ${styles.ticketList}`}>{rankForTribes(evs, prefs.items).map((e, i) => {
                 const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
+                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
               })}</div>
             </motion.section>
           ))}

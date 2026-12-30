@@ -6,6 +6,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
+import { SplitWordmark } from "./ApprovedMinglosUi";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -41,7 +42,7 @@ export function Logo({ className = "logo", animated = false, onDark = false }: {
   const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
   return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+    {animated && !onDark ? <SplitWordmark /> : <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />}
   </Link>;
 }
 

@@ -1,0 +1,42 @@
+/* Approved sapphire wordmark and ticket. Header scale is deliberately bounded. */
+.wordmark {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;width:108px;height:44px;
+  color:#234a85;font:italic 900 23px/1.08 var(--font-home-body,var(--font-display)),Arial,sans-serif;
+  letter-spacing:-.085em;white-space:nowrap;vertical-align:middle;
+}
+:global(.home-header) .wordmark {color:#fff;text-shadow:0 2px 1px #ffffff20,0 5px 14px #10274c52}
+.wordmarkSlot {position:relative;flex:0 0 auto;display:inline-block;width:0;height:1.28em;animation:split 10s cubic-bezier(.25,.74,.25,1) infinite}
+.wordmarkElement {position:absolute;top:50%;left:50%;width:1.45em;height:1.45em;opacity:0;background-image:var(--art-image);background-size:200% 200%;background-position:var(--art-position);background-repeat:no-repeat;filter:drop-shadow(0 5px 5px #11264b60);transform:translate(-50%,-42%) scale(.35);animation:pop 10s cubic-bezier(.2,.8,.2,1) infinite;animation-delay:var(--element-delay)}
+@keyframes split {0%,5%,56%,100%{width:0}10%,49%{width:1.44em}}
+@keyframes pop {0%,7%{opacity:0;transform:translate(-50%,-35%) scale(.35) rotate(-8deg)}10%{opacity:1;transform:translate(-50%,-52%) scale(1.1) rotate(3deg)}12%,14.5%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}17%,100%{opacity:0;transform:translate(-50%,-65%) scale(.55) rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.wordmarkSlot,.wordmarkElement{animation:none}.wordmarkSlot{width:0}.wordmarkElement{display:none}}
+@media(max-width:600px){.wordmark {width:clamp(73px,24vw,100px);height:47px;font-size:clamp(16px,5.4vw,20px)}}
+
+.ticket:global(.week-event-link) {
+  --ticket-edge:#d7e4f5;--ticket-accent:#235ba6;
+  display:grid;grid-template-columns:clamp(82px,25%,148px) minmax(0,1fr) auto;align-items:stretch;
+  width:100%;min-width:0;height:100%;gap:0;padding:0;background:#fff;color:#172c4a;text-align:left;
+  border:1px solid var(--ticket-edge);border-radius:20px;overflow:hidden;
+  box-shadow:0 6px 18px #1c4b8210,0 1px 3px #1c4b820a;text-decoration:none;
+  font-family:var(--font-home-body,var(--font-body)),Arial,sans-serif;
+}
+.ticket:global(.week-event-link):hover {border-color:#a8cce8;background:#f9fbfe}
+.ticket:focus-visible {outline:3px solid #2869a5;outline-offset:3px}
+.image:global(.week-event-image) {position:relative;min-width:0;display:grid;place-items:center;padding:8px;border-right:1px dashed #b8cde6;background:#f9fbfe;aspect-ratio:auto;overflow:visible;border-radius:0}
+.image:global(.week-event-image) img {width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block}
+.image::before,.image::after {content:"";position:absolute;right:-8px;width:15px;height:15px;border-radius:50%;background:#fff;outline:1px solid #d7e4f5;z-index:1}
+.image::before {top:-8px}.image::after {bottom:-8px}
+.fallback {display:grid;place-items:center;width:100%;aspect-ratio:3/4;background:#e8f1ff;border-radius:12px}
+.content {min-width:0;align-self:center;display:grid;justify-items:start;gap:5px;padding:12px 8px 12px 13px}
+.ticket .content :global(.week-event-title) {font:700 clamp(14px,2vw,20px)/1.24 var(--font-home-heading,var(--font-display)),Arial,sans-serif;letter-spacing:-.035em;overflow-wrap:anywhere;margin:0;text-wrap:pretty;color:#172c4a}
+.ticket .content .meta,.repeats,.group {margin:0;font-size:clamp(12px,1.6vw,14px);line-height:1.36;overflow-wrap:anywhere}
+.ticket .content .meta {display:flex;flex-wrap:nowrap;align-items:baseline;gap:6px;color:#586b87}
+.ticket .meta span::before {content:none}
+.clock {display:inline-block;width:12px;height:12px;flex:0 0 12px;border:1.4px solid currentColor;border-radius:50%;position:relative;align-self:flex-start;margin-top:3px}
+.clock::after {content:"";position:absolute;left:4px;top:2px;width:3px;height:4px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-20deg)}
+.repeats {color:#235ba6;font-weight:700}
+.ticket .content .group {display:inline;border-radius:999px;padding:5px 8px;background:#e8f1ff;color:#224f8d;font-size:clamp(11px,1.45vw,13px);font-weight:700;max-width:100%}
+.statusDot {display:inline-block;width:6px;height:6px;border-radius:100%;background:#3279d4;margin:0 5px 1px 0}
+.arrow {align-self:center;color:#235ba6;padding:8px 10px 8px 0}
+@media(min-width:620px){.image:global(.week-event-image){padding:10px}.content{padding:16px 15px;gap:7px}.ticket:global(.week-event-link){border-radius:24px}}
+@media(min-width:900px){.ticket:global(.week-event-link){grid-template-columns:clamp(96px,25%,122px) minmax(0,1fr) auto}.content{padding:13px 12px}}
