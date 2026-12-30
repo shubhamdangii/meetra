@@ -11,7 +11,7 @@ import { CATEGORIES } from "@/lib/data";
 import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 import exploreCard from "./ExploreEventCard.module.css";
-import { TicketDate } from "./ApprovedMinglosUi";
+import { TicketDate, ticketFacts } from "./ApprovedMinglosUi";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -171,8 +171,10 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
   const free = hasFreeBooking(e);
   const animated = !compact && !ended;
   const tilt = useTilt(6);
+  const facts = ticket ? ticketFacts(e) : null;
   const bookingDetails = !ended && (
-    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`}>
+    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`} data-plan-booking={ticket ? "" : undefined}>
+      {facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
       {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
       {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{!hasCapacity ? "Check availability" : left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
         {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
@@ -191,10 +193,11 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
         {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
         <div className="event-card-heading">
-          <span className="when">{e.time}</span>
+          <span className="when" data-plan-time={ticket ? "" : undefined}>{facts?.time ?? e.time}</span>
           <h3 className="event-card-line" title={e.title}>{e.title}</h3>
         </div>
-        <div className="event-card-line card-place" title={place}>{place}</div>
+        <div className="event-card-line card-place" title={facts?.place ?? place} data-plan-place={ticket ? "" : undefined}>{facts?.place ?? place}</div>
+        {ended && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
         {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         {!compact && bookingDetails}</>}

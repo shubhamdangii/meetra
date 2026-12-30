@@ -34,7 +34,24 @@ async function assertViewportIsolation(page, width) {
   assert.equal(state.overflow, false, 'Document overflows at ' + width + 'px');
 }
 
-module.exports = { assertSourceIsolation, assertViewportIsolation };
+async function assertCustomerTheme(page, width) {
+  const state = await page.evaluate(() => {
+    const main = document.querySelector('#main'), header = document.querySelector('header.site-header'), footer = document.querySelector('footer.site-footer');
+    return { customer: header?.hasAttribute('data-customer-ui'), home: !!main?.querySelector('.plan-sheet'),
+      mainInk: main ? getComputedStyle(main).getPropertyValue('--olive').trim() : '',
+      headerFill: header ? getComputedStyle(header).backgroundImage : '',
+      footerFill: footer ? getComputedStyle(footer).backgroundColor : '' };
+  });
+  assert.equal(state.customer, true, 'Customer route is missing the scoped design marker');
+  if (width < 768) {
+    assert.match(state.headerFill, /linear-gradient/, 'Customer phone header still uses the old surface');
+    if (!state.home) {
+      assert.equal(state.mainInk, '#234a85', 'Customer content still uses old olive palette');
+      assert.equal(state.footerFill, 'rgb(237, 245, 252)', 'Customer phone footer still uses old surface');
+    }
+  }
+}
+module.exports = { assertSourceIsolation, assertViewportIsolation, assertCustomerTheme };
 if (require.main === module) {
   assertSourceIsolation();
   console.log('PASS mobile design stylesheet restricted to <=767px');

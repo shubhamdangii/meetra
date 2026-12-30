@@ -95,13 +95,13 @@
      used by the role workspaces. Keep its foreground/background intact. */
   #main [data-ticket-card="week"].week-event-link {
     --ticket-radius: 16px;
-    grid-template-columns: minmax(64px, 27%) minmax(0,1fr);
+    grid-template-columns: minmax(74px, 30%) minmax(0,1fr);
     font-family: var(--mg-m-body);
     box-shadow: var(--mg-m-shadow);
   }
   #main [data-ticket-card="week"] [data-ticket-body] {
-    gap: 8px;
-    padding: 12px 8px 12px 12px;
+    gap: 5px;
+    padding: 10px 7px 10px 10px;
   }
   #main [data-ticket-card="week"] .week-event-title {
     font-family: var(--mg-m-title);
@@ -111,7 +111,7 @@
   }
   #main [data-ticket-card="week"] .week-event-meta,
   #main [data-ticket-card="week"] .week-event-status {
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.35;
   }
   #main [data-ticket-card="week"] [data-ticket-date] { color: var(--mg-m-blue); }
@@ -344,5 +344,85 @@
     :is(button,a,input,select,textarea,summary):focus-visible {
     outline: 2px solid #2d65ad;
     outline-offset: 2px;
+  }
+
+  /* A route marker on the shared header keeps the second-pass design system
+     customer-only, including pages without an event list or an account panel.
+     Staff workspaces, games' internal state colors and private chat are not styled. */
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main {
+    --ink:#17365c; --ink-2:#355578; --muted:#48617d;
+    --olive:#234a85; --olive-2:#17365c; --violet:#234a85;
+    --line:#234a85; --bd:#d1e1f3; --soft:#edf5ff; --sky:#edf5ff;
+    --sage:#edf5ff; --sage-2:#f6faff; --cream:#f7fbff;
+    --mg-hair:#d1e1f3; --mg-lift:var(--mg-m-shadow);
+    font-family:var(--mg-m-body);color:var(--mg-m-ink);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero h1,.wrap > header h1,.explore h1,.yp-heading h1,.games-hero h1) {
+    font:750 28px/1.18 var(--mg-m-title);
+    color:var(--mg-m-ink);letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.wrap > header) .serif {
+    color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main .page-hero {
+    padding-block:24px 20px;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main .page-hero p {
+    margin-top:8px;font:500 16px/1.55 var(--mg-m-body);color:var(--mg-m-muted);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.mg-partner-actions,.your-plans,.login-layout,.og-wrap,.ticket-wrap,.past-host-invite,.santa) .btn-sun:not(:disabled) {
+    background:var(--mg-m-blue);color:white;border-color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.mg-partner-actions,.your-plans,.login-layout,.og-wrap,.ticket-wrap,.santa) .btn {
+    min-height:44px;border-radius:12px;white-space:normal;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.empty,.x-grid .empty,.yp-section-head + .empty) {
+    background:#f6faff;border-color:var(--mg-m-line);
+  }
+  body:has(header[data-customer-ui]) #main .explore .x-quick-dates:not(.x-category-quick) {
+    background:var(--mg-m-wash);border:1px solid var(--mg-m-line);
+  }
+  body:has(header[data-customer-ui]) #main :is(.explore,[data-compact-footer]:has([aria-label="Discover"])) h1 .serif {
+    color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass {
+    border-color:#c5d8ef;box-shadow:var(--mg-m-shadow);border-radius:20px;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-top {
+    background:linear-gradient(118deg,#204780,#2d65ad);color:white;padding:18px 16px;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap :is(.pass-title,.pass-name) {
+    font-family:var(--mg-m-title);overflow-wrap:anywhere;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-cut {border-color:#6298d3}
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-qr {background:white}
+  /* Keep the dedicated Login/Ticket controls, but make their appearance match
+     the compact header. No dock is introduced on these routes. */
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) {
+    background:linear-gradient(118deg,#204780,#2d65ad);color:white;
+    border:0;border-radius:0 0 20px 20px;box-shadow:0 4px 14px #18396029;
+    --ink:#17365c;--olive:#234a85;--bd:#d1e1f3;
+  }
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) [data-minglos-wordmark] {color:white}
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) :is(.city-btn,.login-btn,.menu-btn,.avatar-btn) {
+    background:#17365c;color:white;border:1px solid #ffffff70;min-height:44px;
+  }
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) .city-btn :is(.city-label,.city-part,.caret) {color:white}
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) :is(.account-menu,.more-pop,.city-pop) {color:#17365c}
+  /* Match the already-approved homepage footer, without disturbing wider or
+     staff footers or hiding any link. */
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer {
+    --olive:#234a85;--footer-text:#254867;--footer-heading:#234a85;
+    --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+    color:#254867;background:#edf5fc;padding-top:24px;
+    border-top:1px solid #d1e1f3;font-family:var(--mg-m-body);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-wave,.wordmark) {display:none}
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer > .wrap::before {
+    display:none; /* The newly shared mobileSlogan is the single visible footer slogan. */
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer .foot-heading {color:#234a85}
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a) {
+    overflow-wrap:anywhere;
   }
 }
