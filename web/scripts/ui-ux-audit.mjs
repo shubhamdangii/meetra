@@ -115,6 +115,7 @@ try {
        await expect(footer.getByRole('button',{name:'Swing the lemon and chili charm'})).toHaveCount(0);
        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
        await expect(grid.locator('.foot-heading')).toHaveCount(4);
+       if(!path) await expect(grid.locator('.foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
        for(const name of ['Find a meetup','Your plans & passes','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
          const link=grid.getByRole('link',{name,exact:true});
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);

@@ -731,9 +731,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
-        <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
-          come solo<i>.</i>
-        </motion.div>
+        <div className="wordmark" aria-hidden="true">come solo<i>.</i></div>
         </div>
         <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/terms/">Terms</Link>
