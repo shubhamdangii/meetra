@@ -5,9 +5,9 @@ Read this first, then check the latest user request, applicable repository instr
 ## Resume here
 
 - CONTINUE • Shubham's independent image-only track: replace the 363 files in `web/public/images/template-covers/` with exactly two new covers per existing category (75 categories, target 150 files). Start with a small sample batch for review after explicit file-change approval; do not delete existing images or deploy until replacements and compatibility checks are ready. Akash continues functionality/UI independently.
-- CONTINUE • Akash approved the landing-page simplification, normal staging publication, and the exact workflow source pin + Chromium/WebKit landing gate. Tested source revision f4eabf714ff542015a741152f1316d4cba049f1a is on staging. [Normal staging release run 52695985258](https://github.com/shubhamdangii/meetra-staging/actions/runs/52695985258) is in progress, awaiting publication and live verification. Shubham's visual review, physical devices and authenticated QA remain open.
+- COMPLETED • Akash’s approved landing-page simplification is published and publicly verified on normal staging at source revision f4eabf714ff542015a741152f1316d4cba049f1a. [Release run 52695985258](https://github.com/shubhamdangii/meetra-staging/actions/runs/52695985258) passed build, isolated booking/QR and Chromium/WebKit landing gates, and deploy. Akash/Shubham visual review, physical devices and separate authenticated audit remain open; no production approval.
 - COMPLETED • Shubham’s approved title update is on normal staging. The browser tab and share titles start with “Minglos · Social Meetups”. Keep the middle dot with one space on either side.
-- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/f984d78b896a10cec8c2104e1ec49ef557824134) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
+- Source is [meetra staging branch](https://github.com/shubhamdangii/meetra/tree/staging). [Published UI revision](https://github.com/shubhamdangii/meetra/commit/f4eabf714ff542015a741152f1316d4cba049f1a) confirmed in [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt).
 - Production and Design 1 remain unchanged. No database changes. Authenticated staging journeys remain unverified due to existing QA login timeouts. The audit also flags the intentional homepage font and color differences from production.
 
 ## How to maintain this file
@@ -42,12 +42,12 @@ End each handoff with a status and a concrete next action. Check for concurrent 
 | 05 | Main white container and responsive spacing | COMPLETED for staging preview, review pending |
 | 06 | People and testimonials slider | COMPLETED for staging preview, review pending |
 | 07 | Search, saved plans and filter entry point | COMPLETED for staging preview, review pending |
-| 08 | Date and category navigation | COMPLETED locally: removed from opening carousel at Akash’s request; search/filter go to Events, staging publish pending |
-| 09 | Fan carousel and motion | COMPLETED locally: real events in selected city, next seven days only; staging publish pending |
+| 08 | Date and category navigation | COMPLETED: removed from opening carousel at Akash’s request; search/filter go to Events, published on normal staging, review pending |
+| 09 | Fan carousel and motion | COMPLETED: real events in selected city, next seven days only; published on normal staging, review pending |
 | 10 | Plan details, pagination and booking action | COMPLETED for staging preview, review pending |
-| 11 | Request your plan | COMPLETED locally: visible for 0–3 real upcoming/live city events, hidden for 4+; staging publish pending |
+| 11 | Request your plan | COMPLETED: visible for 0–3 real upcoming/live city events, hidden for 4+; published on normal staging, review pending |
 | 12 | Recommended plans | COMPLETED for staging preview, review pending |
-| 13 | Coming up | REMOVED locally at Akash’s request, along with First time? Start here; staging publish pending |
+| 13 | Coming up | REMOVED at Akash’s request, along with First time? Start here; published on normal staging, review pending |
 | 14 | Most wanted | COMPLETED for staging preview, review pending |
 | 15 | City experiences | COMPLETED for staging preview, review pending |
 | 16 | Footer | COMPLETED for staging preview, review pending |
@@ -207,3 +207,12 @@ CONTINUE • Monitor run 52695985258, confirm exact published source and deploye
 - PENDING • No build or browser tests run; inventory only. No release or production changes. Deployment owner for this image track: Shubham, preview https://shubhamdangii.github.io/meetra-staging/ (no new preview published). Akash's existing concurrent release status is preserved.
 
 CONTINUE • Await Shubham's approval of the initial image-only sample batch and exact paths before any website file changes. After visual approval, work in batches, verify final count and picker/legacy references before removal, and obtain separate approval for deployment.
+
+
+### 30 December 2026 • Akash • Normal staging landing release verified
+
+- COMPLETED • Akash explicitly approved the landing changes, normal staging publish and the narrow pin + homepage browser workflow gate. Source [f4eabf7](https://github.com/shubhamdangii/meetra/commit/f4eabf714ff542015a741152f1316d4cba049f1a) on staging; staging-hosting workflow [b5198b7](https://github.com/shubhamdangii/meetra-staging/commit/b5198b74fccbd02d971b4e321fe441468fe590cc). Deployment owner Akash. [Release 52695985258](https://github.com/shubhamdangii/meetra-staging/actions/runs/52695985258) build, 15 isolated booking/QR scenarios, 9 Chromium homepage checks, 5 WebKit homepage checks and deploy all passed. CI responsive checks used 320/390/768/1366px and synthetic catalogue responses. Public [ui-version.txt](https://shubhamdangii.github.io/meetra-staging/ui-version.txt) confirmed the exact tested source revision.
+- COMPLETED • Live browser verification at [normal staging](https://shubhamdangii.github.io/meetra-staging/?v=f4eabf7): Jaipur (0 upcoming) shows an honest empty state and Request your plan; Ahmedabad/Gandhinagar (13 upcoming in city selector) shows dated next-seven-day event cards without the request section. Removed shelves and carousel chips absent. Existing staging QA-labelled events remain because they are published in staging and no event data was changed. Separate Design revision, Design 1 index/CSS/JS and the three attendee QA preview assets matched pre-release bytes exactly. Production, database, payment workflow and other pages unchanged; no live request/booking/notification writes.
+- CONTINUE • Separate [post-deploy-audit](https://github.com/shubhamdangii/meetra-staging/actions/runs/52695985258/job/163086701900) was still running at publish verification; prior four-role login timeouts remain open, and no authenticated acceptance or physical-device sign-off is claimed. The unchanged local carousel-idle.test.cjs fixture fails on baseline and candidate (`layout.fan` undefined); phase-clock-performance.test.cjs passed. Full separate city-photo browser suite and separate reviewer were not run. Source self-review and targeted automated tests completed; visual sign-off pending. See TESTING.md for the checklist.
+
+CONTINUE • Akash/Shubham can review the published normal staging homepage. Check the separate post-deploy audit outcome, complete real-device and authenticated QA when authorized, and take the next explicitly approved landing chunk only. Keep Shubham's independent image-only track intact. No production deployment or change to the database.
