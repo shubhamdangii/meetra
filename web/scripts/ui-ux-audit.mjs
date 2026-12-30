@@ -233,9 +233,9 @@ try {
      if(compactDesktop){
        const sizes=await exploreCards.evaluateAll(cards=>cards.map(card=>{
          const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
-         return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||foot.bottom<=action.top+1||foot.right<=action.left+1)&&(!save||(save.right<=action.left+1&&cover.bottom<=save.top+1&&(!foot||save.right<=foot.left+1)))};
+         return {width:r.width,height:r.height,photo:cover.width,photoInset:cover.top-r.top,action:action.height,save:save?.height??44,controlsClear:(!foot||foot.bottom<=action.top+1||foot.right<=action.left+1)&&(!save||(save.right<=action.left+1&&cover.bottom<=save.top+1&&(!foot||save.right<=foot.left+1)))};
        }));
-       assert.ok(sizes.every(g=>g.width<=850&&g.photo>=110&&g.photo<=114&&g.height<=190&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed desktop Explore ticket: '+JSON.stringify(sizes));
+       assert.ok(sizes.every(g=>g.width<=850&&g.photo>=110&&g.photo<=114&&g.photoInset>=7&&g.height<=190&&g.action>=44&&g.action<=46&&g.save>=44&&g.controlsClear),'Oversized or obstructed desktop Explore ticket: '+JSON.stringify(sizes));
      }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){

@@ -141,12 +141,12 @@
   :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::before{top:-7px}
   :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket])::after{bottom:-7px}
   .ticketList :global([data-ticket-perforation]){top:12px;bottom:12px}
-  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster){grid-area:1/1/2/2;width:calc(100% - 16px)}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster){grid-area:1/1/2/2;width:calc(100% - 16px);margin:8px auto 0}
   :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body){padding:12px 8px 0 16px;gap:4px}
   .ticketList :global([data-ticket-date]){margin-right:16px;margin-top:6px}
   :global(main .explore .x-grid).ticketList :global(.event-card-heading h3){font-size:22px;line-height:1.14}
   :global(main .explore .x-grid).ticketList :global(.event-card-heading .when){font-size:13px}
-  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot){margin:0 198px 0 16px;padding-top:5px;gap:4px 10px;align-self:center;min-height:44px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot){margin:0 218px 0 16px;padding-top:5px;gap:4px 10px;align-self:center;min-height:44px}
   :global(main .explore .x-grid).ticketList :global(.save-btn){bottom:6px;left:10px}
-  :global(main .explore .x-grid).ticketList :global(.x-card-action){bottom:6px;right:10px;max-width:180px}
+  :global(main .explore .x-grid).ticketList :global(.x-card-action){bottom:6px;right:10px;max-width:200px;white-space:nowrap;font-size:13px;padding-inline:12px}
 }
