@@ -102,6 +102,50 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
   return ctx;
 }
 try {
+ // Run against the exact static export using read-only mock catalogue data.
+ for (const width of [320,390,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<=820,1,'schedule');
+   try {
+     for(const path of ['','saved/']){
+       const p=await open(ctx,path);
+       const errors=[];p.on('pageerror',error=>errors.push(error.message));
+       const footer=p.locator('footer.site-footer'),grid=footer.locator('.foot-grid');
+       await expect(grid).toBeVisible();
+       await p.evaluate(()=>document.fonts.ready);
+       await expect(footer.getByRole('button',{name:'Swing the lemon and chili charm'})).toHaveCount(0);
+       await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
+       await expect(grid.locator('.foot-heading')).toHaveCount(4);
+       for(const name of ['Find a meetup','Your plans & passes','This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+         const link=grid.getByRole('link',{name,exact:true});
+         await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
+       }
+       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
+       await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
+       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width>=1000?4:2);
+       await grid.scrollIntoViewIfNeeded();
+       const layout=await grid.evaluate(g=>{
+         const bad=[];
+         for(const col of g.children){
+           const box=col.getBoundingClientRect();
+           for(const el of col.querySelectorAll('a:not(.logo),p,.foot-heading')){
+             const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
+             if(!r.width||!r.height)bad.push('hidden '+el.textContent);
+             const range=document.createRange();range.selectNodeContents(el);
+             if([...range.getClientRects()].some(t=>t.right>box.right+2||t.left<box.left-2))bad.push('overflow '+el.textContent);
+             if(parseFloat(cs.fontSize)<12)bad.push('small '+el.textContent);
+           }
+         }
+         return {bad,overflow:document.documentElement.scrollWidth>innerWidth+1};
+       });
+       assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive');
+       await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await footer.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       // Existing back-to-top must remain operable.
+       await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);
+       assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  for (const width of [320,390,768,1366]) await check('Day-wise homepage schedule at '+width+'px',async()=>{
    const ctx=await context(width,true,width<640,1,'schedule');
    try{
@@ -522,15 +566,8 @@ try {
       if (width <= 820) {
         const nav=p.getByRole('navigation',{name:'Main (mobile)'});
         await expect(nav).toBeVisible();
-        const metrics=await footer.evaluate(el=>{
-          const charm=el.querySelector('[aria-label="Swing the lemon and chili charm"]')?.parentElement?.getBoundingClientRect();
-          const links=[...el.querySelectorAll('.foot-grid a, .foot-grid .foot-heading')];
-          return { clear: !!charm && links.every(link=>{
-            const r=link.getBoundingClientRect();
-            return r.width && (r.right<=charm.left+1 || r.left>=charm.right-1 || r.bottom<=charm.top+1 || r.top>=charm.bottom-1);
-          }), visible: links.every(link=>link.getBoundingClientRect().width>0) };
-        });
-        assert.ok(metrics.visible && metrics.clear,'Footer link/heading hidden or overlapping ornament');
+        await expect(footer.getByRole('button',{name:'Swing the lemon and chili charm'})).toHaveCount(0);
+        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
         // Scroll to the legal row and explicitly re-show the floating navigation.
         await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
         await nav.getByRole('link').first().focus();

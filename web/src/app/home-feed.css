@@ -192,11 +192,13 @@ body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;col
 .feed-end {text-align:center;padding:14px 0 24px}
 .feed-end a {display:inline-block;padding:13px 20px;background:var(--feed-action);color:white;border:1px solid var(--forest);border-radius:30px;font-size:14px;font-weight:750;margin:16px auto 0}
 .plan-sheet >button[data-unwrapping] {position:absolute;inset:auto 8px 24px auto;width:48px}
-body:has(.plan-sheet) #main + footer.site-footer {margin:0 auto;width:var(--sheet);position:relative;z-index:2;border:none;background:#edf5fc;color:#234c78;padding:36px var(--gutter) 90px}
+body:has(.plan-sheet) #main + footer.site-footer {
+  --footer-text:#254867;--footer-heading:#234a85;--footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+  margin:0 auto;width:var(--sheet);position:relative;z-index:2;border:none;background:#edf5fc;color:var(--footer-text);padding:32px var(--gutter) 90px;
+}
 body:has(.plan-sheet) .site-footer .foot-wave,body:has(.plan-sheet) .site-footer .wordmark {display:none}
 body:has(.plan-sheet) .site-footer .wrap {width:100%}
-body:has(.plan-sheet) .site-footer :is(p,a,button,.foot-heading,.foot-bottom,.foot-soon) {color:#234c78}
-body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";display:block;text-align:center;font:italic 600 clamp(26px,6.4vw,108px)/1 var(--body);letter-spacing:-.06em;color:#c9e0f4;margin-bottom:40px}
+body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";display:block;text-align:left;font:700 clamp(24px,3.5vw,44px)/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.045em;color:#234a85;margin-bottom:22px}
 .side-stories {display:none}
 @media(min-width:640px){
   body:has(.plan-sheet){--sheet:92%;--gutter:28px}
@@ -315,7 +317,7 @@ body:has(.plan-sheet) #deck .skeleton {background:linear-gradient(110deg,#e4f0fa
   .people-strip {margin-top:16px}
   .story-note>span {font-size:16px}
   body:has(.plan-sheet) #main + footer.site-footer {padding-top:22px}
-  body:has(.plan-sheet) .site-footer .wrap::before {margin-bottom:22px}
+  body:has(.plan-sheet) .site-footer .wrap::before {margin-bottom:18px}
 }
 
 /* Sapphire backdrop is scoped to the existing homepage. Preserve layout,
