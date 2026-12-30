@@ -80,3 +80,19 @@ body:has(main [data-mg-ui]:not([data-mg-ui="home"])) .mg-city-dialog .mg-city-do
 @media(prefers-reduced-motion:reduce) {
   main [data-mg-ui]:not([data-mg-ui="home"]) .btn:hover {transform:none;}
 }
+
+/* Keep the shared footer consistent with the approved design, retaining the
+   official on-dark artwork, legal links and the existing responsive grid. */
+body:has(main [data-mg-ui]:not([data-mg-ui="home"])) #main + footer.site-footer {
+  --footer-text:#f3f7fc;--footer-heading:#fff;--footer-line:#ffffff45;
+  --footer-button:#efff62;--footer-button-text:#173865;
+  background:#234a85;color:var(--footer-text);padding-top:clamp(28px,4vw,48px);
+}
+body:has(main [data-mg-ui]:not([data-mg-ui="home"])) .site-footer .foot-wave {display:none;}
+body:has(main [data-mg-ui]:not([data-mg-ui="home"])) .site-footer .wordmark {display:none;}
+body:has(main [data-mg-ui]:not([data-mg-ui="home"])) .site-footer .wrap::before {
+  content:"from solo to squad.";display:block;color:#fff;
+  font:700 clamp(24px,3.5vw,44px)/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:-.04em;margin-bottom:22px;
+}
+body:has(main [data-mg-ui]:not([data-mg-ui="home"])) .site-header .menu-btn {color:#234a85;border-color:#d6e1ee;}

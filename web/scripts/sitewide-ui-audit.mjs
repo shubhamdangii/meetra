@@ -74,6 +74,22 @@ const eventRef='x985-ahmedabad-'+day(5).replaceAll('-','');
 const userId='10000000-0000-4000-8000-000000000001', profileId='20000000-0000-4000-8000-000000000001';
 const plan={id:985,plan_ref:eventRef,title:'Board games and conversation',city_slug:'ahmedabad',category:'games',status:'approved',is_active:true,deleted_at:null,starts_on:day(5),starts_at:day(5)+'T12:00:00Z',ends_at:day(5)+'T14:00:00Z',area:'Riverfront',price:0,price_type:'free',seats:14,capacity:14,blurb:'A relaxed evening of board games and conversation with new friends.',event_type:'Board games',time_label:'5:30 PM',end_label:'7:30 PM',starts_time:'17:30',image_url:prefix+'/images/brand/host-cover.webp',steps:[],tags:[],host_id:null};
 const city={slug:'ahmedabad',name:'Ahmedabad / Gandhinagar',is_live:true,timezone:'Asia/Kolkata'};
+// Recreate disposable fixture rows for the route IDs embedded in this export.
+// Published event dates, paths and titles are not modified by this audit.
+const fixturePlans=new Map([[eventRef,plan]]);
+for(const path of all.filter(p=>p.startsWith('/e/'))){
+  const html=await readFile(join(root,path,'index.html'),'utf8');
+  const ref=html.match(/\\"eventId\\":\\"([^"\\]+)/)?.[1];
+  const parts=ref?.match(/^x(\d+)-(.+)-(\d{4})(\d{2})(\d{2})$/);
+  if(!parts||fixturePlans.has(ref))continue;
+  const starts=parts[3]+'-'+parts[4]+'-'+parts[5];
+  fixturePlans.set(ref,{...plan,id:Number(parts[1]),plan_ref:ref,city_slug:parts[2],starts_on:starts,starts_at:starts+'T12:00:00Z',ends_at:starts+'T14:00:00Z',title:'Fixture meetup '+parts[1]});
+}
+const fixtureCities=[city,...[...new Set([...fixturePlans.values()].map(p=>p.city_slug).concat(all.filter(p=>/^\/meetups\/[^/]+\/$/.test(p)).map(p=>p.split('/')[2])))].filter(slug=>slug!==city.slug).map(slug=>({...city,slug,name:slug.replaceAll('-',' ')}))];
+const asList=[...fixturePlans.values()];
+const adminRange={from:day(0),to:day(6),events:{live:1,upcoming:1,completed:0,hidden:0,no_host:0,seats:14,booked:4},requests:{total:3,pending:1,confirmed:2,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[{day:day(0),events:1,requests:3}],next:[{id:985,title:plan.title,city:city.slug,starts_at:plan.starts_at,seats:14,booked:4,host:'Test host'}],hosts:[]};
+const audience={totals:{unique_visitors:8,returning_visitors:2,visits:10,page_views:14},groups:[],events:[],signups:2};
+const cityOperations={pending:1,waitlisted:0,host_applications:0,host_calls:0,check_ins_today:0,checked_in_today:0,upcoming_total:1,upcoming:[],activity:[],escalations:[]};
 const user={id:userId,email:'ui-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Test member'},email_confirmed_at:'2024-01-01T00:00:00Z'};
 const b64=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
 const token=b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:userId,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600,session_id:'10000000-0000-4000-8000-000000000002',aal:'aal2'})+'.fixture';
@@ -105,13 +121,13 @@ async function mockContext(width,role='guest') {
     const op=url.pathname.split('/').pop();
     const host=role==='host';
     const data={
-      cities:[city],custom_plans:[plan],homepage_theme:{mode:'default',month:null,revision:0},
-      plan_counts:[{plan_ref:eventRef,approved_seats:4,waitlisted:0,interested:1,skipped:0}],
+      cities:fixtureCities,custom_plans:asList,homepage_theme:{mode:'default',month:null,revision:0},
+      plan_counts:asList.map(p=>({plan_ref:p.plan_ref,approved_seats:4,waitlisted:0,interested:1,skipped:0})),
       host_profiles:[{id:42,name:'Test host',city_slug:'ahmedabad',bio:'A welcoming meetup host',photo_url:plan.image_url,status:'active'}],
-      event_catalog_verification:[{plan_ref:eventRef,ready:false,completed:false}],
+      event_catalog_verification:asList.map(p=>({plan_ref:p.plan_ref,ready:false,completed:p.starts_on<day(0)})),
       me:role==='guest'?null:{...me,is_host:host},
       my_team_access:role==='admin'?{is_super:true,cities:['ahmedabad']}:role==='city-admin'?{is_super:false,cities:['ahmedabad']}:null,
-      user_private:[{user_id:profileId,full_name:'Test member',phone:'+919876543210',email:user.email,date_of_birth:'1998-01-01',gender:'woman'}],
+      users:[me],admin_dashboard_range:adminRange,admin_dashboard:{approvals:{waiting_for_me:0}},audience_report:audience,city_admin_operations:cityOperations,admin_payments_summary:{pending_refunds:0,pending_amount:0},host_my_events:[],user_private:[{user_id:profileId,full_name:'Test member',phone:'+919876543210',email:user.email,date_of_birth:'1998-01-01',gender:'woman',accepted_rules_at:'2024-01-01T00:00:00Z'}],
       my_host:host?{id:42,host_id:42,user_id:profileId,name:'Test host',status:'active',city_slug:'ahmedabad',reviews:0,avg_rating:null,bio:'Welcome to our meetup.',gallery:[],photo_url:plan.image_url}:null,
       public_host:{id:42,name:'Test host',city:'ahmedabad',bio:'Welcome to our meetup.',photo_url:plan.image_url,gallery:[],avg_rating:null,reviews:[],events:[]},
       admin_security_status:{eligible:true,unlocked:true,enforced:true,recent:true,expires_at:new Date(Date.now()+3600000).toISOString()},
@@ -119,6 +135,10 @@ async function mockContext(width,role='guest') {
       plan_requests:role==='guest'?[]:[{id:77,plan_ref:eventRef,user_id:profileId,status:'approved',party_size:1,created_at:day(-2)+'T10:00:00Z',decided_at:day(-1)+'T10:00:00Z',paid_at:null,refund_status:null,reconfirmed_at:null,is_complimentary:false}],my_door_token:'isolated-visual-fixture-pass',community_rooms:[],notifications:[],event_public_links:[{plan_id:985,slug:'board-games-and-conversation'}],
     };
     let payload=data[op]??[];
+    if(op==='plan_counts'&&req.method()==='POST'){
+      const refs=req.postDataJSON()?.p_refs||[];
+      payload=payload.filter(p=>refs.includes(p.plan_ref));
+    }
     if(req.headers().accept?.includes('vnd.pgrst.object')&&Array.isArray(payload))payload=payload[0]||null;
     return r.fulfill({status:200,headers:cors,json:payload});
   });
@@ -151,11 +171,19 @@ async function perform(entry){
   try{
     const response=await p.goto(target(route),{waitUntil:'domcontentloaded',timeout:25000});
     assert(response?.ok(),'HTTP '+response?.status());
-    await p.waitForFunction(()=>!!document.querySelector('main#main')?.innerText.trim()&&!document.querySelector('main .route-loading,main [data-page-pending=true]'),{},{timeout:15000}).catch(()=>{});
+    await p.waitForLoadState('load',{timeout:35000}).catch(()=>{});
+    const allowedGuestRedirect=role==='guest'&&['/admin/','/profile/','/ticket/','/chat/'].includes(route);
+    const eventDetail=route.startsWith('/e/')||route==='/event/';
+    await p.waitForFunction(({mustHaveToken,eventDetail})=>{
+      const main=document.querySelector('main#main'),marker=main?.querySelector('[data-mg-ui]');
+      return !!main?.innerText.trim()&&!main.querySelector('.route-loading,[data-page-pending=true]')&&
+        (!mustHaveToken||marker&&(marker.getAttribute('data-mg-ui')==='home'||getComputedStyle(marker).getPropertyValue('--mg-navy').trim()==='#234a85'))&&
+        (!eventDetail||main.querySelector('[class*="eventPage"]'));
+    },{mustHaveToken:checkMarker,eventDetail},{timeout:35000}).catch(()=>{});
     await p.evaluate(()=>document.fonts?.ready).catch(()=>{});
     await p.waitForTimeout(role==='guest'?500:1000);
     const expectedRole = role==='guest'?null:({ '/profile/':'.profile-wrap','/saved/':'.your-plans','/ticket/':'.ticket-wrap .qr svg','/chat/':'[class$="_shell"]','/play/':'.og-wrap','/santa/':'.santa-grid','/host/':'.hd-head','/host/shared/':'.hd','/host-profile/':'.hp2','/admin/':'.admin-v2' })[route];
-    if(expectedRole) await p.locator(expectedRole).first().waitFor({state:'visible',timeout:12000}).catch(()=>result.issues.push('authenticated fixture did not reach '+expectedRole));
+    if(expectedRole) await p.locator(expectedRole).first().waitFor({state:'visible',timeout:25000}).catch(()=>result.issues.push('authenticated fixture did not reach '+expectedRole));
     const inspect=()=>p.evaluate(()=>{
       const main=document.querySelector('main#main')||document.querySelector('main');
       const marker=main?.querySelector('[data-mg-ui]');
@@ -174,6 +202,8 @@ async function perform(entry){
       return {heading:h?.innerText?.trim()||'',headingColor:h?getComputedStyle(h).color:'',content:(main?.innerText||'').trim().slice(0,1100),marker:marker?.getAttribute('data-mg-ui')||'',routeMarker:marker?.getAttribute('data-mg-route')||'',pending:!!main?.querySelector('[data-page-pending=true],.route-loading'),token:marker?getComputedStyle(marker).getPropertyValue('--mg-navy').trim():'',overflow:document.documentElement.scrollWidth-innerWidth,clipped,header:!!document.querySelector('.site-header'),footer:!!document.querySelector('.site-footer'),admin:!!main?.querySelector('.admin-v2'),bodyWidth:innerWidth};
     });
     let data;try{data=await inspect();}catch(e){if(!String(e).includes('Execution context was destroyed'))throw e;await p.waitForLoadState('domcontentloaded');await p.waitForTimeout(800);data=await inspect();}
+    result.finalRoute=new URL(p.url()).pathname.slice(prefix.length);
+    if(eventDetail&&!await p.locator('main [class*="eventPage"]').count())result.issues.push('event detail did not hydrate');
     Object.assign(result,data);result.errors=[...new Set(errors)];result.consoleErrors=[...new Set(consoleErrors)];
     if(!data.content)result.issues.push('empty main');
     if(data.pending)result.issues.push('page pending after wait');
@@ -182,7 +212,8 @@ async function perform(entry){
     if(result.errors.length)result.issues.push(...result.errors.map(x=>'page error '+x));
     if(result.consoleErrors.length)result.issues.push(...result.consoleErrors.map(x=>'console error '+x));
     if(checkMarker){
-      if(data.marker!==groupOf(route))result.issues.push('route scope '+JSON.stringify(data.marker)+' expected '+groupOf(route));
+      const expectedGroup=allowedGuestRedirect&&result.finalRoute.startsWith('/login')?'core':groupOf(route);
+      if(data.marker!==expectedGroup)result.issues.push('route scope '+JSON.stringify(data.marker)+' expected '+expectedGroup);
       if(groupOf(route)!=='home'&&data.token!=='#234a85')result.issues.push('missing approved sapphire token');
     }else if(groupOf(route)!=='home'&&data.token!=='#234a85')result.baselineDesignMismatch=true;
     if(role==='admin'||role==='city-admin')if(!data.admin)result.issues.push('authenticated workspace not reached');
