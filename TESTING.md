@@ -705,3 +705,13 @@ All items below are pending, not verified.
 - [x] Local fixture production build 134 routes; search-export audit passed. 28 original game covers + 84 thumbnails retained; all retired merchandise route/image/share directories absent.
 - [x] Normal staging release 52764674301: build, booking/payment/QR browser gate, Chromium/WebKit landing gate and deploy succeeded. Published ui-version verified exact d69db9f3d82e5ef7ecb0e64621e690c47ef39d4b. Browser homepage footer zero merchandise links; 182/182 old URLs HTTP 404, homepage/Games/Explore/admin shell HTTP 200 with no merchandise hrefs.
 - [ ] Targeted local admin/browser cases could not launch (missing Chromium executable); no authenticated admin-specific verification claimed. Separate role audit pending; full real booking/payment lifecycle was not run for this task. No physical-device or controlled page-speed benchmark.
+
+
+## 31 December 2026 - Shubham compact phone navigation (isolated candidate)
+
+- Candidate: 71d5065f1fac903c75345402fabbc946a71d3141 on shubham/mobile-navigation-20261231; four approved paths only. No normal staging release. [Exact no-deploy QA](https://github.com/shubhamdangii/meetra-staging/actions/runs/52817031665) pending.
+- [x] Baseline failing test reproduces the old visible spanning home nav at 390px; initial candidate detected an overlapping city tap target and 320px city wrapping. Fixed and retained assertions in ui-ux-audit.mjs.
+- [x] Local fixture static export (134 routes), TypeScript, 133 unit tests / one skip.
+- [x] Chromium real browser, reduced motion/touch 320/360/390/412/430: compact header, nonoverlapping 44px hit areas, real city selector, menu focus trap/Escape/backdrop, accessible final legal link, anchor and Explore/Your plans navigation, no horizontal overflow; 12/12 new checks including wider widths and three authenticated mock states. Screens inspected for 320 and 390 navigation, menu and priority. Former homepage plan controls 4/4 (320/390/768/1366). Wider header screenshots 768/1024 touch/1366/1440 pixel-identical to baseline.
+- [x] Mock members with/without avatar and mocked team account: true priority 72%, account popup and original staff controls, no real account access. Local screenshot evidence mobile-nav/screens (workspace only). No website image assets modified.
+- [ ] Safari WebKit and exact staging-build + isolated booking/payment/QR UI regression: pending hosted QA; local WebKit lacks system libraries. [ ] Real account/device/role lifecycle, live staging verification, combined mobile modernization integration, release approval: pending. No notification, bank transfer or actual data mutation performed; preserve Akash's separate QA chain. Keep image cleanup paused.
