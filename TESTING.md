@@ -1,5 +1,13 @@
 # TESTING.md
 
+## 31 Dec 2026 – Integrated mobile navigation and customer page UI
+- [x] Local combined static build and TypeScript; 133 unit tests passed (1 skipped), 46 full homepage UI checks and 11 additional footer/nav widths passed.
+- [x] Mobile CSS <=767px; protected 768/1024/1366/1440 header screenshot parity; compact menu, touch, focus, closed state, mocked account/team variants and 12 customer routes checked.
+- [x] [Combined isolated QA 52818538055](https://github.com/shubhamdangii/meetra-staging/actions/runs/52818538055): all three jobs passed; 94 Chromium/WebKit UI assertions including guest route coverage, booking and QR regression passed.
+- [ ] [Normal staging release 52819929420](https://github.com/shubhamdangii/meetra-staging/actions/runs/52819929420) initiated for approved source bc99c5c; verify final deployment and published revision.
+- [ ] Physical device and real authenticated member/host/admin role lifecycle not verified in this UI task.
+
+
 ## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
 - [x] Events can start minutes from now (create and edit), any booking close time up to the start, empty = open until the start _(admin/host)_ - **PASS**: `npm run test:event-times` (21/21, rolled back); `npm run test:unit` (2/2)
 - [x] Clear refusals: close after the start, start in the past, a new close time already past _(admin/host)_ - **PASS**: test:event-times, test:unit; browser screenshot et-phone-error.png (scratchpad)
