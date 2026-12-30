@@ -410,7 +410,9 @@ try {
      await expect(active).toHaveAttribute('aria-label',/^Plan 2:/);
      await deck.getByRole('button',{name:'Previous plan',exact:true}).click();
      await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
-     if(touch){
+     // Real touch dispatch is available through CDP only in Chromium.
+     // WebKit still verifies the touch-sized layout and actual next/previous controls above.
+     if(touch && !safari){
        const rail=deck.getByRole('region',{name:'Upcoming events'});
        await rail.scrollIntoViewIfNeeded();
        const box=await rail.boundingBox();
