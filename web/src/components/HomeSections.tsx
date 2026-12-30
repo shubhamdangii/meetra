@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, fmtTime, startsAt, runningCover, typeCover, type MeetEvent } from "@/lib/events";
 import type { LandingDay } from "@/lib/landing-carousel";
 import type { PlanCount } from "@/lib/eventMedia";
 import { discoverPlans, sessionId } from "@/lib/discover-catalog";
@@ -129,9 +129,11 @@ export function RequestPlan(){
 }
 
 const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "long" });
+const shortPlanDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 
 export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:ReadonlyMap<string,PlanCount>;now:number}){
   const {events:paths}=usePublicContentPaths();
+  const {upcoming} = useApp();
   const weekEvents = days.flatMap(group => group.events);
   return <section id="weekly-schedule" className="weekly-schedule" aria-labelledby="weekly-schedule-title">
     <h2 className="week-schedule-title" id="weekly-schedule-title">Events by day</h2>
@@ -148,12 +150,25 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
             ? booked>=capacity?"Join the waitlist":booked+" booked · "+Math.max(0,capacity-booked)+" seats left"
             : capacity!==undefined?"Planned for "+capacity:"Taking requests"
           : live?"Live · booking closed":"Booking closed";
-        const repeats = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)).map(other => fmtDay(other.date)) : [];
+        const repeatEvents = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)) : [];
+        const repeats = repeatEvents.map(other => fmtDay(other.date));
+        const mobileRepeats = open ? [...new Set(upcoming.filter(other => other.id !== event.id && other.day>=0 &&
+          bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date))
+          .sort((a,b)=>a.day-b.day).map(other => shortPlanDate.format(other.date)))] : [];
+        const dateLabel = group.day===0?"Today":group.day===1?"Tomorrow":shortPlanDate.format(event.date);
+        const start = startsAt(event);
+        const startLabel = Number.isFinite(+start) ? fmtTime(start).replace(/:00(?= )/,"") : event.time.replace(/\s+/g," ").trim();
+        const mobileStatus = !open ? status
+          : booked!==undefined && capacity!==undefined && booked>=capacity ? (live?"Live · Join the waitlist":"Join the waitlist")
+          : live ? "Live"
+          : "Group forming";
+        const mobileGroup = open && capacity!==undefined ? mobileStatus+" · Planned for "+capacity : mobileStatus;
         const facts = ticketFacts(event);
         return <li key={event.id}>
           <TicketCard href={paths[event.id]??eventUrl(event)} title={event.title} image={cover} fallback={event.emoji}
             date={event.date} time={facts.time} price={facts.price} venue={facts.place} host={facts.host} fee={facts.fee} audience={facts.audience} description={facts.description}
-            repeatDates={repeats} status={(live&&open?"Live · ":"")+status} capacity={capacity} open={open}/>
+            repeatDates={repeats} status={(live&&open?"Live · ":"")+status} capacity={capacity} open={open}
+            mobileDetails={{when:[dateLabel,startLabel].filter(Boolean).join(", "),venue:event.area?.replace(/\s+/g," ").trim()||cityName(event.city),repeats:mobileRepeats,status:mobileGroup}}/>
         </li>;
       })}</ul>
     </section>)}

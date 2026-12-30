@@ -114,7 +114,45 @@
     font-size: 12px;
     line-height: 1.35;
   }
-  #main [data-ticket-card="week"] [data-ticket-date] { color: var(--mg-m-blue); }
+  /* Phone schedule tickets: preserve cover, white halves, tear line and tap
+     target. Only the text payload changes; tablet/desktop keep every old row. */
+  #main [data-ticket-card="week"] [data-ticket-body] {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #main [data-ticket-card="week"] :is([data-ticket-date],[data-plan-time],
+    [data-plan-place],[data-plan-host],[data-plan-description],[data-plan-price],
+    [data-week-desktop-repeat],.week-event-status) { display: none; }
+  #main [data-ticket-card="week"] .week-event-copy { width:100%; min-width:0; }
+  #main [data-ticket-card="week"] [data-ticket-body] .week-event-title {
+    display:block; width:100%; min-width:0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+  #main [data-ticket-card="week"] [data-week-details] {
+    width:100%; min-width:0; gap:4px;
+  }
+  #main [data-ticket-card="week"] :is([data-week-mobile-meta],[data-week-mobile-repeat],[data-week-mobile-status]) {
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; min-width:0;
+    margin:0; font:600 clamp(10px,2.9vw,12px)/1.35 var(--mg-m-body);
+  }
+  #main [data-ticket-card="week"] [data-week-mobile-meta] {
+    display:flex !important; align-items:center; width:100%; color:#315577;
+  }
+  #main [data-ticket-card="week"] [data-week-mobile-meta] > span { flex:none; white-space:pre; }
+  #main [data-ticket-card="week"] [data-week-clock] { margin-right:4px; font-size:13px; }
+  #main [data-ticket-card="week"] [data-week-mobile-meta] [data-week-venue] {
+    flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;
+  }
+  #main [data-ticket-card="week"] [data-week-mobile-repeat] {
+    display:block !important; color:#235ba6; font-weight:650;
+  }
+  #main [data-ticket-card="week"] [data-week-mobile-status] {
+    display:block !important; width:max-content; padding:3px 6px; color:#244f86;
+    background:#edf4ff; border-radius:8px; font-weight:700;
+  }
+  #main [data-ticket-card="week"] [data-week-open="true"]::before {
+    content:""; display:inline-block; width:6px; height:6px; border-radius:50%;
+    background:currentColor; margin-right:4px; vertical-align:1px;
+  }
 
   /* 02: Login, with native form controls and no changes to providers. */
   #main .login-layout .auth-card {

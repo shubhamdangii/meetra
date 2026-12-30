@@ -71,10 +71,11 @@ type TicketCardProps = {
   capacity?: number;
   open: boolean;
   href: string;
+  mobileDetails: { when: string; venue: string; repeats: string[]; status: string };
 };
 
 /** Presentation only: preserve the exact public link and caller-computed booking status. */
-export function TicketCard({ title, image, fallback, date, time, price, venue, host, fee, audience, description, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
+export function TicketCard({ title, image, fallback, date, time, price, venue, host, fee, audience, description, repeatDates = [], status, capacity, open, href, mobileDetails }: TicketCardProps) {
   const repeats = [...new Set(repeatDates.map(date => date.trim()).filter(Boolean))];
   const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && !status.includes("seats left") && open;
   return <Link prefetch={false} href={href} className={`week-event-link ${styles.ticket}`} data-ticket-card="week">
@@ -87,12 +88,19 @@ export function TicketCard({ title, image, fallback, date, time, price, venue, h
         <h4 className="week-event-title">{title}</h4>
       </div>
       <TicketDate date={date}/>
-      <div className={styles.details}>
+      <div className={styles.details} data-week-details>
+        <p hidden style={{display:"none"}} data-week-mobile-meta title={[mobileDetails.when,price,mobileDetails.venue].filter(Boolean).join(" · ")}>
+          <span aria-hidden="true" data-week-clock>◷</span><span data-week-when>{mobileDetails.when}</span>
+          <span data-week-price>{" · "+price}</span>
+          {mobileDetails.venue && <span data-week-venue>{" · "+mobileDetails.venue}</span>}
+        </p>
+        {!!mobileDetails.repeats.length && <p hidden style={{display:"none"}} data-week-mobile-repeat>Also {new Intl.ListFormat("en-IN",{style:"long",type:"conjunction"}).format(mobileDetails.repeats)}</p>}
+        <span hidden style={{display:"none"}} data-week-mobile-status data-week-open={open?"true":"false"}>{mobileDetails.status}</span>
         <p className={`week-event-meta ${styles.meta}`} data-plan-place>{venue}</p>
         {host && <p className={styles.meta} data-plan-host>{host}{audience && ` · ${audience}`}</p>}
         {description && <p className={styles.description} data-plan-description>{description}</p>}
         <p className={styles.rate} data-plan-price><strong>{price}</strong>{fee && <span>{fee}</span>}</p>
-        {!!repeats.length && <p className={styles.repeats}>Also {repeats.join(", ")}</p>}
+        {!!repeats.length && <p className={styles.repeats} data-week-desktop-repeat>Also {repeats.join(", ")}</p>}
         <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · Planned for ${capacity}`}</span>
       </div>
     </div>

@@ -94,7 +94,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           const earlier=plan(998,'ahmedabad','Morning meetup',0);
           const ended=plan(999,'ahmedabad','Already ended today',0);
           sample.custom_plans=[
-            plan(1002,'ahmedabad','Outside week',7),plan(1001,'ahmedabad','Board Games & Chai',6),
+            plan(1002,'ahmedabad','Outside week',7),plan(1001,'ahmedabad','Board Games & Chai',6),plan(1005,'ahmedabad','Board Games & Chai',8),
             plan(985,'ahmedabad','Board Games & Chai',0),plan(1000,'ahmedabad','Tomorrow dinner',1,'food'),
             {...earlier,starts_at:earlier.starts_on+'T08:00:00Z',ends_at:earlier.starts_on+'T09:00:00Z',time_label:'1:30 PM'},
             {...ended,starts_at:ended.starts_on+'T01:00:00Z',ends_at:ended.starts_on+'T02:00:00Z'},
@@ -128,9 +128,33 @@ try {
      const p=await open(ctx,'');
      const home=p.locator('[data-ticket-card="week"]').filter({hasText:'Long Evening Creative Workshop'});
      await expect(home).toBeVisible({timeout:20000});
-     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Pay after approval','Make a colorful keepsake','Join the waitlist']) await expect(home).toContainText(label);
      const free=p.locator('[data-ticket-card="week"]').filter({hasText:'Board Games & Chai'});
+     if(width>=768) {
+     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Pay after approval','Make a colorful keepsake','Join the waitlist']) await expect(home).toContainText(label);
      for(const label of ['Free booking','Venue expenses may apply','Fixture Host','3 booked','7 seats left']) await expect(free).toContainText(label);
+     } else {
+       await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
+       await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
+       await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
+       await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+       await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
+       for(const card of [home,free]){
+         for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
+         for(const selector of ['.week-event-title','[data-week-mobile-meta]','[data-week-mobile-status]']){
+           const line=card.locator(selector);
+           await expect(line).toBeVisible();
+           const style=await line.evaluate(e=>({ws:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
+           assert.equal(style.ws,'nowrap');
+           assert.ok(style.h<=style.line+style.padding+2,'Card detail wraps: '+selector);
+         }
+       }
+     }
+     if(width>=768) for(const card of [home,free]) {
+       await expect(card.locator('[data-week-mobile-meta]')).toBeHidden();
+       await expect(card.locator('[data-week-mobile-status]')).toBeHidden();
+       await expect(card.locator('[data-ticket-date]')).toBeVisible();
+     }
+
      await expect(home.locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
      for(const card of [home,free]){
        const g=await card.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,h:e.getBoundingClientRect().height}));
@@ -451,7 +475,7 @@ try {
      const geometry=await rows.first().evaluate(card=>{
        const r=card.getBoundingClientRect(),stub=card.querySelector('.week-event-image').getBoundingClientRect();
        const title=card.querySelector('.week-event-title').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=date.left+1&&date.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
+       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&(matchMedia('(max-width:767px)').matches?title.right<=r.right+1:title.right<=date.left+1&&date.right<=r.right+1),perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
@@ -468,7 +492,14 @@ try {
      await rows.first().scrollIntoViewIfNeeded();
      await expect.poll(()=>rows.first().locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-     await expect(schedule.locator('.week-event-status').nth(1)).toContainText('3 booked');
+     if(width<768){
+       await expect(rows.first().locator('[data-week-mobile-meta]')).toContainText('Today, 1:30 pm · Free booking · Riverfront');
+       await expect(rows.nth(2).locator('[data-week-mobile-meta]')).toContainText('Tomorrow, 5:30 pm');
+       await expect(rows.last().locator('[data-week-mobile-meta]')).toContainText('5 Jan, 5:30 pm');
+       await expect(rows.nth(1).locator('[data-week-mobile-repeat]')).toHaveText('Also 5 Jan and 7 Jan');
+       await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+       await expect(rows.first().locator('[data-week-mobile-repeat]')).toBeHidden();
+     }else await expect(schedule.locator('.week-event-status').nth(1)).toContainText('3 booked');
      await page.locator('.people-toggle button').first().click();
      await expect(page.locator('.people-strip .story-note')).toHaveCount(4);
      await expect(page.locator('.people-strip')).toContainText('Morning meetup');
