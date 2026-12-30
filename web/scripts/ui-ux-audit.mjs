@@ -289,6 +289,7 @@ try {
          await expect(slogan).toHaveCSS('opacity','0.15');
          await expect(slogan).toContainText('FROM SOLO');
          await expect(slogan).toContainText('TO SQUAD.');
+         if(!path) assert.equal(await footer.locator(':scope > .wrap').evaluate(el=>getComputedStyle(el,'::before').display),'none','Old homepage slogan must be hidden on phones');
          await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/footer-logo\.png$/);
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
@@ -296,7 +297,9 @@ try {
          await expect(grid.locator('a.brand-footer').locator('..')).toHaveCSS('border-bottom-width','0px');
          const fits=await slogan.evaluate(el=>{
            const b=el.getBoundingClientRect();
-           return b.width>=el.parentElement.getBoundingClientRect().width-2 && [...el.children].every(child=>{
+           const parent=el.parentElement, parentStyle=getComputedStyle(parent);
+           const available=parent.clientWidth-parseFloat(parentStyle.paddingLeft)-parseFloat(parentStyle.paddingRight);
+           return Math.abs(b.width-available)<=2 && [...el.children].every(child=>{
              const range=document.createRange();range.selectNodeContents(child);
              return [...range.getClientRects()].every(r=>r.left>=b.left-2&&r.right<=b.right+2);
            });
