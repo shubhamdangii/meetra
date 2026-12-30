@@ -641,3 +641,6 @@ All items below are pending, not verified.
 - [x] Unit suite 133 pass / 1 skipped; template pair, Run Club selection, retired URL fallback and other image preservation covered in discover-catalog.spec.ts. Gift sports fixtures 9 pass; TypeScript passes.
 - [ ] Normal staging build/browser gates and deployed public asset verification pending.
 - [ ] Real signed-in host/admin chain not tested; no account, notification, booking, or live data changes authorized. Prior four-role audit login limitation remains.
+
+- [x] Follow-up isolated admin browser checks: all paginated template cards (including shared city-specific types) show their current image choices, Candle Making cover selection and mock save/submit passed, Boards & Chai edit/save passed, mobile+desktop custom upload passed. Test-only correction in d6e8e96c40d9e0435061f81770ba8a78d05c8fb0; no shipped product changes.
+- [x] GitHub release 52709578340 staging build and isolated browser payment/QR gate passed; landing gate and public publication verification pending at this update.
