@@ -652,3 +652,10 @@ All items below are pending, not verified.
 - [x] [Source e9618e3ea415b2ddd39fea6840d5a41802f683aa](https://github.com/shubhamdangii/meetra/commit/e9618e3ea415b2ddd39fea6840d5a41802f683aa) only three test/audit scripts. Syntax checks; local three mocked/classifier tests passed; local Chromium absent due to workspace cleanup. CI real browser synthetic diagnostic suite **8/8** passed, including redaction and network scenarios.
 - [x] [Diagnostic-only CI run 52713266778](https://github.com/shubhamdangii/meetra-staging/actions/runs/52713266778), separate approved hosting branch, no deploy. Existing four-account isolation guard read-only; each synthetic role sent one staging auth request, got HTTP 400 invalid_credentials, form error matched, no session, zero network and JS errors. Run correctly exits failure (4 FAIL). Confirms credential rejection, not a verified UI bug. Hosting main workflow unchanged; no account/password/secret/app data changes. Do not claim authenticated tests pass.
 - [ ] Securely synchronize four isolated test account credentials and matching staging CI secret only after explicit approval. Repeat login-only, then authorized full isolated role audit; no normal staging/production redeploy for credentials-only work. Existing intentional homepage parity check and physical test sign-off remain open.
+
+### 30 December 2026 — Shubham game cover replacement (normal staging)
+- [x] Before: two generator regression checks fail (SVG regeneration and missing WebP fallback).
+- [x] After: both isolated `node --test tests/game-covers.test.mjs` checks pass; 28 exact approved WebPs and no SVGs, 84 responsive thumbnails all <20,000 bytes. Full mobile image generation passed; game-only manifest entries retained. Independent review passed.
+- [x] TypeScript check passed; 133 unit tests passed, 1 skipped.
+- [ ] Normal staging CI gates, published source revision, original/thumbnail bytes, retired SVG URL deletion and real browser smoke/performance checks pending.
+- [ ] Real signed-in roles, payments, game multiplayer and booking mutations not performed in this image-only scope.
