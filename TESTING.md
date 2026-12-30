@@ -1,5 +1,14 @@
 # TESTING.md
 
+## 31 Dec 2026: Shubham mobile modernization candidate
+- [x] Source CSS isolated to width <= 767px: mobile-isolation.test.cjs.
+- [x] Local TypeScript and 133 unit tests passed, one skipped. Static Next export compiled with an isolated synthetic configuration.
+- [x] Independent CSS review; retained shared dark bottom navigation, restored touch target sizes, narrowed guide selector, padded venue panel.
+- [ ] Full staging build and browser isolation, ticket geometry, visual screenshots, booking/QR regression: pending isolated CI.
+- [ ] Authenticated member/profile/settings/room and physical iPhone/Android checks: not verified; do not infer completion.
+- [ ] Protected tablet/desktop screenshot parity and published URL: pending verified release.
+- [ ] Live role chain: intentionally not run; no live or Akash work authorized.
+
 ## Event times: no 4-hour rule (5 Dec 2026, migration 20261205090000 live)
 - [x] Events can start minutes from now (create and edit), any booking close time up to the start, empty = open until the start _(admin/host)_ - **PASS**: `npm run test:event-times` (21/21, rolled back); `npm run test:unit` (2/2)
 - [x] Clear refusals: close after the start, start in the past, a new close time already past _(admin/host)_ - **PASS**: test:event-times, test:unit; browser screenshot et-phone-error.png (scratchpad)

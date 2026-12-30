@@ -2,6 +2,7 @@
 import { chromium, webkit, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import isolation from '../tests/regression/mobile-isolation.test.cjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -102,6 +103,16 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
   return ctx;
 }
 try {
+ await check('Mobile modernization CSS source boundary', async()=>isolation.assertSourceIsolation());
+ for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Mobile modernization isolation at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<1024,1,'schedule');
+   try{
+     const p=await open(ctx,'');
+     await p.evaluate(()=>document.fonts.ready);
+     await isolation.assertViewportIsolation(p,width);
+     await p.close();
+   }finally{await ctx.close()}
+ });
  // Run against the exact static export using read-only mock catalogue data.
  for (const width of [320,390,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
@@ -576,6 +587,20 @@ try {
  });
  }
  if(!landingOnly && !process.argv.includes('--homepage-only')) {
+ await check('Mobile modernization customer page route coverage',async()=>{
+   const ctx=await context(390,true,true,1,'schedule');
+   try{
+     for (const route of ['login/','events/','swipe/','meetups/','profile/','saved/','past/','games/','play/','guides/','about/','safety/','ticket/']){
+       const p=await open(ctx,route);
+       await p.waitForLoadState('networkidle',{timeout:15000});
+       await p.evaluate(()=>document.fonts.ready);
+       await isolation.assertViewportIsolation(p,390);
+       await expect(p.locator('#main')).toBeVisible();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/mobile-modern-'+route.replace(/\//g,'')+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  for (const width of [320,360,390,430,600,601,768,820,1024,1366,1920]) await check('footer text and shared nav fit at '+width+'px',async()=>{
    const ctx=await context(width);
    try {

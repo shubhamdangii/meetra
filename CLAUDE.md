@@ -45,6 +45,8 @@ Test accounts and keys are in /.secrets. Never print, commit or paste them anywh
 - Final report: what was tested, what was NOT tested, screenshots, pass/fail counts. Never say "all working".
 
 # UI RULES
+- Shubham's modernization track is MOBILE ONLY (up to 767px). At the start of Shubham or Akash UI work, show the mobile-only notice from MINGLOS-HANDOFF.md. Tablet/desktop presentation is locked unless Shubham separately authorizes it; never introduce global overrides. Keep Akash's functionality and role audit separate.
+- Mobile design declarations belong inside the media boundary in web/src/app/mobile-modern.css; preserve original brand artwork and controls. Run the mobile isolation regression and verify actual browser screenshots before publishing; never use the mobile UI work to alter booking, host/admin logic, or live data.
 - No long dash anywhere. Use "-" or a comma.
 - No single word alone on the last line of any text.
 - Everything must be responsive and work in iPhone Safari, Android Chrome and desktop.
