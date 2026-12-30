@@ -118,6 +118,7 @@
      target. Only the text payload changes; tablet/desktop keep every old row. */
   #main [data-ticket-card="week"] [data-ticket-body] {
     grid-template-columns: minmax(0,1fr);
+    align-content:center;
   }
   #main [data-ticket-card="week"] :is([data-ticket-date],[data-plan-time],
     [data-plan-place],[data-plan-host],[data-plan-description],[data-plan-price],
@@ -138,7 +139,7 @@
     display:flex !important; align-items:center; width:100%; color:#315577;
   }
   #main [data-ticket-card="week"] [data-week-mobile-meta] > span { flex:none; white-space:pre; }
-  #main [data-ticket-card="week"] [data-week-clock] { margin-right:4px; font-size:13px; }
+  #main [data-ticket-card="week"] [data-week-clock] { margin-right:4px; font-size:12px; line-height:1; }
   #main [data-ticket-card="week"] [data-week-mobile-meta] [data-week-venue] {
     flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;
   }
