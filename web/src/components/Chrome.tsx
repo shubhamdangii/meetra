@@ -1,7 +1,7 @@
 "use client";
 import { responsiveImage } from "@/lib/responsive-images";
 // Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -243,7 +243,7 @@ function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | 
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const initial = memberInitial(name);
   if (photo && failedPhoto !== photo) return <img src={photo} alt="" decoding="async" onError={() => setFailedPhoto(photo)} />;
-  return initial || <span aria-hidden="true"><MenuIcon name="user" /></span>;
+  return initial ? <span>{initial}</span> : <span aria-hidden="true"><MenuIcon name="user" /></span>;
 }
 
 function AccountSlot() {
@@ -269,9 +269,10 @@ function AccountSlot() {
   const name = me?.display_name || "Your account";
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 && !notes.unread ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
+      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 && !notes.unread ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} aria-describedby={typeof me?.profile_score === "number" && Number.isFinite(me.profile_score) ? "mg-mobile-priority" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
+        {typeof me?.profile_score === "number" && Number.isFinite(me.profile_score) && <span id="mg-mobile-priority" className="mg-mobile-priority" title="Booking priority"><small>Priority</small><b>{me.profile_score}%</b></span>}
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
       </motion.button>
       <AnimatePresence>
@@ -347,7 +348,7 @@ function ProfileNudge() {
   );
 }
 
-function TabBar({ active }: { active: string }) {
+function TabBar({ active, compact = false }: { active: string; compact?: boolean }) {
   const { session, enabled, ready, team } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
@@ -401,7 +402,7 @@ function TabBar({ active }: { active: string }) {
     return () => window.removeEventListener("scroll", scroll);
   }, [path]);
   return (
-    <nav onFocus={() => setReading(false)} className={`tabbar${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
+    <nav onFocus={() => setReading(false)} className={`tabbar${compact ? " mg-compact-tabs" : ""}${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
         if (t.key === "me" && session && team) return <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
@@ -413,28 +414,49 @@ function TabBar({ active }: { active: string }) {
           </Link>
         );
       })}
+      {compact && <MobileMenu compact />}
     </nav>
   );
 }
 
 /** Phone menu (☰): everything that isn't in the tab bar. */
-function MobileMenu() {
+function MobileMenu({ compact = false, hideOnPhone = false }: { compact?: boolean; hideOnPhone?: boolean }) {
   const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
   const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
   const hostProfileHref = host ? ownHostProfileHref(host) : null;
   const [mounted, setMounted] = useState(false);
   const path = usePathname();
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setOpen(false); }, [path]);
+  // A portal must close if its trigger disappears across a phone/tablet resize.
+  useEffect(() => {
+    if (!compact && !hideOnPhone) return;
+    const phone = matchMedia("(max-width: 767px)");
+    const sync = () => { if (compact !== phone.matches) setOpen(false); };
+    sync();
+    phone.addEventListener("change", sync);
+    return () => phone.removeEventListener("change", sync);
+  }, [compact, hideOnPhone]);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
     const unlock = lockScroll();
     panel.current?.querySelector<HTMLElement>("button")?.focus();
-    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
-  }, [open]);
+    return () => {
+      unlock();
+      const button = trigger.current;
+      if (button?.getClientRects().length) button.focus({ preventScroll: true });
+      else if (compact) requestAnimationFrame(() => {
+        // The phone trigger may disappear after resizing or a role/route change.
+        const fallback = [...document.querySelectorAll<HTMLElement>(".site-header .menu-btn,.site-header .logo")].find(el => el.getClientRects().length);
+        if (document.activeElement === document.body || !document.activeElement?.isConnected) fallback?.focus({ preventScroll: true });
+      });
+    };
+  }, [open, compact]);
   const items = [
+    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : []),
     ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
@@ -443,26 +465,27 @@ function MobileMenu() {
     ["💬", "Help & safety", "Support and FAQs", "/safety/"],
     ...(!isHost && hostSt !== undefined ? [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host Dashboard", "Your host status", "/host/"]] : []),
     ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
+    ...(compact ? [["", "Online rooms", "Play with friends", "/play/"], ["", "Secret Santa", "Gift exchange", "/santa/"], ["", "Contact support", "We are here to help", "/contact/"], ["", "Privacy", "", "/privacy/"], ["", "Terms", "", "/terms/"]] : []),
   ];
   return (
     <>
-      <button ref={trigger} className="menu-btn" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} /></button>
+      <button ref={trigger} type="button" className={compact ? "mg-floating-menu" : "menu-btn"} aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} />{compact && <b>Menu</b>}</button>
       {mounted && createPortal(<AnimatePresence>
         {open && (
-          <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
-            <motion.nav ref={panel} className="sheet mg-menu-sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()} onKeyDown={e => {
+          <motion.div className={`sheet-bg${compact ? " mg-floating-menu-overlay" : ""}`} initial={compact && reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={compact && reduce ? { duration: 0 } : undefined} onClick={() => setOpen(false)}>
+            <motion.nav ref={panel} className={`sheet mg-menu-sheet${compact ? " mg-floating-menu-panel" : ""}`} role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()} onKeyDown={e => {
               if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
               if (e.key !== "Tab") return;
               const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])') ?? []);
               if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
               else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
             }}
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 36 }}
+              initial={compact && reduce ? false : { y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} animate={{ y: 0, ...(compact ? { opacity: 1, scale: 1 } : {}) }} exit={{ y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} transition={compact ? { duration: reduce ? 0 : .18 } : { type: "spring", stiffness: 380, damping: 36 }}
               >
-              <span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button>
+              {compact ? <div className="mg-floating-menu-heading"><strong>Minglos</strong><button type="button" className="mg-menu-close" onClick={() => setOpen(false)} aria-label="Close menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div> : <><span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button></>}
               {items.map(([em, t, sub, href], i) => (
-                <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.018 * Math.min(i, 5) }}>
-                  <Link prefetch={false} href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
+                <motion.div key={href} initial={compact ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={compact ? { duration: 0 } : { delay: 0.018 * Math.min(i, 5) }}>
+                  <Link prefetch={false} href={href} className="sheet-item" aria-current={(compact ? href === "/" ? path === "/" : !href.includes("#") && path?.startsWith(href) : path?.startsWith(href)) ? "page" : undefined} onClick={() => setOpen(false)}>{!compact && <span aria-hidden="true">{em}</span>}<b>{t}{!compact && <small>{sub}</small>}</b><i aria-hidden="true">{compact ? "›" : "→"}</i></Link>
                 </motion.div>
               ))}
               <InstallMenuItem />
@@ -659,6 +682,9 @@ export function Header() {
   usePageStart(path);
   const active = activeKey(path);
   const home = path === "/";
+  const { team } = useAuth();
+  // Preserve specialised workflows and Akash's admin inbox navigation.
+  const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -668,7 +694,7 @@ export function Header() {
   }, []);
   return (
     <>
-      <header className={`site-header ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
+      <header className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
           {home ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
@@ -684,13 +710,13 @@ export function Header() {
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {home && <Link prefetch={false} href="/saved/" className="home-plans"><Icon d={I.plans} />My plans</Link>}
             <div className="mg-account-slot"><AccountSlot /></div>
-            <MobileMenu />
+            <MobileMenu hideOnPhone={compact} />
           </div>
         </div>
       </header>
       <ProfileNudge />
       <NotificationOptIn />
-      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} />}
+      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} compact={compact} />}
       <InviteClaimer />
     </>
   );
