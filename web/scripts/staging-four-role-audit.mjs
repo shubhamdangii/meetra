@@ -5,13 +5,15 @@ import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
+import { attachLoginDiagnostics } from './staging-login-diagnostics.mjs';
 const ref='xzpujadspyhrtassekkd', url='https://'+ref+'.supabase.co', base='https://shubhamdangii.github.io/meetra-staging/';
 const key=process.env.STAGING_SUPABASE_ANON_KEY, pw=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==url||!key?.startsWith('sb_publishable_')||!pw||!process.env.STAGING_DB_PASSWORD)throw Error('Staging configuration required');
+const loginOnly=process.argv.includes('--login-only');
 const run='Staging audit '+Date.now(), results=[], sessions={}, events={}, contexts=[];
 const db=new pg.Client({host:'aws-1-ap-northeast-1.pooler.supabase.com',port:5432,user:'postgres.'+ref,database:'postgres',password:process.env.STAGING_DB_PASSWORD,ssl:{rejectUnauthorized:true}});
 const q=async(s,p=[])=>(await db.query(s,p)).rows;
-const clean=s=>String(s).replaceAll(pw,'[redacted]').replace(/eyJ[A-Za-z0-9_.-]+/g,'[token]').replace(/\s+/g,' ').slice(0,240);
+const clean=s=>String(s).replaceAll(pw,'[redacted]').replace(/eyJ[A-Za-z0-9_.-]+/g,'[token]').replace(/\s+/g,' ').slice(0,String(s).startsWith('LOGIN_DIAGNOSTIC ')?1600:240);
 const check=async(name,fn)=>{try{const note=await fn();results.push({status:'PASS',name,note:note||''});console.log('PASS | '+name+(note?' | '+note:''));}catch(e){const note=clean(e.message||e);results.push({status:'FAIL',name,note});console.log('FAIL | '+name+' | '+note);}};
 const skip=(name,note)=>{results.push({status:'BLOCKED',name,note});console.log('BLOCKED | '+name+' | '+note);};
 const unwrap=({data,error})=>{if(error)throw Error((error.code||'')+' '+error.message);return data;};
@@ -23,19 +25,28 @@ let browser;
 async function login(role,slug){
  const email=slug+'@example.invalid';
  const ctx=await browser.newContext({viewport:{width:1366,height:850},serviceWorkers:'block'});contexts.push(ctx);
- await ctx.route('**/*',r=>{const u=new URL(r.request().url());if((u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();return r.continue();});
+ await ctx.route('**/*',r=>{const u=new URL(r.request().url());if((loginOnly && u.origin!==url && u.origin!==new URL(base).origin)||(u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();return r.continue();});
  const page=await ctx.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(clean(e.message)));
- await page.goto(base+'login/',{waitUntil:'domcontentloaded'});
- await page.locator('#em').fill(email);await page.locator('#pw').fill(pw);
- await page.getByRole('button',{name:/^Log in/}).last().click();
- await page.waitForFunction(k=>{try{return !!JSON.parse(localStorage.getItem(k)||'null')?.access_token}catch{return false}},'sb-'+ref+'-auth-token',{timeout:25000});
- const session=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),'sb-'+ref+'-auth-token');
- assert.equal(session.user.email,email);
- const client=createClient(url,key,{global:{headers:{Authorization:'Bearer '+session.access_token}},auth:{persistSession:false,autoRefreshToken:false}});
- const me=one(await rpc({client},'me'));
- assert.ok(me?.id,'Profile RPC did not return member');
- sessions[role]={client,page,ctx,me,errors};
+ const storageKey='sb-'+ref+'-auth-token';
+ const report=attachLoginDiagnostics(page,url,storageKey);
+ let phase='navigate';
+ try{
+   await page.goto(base+'login/',{waitUntil:'domcontentloaded'});
+   phase='fill';await page.locator('#em').fill(email);await page.locator('#pw').fill(pw);
+   phase='submit';await page.getByRole('button',{name:/^Log in/}).last().click();
+   phase='session_wait';await page.waitForFunction(k=>{try{return !!JSON.parse(localStorage.getItem(k)||'null')?.access_token}catch{return false}},storageKey,{timeout:25000});
+   phase='session_identity';const session=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),storageKey);
+   assert.equal(session.user.email,email);
+   phase='profile_rpc';const client=createClient(url,key,{global:{headers:{Authorization:'Bearer '+session.access_token}},auth:{persistSession:false,autoRefreshToken:false}});
+   const me=one(await rpc({client},'me'));
+   assert.ok(me?.id,'Profile RPC did not return member');
+   sessions[role]={client,page,ctx,me,errors};
+   if(loginOnly)return report('authenticated');
+ }catch{
+   // Fixed labels/booleans and status/code allowlists only; never emit raw auth errors.
+   throw Error('LOGIN_DIAGNOSTIC '+await report(phase));
+ }
 }
 
 const bookingSQL="begin;\ndo $qa$\ndeclare ev text; ev2 text; req bigint; req2 bigint; host_id bigint; guest_id uuid; guest_auth uuid; host_auth uuid; admin_auth uuid; sub_auth uuid; status_result jsonb; result jsonb; denied boolean;\nbegin\nif to_regclass('staging_provisioning.applied') is null or (select count(*) from auth.users)<>4 then raise exception 'Not expected staging';end if;\nselect u.id,a.id into guest_id,guest_auth from public.users u join auth.users a on a.id=u.auth_id where a.email='qa-u@example.invalid';\nselect h.id,a.id into host_id,host_auth from public.host_profiles h join public.users u on h.user_id=u.id join auth.users a on a.id=u.auth_id where a.email='qa-h@example.invalid';\nselect id into admin_auth from auth.users where email='qa-a@example.invalid';select id into sub_auth from auth.users where email='qa-s@example.invalid';\ninsert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url)\nvalues('STAGING FOUR ROLE TEST A','ahmedabad','games',(now()+interval '70 days')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic staging audit only. No actual event.',array['Test'],array['Staging'],'approved',host_id,now()+interval '70 days',now()+interval '70 days 2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning plan_ref into ev;\ninsert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url)\nvalues('STAGING FOUR ROLE TEST B','ahmedabad','games',(now()+interval '72 days')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic staging audit only. No actual event.',array['Test'],array['Staging'],'approved',host_id,now()+interval '72 days',now()+interval '72 days 2 hours',coalesce((select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'board-games'),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning plan_ref into ev2;\ninsert into public.event_locations(plan_id,address,landmark,meeting_point) select id,'Synthetic staging address only','Practice landmark','Practice check-in area' from public.custom_plans where plan_ref in(ev,ev2);\nupdate public.user_private set phone='+916000000000',email='qa-u@example.invalid',email_verified_at=now(),whatsapp_ok=false where user_id=guest_id;\nperform set_config('request.jwt.claim.sub',guest_auth::text,true);\ninsert into public.plan_requests(plan_ref,user_id,party_size,icebreaker,status) values(ev,guest_id,1,E'Q: Why join?\\nA: Synthetic QA booking','pending') returning id into req;\ninsert into public.plan_requests(plan_ref,user_id,party_size,icebreaker,status) values(ev2,guest_id,1,E'Q: Why join?\\nA: Synthetic QA booking','pending') returning id into req2;\nperform set_config('request.jwt.claim.sub',host_auth::text,true);\nif not public.my_event_staff(ev) then raise exception 'Host staff guard failure';end if;\nselect to_jsonb(r) into result from public.review_event_seat_request(req,ev,'pending',1,'approved',null) r;\nif result->>'outcome' is distinct from 'approved' then raise exception 'Host approval failed: %',result;end if;\nperform set_config('request.jwt.claim.sub',admin_auth::text,true);\nselect to_jsonb(r) into result from public.review_event_seat_request(req2,ev2,'pending',1,'approved',null) r;\nif result->>'outcome' is distinct from 'approved' then raise exception 'Admin approval failed: %',result;end if;\nselect to_jsonb(r) into result from public.review_event_seat_request(req,ev,'pending',1,'approved',null) r;\nif result->>'outcome' is distinct from 'stale' then raise exception 'Stale approval guard failed: %',result;end if;\nperform set_config('request.jwt.claim.sub',sub_auth::text,true);\nselect to_jsonb(r) into result from public.my_team_access() r;\nif not (result->'cities' ? 'ahmedabad') then raise exception 'Sub Admin city access failed: %',result;end if;\nperform set_config('request.jwt.claim.sub',guest_auth::text,true);\nupdate public.plan_requests set status='cancelled',cancellation_reason='changed_mind' where id=req;\nif not exists(select 1 from public.plan_requests where id=req and status='cancelled') then raise exception 'Cancellation failed';end if;\nif not exists(select 1 from public.admin_notifications where user_id=guest_id and kind in ('seat_approved','seat_updated','seat_next')) then raise exception 'Member notification absent';end if;\nend $qa$;\nselect 'PASS: new user booking x2, host approval, admin approval, stale approval prevention, Ahmedabad sub-admin access, cancellation and in-app notification' result;\nrollback;";
@@ -195,15 +206,20 @@ async function publicParity(){
 
 try{
  await db.connect();
+ if(loginOnly)await db.query('begin read only');
  const guard=(await q("select to_regclass('staging_provisioning.applied') is not null as staging, (select count(*) from auth.users) as total,(select count(*) from auth.users where email in ('qa-a@example.invalid','qa-s@example.invalid','qa-h@example.invalid','qa-u@example.invalid')) as expected, private.host_promotion_channel_on('email') as email_on, private.host_promotion_channel_on('whatsapp') as whatsapp_on,private.subadmin_email_on() as sub_email_on"))[0];
  assert.ok(guard.staging&&Number(guard.total)===4&&Number(guard.expected)===4&&!guard.email_on&&!guard.whatsapp_on&&!guard.sub_email_on,'Not isolated four-account staging');
+ if(loginOnly)await db.query('rollback');
+ if(!loginOnly){
  const pre=(await q('select (select count(*) from public.plan_requests) as bookings,(select count(*) from public.custom_plans) as events'))[0];
  await transactional('Booking workflow, host/admin approval, sub-admin access, cancellation and in-app notification (rolled back)',bookingSQL);
  await transactional('Discover swipe, saved plan, trivia multiplayer and Secret Santa (rolled back)',gamesSQL);
  const post=(await q('select (select count(*) from public.plan_requests) as bookings,(select count(*) from public.custom_plans) as events'))[0];
  await check('Fixtures cleaned up',()=>assert.deepEqual(post,pre));
+ }
  browser=await chromium.launch({headless:true});
  for(const [r,s] of Object.entries(roles))await check('Browser login '+r,()=>login(r,s));
+ if(!loginOnly){
  for(const r of Object.keys(roles)){
    const a=sessions[r];
    if(!a){skip('Role UI '+r,'Login failed');continue;}
@@ -221,6 +237,7 @@ try{
  await publicParity();
  await landingSpacing();
  skip('MFA enrolment','MFA not bypassed; intentionally outside this functional test.');
+ }
 }catch(e){console.log('BLOCKED | Audit setup/dependent scenarios | '+clean(e.message||e));results.push({status:'BLOCKED',name:'Audit setup/dependent scenarios'});}
 finally{
  for(const ctx of contexts)await ctx.close().catch(()=>{});
