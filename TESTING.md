@@ -701,3 +701,7 @@ All items below are pending, not verified.
 - [ ] Real admin sign-in and full booking lifecycle not claimed by merchandise-only scope; no real account or customer-data writes.
 
 - [x] Latest candidate d69db9f3d82e5ef7ecb0e64621e690c47ef39d4b: TypeScript passed; 133 unit tests passed/1 skipped; 2 merchandise retirement and 2 game asset tests passed. Remote Git tree matches exact local scoped candidate. Normal staging release [52764674301](https://github.com/shubhamdangii/meetra-staging/actions/runs/52764674301) queued/running; no deployed/browser success claim yet.
+
+- [x] Local fixture production build 134 routes; search-export audit passed. 28 original game covers + 84 thumbnails retained; all retired merchandise route/image/share directories absent.
+- [x] Normal staging release 52764674301: build, booking/payment/QR browser gate, Chromium/WebKit landing gate and deploy succeeded. Published ui-version verified exact d69db9f3d82e5ef7ecb0e64621e690c47ef39d4b. Browser homepage footer zero merchandise links; 182/182 old URLs HTTP 404, homepage/Games/Explore/admin shell HTTP 200 with no merchandise hrefs.
+- [ ] Targeted local admin/browser cases could not launch (missing Chromium executable); no authenticated admin-specific verification claimed. Separate role audit pending; full real booking/payment lifecycle was not run for this task. No physical-device or controlled page-speed benchmark.
