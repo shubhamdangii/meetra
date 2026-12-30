@@ -2,6 +2,32 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { responsiveImage } from "@/lib/responsive-images";
 import styles from "./ApprovedMinglosUi.module.css";
+import { type MeetEvent, bookingPriceText, bookingPriceLabel, cityName, hostLine, hasFreeBooking, priceLabel, fmtTime, fmtWhen, startsAt, endsAt } from "@/lib/events";
+
+/** Public catalogue information only. The exact-location and pass gates stay in the booking flow. */
+export function ticketFacts(e: MeetEvent) {
+  const clean = (value?: string | null) => (value ?? "").replace(/\s+/g, " ").trim();
+  const starts = startsAt(e), ends = endsAt(e);
+  const preciseStart = e.startInstant && Number.isFinite(starts.getTime());
+  const preciseEnd = e.endInstant && Number.isFinite(ends.getTime());
+  const sameDay = Number.isFinite(starts.getTime()) && Number.isFinite(ends.getTime()) &&
+    starts.toLocaleDateString("en-IN", { timeZone:"Asia/Kolkata" }) === ends.toLocaleDateString("en-IN", { timeZone:"Asia/Kolkata" });
+  const start = preciseStart ? fmtTime(starts).toUpperCase() : clean(e.time);
+  const end = preciseEnd ? (sameDay ? fmtTime(ends).toUpperCase() : fmtWhen(ends)) : clean(e.end);
+  const city = cityName(e.city), area = clean(e.area);
+  const text = clean(e.blurb);
+  const snippet = text.length <= 104 ? text : text.slice(0, 101).replace(/\s+\S*$/, "") + "…";
+  return {
+    time: [start, end && end.toLowerCase() !== start.toLowerCase() ? end : ""].filter(Boolean).join(" – "),
+    place: [area && area !== city ? area : "", city].filter(Boolean).join(" · "),
+    host: hostLine(e),
+    price: bookingPriceText(e),
+    fee: bookingPriceLabel(e),
+    listedFee: hasFreeBooking(e) ? "Venue expenses may apply" : priceLabel(e),
+    audience: e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : "",
+    description: snippet,
+  };
+}
 
 /** Original approved header wordmark. Its fixed outer box prevents nav layout shift. */
 export function SplitWordmark() {
@@ -36,6 +62,10 @@ type TicketCardProps = {
   time: string;
   price: string;
   venue?: string;
+  host?: string;
+  fee?: string;
+  audience?: string;
+  description?: string;
   repeatDates?: string[];
   status: string;
   capacity?: number;
@@ -44,7 +74,7 @@ type TicketCardProps = {
 };
 
 /** Presentation only: preserve the exact public link and caller-computed booking status. */
-export function TicketCard({ title, image, fallback, date, time, price, venue, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
+export function TicketCard({ title, image, fallback, date, time, price, venue, host, fee, audience, description, repeatDates = [], status, capacity, open, href }: TicketCardProps) {
   const repeats = [...new Set(repeatDates.map(date => date.trim()).filter(Boolean))];
   const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && !status.includes("seats left") && open;
   return <Link prefetch={false} href={href} className={`week-event-link ${styles.ticket}`} data-ticket-card="week">
@@ -53,13 +83,18 @@ export function TicketCard({ title, image, fallback, date, time, price, venue, r
     </span>
     <div className={styles.ticketBody} data-ticket-body>
       <div className={`week-event-copy ${styles.content}`}>
-        <p className={styles.ticketTime}>{time}</p>
+        <p className={styles.ticketTime} data-plan-time>{time}</p>
         <h4 className="week-event-title">{title}</h4>
-        <p className={`week-event-meta ${styles.meta}`}>{[price, venue].filter(Boolean).join(" · ")}</p>
+      </div>
+      <TicketDate date={date}/>
+      <div className={styles.details}>
+        <p className={`week-event-meta ${styles.meta}`} data-plan-place>{venue}</p>
+        {host && <p className={styles.meta} data-plan-host>{host}{audience && ` · ${audience}`}</p>}
+        {description && <p className={styles.description} data-plan-description>{description}</p>}
+        <p className={styles.rate} data-plan-price><strong>{price}</strong>{fee && <span>{fee}</span>}</p>
         {!!repeats.length && <p className={styles.repeats}>Also {repeats.join(", ")}</p>}
         <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · Planned for ${capacity}`}</span>
       </div>
-      <TicketDate date={date}/>
     </div>
   </Link>;
 }

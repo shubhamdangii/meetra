@@ -684,6 +684,7 @@ export function Header() {
   const home = path === "/";
   const { team } = useAuth();
   // Preserve specialised workflows and Akash's admin inbox navigation.
+  const customerUi = !team && !/^\/(admin|host|host-profile|chat)(?:\/|$)/.test(path ?? "");
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
   const [scrolled, setScrolled] = useState(false);
@@ -694,7 +695,7 @@ export function Header() {
   }, []);
   return (
     <>
-      <header className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
+      <header data-customer-ui={customerUi ? "" : undefined} className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
           {home ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">

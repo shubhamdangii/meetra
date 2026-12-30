@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import isolation from '../tests/regression/mobile-isolation.test.cjs';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 // Optional disposable server for CI: serve the exact exported staging files.
 let server;
@@ -83,6 +83,13 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
+        if(landing==='details'){
+          sample.custom_plans=[
+            {...plan(985,'ahmedabad','Board Games & Chai',2),blurb:'Meet new people over a table game.',host_id:12,host_name:'Fixture Host',verified:true},
+            {...plan(986,'ahmedabad','Long Evening Creative Workshop and Social Meetup',3,'art'),blurb:'Make a colorful keepsake with the group, then enjoy a relaxed conversation.',host_id:13,host_name:'Fixture Artist',verified:true,price:499,price_type:'per person',seats:8,audience:'women',area:'Central Arts District'}
+          ];
+          sample.plan_counts=[{plan_ref:'ui-audit-demo-985',approved_seats:3,waitlisted:0,interested:0,skipped:0},{plan_ref:'ui-audit-demo-986',approved_seats:8,waitlisted:0,interested:0,skipped:0}];
+        }
         if(landing==='schedule'){
           const earlier=plan(998,'ahmedabad','Morning meetup',0);
           const ended=plan(999,'ahmedabad','Already ended today',0);
@@ -112,6 +119,43 @@ try {
      await isolation.assertViewportIsolation(p,width);
      await p.close();
    }finally{await ctx.close()}
+ });
+ // Ticket content uses only real catalogue fields, and controls remain in place.
+ for(const width of [320,390,430,768,1024,1366]) await check('Complete ticket information at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<1024,1,'details');
+   await ctx.addInitScript(()=>localStorage.setItem('mt-saved',JSON.stringify(['ui-audit-demo-985','ui-audit-demo-986'])));
+   try {
+     const p=await open(ctx,'');
+     const home=p.locator('[data-ticket-card="week"]').filter({hasText:'Long Evening Creative Workshop'});
+     await expect(home).toBeVisible({timeout:20000});
+     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Pay after approval','Make a colorful keepsake','Join the waitlist']) await expect(home).toContainText(label);
+     const free=p.locator('[data-ticket-card="week"]').filter({hasText:'Board Games & Chai'});
+     for(const label of ['Free booking','Venue expenses may apply','Fixture Host','3 booked','7 seats left']) await expect(free).toContainText(label);
+     await expect(home.locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
+     for(const card of [home,free]){
+       const g=await card.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,h:e.getBoundingClientRect().height}));
+       assert.equal(g.overflow,false,'Homepage ticket clipped');
+       if(width>=900)assert.ok(g.h<=184,'Desktop detailed ticket is oversized: '+g.h);
+     }
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){await home.scrollIntoViewIfNeeded();await home.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-home-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
+     const ex=await open(ctx,'events/');
+     const paid=ex.locator('[data-program-ticket]').filter({hasText:'Long Evening Creative Workshop'});
+     await expect(paid).toBeVisible({timeout:20000});
+     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Make a colorful keepsake','Full · join the waitlist']) await expect(paid).toContainText(label);
+     await expect(paid.locator('.save-btn')).toBeVisible();
+     await expect(paid.locator('.card-link')).toBeVisible();
+     assert.ok(await paid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Explore ticket clipped');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
+     const plans=await open(ctx,'saved/');
+     await plans.getByRole('button',{name:/^Saved/}).click();
+     const row=plans.locator('[data-plan-ticket="member"]').filter({hasText:'Long Evening Creative Workshop'});
+     await expect(row).toBeVisible({timeout:20000});
+     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Saved','Full · join the waitlist']) await expect(row).toContainText(label);
+     await expect(row.locator('[data-ticket-date]')).toBeVisible();
+     assert.ok(await row.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Saved ticket clipped');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){await row.scrollIntoViewIfNeeded();await row.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-saved-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
+     await p.close();await ex.close();await plans.close();
+   }finally{await ctx.close();}
  });
  // Reference-inspired navigation: phone-only, no changes to wider or special-role layouts.
  for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Compact navigation responsive at '+width+'px',async()=>{
@@ -211,7 +255,7 @@ try {
    } finally {await ctx.close()}
  });
  // Local browser fixtures only: no real accounts, no external network or app mutations.
- for(const variant of ['member-no-photo','member-with-photo','team']) await check('Compact navigation signed-in '+variant,async()=>{
+ for(const variant of ['member-no-photo','member-with-photo','team','confirmed-pass']) await check('Compact navigation signed-in '+variant,async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    const uid='10000000-0000-4000-8000-000000000001';
    const user={id:uid,email:'nav-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Navigation Member'}};
@@ -220,7 +264,7 @@ try {
    const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-navigation',expires_in:3600,expires_at:exp,token_type:'bearer',user};
    const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
    await ctx.addInitScript(({session,uid})=>{
-     for(const project of ['localfixture','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
+     for(const project of ['localfixture','fixtureqa','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
      localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));
      localStorage.setItem('minglos-notify-dismissed:'+uid,'1');
    },{session,uid});
@@ -230,17 +274,30 @@ try {
      const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
      if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
      const endpoint=url.pathname.split('/').pop();
-     const fixture={me,my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
+     const fixture={me,plan_requests:variant==='confirmed-pass'?[{id:12345,plan_ref:'ui-audit-demo-985',status:'approved',party_size:2,is_complimentary:true,created_at:new Date().toISOString(),decided_at:new Date().toISOString()}]:[],my_door_token:'synthetic-visual-fixture-not-a-real-pass',my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
      if(endpoint==='admin_notifications')return r.fulfill({status:200,headers:{...headers,'Content-Range':'0-0/1','Access-Control-Expose-Headers':'Content-Range'},...(req.method()==='HEAD'?{}:{json:[]})});
      if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
      return r.fallback();
    });
    try {
+     if(variant==='confirmed-pass'){
+       const pass=await open(ctx,'ticket/?id=ui-audit-demo-985');
+       const top=pass.locator('.mg-ticket .pass-top');
+       await expect(top).toBeVisible({timeout:20000});
+       await expect(top).toContainText('Board Games & Chai');
+       await expect(top.locator('.pass-title')).toHaveCSS('color','rgb(255, 255, 255)');
+       await expect(top.locator('.pass-when')).toHaveCSS('color','rgb(255, 255, 255)');
+       await expect(top).toHaveCSS('background-image',/linear-gradient.*rgb\(32, 71, 128\)/);
+       await expect(pass.getByRole('img',{name:'Door pass for Navigation'})).toBeVisible({timeout:20000});
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR)await pass.locator('.mg-ticket').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/confirmed-pass-'+(safari?'webkit':'chromium')+'.png'});
+       return;
+     }
      const p=await open(ctx,'saved/');
      const header=p.locator('header.site-header'),account=header.getByRole('button',{name:/Your account/});
      await expect(account).toBeVisible({timeout:20000});
      if(variant==='team') {
        await expect(header).not.toHaveClass(/mg-compact-header/);
+       await expect(header).not.toHaveAttribute('data-customer-ui','');
        await expect(p.locator('.mg-floating-menu')).toHaveCount(0);
        await expect(p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:/Account/})).toBeVisible();
        return;
@@ -753,12 +810,18 @@ try {
  await check('Mobile modernization customer page route coverage',async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    try{
-     for (const route of ['login/','events/','swipe/','meetups/','profile/','saved/','past/','games/','play/','guides/','about/','safety/','ticket/']){
-       const p=await open(ctx,route);
+     const paths=(await readdir('out',{recursive:true})).map(String).filter(f=>f.endsWith('index.html')&&!/(^|\/)(?:_empty|_not-found|404|admin|host|host-profile|chat|playlab|design|design-1)(?:\/|$)/.test(f));
+     const routes=paths.map(f=>f.slice(0,-'index.html'.length)).filter(r=>!r.startsWith('_next/'));
+     for(const route of ['events/','event/','games/','games/trivia/','play/','guides/','guides/first-solo-meetup/','ticket/','saved/','profile/','swipe/','meetups/','hosts/'])assert.ok(routes.includes(route),'Missing exported customer page '+route);
+     assert.ok(routes.length>=30,'Expected the exported customer catalogue, not a handful of shells');
+     console.log('Auditing '+routes.length+' distinct exported customer routes');
+     for (const route of routes){
+       const p=await open(ctx,route==='event/'?'event/?id=ui-audit-demo-1000':route);
        await p.waitForLoadState('networkidle',{timeout:15000});
        await p.evaluate(()=>document.fonts.ready);
        await isolation.assertViewportIsolation(p,390);
        await expect(p.locator('#main')).toBeVisible();
+       await isolation.assertCustomerTheme(p,390);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/mobile-modern-'+route.replace(/\//g,'')+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
        await p.close();
      }

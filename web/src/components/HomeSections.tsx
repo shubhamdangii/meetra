@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { bookingPriceText, bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
+import { bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
 import type { LandingDay } from "@/lib/landing-carousel";
 import type { PlanCount } from "@/lib/eventMedia";
 import { discoverPlans, sessionId } from "@/lib/discover-catalog";
@@ -15,7 +15,7 @@ import { useAuth } from "./AuthProvider";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import { useHostedMemories } from "./Diary";
 import { Gallery } from "./fx";
-import { TicketCard } from "./ApprovedMinglosUi";
+import { TicketCard, ticketFacts } from "./ApprovedMinglosUi";
 
 const music = eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF);
 const pictures = [...music, ...bhilwaraMeetupPhotos];
@@ -149,9 +149,10 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
             : capacity!==undefined?"Planned for "+capacity:"Taking requests"
           : live?"Live · booking closed":"Booking closed";
         const repeats = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)).map(other => fmtDay(other.date)) : [];
+        const facts = ticketFacts(event);
         return <li key={event.id}>
           <TicketCard href={paths[event.id]??eventUrl(event)} title={event.title} image={cover} fallback={event.emoji}
-            date={event.date} time={event.time} price={bookingPriceText(event)} venue={event.area}
+            date={event.date} time={facts.time} price={facts.price} venue={facts.place} host={facts.host} fee={facts.fee} audience={facts.audience} description={facts.description}
             repeatDates={repeats} status={(live&&open?"Live · ":"")+status} capacity={capacity} open={open}/>
         </li>;
       })}</ul>

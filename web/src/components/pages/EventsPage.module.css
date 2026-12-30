@@ -150,3 +150,38 @@
   :global(main .explore .x-grid).ticketList :global(.save-btn){bottom:6px;left:10px}
   :global(main .explore .x-grid).ticketList :global(.x-card-action){bottom:6px;right:10px;max-width:200px;white-space:nowrap;font-size:13px;padding-inline:12px}
 }
+
+/* Public details have their own readable line; booking actions remain separate. */
+.ticketList :global(.ticket-description) {margin:0;color:#48617d;font-size:12px;line-height:1.35;overflow-wrap:anywhere;min-width:0;flex-basis:100%}
+:global(main .explore .x-grid).ticketList :global(.event-card-heading) {display:grid;gap:3px}
+.ticketList :global(.card-foot) :global(.cf-price) {flex-wrap:wrap}
+@media(max-width:767px){
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]){
+    --ticket-stub:clamp(78px,32%,125px);grid-template-rows:auto auto;align-items:start;padding-bottom:58px
+  }
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster){
+    grid-area:1/1/3/2;align-self:start;width:calc(100% - 12px);margin:8px auto 0;aspect-ratio:3/4
+  }
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body){padding:10px 4px 0 10px;gap:4px;align-self:start}
+  .ticketList :global([data-ticket-date]){margin:10px 7px 0 0;align-self:start}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot){margin:6px 8px 0 10px;padding-top:6px;gap:5px}
+  .ticketList :global(.card-stats),.ticketList :global(.card-place),.ticketList :global(.by){font-size:12px}
+  .ticketList :global(.event-card-heading .when){font-size:11px;line-height:1.3;white-space:normal}
+  :global(main .explore .x-grid).ticketList :global(.x-card-action){max-width:calc(100% - 70px)}
+}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+  .ticketList :global(.ticket-description){font-size:12px;line-height:1.3}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot){align-self:start;min-height:44px;padding-top:4px}
+}
+
+/* Keep ticket metadata in the approved sapphire theme at every viewport. */
+:global(main .explore .x-grid).ticketList :global(.card[data-program-ticket]) :is(:global(.card-place),:global(.by),:global(.cf-price),:global(.cf-price b),:global(.cf-price span)) {
+  color:#315577;
+}
+@media(min-width:768px) and (max-width:1199px) and (pointer:coarse) {
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) {--ticket-stub:132px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body) {padding:13px 6px 0 15px;gap:4px}
+  :global(main .explore .x-grid).ticketList :global(.event-card-heading h3) {font-size:22px}
+  :global(main .explore .x-grid).ticketList :global(.event-card-heading .when) {font-size:13px}
+  :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot) {margin:6px 12px 0 15px;padding-top:6px}
+}

@@ -23,6 +23,9 @@ import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyR
 import { rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, Poster } from "../ui";
+import { TicketDate, ticketFacts } from "../ApprovedMinglosUi";
+import { usePlanCount } from "@/lib/eventMedia";
+import ticketStyles from "../ApprovedMinglosUi.module.css";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
 import "./plan-history.css";
 import { Lightbox } from "../Photos";
@@ -133,7 +136,7 @@ export default function SavedPage() {
       <section hidden={tab !== "saved"} aria-label="Saved events">
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
         {!ready ? <PlanPlaceholder /> : saved.length ? <div className="plan-list">{saved.map(e => <article className="plan-row" key={e.id}>
-          <PlanHeader e={e} label="Saved" tone="neutral" />
+          <PlanHeader e={e} label="Saved" tone="neutral" saved now={now} />
           <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link>{bookingState(e,now)==="open"&&<SavedSeatWatch eventId={e.id}/>}<button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id, saved.length === 1)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
         </article>)}</div> : <Empty title="Nothing saved yet">Found a plan you like? Tap ♡ to keep it here.<div>{find}</div></Empty>}
       </section>
@@ -143,14 +146,26 @@ export default function SavedPage() {
 
 const endTime = (e: MeetEvent) => endsAt(e).getTime();
 
-function PlanHeader({ e, label, tone }: {e: MeetEvent; label?: string; tone: string}) {
-  return <Link href={eventUrl(e)} className="plan-main">
-    <Poster e={e} badge={false} className="plan-thumb" />
+function PlanHeader({ e, label, tone, saved = false, partySize, now = Date.now() }: {e: MeetEvent; label?: string; tone: string; saved?: boolean; partySize?: number; now?: number}) {
+  const facts = ticketFacts(e);
+  const count = usePlanCount(e.id, saved && e.key.startsWith("x"));
+  const remaining = count && Number.isFinite(e.seats) && e.seats > 0
+    ? Math.max(0, e.seats - count.approved_seats) : null;
+  const availability = bookingState(e, now) !== "open" ? "Booking closed"
+    : remaining === null ? "Booking open · Check availability"
+    : remaining === 0 ? "Full · join the waitlist" : `${remaining} of ${e.seats} seats left`;
+  return <Link href={eventUrl(e)} className={`plan-main ${ticketStyles.memberTicket}`} data-plan-ticket="member">
+    <span className={ticketStyles.memberStub}><Poster e={e} badge={false} className="plan-thumb" /></span>
     <span className="plan-txt">
-      <small className="yp-date">{fmtWhen(startsAt(e))}</small>
-      <b>{e.title}</b><small>{cityName(e.city)} · {e.area}</small>
+      <small className="yp-date" data-plan-time>{facts.time}</small>
+      <b>{e.title}</b><small data-plan-place>{facts.place}</small>
+      <small data-plan-host>{facts.host}{facts.audience && ` · ${facts.audience}`}</small>
+      {facts.description && <small data-plan-description>{facts.description}</small>}
+      <small data-plan-price>Listed price: <strong>{facts.price}</strong> · {facts.listedFee}</small>
+      {partySize != null && partySize > 0 && <small>{partySize} {partySize === 1 ? "guest" : "guests"} on this request</small>}
+      {saved && <small data-plan-availability>{availability}</small>}
       {label && <span className={`plan-status yp-${tone}`}>{label}</span>}
-    </span><span className="yp-arrow" aria-hidden="true">›</span>
+    </span><TicketDate date={e.date}/>
   </Link>;
 }
 
@@ -160,7 +175,7 @@ const historyDate = new Intl.DateTimeFormat("en-IN", {
 
 function HistoryHeader({ e, label, attended = false }: { e: MeetEvent; label?: string; attended?: boolean }) {
   const start = startsAt(e);
-  const city = cityName(e.city);
+  const facts = ticketFacts(e);
   return <Link className="history-link" href={eventUrl(e)}>
     <span className="history-meta">
       <time dateTime={start.toISOString()}>{historyDate.format(start)}</time>
@@ -170,8 +185,10 @@ function HistoryHeader({ e, label, attended = false }: { e: MeetEvent; label?: s
       <Poster e={e} badge={false} className="plan-thumb" />
       <span className="history-copy">
         <b>{e.title}</b>
-        <span>{e.area && e.area !== city ? e.area + ", " : ""}{city}</span>
-        <span>{fmtTime(start)}</span>
+        <span data-plan-place>{facts.place}</span>
+        <span data-plan-time>{facts.time}</span>
+        <span data-plan-host>{facts.host}</span>
+        <span data-plan-price>Listed price: {facts.price} · {facts.listedFee}</span>
       </span>
       <span aria-hidden="true" className="history-chevron">›</span>
     </div>
@@ -251,7 +268,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   return (
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
-      {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} />}
+      {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} partySize={r?.party_size} now={now} />}
       {!past && r && e.id!==BOLLYTECH_REF && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && e.id!==BOLLYTECH_REF && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
