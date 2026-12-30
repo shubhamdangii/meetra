@@ -149,10 +149,11 @@ body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;col
 #request-plan form button {min-height:44px;background:var(--forest);color:white;padding:0 18px;border:0;border-radius:28px;font-weight:700}
 #request-plan [role=status]:not(:empty) {padding:8px 4px}
 /* Chronological week list: compact original Minglos cards, no old-home embed. */
-.weekly-schedule {margin-block:24px 30px;border-top:1px solid #e0e9f0;padding-top:22px;min-width:0}
-.week-day + .week-day {margin-top:26px;padding-top:22px;border-top:1px solid #e0e9f0}
-.plan-sheet .week-day-heading {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:4px;font:700 clamp(19px,2.2vw,26px)/1.25 var(--display);letter-spacing:-.035em;margin:0 0 14px;color:#20344a}
-.week-day-heading span {font:600 14px/1.4 var(--body);color:#607287;letter-spacing:0}
+.weekly-schedule {margin-block:24px 30px;padding:clamp(10px,2.6vw,28px);border-radius:clamp(16px,3vw,28px);background:#234a85;min-width:0}
+.plan-sheet .week-schedule-title {color:#edff45;font:800 clamp(24px,4.5vw,43px)/1.08 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.04em;margin:0 0 16px}
+.week-day + .week-day {margin-top:24px;padding-top:20px;border-top:1px solid #ffffff38}
+.plan-sheet .week-day-heading {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:4px;font:700 clamp(19px,2.2vw,26px)/1.25 var(--display);letter-spacing:-.035em;margin:0 0 14px;color:#fff}
+.week-day-heading span {font:600 14px/1.4 var(--body);color:#d9eaff;letter-spacing:0}
 .week-events {list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .week-event-link {display:grid;grid-template-columns:clamp(65px,22vw,88px) minmax(0,1fr);gap:12px;align-items:center;padding:10px 8px;border-radius:15px;color:#20344a;text-decoration:none;min-height:88px;background:#f8fbfe;border:1px solid #e3edf5}
 .week-event-link:hover {border-color:#a8cce8;background:#f1f8ff}
@@ -331,7 +332,8 @@ body .site-header.home-header .nav .nav-right :is(.menu-btn,.avatar-btn),
 body .site-header.home-header .nav .home-plans {background:#f1f7fc;color:#234a85;border-color:#d7e4f5}
 body .site-header.home-header .nav :is(.city-btn,.logo,.menu-btn,.login-btn,.avatar-btn,.home-plans,.nav-links a):focus-visible {outline-color:#fff;outline-offset:2px}
 body:has(.plan-sheet) {--olive:#2d65ad;--sun:#eaf2fd}
-@media(min-width:900px){.week-events {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+/* Program-style rows stay full width on every screen. */
+.week-events {grid-template-columns:minmax(0,1fr);gap:12px}
 
 body .site-header.home-header .nav .nav-links {background:linear-gradient(165deg,#13345a9e,#13345a78);border-color:#ffffff78}
 body .site-header.home-header .nav .nav-right .city-btn {background:#173f72;color:#fff;border-color:#ffffff78}

@@ -174,8 +174,18 @@ try {
      const rows=schedule.locator('.week-event-link');
      await expect(schedule.locator('[data-ticket-card="week"]')).toHaveCount(4);
      await expect(rows.first().locator('.week-event-image img')).toBeVisible();
-     await expect.poll(()=>schedule.locator('.week-events').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(width>=900?2:1);
+     await expect.poll(()=>schedule.locator('.week-events').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
+     await expect(schedule).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
+     await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
+     await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
+     const geometry=await rows.first().evaluate(card=>{
+       const r=card.getBoundingClientRect(),stub=card.querySelector('.week-event-image').getBoundingClientRect();
+       const title=card.querySelector('.week-event-title').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
+       return {photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=date.left+1&&date.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
+     });
+     assert.ok(geometry.photo>=.22&&geometry.photo<=.34&&geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
 
      await expect(rows.first()).toContainText('Free booking');
      await expect(rows.first()).toContainText('Riverfront');
@@ -203,8 +213,20 @@ try {
      await expect(exploreCards.first()).toBeVisible({timeout:20000});
      await expect(exploreCards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=/);
      await expect(exploreCards.first().locator('.save-btn')).toBeVisible();
+     await expect(exploreCards.first().locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
+     await expect(exploreCards.first().locator('[data-ticket-perforation]')).toHaveCount(1);
+     await expect(exploreCards.first().locator('.dbadge')).toHaveCount(0);
+     await expect(exploreCards.first().locator('.card-link')).toBeVisible();
+     assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
+       const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
+       return cover.right<=body.left+1&&body.right<=date.left+1;
+     })),'Explore ticket photo, details and date must have separate columns');
      assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore ticket overflow');
-     await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(width>=900?2:1);
+     await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+       await exploreCards.first().scrollIntoViewIfNeeded();
+       await exploreCards.first().screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/explore-ticket-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
      await page.goBack();
      await expect(schedule.locator('.week-event-title')).toHaveCount(4);
      await page.locator('header .city-btn').click();

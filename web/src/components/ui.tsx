@@ -11,6 +11,7 @@ import { CATEGORIES } from "@/lib/data";
 import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 import exploreCard from "./ExploreEventCard.module.css";
+import { TicketDate } from "./ApprovedMinglosUi";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -146,7 +147,7 @@ function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> 
 
 import { isSoloEvent } from "@/lib/tribes";
 
-export function EventCard({ e, index = 0, extra, compact = false, showCity = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean }) {
+export function EventCard({ e, index = 0, extra, compact = false, showCity = false, ticket = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean; ticket?: boolean }) {
   const { city } = useApp();
   const publicPath = usePublicEventPath(e.id);
   const real = e.key.startsWith("x");
@@ -178,12 +179,13 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
     </div>
   );
   return (
-    <motion.article className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+    <motion.article data-program-ticket={ticket ? "" : undefined} className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
       initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
       whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
       <span className="glare" aria-hidden="true" />
-      <Poster e={e} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
+      <Poster e={e} badge={!ticket} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
+      {ticket && <span data-ticket-perforation aria-hidden="true" />}
       {!ended && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
@@ -197,6 +199,7 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         {!compact && bookingDetails}</>}
       </div>
+      {ticket && <TicketDate date={e.date}/>}
       {compact && bookingDetails}
       <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
