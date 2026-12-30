@@ -10,6 +10,7 @@ import { CATEGORIES } from "@/lib/data";
 import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
+import { FamiliarFaces } from "../FamiliarFaces";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
 import { DiaryCards, useHostedMemories } from "../Diary";
 import { PlansMap } from "../Home";
@@ -163,7 +164,7 @@ export default function EventsPage() {
       <section className="x-hero">
         {solo ? <>
           <h1>Come Alone Club <span className="serif">{clubArchive ? "All cities" : selected?.name}</span></h1>
-          {clubArchive && <a className="linkish" href="#past-solo">Past solo meetups ↓</a>}
+          {clubArchive ? <a className="linkish" href="#past-solo">Past solo meetups ↓</a> : <Link className="linkish" href="/events/?solo=1&booking=open&club=1">Explore the club across all cities →</Link>}
         </> : <h1>Explore <span className="serif">meetups.</span></h1>}
         <p>Pick a date and request a seat for free. Any event fee is payable only after approval.</p>
       </section>
@@ -289,6 +290,7 @@ export default function EventsPage() {
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
       {clubArchive && <PastSolo />}
+      <FamiliarFaces />
     </div>
   );
 }

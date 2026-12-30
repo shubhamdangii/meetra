@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { landingCards, landingCardTone, shouldShowRequestPlan } from "../../src/lib/landing-carousel";
+import { landingCards, landingCardTone, shouldShowRequestPlan, landingWeekEvents, landingWeekDays } from "../../src/lib/landing-carousel";
 import { isPastSoloEvent, isSoloEvent } from "../../src/lib/tribes";
 import type { MeetEvent } from "../../src/lib/events";
 
@@ -59,4 +59,26 @@ test("the past Solo archive includes both Club and older Solo friendly events", 
   expect(isPastSoloEvent([" Solo friendly ", "Coffee"])).toBe(true);
   expect(isPastSoloEvent(["Small group"])).toBe(false);
   expect(isSoloEvent({ tags: ["Solo friendly"] })).toBe(false);
+});
+
+test("weekly list groups every occurrence by chronological Indian calendar day without carousel cap", () => {
+  const a=sample(100,"Same meetup",now+hour,now+2*hour,0);
+  const b=sample(101,"Earlier event",now-hour,now+hour,0);
+  const repeat=sample(102,a.title,now+day,now+day+hour,1);
+  const more=Array.from({length:12},(_,i)=>sample(200+i,"Meetup "+i,now+6*day+i*hour,now+6*day+(i+1)*hour,6));
+  const outside=sample(103,"Day seven",now+7*day,now+7*day+hour,7);
+  const ended=sample(104,"Ended today",now-2*hour,now-hour,0);
+  const qa=sample(105,"QA TEST ONLY",now+hour,now+2*hour,0);
+  const idea={...sample(106,"Unscheduled idea",now+hour,now+2*hour,0),key:"idea-coffee"};
+  const duplicate={...a};
+  const events=[outside,...more.reverse(),repeat,a,qa,b,ended,idea,duplicate];
+  const groups=landingWeekDays(events,now);
+  expect(groups.map(g=>g.day)).toEqual([0,1,6]);
+  expect(groups.map(g=>g.events.length)).toEqual([2,1,12]);
+  expect(groups[0].events.map(e=>e.id)).toEqual([b.id,a.id]);
+  expect(groups[1].events.map(e=>e.id)).toEqual([repeat.id]);
+  expect(groups[2].events.map(e=>e.id)).toEqual(Array.from({length:12},(_,i)=>"x"+(200+i)));
+  expect(landingWeekEvents(events,now).map(e=>e.id)).toEqual(groups.flatMap(g=>g.events.map(e=>e.id)));
+  expect(landingCards(events,now)).toHaveLength(10);
+  expect(landingWeekDays([outside,ended,idea,qa],now)).toEqual([]);
 });

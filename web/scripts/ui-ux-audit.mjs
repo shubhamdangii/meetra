@@ -36,6 +36,7 @@ const browser = await (safari ? webkit : chromium).launch(!safari && process.env
 const local = u.pathname === '/meetra/';
 const failures = [];
 async function check(label, fn) {
+  if(process.env.UI_AUDIT_CHECK && !label.includes(process.env.UI_AUDIT_CHECK)) return;
   try { await fn(); console.log('PASS | '+label); }
   catch(e) { failures.push(label); console.log('FAIL | '+label+' | '+String(e.message).slice(0,480)); }
 }
@@ -49,6 +50,7 @@ async function open(ctx, path) {
 async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
   const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
   if(landing) await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('ahmedabad')));
+  if(landing==='schedule') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -70,7 +72,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
         const plan = (id,city_slug,title,day,category='games') => {
-          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+day*86400000));
+          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((landing==='schedule'?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
             starts_at:date+'T12:00:00Z',ends_at:date+'T14:00:00Z',event_type:'Boards & Chai'};
         };
@@ -80,6 +82,18 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
+        if(landing==='schedule'){
+          const earlier=plan(998,'ahmedabad','Morning meetup',0);
+          const ended=plan(999,'ahmedabad','Already ended today',0);
+          sample.custom_plans=[
+            plan(1002,'ahmedabad','Outside week',7),plan(1001,'ahmedabad','Board Games & Chai',6),
+            plan(985,'ahmedabad','Board Games & Chai',0),plan(1000,'ahmedabad','Tomorrow dinner',1,'food'),
+            {...earlier,starts_at:earlier.starts_on+'T08:00:00Z',ends_at:earlier.starts_on+'T09:00:00Z',time_label:'1:30 PM'},
+            {...ended,starts_at:ended.starts_on+'T01:00:00Z',ends_at:ended.starts_on+'T02:00:00Z'},
+            plan(1003,'ahmedabad','QA TEST ONLY',0),plan(1004,'jaipur','Jaipur meetup',2)
+          ];
+          sample.plan_counts=[{plan_ref:'ui-audit-demo-985',approved_seats:3,waitlisted:0,interested:0,skipped:0}];
+        }
       }
       return r.fulfill({json:sample[endpoint]??[]});
     }
@@ -88,6 +102,66 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
   return ctx;
 }
 try {
+ for (const width of [320,390,768,1366]) await check('Day-wise homepage schedule at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<640,1,'schedule');
+   try{
+     const page=await ctx.newPage();
+     await page.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+     page.on('response',res=>{if(new URL(res.url()).origin===u.origin && res.status()>=400)errors.push(res.status()+' '+new URL(res.url()).pathname)});
+     await page.goto(base,{waitUntil:'domcontentloaded'});
+     await expect(page.locator('#deck .landing-plan-summaries .plan-title').first()).toBeVisible({timeout:20000});
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR && width===390 && await page.locator('.home-more').count()){
+       await page.locator('.home-more').scrollIntoViewIfNeeded();
+       await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/before-legacy-390.png'});
+     }
+     const schedule=page.locator('#weekly-schedule');
+     await expect(schedule.locator('.week-day-heading')).toHaveText(['Today Wed 30 Dec','Tomorrow Thu 31 Dec','Tuesday Tue 5 Jan']);
+     await expect(schedule.locator('.week-event-title')).toHaveText(['Morning meetup','Board Games & Chai','Tomorrow dinner','Board Games & Chai']);
+     await expect(schedule.locator('.week-event-link').nth(1)).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
+     await expect(schedule.locator('.week-event-link').nth(3)).toHaveAttribute('href',/event\/\?id=ui-audit-demo-1001$/);
+     await expect(schedule.getByRole('link',{name:'Explore all events'})).toHaveAttribute('href',/\/events\/$/);
+     await expect(schedule).not.toContainText(/Outside week|Already ended today|QA TEST ONLY|Jaipur meetup/);
+     await expect(page.locator('.home-more,.swap-hero')).toHaveCount(0);
+     await expect(page.getByText('More from Minglos',{exact:false})).toHaveCount(0);
+     await expect(page.getByRole('heading',{name:/^Next weekend/})).toHaveCount(0);
+     await expect(page.locator('#request-plan')).toHaveCount(0);
+     const rows=schedule.locator('.week-event-link');
+     await expect(rows.first()).toContainText('Free booking');
+     await expect(rows.first()).toContainText('Riverfront');
+     await rows.first().scrollIntoViewIfNeeded();
+     await expect.poll(()=>rows.first().locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+     await expect(schedule.locator('.week-event-status').nth(1)).toContainText('3 booked');
+     await page.locator('.people-toggle button').first().click();
+     await expect(page.locator('.people-strip .story-note')).toHaveCount(4);
+     await expect(page.locator('.people-strip')).toContainText('Morning meetup');
+     await expect(page.locator('.people-strip')).not.toContainText('Outside week');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+       await schedule.scrollIntoViewIfNeeded();
+       const heading=await schedule.locator('.week-day-heading').first().boundingBox();
+       await page.evaluate(y=>{
+         const end=Math.max(document.querySelector('.feed-search')?.getBoundingClientRect().bottom??0,document.querySelector('header.site-header')?.getBoundingClientRect().bottom??0);
+         window.scrollBy({top:y-end-20,behavior:'instant'});
+       },heading.y);
+       await page.mouse.move(1,1);
+       await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/schedule-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
+     await schedule.getByRole('link',{name:'Explore all events'}).click();
+     await expect(page).toHaveURL(/\/events\/$/);
+     await page.goBack();
+     await expect(schedule.locator('.week-event-title')).toHaveCount(4);
+     await page.locator('header .city-btn').click();
+     await page.locator('.mg-city-card[data-city="jaipur"]').click();
+     await expect(schedule.locator('.week-event-title')).toHaveText(['Jaipur meetup']);
+     await expect(page.locator('#request-plan')).toBeVisible();
+     await page.locator('header .city-btn').click();
+     await page.locator('.mg-city-card[data-city="delhi"]').click();
+     await expect(schedule.locator('.week-event-title')).toHaveCount(0);
+     await expect(schedule.getByRole('link',{name:'Explore all events'})).toBeVisible();
+     assert.deepEqual(errors,[]);
+   }finally{await ctx.close()}
+ });
  for (const width of [320,390,768,1366]) await check('Landing seven-day events and city-specific request threshold at '+width+'px',async()=>{
    const ctx=await context(width,true,width<640,1,true);
    try{
@@ -162,6 +236,21 @@ try {
      }
    }finally{await ctx.close()}
  });
+ await check('Landing scroll suggestions are limited to this week',async()=>{
+   const ctx=await context(390,true,true,1,true);
+   try{
+     const page=await open(ctx,'');
+     await expect(page.locator('#weekly-schedule .week-event-title')).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await page.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
+     const popup=page.getByRole('dialog').filter({has:page.getByRole('button',{name:'Dismiss plan suggestions'})});
+     await expect(popup).toBeVisible({timeout:10000});
+     await popup.getByRole('button',{name:'Show me 2 plans'}).click();
+     await expect(popup.getByRole('link')).toHaveText([/Board Games & Chai/,/Riverfront Run/]);
+     await expect(popup).not.toContainText(/Later Dinner|QA TEST ONLY|Finished Meetup/);
+     await popup.getByRole('button',{name:'Dismiss plan suggestions'}).click();
+     await expect(popup).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
  await check('Landing catalogue failure hides request section',async()=>{
    const ctx=await context(390,true,true,1,'error');
    try{
@@ -169,6 +258,7 @@ try {
      await expect(page.locator('#deck').getByRole('alert')).toContainText('Events couldn’t load',{timeout:20000});
      await expect(page.locator('#request-plan')).toHaveCount(0);
      await expect(page.locator('#deck .landing-carousel')).toHaveCount(0);
+     await expect(page.locator('#weekly-schedule .week-event-link')).toHaveCount(0);
    }finally{await ctx.close()}
  });
  if(!landingOnly) {
@@ -273,7 +363,7 @@ try {
      await p.locator('.people-toggle button').last().click();
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      await expect(p.locator('#request-plan .moods-grid button')).toHaveCount(8);
-     await expect(p.locator('.feed-row')).toHaveCount(3);
+     await expect(p.locator('.feed-row')).toHaveCount(2);
      await expect(deck.locator('.feed-tabs')).toHaveCount(0);
      await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
      const city=header.locator('.city-btn');

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { cityName, eventUrl, fmtDay, priceShort, typeCover, type MeetEvent } from "@/lib/events";
+import { bookingPriceText, bookingState, cityName, eventPhase, eventUrl, fmtDay, runningCover, typeCover, type MeetEvent } from "@/lib/events";
+import type { LandingDay } from "@/lib/landing-carousel";
+import type { PlanCount } from "@/lib/eventMedia";
 import { discoverPlans, sessionId } from "@/lib/discover-catalog";
 import { eventShareContent, shareEventText } from "@/lib/event-sharing";
 import { bhilwaraMeetupPhotos, eventAlbumPhotos, GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -56,7 +58,7 @@ function StoryRail({right=false}:{right?:boolean}) {
 }
 export function SideStories(){return <div className="side-stories"><StoryRail/><StoryRail right/></div>}
 
-export function PeopleStrip({events}:{events:MeetEvent[]}) {
+export function PeopleStrip({events,canRequest}:{events:MeetEvent[];canRequest:boolean}) {
   const {city}=useApp();
   const {data:reviews}=useFeaturedReviews(city);
   const [table,setTable]=useState(false);
@@ -78,7 +80,7 @@ export function PeopleStrip({events}:{events:MeetEvent[]}) {
         {images.length>0&&<div className="story-art" aria-hidden="true">{images.map(pic=><img key={pic} src={pic} {...responsiveImage(pic,"86px")} alt=""/>)}</div>}
         <small>{by}</small><b>{table||i<notes.length?"View plan":"Explore"} ›</b>
       </Link>)}
-    </Gallery>:<p>No dates announced here yet. <a href="#request-plan">Request a plan</a></p>}
+    </Gallery>:<p>No events in the next 7 days. {canRequest?<a href="#request-plan">Request a plan</a>:<Link href="/events/">Explore all dates</Link>}</p>}
   </section>;
 }
 
@@ -125,6 +127,41 @@ export function RequestPlan(){
   </section>;
 }
 
+const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "long" });
+
+export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:ReadonlyMap<string,PlanCount>;now:number}){
+  const {events:paths}=usePublicContentPaths();
+  return <section id="weekly-schedule" className="weekly-schedule" aria-labelledby="weekly-schedule-title">
+    <h2 className="sr" id="weekly-schedule-title">Events by day</h2>
+    {days.map(group=><section className="week-day" key={group.day} aria-labelledby={"week-day-"+group.day}>
+      <h3 className="week-day-heading" id={"week-day-"+group.day}>{group.day===0?"Today":group.day===1?"Tomorrow":weekday.format(group.date)} <span>{fmtDay(group.date)}</span></h3>
+      <ul className="week-events">{group.events.map(event=>{
+        const cover=runningCover(event)||event.image||typeCover(event.eventType);
+        const open=bookingState(event,now)==="open";
+        const live=eventPhase(event,now)==="live";
+        const booked=counts.get(event.id)?.approved_seats;
+        const capacity=Number.isFinite(event.seats)&&event.seats>0?event.seats:undefined;
+        const status=open
+          ? booked!==undefined&&capacity!==undefined
+            ? booked>=capacity?"Join the waitlist":booked+" booked · "+Math.max(0,capacity-booked)+" seats left"
+            : capacity!==undefined?"Planned for "+capacity:"Taking requests"
+          : live?"Live · booking closed":"Booking closed";
+        return <li key={event.id}>
+          <Link prefetch={false} className="week-event-link" href={paths[event.id]??eventUrl(event)}>
+            <span className="week-event-image" aria-hidden="true">{cover?<img src={cover} {...responsiveImage(cover,"(max-width: 639px) 88px, 108px")} width={108} height={108} loading="lazy" decoding="async" alt=""/>:<span>{event.emoji||"✦"}</span>}</span>
+            <div className="week-event-copy">
+              <h4 className="week-event-title">{event.title}</h4>
+              <p className="week-event-meta"><span>{event.time}</span><span>{bookingPriceText(event)}</span>{event.area&&<span>{event.area}</span>}</p>
+              <span className={"week-event-status"+(open?" taking":"")}>{live&&open?"Live · ":""}{status}</span>
+            </div>
+          </Link>
+        </li>;
+      })}</ul>
+    </section>)}
+    <div className="week-explore"><Link href="/events/" prefetch={false}>Explore all events <span aria-hidden="true">→</span></Link></div>
+  </section>;
+}
+
 type Tile={title:string; image:string|null; href:string; detail:string; event?:MeetEvent; past?:boolean};
 function Shelf({title,caption,href,tiles,wide=false}:{title:string;caption:string;href:string;tiles:Tile[];wide?:boolean}){
   if(!tiles.length)return null;
@@ -141,19 +178,14 @@ function Shelf({title,caption,href,tiles,wide=false}:{title:string;caption:strin
   </section>
 }
 
-export function PlanShelves({events,today,afterShelves}:{events:MeetEvent[];today:Date;afterShelves?:ReactNode}){
+export function PlanShelves({afterShelves}:{afterShelves?:ReactNode}){
   const {city}=useApp();
-  const {events:paths}=usePublicContentPaths();
   const {rows}=useHostedMemories(city || undefined);
   const ideas=useMemo(()=>discoverPlans(city),[city]);
-  const toTile=(e:MeetEvent):Tile=>({title:e.title,detail:priceShort(e)+" · "+fmtDay(e.date)+", "+e.time,image:e.image||typeCover(e.eventType),href:paths[e.id]??eventUrl(e),event:e});
   const suggestions=ideas.map(p=>({title:p.title,detail:"Plan idea · Discover",image:p.image||typeCover(p.type),href:"/swipe/?idea="+encodeURIComponent(p.id)}));
-  const saturday=(6-today.getDay()+7)%7+(today.getDay()===0?0:7);
-  const weekend=events.filter(e=>e.day===saturday||e.day===saturday+1);
   const past:Tile[]=(rows??[]).filter(r=>r.cover).map(r=>({title:r.title,detail:new Date(r.starts_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}),image:r.cover,href:"/past/?diary="+encodeURIComponent(r.plan_ref),past:true}));
   const cityIdeas=suggestions.filter((_,i)=>["outing","food","art","trips","sports"].includes(ideas[i].category));
   return <>
-    <Shelf title={weekend.length?"Next weekend":"Next weekend · Ideas"} caption={weekend.length?"Make room in your weekend.":"Pick a favourite and help us choose what happens next."} href={weekend.length?"/events/?when=next":"/swipe/"} tiles={weekend.length?weekend.map(toTile):suggestions.slice(18,27)}/>
     <Shelf title="Everyone wanted in" caption="A look back at hosted meetups." href="/past/" tiles={past.length?past:[{title:"Gouransh Is Live",image:music[0],detail:"Bhilwara · 6 Dec",past:true,href:"/past/?diary="+GOURANSH_LIVE_PLAN_REF},{title:"Bhilwara meetups",image:bhilwaraMeetupPhotos[0],detail:"Community photos",past:true,href:"/past/"}]}/>
     <Shelf wide title="More to do around the city" caption={"Explore ideas for "+cityName(city)+"."} href="/swipe/" tiles={cityIdeas.length?cityIdeas:suggestions}/>
     {afterShelves}

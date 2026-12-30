@@ -149,22 +149,18 @@ async function landingSpacing(){
   await check('Homepage section spacing '+width+'px',async()=>{
    await p.setViewportSize({width,height:900});
    await p.goto(base,{waitUntil:'domcontentloaded'});
-   await p.locator('.community-discovery:visible').scrollIntoViewIfNeeded({timeout:20000});
+   await p.locator('#weekly-schedule:visible').scrollIntoViewIfNeeded({timeout:20000});
    await p.locator('#deck:visible').waitFor({timeout:20000});
-   await p.waitForTimeout(700);
    const m=await p.evaluate(()=>{
-    const c=document.querySelector('.community-discovery'), d=document.querySelector('#deck');
-    const visible=el=>el&&el.getBoundingClientRect().height>0;
-    const a=[...d.querySelectorAll('.laptop-plan-actions,.deck-nav')].find(visible);
-    const r=c.getBoundingClientRect(), prev=(a||d).getBoundingClientRect();
-    const cards=[...c.querySelectorAll('.community-card')], buttons=cards.map(x=>x.querySelector('.btn').getBoundingClientRect());
-    const next=[...c.parentElement.children].slice([...c.parentElement.children].indexOf(c)+1).find(visible);
-    return {above:Math.round(r.top-prev.bottom), below:next?Math.round(next.getBoundingClientRect().top-r.bottom):null, overflow:document.documentElement.scrollWidth>innerWidth+2, buttonAlignment:Math.round(Math.abs(buttons[0].bottom-buttons[1].bottom)), columns:Math.round(Math.abs(cards[0].getBoundingClientRect().top-cards[1].getBoundingClientRect().top))<5};
+    const c=document.querySelector('#weekly-schedule'), d=document.querySelector('#deck');
+    const r=c.getBoundingClientRect(), prev=d.getBoundingClientRect();
+    const rows=[...c.querySelectorAll('.week-event-link')];
+    const rowOverflow=rows.some(row=>row.scrollWidth>row.clientWidth+2);
+    return {above:Math.round(r.top-prev.bottom),overflow:document.documentElement.scrollWidth>innerWidth+2,rowOverflow,legacy:!!document.querySelector('.home-more,.swap-hero')};
    });
-   assert.ok(m.above>=20,'Carousel to cards gap '+m.above+'px');
-   assert.ok(m.below===null||m.below>=16,'Cards to next section gap '+m.below+'px');
-   assert.ok(!m.overflow,'Horizontal overflow');
-   if(m.columns)assert.ok(m.buttonAlignment<=3,'Card CTAs misaligned '+m.buttonAlignment+'px');
+   assert.ok(m.above>=16,'Carousel to schedule gap '+m.above+'px');
+   assert.ok(!m.overflow&&!m.rowOverflow,'Horizontal overflow');
+   assert.ok(!m.legacy,'Legacy homepage must not render');
    return JSON.stringify(m);
   });
  }

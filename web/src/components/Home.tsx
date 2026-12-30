@@ -1,5 +1,5 @@
 "use client";
-import { PeopleStrip, PlanActions, PlanShelves, RequestPlan } from "./HomeSections";
+import { PeopleStrip, PlanActions, PlanShelves, RequestPlan, WeeklySchedule } from "./HomeSections";
 import {CityCarousel} from "./CityCarousel";
 import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
@@ -22,7 +22,7 @@ import { isReal, useFeaturedReviews, useHostCount, usePublicHosts, type PublicHo
 import { cityCenter as cityCenterFor, areaPoint, kmBetween } from "@/lib/geo";
 import { usePlanCounts, type PlanCount } from "@/lib/eventMedia";
 import { AreaMap } from "./AreaMap";
-import { landingCards, landingCardTone, shouldShowRequestPlan, type LandingCard } from "@/lib/landing-carousel";
+import { landingCards, landingCardTone, shouldShowRequestPlan, landingWeekDays, type LandingCard } from "@/lib/landing-carousel";
 import { playCarouselTick, primeCarouselSound } from "@/lib/carousel-sound";
 import { selectHeroCards } from "@/lib/heroCards";
 import { HOME_H1 as SEO_H1 } from "@/lib/seo";
@@ -718,8 +718,8 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
   </div>;
 }
 
-function useLandingCarouselCounts(cards: LandingCard[], now: number) {
-  const key = cards.flatMap(card => bookingState(card.event, now) === "open" ? [card.id] : []).join("|");
+function useLandingEventCounts(events: readonly MeetEvent[], now: number) {
+  const key = events.flatMap(event => bookingState(event, now) === "open" ? [event.id] : []).join("|");
   const refs = useMemo(() => key ? key.split("|") : [], [key]);
   return usePlanCounts(refs);
 }
@@ -901,7 +901,9 @@ function CityFeed() {
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as {id:string; label:string}[]).filter(c => c.id !== "all" && (["games","sports","food","art","outing"].includes(c.id) || list.some(e=>e.cat===c.id)));
   const cards = landingCards(list, now);
-  const counts = useLandingCarouselCounts(cards,now);
+  const groups = useMemo(() => landingWeekDays(list, now), [list, now]);
+  const weekEvents = useMemo(() => groups.flatMap(group => group.events), [groups]);
+  const counts = useLandingEventCounts(weekEvents,now);
   const eventsHref = (when = "all", category = "all") => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q",query.trim());
@@ -911,7 +913,7 @@ function CityFeed() {
   };
   const showRequest = ready && customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now);
   return <>
-    {!phone && <PeopleStrip events={list} />}
+    {!phone && <PeopleStrip events={weekEvents} canRequest={showRequest} />}
     <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(eventsHref());}}>
         <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -942,8 +944,9 @@ function CityFeed() {
         : cards.length ? <LandingCarouselRail key={JSON.stringify(cards.map(c=>c.id))} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
         : <div className="deck-empty">No events in the next 7 days.</div>}
     </section>
+    {ready && customLoaded && !catalogError && <WeeklySchedule days={groups} counts={counts} now={now} />}
     {showRequest && <RequestPlan />}
-    {ready && <PlanShelves events={list} today={today} afterShelves={phone ? <PeopleStrip events={list} /> : undefined} />}
+    {ready && <PlanShelves afterShelves={phone ? <PeopleStrip events={weekEvents} canRequest={showRequest} /> : undefined} />}
   </>;
 }
 

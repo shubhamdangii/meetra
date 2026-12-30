@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { eventSeriesKey, eventUrl, fmtWhen, startsAt } from "@/lib/events";
 import { lockScroll } from "@/lib/scrollLock";
 import { nextPlans } from "@/lib/next-plans";
+import { landingWeekEvents } from "@/lib/landing-carousel";
 import { useApp } from "./AppProvider";
 import { usePublicContentPaths } from "./PublicEventLinks";
 import styles from "./WeekendScrollCard.module.css";
@@ -62,7 +63,7 @@ function playPopupSound(player: PopupAudio | null, dialog: HTMLDialogElement) {
 
 export default function WeekendScrollCard() {
   const { events: publicPaths } = usePublicContentPaths();
-  const { inCity, upcoming, ready, customLoaded } = useApp();
+  const { inCity, upcoming, ready, customLoaded, catalogError } = useApp();
   const [open, setOpen] = useState(false);
   const [slogan, setSlogan] = useState<string>(slogans[0]);
   const [showPlans, setShowPlans] = useState(false);
@@ -106,15 +107,16 @@ export default function WeekendScrollCard() {
     };
   }, []);
   const plans = useMemo(() => {
-    if (!ready || !customLoaded) return [];
+    if (!ready || !customLoaded || catalogError) return [];
     const uniquePlans = new Set<string>();
-    return nextPlans(upcoming.filter(inCity)).filter(event => {
+    const now=Date.now();
+    return nextPlans(landingWeekEvents(upcoming.filter(inCity),now),now).filter(event => {
       const key = eventSeriesKey(event);
       if (uniquePlans.has(key)) return false;
       uniquePlans.add(key);
       return true;
     }).slice(0, 3);
-  }, [upcoming, inCity, ready, customLoaded, open]);
+  }, [upcoming, inCity, ready, customLoaded, catalogError, open]);
 
   const hasPlans = plans.length > 0;
   useEffect(() => {

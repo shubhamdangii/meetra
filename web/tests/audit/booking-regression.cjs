@@ -115,6 +115,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private'){if(req.method()==='PATCH')Object.assign(state.private[i],body);data=[state.private[i]];}
    else if(op==='my_waitlist_offer')data=state.offer??null;
    else if(op==='accept_waitlist_offer'){state.offer.accepted_at=new Date().toISOString();data=true;}
+   else if(op==='my_familiar_faces')data=state.familiar??{enabled:false,has_attended:false,events:[]};
    else if(op==='my_tribes')data=state.tribes[i];
    else if(op==='save_my_tribes'){state.tribes[i]=body.p_tribes;data=state.tribes[i];}
    else if(op==='my_saved_event_watches')data=state.watch;
@@ -132,6 +133,29 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ await check("Community discovery: Familiar Faces relocated to Explore without exposing guest data",async()=>{
+   const prefix=process.env.BOOKING_BASE_PATH||"";
+   const guest=await fixture({logged:false,skipInitial:true});
+   try{
+     await guest.page.goto(base+prefix+"/events/");
+     await expect(guest.page.getByRole("heading",{name:/Explore meetups/})).toBeVisible();
+     await expect(guest.page.locator(".familiar-faces")).toHaveCount(0);
+   }finally{await close(guest)}
+   const f=await fixture({skipInitial:true}),{page:p,state:s}=f;
+   try{
+     s.familiar={enabled:true,has_attended:true,events:[{plan_ref:"memory-804",title:"Boards & Chai",city_slug:"jaipur",starts_at:s.plans[3].starts_at,count:1,faces:[{first_name:"Synthetic friend",avatar_url:null}]}]};
+     await p.goto(base+prefix+"/");
+     await expect(p.locator(".home-more,.swap-hero,.familiar-faces")).toHaveCount(0);
+     await p.goto(base+prefix+"/events/");
+     const faces=p.locator(".familiar-faces");
+     await expect(faces.getByRole("heading",{name:"Familiar faces."})).toBeVisible();
+     await expect(faces.getByText("Synthetic friend")).toBeVisible();
+     await expect(faces.getByRole("link",{name:"View meetup →"})).toHaveAttribute("href",/event\/\?id=memory-804$/);
+     await expect(faces.getByRole("link",{name:"Privacy settings"})).toHaveAttribute("href",/profile\/#familiar-faces-settings$/);
+     await p.getByRole("button",{name:"Come Alone Club",exact:true}).click();
+     await expect(p.getByRole("link",{name:"Explore the club across all cities →"})).toHaveAttribute("href",/solo=1&booking=open&club=1$/);
+   }finally{await close(f)}
+ });
  await check("Community discovery: solo event excludes companions and filters actual events",async()=>{
    const f=await fixture({width:390}),{page:p,state:s}=f;
    s.plans[3].tags=["Hosted","Come Alone Club"];s.plans[3].title="Solo Board Games";
