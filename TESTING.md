@@ -1,3 +1,8 @@
+## 1 Jan 2027 - Renflair WhatsApp OTP staging
+- [x] Independent code review; phone-only signup withheld, same-account verification isolated, concurrent profile save/verify blocked. 6/6 hook security/adapter tests (Node), TypeScript, 133 unit passes / 1 existing skip.
+- [x] Staging Edge Function v1 deployed; signed provider delivery test returned HTTP 200; unsigned live Edge request HTTP 401. Encrypted credentials, stage allowlist, enabled phone confirmations, six-digit/300s code, 3 SMS/h, no test OTP pairs. Production untouched. Owner delivery receipt/sender pending; delivery-only test does not prove Auth login.
+- [ ] Actual authenticated staging profile link, verified same UID and logout/login from WhatsApp; real role and physical-device tests pending. Browser QA and exact staging release proof to be recorded separately.
+
 > 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
 
 ## 31 Dec 2026 - Akash unified customer UI normal staging published

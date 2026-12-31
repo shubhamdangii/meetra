@@ -38,18 +38,15 @@ The website already has the login, profile and logout pages. They stay switched 
 
 Test it: open the site → **Log in** → **Continue with Google**. New members land on the profile page; if they were requesting a seat, they go straight back to that plan.
 
-## 4. Login with WhatsApp (OTP code)
-Supabase sends WhatsApp codes through **Twilio**.
-1. Create an account at **twilio.com**.
-2. **For testing:** Twilio Console → Messaging → *Try WhatsApp* (the sandbox). Only phones that join the sandbox can receive codes.
-3. **For real users:** register a **WhatsApp Business sender** in Twilio. This needs a Meta Business account, and Meta must approve it, which can take a few days. Twilio charges a small fee per message; check Twilio's pricing for India.
-4. Supabase → **Authentication → Providers → Phone** → Enable → SMS provider **Twilio** (or **Twilio Verify**) → paste the Account SID, Auth Token and sender / Message Service SID → Save.
-   The Auth Token is secret. It goes only in Supabase.
+## 4. WhatsApp OTP login with Renflair (staging only)
+Staging is the separate Supabase project `xzpujadspyhrtassekkd`. Do not apply these steps to production.
 
-Until WhatsApp is approved, you can launch with Google only. Set this in `config.ts`:
-```js
-loginWithWhatsApp: false
-```
+1. Sign in to Renflair → WhatsApp API. Use the documented `V1.php` generic OTP template; its API key belongs only in the staging Edge Function secret `RENFLAIR_API_KEY`. The registered account phone is not the sending number; Renflair delivers through its own WhatsApp API. India (+91) dashboard rate was ₹0.25/message on 1 Jan 2027.
+2. Deploy `supabase/functions/renflair-send-sms/index.ts` **only** to `meetra-staging`. Supabase Auth generates the OTP. The Edge Function checks Standard Webhooks HMAC, timestamp, exact project ID and the authorized test phone before delivery. JWT gateway verification is disabled specifically because the hook uses its own signature. Do not configure an unsigned hook.
+3. Staging Dashboard → Auth Hooks → Send SMS → HTTPS → `https://xzpujadspyhrtassekkd.supabase.co/functions/v1/renflair-send-sms`; generate the signing secret and store the matching value as `RENFLAIR_HOOK_SECRET` in staging Edge Function Secrets. Set `RENFLAIR_ALLOWED_PHONE` to the owner-authorized test recipient in E.164 format. Never put the key, secret, OTP, or real phone in logs, code or GitHub.
+4. Staging Auth → Phone provider: enabled, confirm phone enabled, six digits, 300-second expiration, test OTP pairs empty. Auth Rate Limits: 3 SMS/hour and 60-second minimum resend shown in dashboard. No production or Google/email settings changed. The allowlist is intentionally restrictive; a public rollout requires separate approval, billing/abuse review and removing that restriction safely.
+5. Staging hosting: set `STAGING_WHATSAPP_LOGIN=true` **only for a tested Renflair build**; existing backend remains stage-only. Log in using Google/email first, then Profile → Contact details → Verify on WhatsApp; enter the code to link the *same* account. Logout → Continue with WhatsApp → enter your verified number → enter code. Existing accounts retain their plans. Phone-only signup is not enabled in the UI because current onboarding needs a verified email.
+6. Rollback: turn the staging flag off, disable the staging Phone provider and Send SMS hook if needed. Never change the live project. Previous `wa-login` and `wa-webhook` functions remain untouched.
 
 ## 5. Make yourself an admin
 After you log in once, run this in the Supabase SQL Editor with your email:
@@ -97,4 +94,4 @@ The database enforces all of this, not only the website, so it holds even if som
 - [ ] Swiping on Discover shows up on the admin page under ♥ Interest
 - [ ] Auto-fill on the admin page approves the highest scores and waitlists the rest
 - [ ] Logged out → "Request a seat" sends you to the login page
-- [ ] **Verify** on the phone field (after Google login) sends a WhatsApp code. This uses Supabase's phone-change check; test it once your Twilio sender is live.
+- [ ] **Verify** on the phone field (after Google login) sends a WhatsApp code. This uses Supabase's phone-change check; test it on the authorized staging number before rollout.

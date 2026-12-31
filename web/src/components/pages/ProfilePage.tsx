@@ -12,6 +12,7 @@ import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
+import { createClient } from "@supabase/supabase-js";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, loginReturnPath, whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
@@ -68,10 +69,16 @@ function ProfileForm() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [photoMsg, setPhotoMsg] = useState("");
   const [verifyMsg, setVerifyMsg] = useState("");
-  const [link, setLink] = useState<{ code: string; waNumber: string; waLink: string } | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [otp, setOtp] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const verifyLock = useRef(false);
+  const [verifyAt, setVerifyAt] = useState(0);
+  const [verifyNow, setVerifyNow] = useState(0);
+  useEffect(() => { if (!verifyAt) return; const tick = () => setVerifyNow(Date.now()); tick(); const t = setInterval(tick, 500); return () => clearInterval(t); }, [verifyAt]);
+  const verifyWait = Math.max(0, Math.ceil((verifyAt - verifyNow) / 1000));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
-  const linkPoll = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = auth.me;
   const saveLock = useRef(false);
   const uploadLock = useRef(false);
@@ -121,7 +128,6 @@ function ProfileForm() {
     window.addEventListener("hashchange", scroll);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
   }, [loaded, auth.session?.user.id]);
-  useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
   useEffect(() => {
@@ -183,23 +189,47 @@ function ProfileForm() {
   }
 
   async function verifyWhatsApp() {
-    if (!auth.client) return;
-    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start", purpose: "link" } });
-    if (error || data?.error) return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now.");
-    setLink(data); setVerifyMsg("");
-    if (linkPoll.current) clearInterval(linkPoll.current);
-    linkPoll.current = setInterval(async () => {
-      const r = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: data.id, secret: data.secret } });
-      const d = r.data; if (!d || d.status === "pending") return;
-      clearInterval(linkPoll.current!); setLink(null);
-      if (d.linked) { set("phone", d.phone.replace(/^\+91/, "")); await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓"); }
-      else setVerifyMsg(d.error || (d.status === "expired" ? "That code expired. Tap Verify again." : "Couldn't verify. Tap Verify again."));
-    }, 2500);
+    const number = link ?? whatsappContact(f.phone);
+    if (!number) return setVerifyMsg("Enter a valid 10-digit Indian WhatsApp number.");
+    if (!auth.client || !auth.session || me?.phone_verified || saveLock.current || verifyLock.current || Date.now() < verifyAt) return;
+    verifyLock.current = true; setVerifyBusy(true); setVerifyMsg(""); setOtp("");
+    setVerifyNow(Date.now()); setVerifyAt(Date.now() + 60000);
+    try {
+      // Never create another account, or mark a number verified from client-side profile data.
+      const { error } = await auth.client.auth.updateUser({ phone: number });
+      if (error) { setVerifyMsg("Couldn't send a code. This number may already be linked, or verification is temporarily unavailable."); return; }
+      setLink(number); setVerifyMsg("Check WhatsApp for your verification code.");
+    } catch { setVerifyMsg("Couldn't send a code. Please check your connection."); }
+    finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
+  }
+  async function confirmWhatsApp() {
+    if (!auth.client || !auth.session || !link || saveLock.current || verifyLock.current) return;
+    if (!/^\d{6}$/.test(otp)) return setVerifyMsg("Enter the 6-digit code from WhatsApp.");
+    verifyLock.current = true; setVerifyBusy(true); setVerifyMsg("");
+    try {
+      const originalId = auth.session.user.id;
+      // Auth-js stores verifyOtp sessions automatically. Verify in an isolated client
+      // so a mismatched account can never replace the current signed-in session.
+      const isolated = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: {
+        persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+        storageKey: `renflair-phone-${crypto.randomUUID()}`,
+      } });
+      const { data, error } = await isolated.auth.verifyOtp({ phone: link, token: otp, type: "phone_change" });
+      const current = await auth.client.auth.getSession();
+      if (error || !data.user || !data.session || data.user.id !== originalId || current.data.session?.user.id !== originalId || !alive.current) { setOtp(""); setVerifyMsg("That code is incorrect or expired. Try again or resend."); return; }
+      const { error: sessionError } = await auth.client.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+      if (sessionError) throw sessionError;
+      const verifiedPhone = link.slice(3);
+      set("phone", verifiedPhone); setSaved(old => { try { return JSON.stringify({ ...JSON.parse(old), phone: verifiedPhone }); } catch { return old; } });
+      setOtp(""); setLink(null);
+      await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓");
+    } catch { setVerifyMsg("Couldn't confirm your number. Refresh your profile and retry if needed."); }
+    finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
   }
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!auth.client || !me || saveLock.current) return;
+    if (!auth.client || !me || saveLock.current || verifyLock.current || verifyBusy || link) return;
     const submitted = { ...f };
     const invalid = (field: string, text: string) => { setMsg({ text, ok: false }); const node = document.getElementById(field); const details = node?.closest("details"); if (details) details.open = true; node?.focus(); };
     const insta = instaUrl(f.instagram), li = linkedinUrl(f.linkedin);
@@ -319,20 +349,20 @@ function ProfileForm() {
           <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
-              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
+              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified || !!link || verifyBusy} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Verify on WhatsApp"}</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
               <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b>LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
-                  <a className="btn btn-sun btn-sm" href={link.waLink} target="_blank" rel="noopener noreferrer">Open WhatsApp &amp; send</a>
-                  <p className="wa-wait" style={{ marginTop: 10 }}><span className="spinner" aria-hidden="true" /> Waiting for your message…</p>
+                  <div className="field"><label htmlFor="profile-wa-otp">Verification code</label><input id="profile-wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} placeholder="000000" disabled={verifyBusy} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+                  <button className="btn btn-ink btn-sm" type="button" disabled={verifyBusy} onClick={confirmWhatsApp}>Verify code</button>
+                  <div className="login-wa-actions"><button className="linkish" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp}>{verifyWait > 0 ? `Resend in ${verifyWait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={verifyBusy} onClick={() => { setLink(null); setOtp(""); setVerifyMsg(""); }}>Cancel</button></div>
                 </motion.div>
               )}
             </AnimatePresence>
-            {verifyMsg && <p className="form-msg ok full">{verifyMsg}</p>}
+            {verifyMsg && <p className="form-msg full" role="status">{verifyMsg}</p>}
           </div>
         </div>
 
@@ -361,7 +391,7 @@ function ProfileForm() {
 
         {(dirty || saving) && <div className="save-bar">
           <div><b>{dirty ? "Unsaved changes" : "All saved ✓"}</b><br /><small>Priority score {score}/100</small></div>
-          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
+          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || verifyBusy || !!link || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
         </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>

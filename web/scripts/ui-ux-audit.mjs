@@ -1341,40 +1341,51 @@ try {
      assert.deepEqual(calls,['token','signup','recover']);
    }finally{await ctx.close()}
  });
- await check('Simple login isolated WhatsApp code expiry, retry and back',async()=>{
-   const ctx=await context(390,true,true);
-   let starts=0;const polled=new Set();
+ for(const width of [320,390,1366]) await check('Renflair WhatsApp OTP login at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768);
+   const calls=[], errors=[];
    try{
-     await ctx.route('**/functions/v1/wa-login',async r=>{
+     await ctx.route(/\/auth\/v1\/(otp|verify)(?:\?|$)/,async r=>{
        const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
        if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
        assert.equal(r.request().method(),'POST');
-       const body=r.request().postDataJSON();
-       if(body.action==='start'){
-         starts++;
-         const code='01234'+starts;
-         return r.fulfill({headers,json:{id:'fixture-id-'+starts,secret:'fixture-only',code,waNumber:'0000000000',waLink:'https://wa.me/0000000000?text=LOGIN%20'+code,expiresAt:new Date(Date.now()+120000).toISOString()}});
-       }
-       assert.equal(body.action,'poll');
-       polled.add(body.id);
-       return r.fulfill({headers,json:{status:'expired'}});
+       const body=r.request().postDataJSON(),endpoint=new URL(r.request().url()).pathname.split('/').pop();
+       calls.push({endpoint,body});
+       if(endpoint==='otp')return r.fulfill({status:200,headers,json:{}});
+       return r.fulfill({status:403,headers,json:{code:'otp_expired',message:'Token has expired or is invalid'}});
      });
-     const p=await open(ctx,'login/#whatsapp-test');
+     const p=await ctx.newPage(); p.on('pageerror',e=>errors.push(e.message)); await p.clock.install();
+     await p.goto(new URL('login/#whatsapp-test',base).href,{waitUntil:'domcontentloaded'});
      const card=p.locator('.login-layout .auth-card');
-     await card.getByRole('button',{name:'Continue with WhatsApp'}).click();
-     await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
-     await expect(card.getByRole('link',{name:'Open WhatsApp & send'})).toHaveAttribute('href',/^https:\/\/wa\.me\//);
-     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012341');
-     await expect.poll(()=>polled.has('fixture-id-1')).toBe(true);
-     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
-     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-login-wa-'+(safari?'webkit':'chromium')+'.png',animations:'disabled',fullPage:true});
-     await card.getByRole('button',{name:'Get a new code'}).click();
-     await expect.poll(()=>starts).toBe(2);
-     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012342');
-     await expect.poll(()=>polled.has('fixture-id-2')).toBe(true);
-     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
-     await card.getByRole('button',{name:'Back',exact:true}).click();
      await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
+     const wa=card.getByRole('button',{name:'Continue with WhatsApp'});
+     if(!await wa.isVisible()){
+       assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected staging WhatsApp feature flag enabled');
+       await expect(wa).toHaveCount(0); assert.equal(calls.length,0); return;
+     }
+     await wa.click();
+     await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
+     const send=card.getByRole('button',{name:'Send WhatsApp code'});
+     await send.click(); await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toBeVisible();
+     await card.getByLabel('WhatsApp number').fill('9876543210');
+     await expect(card.getByText('New to Minglos?',{exact:false})).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+     await send.click();
+     await expect(card.getByLabel('Verification code')).toBeVisible();
+     assert.equal(calls[0].body.phone,'+919876543210'); assert.equal(calls[0].body.create_user,false); assert.equal(calls[0].body.channel,'sms');
+     await expect(card.getByRole('button',{name:/Resend in/})).toBeDisabled();
+     await card.getByLabel('Verification code').fill('12345'); await card.getByRole('button',{name:'Verify and continue'}).click();
+     await expect(card.getByRole('status').filter({hasText:'Enter the 6-digit code'})).toBeVisible();
+     await card.getByLabel('Verification code').fill('012345'); await card.getByRole('button',{name:'Verify and continue'}).click();
+     await expect(card.getByRole('status').filter({hasText:'incorrect or expired'})).toBeVisible();
+     assert.equal(calls[1].body.token,'012345'); assert.equal(calls[1].body.type,'sms');
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'OTP view overflows');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-code-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+     await p.clock.fastForward(61000); await card.getByRole('button',{name:'Resend code'}).click();
+     await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
+     await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
+     await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
+     assert.deepEqual(errors,[],'Unexpected OTP page errors');
    }finally{await ctx.close()}
  });
  for(const width of [320,390,768,1366]) await check('Unified customer UI at '+width+'px',async()=>{
