@@ -304,7 +304,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const cancelLock = useRef(false);
   const [cancelling, setCancelling] = useState(false);
   const [waText, setWaText] = useState<string | null>(null);
-  // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
+  // Hide the floating booking shortcut whenever its target is already visible.
   const [bookOnScreen, setBookOnScreen] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const previews = useEventPreviewPhotos(e?.id ?? null, !!e?.startInstant && eventPhase(e, clock) !== "ended");
@@ -338,9 +338,24 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   }, [indexed, e, rawId, counts, clock, publicPath]);
   useEffect(() => {
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
-    io.observe(el); return () => io.disconnect();
-  }, [e?.id, ready, desktop, browsingCity]);
+    if (e?.id === BOLLYTECH_REF || rawId === BOLLYTECH_REF) {
+      const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
+      io.observe(el); return () => io.disconnect();
+    }
+    // Hide the standard floating CTA whenever any of the booking form or
+    // footer enters the viewport, so it never covers those controls.
+    const footer = document.querySelector("footer.site-footer");
+    const visible = new Set<Element>();
+    const io = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      setBookOnScreen(visible.size > 0);
+    });
+    io.observe(el); if (footer) io.observe(footer);
+    return () => io.disconnect();
+  }, [e?.id, rawId, ready, desktop, browsingCity]);
 
   // Don't display guessed availability or allow a request until live counts have loaded.
   const [countsError, setCountsError] = useState(false);
@@ -390,6 +405,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const phase = eventPhase(e, clock);
   const ended = phase === "ended";
   const bolly = !ended && e.id === BOLLYTECH_REF;
+  const simpleEvent = e.id !== BOLLYTECH_REF && rawId !== BOLLYTECH_REF;
   const pastPhoto = ended ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
@@ -678,8 +694,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <a className={styles.riotPoster} href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} target="_blank" rel="noopener noreferrer"><span className={styles.riotBackdrop} aria-hidden="true" style={{backgroundImage: `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp")`}}/><img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/bollytech-bhilwara-20261226/poster.webp`} alt="BollyTech · 26 December · Bhilwara · from ₹999" fetchPriority="high" width={1086} height={1448} /></a> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
-    <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
-      <h2>{desktop ? "Location & arrival" : "Location"}</h2>
+    <section className={`ev-sec ${simpleEvent ? styles.simpleSection : desktop ? styles.detailCard : ""}`} id="where">
+      <h2>{simpleEvent || desktop ? "Location & arrival" : "Location"}</h2>
       <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid && !myReq?.is_complimentary} publicVenue={e.id === rawId && e.verified === true ? publicVenue : null} />
       {!bolly && <details className={styles.disclosure} onToggle={ev=>setMapOpen(ev.currentTarget.open)}>
         <summary>Area map</summary>
@@ -821,7 +837,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     {!ended && <a href="#before">Before you go</a>}
   </nav>;
   return (
-    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} data-simple-event-detail={simpleEvent ? "" : undefined} className={`wrap ${styles.eventPage} ${simpleEvent ? styles.simplePage : `${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
@@ -830,7 +846,39 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <EventShareButton event={e} />
         </div>
       </div>
-      {desktop ? (
+      {simpleEvent ? (
+        <div className={`ev-layout ${styles.simpleHero}`} data-has-poster={!!poster}>
+          {heading}
+          {poster && <div className={styles.simplePoster}>{poster}</div>}
+          <div className={styles.simpleBooking} data-event-booking>{booking}</div>
+          <div className={styles.simpleContent} id="event-details">
+            <section className={styles.simpleSection} aria-labelledby="expect-title">
+              <h2 id="expect-title">About the meetup</h2>
+              <EventIntro key={e.id} text={introText} desktop={desktop} />
+              {workshopInclusions}
+              {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
+            </section>
+            {venue}
+            {hostDetails && <section className={styles.simpleSection} id="host" aria-labelledby="meet-host-title">
+              <h2 id="meet-host-title">Meet your host</h2>
+              {hostDetails}
+            </section>}
+            {whoComing && <section className={styles.simpleSection} aria-label="Attendees">{whoComing}</section>}
+            {!ended && <section className={styles.simpleSection} id="before" aria-labelledby="before-title">
+              <h2 id="before-title">Before you go</h2>
+              <p className={styles.arrivalNote}>{arrivalNote}</p>
+              <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid ? (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.") : " There is no booking fee."}</p></details>
+              <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in.</p></details>
+              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
+            </section>}
+            {(previewStrip || photoStrip) && <section className={styles.simpleSection} aria-label="Event photos">
+              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary>{previewStrip}</details>}
+              {photoStrip && <details className={styles.disclosure} id="photos"><summary>{media?.pastLabel ?? "Event photos"}</summary>{photoStrip}</details>}
+            </section>}
+          </div>
+        </div>
+      ) : desktop ? (
         <div className={styles.desktop}>
           <DesktopEventHero key={e.id} hasPoster={!!poster}>
             {poster && <div className={styles.desktopPoster}>{poster}</div>}
@@ -911,7 +959,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
-      {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
+      {others.length > 0 && (simpleEvent ? <details className={styles.simpleRelated}>
+        <summary>More plans to try</summary>
+        <div className="group-head"><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div>
+        <div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div>
+      </details> : <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>)}
 
       {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Creator solo pass" : bolly?"onwards · Register free":bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
 
