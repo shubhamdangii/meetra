@@ -1,5 +1,11 @@
 > 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
 
+## 31 Dec 2026 - Akash unified customer UI normal staging published
+- [x] Exact `80310d29a1f5aec9f6a5e73da5230610e52cf7b1`, [53014968015](https://github.com/shubhamdangii/meetra-staging/actions/runs/53014968015): build/TypeScript, 133 unit passes (1 existing skip), 134-page export/search; booking/payment/QR 15/15 isolated; 202/202 Chromium/WebKit release UI gates, no failures. Four-page visual smoke all 320/390/768/1366 in both engines.
+- [x] Selected screenshot evidence artifact 18351255665 inspected in both browsers for day schedule, Explore, member plans, Discover title/tabs; Discover screenshots captured loading, no claim of loaded swipe card. Corrected mobile heading assertion passed.
+- [x] Pages deployment 164159065129 and exact public staging revision check succeeded. Production main unchanged; normal staging only, no DB or Design variants touched.
+- [ ] Existing automatic post-deploy audit 164159271567 pending at verification. Real account lifecycle, provider, actual physical device, payment and notification tests deferred per Akash. No full functionality audit claimed.
+
 ## 31 Dec 2026 - Unified UI correction after first normal gate
 - [x] [53013610489](https://github.com/shubhamdangii/meetra-staging/actions/runs/53013610489): build/133 passed units (1 existing skip)/134 pages/search and isolated booking/QR 15/15 green. Chromium 101/103; two 320/390 Discover title palette assertions failed. No WebKit/deploy due existing gate.
 - [ ] Discover-scoped CSS correction; rerun same gate unchanged before normal staging publication; detailed role audit deferred.
