@@ -1,10 +1,14 @@
 # TESTING.md
 
 ## 31 Dec 2026 - Shubham approved points 09–23
-- [x] TypeScript and unit suite (133 passed, 1 existing skip); mobile-only source isolation and git diff whitespace checks. Independent code review and three corrections.
-- Existing SEO city detail/filter routes are intentionally omitted on non-root staging exports by `getPublicMeetupCities` and `getPublicEventSeo`. Audit detects actual exported routes and explicitly records this coverage limitation instead of treating intentionally absent pages as a UI failure. No route logic changed.
-- [ ] Full Chromium and WebKit browser regressions on exact isolated staging export. Added scoped markers, mobile/wide assertions, login/signup/password visibility, Discover timing, city picker search, profile and room fixture forms, game search, editorial/legal routes, and private photo guest gating. No real account mutations in these tests.
-- [ ] Shared staging deployment and live verification (not published by this candidate; separate gate). Production unchanged; no DB or account operations.
+- [x] TypeScript, 133 unit tests passed (1 existing skip), mobile-only CSS boundary and diff whitespace checks. Independent review/specified corrections.
+- [x] Exact isolated staging build and export checks; 134 pages, 12 guides and staging crawl/schema validation. [Full regression run 52949861973](https://github.com/shubhamdangii/meetra-staging/actions/runs/52949861973).
+- [x] 29/29 booking/payment/QR and Your Plans scenarios passed, with no real requests or payment.
+- [x] Final scoped 09–23 UI: 24/24 browser checks (12 Chromium, 12 WebKit) across 320/390/430/767/768/1366. Public interactions, signed-in account/welcome/lobby, populated archive and diary, private-album guest gate. [Final targeted QA 52951794798](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951794798).
+- [x] 36 city directory/detail/filter fixture routes tested at 390 in both browsers. [City fixture job 52951211701](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951211701). SEO city pages intentionally absent in non-root staging export; synthetic root fixture used, not a real data or route change.
+- [x] 106/106 existing broad Chromium checks; 103/106 existing broad WebKit checks. [Baseline 52951514774](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951514774) reproduced the same 3 pre-existing WebKit search failures on the previous staging artifact. Host directory and game search/mode logic unchanged; deferred. Initial added-fixture failures corrected solely in tests; latest scoped QA green.
+- [x] Protected 13 tablet/laptop header/footer/home schedule screenshots match pixel-for-pixel; other protected captures checked for geometry and differing scroll/animation; no blanket pixel claim.
+- [ ] Shared staging deployment and live verification; separate release authorization required. No deployment or production/database changes. Physical devices and real authenticated account workflows not exercised.
 
 
 ## 31 Dec 2026 - Akash Your Plans & Passes simplification
