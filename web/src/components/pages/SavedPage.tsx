@@ -23,9 +23,8 @@ import { CalendarButton, InviteBox, hasDoorPass, STATUS_UI, needsPayment, useMyR
 import { rupees } from "@/lib/razorpay";
 import { ExactLocation } from "../EventBits";
 import { Empty, Poster } from "../ui";
-import { TicketDate, ticketFacts } from "../ApprovedMinglosUi";
+import { ticketFacts } from "../ApprovedMinglosUi";
 import { usePlanCount } from "@/lib/eventMedia";
-import ticketStyles from "../ApprovedMinglosUi.module.css";
 import { ReviewBox, usePastBookedEvents } from "./ReviewBox";
 import "./plan-history.css";
 import { Lightbox } from "../Photos";
@@ -41,7 +40,7 @@ export default function SavedPage() {
   const pastEvents = usePastBookedEvents(rows, byId, customLoaded);
   const [historyLimit, setHistoryLimit] = useState(10);
   const [cancelledLimit, setCancelledLimit] = useState(10);
-  const [chosenTab, setChosenTab] = useState<"upcoming" | "past" | "saved" | null>(null);
+  const [chosenTab, setChosenTab] = useState<"upcoming" | "pending" | "past" | "saved" | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -54,16 +53,21 @@ export default function SavedPage() {
 
   // Logged in: the database is the truth. Logged out: requests saved on this device.
   const mine: { e: MeetEvent; r: MyRequest | null }[] = rows
-    ? rows.filter((r) => r.status !== "cancelled" && (r.plan_ref !== BOLLYTECH_REF || r.status !== "declined")).map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
+    ? rows.filter((r) => r.status !== "cancelled" && r.status !== "declined").map((r) => ({ e: (byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref))!, r })).filter((x) => x.e)
     : auth.enabled ? [] : requests.map((q) => ({ e: byId(q.id)!, r: null })).filter((x) => x.e);
-  const cancelled = (rows ?? []).filter(r => r.status === "cancelled" || (r.plan_ref === BOLLYTECH_REF && r.status === "declined"));
+  const cancelled = (rows ?? []).filter(r => r.status === "cancelled" || r.status === "declined");
   const live = mine.filter((x) => endTime(x.e) > now).sort((a, b) => a.e.date.getTime() - b.e.date.getTime());
   const past = mine.filter((x) => endTime(x.e) <= now).sort((a, b) => b.e.date.getTime() - a.e.date.getTime());
   const actionNeeded = live.filter(({ e, r }) => needsPayment(e, r) && e.verified === true && bookingState(e, now) === "open");
-  const coming = live.filter(({ e }) => !actionNeeded.some(x => x.e.id === e.id));
+  // A pass is the existing authoritative confirmation rule, including refunds.
+  // Anything not yet confirmed (approval, waitlist, payment or local request)
+  // belongs in Pending. Do not change the request or payment status itself.
+  const coming = live.filter(({ e, r }) => hasDoorPass(e, r));
+  const pending = live.filter(({ e, r }) => !hasDoorPass(e, r));
+  const waiting = pending.filter(x => !actionNeeded.includes(x));
   const nextPass = live.find((x) => hasDoorPass(x.e, x.r));
   const saved = upcoming.filter((e) => savedIds.includes(e.id));
-  const tab = chosenTab ?? (live.length ? "upcoming" : past.length || cancelled.length ? "past" : "upcoming");
+  const tab = chosenTab ?? (actionNeeded.length ? "pending" : coming.length ? "upcoming" : pending.length ? "pending" : past.length || cancelled.length ? "past" : "upcoming");
   const guest = auth.enabled && auth.ready && !auth.session;
   const loading = !loadError && (!ready || (auth.enabled && !auth.ready) || (auth.session && !rows && auth.enabled));
   const logIn = <button className="btn btn-sun btn-sm" onClick={() => auth.requireLogin("/saved/")}>Log in</button>;
@@ -87,29 +91,40 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="wrap your-plans" data-compact-footer data-page-pending={loading || !customLoaded ? "true" : undefined}>
+    <div className="wrap your-plans simple-plans" data-simple-plans data-compact-footer data-page-pending={loading || !customLoaded ? "true" : undefined}>
       <section className="yp-heading">
-        <div><h1>Your plans</h1><p>Bookings, passes and saved events.</p></div>
-        {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">💬 All chats</Link>}
+        <h1>Your plans &amp; passes</h1>
+        <div className="yp-utilities">
+          {auth.session && <Link className="btn btn-white btn-sm yp-chats" href="/chat/">All chats</Link>}
+          {isHost && <Link href="/host/?new=1" className="btn btn-white btn-sm">Add a plan</Link>}
+        </div>
       </section>
-      {isHost && <Link href="/host/?new=1" className="add-plan-cta"><span aria-hidden="true">＋</span><div><b>Add a plan</b><small>You&apos;re a host. Propose your next event.</small></div><i aria-hidden="true">→</i></Link>}
-      <MyEventPhotoAlbums />
       <nav className="yp-tabs" aria-label="Your plans sections">
-        {([["upcoming", "Upcoming", live.length], ["past", "History", past.length + cancelled.length], ["saved", "Saved", saved.length]] as const).map(([key, label, count]) =>
-          <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} {(!guest || key === "saved") && <span>{key !== "saved" && loading ? "…" : count}</span>}</button>)}
+        <div className="yp-primary-tabs">
+          {([["upcoming", "Upcoming", coming.length], ["pending", "Pending", pending.length], ["past", "History", past.length + cancelled.length]] as const).map(([key, label, count]) =>
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => setChosenTab(key)}>{label} {(!guest && !loading && !loadError) && <span>{count}</span>}</button>)}
+        </div>
+        <button type="button" className="yp-saved-shortcut" aria-pressed={tab === "saved"} onClick={() => setChosenTab("saved")}>Saved <span>{ready ? saved.length : "…"}</span></button>
       </nav>
-      {loadError && <p role="alert">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
+      {loadError && <p role="alert" className="yp-load-error">Couldn’t load your bookings. <button className="linkish" onClick={reload}>Retry</button></p>}
       <section hidden={tab !== "upcoming"} aria-label="Upcoming plans">
         {loading ? <PlanPlaceholder /> : !loadError && <>
-          {actionNeeded.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Action needed</h2><span>{actionNeeded.length} booking{actionNeeded.length !== 1 ? "s" : ""}</span></div>
-            <div className="plan-list">{actionNeeded.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
-          {coming.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Coming up</h2><span>{coming.length} plan{coming.length !== 1 ? "s" : ""}</span></div>
-            <div className="plan-list">{coming.map(({e,r}, i) => <PlanRow key={e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
-          {!live.length && <Empty title={guest ? "Log in to view your bookings and passes" : "No upcoming plans"}>{guest ? <>See your seat requests, confirmations and entry passes.<div className="plan-guest-actions">{logIn}{find}</div></> : <>Your calendar has room for a plot twist. Request a seat to get started.<div>{find}</div></>}</Empty>}
+          {coming.length > 0 ? <div className="plan-list">{coming.map(({e,r}, i) => <PlanRow key={r?.id ?? e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div>
+            : <Empty title={guest ? "Log in to view your bookings and passes" : "No upcoming plans"}>{guest ? <>See your seat requests, confirmations and entry passes.<div className="plan-guest-actions">{logIn}{find}</div></> : <>Confirmed events and entry passes will appear here.<div>{find}</div></>}</Empty>}
           {nextPass && <details className="yp-details yp-invite"><summary>Invite friends to your next plan</summary><InviteBox e={nextPass.e} /></details>}
         </>}
       </section>
+      <section hidden={tab !== "pending"} aria-label="Pending plans">
+        {loading ? <PlanPlaceholder /> : !loadError && <>
+          {actionNeeded.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Action needed</h2></div>
+            <div className="plan-list">{actionNeeded.map(({e,r}, i) => <PlanRow key={r?.id ?? e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
+          {waiting.length > 0 && <div className="yp-section"><div className="yp-section-head"><h2>Pending requests</h2></div>
+            <div className="plan-list">{waiting.map(({e,r}, i) => <PlanRow key={r?.id ?? e.id} e={e} r={r} i={i} cancelling={cancelling} onCancel={cancel} onPaid={reload} now={now} />)}</div></div>}
+          {!pending.length && <Empty title={guest ? "Log in to view your seat requests" : "No pending requests"}>{guest ? <div>{logIn}</div> : <>Pending approvals, waitlists and payments will appear here.<div>{find}</div></>}</Empty>}
+        </>}
+      </section>
       <section className="yp-history" hidden={tab !== "past"} aria-label="Past and cancelled bookings">
+        <MyEventPhotoAlbums />
         <div className="yp-section-head"><h2>Past plans</h2>{!guest && !loading && <span>{past.length} event{past.length !== 1 ? "s" : ""}</span>}</div>
         {loading ? <PlanPlaceholder /> : !loadError && (past.length ? <div className="plan-list past">{past.slice(0,historyLimit).map(({ e, r }, i) => r?.status === "attended"
           ? <AttendedMemoryCard key={`${auth.session?.user.id}:${e.id}`} e={e} r={r} i={i} />
@@ -118,7 +133,7 @@ export default function SavedPage() {
         {!loading && !loadError && cancelled.length > 0 && <section className="yp-section" aria-label="Closed bookings">
           <div className="yp-section-head"><h2>Closed bookings</h2><span>{cancelled.length} booking{cancelled.length === 1 ? "" : "s"}</span></div>
           <div className="plan-list past">{cancelled.slice(0,cancelledLimit).map(r => {
-            const event = byId(r.plan_ref);
+            const event = byId(r.plan_ref) ?? pastEvents?.get(r.plan_ref);
             const label = r.status === "declined" ? "Declined" : r.auto_closed_at ? "Payment window expired" : "Cancelled";
             const refund = r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing"
               : r.refund_status === "failed" ? "Refund needs attention. Contact support." : null;
@@ -154,18 +169,20 @@ function PlanHeader({ e, label, tone, saved = false, partySize, now = Date.now()
   const availability = bookingState(e, now) !== "open" ? "Booking closed"
     : remaining === null ? "Booking open · Check availability"
     : remaining === 0 ? "Full · join the waitlist" : `${remaining} of ${e.seats} seats left`;
-  return <Link href={eventUrl(e)} className={`plan-main ${ticketStyles.memberTicket}`} data-plan-ticket="member">
-    <span className={ticketStyles.memberStub}><Poster e={e} badge={false} className="plan-thumb" /></span>
+  const start = startsAt(e);
+  return <Link href={eventUrl(e)} className="plan-main yp-simple-header" data-plan-ticket="member">
+    <Poster e={e} badge={false} className="plan-thumb" />
     <span className="plan-txt">
-      <small className="yp-date" data-plan-time>{facts.time}</small>
-      <b>{e.title}</b><small data-plan-place>{facts.place}</small>
+      <b>{e.title}</b>
+      <small className="yp-date"><time data-ticket-date dateTime={start.toISOString()}>{historyDate.format(start)}</time> · <span data-plan-time>{facts.time}</span></small>
+      <small data-plan-place>{facts.place}</small>
       <small data-plan-host>{facts.host}{facts.audience && ` · ${facts.audience}`}</small>
-      {facts.description && <small data-plan-description>{facts.description}</small>}
-      <small data-plan-price>Listed price: <strong>{facts.price}</strong> · {facts.listedFee}</small>
+      <small data-plan-price><strong>{facts.price}</strong> · {facts.listedFee}</small>
       {partySize != null && partySize > 0 && <small>{partySize} {partySize === 1 ? "guest" : "guests"} on this request</small>}
       {saved && <small data-plan-availability>{availability}</small>}
       {label && <span className={`plan-status yp-${tone}`}>{label}</span>}
-    </span><TicketDate date={e.date}/>
+    </span>
+    <span aria-hidden="true" className="yp-chevron">›</span>
   </Link>;
 }
 
@@ -259,7 +276,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
   const manual = e.price > 0 && e.priceType !== "free";
   const paymentOpen = e.verified === true && bookingState(e, now) === "open";
   const confirmed = hasDoorPass(e, r);
-  const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
+  const label = !r ? "Contact team to confirm" : r.refund_status === "refunded" ? "Refunded" : r.refund_status === "pending" ? "Refund processing" : r.refund_status === "failed" ? "Refund needs attention" : past ? (confirmed ? "Event ended" : unpaid ? "Event ended · unpaid" : st?.past)
     : unpaid ? (paymentOpen ? (manual ? "Seat held · payment needed" : "Payment required") : e.verified !== true && bookingState(e, now) === "open" ? "Confirmation pending" : "Payment deadline passed")
     : confirmed ? (r.status === "attended" ? "Checked in" : "✓ Confirmed") : r.status === "pending" ? "Awaiting approval" : st?.label;
   const tone = past ? "neutral" : unpaid || r?.status === "waitlisted" || r?.status === "pending" ? "amber" : confirmed ? "green" : "neutral";
@@ -269,7 +286,7 @@ function PlanRow({ e, r, i, past = false, onCancel, onPaid, cancelling, now = Da
     <motion.article className={`plan-row ${past ? "is-past" : ""}`} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60 }} transition={{ type: "spring", stiffness: 220, damping: 22, delay: Math.min(i, 6) * 0.05 }}>
       {past ? <HistoryHeader e={e} label={label} /> : <PlanHeader e={e} label={label} tone={tone} partySize={r?.party_size} now={now} />}
-      {!past && r && e.id!==BOLLYTECH_REF && <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />}
+      {!past && r && e.id!==BOLLYTECH_REF && (confirmed ? <details className="yp-details yp-progress"><summary>Booking progress</summary><BookingJourney e={e} r={r} paymentOpen={paymentOpen} /></details> : <BookingJourney e={e} r={r} paymentOpen={paymentOpen} />)}
       {!past && unpaid && !paymentOpen && <p className="plan-note">{e.verified !== true && bookingState(e, now) === "open" ? "Payment opens once host and venue details are confirmed." : "Payment deadline passed. Contact support about your seat."}</p>}
       {!past && unpaid && paymentOpen && e.id!==BOLLYTECH_REF && <p className="plan-note">Minglos collects payment for the independent host. Paid seats are non-refundable if you cancel. If the organiser cancels, we initiate a full refund within 3–5 working days. <Link href="/refunds/">Refund rules</Link> · <Link href="/terms/">Terms</Link> · <Link href="/delivery/">Pass delivery</Link></p>}
       {!past && unpaid && r && <ManualSeatPayment key={r.id} id={r.id} onConfirmed={onPaid} />}
