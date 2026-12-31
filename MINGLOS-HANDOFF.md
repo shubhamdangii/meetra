@@ -1,6 +1,10 @@
 # Minglos project handoff
 
-- Minor visual follow-up: at 390px the event breadcrumb slash sits above the link baseline; see exact public artifact 18358450286/event-top.png. Recorded as a cosmetic finding, no functional request/pass failure.
+## IN PROGRESS - Certificate-matched business identity follow-up (1 January 2027 IST)
+- Owner supplied GST REG-06: legal name Shubham Dangi, trade name Minglos, Proprietorship, GSTIN 08GQAPD3586E1ZW, principal business address Bhilwara, Rajasthan 311001. Earlier spoken Mingleos is superseded by the certificate's Minglos. Certificate/private annexures are not in Git; only public business fields are included.
+- Registered identity implemented in shared business constant, Contact/Terms section, About/Safety operator and compact GST footer. Local 134-page export, 15 focused mobile checks and four footer widths passed. Removed popup's absence test fails on previous export and passes on updated export. No tax rates/payment calculations inferred.
+- Preserves 3e2e2dfb13713544287f5f592661cc23f36d7db5 including the newer Renflair OTP work and stronger popup regression. Current normal release 53040625197 must finish before this follow-up is pinned in hosting, to avoid cancelling its deploy/audit. No hosting pin changed for this GST follow-up yet.
+- Simpler cards, aligned breadcrumb, no hanging gift/random popup, compact joined footer, green WhatsApp below email login and current login menu are in shared ancestry. Prior breadcrumb visual follow-up is implemented. Repository inventory prepared for owner decisions; no cleanup deletions performed.
 
 ## COMPLETED - Shubham event-first and remaining customer phone reference UI, normal staging verified (31 December 2026 UTC)
 - Exact published source `fa2892c30f73f2ebebf790426f7fae8e00fab65d`, normal [release 53031070626](https://github.com/shubhamdangii/meetra-staging/actions/runs/53031070626), hosting pin-only `50027c9b8d0db2e30863b4b7c100503728433cbb`. Build/typecheck/133 units (1 existing skip)/134-page export-search, 206/206 normal Chromium/WebKit UI checks (105 + 101), 15/15 isolated booking/payment/QR, Pages deploy 164212923813 and exact published revision check SUCCESS. Normal hosting stays pinned to this tested source after this docs-only follow-up.

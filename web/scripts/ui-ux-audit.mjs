@@ -255,6 +255,7 @@ try {
      // The published static index can have no cities; the live city picker
      // still consumes the current mocked catalogue, independent of SEO export.
      await p.goto(base,{waitUntil:'domcontentloaded'});
+     await expect(p.locator('header .city-btn .city-label')).not.toHaveText('City');
      await p.locator('header .city-btn').click();
      const dialog=p.getByRole('dialog',{name:'Choose your city'});
      await expect(dialog).toBeVisible();
