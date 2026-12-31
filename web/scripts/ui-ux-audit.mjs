@@ -1319,10 +1319,15 @@ try {
    const ctx=await context(width,true,width<768,1,'schedule');
    try{
      const routes=[['login/','login'],['swipe/','discover'],['meetups/','city-directory'],
-       ['meetups/ahmedabad/','city-listing'],['meetups/ahmedabad/strangers/','city-listing'],['past/','past'],['games/','games'],['play/','room-guest'],['santa/','santa-lobby'],
+       ['past/','past'],['games/','games'],['play/','room-guest'],['santa/','santa-lobby'],
        ['guides/','guide-index'],['guides/first-solo-meetup/','guide-article'],['about/','about'],
        ['partners/','partners'],...['terms','privacy','refunds','delivery','contact','safety'].map(r=>[r+'/','legal']),
        ['event-photos/?id=ui-audit-demo-989','album']];
+     // Non-root staging exports deliberately omit SEO city pages. A fixture
+     // or root export can still exercise the actual generated city routes.
+     const cityRoutes=(await readdir('out',{recursive:true})).map(String).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
+     if(cityRoutes.length) for(const route of cityRoutes) routes.push([route,'city-listing']);
+     else console.log('NOT EXPORTED | SEO city detail/filter pages are intentionally absent from non-root staging exports');
      for(const [path,marker] of routes){
        const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
        const errors=[];p.on('pageerror',e=>errors.push(e.message));

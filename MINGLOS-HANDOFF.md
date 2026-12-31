@@ -2,6 +2,7 @@
 
 ## CONTINUE • 31 December 2026 • Shubham UI 09–23 (phone only)
 - User explicitly approved 09–23: login/welcome, standard event booking form, Discover and Add Idea, city picker/directory/listing, profile/settings, past archive/photo memories, games/online lobbies, guides, About/Partners and legal/help pages. Functionality 01–08 deferred. No production, database, asset or business-logic changes; protect all prior approved homepage, shared chrome/footer, BollyTech, Your Plans, event details outside form, tablet/laptop and Akash/staff workflows.
+- Existing SEO city detail/filter routes are intentionally omitted on non-root staging exports by `getPublicMeetupCities` and `getPublicEventSeo`. Audit detects actual exported routes and explicitly records this coverage limitation instead of treating intentionally absent pages as a UI failure. No route logic changed.
 - Implemented scoped data markers, phone-only structural CSS and read-only fixture regression checks. Independent reviewer identified archive overlay layout, About/Partners icon dimensions and private album grid alignment; corrected all three. TypeScript and unit tests: 133 passed / one existing skip; source media isolation passed. Browser and exact staging-export QA are required before any shared staging deployment; no staging release pin changed here. Work in `shubham/customer-ui-09-23-20261231` from `eb780bd250c39f224d006fc8512e9c3753846967`. Do not mark remote checks passed without their actual results.
 
 

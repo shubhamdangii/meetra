@@ -2,6 +2,7 @@
 
 ## 31 Dec 2026 - Shubham approved points 09–23
 - [x] TypeScript and unit suite (133 passed, 1 existing skip); mobile-only source isolation and git diff whitespace checks. Independent code review and three corrections.
+- Existing SEO city detail/filter routes are intentionally omitted on non-root staging exports by `getPublicMeetupCities` and `getPublicEventSeo`. Audit detects actual exported routes and explicitly records this coverage limitation instead of treating intentionally absent pages as a UI failure. No route logic changed.
 - [ ] Full Chromium and WebKit browser regressions on exact isolated staging export. Added scoped markers, mobile/wide assertions, login/signup/password visibility, Discover timing, city picker search, profile and room fixture forms, game search, editorial/legal routes, and private photo guest gating. No real account mutations in these tests.
 - [ ] Shared staging deployment and live verification (not published by this candidate; separate gate). Production unchanged; no DB or account operations.
 
