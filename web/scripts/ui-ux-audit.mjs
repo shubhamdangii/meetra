@@ -50,7 +50,7 @@ async function open(ctx, path) {
 }
 async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
   const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
-  if(landing) await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('ahmedabad')));
+  if(landing) await ctx.addInitScript(city=>localStorage.setItem('mt-browsing-city',JSON.stringify(city)), landing==='event-special'?'bhilwara':'ahmedabad');
   if(landing==='schedule') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
@@ -73,7 +73,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
         const plan = (id,city_slug,title,day,category='games') => {
-          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
+          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore','event-detail','event-special'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
             starts_at:date+'T12:00:00Z',ends_at:date+'T14:00:00Z',event_type:'Boards & Chai'};
         };
@@ -99,6 +99,23 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           ];
           sample.plan_counts=[{plan_ref:'ui-audit-demo-985',approved_seats:3,waitlisted:0,interested:0,skipped:0},{plan_ref:'ui-audit-demo-986',approved_seats:8,waitlisted:0,interested:0,skipped:0}];
         }
+        if(landing==='event-detail'){
+          const free = {...plan(985,'ahmedabad','Board Games & Chai',2),host_id:12,host_name:'Fixture Host',verified:true,
+            blurb:'Meet new people over a table game. We start with simple introductions and beginner-friendly games, then rotate through tables at an easy pace. Bring your curiosity, enjoy the conversation, and get to know the rest of the group. Everyone can join at their own pace. Ask the host if you need help. Final details are shared after confirmation.',
+            steps:['Meet your host','Introduce yourself','Learn a beginner-friendly game','Play the first round','Swap tables','Try a different game','Enjoy chai','Play another round','Meet another guest','Wrap up together']};
+          sample.custom_plans=[
+            free,{...free,...plan(1005,'ahmedabad','Board Games & Chai',6),host_id:12,host_name:'Fixture Host',verified:true},
+            {...plan(986,'ahmedabad','Long Evening Creative Workshop and Social Meetup',3,'art'),blurb:'Make a colorful keepsake with the group.',verified:true,price:499,price_type:'per person',seats:8,audience:'women',area:'Central Arts District'},
+            {...plan(987,'ahmedabad','Registration closed meetup',0),booking_closes_at:'2026-12-30T01:00:00Z',verified:true,blurb:'A meetup with a closed request window.'}
+          ];
+          sample.host_profiles=[{id:12,name:'Fixture Host',bio:'A friendly host for the group.',photo_url:null}];
+          sample.plan_counts=sample.custom_plans.map(plan=>({plan_ref:plan.plan_ref,approved_seats:plan.id===986?8:plan.id===985?3:0,waitlisted:0,interested:0,skipped:0}));
+        }
+        if(landing==='event-special'){
+          const ref=local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226';
+          sample.custom_plans=[{...plan(1221,'bhilwara','BollyTech · Party Night',2),plan_ref:ref,price:999,price_type:'per person',verified:true,seats:12,blurb:'Party night',image_url:'/images/events/bollytech-bhilwara-20261226/cover.webp'}];
+          sample.plan_counts=[{plan_ref:ref,approved_seats:0,waitlisted:0,interested:0,skipped:0}];
+        }
         if(landing==='schedule'){
           const earlier=plan(998,'ahmedabad','Morning meetup',0);
           const ended=plan(999,'ahmedabad','Already ended today',0);
@@ -111,6 +128,10 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           ];
           sample.plan_counts=[{plan_ref:'ui-audit-demo-985',approved_seats:3,waitlisted:0,interested:0,skipped:0}];
         }
+      }
+      if((landing==='event-detail'||landing==='event-special')&&endpoint==='plan_counts'&&r.request().method()==='POST'){
+        const refs=r.request().postDataJSON()?.p_refs;
+        if(Array.isArray(refs))return r.fulfill({json:(sample.plan_counts??[]).filter(x=>refs.includes(x.plan_ref))});
       }
       return r.fulfill({json:sample[endpoint]??[]});
     }
@@ -784,6 +805,126 @@ try {
      // Event detail destination remains the existing route; do not request a seat.
      await cards.first().locator('.card-link').click();
      await expect(p).toHaveURL(/event\/\?id=ui-audit-demo-985/);
+   }finally{await ctx.close()}
+ });
+ // Standard details: one real booking form, accessible accordions, real data and
+ // the same controls on touch tablets and laptops. All services are mocked.
+ for(const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1366,false],[1797,false]]) await check('Simple event detail at '+width+'px'+(touch&&width>=768?' (touch)':''),async()=>{
+   const ctx=await context(width,true,touch,1,'event-detail');
+   try{
+     const p=await ctx.newPage();
+     const errors=[];p.on('pageerror',e=>errors.push(e.message));
+     await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     await p.goto(new URL('event/?id=ui-audit-demo-985',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('[data-simple-event-detail]');
+     await expect(root).toBeVisible({timeout:20000});
+     const book=root.locator('#book'), form=book.locator('#booking-form');
+     await expect(root.getByRole('heading',{name:'Board Games & Chai',exact:true})).toBeVisible();
+     await expect(root.locator('.mg-event-facts')).toContainText('Riverfront');
+     await expect(root.locator('.mg-event-facts')).toContainText('5:30 PM');
+     await expect(root.locator('.ev-hero img')).toBeVisible();
+     await expect(book).toHaveCount(1);
+     await expect(form).toHaveCount(1);
+     await expect(book).toContainText('Free booking');
+     await expect(book).toContainText('7 of 10 seats left');
+     await expect(book.getByRole('button',{name:'Log in to request a free seat'})).toBeVisible();
+     await p.evaluate(()=>document.fonts.ready);
+     const geometry=await root.evaluate(el=>{
+       const h=el.querySelector('.ev-head').getBoundingClientRect(),image=el.querySelector('.ev-hero').getBoundingClientRect(),book=el.querySelector('#book').getBoundingClientRect(),container=el.getBoundingClientRect();
+       return {width:container.width,headingBottom:h.bottom,imageTop:image.top,imageBottom:image.bottom,imageRight:image.right,bookTop:book.top,bookLeft:book.left,overflow:document.documentElement.scrollWidth>innerWidth+1};
+     });
+     assert.equal(geometry.overflow,false,'Event detail horizontal overflow');
+     assert.ok(geometry.width<=1120.5&&geometry.headingBottom<=geometry.imageTop+1,'Page reading width/heading order');
+     if(width>=900){assert.ok(geometry.imageRight<=geometry.bookLeft+1&&Math.abs(geometry.imageTop-geometry.bookTop)<=2,'Wide event columns overlap or are misaligned: '+JSON.stringify(geometry));}
+     else assert.ok(geometry.imageBottom<=geometry.bookTop+1,'Phone/tablet cover and booking overlap');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-event-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png'});
+     const save=root.locator('button[aria-label="Save"]').first();
+     await save.click();
+     await expect(root.locator('button[aria-label="Remove from saved"]').first()).toHaveAttribute('aria-pressed','true');
+     await p.reload();
+     await expect(root.locator('button[aria-label="Remove from saved"]').first()).toHaveAttribute('aria-pressed','true');
+     await root.getByRole('button',{name:'Share',exact:true}).click();
+     const sharing=p.getByRole('dialog',{name:'Share event'});
+     await expect(sharing).toBeVisible();
+     await expect(sharing.getByRole('textbox',{name:'Share message'})).toHaveValue(/Board Games & Chai/);
+     await sharing.getByRole('button',{name:'Close share dialog'}).click();
+     await expect(sharing).toBeHidden();
+     await expect(root.getByRole('heading',{name:'About the meetup'})).toBeVisible();
+     await root.getByRole('button',{name:'Read more',exact:true}).click();
+     await expect(root.locator('#event-intro')).toContainText('Final details are shared after confirmation.');
+     const agenda=root.locator('#unfolds');
+     await expect(agenda).not.toHaveAttribute('open','');
+     await agenda.locator('summary').click();
+     await expect(agenda).toHaveAttribute('open','');
+     await expect(agenda).toContainText('Wrap up together');
+     await expect(root.locator('#host')).toContainText('Fixture Host');
+     await expect(root.locator('#going')).toHaveAttribute('open','');
+     await expect(root.locator('#going')).toContainText('Only profile photos are shown');
+     const where=root.locator('#where');
+     await expect(where).toContainText('Exact meeting point');
+     await expect(where.getByRole('link',{name:/View the public location in Google Maps/})).toHaveAttribute('href',/google.com\/maps/);
+     await expect(where.getByText('Area map',{exact:true})).toBeVisible();
+     const instructions=root.locator('#before');
+     await expect(instructions).toContainText('Arrive 10 minutes early');
+     const confirmation=instructions.locator('details').filter({hasText:'How does my seat get confirmed?'});
+     await confirmation.locator('summary').click();
+     await expect(confirmation).toContainText('There is no booking fee.');
+     await instructions.locator('details').filter({hasText:'Where’s my QR pass?'}).locator('summary').click();
+     await expect(instructions).toContainText('show the QR at check-in');
+     const related=root.locator('details').filter({has:p.locator('summary').filter({hasText:'More plans to try'})}).last();
+     await expect(related.locator('summary').filter({hasText:'More plans to try'})).toBeVisible();
+     await related.locator('summary').filter({hasText:'More plans to try'}).click();
+     await expect(related.getByRole('link',{name:'Explore all →'})).toBeVisible();
+     const dates=root.locator('[aria-labelledby="more-dates-heading"]');
+     await expect(dates.getByRole('link').first()).toHaveAttribute('href',/event\/\?id=ui-audit-demo-1005/);
+     // While the card and footer are out of view, the floating booking link is
+     // available. It returns to the single form and then hides; no seat request.
+     await p.evaluate(()=>{const b=document.querySelector('#book');window.scrollTo({top:b.getBoundingClientRect().bottom+scrollY+24,behavior:'instant'});});
+     const bar=root.locator('.mobile-book');
+     await expect(bar).toHaveAttribute('aria-hidden','false');
+     await expect.poll(()=>bar.evaluate(el=>{const b=el.getBoundingClientRect(),a=el.querySelector('a').getBoundingClientRect(),p=el.firstElementChild.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight&&p.right<=a.left+1&&a.height>=44&&el.scrollWidth<=el.clientWidth+1;}),{message:'Floating booking shortcut overlaps or overflows'}).toBe(true);
+     await bar.locator('a[href="#book"]').click();
+     await expect(p).toHaveURL(/#book$/);
+     await expect(bar).toHaveAttribute('aria-hidden','true');
+     await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+     await expect(bar).toHaveAttribute('aria-hidden','true');
+     await expect(root.locator('#book')).toHaveCount(1);
+     assert.deepEqual(errors.filter(e=>!e.includes('ResizeObserver loop completed')),[],'Event detail page errors');
+   }finally{await ctx.close()}
+ });
+ for(const width of [390,1366]) await check('Simple event full and closed booking states at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'event-detail');
+   try{
+     const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     await p.goto(new URL('event/?id=ui-audit-demo-986',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('[data-simple-event-detail]'),book=root.locator('#book');
+     await expect(book).toContainText('₹499',{timeout:20000});
+     await expect(book).toContainText('Women only');
+     await expect(book).toContainText('Waitlist open');
+     await expect(book).toContainText('₹0 due now');
+     await expect(book.getByRole('button',{name:'Log in to join the waiting list'})).toBeVisible();
+     await expect(book.getByRole('link',{name:'Refund rules'})).toBeVisible();
+     assert.ok(await book.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Paid booking card overflows');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-event-full-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     await p.goto(new URL('event/?id=ui-audit-demo-987',base).href,{waitUntil:'domcontentloaded'});
+     await expect(book).toContainText('Registration closed',{timeout:20000});
+     await expect(book.locator('#booking-form')).toHaveCount(0);
+     await expect(book.getByRole('link',{name:/See what's on/})).toBeVisible();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   }finally{await ctx.close()}
+ });
+ for(const width of [390,1366]) await check('Protected BollyTech event layout at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'event-special');
+   try{
+     const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     const ref=local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226';
+     await p.goto(new URL('event/?id='+ref,base).href,{waitUntil:'domcontentloaded'});
+     const book=p.locator('#book');
+     await expect(book.getByText('Choose your pass',{exact:true})).toBeVisible({timeout:20000});
+     await expect(p.locator('[data-simple-event-detail]')).toHaveCount(0);
+     await expect(book.getByRole('radio')).toHaveCount(3);
+     await expect(p.locator('.ev-hero img')).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/protected-bollytech-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
    }finally{await ctx.close()}
  });
  if(!landingOnly) {
