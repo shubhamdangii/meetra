@@ -73,7 +73,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
         const plan = (id,city_slug,title,day,category='games') => {
-          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((landing==='schedule'?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
+          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
             starts_at:date+'T12:00:00Z',ends_at:date+'T14:00:00Z',event_type:'Boards & Chai'};
         };
@@ -83,6 +83,15 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
+        if(landing==='explore'){
+          sample.custom_plans=[
+            {...plan(985,'ahmedabad','Board Games & Chai',0),tags:['Come Alone Club']},
+            {...plan(1005,'ahmedabad','Board Games & Chai',9),tags:['Come Alone Club']},
+            {...plan(1000,'ahmedabad','Tomorrow dinner',1,'food'),price:499,price_type:'per person',area:'Bodakdev',audience:'women'},
+            ...Array.from({length:7},(_,i)=>plan(1100+i,'ahmedabad','City plan '+(i+2),i+2,'sports')),
+            plan(1200,'jaipur','Jaipur meetup',1),plan(1201,'ahmedabad','Already ended',-1),
+          ];
+        }
         if(landing==='details'){
           sample.custom_plans=[
             {...plan(985,'ahmedabad','Board Games & Chai',2),blurb:'Meet new people over a table game.',host_id:12,host_name:'Fixture Host',verified:true},
@@ -524,10 +533,20 @@ try {
      await expect(exploreCards.first().locator('[data-ticket-perforation]')).toHaveCount(1);
      await expect(exploreCards.first().locator('.dbadge')).toHaveCount(0);
      await expect(exploreCards.first().locator('.card-link')).toBeVisible();
-     assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
-       const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-       return cover.right<=body.left+1&&body.right<=date.left+1;
-     })),'Explore ticket photo, details and date must have separate columns');
+     if(width<768) {
+       await expect(page.locator('.explore[data-simple-explore]')).toBeVisible();
+       await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
+       await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
+       assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
+         const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect();
+         return cover.right<=body.left+1&&Math.abs(cover.width-cover.height)<=2;
+       })),'Explore phone rows must have separate, square cover and detail columns');
+     } else {
+       assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
+         const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
+         return cover.right<=body.left+1&&body.right<=date.left+1;
+       })),'Explore ticket photo, details and date must have separate columns');
+     }
      assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore ticket overflow');
      if(compactDesktop){
        const sizes=await exploreCards.evaluateAll(cards=>cards.map(card=>{
@@ -651,6 +670,118 @@ try {
      await expect(page.locator('#request-plan')).toHaveCount(0);
      await expect(page.locator('#deck .landing-carousel')).toHaveCount(0);
      await expect(page.locator('#weekly-schedule .week-event-link')).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
+ // Phone Explore has the same URL filters, source records and event actions.
+ for(const width of [320,390,430,768,1366]) await check('Simple Explore discovery at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<1024,1,'explore');
+   try{
+     const p=await ctx.newPage();
+     await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     const errors=[]; p.on('pageerror',e=>errors.push(e.message));
+     await p.goto(new URL('events/',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('.explore');
+     const cards=root.locator('.x-grid .card');
+     await expect(cards.first()).toBeVisible({timeout:20000});
+     const quick=p.getByRole('group',{name:'Quick category filters'});
+     if(width>=768){
+       await expect(root).not.toHaveAttribute('data-simple-explore','');
+       await expect(root.locator('.x-hero p')).toBeVisible();
+       await expect(quick.getByRole('button',{name:'Come Alone Club'})).toBeVisible();
+       await expect(quick.getByRole('button',{name:'My tribe'})).toBeVisible();
+       await expect(cards.first().locator('[data-ticket-date]')).toBeVisible();
+       await expect(root.locator('[data-explore-day]')).toHaveCount(0);
+       return;
+     }
+     await expect(root).toHaveAttribute('data-simple-explore','');
+     await expect(root.locator('.x-hero p')).toBeHidden();
+     await expect(quick.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
+     await expect(quick.getByRole('button',{name:'Come Alone Club'})).toHaveCount(0);
+     await expect(quick.getByRole('button',{name:'My tribe'})).toHaveCount(0);
+     await expect(quick.getByRole('button',{name:'Free booking'})).toHaveCount(0);
+     const groups=root.locator('[data-explore-day]');
+     await expect(groups).toHaveCount(7);
+     await expect(groups.first().locator('h2')).toHaveText('Today Wed 30 Dec');
+     await expect(groups.nth(1).locator('h2')).toHaveText('Tomorrow Thu 31 Dec');
+     await expect(groups.nth(2).locator('h2')).toHaveText('Friday 1 Jan');
+     await expect(cards.first()).toContainText('Also Fri 8 Jan');
+     await expect(cards.first().locator('[data-ticket-date]')).toBeHidden();
+     await expect(cards.first().locator('.save-btn')).toBeVisible();
+     assert.ok(await cards.first().evaluate(card=>{
+       const save=card.querySelector('.save-btn').getBoundingClientRect(), action=card.querySelector('.x-card-action').getBoundingClientRect();
+       return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
+     }),'Save and detail hit targets overlap');
+     await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+       await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
+     await p.getByRole('button',{name:'Show more plans'}).click();
+     await expect(groups).toHaveCount(9);
+     await expect(cards.last()).toContainText('City plan 8');
+     await expect(root).not.toContainText(/Jaipur meetup|Already ended/);
+     const save=cards.first().locator('.save-btn');
+     await save.click();
+     await expect(save).toHaveAttribute('aria-pressed','true');
+     // Reload tests persisted local save, without any real account or server writes.
+     await p.reload();
+     await expect(cards.first().locator('.save-btn')).toHaveAttribute('aria-pressed','true');
+     await quick.getByRole('button',{name:'Food & cafés'}).click();
+     await expect(p).toHaveURL(/cat=food/);
+     await expect(cards).toHaveCount(1);
+     await expect(cards.first()).toContainText('Tomorrow dinner');
+     await expect(cards.first()).toContainText('₹499');
+     await expect(cards.first().locator('.event-audience')).toBeVisible();
+     await quick.getByRole('button',{name:'All',exact:true}).click();
+     await expect(p).not.toHaveURL(/cat=/);
+     const search=p.getByRole('searchbox',{name:'Search plans'});
+     await search.fill('Tomorrow dinner');
+     await expect(cards).toHaveCount(1);
+     await search.fill('not a real plan');
+     await expect(p.getByRole('heading',{name:'No meetups match these filters.'})).toBeVisible();
+     await p.getByRole('button',{name:'Clear search',exact:true}).first().click();
+     await expect(cards.first()).toBeVisible();
+     const calendar=p.getByRole('button',{name:'Choose a date',exact:true});
+     await calendar.click();
+     const panel=p.getByRole('dialog',{name:'Filters'});
+     await expect(panel).toBeVisible();
+     await expect(panel.getByRole('button',{name:'Close filters'})).toBeFocused();
+     await p.keyboard.press('Escape');
+     await expect(calendar).toBeFocused();
+     await calendar.click();
+     const select=panel.getByRole('combobox',{name:'Choose a specific date'});
+     await expect(select.locator('option')).toHaveCount(29);
+     await select.selectOption({index:2});
+     await expect(p).toHaveURL(/date=/);
+     await panel.getByRole('button',{name:/Show 1 date/}).click();
+     await expect(cards).toHaveCount(1);
+     await expect(cards.first()).toContainText('Tomorrow dinner');
+     await p.locator('.x-active').getByRole('button',{name:'Clear all',exact:true}).click();
+     const filter=p.locator('.x-filter-btn');
+     await filter.click();
+     await panel.getByRole('button',{name:'Free booking',exact:true}).click();
+     await expect(p).toHaveURL(/price=free/);
+     await panel.getByRole('button',{name:'Come Alone Club',exact:true}).click();
+     await expect(p).toHaveURL(/solo=1/);
+     await panel.getByRole('button',{name:'My tribe',exact:true}).click();
+     await expect(p).toHaveURL(/tribe=1/);
+     await expect(panel.getByRole('button',{name:'My tribe',exact:true})).toHaveAttribute('aria-pressed','true');
+     await panel.getByRole('button',{name:'My tribe',exact:true}).click();
+     await expect(p).not.toHaveURL(/tribe=/);
+     await panel.getByRole('button',{name:/Show \d+ dates?/}).click();
+     await expect(cards).toHaveCount(1);
+     await expect(cards.first()).toContainText('Board Games & Chai');
+     await p.locator('.x-active').getByRole('button',{name:'Clear all',exact:true}).click();
+     await p.getByRole('tab',{name:'Map view'}).click();
+     await expect(p).toHaveURL(/view=map/);
+     await expect(cards).toHaveCount(0);
+     await p.getByRole('tab',{name:'List view'}).click();
+     await expect(cards.first()).toBeVisible();
+     await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+     assert.ok(await cards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore card overflow');
+     assert.deepEqual(errors.filter(e=>!e.includes('ResizeObserver loop completed')),[],'Browser page errors');
+     // Event detail destination remains the existing route; do not request a seat.
+     await cards.first().locator('.card-link').click();
+     await expect(p).toHaveURL(/event\/\?id=ui-audit-demo-985/);
    }finally{await ctx.close()}
  });
  if(!landingOnly) {
