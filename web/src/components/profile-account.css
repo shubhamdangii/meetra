@@ -77,8 +77,10 @@
   font-size:14px;line-height:1.4;box-shadow:none;box-sizing:border-box;
 }
 #main .auth-wrap.login-layout .auth-card .provider-google{color:var(--ink);background:#fff;border-color:#7186a0}
-#main .auth-wrap.login-layout .auth-card .provider.wa{background:#fff;color:#14683a;border-color:#7186a0}
+#main .auth-wrap.login-layout .auth-card .provider.wa{background:#128c4a;color:#fff;border-color:#107b41}
 #main .auth-wrap.login-layout .auth-card .provider:not(:disabled):hover{background:#f6faff;border-color:var(--olive);transform:none;box-shadow:none}
+#main .auth-wrap.login-layout .auth-card .provider.wa:not(:disabled):hover{background:#107b41;color:#fff;border-color:#107b41}
+.login-layout .login-whatsapp-alternative{margin-top:16px;width:100%}
 .login-layout .provider:disabled{opacity:.6}
 .login-layout .or{font-size:12px;margin:16px 0 12px;gap:10px;color:var(--muted)}
 .login-layout .or::before,.login-layout .or::after{background:var(--bd)}

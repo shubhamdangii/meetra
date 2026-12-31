@@ -420,7 +420,7 @@ function TabBar({ active, compact = false }: { active: string; compact?: boolean
 }
 
 /** Phone menu (☰): everything that isn't in the tab bar. */
-function MobileMenu({ compact = false, hideOnPhone = false }: { compact?: boolean; hideOnPhone?: boolean }) {
+function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = false }: { compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
   const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
@@ -469,7 +469,7 @@ function MobileMenu({ compact = false, hideOnPhone = false }: { compact?: boolea
   ];
   return (
     <>
-      <button ref={trigger} type="button" className={compact ? "mg-floating-menu" : "menu-btn"} aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} />{compact && <b>Menu</b>}</button>
+      <button ref={trigger} type="button" className={compact && !headerTrigger ? "mg-floating-menu" : "menu-btn"} aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} />{compact && !headerTrigger && <b>Menu</b>}</button>
       {mounted && createPortal(<AnimatePresence>
         {open && (
           <motion.div className={`sheet-bg${compact ? " mg-floating-menu-overlay" : ""}`} initial={compact && reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={compact && reduce ? { duration: 0 } : undefined} onClick={() => setOpen(false)}>
@@ -711,7 +711,7 @@ export function Header() {
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {home && <Link prefetch={false} href="/saved/" className="home-plans"><Icon d={I.plans} />My plans</Link>}
             <div className="mg-account-slot"><AccountSlot /></div>
-            <MobileMenu hideOnPhone={compact} />
+            <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />
           </div>
         </div>
       </header>

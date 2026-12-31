@@ -6,11 +6,12 @@ import isolation from '../tests/regression/mobile-isolation.test.cjs';
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import { runSimpleCustomerChecks } from './simple-customer-checks.mjs';
 // Optional disposable server for CI: serve the exact exported staging files.
 let server;
 let base = process.env.UI_AUDIT_BASE || 'http://localhost:3100/meetra-staging/';
 if(process.env.UI_AUDIT_SERVE==='1'){
-  const root=resolve('out');
+  const root=resolve(process.env.UI_AUDIT_EXPORT || 'out');
   const prefix=process.env.NEXT_PUBLIC_BASE_PATH??'/meetra-staging';
   const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.txt':'text/plain','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.ico':'image/x-icon'};
   server=createServer(async(req,res)=>{
@@ -33,7 +34,7 @@ const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
 const landingOnly = process.argv.includes('--landing-only');
 const safari = process.env.UI_AUDIT_BROWSER === 'webkit';
-const browser = await (safari ? webkit : chromium).launch({headless:process.env.UI_AUDIT_HEADED !== '1',...(!safari && process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {})}).catch(error=>{server?.close();throw error;});
+const browser = await (safari ? webkit : chromium).launch({...(!safari && process.env.UI_AUDIT_WINDOWS_DPI === '1' ? {args:['--force-device-scale-factor=1']} : {}),headless:process.env.UI_AUDIT_HEADED !== '1',...(!safari && process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {})}).catch(error=>{server?.close();throw error;});
 const local = u.pathname === '/meetra/';
 const failures = [];
 async function check(label, fn) {
@@ -349,7 +350,7 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-navigation-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      assert.ok(c.x+c.width<=l.x+1&&l.x+l.width<=a.x+1,'Header overlap: '+JSON.stringify({c,l,a}));
      assert.ok(Math.abs(l.x+l.width/2-width/2)<2,'Wordmark center');
-     assert.ok([c,l,a,n,m].every(r=>r.height>=44&&r.width>=44),'44px touch targets');
+     assert.ok([c,l,a,n,m].every(r=>r.height>=44&&r.width>=44),'44px touch targets '+JSON.stringify({city:c,logo:l,account:a,plans:n,menu:m}));
      assert.ok(h.height<=86,'Compact header exceeds 86px: '+h.height);
      assert.ok(await city.evaluate(e=>[...e.querySelectorAll('.city-part')].every(part=>part.getBoundingClientRect().height<=22)),'City names must not break mid-word');
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Phone overflow');
@@ -499,6 +500,7 @@ try {
      }finally{await ctx.close()}
    }
  });
+ await runSimpleCustomerChecks({check,context,open,expect,assert});
  for (const width of [320,360,390,430,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
    try {
@@ -529,7 +531,7 @@ try {
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
          const firstLink=grid.getByRole('link',{name:'Discover by swiping',exact:true});
          await expect(firstLink).toHaveCSS('font-size','13px');
-         await expect(firstLink).toHaveCSS('min-height','36px');
+         await expect(firstLink).toHaveCSS('min-height','32px');
          const sections=await grid.locator(':scope > div').evaluateAll(rows=>rows.filter(r=>r.getBoundingClientRect().width).map(r=>({width:r.getBoundingClientRect().width,parent:r.parentElement.getBoundingClientRect().width,display:getComputedStyle(r).display,wrap:getComputedStyle(r).flexWrap})));
          assert.equal(sections.length,4);
          assert.ok(sections.every(r=>r.width>=r.parent-2&&r.display==='flex'&&r.wrap==='wrap'),'Footer groups must be full-width horizontal link rows');
@@ -649,7 +651,7 @@ try {
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
      await expect(schedule).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
      await expect(schedule.locator('.week-day-heading').first()).toHaveCSS('background-color','rgb(234, 242, 252)');
-     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
+     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(220, 228, 239)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
      await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
      await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
      await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
@@ -660,7 +662,7 @@ try {
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
-     assert.ok(geometry.ordered&&geometry.perforation===(width<768?'dotted':'none'),'Incorrect responsive ticket structure: '+JSON.stringify(geometry));
+     assert.ok(geometry.ordered&&geometry.perforation==='none','Plain plan rows must retain their image/detail columns: '+JSON.stringify(geometry));
      assert.ok(geometry.stub>=57&&geometry.stub<=89,'Compact cover width changed: '+JSON.stringify(geometry));
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=108)),'Homepage tickets are oversized: '+JSON.stringify(geometry));
 
@@ -703,11 +705,11 @@ try {
      await expect(page.locator('.explore[data-simple-explore]')).toBeVisible();
      await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
      if(width<768){
-       await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeVisible();
-       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');
-       await expect(exploreCards.first()).toHaveCSS('border-top-left-radius','17px');
+       await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
+       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(220, 228, 239)');
+       await expect(exploreCards.first()).toHaveCSS('border-top-left-radius','12px');
        const cutout=await exploreCards.first().evaluate(el=>getComputedStyle(el,'::before').content);
-       assert.notEqual(cutout,'none','Explore ticket is missing its curved cutout');
+       assert.equal(cutout,'none','Explore cards must not have ticket cutouts');
      }else await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
      assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
        const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect();
@@ -1685,9 +1687,9 @@ try {
      await expect(p.locator('.people-strip,.feed-row,.side-stories,.feed-end')).toHaveCount(0);
      if (width===390 || width===1366) {
        await p.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
-       const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions'});
-       await expect(dismiss).toBeVisible({timeout:7500});
-       await dismiss.click();
+       const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true});
+       await expect(dismiss).toHaveCount(0);
+       await expect(p.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0);
        await expect(p.locator('body')).not.toHaveCSS('overflow','hidden');
      }
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

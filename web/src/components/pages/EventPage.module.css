@@ -3,7 +3,7 @@
   align-items: center;
 }
 .toolbar { justify-content: space-between; gap: 6px; padding: 10px 0 12px; }
-.toolbar nav { padding: 0; gap: 5px; font-size: 13px; }
+.toolbar nav { padding: 0; gap: 5px; font-size: 13px; align-items: center; }
 .actions { gap: 6px; flex-shrink: 0; }
 .actions button { min-height: 44px; min-width: 44px; padding: 7px 12px; gap: 5px; font-size: 13px; }
 .heading:global(.ev-head) { margin-bottom: 16px; overflow-wrap: anywhere; }

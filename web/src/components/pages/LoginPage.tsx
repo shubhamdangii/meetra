@@ -189,11 +189,11 @@ export default function LoginPage() {
                 <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
                 <h1>Log in or sign up</h1>
                 <p className="login-intro">Request seats, manage your plans and view your passes.</p>
-                {(CONFIG.loginWithGoogle || showWa) && <div className="login-providers">
+                {CONFIG.loginWithGoogle && <div className="login-providers">
                   {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                  {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 </div>}
-                {auth.enabled && <>{(CONFIG.loginWithGoogle || showWa) && <div className="or">or use email</div>}<EmailBox /></>}
+                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
+                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa login-whatsapp-alternative" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
               </motion.section>
             ) : (

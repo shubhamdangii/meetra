@@ -1,0 +1,38 @@
+// Read-only UI regressions for Shubham's simpler customer interface.
+export async function runSimpleCustomerChecks({check,context,open,expect,assert}) {
+  const shot=async(p,name,width)=>{if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-customer-'+name+'-'+width+'.png',animations:'disabled',scale:'css'});};
+  for(const width of [320,390]) {
+    const run=async(name,fn)=>check('Simple customer '+name+' at '+width+'px',async()=>{const ctx=await context(width,true,true,1,true);try{await fn(ctx)}finally{await ctx.close()}});
+    await run('plain cards',async ctx=>{
+      const p=await open(ctx,'');const card=p.locator('#main [data-ticket-card="week"]').first();await expect(card).toBeVisible();await shot(p,'cards',width);
+      for(const pseudo of ['::before','::after'])assert.equal(await card.evaluate((e,p)=>getComputedStyle(e,p).content,pseudo),'none','Plan cards must not have ticket cutouts');
+      await expect(card.locator('[data-ticket-body]')).toHaveCount(1);assert.equal(await card.locator('[data-ticket-body]').evaluate(e=>getComputedStyle(e,'::before').content),'none');
+      await p.goto(new URL('events/',p.url()).href);const rows=p.locator('#main [data-program-ticket]');await expect(rows.first()).toBeVisible();
+      assert.equal(await rows.first().evaluate(e=>getComputedStyle(e,'::before').content),'none');await expect(rows.first().locator('[data-ticket-perforation]')).toBeHidden();
+      assert.ok(await rows.evaluateAll(es=>es.every(e=>e.scrollWidth<=e.clientWidth+1)),'Plain card content must fit');
+    });
+    await run('breadcrumb alignment',async ctx=>{
+      const p=await open(ctx,'event/?id=ui-audit-demo-985');const crumb=p.getByRole('navigation',{name:'Breadcrumb'});await expect(crumb).toBeVisible();await shot(p,'breadcrumb',width);
+      const separator=crumb.locator('[aria-hidden="true"]');await expect(separator).toHaveText('/');
+      const centers=await crumb.locator('a,span').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return r.y+r.height/2}));assert.ok(Math.max(...centers)-Math.min(...centers)<=2,'Breadcrumb separator and links must share a centerline');
+    });
+    await run('no hanging gift',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main #deck')).toBeVisible();await shot(p,'home',width);await expect(p.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0)});
+    await run('no random scroll popup',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main [data-ticket-card="week"]').first()).toBeVisible();await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(1200);await expect(p.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true})).toHaveCount(0);await expect(p.locator('dialog[open]')).toHaveCount(0)});
+    await run('green WhatsApp below email login',async ctx=>{
+      const p=await open(ctx,'login/#whatsapp-test');const wa=p.getByRole('button',{name:'Continue with WhatsApp',exact:true});await expect(wa).toBeVisible();await shot(p,'login',width);
+      await expect(wa).toHaveCSS('background-color','rgb(18, 140, 74)');await expect(wa).toHaveCSS('color','rgb(255, 255, 255)');
+      const button=await wa.boundingBox(),email=await p.locator('.email-box').boundingBox();assert.ok(button.y>=email.y+email.height,'WhatsApp belongs below the email login form');
+      await wa.scrollIntoViewIfNeeded();await shot(p,'whatsapp',width);
+    });
+    await run('current login menu',async ctx=>{
+      const p=await open(ctx,'login/');await p.locator('header').getByRole('button',{name:'Menu',exact:true}).tap();const dialog=p.getByRole('dialog',{name:'More',exact:true});await expect(dialog).toBeVisible();await shot(p,'login-menu',width);
+      await expect(dialog).toHaveClass(/mg-floating-menu-panel/);assert.ok((await dialog.boundingBox()).width<=260,'Login must use the same narrow current menu');await expect(dialog.locator('.sheet-grab')).toHaveCount(0);await p.getByRole('button',{name:'Close menu',exact:true}).tap();await expect(dialog).toHaveCount(0);
+    });
+    await run('joined compact footer',async ctx=>{
+      const p=await open(ctx,'login/');const footer=p.locator('footer.site-footer');await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
+      const geo=await p.evaluate(()=>({main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');
+      await expect(footer.getByRole('link',{name:'Discover by swiping',exact:true})).toHaveCSS('min-height','32px');
+    });
+  }
+  await check('Simple customer public operator is Shubham at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await p.close()}}finally{await ctx.close()}});
+}

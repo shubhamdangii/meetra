@@ -159,9 +159,9 @@
 @media(max-width:767px) {
   .footer .mobileSlogan,.footer .footLinks > .brandPanel {display:none}
   .footer .footLinks:global(.foot-grid) {grid-template-columns:minmax(0,1fr);gap:0}
-  .footer .footLinks > div:not(.brandPanel) {display:flex;flex-wrap:wrap;align-items:center;gap:3px 20px;padding:16px 0;border-bottom:1px solid #dce4ef}
+  .footer .footLinks > div:not(.brandPanel) {display:flex;flex-wrap:wrap;align-items:center;gap:1px 16px;padding:10px 0;border-bottom:1px solid #dce4ef}
   .footer:global(.site-footer) .footLinks :global(.foot-heading) {flex:0 0 100%;font-size:14px;margin:0 0 8px}
-  .footer .footLinks > div:not(.brandPanel) > :is(a,:global(.foot-soon)),.footer .cityLink {display:inline-flex;align-items:center;width:auto;min-height:36px;margin:0;padding:4px 0;font-size:13px;color:#63738a}
+  .footer .footLinks > div:not(.brandPanel) > :is(a,:global(.foot-soon)),.footer .cityLink {display:inline-flex;align-items:center;width:auto;min-height:32px;margin:0;padding:3px 0;font-size:13px;color:#63738a}
   .footer .footLinks > div:not(.brandPanel) > :global(.foot-soon) {flex-wrap:wrap;gap:5px}
   .footer .footLinks > div:not(.brandPanel) > :global(.foot-soon) small {font-size:10px}
   .footer .mobileLegal {display:block;flex:0 0 100%;margin-top:4px}

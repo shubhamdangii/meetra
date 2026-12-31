@@ -1,0 +1,28 @@
+/* Owner-requested simpler customer cards and joined phone footer. */
+@media(max-width:767px) {
+  body:has(header.site-header[data-customer-ui]) #main + footer.site-footer:has(.foot-grid) {
+    margin-top:0;padding-top:0;border-top:0;background:#f2f5fa;
+  }
+  #main .auth-wrap.login-layout {padding-bottom:12px}
+  body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {
+    border:1px solid #dce4ef;border-radius:12px;background:#fff;box-shadow:none;
+  }
+  body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::before,
+  body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::after,
+  body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-body]::before {content:none;border:0}
+  body:has(header.site-header[data-customer-ui]) #main .explore[data-simple-explore] .x-grid > .card[data-program-ticket],
+  body:has(header.site-header[data-customer-ui]) #main .explore[data-simple-explore] .x-grid > .card[data-program-ticket]:hover {
+    border:1px solid #dce4ef;border-radius:12px;box-shadow:none;
+  }
+  body:has(header.site-header[data-customer-ui]) #main .explore[data-simple-explore] .x-grid > .card[data-program-ticket]::before,
+  body:has(header.site-header[data-customer-ui]) #main .explore[data-simple-explore] .x-grid > .card[data-program-ticket]::after {content:none;border:0}
+  body:has(header.site-header[data-customer-ui]) #main .explore[data-simple-explore] .x-grid [data-ticket-perforation] {display:none}
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid > .card {border:1px solid #dce4ef;border-radius:12px;box-shadow:none}
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid > .card::before,
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid > .card::after {content:none;border:0}
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid > .card > .card-body {border-left:0}
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid .cf-price {background:transparent;border:0;padding:0}
+  body:has(header.site-header[data-customer-ui]) #main [data-simple-event-detail] details > .grid .card-foot {border-top:0}
+  #main .simple-plans .yp-simple-header::after {content:none;border:0}
+  #main .simple-plans .plan-row,#main .simple-plans .yp-history .plan-row.is-past {border:1px solid #dce4ef;border-radius:12px}
+}
