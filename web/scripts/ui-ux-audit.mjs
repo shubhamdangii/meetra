@@ -177,37 +177,27 @@ try {
      const home=p.locator('[data-ticket-card="week"]').filter({hasText:'Long Evening Creative Workshop'});
      await expect(home).toBeVisible({timeout:20000});
      const free=p.locator('[data-ticket-card="week"]').filter({hasText:'Board Games & Chai'});
-     if(width>=768) {
-     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Pay after approval','Make a colorful keepsake','Join the waitlist']) await expect(home).toContainText(label);
-     for(const label of ['Free booking','Venue expenses may apply','Fixture Host','3 booked','7 seats left']) await expect(free).toContainText(label);
-     } else {
-       await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
-       await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
-       await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
-       await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
-       await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
-       for(const card of [home,free]){
-         for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
-         for(const selector of ['.week-event-title','[data-week-mobile-meta]','[data-week-mobile-status]']){
-           const line=card.locator(selector);
-           await expect(line).toBeVisible();
-           const style=await line.evaluate(e=>({ws:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
-           assert.equal(style.ws,'nowrap');
-           assert.ok(style.h<=style.line+style.padding+2,'Card detail wraps: '+selector);
-         }
+     await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
+     await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
+     await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
+     await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+     await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
+     for(const card of [home,free]){
+       for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
+       for(const selector of ['.week-event-title','[data-week-mobile-meta]','[data-week-mobile-status]']){
+         const line=card.locator(selector);
+         await expect(line).toBeVisible();
+         const style=await line.evaluate(e=>({ws:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
+         assert.equal(style.ws,'nowrap');
+         assert.ok(style.h<=style.line+style.padding+2,'Card detail wraps: '+selector);
        }
-     }
-     if(width>=768) for(const card of [home,free]) {
-       await expect(card.locator('[data-week-mobile-meta]')).toBeHidden();
-       await expect(card.locator('[data-week-mobile-status]')).toBeHidden();
-       await expect(card.locator('[data-ticket-date]')).toBeVisible();
      }
 
      await expect(home.locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
      for(const card of [home,free]){
        const g=await card.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,h:e.getBoundingClientRect().height}));
        assert.equal(g.overflow,false,'Homepage ticket clipped');
-       if(width>=900)assert.ok(g.h<=184,'Desktop detailed ticket is oversized: '+g.h);
+       assert.ok(g.h<=108,'Compact homepage ticket is oversized: '+g.h);
      }
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await home.scrollIntoViewIfNeeded();await home.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-home-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const ex=await open(ctx,'events/');
@@ -217,6 +207,7 @@ try {
      await expect(paid.locator('.save-btn')).toBeVisible();
      await expect(paid.locator('.card-link')).toBeVisible();
      assert.ok(await paid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Explore ticket clipped');
+     assert.ok(await paid.evaluate(e=>e.getBoundingClientRect().height<=125),'Explore ticket is oversized');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const plans=await open(ctx,'saved/');
      await plans.getByRole('button',{name:/^Saved/}).click();
@@ -523,31 +514,27 @@ try {
      const geometry=await rows.first().evaluate(card=>{
        const r=card.getBoundingClientRect(),stub=card.querySelector('.week-event-image').getBoundingClientRect();
        const title=card.querySelector('.week-event-title').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&(matchMedia('(max-width:767px)').matches?title.right<=r.right+1:title.right<=date.left+1&&date.right<=r.right+1),perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
+       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
      assert.ok(geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
-     if(compactDesktop){
-       assert.ok(geometry.stub>=118&&geometry.stub<=122&&geometry.width<=742,'Desktop ticket width/stub must remain compact: '+JSON.stringify(geometry));
-       assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=155)),'Desktop homepage tickets are oversized: '+JSON.stringify(geometry));
-     }else{
-       assert.ok(geometry.photo>=.22&&geometry.photo<=.34,'Mobile or touch tablet ticket proportions changed: '+JSON.stringify(geometry));
-     }
+     assert.ok(geometry.stub>=57&&geometry.stub<=89,'Compact cover width changed: '+JSON.stringify(geometry));
+     assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=108)),'Homepage tickets are oversized: '+JSON.stringify(geometry));
 
      await expect(rows.first()).toContainText('Free booking');
      await expect(rows.first()).toContainText('Riverfront');
      await rows.first().scrollIntoViewIfNeeded();
      await expect.poll(()=>rows.first().locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-     if(width<768){
+     {
        await expect(rows.first().locator('[data-week-mobile-meta]')).toContainText('Today, 1:30 pm · Free booking · Riverfront');
        await expect(rows.nth(2).locator('[data-week-mobile-meta]')).toContainText('Tomorrow, 5:30 pm');
        await expect(rows.last().locator('[data-week-mobile-meta]')).toContainText('5 Jan, 5:30 pm');
        await expect(rows.nth(1).locator('[data-week-mobile-repeat]')).toHaveText('Also 5 Jan and 7 Jan');
        await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
        await expect(rows.first().locator('[data-week-mobile-repeat]')).toBeHidden();
-     }else await expect(schedule.locator('.week-event-status').nth(1)).toContainText('3 booked');
+     }
      await page.locator('.people-toggle button').first().click();
      await expect(page.locator('.people-strip .story-note')).toHaveCount(4);
      await expect(page.locator('.people-strip')).toContainText('Morning meetup');
@@ -735,6 +722,14 @@ try {
        return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
      }),'Save and detail hit targets overlap');
      await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
+     assert.ok(await cards.first().evaluate(card=>{
+       const selectors='.event-card-heading h3,.event-card-heading .when,.card-place,.card-body > small,.card-event-status,.solo-event-label,.event-audience,.cf-price,.card-stats';
+       return Array.from(card.querySelectorAll(selectors)).filter(e=>e.getBoundingClientRect().height>0).every(e=>{
+         const s=getComputedStyle(e),r=e.getBoundingClientRect();
+         const pad=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom);
+         return (s.whiteSpace==='nowrap'||s.display==='flex'&&s.flexWrap==='nowrap')&&r.height<=parseFloat(s.lineHeight)+pad+3;
+       });
+     }),'Explore ticket has a wrapped text row');
      if(width>=768){
        const layout=await cards.first().evaluate(card=>{
          const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
