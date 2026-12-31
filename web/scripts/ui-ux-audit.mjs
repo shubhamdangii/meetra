@@ -1075,6 +1075,140 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/protected-bollytech-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
    }finally{await ctx.close()}
  });
+ // Login runs in the normal staging browser gate. All external requests in these
+ // fixture contexts are intercepted; no real account, email or WhatsApp is used.
+ for (const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1366,false],[1797,false]]) await check('Simple login layout and validation at '+width+'px',async()=>{
+   const ctx=await context(width,true,touch);
+   try {
+     const p=await ctx.newPage(),errors=[];
+     p.on('pageerror',error=>errors.push(error.message));
+     const response=await p.goto(new URL('login/',base).href,{waitUntil:'domcontentloaded',timeout:30000});
+     assert.ok(response?.ok());
+     const card=p.locator('.login-layout .auth-card');
+     await expect(card.getByRole('heading',{name:'Log in or sign up',exact:true})).toBeVisible({timeout:15000});
+     await expect(card.locator('.login-intro')).toHaveCount(1);
+     await expect(card.locator('.login-brand-mark')).toBeVisible();
+     await expect(p.locator('.login-desktop-note')).toHaveCount(0);
+     await expect(card).toHaveCSS('opacity','1');
+     await expect(card).toHaveCSS('background-color','rgb(255, 255, 255)');
+     await expect(card.getByRole('link',{name:'terms',exact:true})).toHaveAttribute('href',u.pathname+'about/#terms');
+     await expect(card.getByRole('link',{name:'house rules',exact:true})).toHaveAttribute('href',u.pathname+'safety/');
+     if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
+     for(const provider of await card.locator('.login-providers .provider').all()){
+       await expect(provider).toBeVisible();
+       assert.ok((await provider.boundingBox()).height>=44,'Provider tap target too short');
+     }
+     const email=card.getByLabel('Email',{exact:true});
+     const password=card.getByLabel('Password',{exact:true});
+     const login=card.getByRole('button',{name:'Log in →',exact:true});
+     for(const control of [email,password,login,card.getByRole('tab',{name:'Log in',exact:true}),card.getByRole('tab',{name:'Sign up',exact:true}),card.getByRole('button',{name:'Show password'}),card.getByRole('button',{name:'Forgot password?'})]){
+       await expect(control).toBeVisible();
+       assert.ok((await control.boundingBox()).height>=44,'Login tap target too short');
+     }
+     const layout=await card.evaluate(e=>({width:e.getBoundingClientRect().width,center:e.getBoundingClientRect().left+e.getBoundingClientRect().width/2,viewport:document.documentElement.clientWidth,overflow:e.scrollWidth>e.clientWidth+1}));
+     assert.ok(layout.width<=480.5 && Math.abs(layout.center-layout.viewport/2)<=3,'Login card not centered or too wide');
+     assert.equal(layout.overflow,false);
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login page overflows');
+     const snap=async name=>{
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+         await p.evaluate(()=>document.fonts.ready);
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+name+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',fullPage:true});
+       }
+     };
+     await snap('simple-login');
+     await login.click();
+     await expect(card.getByRole('status').filter({hasText:'Enter a valid email address.'})).toBeVisible();
+     await email.fill('fixture@example.invalid');
+     await password.fill('short');
+     await login.click();
+     await expect(card.getByRole('status').filter({hasText:'Password must be at least 8 characters.'})).toBeVisible();
+     await card.getByRole('button',{name:'Show password'}).click();
+     await expect(password).toHaveAttribute('type','text');
+     await card.getByRole('button',{name:'Hide password'}).click();
+     await expect(password).toHaveAttribute('type','password');
+     await card.getByRole('tab',{name:'Sign up'}).click();
+     await expect(card.getByRole('tab',{name:'Sign up'})).toHaveAttribute('aria-selected','true');
+     await expect(password).toHaveAttribute('autocomplete','new-password');
+     await password.fill('fixture-password');
+     await card.getByRole('button',{name:/Create account/}).click();
+     await expect(card.getByRole('status').filter({hasText:"Please confirm you're 18 or older"})).toBeVisible();
+     await snap('simple-login-signup');
+     await card.getByRole('tab',{name:'Log in',exact:true}).click();
+     await card.getByRole('button',{name:'Forgot password?'}).click();
+     await expect(password).toHaveCount(0);
+     await expect(card.getByRole('button',{name:/Send reset link/})).toBeVisible();
+     await snap('simple-login-forgot');
+     await card.getByRole('button',{name:/Back to log in/}).click();
+     await expect(login).toBeVisible();
+     assert.deepEqual(errors,[],'Unexpected login page errors');
+   }finally{await ctx.close()}
+ });
+ await check('Simple login mocked incorrect credentials, signup and reset feedback',async()=>{
+   const ctx=await context(390,true,true);
+   const calls=[];
+   try{
+     await ctx.route(/\/auth\/v1\/(token|signup|recover)(?:\?|$)/,async r=>{
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
+       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+       assert.equal(r.request().method(),'POST');
+       const endpoint=new URL(r.request().url()).pathname.split('/').pop();
+       calls.push(endpoint);
+       if(endpoint==='recover') return r.fulfill({status:200,headers,json:{}});
+       return r.fulfill({status:400,headers,json:{code:400,message:endpoint==='token'?'Invalid login credentials':'User already registered'}});
+     });
+     const p=await open(ctx,'login/');
+     const card=p.locator('.login-layout .auth-card');
+     await card.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
+     await card.getByLabel('Password',{exact:true}).fill('fixture-password');
+     await card.getByRole('button',{name:'Log in →',exact:true}).click();
+     await expect(card.getByRole('status').filter({hasText:'Wrong email or password.'})).toBeVisible();
+     await card.getByRole('tab',{name:'Sign up'}).click();
+     await card.getByRole('checkbox').check();
+     await card.getByRole('button',{name:/Create account/}).click();
+     await expect(card.getByRole('status').filter({hasText:'This email already has an account.'})).toBeVisible();
+     await card.getByRole('tab',{name:'Log in',exact:true}).click();
+     await card.getByRole('button',{name:'Forgot password?'}).click();
+     await card.getByRole('button',{name:/Send reset link/}).click();
+     await expect(card.getByRole('status').filter({hasText:'If that email has an account, a reset link is on its way.'})).toBeVisible();
+     assert.deepEqual(calls,['token','signup','recover']);
+   }finally{await ctx.close()}
+ });
+ await check('Simple login isolated WhatsApp code expiry, retry and back',async()=>{
+   const ctx=await context(390,true,true);
+   let starts=0;const polled=new Set();
+   try{
+     await ctx.route('**/functions/v1/wa-login',async r=>{
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
+       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+       assert.equal(r.request().method(),'POST');
+       const body=r.request().postDataJSON();
+       if(body.action==='start'){
+         starts++;
+         const code='01234'+starts;
+         return r.fulfill({headers,json:{id:'fixture-id-'+starts,secret:'fixture-only',code,waNumber:'0000000000',waLink:'https://wa.me/0000000000?text=LOGIN%20'+code,expiresAt:new Date(Date.now()+120000).toISOString()}});
+       }
+       assert.equal(body.action,'poll');
+       polled.add(body.id);
+       return r.fulfill({headers,json:{status:'expired'}});
+     });
+     const p=await open(ctx,'login/#whatsapp-test');
+     const card=p.locator('.login-layout .auth-card');
+     await card.getByRole('button',{name:'Continue with WhatsApp'}).click();
+     await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
+     await expect(card.getByRole('link',{name:'Open WhatsApp & send'})).toHaveAttribute('href',/^https:\/\/wa\.me\//);
+     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012341');
+     await expect.poll(()=>polled.has('fixture-id-1')).toBe(true);
+     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-login-wa-'+(safari?'webkit':'chromium')+'.png',animations:'disabled',fullPage:true});
+     await card.getByRole('button',{name:'Get a new code'}).click();
+     await expect.poll(()=>starts).toBe(2);
+     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012342');
+     await expect.poll(()=>polled.has('fixture-id-2')).toBe(true);
+     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
+     await card.getByRole('button',{name:'Back',exact:true}).click();
+     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
+   }finally{await ctx.close()}
+ });
  if(!landingOnly) {
  for (const width of [320,390,768,1366]) await check('Homepage plan controls at '+width+'px',async()=>{
    const touch=width<1024;
@@ -1378,15 +1512,15 @@ try {
     await expect(p.getByText('Log in to view your booking history',{exact:true})).toBeVisible();
    } finally {await ctx.close()}
  });
- await check('login form and single note are immediately available at mobile and desktop widths',async()=>{
+ await check('login form and single introduction are immediately available at mobile and desktop widths',async()=>{
    for(const width of [390,1366]){
     const ctx=await context(width);
     try{
      const p=await open(ctx,'login/');
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
-     await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
+     await expect(p.locator('.login-intro:visible')).toHaveCount(1);
+     await expect(p.locator('.login-intro:visible')).toContainText('Request seats, manage your plans and view your passes.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}
