@@ -1,5 +1,9 @@
 > 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
 
+## 31 Dec 2026 - Unified UI correction after first normal gate
+- [x] [53013610489](https://github.com/shubhamdangii/meetra-staging/actions/runs/53013610489): build/133 passed units (1 existing skip)/134 pages/search and isolated booking/QR 15/15 green. Chromium 101/103; two 320/390 Discover title palette assertions failed. No WebKit/deploy due existing gate.
+- [ ] Discover-scoped CSS correction; rerun same gate unchanged before normal staging publication; detailed role audit deferred.
+
 ## 31 Dec 2026 - Akash unified customer UI priority (approved, staging only)
 - [x] Source edits for Landing, Explore, Your Plans & Passes and Discover approved. Legacy landing duplicate shelves/side rails no longer mounted; existing Things to do anchor now targets weekly schedule. No booking, payment, DB or external-provider changes. Node syntax check of browser audit passes.
 - [ ] Existing normal CI typecheck/build/unit, isolated booking/QR, Chromium & WebKit release checks. Updated only intentional visual expectations; new four-page UI smoke at 320/390/768/1366 and screenshot capture. Confirm exact staging public revision after deploy.

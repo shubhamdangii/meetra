@@ -269,7 +269,7 @@
 }
 
 /* Customer discovery uses the same sapphire surfaces at all widths. */
-:global(#main) .page[data-customer-ui="discover"] {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] {
   --display:var(--font-home-heading),system-ui,sans-serif;
   --body:var(--font-home-body),system-ui,sans-serif;
   --ink:#153457;--ink-2:#25486d;--olive:#234a85;--bd:#d5e2f1;
@@ -277,40 +277,40 @@
   --neon:#eaf2fc;--terra:#234a85;--muted:#506780;
   font-family:var(--body);color:var(--ink);
 }
-:global(#main) .page[data-customer-ui="discover"] .heading h1 {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .heading h1 {
   font:750 clamp(24px,4vw,36px)/1.15 var(--display);
-  letter-spacing:-.035em;margin-top:0;color:var(--ink);
+  letter-spacing:-.035em;margin-top:0;color:#153457;
 }
-:global(#main) .page[data-customer-ui="discover"] .tabs {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .tabs {
   border:1px solid var(--bd);border-radius:14px;padding:4px;gap:4px;background:var(--sage);
 }
-:global(#main) .page[data-customer-ui="discover"] .tabs button {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .tabs button {
   min-height:44px;border-radius:10px;font:700 14px/1.25 var(--body);
 }
-:global(#main) .page[data-customer-ui="discover"] .tabs .tabOn {background:#234a85;color:white;box-shadow:none}
-:global(#main) .page[data-customer-ui="discover"] :is(.face,.ghost) {border-radius:16px;border-color:var(--bd)}
-:global(#main) .page[data-customer-ui="discover"] .face {box-shadow:0 5px 18px #15345715}
-:global(#main) .page[data-customer-ui="discover"] .ghostMid {background:#d6e5f6}
-:global(#main) .page[data-customer-ui="discover"] .ghostBack {background:#eaf2fc}
-:global(#main) .page[data-customer-ui="discover"] .actions .save {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .tabs .tabOn {background:#234a85;color:white;box-shadow:none}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] :is(.face,.ghost) {border-radius:16px;border-color:var(--bd)}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .face {box-shadow:0 5px 18px #15345715}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .ghostMid {background:#d6e5f6}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .ghostBack {background:#eaf2fc}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .actions .save {
   background:#234a85;color:#fff;border-color:#234a85;box-shadow:none;
 }
-:global(#main) .page[data-customer-ui="discover"] .actions .save span {background:#ffffff26}
-:global(#main) .page[data-customer-ui="discover"] .cardButtons>* {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .actions .save span {background:#ffffff26}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .cardButtons>* {
   background:#f7fbff;border:1px solid var(--bd);border-radius:10px;color:var(--olive);
 }
-:global(#main) .page[data-customer-ui="discover"] :is(.ranking,.idea,.ideaDone) {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] :is(.ranking,.idea,.ideaDone) {
   border:1px solid var(--bd);border-radius:14px;background:white;box-shadow:0 2px 8px #15345706;
 }
-:global(#main) .page[data-customer-ui="discover"] .ranking {padding:12px}
-:global(#main) .page[data-customer-ui="discover"] .rankHeading h2 {
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .ranking {padding:12px}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .rankHeading h2 {
   font:750 clamp(17px,2.1vw,20px)/1.25 var(--display);color:var(--ink);
 }
-:global(#main) .page[data-customer-ui="discover"] .rankList li {border:1px solid var(--bd);border-radius:12px;background:#fff}
-:global(#main) .page[data-customer-ui="discover"] .rankList li.winner {background:#eaf2fc;border-color:#aec8e9}
-:global(#main) .page[data-customer-ui="discover"] .ideaSubmit {background:#234a85;color:white;border-radius:12px}
-:global(#main) .page[data-customer-ui="discover"] .idea :is(input,textarea) {border-color:var(--bd);border-radius:12px}
-:global(#main) .page[data-customer-ui="discover"] .idea :is(input,textarea):focus {border-color:#234a85;box-shadow:0 0 0 3px #234a8520}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .rankList li {border:1px solid var(--bd);border-radius:12px;background:#fff}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .rankList li.winner {background:#eaf2fc;border-color:#aec8e9}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .ideaSubmit {background:#234a85;color:white;border-radius:12px}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .idea :is(input,textarea) {border-color:var(--bd);border-radius:12px}
+:global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"] .idea :is(input,textarea):focus {border-color:#234a85;box-shadow:0 0 0 3px #234a8520}
 @media(min-width:900px) {
-  :global(#main) .page[data-customer-ui="discover"].swipePage {max-width:1000px;padding-inline:24px}
+  :global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"].swipePage {max-width:1000px;padding-inline:24px}
 }
