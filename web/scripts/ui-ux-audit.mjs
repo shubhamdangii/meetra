@@ -895,7 +895,7 @@ try {
      const geometry=async()=>{await expect.poll(()=>root.evaluate(el=>{
        const rect=el.getBoundingClientRect(),nav=el.querySelector('.yp-tabs'),buttons=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
        const visible=[...el.querySelectorAll('.plan-row')].filter(x=>x.getBoundingClientRect().width>0);
-       return rect.width<=1000.5&&document.documentElement.scrollWidth<=innerWidth+1&&buttons.every(b=>b.height>=44&&b.left>=rect.left-1&&b.right<=rect.right+1)&&visible.every(x=>x.scrollWidth<=x.clientWidth+1);
+       return rect.width<=1000.5&&document.documentElement.scrollWidth<=innerWidth+1&&buttons.every(b=>b.height>=44&&b.left>=rect.left-1&&b.right<=rect.right+1)&&[...nav.querySelectorAll('button')].every(b=>b.scrollWidth<=b.clientWidth+1)&&visible.every(x=>x.scrollWidth<=x.clientWidth+1);
      }),{message:'Your Plans geometry must fit and remain touchable'}).toBe(true)};
      await geometry();await snap('simple-plans-pending');
      await choose('Upcoming 2');
@@ -936,7 +936,9 @@ try {
  for(const variant of ['guest','error']) await check('Simple Your Plans '+variant+' state',async()=>{
    const {ctx,recover}=await plansContext(390,true,variant);
    try{
-     const p=await open(ctx,'saved/'),root=p.locator('[data-simple-plans]'),nav=root.getByRole('navigation',{name:'Your plans sections'});
+     const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     await p.goto(new URL('saved/',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('[data-simple-plans]'),nav=root.getByRole('navigation',{name:'Your plans sections'});
      if(variant==='guest'){
        await expect(root.getByRole('region',{name:'Upcoming plans'}).getByRole('button',{name:'Log in',exact:true})).toBeVisible();
        await nav.getByRole('button',{name:'Pending',exact:true}).click();
