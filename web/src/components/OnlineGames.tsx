@@ -25,10 +25,10 @@ export default function OnlineGames() {
   const params = useSearchParams(), auth = useAuth();
   const room = clean(params.get("room") ?? ""), invite = clean(params.get("invite") ?? ""), game = params.get("game") ?? "";
   if (!auth.ready) return <section className="wrap page-hero" role="status">Loading your account…</section>;
-  if (!auth.session || !auth.client) return <section className="wrap page-hero"><h1>Play online with friends</h1>
+  if (!auth.session || !auth.client) return <section className="wrap page-hero" data-ui-polish="room-guest"><h1>Play online with friends</h1>
     <p>Log in to join {invite || room ? `room ${invite || room}` : "a room"} from your own phone.</p>
     <Link prefetch={false} className="btn btn-sun" href="/login/" onClick={() => auth.rememberNext(`/play/?${params.toString()}`)}>Log in to play</Link></section>;
-  return <main className="wrap og-wrap" key={auth.session.user.id}>
+  return <main className="wrap og-wrap" data-ui-polish={room ? undefined : "room-lobby"} key={auth.session.user.id}>
     <Link prefetch={false} className="btn btn-white btn-sm" href="/games/">‹ All games</Link>
     {room ? <GameRoom key={room} code={room} sb={auth.client} /> : <Lobby key={invite+game} sb={auth.client} invite={invite} initial={game} />}
   </main>;

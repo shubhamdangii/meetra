@@ -16,7 +16,7 @@ export function CityEventList({ events, generatedAt }: { events: CityDate[]; gen
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, []);
   const groups = groupCityDates(events, now);
-  return groups.length ? <ul className={styles.events}>{groups.map(dates => {
+  return groups.length ? <ul className={`${styles.events} ${styles.dateCards}`}>{groups.map(dates => {
     const event = dates[0];
     return <li key={event.id}>
       <h3>{event.name}</h3>

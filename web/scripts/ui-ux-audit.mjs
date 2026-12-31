@@ -51,7 +51,7 @@ async function open(ctx, path) {
 async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
   const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
   if(landing) await ctx.addInitScript(city=>localStorage.setItem('mt-browsing-city',JSON.stringify(city)), landing==='event-special'?'bhilwara':'ahmedabad');
-  if(landing==='schedule') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+  if(landing==='schedule'||landing==='polish') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -72,6 +72,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
       if(landing){
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
+        if(landing==='polish') sample.cities.push(city('mumbai','Mumbai'));
         const plan = (id,city_slug,title,day,category='games') => {
           const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore','event-detail','event-special','plans'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
@@ -83,6 +84,10 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
+        if(landing==='five-fan'){
+          const types=['Bowling Bash','Techies Unwind','Boards & Chai','Acoustic Jam','Cake Painting','Book Swap'];
+          sample.custom_plans=types.map((event_type,i)=>({...plan(2000+i,'ahmedabad','Meetup '+(i+1),i+1),event_type}));
+        }
         if(landing==='explore'){
           sample.custom_plans=[
             {...plan(985,'ahmedabad','Board Games & Chai',0),tags:['Come Alone Club']},
@@ -91,6 +96,14 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
             ...Array.from({length:7},(_,i)=>plan(1100+i,'ahmedabad','City plan '+(i+2),i+2,'sports')),
             plan(1200,'jaipur','Jaipur meetup',1),plan(1201,'ahmedabad','Already ended',-1),
           ];
+        }
+        if(landing==='polish'){
+          const archived=sample.custom_plans.find(p=>p.id===989);
+          const cover=new URL('images/recaps/shaam-mastani-past/1.webp',base).href;
+          const second=new URL('images/recaps/shaam-mastani-past/2.webp',base).href;
+          sample.photo_diaries=[{...archived,photos:2,cover,first_at:archived.starts_at,last_at:archived.ends_at}];
+          sample.event_photos=[{id:1,url:cover,taken_at:archived.starts_at,caption:'QA fixture photo'},{id:2,url:second,taken_at:archived.ends_at,caption:'QA fixture photo'}];
+          if(endpoint==='custom_plans'&&url.searchParams.get('plan_ref')==='eq.'+archived.plan_ref) return r.fulfill({json:[archived]});
         }
         if(landing==='details'){
           sample.custom_plans=[
@@ -159,12 +172,97 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
 }
 try {
  await check('Mobile modernization CSS source boundary', async()=>isolation.assertSourceIsolation());
+ await check('Phone deck loading has an in-flow placeholder (source regression)', async()=>{
+   const css=await readFile('src/app/mobile-modern.css','utf8');
+   assert.match(css,/#main #deck > \.deck-skel\s*\{[^}]*position:\s*(?:relative|static)/s,'Catalogue loading must not use the global absolute-positioned deck skeleton');
+ });
+
  for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Mobile modernization isolation at '+width+'px',async()=>{
    const ctx=await context(width,true,width<1024,1,'schedule');
    try{
      const p=await open(ctx,'');
      await p.evaluate(()=>document.fonts.ready);
      await isolation.assertViewportIsolation(p,width);
+     await p.close();
+   }finally{await ctx.close()}
+ });
+ // Hold the catalogue response to prove a pending placeholder stays inside its section.
+ for(const width of [320,390,430]) await check('Phone five-card fan and slow catalogue at '+width+'px',async()=>{
+   const ctx=await context(width,true,true,1,'five-fan');
+   let release;const gate=new Promise(r=>{release=r});
+   try{
+     await ctx.route('**/rest/v1/custom_plans*',async route=>{await gate;await route.fallback()});
+     const page=await open(ctx,'');
+     const deck=page.locator('#deck'),loading=deck.locator(':scope > .deck-skel');
+     // Suspense can replace a hidden fallback during hydration. Measure the
+     // visible, connected placeholder atomically, and require exactly one.
+     let pending;
+     await expect.poll(async()=>{
+       pending=await deck.evaluate(el=>{
+         const d=el.getBoundingClientRect(),heading=el.querySelector('.feed-heading')?.getBoundingClientRect();
+         const visible=[...el.querySelectorAll(':scope > .deck-skel')].filter(node=>{
+           const b=node.getBoundingClientRect(),style=getComputedStyle(node);
+           return node.isConnected&&node.getClientRects().length>0&&b.width>0&&b.height>0&&style.display!=='none'&&style.visibility==='visible'&&Number(style.opacity)>0;
+         });
+         const b=visible[0]?.getBoundingClientRect();
+         return {count:visible.length,position:visible[0]&&getComputedStyle(visible[0]).position,
+           inside:!!(b&&heading&&b.top>=heading.bottom-1&&b.bottom<=d.bottom+1),height:d.height};
+       });
+       return {count:pending.count,position:pending.position,inside:pending.inside};
+     },{message:'Exactly one visible in-flow catalogue placeholder must remain inside its section'}).toEqual({count:1,position:'relative',inside:true});
+     release();
+     const rail=deck.getByRole('region',{name:'Upcoming events'});
+     await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
+     await expect(loading).toHaveCount(0);
+     assert.equal(await deck.locator('.landing-carousel-dots button').count(),6);
+     assert.equal(await rail.locator('.circular-carousel__photo').evaluateAll(imgs=>new Set(imgs.map(img=>img.getAttribute('src'))).size),6,'Fixture covers must be distinct');
+     await rail.scrollIntoViewIfNeeded();
+     const visibleCards=()=>rail.evaluate(root=>{
+       const box=root.getBoundingClientRect(),seen=new Set();
+       // Sample the rendered paint order, not merely the number of slides in the DOM.
+       for(let x=box.left+3;x<box.right-3;x+=3){
+         const slide=document.elementFromPoint(x,box.top+box.height*.55)?.closest('[data-cc-index]');
+         if(slide&&root.contains(slide)&&parseFloat(getComputedStyle(slide).opacity)>.5)seen.add(slide.dataset.ccIndex);
+       }
+       return seen.size;
+     });
+     await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
+     const readyHeight=await deck.evaluate(el=>el.getBoundingClientRect().height);
+     assert.ok(Math.abs(readyHeight-pending.height)<80,'Catalogue loading causes a large vertical jump');
+     await deck.getByRole('button',{name:'Next plan'}).click();
+     await expect(deck.locator('.landing-carousel-dots [aria-current=true]')).toHaveAttribute('aria-label',/Meetup 2/);
+     await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/five-fan-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     await page.close();
+   }finally{release();await ctx.close()}
+ });
+ for(const width of [390,768,1366]) await check('City index and listing responsive at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'schedule');
+   try{
+     const p=await open(ctx,'meetups/');
+     await expect(p.getByRole('heading',{name:'Other city meetups'})).toBeVisible();
+     const cityGrid=p.locator('[class*="cityGrid"]');
+     await expect(cityGrid).toHaveCSS('display',width<768?'grid':'flex');
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+     const links=cityGrid.locator('a');
+     if(await links.count()){
+       await links.first().click();
+       await expect(p.locator('main h1')).toBeVisible();
+       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.locator('#main').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/city-listing-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
+     // The published static index can have no cities; the live city picker
+     // still consumes the current mocked catalogue, independent of SEO export.
+     await p.goto(base,{waitUntil:'domcontentloaded'});
+     await p.locator('header .city-btn').click();
+     const dialog=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(dialog).toBeVisible();
+     if(width<768) await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
+     else await expect(dialog.locator('.mg-city-done')).not.toHaveCSS('background-color','rgb(35, 74, 133)');
+     await dialog.getByRole('searchbox',{name:'Search city'}).fill('Jaipur');
+     await expect(dialog.locator('.mg-city-card')).toHaveCount(1);
+     await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
+     await expect(dialog).toBeHidden();
      await p.close();
    }finally{await ctx.close()}
  });
@@ -177,37 +275,27 @@ try {
      const home=p.locator('[data-ticket-card="week"]').filter({hasText:'Long Evening Creative Workshop'});
      await expect(home).toBeVisible({timeout:20000});
      const free=p.locator('[data-ticket-card="week"]').filter({hasText:'Board Games & Chai'});
-     if(width>=768) {
-     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Pay after approval','Make a colorful keepsake','Join the waitlist']) await expect(home).toContainText(label);
-     for(const label of ['Free booking','Venue expenses may apply','Fixture Host','3 booked','7 seats left']) await expect(free).toContainText(label);
-     } else {
-       await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
-       await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
-       await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
-       await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
-       await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
-       for(const card of [home,free]){
-         for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
-         for(const selector of ['.week-event-title','[data-week-mobile-meta]','[data-week-mobile-status]']){
-           const line=card.locator(selector);
-           await expect(line).toBeVisible();
-           const style=await line.evaluate(e=>({ws:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
-           assert.equal(style.ws,'nowrap');
-           assert.ok(style.h<=style.line+style.padding+2,'Card detail wraps: '+selector);
-         }
+     await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
+     await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
+     await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
+     await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+     await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
+     for(const card of [home,free]){
+       for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
+       for(const selector of ['.week-event-title','[data-week-mobile-meta]','[data-week-mobile-status]']){
+         const line=card.locator(selector);
+         await expect(line).toBeVisible();
+         const style=await line.evaluate(e=>({ws:getComputedStyle(e).whiteSpace,h:e.getBoundingClientRect().height,line:parseFloat(getComputedStyle(e).lineHeight),padding:parseFloat(getComputedStyle(e).paddingTop)+parseFloat(getComputedStyle(e).paddingBottom)}));
+         assert.equal(style.ws,'nowrap');
+         assert.ok(style.h<=style.line+style.padding+2,'Card detail wraps: '+selector);
        }
-     }
-     if(width>=768) for(const card of [home,free]) {
-       await expect(card.locator('[data-week-mobile-meta]')).toBeHidden();
-       await expect(card.locator('[data-week-mobile-status]')).toBeHidden();
-       await expect(card.locator('[data-ticket-date]')).toBeVisible();
      }
 
      await expect(home.locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
      for(const card of [home,free]){
        const g=await card.evaluate(e=>({overflow:e.scrollWidth>e.clientWidth+1,h:e.getBoundingClientRect().height}));
        assert.equal(g.overflow,false,'Homepage ticket clipped');
-       if(width>=900)assert.ok(g.h<=184,'Desktop detailed ticket is oversized: '+g.h);
+       assert.ok(g.h<=108,'Compact homepage ticket is oversized: '+g.h);
      }
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await home.scrollIntoViewIfNeeded();await home.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-home-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const ex=await open(ctx,'events/');
@@ -217,6 +305,7 @@ try {
      await expect(paid.locator('.save-btn')).toBeVisible();
      await expect(paid.locator('.card-link')).toBeVisible();
      assert.ok(await paid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Explore ticket clipped');
+     assert.ok(await paid.evaluate(e=>e.getBoundingClientRect().height<=125),'Explore ticket is oversized');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const plans=await open(ctx,'saved/');
      await plans.getByRole('button',{name:/^Saved/}).click();
@@ -405,7 +494,7 @@ try {
        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
        await expect(grid.locator('.foot-heading')).toHaveCount(4);
        if(!path) await expect(grid.locator('.foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
-       for(const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+       for(const name of ['Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Contact support','Report someone','Instagram','support.minglos@gmail.com',...(width>=768?['This weekend','Meetup guides','For brands & venues']:['Discover by swiping','Past experiences','Meet the hosts','How it works'])]) {
          const link=grid.getByRole('link',{name,exact:true});
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
        }
@@ -416,20 +505,28 @@ try {
          await expect(shortcuts).toBeHidden();
          await expect(slogan).toBeVisible();
          await expect(slogan).toHaveCSS('opacity','0.15');
-         await expect(slogan).toContainText('FROM SOLO');
-         await expect(slogan).toContainText('TO SQUAD.');
+         await expect(footer).toHaveCSS('background-image',/linear-gradient/);
+         await expect(footer).toHaveCSS('background-color','rgb(237, 245, 252)');
+         await expect(slogan).toHaveText('FROM SOLO TO SQUAD.');
+         await expect(slogan.locator('span')).toHaveCount(1);
+         await expect(slogan.locator('span')).toHaveCSS('font-style','italic');
          if(!path) assert.equal(await footer.locator(':scope > .wrap').evaluate(el=>getComputedStyle(el,'::before').display),'none','Old homepage slogan must be hidden on phones');
-         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/footer-logo\.png$/);
+         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/wordmark\.webp$/);
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
-         await expect(grid.getByRole('link',{name:'This weekend',exact:true})).toHaveCSS('font-family',/Poppins/i);
-         const firstLink=grid.getByRole('link',{name:'This weekend',exact:true});
+         const firstLink=grid.getByRole('link',{name:'Discover by swiping',exact:true});
+         await expect(firstLink).toHaveCSS('font-family',/Poppins/i);
+         await expect(firstLink).toHaveCSS('font-weight','400');
+         await expect(firstLink).toHaveCSS('font-size',width<=350?'12px':'13px');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','17px');
+         for(const hidden of await grid.locator('[data-footer-mobile-hide]').all()) await expect(hidden).toBeHidden();
          await expect(firstLink).toHaveCSS('min-height','24px');
-         await expect(firstLink).toHaveCSS('padding-top','3px');
-         await expect(firstLink).toHaveCSS('padding-bottom','3px');
-         assert.ok((await firstLink.boundingBox()).height<=26,'Single-line footer links must be compact');
-         await expect(grid).toHaveCSS('row-gap','16px');
-         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','6px');
+         await expect(firstLink).toHaveCSS('padding-top','0px');
+         await expect(firstLink).toHaveCSS('padding-bottom','0px');
+         const compactLink=await firstLink.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return {height:el.getBoundingClientRect().height,lines:r.getClientRects().length}});
+         assert.ok(compactLink.height<=Math.max(26,compactLink.lines*17+2),'Footer links must be compact: '+JSON.stringify(compactLink));
+         await expect(grid).toHaveCSS('row-gap','20px');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','10px');
          const mobileTagline=grid.locator('[class*="mobileTagline"]');
          await expect(mobileTagline).toBeVisible();
          const taglineLines=await mobileTagline.locator(':scope > span').evaluateAll(lines=>lines.map(line=>{
@@ -447,7 +544,8 @@ try {
            const available=parent.clientWidth-parseFloat(parentStyle.paddingLeft)-parseFloat(parentStyle.paddingRight);
            return Math.abs(b.width-available)<=2 && [...el.children].every(child=>{
              const range=document.createRange();range.selectNodeContents(child);
-             return [...range.getClientRects()].every(r=>r.left>=b.left-2&&r.right<=b.right+2);
+             const rects=[...range.getClientRects()];
+             return rects.length===1 && rects.every(r=>r.left>=b.left-2&&r.right<=b.right+2&&r.width>=b.width*.83);
            });
          });
          assert.ok(fits,'Mobile slogan must span its full footer width without clipping');
@@ -461,16 +559,57 @@ try {
          await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
-       await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
+       await expect(footer).toContainText('Minglos is operated by Shubham.');
+       if(width<768) {
+         const copyright=footer.locator('.foot-bottom > span').first();
+         const lines=await copyright.evaluate(el=>{
+           const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),words=[];
+           let node;
+           while((node=walker.nextNode())) {
+             for(const match of node.textContent.matchAll(/\S+/g)) {
+               const range=document.createRange();
+               range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
+               const rect=[...range.getClientRects()].find(r=>r.width>0&&r.height>0);
+               if(rect)words.push({word:match[0],top:rect.top});
+             }
+           }
+           const result=[];
+           for(const item of words){
+             let line=result.find(l=>Math.abs(l.top-item.top)<2);
+             if(!line){line={top:item.top,words:[]};result.push(line);}
+             line.words.push(item.word);
+           }
+           return result.sort((a,b)=>a.top-b.top).map(l=>l.words);
+         });
+         assert.ok(lines.length>0&&(lines.length===1||lines.at(-1).length>=2),'Copyright must not end with an isolated word: '+JSON.stringify(lines));
+       }
+       if(width<768) await expect(footer.locator('button[data-footer-mobile-hide]')).toBeHidden();
+       else await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
        await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width>=1000?4:2);
-       await grid.scrollIntoViewIfNeeded();
+       // Scroll without the global smooth-scroll animation, then independently
+       // assert stable document-relative geometry and viewport intersection.
+       // This distinguishes continuous scrolling from a real layout jump.
+       const scrollStable = async locator => {
+         await locator.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+         await expect.poll(async()=>locator.evaluate(async el=>{
+           const samples=[];
+           for(let i=0;i<5;i++){
+             const r=el.getBoundingClientRect();
+             samples.push([r.top+window.scrollY,r.left+window.scrollX,r.width,r.height]);
+             await new Promise(resolve=>setTimeout(resolve,50));
+           }
+           const box=el.getBoundingClientRect();
+           return {stable:samples.every(s=>s.every((n,i)=>Math.abs(n-samples[0][i])<=1)),visible:box.bottom>0&&box.top<innerHeight};
+         }),{message:'Footer geometry unstable after scrolling: '+path+' at '+width+'px',timeout:10000}).toEqual({stable:true,visible:true});
+       };
+       await scrollStable(grid);
        const layout=await grid.evaluate(g=>{
          const bad=[];
          for(const col of g.children){
            const box=col.getBoundingClientRect();
            for(const el of col.querySelectorAll('a:not(.logo),p,.foot-heading')){
              const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-             if(!r.width||!r.height){if(innerWidth<768&&el.closest('nav[aria-label="Meetup shortcuts"]'))continue;bad.push('hidden '+el.textContent);}
+             if(!r.width||!r.height){if(innerWidth<768&&(el.closest('nav[aria-label="Meetup shortcuts"]')||el.hasAttribute('data-footer-mobile-hide')))continue;bad.push('hidden '+el.textContent);}
              const range=document.createRange();range.selectNodeContents(el);
              if([...range.getClientRects()].some(t=>t.right>box.right+2||t.left<box.left-2))bad.push('overflow '+el.textContent);
              if(parseFloat(cs.fontSize)<12)bad.push('small '+el.textContent);
@@ -480,9 +619,13 @@ try {
        });
        assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
        await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
-       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await footer.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
+         await scrollStable(footer);
+         await p.evaluate(()=>document.fonts.ready);
+         await footer.screenshot({timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       }
        // Existing back-to-top must remain operable.
-       await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);
+       if(width>=768){await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);}
        assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
      }
    }finally{await ctx.close()}
@@ -523,31 +666,27 @@ try {
      const geometry=await rows.first().evaluate(card=>{
        const r=card.getBoundingClientRect(),stub=card.querySelector('.week-event-image').getBoundingClientRect();
        const title=card.querySelector('.week-event-title').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&(matchMedia('(max-width:767px)').matches?title.right<=r.right+1:title.right<=date.left+1&&date.right<=r.right+1),perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
+       return {width:r.width,height:r.height,stub:stub.width,photo:stub.width/r.width,ordered:stub.right<=title.left+1&&title.right<=r.right+1,perforation:getComputedStyle(card.querySelector('[data-ticket-body]'),'::before').borderLeftStyle};
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
      assert.ok(geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
-     if(compactDesktop){
-       assert.ok(geometry.stub>=118&&geometry.stub<=122&&geometry.width<=742,'Desktop ticket width/stub must remain compact: '+JSON.stringify(geometry));
-       assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=155)),'Desktop homepage tickets are oversized: '+JSON.stringify(geometry));
-     }else{
-       assert.ok(geometry.photo>=.22&&geometry.photo<=.34,'Mobile or touch tablet ticket proportions changed: '+JSON.stringify(geometry));
-     }
+     assert.ok(geometry.stub>=57&&geometry.stub<=89,'Compact cover width changed: '+JSON.stringify(geometry));
+     assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=108)),'Homepage tickets are oversized: '+JSON.stringify(geometry));
 
      await expect(rows.first()).toContainText('Free booking');
      await expect(rows.first()).toContainText('Riverfront');
      await rows.first().scrollIntoViewIfNeeded();
      await expect.poll(()=>rows.first().locator('img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-     if(width<768){
+     {
        await expect(rows.first().locator('[data-week-mobile-meta]')).toContainText('Today, 1:30 pm · Free booking · Riverfront');
        await expect(rows.nth(2).locator('[data-week-mobile-meta]')).toContainText('Tomorrow, 5:30 pm');
        await expect(rows.last().locator('[data-week-mobile-meta]')).toContainText('5 Jan, 5:30 pm');
        await expect(rows.nth(1).locator('[data-week-mobile-repeat]')).toHaveText('Also 5 Jan and 7 Jan');
        await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
        await expect(rows.first().locator('[data-week-mobile-repeat]')).toBeHidden();
-     }else await expect(schedule.locator('.week-event-status').nth(1)).toContainText('3 booked');
+     }
      await page.locator('.people-toggle button').first().click();
      await expect(page.locator('.people-strip .story-note')).toHaveCount(4);
      await expect(page.locator('.people-strip')).toContainText('Morning meetup');
@@ -585,7 +724,7 @@ try {
          const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
          return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||body.right<=foot.left+1&&foot.right<=action.left+1)&&(!save||save.bottom<=action.top+1)};
        }));
-       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=90&&g.photo<=114&&g.height<=220&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
+       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=72&&g.photo<=88&&g.height<=125&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
      }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
@@ -735,6 +874,18 @@ try {
        return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
      }),'Save and detail hit targets overlap');
      await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
+     const textRows=await cards.first().evaluate(card=>{
+       const selectors='.event-card-heading h3,.event-card-heading .when,.card-place,.card-body > small,.card-event-status,.solo-event-label,.event-audience,.cf-price,.card-stats';
+       return Array.from(card.querySelectorAll(selectors)).filter(e=>e.getBoundingClientRect().height>0).map(e=>{
+         const s=getComputedStyle(e),r=e.getBoundingClientRect();
+         const pad=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)+parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth);
+         const maxFont=Math.max(...[e,...e.querySelectorAll('*')].map(n=>parseFloat(getComputedStyle(n).fontSize)||0));
+         const line=Math.max(parseFloat(s.lineHeight)||0,maxFont*1.4);
+         return {text:e.textContent,whiteSpace:s.whiteSpace,flexWrap:s.flexWrap,height:r.height,limit:line+pad+3,
+           single:(s.whiteSpace==='nowrap'||s.display==='flex'&&s.flexWrap==='nowrap')&&r.height<=line+pad+3};
+       });
+     });
+     assert.ok(textRows.every(row=>row.single),'Explore ticket has a wrapped text row: '+JSON.stringify(textRows.filter(row=>!row.single)));
      if(width>=768){
        const layout=await cards.first().evaluate(card=>{
          const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
@@ -856,7 +1007,7 @@ try {
        if(bookingError)return r.fulfill({status:500,headers,json:{message:'Fixture booking service unavailable'}});
        return r.fulfill({status:200,headers,json:rows});
      }
-     const fixture={me,user,user_private:{full_name:'Plans Fixture',phone:'+919876543210'},my_host:null,my_team_access:null,
+     const fixture={me,user,users:{...me,bio:'Fixture bio for account UI.',occupation:'Fixture occupation'},user_private:{full_name:'Plans Fixture',phone:'+919876543210',email:user.email,accepted_rules_at:'2026-12-20T05:30:00Z'},my_host:null,my_team_access:null,
        my_event_photo_albums:[{plan_ref:'ui-audit-demo-989',title:'Past attended meetup'}],
        event_photos:[{url:new URL('images/brand/compact.webp',base).href}],
        community_rooms:[{plan_ref:'ui-audit-demo-985',title:'Confirmed boards and chai',can_send:true,unread:2}],
@@ -972,6 +1123,7 @@ try {
      await expect(root.locator('.ev-hero img')).toBeVisible();
      await expect(book).toHaveCount(1);
      await expect(form).toHaveCount(1);
+     await isolation.assertPolishViewport(p,form,width);
      await expect(book).toContainText('Free booking');
      await expect(book).toContainText('7 of 10 seats left');
      await expect(book.getByRole('button',{name:'Log in to request a free seat'})).toBeVisible();
@@ -1073,6 +1225,143 @@ try {
      await expect(book.getByRole('radio')).toHaveCount(3);
      await expect(p.locator('.ev-hero img')).toBeVisible();
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/protected-bollytech-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+   }finally{await ctx.close()}
+ });
+ // Login runs in the normal staging browser gate. All external requests in these
+ // fixture contexts are intercepted; no real account, email or WhatsApp is used.
+ for (const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1366,false],[1797,false]]) await check('Simple login layout and validation at '+width+'px',async()=>{
+   const ctx=await context(width,true,touch);
+   try {
+     const p=await ctx.newPage(),errors=[];
+     p.on('pageerror',error=>errors.push(error.message));
+     const response=await p.goto(new URL('login/',base).href,{waitUntil:'domcontentloaded',timeout:30000});
+     assert.ok(response?.ok());
+     const card=p.locator('.login-layout .auth-card');
+     await expect(card.getByRole('heading',{name:'Log in or sign up',exact:true})).toBeVisible({timeout:15000});
+     await expect(card.locator('.login-intro')).toHaveCount(1);
+     await expect(card.locator('.login-brand-mark')).toBeVisible();
+     await expect(p.locator('.login-desktop-note')).toHaveCount(0);
+     await expect(card).toHaveCSS('opacity','1');
+     await expect(card).toHaveCSS('background-color','rgb(255, 255, 255)');
+     await expect(card).toHaveCSS('background-image','none');
+     await expect(card.getByRole('tab',{name:'Log in',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await expect(card.getByRole('link',{name:'terms',exact:true})).toHaveAttribute('href',u.pathname+'about/#terms');
+     await expect(card.getByRole('link',{name:'house rules',exact:true})).toHaveAttribute('href',u.pathname+'safety/');
+     if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
+     for(const provider of await card.locator('.login-providers .provider').all()){
+       await expect(provider).toBeVisible();
+       assert.ok((await provider.boundingBox()).height>=44,'Provider tap target too short');
+     }
+     const email=card.getByLabel('Email',{exact:true});
+     const password=card.getByLabel('Password',{exact:true});
+     const login=card.getByRole('button',{name:'Log in →',exact:true});
+     for(const control of [email,password,login,card.getByRole('tab',{name:'Log in',exact:true}),card.getByRole('tab',{name:'Sign up',exact:true}),card.getByRole('button',{name:'Show password'}),card.getByRole('button',{name:'Forgot password?'})]){
+       await expect(control).toBeVisible();
+       assert.ok((await control.boundingBox()).height>=44,'Login tap target too short');
+     }
+     const layout=await card.evaluate(e=>({width:e.getBoundingClientRect().width,center:e.getBoundingClientRect().left+e.getBoundingClientRect().width/2,viewport:document.documentElement.clientWidth,overflow:e.scrollWidth>e.clientWidth+1}));
+     assert.ok(layout.width<=480.5 && Math.abs(layout.center-layout.viewport/2)<=3,'Login card not centered or too wide');
+     assert.equal(layout.overflow,false);
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login page overflows');
+     const snap=async name=>{
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+         await p.evaluate(()=>document.fonts.ready);
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+name+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',fullPage:true});
+       }
+     };
+     await snap('simple-login');
+     await login.click();
+     await expect(card.getByRole('status').filter({hasText:'Enter a valid email address.'})).toBeVisible();
+     await email.fill('fixture@example.invalid');
+     await password.fill('short');
+     await login.click();
+     await expect(card.getByRole('status').filter({hasText:'Password must be at least 8 characters.'})).toBeVisible();
+     await card.getByRole('button',{name:'Show password'}).click();
+     await expect(password).toHaveAttribute('type','text');
+     await card.getByRole('button',{name:'Hide password'}).click();
+     await expect(password).toHaveAttribute('type','password');
+     await card.getByRole('tab',{name:'Sign up'}).click();
+     await expect(card.getByRole('tab',{name:'Sign up'})).toHaveAttribute('aria-selected','true');
+     await expect(card.getByRole('tab',{name:'Sign up'})).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await expect(password).toHaveAttribute('autocomplete','new-password');
+     await password.fill('fixture-password');
+     await card.getByRole('button',{name:/Create account/}).click();
+     await expect(card.getByRole('status').filter({hasText:"Please confirm you're 18 or older"})).toBeVisible();
+     await snap('simple-login-signup');
+     await card.getByRole('tab',{name:'Log in',exact:true}).click();
+     await card.getByRole('button',{name:'Forgot password?'}).click();
+     await expect(password).toHaveCount(0);
+     await expect(card.getByRole('button',{name:/Send reset link/})).toBeVisible();
+     await snap('simple-login-forgot');
+     await card.getByRole('button',{name:/Back to log in/}).click();
+     await expect(login).toBeVisible();
+     assert.deepEqual(errors,[],'Unexpected login page errors');
+   }finally{await ctx.close()}
+ });
+ await check('Simple login mocked incorrect credentials, signup and reset feedback',async()=>{
+   const ctx=await context(390,true,true);
+   const calls=[];
+   try{
+     await ctx.route(/\/auth\/v1\/(token|signup|recover)(?:\?|$)/,async r=>{
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
+       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+       assert.equal(r.request().method(),'POST');
+       const endpoint=new URL(r.request().url()).pathname.split('/').pop();
+       calls.push(endpoint);
+       if(endpoint==='recover') return r.fulfill({status:200,headers,json:{}});
+       return r.fulfill({status:400,headers,json:{code:400,message:endpoint==='token'?'Invalid login credentials':'User already registered'}});
+     });
+     const p=await open(ctx,'login/');
+     const card=p.locator('.login-layout .auth-card');
+     await card.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
+     await card.getByLabel('Password',{exact:true}).fill('fixture-password');
+     await card.getByRole('button',{name:'Log in →',exact:true}).click();
+     await expect(card.getByRole('status').filter({hasText:'Wrong email or password.'})).toBeVisible();
+     await card.getByRole('tab',{name:'Sign up'}).click();
+     await card.getByRole('checkbox').check();
+     await card.getByRole('button',{name:/Create account/}).click();
+     await expect(card.getByRole('status').filter({hasText:'This email already has an account.'})).toBeVisible();
+     await card.getByRole('tab',{name:'Log in',exact:true}).click();
+     await card.getByRole('button',{name:'Forgot password?'}).click();
+     await card.getByRole('button',{name:/Send reset link/}).click();
+     await expect(card.getByRole('status').filter({hasText:'If that email has an account, a reset link is on its way.'})).toBeVisible();
+     assert.deepEqual(calls,['token','signup','recover']);
+   }finally{await ctx.close()}
+ });
+ await check('Simple login isolated WhatsApp code expiry, retry and back',async()=>{
+   const ctx=await context(390,true,true);
+   let starts=0;const polled=new Set();
+   try{
+     await ctx.route('**/functions/v1/wa-login',async r=>{
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
+       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+       assert.equal(r.request().method(),'POST');
+       const body=r.request().postDataJSON();
+       if(body.action==='start'){
+         starts++;
+         const code='01234'+starts;
+         return r.fulfill({headers,json:{id:'fixture-id-'+starts,secret:'fixture-only',code,waNumber:'0000000000',waLink:'https://wa.me/0000000000?text=LOGIN%20'+code,expiresAt:new Date(Date.now()+120000).toISOString()}});
+       }
+       assert.equal(body.action,'poll');
+       polled.add(body.id);
+       return r.fulfill({headers,json:{status:'expired'}});
+     });
+     const p=await open(ctx,'login/#whatsapp-test');
+     const card=p.locator('.login-layout .auth-card');
+     await card.getByRole('button',{name:'Continue with WhatsApp'}).click();
+     await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
+     await expect(card.getByRole('link',{name:'Open WhatsApp & send'})).toHaveAttribute('href',/^https:\/\/wa\.me\//);
+     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012341');
+     await expect.poll(()=>polled.has('fixture-id-1')).toBe(true);
+     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-login-wa-'+(safari?'webkit':'chromium')+'.png',animations:'disabled',fullPage:true});
+     await card.getByRole('button',{name:'Get a new code'}).click();
+     await expect.poll(()=>starts).toBe(2);
+     await expect(card.locator('.wa-code b')).toHaveText('LOGIN 012342');
+     await expect.poll(()=>polled.has('fixture-id-2')).toBe(true);
+     await expect(card.getByRole('status').filter({hasText:'This code expired.'})).toBeVisible();
+     await card.getByRole('button',{name:'Back',exact:true}).click();
+     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
    }finally{await ctx.close()}
  });
  if(!landingOnly) {
@@ -1311,6 +1600,120 @@ try {
  });
  }
  if(!landingOnly && !process.argv.includes('--homepage-only')) {
+
+ // 09–23: verify that targeted phone CSS is active and that each existing
+ // public surface remains operable without touching any real account or data.
+ for(const width of [320,390,430,767,768,1366]) await check('UI 09–23 scoped public surfaces at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'polish');
+   try{
+     const routes=[['login/','login'],['swipe/','discover'],['meetups/','city-directory'],
+       ['past/','past'],['games/','games'],['play/','room-guest'],['santa/','santa-lobby'],
+       ['guides/','guide-index'],['guides/first-solo-meetup/','guide-article'],['about/','about'],
+       ['partners/','partners'],...['terms','privacy','refunds','delivery','contact','safety'].map(r=>[r+'/','legal']),
+       ['event-photos/?id=ui-audit-demo-989','album']];
+     // Non-root staging exports deliberately omit SEO city pages. A fixture
+     // or root export can still exercise the actual generated city routes.
+     const cityRoutes=(await readdir('out',{recursive:true})).map(String).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
+     if(cityRoutes.length) for(const route of cityRoutes) routes.push([route,'city-listing']);
+     else console.log('NOT EXPORTED | SEO city detail/filter pages are intentionally absent from non-root staging exports');
+     for(const [path,marker] of routes){
+       const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
+       const errors=[];p.on('pageerror',e=>errors.push(e.message));
+       if(marker==='city-listing'){
+         const switcher=p.getByRole('button',{name:/Switch to /});
+         await expect(root.or(switcher).first()).toBeVisible({timeout:20000});
+         if(await switcher.isVisible()) await switcher.click();
+       }
+       await expect(root, path+' targeted surface').toBeVisible({timeout:20000});
+       await isolation.assertPolishViewport(p,root,width);
+       if(marker==='login'){
+         await p.waitForLoadState('networkidle');
+         await expect(root.locator('.login-intro')).toBeVisible();
+         await root.getByRole('tab',{name:'Sign up'}).click();
+         await expect(root.getByRole('button',{name:/Create account/})).toBeVisible();
+         await root.getByRole('button',{name:'Show password'}).click();
+         await expect(root.locator('#pw')).toHaveAttribute('type','text');
+       }
+       if(marker==='discover'){
+         await expect(root).not.toHaveAttribute('data-page-pending','true',{timeout:20000});
+         const tab=p.getByRole('tab',{name:'Add Idea'});
+         await tab.click();
+         await expect(tab).toHaveAttribute('aria-selected','true');
+         await p.locator('#idea-title').fill('Fixture idea only');
+         const timing=p.locator('#panel-idea fieldset button').first();
+         await timing.click(); await expect(timing).toHaveAttribute('aria-pressed','true');
+         await expect(p.getByRole('button',{name:'Send my idea'})).toBeVisible();
+       }
+       if(marker==='games'){
+         await p.waitForLoadState('networkidle');
+         const search=root.getByRole('searchbox');
+         await search.pressSequentially('zzzznoresult',{delay:35});
+         await expect(search).toHaveValue('zzzznoresult');
+         await expect(root.getByRole('heading',{name:'No games match'})).toBeVisible({timeout:10000});
+         await root.getByRole('button',{name:'Show all games'}).click();
+         await expect(root.locator('.deck-tile').first()).toBeVisible();
+       }
+       if(marker==='album') await expect(root.getByRole('button',{name:'Log in',exact:true})).toBeVisible();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR && [390,768,1366].includes(width))
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-'+path.replace(/[^a-z0-9]/gi,'-')+'-'+width+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       assert.deepEqual(errors,[],path+' has runtime errors');
+       await p.close();
+     }
+     const p=await open(ctx,'events/');
+     await p.locator('header .city-btn').click();
+     const dialog=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(dialog).toBeVisible();
+     await isolation.assertPolishViewport(p,dialog,width);
+     await dialog.getByRole('searchbox',{name:'Search city'}).fill('zzzznoresult');
+     await expect(dialog.getByText('No cities match your search.')).toBeVisible();
+     await dialog.getByRole('button',{name:'Close city selector'}).click();
+     await expect(dialog).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
+ await check('UI 09–23 populated archive and diary at 390px',async()=>{
+   const ctx=await context(390,true,true,1,'polish');
+   try{
+     const p=await open(ctx,'past/');
+     const card=p.locator('[data-ui-polish="past"] .diary-card').filter({hasText:'Finished Meetup'});
+     await expect(card).toBeVisible({timeout:20000});
+     await expect(card.locator('img')).toBeVisible();
+     const positions=await card.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(), copy=el.querySelector('div').getBoundingClientRect();return {sideBySide:copy.left>=image.right-1, fits:copy.right<=el.getBoundingClientRect().right+1}});
+     assert.ok(positions.sideBySide&&positions.fits,'Archive card image and text do not fit side by side');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-past-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+     await card.click();
+     const diary=p.locator('[data-ui-polish="memory"]');
+     await expect(diary).toBeVisible({timeout:20000});
+     await isolation.assertPolishViewport(p,diary,390);
+     await expect(diary.getByRole('heading',{name:'Finished Meetup',exact:true})).toBeVisible();
+     await expect(diary.locator('.diary-facts')).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-diary-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+   }finally{await ctx.close()}
+ });
+ for(const width of [320,390,430,768,1366]) await check('UI 09–23 signed-in profile and room lobby at '+width+'px',async()=>{
+   const {ctx}=await plansContext(width,width<768);
+   try {
+     for(const [path,marker] of [['profile/','profile'],['profile/?welcome=1','welcome'],['play/','room-lobby']]){
+       const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
+       await expect(root, path+' targeted surface').toBeVisible({timeout:20000});
+       await isolation.assertPolishViewport(p,root,width);
+       if(marker==='profile'){
+         await expect(root.getByRole('heading',{name:'Account settings'})).toBeVisible();
+         await expect(root.locator('#bio')).toBeVisible();
+         await expect(root.locator('#phone')).toBeVisible();
+       }else if(marker==='welcome'){
+         await expect(root.getByRole('heading',{name:'Complete your profile'})).toBeVisible();
+       }else{
+         await expect(root.getByRole('heading',{name:'Join friends'})).toBeVisible();
+         await expect(root.getByRole('button',{name:'Join room'})).toBeVisible();
+         await root.getByRole('textbox',{name:'Room code'}).fill('AB1234');
+         await expect(root.getByRole('textbox',{name:'Room code'})).toHaveValue('AB1234');
+       }
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR&&width===390)
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-'+marker+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  await check('Mobile modernization customer page route coverage',async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    try{
@@ -1341,7 +1744,7 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
-      for (const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+      for (const name of ['Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Contact support','Report someone','Instagram','support.minglos@gmail.com',...(width>=768?['This weekend','Meetup guides','For brands & venues']:['Discover by swiping','Past experiences','Meet the hosts','How it works'])]) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
@@ -1378,15 +1781,15 @@ try {
     await expect(p.getByText('Log in to view your booking history',{exact:true})).toBeVisible();
    } finally {await ctx.close()}
  });
- await check('login form and single note are immediately available at mobile and desktop widths',async()=>{
+ await check('login form and single introduction are immediately available at mobile and desktop widths',async()=>{
    for(const width of [390,1366]){
     const ctx=await context(width);
     try{
      const p=await open(ctx,'login/');
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
-     await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
+     await expect(p.locator('.login-intro:visible')).toHaveCount(1);
+     await expect(p.locator('.login-intro:visible')).toContainText('Request seats, manage your plans and view your passes.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}
@@ -1403,6 +1806,41 @@ try {
     }
    } finally {await ctx.close()}
  });
+ // The static inputs must not appear interactive until React can handle
+ // real keyboard events. Delay all hydration scripts, verify locked controls,
+ // then release and exercise the same searches (no real data or account writes).
+ for(const [path,searchName,selectName,query] of [
+   ['games/','Search games','Play mode','housie'],
+   ['hosts/','Find a host','City','ui-audit-no-such-host-9812'],
+ ]) await check('Search hydration readiness and keyboard input '+path+' at 390px',async()=>{
+   const ctx=await context(390,true,true,1,'polish');
+   let release, delayed=0;
+   const gate=new Promise(resolve=>{release=resolve});
+   try{
+     const p=await ctx.newPage();
+     await p.route('**/_next/static/**/*.js',async route=>{
+       delayed++;await gate;await route.continue();
+     });
+     const response=await p.goto(new URL(path,base).href,{waitUntil:'commit',timeout:30000});
+     assert.ok(response?.ok());
+     const search=p.getByRole('searchbox',{name:searchName});
+     const selector=p.getByRole('combobox',{name:selectName,exact:true});
+     await expect(search).toBeVisible({timeout:20000});
+     await expect.poll(()=>delayed).toBeGreaterThan(0);
+     await expect(search).toBeDisabled();
+     await expect(selector).toBeDisabled();
+     if(path==='games/')await expect(p.getByRole('button',{name:'Solo',exact:true})).toBeDisabled();
+     release();
+     await expect(search).toBeEnabled({timeout:25000});
+     await expect(selector).toBeEnabled({timeout:25000});
+     await search.pressSequentially(query);
+     await expect(search).toHaveValue(query);
+     if(path==='games/'){
+       await expect(p.locator('.deck-tile')).toHaveCount(1);
+       await expect(p.locator('.deck-tile')).toContainText('Housie');
+     }else await expect(p.getByText(/No hosts match this search/)).toBeVisible({timeout:20000});
+   }finally{release();await ctx.close()}
+ });
  await check('host directory search and city filter visible', async()=>{
    const ctx=await context(390);
    try{
@@ -1410,7 +1848,10 @@ try {
     await expect(p.getByRole('heading',{name:'Meet your Minglos hosts'})).toBeVisible();
     await expect(p.getByRole('searchbox',{name:'Find a host'})).toBeVisible();
     await expect(p.getByRole('combobox',{name:'City',exact:true})).toBeVisible();
-    await p.getByRole('searchbox',{name:'Find a host'}).fill('ui-audit-no-such-host-9812');
+    const search=p.getByRole('searchbox',{name:'Find a host'});
+    await expect(search).toBeEnabled({timeout:25000});
+    await search.pressSequentially('ui-audit-no-such-host-9812');
+    await expect(search).toHaveValue('ui-audit-no-such-host-9812');
     await expect(p.getByText(/No hosts match this search/)).toBeVisible({timeout:20000});
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
@@ -1507,7 +1948,13 @@ try {
      const tiles=p.locator('.deck-tile'); await expect(tiles.first()).toBeVisible();
      const initial=await tiles.count(); assert.ok(initial>=25);
      const search=p.getByRole('searchbox',{name:'Search games'});
-     await search.fill('housie'); await expect(tiles).toHaveCount(1); await expect(tiles).toContainText('Housie');
+     // Static SSR can be visible before client scripts finish loading. Wait
+     // for initial load and fonts; all search/filter results remain strict.
+     await p.waitForLoadState('load');
+     await p.evaluate(()=>document.fonts.ready);
+     await expect(search).toBeEnabled({timeout:25000});
+     await search.pressSequentially('housie'); await expect(search).toHaveValue('housie');
+     await expect(tiles).toHaveCount(1); await expect(tiles).toContainText('Housie');
      await p.getByRole('combobox',{name:'Play mode'}).selectOption('online'); await expect(tiles).toHaveCount(1);
      await search.fill('memory match'); await expect(p.getByRole('heading',{name:'No games match'})).toBeVisible();
      await p.getByRole('button',{name:'Show all games'}).click(); await expect(tiles).toHaveCount(initial);

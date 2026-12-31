@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMeta({ title: "Cancellation and refund pol
 
 export default function Page() {
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="legal">
       <section className="page-hero">
         <span className="eyebrow">Minglos · Customer information</span>
         <h1>Cancellation and refund policy</h1>

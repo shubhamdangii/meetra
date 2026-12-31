@@ -248,7 +248,7 @@ function ProfileForm() {
   const savedPhone = saved ? (JSON.parse(saved) as Form).phone : "";
   const needsWhatsApp = !!auth.session && loaded && !whatsappContact(savedPhone);
   return (
-    <div className="wrap profile-wrap pf pf-premium">
+    <div className="wrap profile-wrap pf pf-premium" data-ui-polish="profile">
       <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
       {hostHref && <section className="pf-host-shortcut" aria-label="Host workspace">
         <div><span className="acct-host-label">✓ Verified Host</span><h2>Your Host Dashboard</h2><p>Manage your events and public host profile separately from your personal account.</p></div>

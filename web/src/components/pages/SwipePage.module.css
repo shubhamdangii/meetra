@@ -235,3 +235,35 @@
 @media(min-width:821px) and (max-height:740px){.swipePage{padding-top:6px}.swipePage .heading h1{font-size:clamp(29px,3vw,34px)}.swipePage .tabs{margin:6px 0}.swipePage .tabs button{padding:8px}.swipeLayout .body h2{font-size:24px}.swipeLayout .where{display:none}.swipeLayout .body{padding:6px 10px 8px}.swipeLayout .cardButtons{margin-top:6px}.swipeLayout .cardButtons>*{min-height:36px}.swipeLayout .summary{font-size:12px}.swipeLayout .actions{gap:6px}.swipeLayout .stage{margin-bottom:8px;height:var(--discover-stage-height,clamp(340px,calc(100svh - 270px),500px))}}
 @media(min-width:821px) and (max-width:899px){.swipeLayout .photo{min-height:200px}.swipeLayout .body{padding:8px 12px 10px}.swipeLayout .ghostMid{transform:translateY(4px) scale(.98)}.swipeLayout .ghostBack{transform:translateY(7px) scale(.96)}}
 @media(min-width:821px) and (max-height:650px){.swipePage .heading .eyebrow{display:none}.swipePage .heading h1{margin-top:0}.swipePage .tabs button{padding:6px}}
+
+/* 11–12: phone discovery and idea form; preserve gesture, rank and submit logic. */
+@media(max-width:767px){
+  .page[data-ui-polish="discover"]{--mg-ui-09-23:1}
+  .page[data-ui-polish="discover"] .tabs{border-radius:14px;padding:4px;gap:6px;background:#e9f2fc}
+  .page[data-ui-polish="discover"] .tabs button{border-radius:10px;min-height:44px}
+  .page[data-ui-polish="discover"] .face{border-radius:20px;background:white;border-color:#b8cde6;box-shadow:0 7px 24px #17365c20}
+  .page[data-ui-polish="discover"] .ghostMid{transform:translateY(5px) scale(.98);background:#cfdef3}
+  .page[data-ui-polish="discover"] .ghostBack{transform:translateY(9px) scale(.96);background:#e5eefc}
+  .page[data-ui-polish="discover"] .body{padding:8px 12px 5px}
+  .page[data-ui-polish="discover"] .meta{font-weight:700}
+  .page[data-ui-polish="discover"] .cardButtons{gap:8px;margin-top:3px}
+  .page[data-ui-polish="discover"] .cardButtons>*{min-height:44px;padding:4px 8px;border:1px solid #c5d7ed;border-radius:10px;background:#f4f8fe;justify-content:center;text-decoration:none;line-height:1.2}
+  .page[data-ui-polish="discover"] .actions{gap:6px;margin-top:4px}
+  .page[data-ui-polish="discover"] .actions button{min-height:48px;border-radius:13px}
+  .page[data-ui-polish="discover"] .actions .save{background:#234a85;color:#fff;border-color:#234a85}
+  .page[data-ui-polish="discover"] .actions .save span{background:#ffffff26}
+  .page[data-ui-polish="discover"] .rankList{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,310px);grid-template-columns:none;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:2px 2px 10px;gap:10px}
+  .page[data-ui-polish="discover"] .rankList li{scroll-snap-align:start;min-width:0;align-items:center;background:#fff;padding:12px;min-height:96px}
+  .page[data-ui-polish="discover"] .rankList li.winner{background:#edf5fc;border-color:#aec8e9}
+  .page[data-ui-polish="discover"] .rankList img{width:52px;height:60px}
+  .page[data-ui-polish="discover"] .rankText small{font-size:11px}
+  .page[data-ui-polish="discover"] .idea{gap:10px;border-radius:18px;padding:16px}
+  .page[data-ui-polish="discover"] .idea :is(input,textarea){background:#fff;min-height:48px}
+  .page[data-ui-polish="discover"] .idea textarea{min-height:112px}
+  .page[data-ui-polish="discover"] .when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .page[data-ui-polish="discover"] .when button{min-height:44px;border-radius:10px;padding:7px}
+  .page[data-ui-polish="discover"] .spark{border-radius:14px;padding:12px}
+  .page[data-ui-polish="discover"] .sparkList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .page[data-ui-polish="discover"] .sparkList button{min-height:44px;border-radius:10px;line-height:1.35;padding:8px}
+  .page[data-ui-polish="discover"] .ideaSubmit{min-height:52px;margin-top:6px}
+}

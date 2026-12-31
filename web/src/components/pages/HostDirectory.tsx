@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePublicHosts } from "@/lib/publicData";
 import { cityName } from "@/lib/events";
 import styles from "@/app/hosts/directory.module.css";
@@ -8,6 +8,9 @@ import styles from "@/app/hosts/directory.module.css";
 type DirectoryHost = { id: number; name: string; city: string; path: string; about: string; source: string };
 export default function HostDirectory({ initialHosts }: { initialHosts: DirectoryHost[] }) {
   const { data: profiles, loaded } = usePublicHosts("all", 100);
+  // Do not accept text or a city change while the static page has not hydrated.
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const hosts = useMemo(() => {
@@ -21,7 +24,7 @@ export default function HostDirectory({ initialHosts }: { initialHosts: Director
   const visible = hosts.filter(host => (!city || host.city === city) && `${host.name} ${host.city} ${host.about}`.toLowerCase().includes(query.trim().toLowerCase()));
   const reset = () => { setQuery(""); setCity(""); };
   return <>
-    <div className={styles.filters}><label>Find a host<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name or city" /></label><label>City<select value={city} onChange={e=>setCity(e.target.value)}><option value="">All cities</option>{cities.map(c=><option key={c}>{c}</option>)}</select></label></div>
+    <div className={styles.filters}><label>Find a host<input type="search" disabled={!interactive} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name or city" /></label><label>City<select disabled={!interactive} value={city} onChange={e=>setCity(e.target.value)}><option value="">All cities</option>{cities.map(c=><option key={c}>{c}</option>)}</select></label></div>
     <div className={styles.results}><p role="status">{!loaded && !hosts.length ? "Loading hosts…" : `${visible.length} host${visible.length === 1 ? "" : "s"}`}</p>
       {(query || city) && <button type="button" onClick={reset}>Clear filters</button>}
     </div>
