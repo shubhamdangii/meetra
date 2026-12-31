@@ -60,6 +60,6 @@ export const CONFIG: {
   googleClientId: IS_STAGING ? "" : "992008775171-ldqvv337belj45mo7b56bjkk521vg4sf.apps.googleusercontent.com",
   vapidPublicKey: IS_STAGING ? "" : "BD0VsBuhWW5t20gjGrNrx9CPhYd1as12jZESKk93XrUdIWD_uWhnyMU90-i79-6F8T9NBgOS4EqKefNG7KS2Cl8", // public half of the admin push key (safe to share; the private half is a Supabase secret)
   mobileVerification: IS_STAGING && process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true",
-  loginWithWhatsApp: IS_STAGING && process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true", // requires isolated staging webhook and backend
-  // (Twilio sandbox test mode removed: WhatsApp login now works by the member sending us a message.)
+  loginWithWhatsApp: IS_STAGING && process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true", // enable only after Renflair hook, phone confirmations and rate limits have been verified on staging
+  // Renflair receives signed Auth hook requests server-side; no provider credential belongs in this bundle.
 };

@@ -160,3 +160,9 @@
   .pf-premium .pf-edit { grid-column:auto; width:auto; padding:8px; font-size:12px; }
 }
 
+
+/* Staging-only WhatsApp OTP controls; native auth inputs use existing Minglos styles. */
+.wa-otp-form { display: grid; gap: 12px; margin-top: 14px; }
+.wa-otp-input { font-variant-numeric: tabular-nums; letter-spacing: .17em; }
+.wa-otp-form .phone-row input { min-width: 0; }
+.wa-otp-form button:disabled, .login-wa-actions button:disabled { opacity: .55; cursor: not-allowed; }
