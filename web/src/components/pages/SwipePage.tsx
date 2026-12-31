@@ -313,11 +313,11 @@ function SwipeSession() {
     };
   }, [tab, catalogError]);
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <div data-compact-footer data-ui-polish="discover" data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
-    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+  return <div data-compact-footer data-ui-polish="discover" data-customer-ui="discover" data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover meetups</h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
-      <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
-      <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
+      <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}>Swipe</button>
+      <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}>Add Idea</button>
     </div>
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>

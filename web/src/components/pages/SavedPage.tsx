@@ -91,7 +91,7 @@ export default function SavedPage() {
   }
 
   return (
-    <div className="wrap your-plans simple-plans" data-simple-plans data-compact-footer data-page-pending={loading || !customLoaded ? "true" : undefined}>
+    <div className="wrap your-plans simple-plans" data-simple-plans data-customer-ui="plans" data-compact-footer data-page-pending={loading || !customLoaded ? "true" : undefined}>
       <section className="yp-heading">
         <h1>Your plans &amp; passes</h1>
         <div className="yp-utilities">

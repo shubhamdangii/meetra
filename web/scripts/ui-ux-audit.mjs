@@ -629,8 +629,9 @@ try {
      await expect(rows.first().locator('.week-event-image img')).toBeVisible();
      await expect.poll(()=>schedule.locator('.week-events').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
-     await expect(schedule).toHaveCSS('background-color',width<768?'rgba(0, 0, 0, 0)':'rgb(35, 74, 133)');
-     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
+     await expect(schedule).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+     await expect(schedule.locator('.week-day-heading').first()).toHaveCSS('background-color','rgb(234, 242, 252)');
+     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(213, 226, 241)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
      await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
      await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
      await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
@@ -641,7 +642,7 @@ try {
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
-     assert.ok(geometry.ordered&&geometry.perforation==='dotted','Incorrect ticket structure: '+JSON.stringify(geometry));
+     assert.ok(geometry.ordered&&geometry.perforation==='none','Incorrect continuous event-row structure: '+JSON.stringify(geometry));
      assert.ok(geometry.stub>=57&&geometry.stub<=89,'Compact cover width changed: '+JSON.stringify(geometry));
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=108)),'Homepage tickets are oversized: '+JSON.stringify(geometry));
 
@@ -658,10 +659,9 @@ try {
        await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
        await expect(rows.first().locator('[data-week-mobile-repeat]')).toBeHidden();
      }
-     await page.locator('.people-toggle button').first().click();
-     await expect(page.locator('.people-strip .story-note')).toHaveCount(4);
-     await expect(page.locator('.people-strip')).toContainText('Morning meetup');
-     await expect(page.locator('.people-strip')).not.toContainText('Outside week');
+     await expect(page.locator('.people-strip,.feed-row,.side-stories,.feed-end')).toHaveCount(0);
+     await expect(page.locator('#around-city #weekly-schedule')).toBeVisible();
+     await expect(schedule.locator('.week-event-title')).toContainText(['Morning meetup','Board Games & Chai','Tomorrow dinner','Board Games & Chai']);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
        await schedule.scrollIntoViewIfNeeded();
        const heading=await schedule.locator('.week-day-heading').first().boundingBox();
@@ -828,6 +828,8 @@ try {
      const quick=p.getByRole('group',{name:'Quick category filters'});
      await expect(root).toHaveAttribute('data-simple-explore','');
      await expect(root.locator('.x-hero p')).toBeHidden();
+     await expect(root.getByRole('heading',{name:'Explore meetups',exact:true})).toBeVisible();
+     await expect(root.locator('[data-explore-day] h2').first()).toHaveCSS('background-color','rgb(234, 242, 252)');
      await expect(quick.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
      await expect(quick.getByRole('button',{name:'Come Alone Club'})).toHaveCount(0);
      await expect(quick.getByRole('button',{name:'My tribe'})).toHaveCount(0);
@@ -1002,6 +1004,10 @@ try {
      await expect(nav.getByRole('button',{name:'Pending 3',exact:true})).toHaveAttribute('aria-pressed','true',{timeout:20000});
      await expect(nav.locator('.yp-primary-tabs button')).toHaveCount(3);
      await expect(nav.locator('.yp-saved-shortcut')).toHaveText('Saved 1');
+     const tabGeometry=await nav.locator('button').evaluateAll(buttons=>buttons.map(b=>{
+       const r=b.getBoundingClientRect();return {y:r.top,width:r.width,height:r.height};
+     }));
+     assert.ok(tabGeometry.length===4&&tabGeometry.every(b=>Math.abs(b.y-tabGeometry[0].y)<=1&&Math.abs(b.width-tabGeometry[0].width)<=1&&b.height>=44),'Four equal plans tabs must share one row: '+JSON.stringify(tabGeometry));
      await expect(pending.getByRole('heading',{name:'Action needed'})).toBeVisible();
      const payment=pending.locator('.plan-row').filter({hasText:'Paid pottery workshop'});
      await expect(payment.getByRole('region',{name:'Payment and confirmation'})).toBeVisible();
@@ -1371,6 +1377,36 @@ try {
      await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
    }finally{await ctx.close()}
  });
+ for(const width of [320,390,768,1366]) await check('Unified customer UI at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'schedule');
+   try{
+     for(const [route,name,heading] of [
+       ['', 'landing','Next 7 days'],
+       ['events/','explore','Explore meetups'],
+       ['saved/','plans','Your plans & passes'],
+       ['swipe/','discover','Discover meetups']
+     ]){
+       const p=await ctx.newPage(),errors=[];
+       p.on('pageerror',e=>errors.push(e.message));
+       await p.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
+       const root=p.locator('[data-customer-ui="'+name+'"]');
+       await expect(root).toBeVisible({timeout:20000});
+       await expect(root.getByRole('heading',{name:heading,exact:true})).toBeVisible();
+       await p.evaluate(()=>document.fonts.ready);
+       await expect(root.getByRole('heading',{name:heading,exact:true})).toHaveCSS('color','rgb(21, 52, 87)');
+       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Customer page horizontal overflow: '+name);
+       if(name==='landing')await expect(root.locator('.people-strip,.feed-row,.feed-end')).toHaveCount(0);
+       if(name==='plans')await expect(root.locator('.yp-tabs button')).toHaveCount(4);
+       if(name==='discover'){
+         await expect(root.getByRole('tab',{name:'Swipe',exact:true})).toBeVisible();
+         await expect(root.getByRole('tab',{name:'Add Idea',exact:true})).toBeVisible();
+       }
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/unified-'+name+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+       assert.deepEqual(errors,[],'Customer page runtime errors: '+name);
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  if(!landingOnly) {
  for (const width of [320,390,768,1366]) await check('Homepage plan controls at '+width+'px',async()=>{
    const touch=width<1024;
@@ -1385,7 +1421,7 @@ try {
      await expect(p.locator('body')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
-     await expect(p.locator('.story-rail:visible')).toHaveCount(width>=1100?2:0);
+     await expect(p.locator('.story-rail,.people-strip,.feed-row,.feed-end')).toHaveCount(0);
      // Verify approved scoped palette, phone section order and original split wordmark.
      const wordmark=header.locator('[data-minglos-wordmark]');
      await expect(wordmark).toHaveAttribute('aria-label','Minglos');
@@ -1394,15 +1430,13 @@ try {
      await expect(p.locator('.feed-search')).toBeVisible();
      await expect.poll(()=>p.evaluate(()=>{
        const search=document.querySelector('.feed-search');
-       const people=document.querySelector('.people-strip');
        const deck=document.querySelector('#deck');
+       const schedule=document.querySelector('#around-city #weekly-schedule');
        const request=document.querySelector('#request-plan');
-       const firstShelf=document.querySelector('.feed-row');
-       return search && people && deck && request && firstShelf &&
+       return search && deck && schedule && request &&
          Boolean(search.compareDocumentPosition(deck)&Node.DOCUMENT_POSITION_FOLLOWING) &&
-         Boolean(deck.compareDocumentPosition(request)&Node.DOCUMENT_POSITION_FOLLOWING) &&
-         Boolean(request.compareDocumentPosition(firstShelf)&Node.DOCUMENT_POSITION_FOLLOWING) &&
-         (innerWidth<640?Boolean(firstShelf.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING):Boolean(people.compareDocumentPosition(search)&Node.DOCUMENT_POSITION_FOLLOWING));
+         Boolean(deck.compareDocumentPosition(schedule)&Node.DOCUMENT_POSITION_FOLLOWING) &&
+         Boolean(schedule.compareDocumentPosition(request)&Node.DOCUMENT_POSITION_FOLLOWING);
      })).toBe(true);
      await expect(p.locator('.mood-picture:visible')).toHaveCount(width<640?8:0);
      if(width<640){
@@ -1414,11 +1448,10 @@ try {
      // The actual self-hosted faces must load, including the Urbanist italic.
      await p.evaluate(()=>document.fonts.ready);
      await expect(p.locator('#deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
-     await expect(p.locator('.feed-heading p').first()).toHaveCSS('font-family',/Urbanist/);
-     await expect(p.locator('.story-note > span').first()).toHaveCSS('font-family',/Urbanist/);
-     await expect(p.locator('.story-note > span').first()).toHaveCSS('font-style','italic');
+     await expect(p.locator('[data-week-mobile-meta]').first()).toHaveCSS('font-family',/Urbanist/);
+     await expect(p.locator('.week-schedule-title')).toHaveCSS('font-family',/Montserrat/);
      assert.ok(await p.evaluate(()=>{
-       return ['#deck .feed-heading h2','.feed-heading p','.story-note > span'].every(selector=>{
+       return ['#deck .feed-heading h2','[data-week-mobile-meta]','.week-schedule-title'].every(selector=>{
          const style=getComputedStyle(document.querySelector(selector));
          return [...document.fonts].some(face=>face.status==='loaded' &&
            style.fontFamily.includes(face.family.replace(/"/g,'')) && face.style===style.fontStyle);
@@ -1493,12 +1526,10 @@ try {
        await p.emulateMedia({reducedMotion:'reduce'});
      }
 
-     await p.locator('.people-toggle button').first().click();
-     await expect(p.locator('.people-strip')).toContainText('Board Games & Chai');
-     await p.locator('.people-toggle button').last().click();
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+     await expect(p.locator('#weekly-schedule')).toContainText('Board Games & Chai');
      await expect(p.locator('#request-plan .moods-grid button')).toHaveCount(8);
-     await expect(p.locator('.feed-row')).toHaveCount(2);
+     await expect(p.locator('.feed-row,.people-strip,.side-stories,.feed-end')).toHaveCount(0);
      await expect(deck.locator('.feed-tabs')).toHaveCount(0);
      await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
      const city=header.locator('.city-btn');
@@ -1543,11 +1574,6 @@ try {
          const panel=document.querySelector('.plan-sheet');
          const sheet=panel.getBoundingClientRect();
          const center=getComputedStyle(header,'::before');
-         const sidePoints=[...document.querySelectorAll('.story-rail button,.story-rail a')].flatMap(el=>{
-           const r=el.getBoundingClientRect();
-           const x=r.left+r.width/2,y=r.top+r.height/2;
-           return r.width>0 && x>0 && x<innerWidth && (x<sheet.left || x>sheet.right) && y>0 && y<bottom ? [{x,y}] : [];
-         });
          if(innerWidth<768) return header.classList.contains('mg-compact-header') &&
            getComputedStyle(header).backgroundImage.includes('linear-gradient') &&
            getComputedStyle(header,'::before').content==='none' &&
@@ -1555,6 +1581,9 @@ try {
            getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
            getComputedStyle(header,'::after').pointerEvents==='none' &&
            (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
+         const intersects=sheet.top<=bottom+6&&sheet.bottom>bottom+6;
+         if(!intersects) return !header.hasAttribute('data-feed-edge') &&
+           !search.hasAttribute('data-pinned') && bodyBg.includes('rgb(35, 74, 133)');
          return header.hasAttribute('data-feed-edge') &&
            bodyBg.includes('rgb(35, 74, 133)') &&
            getComputedStyle(header).backgroundImage==='none' &&
@@ -1562,8 +1591,7 @@ try {
            center.backgroundImage===bodyBg && Math.abs(parseFloat(center.width)-sheet.width-4)<1 &&
            getComputedStyle(panel).boxShadow==='none' &&
            Math.abs(parseFloat(getComputedStyle(header,'::after').width)-sheet.width-4)<1 &&
-           (innerWidth<1100 || sidePoints.length>0) &&
-           sidePoints.every(({x,y})=>document.elementFromPoint(x,y)?.closest('.story-rail')) &&
+           !document.querySelector('.story-rail') &&
            getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
            (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
        })).toBe(true);
@@ -1593,10 +1621,10 @@ try {
        }
      }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     if(width>=640) await expect(p.locator('.feed-search')).not.toHaveAttribute('data-pinned','');
+     await expect.poll(()=>p.locator('.feed-search').evaluate(el=>!el.hasAttribute('data-pinned')||
+       Math.abs(el.getBoundingClientRect().top-document.querySelector('.home-header').getBoundingClientRect().bottom-12)<2)).toBe(true);
      await expect(p.locator('.feed-tabs')).toHaveCount(0);
-     const peopleImages=await p.locator('.people-strip .story-note img').evaluateAll(images=>images.map(img=>img.getAttribute('src')));
-     assert.ok(peopleImages.length>=3 && new Set(peopleImages).size===peopleImages.length,'People prompts should have distinct relevant covers');
+     await expect(p.locator('.people-strip,.feed-row,.side-stories,.feed-end')).toHaveCount(0);
      if (width===390 || width===1366) {
        await p.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
        const dismiss=p.getByRole('button',{name:'Dismiss plan suggestions'});

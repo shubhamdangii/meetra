@@ -174,12 +174,12 @@ export default function EventsPage() {
     return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
   };
   return (
-    <div data-compact-footer data-simple-explore="" className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
+    <div data-compact-footer data-simple-explore="" data-customer-ui="explore" className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
       <section className="x-hero" data-plain-explore={!solo ? "" : undefined}>
         {solo ? <>
           <h1>Come Alone Club <span className="serif">{clubArchive ? "All cities" : selected?.name}</span></h1>
           {clubArchive ? <a className="linkish" href="#past-solo">Past solo meetups ↓</a> : <Link className="linkish" href="/events/?solo=1&booking=open&club=1">Explore the club across all cities →</Link>}
-        </> : <h1>Explore <span className="serif">meetups.</span></h1>}
+        </> : <h1>Explore meetups</h1>}
         <p>Pick a date and request a seat for free. Any event fee is payable only after approval.</p>
       </section>
 

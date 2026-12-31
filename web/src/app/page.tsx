@@ -4,7 +4,6 @@ import { HOME_DESCRIPTION, HOME_H1, SITE_JSON_LD, jsonLd, pageMeta } from "@/lib
 import GiftSurprise from "@/components/GiftSurprise";
 import WeekendScrollCard from "@/components/WeekendScrollCard";
 import { LandingDiscovery } from "@/components/Home";
-import { SideStories } from "@/components/HomeSections";
 import "./landing-desktop.css";
 import "./home-feed.css";
 
@@ -14,10 +13,9 @@ export default function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_JSON_LD) }} />
-      <SideStories />
       <Suspense fallback={null}><WeekendScrollCard /></Suspense>
       <div className="landing-below plan-stage">
-        <div className="plan-sheet">
+        <div className="plan-sheet" data-customer-ui="landing">
           <h1 className="sr">{HOME_H1}</h1>
           <Suspense fallback={<div aria-hidden="true" style={{ minHeight: 480 }} />}><LandingDiscovery /></Suspense>
           <Suspense fallback={null}><GiftSurprise /></Suspense>

@@ -356,3 +356,17 @@ body .site-header.home-header {
   .home-header .home-plans svg { width: 18px; height: 18px; }
   .home-header .nav .nav-right .login-btn { font-size: 14px; }
 }
+
+/* One centred content column when the old side rails are no longer rendered. */
+@media(min-width:1100px) {
+  body:has(.plan-sheet[data-customer-ui="landing"]) {
+    --sheet:min(1000px,calc(100% - 48px));
+    --gutter:24px;
+  }
+}
+#main .plan-stage .plan-sheet[data-customer-ui="landing"] #deck :is(.deck-nav,.laptop-plan-actions) a {
+  background:#234a85;color:white;border-radius:12px;
+}
+#main .plan-stage .plan-sheet[data-customer-ui="landing"] #deck :is(.deck-nav,.laptop-plan-actions) a:hover {
+  background:#1b3866;color:white;
+}

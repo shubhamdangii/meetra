@@ -1,5 +1,10 @@
 > 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
 
+## 31 Dec 2026 - Akash unified customer UI priority (approved, staging only)
+- [x] Source edits for Landing, Explore, Your Plans & Passes and Discover approved. Legacy landing duplicate shelves/side rails no longer mounted; existing Things to do anchor now targets weekly schedule. No booking, payment, DB or external-provider changes. Node syntax check of browser audit passes.
+- [ ] Existing normal CI typecheck/build/unit, isolated booking/QR, Chromium & WebKit release checks. Updated only intentional visual expectations; new four-page UI smoke at 320/390/768/1366 and screenshot capture. Confirm exact staging public revision after deploy.
+- [ ] Full actual iPhone/Android hardware, authenticated user/host/admin lifecycle, notification, payment & provider checks deferred by Akash. Report evidence separately; no claims that they passed. Production unchanged.
+
 # TESTING.md
 
 ## 31 Dec 2026 - Final independent post-deploy audit closure

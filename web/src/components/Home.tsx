@@ -1,5 +1,5 @@
 "use client";
-import { PeopleStrip, PlanActions, PlanShelves, RequestPlan, WeeklySchedule } from "./HomeSections";
+import { PlanActions, RequestPlan, WeeklySchedule } from "./HomeSections";
 import {CityCarousel} from "./CityCarousel";
 import type { Shot } from "@/lib/cityPhotos";
 import { responsiveImage, carouselImage } from "@/lib/responsive-images";
@@ -840,14 +840,6 @@ export function useLaptopLanding() {
   return useSyncExternalStore(subscribeLaptop, laptopSnapshot, serverLaptopSnapshot);
 }
 
-const PHONE_FEED_QUERY = "(max-width: 639px)";
-function subscribePhoneFeed(callback: () => void) {
-  const media = window.matchMedia(PHONE_FEED_QUERY);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-const phoneFeedSnapshot = () => window.matchMedia(PHONE_FEED_QUERY).matches;
-
 export function LandingDiscovery() {
   const { city } = useApp();
   return <CityFeed key={city} />;
@@ -895,7 +887,6 @@ function CityFeed() {
   const { catalogError, customLoaded, city } = useApp();
   const router = useRouter();
   const desktop = useLaptopLanding();
-  const phone = useSyncExternalStore(subscribePhoneFeed, phoneFeedSnapshot, serverLaptopSnapshot);
   const [query, setQuery] = useState("");
   const filters = useRef<HTMLDialogElement>(null);
   const now = useEventPhaseClock(list);
@@ -913,7 +904,6 @@ function CityFeed() {
   };
   const showRequest = ready && customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now);
   return <>
-    {!phone && <PeopleStrip events={weekEvents} canRequest={showRequest} />}
     <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(eventsHref());}}>
         <button aria-label="Search plans"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
@@ -944,9 +934,11 @@ function CityFeed() {
         : cards.length ? <LandingCarouselRail key={JSON.stringify(cards.map(c=>c.id))} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
         : <div className="deck-empty">No events in the next 7 days.</div>}
     </section>
-    {ready && customLoaded && !catalogError && <WeeklySchedule days={groups} counts={counts} now={now} />}
+    <div id="around-city" className="customer-week">
+      {ready && customLoaded && !catalogError && <WeeklySchedule days={groups} counts={counts} now={now} />}
+      {catalogError && <Link className="customer-more-events" href="/events/">Explore all events <span aria-hidden="true">→</span></Link>}
+    </div>
     {showRequest && <RequestPlan />}
-    {ready && <PlanShelves afterShelves={phone ? <PeopleStrip events={weekEvents} canRequest={showRequest} /> : undefined} />}
   </>;
 }
 

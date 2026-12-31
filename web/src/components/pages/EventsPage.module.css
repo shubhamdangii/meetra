@@ -372,3 +372,51 @@
 :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price b) {flex:none;white-space:nowrap}
 :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price > span) {flex:0 1 auto}
 :global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats b) {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Same customer UI as Home, Plans and Discover. Scope to Explore only. */
+:global(#main .explore[data-customer-ui="explore"]) {
+  --display:var(--font-home-heading),system-ui,sans-serif;
+  --body:var(--font-home-body),system-ui,sans-serif;
+  --olive:#234a85;--ink:#153457;--bd:#d5e2f1;
+  font-family:var(--body);color:#153457;
+  max-width:1000px;
+}
+:global(#main .explore[data-customer-ui="explore"] .x-hero[data-plain-explore]) {
+  position:static;width:auto;height:auto;clip-path:none;white-space:normal;
+  overflow:visible;padding:0;margin:0 0 12px;border:0;background:none;
+  text-align:left;
+}
+:global(#main .explore[data-simple-explore][data-customer-ui="explore"] .x-hero h1) {
+  font:750 clamp(24px,4vw,36px)/1.15 var(--display);
+  margin:0;color:#153457;letter-spacing:-.035em;text-wrap:balance;
+}
+:global(#main .explore[data-customer-ui="explore"]) .tools :global(.x-search) {
+  border-color:#d5e2f1;border-radius:14px;
+}
+:global(#main .explore[data-customer-ui="explore"]) .tools :global(.x-search:focus-within) {
+  outline-color:#234a85;
+}
+:global(#main .explore[data-customer-ui="explore"]) .dates:global(.x-quick-dates) :global(button.x-quick-date) {
+  border-color:#d5e2f1;border-radius:12px;
+}
+:global(#main .explore[data-customer-ui="explore"]) .dates:global(.x-quick-dates) :global(button.x-quick-date.on) {
+  color:white;background:#234a85;border-color:#234a85;
+}
+:global(#main .explore[data-customer-ui="explore"]) .dayHeading {
+  background:#eaf2fc;border-radius:10px;
+  font:750 clamp(17px,2.1vw,20px)/1.25 var(--display);
+  margin:0 0 8px;color:#153457;
+}
+:global(#main .explore[data-customer-ui="explore"]) .dayHeading span {
+  font:650 13px/1.35 var(--body);
+}
+:global(#main .explore[data-customer-ui="explore"] .x-grid).ticketList {gap:8px}
+:global(#main .explore[data-customer-ui="explore"] .x-grid).ticketList > :global(.card[data-program-ticket]) {
+  border:1px solid #d5e2f1;border-radius:14px;box-shadow:0 2px 8px #15345706;
+}
+:global(#main .explore[data-customer-ui="explore"] .x-grid).ticketList > :global(.card[data-program-ticket]):hover {
+  border-color:#afc7e3;
+}
+:global(#main .explore[data-customer-ui="explore"] .x-view) {border-radius:12px;background:#eaf2fc;border-color:#d5e2f1}
+:global(#main .explore[data-customer-ui="explore"] .x-view button) {border-radius:9px}
+:global(#main .explore[data-customer-ui="explore"] .x-view button.on) {background:#234a85;color:white}
