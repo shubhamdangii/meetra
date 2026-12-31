@@ -667,6 +667,63 @@
 :global(#main) .simplePage > :global(.sec) {padding:24px 0 0}
 .simpleRelated {padding-top:12px;margin-top:12px;border-top:1px solid var(--bd)}
 :global(#main) .simplePage .simpleRelated > summary {font-size:18px;color:var(--ink)}
+
+/* More Plans uses a single horizontal ticket on phones, not a narrow generic
+   card grid. Keep the shared event card and its existing actions/data intact. */
+@media (max-width:767px) {
+  :global(#main) .simplePage .simpleRelated > :global(.grid) {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+  }
+  :global(#main) .simplePage .simpleRelated > :global(.grid) > :global(.card) {
+    display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr);
+    align-items:stretch;min-width:0;min-height:136px;width:100%;
+    border:1px solid var(--bd);border-radius:14px;background:#fff;
+    box-shadow:0 4px 12px #234a850d;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card > .poster) {
+    grid-area:1 / 1;align-self:stretch;aspect-ratio:auto;
+    width:100%;min-height:100%;margin:0;border-radius:13px 0 0 13px;
+    border:0;overflow:hidden;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card > .poster .photo) {
+    width:100%;height:100%;object-fit:cover;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card > .poster .dbadge) {
+    top:7px;left:7px;max-width:calc(100% - 14px);
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card > .save-btn) {
+    width:44px;height:44px;left:7px;right:auto;top:auto;bottom:7px;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card > .card-body) {
+    grid-area:1 / 2;display:flex;flex-direction:column;gap:5px;
+    min-width:0;padding:11px 12px 11px 13px;border-left:1px dashed var(--bd);
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card .when) {
+    font-size:12px;line-height:1.35;white-space:normal;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card h3) {
+    /* Leave room for WebKit’s 22px font bounds at a 16px title size. */
+    font-size:16px;line-height:1.45;font-weight:750;margin:1px 0;
+    white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card .card-place),
+  :global(#main) .simplePage .simpleRelated :global(.card .by),
+  :global(#main) .simplePage .simpleRelated :global(.card .fit1) {
+    font-size:12px!important;line-height:1.35;white-space:normal;
+    overflow:visible;overflow-wrap:anywhere;text-overflow:clip;text-wrap:wrap;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card .card-foot) {
+    align-self:stretch;min-width:0;gap:5px;margin-top:4px;padding-top:7px;
+    border-top:1px dashed var(--bd);
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card .cf-price b) {
+    font-size:16px;
+  }
+  :global(#main) .simplePage .simpleRelated :global(.card .card-stats) {
+    width:fit-content;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  }
+}
+
 :global(#main) .simplePage :global(.mobile-book) {
   display:flex; position:fixed; align-items:center; justify-content:space-between;
   left:12px; right:12px; bottom:calc(106px + env(safe-area-inset-bottom,0px));
