@@ -875,3 +875,9 @@
   .referenceCollage :global(.polaroid img) {width:100%;height:100%;object-fit:cover;aspect-ratio:auto}
   .referenceCollage :global(.gallery-foot) {display:none}
 }
+
+/* Existing requests should show their real status before the information tabs. */
+@media(max-width:767px) {
+  :global(#main) .simplePage .simpleHero[data-existing-request] {grid-template-areas:"poster" "heading" "booking" "content"}
+  :global(#main) .simplePage .simpleHero[data-existing-request][data-has-poster="false"] {grid-template-areas:"heading" "booking" "content"}
+}

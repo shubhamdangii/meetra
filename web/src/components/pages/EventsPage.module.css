@@ -420,3 +420,42 @@
 :global(#main .explore[data-customer-ui="explore"] .x-view) {border-radius:12px;background:#eaf2fc;border-color:#d5e2f1}
 :global(#main .explore[data-customer-ui="explore"] .x-view button) {border-radius:9px}
 :global(#main .explore[data-customer-ui="explore"] .x-view button.on) {background:#234a85;color:white}
+
+/* Reference list, retaining Minglos individual ticket artwork and actions. */
+@media(max-width:767px) {
+  :global(#main .explore[data-simple-explore]) .tools {padding:3px 5px 3px 9px;gap:0;border:1px solid #d6e0ed;border-radius:28px;background:#fff;box-shadow:none}
+  :global(#main .explore[data-simple-explore]) .tools :global(.x-search) {border:0;background:transparent;border-radius:24px;box-shadow:none;min-height:48px}
+  :global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn) {border:0;border-radius:50%;min-height:44px;min-width:44px;width:44px;background:transparent}
+  .dayHeading {background:transparent;border-radius:0;border-bottom:1px solid #e4e9f1;padding:8px 0;margin-bottom:9px;font-size:17px;gap:7px}
+  .dayHeading span {font-size:12px;color:#788598}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList {gap:9px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) {
+    --simple-cover:76px;--ticket-stub:76px;
+    grid-template-columns:76px minmax(0,1fr) 48px;column-gap:6px;row-gap:2px;
+    min-height:110px;padding:7px 5px 7px 0;border:1.5px solid #2d65ad;border-radius:17px;
+    background:white;box-shadow:none;
+  }
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster) {width:64px;margin:0 6px;align-self:center;border-radius:11px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::before,
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::after {content:"";position:absolute;left:69px;width:14px;height:14px;border:1.5px solid #2d65ad;border-radius:50%;background:white;z-index:2;pointer-events:none}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::before {top:-9px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::after {bottom:-9px}
+  :global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-perforation]) {display:block;left:76px;top:12px;bottom:12px;border-left:2px dotted #9cb8dc}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {font-size:14px;line-height:1.4;color:#234a85}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-place),
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading .when) {font-size:11px;line-height:1.4}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn) {top:6px;right:5px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.x-card-action) {bottom:6px;right:5px}
+}
+
+@media(max-width:767px) {
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body) {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 6px;align-items:baseline;width:100%}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading) {display:contents}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {grid-column:1/-1;grid-row:1;order:initial}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading .when) {grid-column:1;grid-row:2}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-place) {grid-column:2;grid-row:2}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-body>small) {grid-column:1/-1;grid-row:3;font-size:10px;line-height:1.4}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-event-status) {grid-column:1/-1;grid-row:3}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-audience) {grid-column:1/-1;grid-row:4}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card[data-program-ticket] .solo-event-label) {display:none}
+}

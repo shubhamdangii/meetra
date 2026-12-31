@@ -631,7 +631,7 @@ try {
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
      await expect(schedule).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
      await expect(schedule.locator('.week-day-heading').first()).toHaveCSS('background-color','rgb(234, 242, 252)');
-     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(213, 226, 241)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
+     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
      await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
      await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
      await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
@@ -642,7 +642,7 @@ try {
      });
      const compactDesktop=width>=900&&!touch;
      assert.equal(await page.evaluate(()=>matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches),compactDesktop,'Wrong input-specific desktop layout');
-     assert.ok(geometry.ordered&&geometry.perforation==='none','Incorrect continuous event-row structure: '+JSON.stringify(geometry));
+     assert.ok(geometry.ordered&&geometry.perforation===(width<768?'dotted':'none'),'Incorrect responsive ticket structure: '+JSON.stringify(geometry));
      assert.ok(geometry.stub>=57&&geometry.stub<=89,'Compact cover width changed: '+JSON.stringify(geometry));
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height<=108)),'Homepage tickets are oversized: '+JSON.stringify(geometry));
 
@@ -684,7 +684,13 @@ try {
      await expect(exploreCards.first().locator('.card-link')).toBeVisible();
      await expect(page.locator('.explore[data-simple-explore]')).toBeVisible();
      await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
-     await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
+     if(width<768){
+       await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeVisible();
+       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');
+       await expect(exploreCards.first()).toHaveCSS('border-top-left-radius','17px');
+       const cutout=await exploreCards.first().evaluate(el=>getComputedStyle(el,'::before').content);
+       assert.notEqual(cutout,'none','Explore ticket is missing its curved cutout');
+     }else await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
      assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
        const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect();
        return cover.right<=body.left+1&&Math.abs(cover.width-cover.height)<=2;
@@ -1205,6 +1211,39 @@ try {
      assert.deepEqual(errors.filter(e=>!e.includes('ResizeObserver loop completed')),[],'Event detail page errors');
    }finally{await ctx.close()}
  });
+ await check('Reference requested event status and private access at 390px',async()=>{
+   const ctx=await context(390,true,true,1,'event-detail');
+   const uid='10000000-0000-4000-8000-000000000001';
+   const user={id:uid,email:'reference-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Reference Member'}};
+   const exp=Math.floor(Date.now()/1000)+3600,b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+   const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-reference',expires_in:3600,expires_at:exp,token_type:'bearer',user};
+   await ctx.addInitScript(({session,uid})=>{
+     for(const project of ['localfixture','fixtureqa','xzpujadspyhrtassekkd'])localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
+     localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));localStorage.setItem('minglos-notify-dismissed:'+uid,'1');
+   },{session,uid});
+   await ctx.route('**/*',async r=>{
+     const req=r.request(),url=new URL(req.url());if(!url.hostname.endsWith('.supabase.co'))return r.fallback();
+     const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
+     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+     const me={id:uid,display_name:'Reference Member',city_slug:'ahmedabad',avatar_url:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
+     const fixture={me,my_team_access:null,my_host:null,user,user_private:{full_name:'Reference Member',phone:'+919876543210'},plan_requests:[{id:12345,plan_ref:'ui-audit-demo-985',status:'pending',party_size:1,paid_at:null,paid_amount:null,refund_status:null,auto_closed_at:null,is_complimentary:false,created_at:'2026-12-30T05:00:00Z'}]};
+     const endpoint=url.pathname.split('/').pop();if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});return r.fallback();
+   });
+   try{
+     const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+     await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     await p.goto(new URL('event/?id=ui-audit-demo-985',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('[data-simple-event-detail]'),book=root.locator('#book'),tabs=root.getByRole('navigation',{name:'Event information'});
+     await expect(book.getByText('Request received',{exact:true})).toBeVisible({timeout:20000});
+     await expect(book.locator('a[href*="/ticket/"]')).toHaveCount(0);
+     await expect.poll(()=>root.evaluate(el=>el.querySelector('#book').getBoundingClientRect().bottom<=el.querySelector('nav[aria-label="Event information"]').getBoundingClientRect().top+1),{message:'Existing request status must precede the information tabs'}).toBe(true);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await book.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/reference-requested-'+(safari?'webkit':'chromium')+'.png'});
+     await tabs.getByRole('button',{name:'The plan',exact:true}).click();
+     await expect(root.locator('#where')).toBeVisible();
+     await expect(root.locator('#where')).toContainText('Venue and arrival details will be shared once the meeting arrangements are confirmed.');
+     assert.deepEqual(errors,[]);
+   }finally{await ctx.close()}
+ });
  for(const width of [390,1366]) await check('Simple event full and closed booking states at '+width+'px',async()=>{
    const ctx=await context(width,true,width<768,1,'event-detail');
    try{
@@ -1270,7 +1309,8 @@ try {
      const login=card.getByRole('button',{name:'Log in →',exact:true});
      for(const control of [email,password,login,card.getByRole('tab',{name:'Log in',exact:true}),card.getByRole('tab',{name:'Sign up',exact:true}),card.getByRole('button',{name:'Show password'}),card.getByRole('button',{name:'Forgot password?'})]){
        await expect(control).toBeVisible();
-       assert.ok((await control.boundingBox()).height>=44,'Login tap target too short');
+       const target=await control.evaluate(el=>({label:el.getAttribute('aria-label')||el.getAttribute('type')||el.textContent?.trim(),height:el.getBoundingClientRect().height}));
+       assert.ok(target.height>=44,'Login tap target too short: '+JSON.stringify(target));
      }
      const layout=await card.evaluate(e=>({width:e.getBoundingClientRect().width,center:e.getBoundingClientRect().left+e.getBoundingClientRect().width/2,viewport:document.documentElement.clientWidth,overflow:e.scrollWidth>e.clientWidth+1}));
      assert.ok(layout.width<=480.5 && Math.abs(layout.center-layout.viewport/2)<=3,'Login card not centered or too wide');
@@ -1650,7 +1690,7 @@ try {
        ['event-photos/?id=ui-audit-demo-989','album']];
      // Non-root staging exports deliberately omit SEO city pages. A fixture
      // or root export can still exercise the actual generated city routes.
-     const cityRoutes=(await readdir('out',{recursive:true})).map(String).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
+     const cityRoutes=(await readdir('out',{recursive:true})).map(f=>String(f).replaceAll(sep,'/')).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
      if(cityRoutes.length) for(const route of cityRoutes) routes.push([route,'city-listing']);
      else console.log('NOT EXPORTED | SEO city detail/filter pages are intentionally absent from non-root staging exports');
      for(const [path,marker] of routes){
@@ -1754,7 +1794,7 @@ try {
  await check('Mobile modernization customer page route coverage',async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    try{
-     const paths=(await readdir('out',{recursive:true})).map(String).filter(f=>f.endsWith('index.html')&&!/(^|\/)(?:_empty|_not-found|404|admin|host|host-profile|chat|playlab|design|design-1)(?:\/|$)/.test(f));
+     const paths=(await readdir('out',{recursive:true})).map(f=>String(f).replaceAll(sep,'/')).filter(f=>f.endsWith('index.html')&&!/(^|\/)(?:_empty|_not-found|404|admin|host|host-profile|chat|playlab|design|design-1)(?:\/|$)/.test(f));
      const routes=paths.map(f=>f.slice(0,-'index.html'.length)).filter(r=>!r.startsWith('_next/'));
      for(const route of ['events/','event/','games/','games/trivia/','play/','guides/','guides/first-solo-meetup/','ticket/','saved/','profile/','swipe/','meetups/','hosts/'])assert.ok(routes.includes(route),'Missing exported customer page '+route);
      assert.ok(routes.length>=30,'Expected the exported customer catalogue, not a handful of shells');

@@ -273,3 +273,17 @@
 #main .simple-plans[data-customer-ui="plans"] .yp-section-head h2 {
   font:750 clamp(17px,2.1vw,20px)/1.25 var(--display);letter-spacing:-.02em;
 }
+
+/* Reference-style phone navigation and quieter booking surfaces. */
+@media(max-width:767px) {
+  #main .simple-plans .empty {border-style:dashed;border-color:#d5dde9;border-radius:20px;padding:25px 18px;background:#fff;box-shadow:none;font-size:13px;line-height:1.65}
+  #main .simple-plans .empty :is(b,h2,h3) {font-style:normal;font-size:17px;color:#263e60}
+  #main .simple-plans .plan-row,#main .simple-plans .yp-history .plan-row.is-past {border-color:#b9cde7;border-radius:18px;box-shadow:none;padding:12px}
+  #main .simple-plans .yp-simple-header {position:relative;grid-template-columns:64px minmax(0,1fr) auto;gap:14px}
+  #main .simple-plans .yp-simple-header::after {content:"";position:absolute;left:70px;top:6px;bottom:6px;border-left:2px dotted #a9bfdc;pointer-events:none}
+  #main .simple-plans .plan-txt b {font-size:16px;line-height:1.35}
+  #main .simple-plans .plan-txt small {font-size:12px;line-height:1.5}
+  #main .simple-plans .plan-txt {gap:3px}
+  #main .simple-plans .yp-details summary {font-size:13px;font-weight:600}
+  #main .simple-plans .plan-acts {gap:8px;padding-top:10px;margin-top:10px}
+}

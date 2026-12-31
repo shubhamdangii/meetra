@@ -871,7 +871,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
         </div>
       </div>
       {simpleEvent ? (
-        <div className={`ev-layout ${styles.simpleHero}`} data-has-poster={!!poster}>
+        <div className={`ev-layout ${styles.simpleHero}`} data-has-poster={!!poster} data-existing-request={showStatus ? "" : undefined}>
           {heading}
           {poster && <div className={styles.simplePoster} data-preview-gallery={previews.length >= 3 ? "" : undefined}>{poster}{previews.length >= 3 && <div className={styles.referenceCollage}><PhotoStrip photos={previews.slice(0,3).map(src => ({src}))} label="Event preview photos" /></div>}</div>}
           <div className={styles.simpleBooking} data-event-booking>{booking}</div>

@@ -60,4 +60,11 @@
 
   body:has(header[data-customer-ui]) .mg-floating-menu-overlay {background:#18335425;backdrop-filter:none;-webkit-backdrop-filter:none}
   body .mg-floating-menu-panel .sheet-item[aria-current="page"] {border-inline-start:0}
+  /* Keep the newer unified landing layout and restore the owner's phone ticket. */
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {position:relative;border:1.5px solid #2d65ad;border-radius:17px;box-shadow:none;overflow:hidden}
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::before,
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::after {content:"";position:absolute;left:calc(clamp(58px,20vw,84px) - 7px);width:14px;height:14px;border:1.5px solid #2d65ad;border-radius:50%;background:#fff;z-index:2;pointer-events:none}
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::before {top:-9px}
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::after {bottom:-9px}
+  body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-body]::before {content:"";position:absolute;left:0;top:9px;bottom:9px;border:0;border-left:2px dotted #91b0d7;pointer-events:none}
 }
