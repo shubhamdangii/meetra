@@ -861,7 +861,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     {!ended && <a href="#before">Before you go</a>}
   </nav>;
   return (
-    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} data-simple-event-detail={simpleEvent ? "" : undefined} className={`wrap ${styles.eventPage} ${simpleEvent ? styles.simplePage : `${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} data-simple-event-detail={simpleEvent ? "" : undefined} data-special-event-detail={simpleEvent ? undefined : ""} className={`wrap ${styles.eventPage} ${simpleEvent ? styles.simplePage : `${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}`}>
       <div className={styles.toolbar}>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
