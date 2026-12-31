@@ -193,7 +193,7 @@ try {
    try{
      await ctx.route('**/rest/v1/custom_plans*',async route=>{await gate;await route.fallback()});
      const page=await open(ctx,'');
-     const deck=page.locator('#deck'),loading=deck.locator(':scope > .deck-skel');
+     const deck=page.locator('#main #deck'),loading=deck.locator(':scope > .deck-skel');
      // Suspense can replace a hidden fallback during hydration. Measure the
      // visible, connected placeholder atomically, and require exactly one.
      let pending;
@@ -626,7 +626,7 @@ try {
      const errors=[]; page.on('pageerror',e=>errors.push(e.message));
      page.on('response',res=>{if(new URL(res.url()).origin===u.origin && res.status()>=400)errors.push(res.status()+' '+new URL(res.url()).pathname)});
      await page.goto(base,{waitUntil:'domcontentloaded'});
-     await expect(page.locator('#deck .landing-plan-summaries .plan-title').first()).toBeVisible({timeout:20000});
+     await expect(page.locator('#main #deck .landing-plan-summaries .plan-title').first()).toBeVisible({timeout:20000});
      if(process.env.UI_AUDIT_SCREENSHOT_DIR && width===390 && await page.locator('.home-more').count()){
        await page.locator('.home-more').scrollIntoViewIfNeeded();
        await page.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/before-legacy-390.png'});
@@ -745,7 +745,7 @@ try {
      const page=await open(ctx,'');
      const errors=[]; page.on('pageerror',error=>errors.push(error.message));
      page.on('response',res=>{if(new URL(res.url()).origin===u.origin && res.status()>=400)errors.push(res.status()+' '+new URL(res.url()).pathname)});
-     const deck=page.locator('#deck');
+     const deck=page.locator('#main #deck');
      const request=page.locator('#request-plan');
      const titles=deck.locator('.landing-plan-summaries .plan-title');
      await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
@@ -832,9 +832,9 @@ try {
    const ctx=await context(390,true,true,1,'error');
    try{
      const page=await open(ctx,'');
-     await expect(page.locator('#deck').getByRole('alert')).toContainText('Events couldn’t load',{timeout:20000});
+     await expect(page.locator('#main #deck').getByRole('alert')).toContainText('Events couldn’t load',{timeout:20000});
      await expect(page.locator('#request-plan')).toHaveCount(0);
-     await expect(page.locator('#deck .landing-carousel')).toHaveCount(0);
+     await expect(page.locator('#main #deck .landing-carousel')).toHaveCount(0);
      await expect(page.locator('#weekly-schedule .week-event-link')).toHaveCount(0);
    }finally{await ctx.close()}
  });
@@ -1471,21 +1471,21 @@ try {
    const ctx=await context(width,true,touch,width>=1100?1.25:1,true);
    try {
      const p=await open(ctx,'');
-     const deck=p.locator('#deck');
+     const deck=p.locator('#main #deck');
      const active=deck.locator('.landing-carousel-dots [aria-current=true]');
      await expect(active).toHaveAttribute('aria-label',/^Plan 1:/);
      const header=p.locator('header.site-header');
      await expect(p.locator('body')).toHaveCSS('background-image',/linear-gradient/);
      await expect(p.locator('body')).toHaveCSS('background-color','rgb(255, 255, 255)');
      await expect(p.locator('.plan-sheet')).toHaveCSS('background-color','rgb(255, 255, 255)');
-     await expect(p.locator('.feed-search')).toHaveCSS('position','sticky');
+     await expect(p.locator('#main .feed-search')).toHaveCSS('position','sticky');
      await expect(p.locator('.story-rail,.people-strip,.feed-row,.feed-end')).toHaveCount(0);
      // Verify approved scoped palette, phone section order and original split wordmark.
      const wordmark=header.locator('[data-minglos-wordmark]');
      await expect(wordmark).toHaveAttribute('aria-label','Minglos');
      await expect(wordmark.locator('[data-wordmark-icon]')).toHaveCount(4);
      await expect(header.getByRole('link',{name:/minglos home/i})).toHaveAttribute('href',/\/$/);
-     await expect(p.locator('.feed-search')).toBeVisible();
+     await expect(p.locator('#main .feed-search')).toBeVisible();
      await expect.poll(()=>p.evaluate(()=>{
        const search=document.querySelector('.feed-search');
        const deck=document.querySelector('#deck');
@@ -1505,7 +1505,7 @@ try {
      await expect(p.locator('body')).toHaveCSS('background-image',/rgb\(35, 74, 133\)/);
      // The actual self-hosted faces must load, including the Urbanist italic.
      await p.evaluate(()=>document.fonts.ready);
-     await expect(p.locator('#deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
+     await expect(p.locator('#main #deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
      await expect(p.locator('[data-week-mobile-meta]').first()).toHaveCSS('font-family',/Urbanist/);
      await expect(p.locator('.week-schedule-title')).toHaveCSS('font-family',/Montserrat/);
      assert.ok(await p.evaluate(()=>{
@@ -1557,7 +1557,7 @@ try {
        await things.focus();
        await expect(things).toHaveAttribute('data-glass-active','');
        await expect(plans).toHaveAttribute('aria-current','page');
-       await p.locator('.feed-search input').focus();
+       await p.locator('#main .feed-search input').focus();
        await expect(plans).toHaveAttribute('data-glass-active','');
        await p.emulateMedia({reducedMotion:'no-preference'});
        await expect(slot).not.toHaveCSS('animation-name','none');
@@ -1679,7 +1679,7 @@ try {
        }
      }
      await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-     await expect.poll(()=>p.locator('.feed-search').evaluate(el=>!el.hasAttribute('data-pinned')||
+     await expect.poll(()=>p.locator('#main .feed-search').evaluate(el=>!el.hasAttribute('data-pinned')||
        Math.abs(el.getBoundingClientRect().top-document.querySelector('.home-header').getBoundingClientRect().bottom-12)<2)).toBe(true);
      await expect(p.locator('.feed-tabs')).toHaveCount(0);
      await expect(p.locator('.people-strip,.feed-row,.side-stories,.feed-end')).toHaveCount(0);
