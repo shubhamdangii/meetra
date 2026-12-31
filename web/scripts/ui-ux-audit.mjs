@@ -83,6 +83,9 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(990,'jaipur','Jaipur Games',2),plan(991,'jaipur','Jaipur Dinner',8,'food'),plan(992,'jaipur','Jaipur Walk',9),plan(993,'jaipur','Jaipur Chai',10),
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
+        if(landing==='five-fan'){
+          sample.custom_plans=Array.from({length:6},(_,i)=>plan(2000+i,'ahmedabad','Meetup '+(i+1),i+1));
+        }
         if(landing==='explore'){
           sample.custom_plans=[
             {...plan(985,'ahmedabad','Board Games & Chai',0),tags:['Come Alone Club']},
@@ -159,12 +162,87 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
 }
 try {
  await check('Mobile modernization CSS source boundary', async()=>isolation.assertSourceIsolation());
+ await check('Phone deck loading has an in-flow placeholder (source regression)', async()=>{
+   const css=await readFile('src/app/mobile-modern.css','utf8');
+   assert.match(css,/#main #deck > \.deck-skel\s*\{[^}]*position:\s*(?:relative|static)/s,'Catalogue loading must not use the global absolute-positioned deck skeleton');
+ });
+
  for (const width of [320,360,390,412,430,767,768,1024,1366,1440]) await check('Mobile modernization isolation at '+width+'px',async()=>{
    const ctx=await context(width,true,width<1024,1,'schedule');
    try{
      const p=await open(ctx,'');
      await p.evaluate(()=>document.fonts.ready);
      await isolation.assertViewportIsolation(p,width);
+     await p.close();
+   }finally{await ctx.close()}
+ });
+ // Hold the catalogue response to prove a pending placeholder stays inside its section.
+ for(const width of [320,390,430]) await check('Phone five-card fan and slow catalogue at '+width+'px',async()=>{
+   const ctx=await context(width,true,true,1,'five-fan');
+   let release;const gate=new Promise(r=>{release=r});
+   try{
+     await ctx.route('**/rest/v1/custom_plans*',async route=>{await gate;await route.fallback()});
+     const page=await open(ctx,'');
+     const deck=page.locator('#deck'),loading=deck.locator(':scope > .deck-skel');
+     await expect(loading).toBeVisible();
+     const pending=await loading.evaluate(el=>{
+       const b=el.getBoundingClientRect(), d=el.parentElement.getBoundingClientRect();
+       const heading=el.parentElement.querySelector('.feed-heading').getBoundingClientRect();
+       return {position:getComputedStyle(el).position,inside:b.top>=heading.bottom-1&&b.bottom<=d.bottom+1,height:d.height};
+     });
+     assert.equal(pending.position,'relative');assert.equal(pending.inside,true);
+     release();
+     const rail=deck.getByRole('region',{name:'Upcoming events'});
+     await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
+     await expect(loading).toHaveCount(0);
+     assert.equal(await deck.locator('.landing-carousel-dots button').count(),6);
+     await rail.scrollIntoViewIfNeeded();
+     const visibleCards=()=>rail.evaluate(root=>{
+       const box=root.getBoundingClientRect(),seen=new Set();
+       // Sample the rendered paint order, not merely the number of slides in the DOM.
+       for(let x=box.left+3;x<box.right-3;x+=3){
+         const slide=document.elementFromPoint(x,box.top+box.height*.55)?.closest('[data-cc-index]');
+         if(slide&&root.contains(slide)&&parseFloat(getComputedStyle(slide).opacity)>.5)seen.add(slide.dataset.ccIndex);
+       }
+       return seen.size;
+     });
+     await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
+     const readyHeight=await deck.evaluate(el=>el.getBoundingClientRect().height);
+     assert.ok(Math.abs(readyHeight-pending.height)<80,'Catalogue loading causes a large vertical jump');
+     await deck.getByRole('button',{name:'Next plan'}).click();
+     await expect(deck.locator('.landing-carousel-dots [aria-current=true]')).toHaveAttribute('aria-label',/Meetup 2/);
+     await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/five-fan-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     await page.close();
+   }finally{release();await ctx.close()}
+ });
+ for(const width of [390,768,1366]) await check('City index and listing responsive at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'schedule');
+   try{
+     const p=await open(ctx,'meetups/');
+     await expect(p.getByRole('heading',{name:'Other city meetups'})).toBeVisible();
+     const cityGrid=p.locator('[class*="cityGrid"]');
+     await expect(cityGrid).toHaveCSS('display',width<768?'grid':'flex');
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+     const links=cityGrid.locator('a');
+     if(await links.count()){
+       await links.first().click();
+       await expect(p.locator('main h1')).toBeVisible();
+       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.locator('#main').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/city-listing-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     }
+     // The published static index can have no cities; the live city picker
+     // still consumes the current mocked catalogue, independent of SEO export.
+     await p.goto(base,{waitUntil:'domcontentloaded'});
+     await p.locator('header .city-btn').click();
+     const dialog=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(dialog).toBeVisible();
+     if(width<768) await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
+     else await expect(dialog.locator('.mg-city-done')).not.toHaveCSS('background-color','rgb(35, 74, 133)');
+     await dialog.getByRole('searchbox',{name:'Search city'}).fill('Jaipur');
+     await expect(dialog.locator('.mg-city-card')).toHaveCount(1);
+     await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
+     await expect(dialog).toBeHidden();
      await p.close();
    }finally{await ctx.close()}
  });
@@ -405,7 +483,7 @@ try {
        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
        await expect(grid.locator('.foot-heading')).toHaveCount(4);
        if(!path) await expect(grid.locator('.foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
-       for(const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+       for(const name of ['Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Contact support','Report someone','Instagram','support.minglos@gmail.com',...(width>=768?['This weekend','Meetup guides','For brands & venues']:['Discover by swiping','Past experiences','Meet the hosts','How it works'])]) {
          const link=grid.getByRole('link',{name,exact:true});
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
        }
@@ -416,20 +494,25 @@ try {
          await expect(shortcuts).toBeHidden();
          await expect(slogan).toBeVisible();
          await expect(slogan).toHaveCSS('opacity','0.15');
-         await expect(slogan).toContainText('FROM SOLO');
-         await expect(slogan).toContainText('TO SQUAD.');
+         await expect(slogan).toHaveText('FROM SOLO TO SQUAD.');
+         await expect(slogan.locator('span')).toHaveCount(1);
+         await expect(slogan.locator('span')).toHaveCSS('font-style','italic');
          if(!path) assert.equal(await footer.locator(':scope > .wrap').evaluate(el=>getComputedStyle(el,'::before').display),'none','Old homepage slogan must be hidden on phones');
-         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/footer-logo\.png$/);
+         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/wordmark\.webp$/);
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
-         await expect(grid.getByRole('link',{name:'This weekend',exact:true})).toHaveCSS('font-family',/Poppins/i);
-         const firstLink=grid.getByRole('link',{name:'This weekend',exact:true});
+         const firstLink=grid.getByRole('link',{name:'Discover by swiping',exact:true});
+         await expect(firstLink).toHaveCSS('font-family',/Poppins/i);
+         await expect(firstLink).toHaveCSS('font-weight','400');
+         await expect(firstLink).toHaveCSS('font-size','13px');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','17px');
+         for(const hidden of await grid.locator('[data-footer-mobile-hide]').all()) await expect(hidden).toBeHidden();
          await expect(firstLink).toHaveCSS('min-height','24px');
-         await expect(firstLink).toHaveCSS('padding-top','3px');
-         await expect(firstLink).toHaveCSS('padding-bottom','3px');
+         await expect(firstLink).toHaveCSS('padding-top','0px');
+         await expect(firstLink).toHaveCSS('padding-bottom','0px');
          assert.ok((await firstLink.boundingBox()).height<=26,'Single-line footer links must be compact');
-         await expect(grid).toHaveCSS('row-gap','16px');
-         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','6px');
+         await expect(grid).toHaveCSS('row-gap','20px');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','10px');
          const mobileTagline=grid.locator('[class*="mobileTagline"]');
          await expect(mobileTagline).toBeVisible();
          const taglineLines=await mobileTagline.locator(':scope > span').evaluateAll(lines=>lines.map(line=>{
@@ -447,7 +530,8 @@ try {
            const available=parent.clientWidth-parseFloat(parentStyle.paddingLeft)-parseFloat(parentStyle.paddingRight);
            return Math.abs(b.width-available)<=2 && [...el.children].every(child=>{
              const range=document.createRange();range.selectNodeContents(child);
-             return [...range.getClientRects()].every(r=>r.left>=b.left-2&&r.right<=b.right+2);
+             const rects=[...range.getClientRects()];
+             return rects.length===1 && rects.every(r=>r.left>=b.left-2&&r.right<=b.right+2&&r.width>=b.width*.83);
            });
          });
          assert.ok(fits,'Mobile slogan must span its full footer width without clipping');
@@ -461,7 +545,9 @@ try {
          await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
-       await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
+       await expect(footer).toContainText('Minglos is operated by Shubham.');
+       if(width<768) await expect(footer.locator('button[data-footer-mobile-hide]')).toBeHidden();
+       else await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
        await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width>=1000?4:2);
        await grid.scrollIntoViewIfNeeded();
        const layout=await grid.evaluate(g=>{
@@ -470,7 +556,7 @@ try {
            const box=col.getBoundingClientRect();
            for(const el of col.querySelectorAll('a:not(.logo),p,.foot-heading')){
              const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-             if(!r.width||!r.height){if(innerWidth<768&&el.closest('nav[aria-label="Meetup shortcuts"]'))continue;bad.push('hidden '+el.textContent);}
+             if(!r.width||!r.height){if(innerWidth<768&&(el.closest('nav[aria-label="Meetup shortcuts"]')||el.hasAttribute('data-footer-mobile-hide')))continue;bad.push('hidden '+el.textContent);}
              const range=document.createRange();range.selectNodeContents(el);
              if([...range.getClientRects()].some(t=>t.right>box.right+2||t.left<box.left-2))bad.push('overflow '+el.textContent);
              if(parseFloat(cs.fontSize)<12)bad.push('small '+el.textContent);
@@ -482,7 +568,7 @@ try {
        await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await footer.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
        // Existing back-to-top must remain operable.
-       await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);
+       if(width>=768){await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);}
        assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
      }
    }finally{await ctx.close()}
@@ -1341,7 +1427,7 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
-      for (const name of ['This weekend','Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Meetup guides','Contact support','For brands & venues','Instagram','support.minglos@gmail.com']) {
+      for (const name of ['Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Contact support','Report someone','Instagram','support.minglos@gmail.com',...(width>=768?['This weekend','Meetup guides','For brands & venues']:['Discover by swiping','Past experiences','Meet the hosts','How it works'])]) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();

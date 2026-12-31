@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPublicMeetupCities } from "@/lib/event-seo.server";
 import { pageMeta } from "@/lib/seo";
+import styles from "./[city]/listing.module.css";
 
 export const metadata = pageMeta({
   title: "Meetups by city",
@@ -10,10 +11,10 @@ export const metadata = pageMeta({
 
 export default async function Page() {
   const cities = await getPublicMeetupCities();
-  return <section className="wrap page-hero">
+  return <section className={`wrap page-hero ${styles.cityIndex}`}>
     <h1>Other city meetups</h1>
     <p>Choose a city to explore its local Minglos meetups.</p>
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
+    <div className={styles.cityGrid} style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
       {cities.map(city => <Link className="btn btn-white" key={city.slug} href={`/meetups/${city.slug}/`}>{city.name}</Link>)}
     </div>
     {!cities.length && <p>No cities are listed right now. <Link href="/events/">Explore meetups</Link></p>}

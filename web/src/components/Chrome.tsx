@@ -42,7 +42,7 @@ export function Logo({ className = "logo", animated = false, onDark = false }: {
   const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
   return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {animated && !onDark ? <SplitWordmark /> : onDark ? <picture style={{ display: "contents" }}><source media="(max-width: 767px)" srcSet={`${base}/footer-logo.png`} /><img src={src} {...responsiveImage(src, "160px")} decoding="async" loading="lazy" alt="Minglos" width={160} height={126} /></picture> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
+    {animated && !onDark ? <SplitWordmark /> : onDark ? <picture style={{ display: "contents" }}><source media="(max-width: 767px)" width={316} height={129} srcSet={`${base}/wordmark.webp`} /><img src={src} {...responsiveImage(src, "160px")} decoding="async" loading="lazy" alt="Minglos" width={160} height={126} /></picture> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
   </Link>;
 }
 
@@ -732,11 +732,11 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
   city: string; ready: boolean; meetupCities: { slug: string; name: string }[];
 }) {
   const localMeetupCity = meetupCities.find(item => item.slug === city);
-  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
+  const explore = <><Link prefetch={false} data-footer-mobile-hide href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} data-footer-mobile-hide href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
   const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
-  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
+  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} data-footer-mobile-hide href="/guides/">Meetup guides</Link></>;
   const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
-  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`} aria-label={CONFIG.email}>{CONFIG.email.split("@")[0]}<wbr />@{CONFIG.email.split("@").slice(1).join("@")}</a></>;
+  const brand = <><NotHost><Link prefetch={false} data-footer-mobile-hide href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} data-footer-mobile-hide href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`} aria-label={CONFIG.email}>{CONFIG.email.split("@")[0]}<wbr />@{CONFIG.email.split("@").slice(1).join("@")}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
       {/* Two green wave layers over the page surface, with no white separator. */}
@@ -745,7 +745,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
         <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
       </svg>
       <div className="wrap">
-        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO</span><span>TO SQUAD.</span></div>
+        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO TO SQUAD.</span></div>
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div className={footerStyles.brandPanel}><Logo onDark /><p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
@@ -755,18 +755,18 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
             </nav>
           </div>
           <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} data-footer-mobile-hide href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
         <div className="wordmark" aria-hidden="true">come solo<i>.</i></div>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
+        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by Shubham.</span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/terms/">Terms</Link>
           <Link prefetch={false} href="/privacy/">Privacy</Link>
           <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>
           <Link prefetch={false} href="/safety/#contact">Contact</Link>
-          <button type="button" onClick={() => {
+          <button data-footer-mobile-hide type="button" onClick={() => {
             document.getElementById("main")?.focus({ preventScroll: true });
             window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
           }}>Back to top ↑</button>
