@@ -1,5 +1,10 @@
 # TESTING.md
 
+## 31 Dec 2026 - Akash Login corrected exact QA
+- [x] [Full isolated QA 52955255230](https://github.com/shubhamdangii/meetra-staging/actions/runs/52955255230) on `6bce11655d84a970591672e0d4e19a3d5f6f9bb6`: TypeScript, 133 unit tests (1 skipped), 134 pages/search export, 29/29 booking/payment/QR, 180/180 Chromium/WebKit UI checks (18/18 new Login). All six earlier phone-background regressions fixed. Screenshot artifact 18325423103, review pending.
+- [ ] [Full phone-profile QA 52957826614](https://github.com/shubhamdangii/meetra-staging/actions/runs/52957826614) for exact candidate artifact 18326256273: official iPhone/Android profiles, 320/360/390/412/430, runtime UA/DPR/coarse pointer, native login taps, reload, existing phone suite and isolated provider fixtures. Pending.
+- [ ] Shared staging integration/publish requires coordination with Shubham's priority combined release; latest full-profile run 52956415777 failed two Chromium slow-catalogue phone cases. No deployment or real account/provider/role-chain/physical-device validation claimed. Production untouched.
+
 ## 31 Dec 2026 - Akash Phase 1 Login / Signup (isolated QA checkpoint, not deployed)
 - [x] Verified commit author/committer Akash5525 and approved five changed paths; exact source `a2321ff3d98a87e1dbea05a6f4780fe4d4d453c3` on `akash/simple-login-phase1-20261231`. Auth handlers/redirect/provider flags unchanged and non-login account CSS unchanged. Independent static review, contrast, CORS and distinct mock WhatsApp retry fixes.
 - [x] [Isolated no-deploy QA 52953772814](https://github.com/shubhamdangii/meetra-staging/actions/runs/52953772814): typecheck, 133 unit tests (1 skipped), 134-page static export/search audit and 29/29 isolated booking/payment/QR browser scenarios passed.
