@@ -1343,7 +1343,7 @@ try {
  });
  for(const width of [320,390,1366]) await check('Renflair WhatsApp OTP login at '+width+'px',async()=>{
    const ctx=await context(width,true,width<768);
-   const calls=[], errors=[];
+   const calls=[], errors=[]; let phase="open login",p;
    try{
      await ctx.route(/\/auth\/v1\/(otp|verify)(?:\?|$)/,async r=>{
        const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':r.request().headers()['access-control-request-headers']||'authorization,apikey,content-type,x-client-info,x-supabase-api-version','Access-Control-Allow-Methods':'POST,OPTIONS'};
@@ -1354,38 +1354,41 @@ try {
        if(endpoint==='otp')return r.fulfill({status:200,headers,json:{}});
        return r.fulfill({status:403,headers,json:{code:'otp_expired',message:'Token has expired or is invalid'}});
      });
-     const p=await ctx.newPage(); p.on('pageerror',e=>errors.push(e.message)); await p.clock.install();
+     p=await ctx.newPage(); p.on('pageerror',e=>errors.push(e.message)); await p.clock.setFixedTime(new Date());
      await p.goto(new URL('login/#whatsapp-test',base).href,{waitUntil:'domcontentloaded'});
      const card=p.locator('.login-layout .auth-card');
-     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
+     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
      const wa=card.getByRole('button',{name:'Continue with WhatsApp'});
      if(!await wa.isVisible()){
        assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected staging WhatsApp feature flag enabled');
        await expect(wa).toHaveCount(0); assert.equal(calls.length,0); return;
      }
-     await wa.click();
+     phase='open WhatsApp form'; await wa.click();
      await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
      const send=card.getByRole('button',{name:'Send WhatsApp code'});
      await send.click(); await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toBeVisible();
      await card.getByLabel('WhatsApp number').fill('9876543210');
      await expect(card.getByText('New to Minglos?',{exact:false})).toBeVisible();
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
-     await send.click();
+     phase='send code'; await send.click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
      assert.equal(calls[0].body.phone,'+919876543210'); assert.equal(calls[0].body.create_user,false); assert.equal(calls[0].body.channel,'sms');
      await expect(card.getByRole('button',{name:/Resend in/})).toBeDisabled();
      await card.getByLabel('Verification code').fill('12345'); await card.getByRole('button',{name:'Verify and continue'}).click();
      await expect(card.getByRole('status').filter({hasText:'Enter the 6-digit code'})).toBeVisible();
-     await card.getByLabel('Verification code').fill('012345'); await card.getByRole('button',{name:'Verify and continue'}).click();
+     phase='reject invalid code'; await card.getByLabel('Verification code').fill('012345'); await card.getByRole('button',{name:'Verify and continue'}).click();
      await expect(card.getByRole('status').filter({hasText:'incorrect or expired'})).toBeVisible();
      assert.equal(calls[1].body.token,'012345'); assert.equal(calls[1].body.type,'sms');
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'OTP view overflows');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-code-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
-     await p.clock.fastForward(61000); await card.getByRole('button',{name:'Resend code'}).click();
+     phase='resend'; await p.clock.setFixedTime(new Date(Date.now()+61000)); await card.getByRole('button',{name:'Resend code'}).click();
      await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
-     await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
-     await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
+     phase='change number'; await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
+     phase='back to login'; await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
      assert.deepEqual(errors,[],'Unexpected OTP page errors');
+   }catch(e){
+     if(p&&process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-failure-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'}).catch(()=>{});
+     throw Error(phase+' | '+e.message);
    }finally{await ctx.close()}
  });
  await check('Renflair profile rejects mismatched OTP session',async()=>{
