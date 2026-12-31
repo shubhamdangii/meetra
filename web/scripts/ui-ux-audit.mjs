@@ -362,6 +362,7 @@ try {
      await menu.tap();
      const dialog=p.getByRole('dialog',{name:'More',exact:true});
      await expect(dialog).toBeVisible();
+     await expect(p.locator('.mg-floating-menu-overlay')).toHaveCSS('backdrop-filter','none');
      await expect(menu).toHaveAttribute('aria-expanded','true');
      await expect(dialog.getByRole('button',{name:'Close menu'})).toBeFocused();
      const b=await dialog.boundingBox();
@@ -535,7 +536,7 @@ try {
          const legal=grid.locator('details').filter({has:p.locator('summary').filter({hasText:'Help & legal'})});
          await expect(legal).not.toHaveAttribute('open','');
          await legal.locator('summary').click();
-         for(const name of ['Terms','Privacy','Cancellation & refunds','Event pass delivery'])await expect(legal.getByRole('link',{name,exact:true})).toBeVisible();
+         for(const name of ['Terms','Privacy','Cancellation & refunds','Event pass delivery']){const link=legal.getByRole('link',{name,exact:true});await expect(link).toBeVisible();await expect(link).toHaveCSS('color','rgb(99, 115, 138)');}
        } else {
          await expect(shortcuts).toBeVisible();
          await expect(shortcuts.getByRole('link',{name:'Find a meetup',exact:true})).toBeVisible();
