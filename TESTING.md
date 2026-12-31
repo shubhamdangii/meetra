@@ -1,5 +1,11 @@
 # TESTING.md
 
+## 31 Dec 2026 - Akash mobile Explore simplification
+- [x] Exact candidate `8ac7b04005facefa44355757ad8d1faf51e2a875` [isolated QA 52902635733](https://github.com/shubhamdangii/meetra-staging/actions/runs/52902635733): TypeScript, 133 unit tests (1 skipped), 134-page staging export and search audit passed; 15 isolated booking/payment/QR browser scenarios passed; 116 combined Chromium/WebKit UI checks passed.
+- [x] New Simple Explore discovery tests in both engines at 320/390/430/768/1366px: mobile day grouping, existing recurring dates, beyond-seven-days pagination, search/no-match/clear, category and precise date filters, calendar focus/Escape, Free booking/Come Alone Club/My tribe controls, saved-state persistence, Map/List, event-link navigation, horizontal overflow and save/detail hit targets; original wide layout and quick preference controls protected. Existing homepage and other customer regression checks retained.
+- [x] Inspected exact CI screenshot artifact 18304577306: simple-explore-chromium-390.png, simple-explore-webkit-320.png and -430.png; detailed-explore-chromium-1366.png. Narrow date/category rows scroll horizontally by design. Actual event price/eligibility/availability and save/link controls are preserved; large date/perforation, description/host only condensed on phones, full details on event page.
+- [ ] Normal staging release and public revision verification pending. No actual physical devices or signed-in host/admin/member lifecycle tested by this task; unrelated open four-role audit remains separate. No real payments or database writes in isolated tests.
+
 ## 31 Dec 2026 – Integrated mobile navigation and customer page UI
 - [x] Local combined static build and TypeScript; 133 unit tests passed (1 skipped), 46 full homepage UI checks and 11 additional footer/nav widths passed.
 - [x] Mobile CSS <=767px; protected 768/1024/1366/1440 header screenshot parity; compact menu, touch, focus, closed state, mocked account/team variants and 12 customer routes checked.
