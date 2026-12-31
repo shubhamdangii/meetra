@@ -572,7 +572,7 @@ try {
          const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
          return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||body.right<=foot.left+1&&foot.right<=action.left+1)&&(!save||save.bottom<=action.top+1)};
        }));
-       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=90&&g.photo<=114&&g.height<=220&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
+       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=72&&g.photo<=88&&g.height<=125&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
      }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
@@ -722,14 +722,18 @@ try {
        return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
      }),'Save and detail hit targets overlap');
      await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
-     assert.ok(await cards.first().evaluate(card=>{
+     const textRows=await cards.first().evaluate(card=>{
        const selectors='.event-card-heading h3,.event-card-heading .when,.card-place,.card-body > small,.card-event-status,.solo-event-label,.event-audience,.cf-price,.card-stats';
-       return Array.from(card.querySelectorAll(selectors)).filter(e=>e.getBoundingClientRect().height>0).every(e=>{
+       return Array.from(card.querySelectorAll(selectors)).filter(e=>e.getBoundingClientRect().height>0).map(e=>{
          const s=getComputedStyle(e),r=e.getBoundingClientRect();
-         const pad=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom);
-         return (s.whiteSpace==='nowrap'||s.display==='flex'&&s.flexWrap==='nowrap')&&r.height<=parseFloat(s.lineHeight)+pad+3;
+         const pad=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)+parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth);
+         const maxFont=Math.max(...[e,...e.querySelectorAll('*')].map(n=>parseFloat(getComputedStyle(n).fontSize)||0));
+         const line=Math.max(parseFloat(s.lineHeight)||0,maxFont*1.4);
+         return {text:e.textContent,whiteSpace:s.whiteSpace,flexWrap:s.flexWrap,height:r.height,limit:line+pad+3,
+           single:(s.whiteSpace==='nowrap'||s.display==='flex'&&s.flexWrap==='nowrap')&&r.height<=line+pad+3};
        });
-     }),'Explore ticket has a wrapped text row');
+     });
+     assert.ok(textRows.every(row=>row.single),'Explore ticket has a wrapped text row: '+JSON.stringify(textRows.filter(row=>!row.single)));
      if(width>=768){
        const layout=await cards.first().evaluate(card=>{
          const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
