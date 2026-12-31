@@ -1,5 +1,11 @@
 # TESTING.md
 
+## 31 Dec 2026 - Shubham approved points 09–23
+- [x] TypeScript and unit suite (133 passed, 1 existing skip); mobile-only source isolation and git diff whitespace checks. Independent code review and three corrections.
+- [ ] Full Chromium and WebKit browser regressions on exact isolated staging export. Added scoped markers, mobile/wide assertions, login/signup/password visibility, Discover timing, city picker search, profile and room fixture forms, game search, editorial/legal routes, and private photo guest gating. No real account mutations in these tests.
+- [ ] Shared staging deployment and live verification (not published by this candidate; separate gate). Production unchanged; no DB or account operations.
+
+
 ## 31 Dec 2026 - Akash Your Plans & Passes simplification
 - [x] Scoped UI only: `web/src/components/pages/SavedPage.tsx`, `plan-history.css`; controlled fixture tests in `web/scripts/ui-ux-audit.mjs` and approved assertion adjustments in `web/tests/audit/booking-regression.cjs`. Upcoming uses the existing door-pass eligibility rule; Pending contains approval, waitlist and payment-needed requests; History contains past/closed plans, reviews, refund states and eligible private event albums; Saved is a distinct shortcut. Existing booking/payment/QR/cancel/reconfirm/calendar/chat/review/host/photo/privacy actions remain wired to existing handlers. Existing confirmed booking tracker can expand; pending tracker remains visible. Compact responsive navy/white card list, with 44px controls and safe wrapping. Shared routes, production/data/backend/config unchanged. 
 - [x] First isolated QA [52915120973](https://github.com/shubhamdangii/meetra-staging/actions/runs/52915120973): typecheck, 133 units (1 skipped), 134-page static export/search audit, 29/29 browser booking/payment/QR cases (15 existing plus 14 extra, both engines). Chromium UI 82/83, including seven signed-in responsive widths and guest; new simulated error fixture alert timed out. Existing dedicated booking error/retry scenario passed on both engines. Adjusted only the new mock HTTP error and alert timing to match the existing scenario; retained strict retry assertion. Fresh independent reviewer findings handled (explicit refund states, precise pass/chat links, stable fixture clock, tab wrap, geometry).

@@ -197,7 +197,7 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
       )}
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
-          <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
+          <div ref={panel} tabIndex={-1} className="mg-city-dialog" data-ui-polish="city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
             if (e.key === "Escape") { keyboardFocus.current = true; e.preventDefault(); close(); }
             if (e.key !== "Tab") return;
             keyboardFocus.current = true;

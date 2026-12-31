@@ -972,6 +972,7 @@ try {
      await expect(root.locator('.ev-hero img')).toBeVisible();
      await expect(book).toHaveCount(1);
      await expect(form).toHaveCount(1);
+     await isolation.assertPolishViewport(p,form,width);
      await expect(book).toContainText('Free booking');
      await expect(book).toContainText('7 of 10 seats left');
      await expect(book.getByRole('button',{name:'Log in to request a free seat'})).toBeVisible();
@@ -1311,6 +1312,82 @@ try {
  });
  }
  if(!landingOnly && !process.argv.includes('--homepage-only')) {
+
+ // 09–23: verify that targeted phone CSS is active and that each existing
+ // public surface remains operable without touching any real account or data.
+ for(const width of [320,390,430,767,768,1366]) await check('UI 09–23 scoped public surfaces at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'schedule');
+   try{
+     const routes=[['login/','login'],['swipe/','discover'],['meetups/','city-directory'],
+       ['meetups/ahmedabad/','city-listing'],['meetups/ahmedabad/strangers/','city-listing'],['past/','past'],['games/','games'],['play/','room-guest'],['santa/','santa-lobby'],
+       ['guides/','guide-index'],['guides/first-solo-meetup/','guide-article'],['about/','about'],
+       ['partners/','partners'],...['terms','privacy','refunds','delivery','contact','safety'].map(r=>[r+'/','legal']),
+       ['event-photos/?id=ui-audit-demo-989','album']];
+     for(const [path,marker] of routes){
+       const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
+       const errors=[];p.on('pageerror',e=>errors.push(e.message));
+       await expect(root).toBeVisible({timeout:20000});
+       await isolation.assertPolishViewport(p,root,width);
+       if(marker==='login'){
+         await expect(root.locator('.login-intro')).toBeVisible();
+         await root.getByRole('tab',{name:'Sign up'}).click();
+         await expect(root.getByRole('button',{name:/Create account/})).toBeVisible();
+         await root.getByRole('button',{name:'Show password'}).click();
+         await expect(root.locator('#pw')).toHaveAttribute('type','text');
+       }
+       if(marker==='discover'){
+         await p.getByRole('tab',{name:'Add Idea'}).click();
+         await p.locator('#idea-title').fill('Fixture idea only');
+         const timing=p.locator('#panel-idea fieldset button').first();
+         await timing.click(); await expect(timing).toHaveAttribute('aria-pressed','true');
+         await expect(p.getByRole('button',{name:'Send my idea'})).toBeVisible();
+       }
+       if(marker==='games'){
+         await root.getByRole('searchbox').fill('zzzznoresult');
+         await expect(root.getByRole('heading',{name:'No games match'})).toBeVisible();
+         await root.getByRole('button',{name:'Show all games'}).click();
+         await expect(root.locator('.deck-tile').first()).toBeVisible();
+       }
+       if(marker==='album') await expect(root.getByRole('button',{name:'Log in',exact:true})).toBeVisible();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR && [390,768,1366].includes(width))
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-'+path.replace(/[^a-z0-9]/gi,'-')+'-'+width+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       assert.deepEqual(errors,[],path+' has runtime errors');
+       await p.close();
+     }
+     const p=await open(ctx,'events/');
+     await p.locator('header .city-btn').click();
+     const dialog=p.getByRole('dialog',{name:'Choose your city'});
+     await expect(dialog).toBeVisible();
+     await isolation.assertPolishViewport(p,dialog,width);
+     await dialog.getByRole('searchbox',{name:'Search city'}).fill('zzzznoresult');
+     await expect(dialog.getByText('No cities match your search.')).toBeVisible();
+     await dialog.getByRole('button',{name:'Close city selector'}).click();
+     await expect(dialog).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
+ for(const width of [320,390,430,768,1366]) await check('UI 09–23 signed-in profile and room lobby at '+width+'px',async()=>{
+   const {ctx}=await plansContext(width,width<768);
+   try {
+     for(const [path,marker] of [['profile/','profile'],['play/','room-lobby']]){
+       const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
+       await expect(root).toBeVisible({timeout:20000});
+       await isolation.assertPolishViewport(p,root,width);
+       if(marker==='profile'){
+         await expect(root.getByRole('heading',{name:'Account settings'})).toBeVisible();
+         await expect(root.locator('#bio')).toBeVisible();
+         await expect(root.locator('#phone')).toBeVisible();
+       }else{
+         await expect(root.getByRole('heading',{name:'Join friends'})).toBeVisible();
+         await expect(root.getByRole('button',{name:'Join room'})).toBeVisible();
+         await root.getByRole('textbox',{name:'Room code'}).fill('AB1234');
+         await expect(root.getByRole('textbox',{name:'Room code'})).toHaveValue('AB1234');
+       }
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR&&width===390)
+         await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-'+marker+'-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  await check('Mobile modernization customer page route coverage',async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    try{
@@ -1385,8 +1462,8 @@ try {
      const p=await open(ctx,'login/');
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
-     await expect(p.locator('.login-typing-note:visible')).toHaveCount(1);
-     await expect(p.locator('.login-typing-note:visible')).toContainText('Log in to find your next meetup.');
+     await expect(p.locator('.login-intro:visible')).toHaveCount(1);
+     await expect(p.locator('.login-intro:visible')).toContainText('Log in to request seats, manage your plans and view your passes.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}

@@ -464,4 +464,112 @@
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a) {
     overflow-wrap:anywhere;
   }
+
+  /* 09–23 phone-only continuation. Each selector is anchored to an approved
+     surface; shared chrome, event body, passes, and staff workflows are excluded. */
+  [data-ui-polish="login"], [data-ui-polish="welcome"],
+  [data-ui-polish="city-dialog"], [data-ui-polish="city-directory"],
+  [data-ui-polish="profile"], [data-ui-polish="past"], [data-ui-polish="memory"],
+  [data-ui-polish="games"], [data-ui-polish="room-guest"], [data-ui-polish="room-lobby"],
+  [data-ui-polish="santa-lobby"], [data-ui-polish="about"],
+  [data-ui-polish="partners"], [data-ui-polish="legal"] { --mg-ui-09-23:1; }
+
+  /* 09. Account entrance: provider action, credential tabs and form groups. */
+  #main [data-ui-polish="login"] .auth-card,
+  #main [data-ui-polish="welcome"] { padding:20px 16px; border-radius:18px; }
+  #main [data-ui-polish="login"] .auth-card h1 { font-size:clamp(26px,7vw,34px); line-height:1.15; }
+  #main [data-ui-polish="login"] .email-box { padding:14px; border:1px solid #c5d7ed; border-radius:14px; background:#f5f9ff; margin-top:14px; }
+  #main [data-ui-polish="login"] .auth-seg { padding:4px; border-radius:12px; gap:4px; }
+  #main [data-ui-polish="login"] .auth-seg button { min-height:44px; border-radius:9px; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) .field { margin-bottom:14px; min-width:0; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { min-height:48px; font-size:16px; min-width:0; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) .btn { min-height:48px; white-space:normal; }
+  #main [data-ui-polish="login"] .pw-wrap button { min-width:44px; min-height:44px; }
+  #main [data-ui-polish="login"] .login-legal { line-height:1.65; padding-top:12px; }
+  #main [data-ui-polish="welcome"] :is(h1,h2) { line-height:1.2; }
+
+  /* 13–14. City selection stays a scrollable dialog, not a route takeover. */
+  .mg-city-dialog[data-ui-polish="city-dialog"] { padding:14px; gap:12px; border-radius:20px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-heading h2 { font-size:24px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-close,
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-search { min-height:48px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:3px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-card { border-radius:12px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-cover { aspect-ratio:1.65; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-copy { align-items:flex-start; min-height:68px; padding:9px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-done { min-height:50px; border-radius:12px; }
+  #main [data-ui-polish="city-directory"] > div { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px!important; }
+  #main [data-ui-polish="city-directory"] > div > a { min-height:68px; padding:12px; white-space:normal; text-align:center; line-height:1.3; border-radius:14px; box-shadow:0 3px 12px #17365c0a; }
+
+  /* 15–16. Profile overview, editable details and account settings. */
+  #main [data-ui-polish="profile"] .pf-top { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; align-items:center; padding:16px; }
+  #main [data-ui-polish="profile"] .pf-av { width:64px; height:64px; }
+  #main [data-ui-polish="profile"] .pf-who { min-width:0; overflow-wrap:anywhere; }
+  #main [data-ui-polish="profile"] .pf-edit { grid-column:1/-1; min-height:46px; width:100%; margin:0; }
+  #main [data-ui-polish="profile"] .profile-jump { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-block:12px; }
+  #main [data-ui-polish="profile"] .profile-jump a { min-height:44px; white-space:normal; text-align:center; justify-content:center; }
+  #main [data-ui-polish="profile"] :is(.pf-completion,.pcard,.pf-extra) { border-radius:16px; padding:16px; margin-block:12px; }
+  #main [data-ui-polish="profile"] .pf-completion-head { align-items:flex-start; gap:10px; }
+  #main [data-ui-polish="profile"] .pgrid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  #main [data-ui-polish="profile"] .pgrid .field { min-width:0; margin:0; }
+  #main [data-ui-polish="profile"] .pgrid :is(input,select,textarea) { min-width:0; min-height:48px; font-size:16px; }
+  #main [data-ui-polish="profile"] .pf-settings-heading { margin-top:28px; padding-bottom:10px; border-bottom:1px solid #c5d7ed; }
+  #main [data-ui-polish="profile"] :is(.pf-extra,.pf-score,.pf-more) > summary { min-height:44px; align-items:center; }
+  #main [data-ui-polish="profile"] .notify-settings :is(button,a) { min-height:44px; }
+  #main [data-ui-polish="profile"] > div:last-of-type > button.linkish { min-height:44px; padding:8px 22px; }
+
+  /* 17–18. Archived meetup tickets and reading-focused photo diaries. */
+  #main [data-ui-polish="past"] .group-head { align-items:flex-start; gap:8px; }
+  #main [data-ui-polish="past"] .diaries { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  #main [data-ui-polish="past"] .diary-card { display:grid; grid-template-columns:minmax(100px,38%) minmax(0,1fr); grid-template-rows:1fr; align-items:stretch; padding:0; min-height:112px; aspect-ratio:auto; background:#fff; border-radius:15px; overflow:hidden; }
+  #main [data-ui-polish="past"] .diary-card > :is(img,.memory-photo-unavailable) { grid-column:1; grid-row:1; width:100%; height:100%; min-height:112px; aspect-ratio:auto; object-fit:cover; }
+  #main [data-ui-polish="past"] .diary-card > div:last-child { grid-column:2; grid-row:1; align-self:center; position:static; inset:auto; padding:12px; min-width:0; background:none; color:#17365c; }
+  #main [data-ui-polish="past"] .diary-card .dc-n { max-width:calc(38% - 8px); font-size:10px; line-height:1.2; top:4px; left:4px; padding:4px 6px; white-space:normal; }
+  #main [data-ui-polish="past"] .diary-card b { font-size:16px; line-height:1.35; overflow-wrap:anywhere; }
+  #main [data-ui-polish="memory"] > h1 { font-size:clamp(29px,8vw,38px); line-height:1.15; }
+  #main [data-ui-polish="memory"] .diary-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; padding:0; overflow:hidden; border-radius:16px; background:#c5d7ed; }
+  #main [data-ui-polish="memory"] .diary-facts > div { min-width:0; padding:12px; background:#fff; overflow-wrap:anywhere; }
+  #main [data-ui-polish="memory"] .diary-photo-panel { margin-block:18px; padding:12px; border-radius:16px; border:1px solid #c5d7ed; background:#fff; }
+  #main [data-ui-polish="memory"] .diary-photo-panel h2 { line-height:1.3; }
+
+  /* 19–20. Game catalogue and join/create lobbies only; no game mechanics. */
+  #main [data-ui-polish="games"] .games-hero > .btn { width:100%; min-height:48px; white-space:normal; }
+  #main [data-ui-polish="games"] .mg-game-discovery { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; margin-block:12px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; }
+  #main [data-ui-polish="games"] .mg-game-discovery :is(input,select) { min-height:48px; width:100%; font-size:16px; }
+  #main [data-ui-polish="games"] .game-filter-tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:8px; padding:4px 2px 8px; overscroll-behavior-x:contain; }
+  #main [data-ui-polish="games"] .game-filter-tabs button { flex:none; min-height:44px; }
+  #main [data-ui-polish="games"] .deck-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  #main [data-ui-polish="games"] .deck-tile { display:flex; flex-direction:column; min-width:0; padding:8px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; box-shadow:0 3px 12px #17365c0a; text-align:left; }
+  #main [data-ui-polish="games"] .deck-face { width:100%; overflow:hidden; border-radius:10px; }
+  #main [data-ui-polish="games"] .deck-name { margin-top:8px; line-height:1.25; overflow-wrap:anywhere; }
+  #main [data-ui-polish="games"] .deck-for { white-space:normal; line-height:1.35; overflow-wrap:anywhere; }
+  #main [data-ui-polish="room-guest"] > .btn { width:100%; min-height:50px; }
+  #main [data-ui-polish="room-lobby"] .og-columns { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin-block:16px; }
+  #main [data-ui-polish="room-lobby"] .og-panel { border:1px solid #c5d7ed; border-radius:16px; padding:16px; background:#fff; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(form,label) { display:grid; gap:8px; min-width:0; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(input,select) { min-height:48px; width:100%; font-size:16px; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(button,a) { min-height:46px; white-space:normal; }
+  #main [data-ui-polish="santa-lobby"] :is(input,select) { min-height:48px; font-size:16px; min-width:0; }
+  #main [data-ui-polish="santa-lobby"] :is(.btn,.pill) { min-height:44px; white-space:normal; }
+
+  /* 22–23. Editorial and support pages: readable sections, not new content. */
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .steps { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step { display:grid; grid-template-columns:44px minmax(0,1fr); gap:5px 12px; padding:16px; background:#fff; border:1px solid #c5d7ed; border-radius:16px; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step .num { grid-row:1/3; margin:0; align-self:start; font-size:30px; line-height:1; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step :is(h3,p) { grid-column:2; margin:0; }
+  #main [data-ui-polish="about"] .faq-grid { grid-template-columns:minmax(0,1fr); gap:12px; padding-block:20px; }
+  #main [data-ui-polish="about"] .faq-grid summary { min-height:48px; line-height:1.4; }
+  #main [data-ui-polish="partners"] .split { grid-template-columns:minmax(0,1fr); gap:14px; }
+  #main [data-ui-polish="partners"] .split .panel { padding:16px; background:#fff; border-radius:16px; }
+  #main [data-ui-polish="partners"] .pk-kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:8px; }
+  #main [data-ui-polish="partners"] .pk-kinds button { min-height:48px; }
+  #main [data-ui-polish="partners"] .pk-row { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  #main [data-ui-polish="partners"] :is(input,textarea) { min-height:48px; font-size:16px; }
+  #main [data-ui-polish="partners"] .btn { min-height:48px; white-space:normal; }
+  #main [data-ui-polish="legal"] > .sec { padding:16px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; }
+  #main [data-ui-polish="legal"] > .sec h2 { padding-top:16px; border-top:1px solid #dae6f3; margin-bottom:8px; font-size:21px; line-height:1.35; }
+  #main [data-ui-polish="legal"] > .sec h2:first-child { margin-top:0!important; padding-top:0; border:0; }
+  #main [data-ui-polish="legal"] :is(p,li) { line-height:1.7; overflow-wrap:anywhere; }
+  #main [data-ui-polish="legal"] nav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid #c5d7ed; background:#f4f8fe; }
+  #main [data-ui-polish="legal"] :is(summary,.btn) { min-height:44px; }
 }

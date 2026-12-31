@@ -76,7 +76,7 @@ export default function GamesPage() {
   const visibleTrending = trending.filter(matches);
   const total = tab === "trending" ? visibleTrending.length : visibleDecks.length + visibleGames.length;
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="games">
       <section className="page-hero games-hero">
         <span className="eyebrow">Games from our tables</span>
         <h1>Game night <span className="serif sweep">with friends.</span></h1>

@@ -119,7 +119,7 @@ export function WelcomeSetup() {
   function skip() { if (me && !contactComplete(me)) { router.replace(CONTACT_PATH); return; } if (me) skipSetup(me.id); finish(); }
 
   if (loadFailed && !loaded) return (
-    <section className="wrap welcome"><div className="welcome-card">
+    <section className="wrap welcome"><div className="welcome-card" data-ui-polish="welcome">
       <h1>Couldn't load your profile</h1>
       <p className="welcome-sub">Check your internet connection and try again.</p>
       <button type="button" className="btn btn-ink btn-block" onClick={() => window.location.reload()}>Reload</button>
@@ -129,7 +129,7 @@ export function WelcomeSetup() {
   const bad = (k: keyof F | "photo") => err?.field === k || undefined;
   return (
     <section className="wrap welcome">
-      <motion.form className="welcome-card" onSubmit={save} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+      <motion.form className="welcome-card" data-ui-polish="welcome" onSubmit={save} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
         <span className="eyebrow">Welcome to Minglos</span>
@@ -222,7 +222,7 @@ function ContactDetails({ booking, returnProfile }: { booking: boolean; returnPr
     } catch (err) { setError((err as Error).message || "Could not save your contact details."); }
     finally { saving.current = false; setBusy(false); }
   }
-  return <section className="wrap welcome"><form className="welcome-card" onSubmit={save} noValidate>
+  return <section className="wrap welcome"><form className="welcome-card" data-ui-polish="welcome" onSubmit={save} noValidate>
     <span className="eyebrow">One quick step</span><h1>Contact details</h1>
     <p className="welcome-sub">Add your WhatsApp number for booking confirmations, meetup reminders and important updates. Your contact details stay private.</p>
     {loaded ? <>

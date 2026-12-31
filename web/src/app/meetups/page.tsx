@@ -10,7 +10,7 @@ export const metadata = pageMeta({
 
 export default async function Page() {
   const cities = await getPublicMeetupCities();
-  return <section className="wrap page-hero">
+  return <section className="wrap page-hero" data-ui-polish="city-directory">
     <h1>Other city meetups</h1>
     <p>Choose a city to explore its local Minglos meetups.</p>
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>

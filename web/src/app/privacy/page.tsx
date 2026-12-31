@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMeta({ title: "Privacy policy", descriptio
 
 export default function Page() {
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="legal">
       <section className="page-hero">
         <span className="eyebrow">Minglos · Customer information</span>
         <h1>Privacy policy</h1>

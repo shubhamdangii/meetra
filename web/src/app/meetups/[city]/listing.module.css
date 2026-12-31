@@ -16,3 +16,18 @@
 .dates a:hover,.dates a:focus-visible {outline:2px solid var(--olive);outline-offset:1px}
 .empty {padding:1rem;border:1px solid var(--line,#d7d8bb);border-radius:1rem}
 @media(max-width:500px){.events>li{padding:.85rem}.dates{gap:.4rem}}
+
+@media (max-width:767px) {
+  .listing[data-ui-polish="city-listing"] { --mg-ui-09-23:1; padding-block:24px 36px; }
+  .listing[data-ui-polish="city-listing"] h1 { font-size:clamp(28px,8vw,38px); line-height:1.12; }
+  .listing[data-ui-polish="city-listing"] h2 { margin-top:24px; line-height:1.28; }
+  .listing[data-ui-polish="city-listing"] p { line-height:1.65; }
+  .listing[data-ui-polish="city-listing"] nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-block:12px; }
+  .listing[data-ui-polish="city-listing"] nav a { display:inline-flex; align-items:center; min-height:44px; padding:7px 12px; background:#fff; border:1px solid #c5d7ed; border-radius:12px; text-decoration:none; }
+  .listing[data-ui-polish="city-listing"] .events { gap:10px; margin:12px 0 24px; }
+  .listing[data-ui-polish="city-listing"] .events > li { padding:16px; background:#fff; border:1px solid #c5d7ed; border-radius:16px; box-shadow:0 3px 12px #17365c0a; }
+  .listing[data-ui-polish="city-listing"] .events :is(h2,h3) { margin:0 0 6px; font-size:18px; line-height:1.3; }
+  .listing[data-ui-polish="city-listing"] .meta { font-size:13px; font-weight:650; }
+  .listing[data-ui-polish="city-listing"] .dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr)); gap:8px; }
+  .listing[data-ui-polish="city-listing"] .dates a { width:100%; justify-content:center; text-align:center; font-size:13px; }
+}

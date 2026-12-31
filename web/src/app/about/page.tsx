@@ -12,7 +12,7 @@ const Acc = ({ q, children, open = false }: { q: string; children: React.ReactNo
 
 export default function Page() {
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="about">
       <section className="page-hero">
         <span className="eyebrow">How it works</span>
         <h1>Making friends as an adult is <span className="serif">weirdly hard.</span></h1>
