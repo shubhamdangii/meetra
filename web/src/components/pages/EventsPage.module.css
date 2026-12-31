@@ -186,129 +186,181 @@
   :global(main .explore .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot) {margin:6px 12px 0 15px;padding-top:6px}
 }
 
-/* Akash's approved phone-only Explore simplification. Keep shared cards and
-   their real catalogue, booking, save and event-link behavior; no desktop changes. */
-@media (max-width:767px) {
-  :global(#main .explore[data-simple-explore] .x-hero[data-plain-explore]) {
-    position:absolute; width:1px; height:1px; padding:0; margin:0; overflow:hidden;
-    clip-path:inset(50%); white-space:nowrap;
+/* Akash's approved responsive Explore simplification. Keep the existing
+ shared cards, real catalogue, booking, save and event-link behavior. */
+:global(#main .explore[data-simple-explore] .x-hero[data-plain-explore]) {
+  position:absolute; width:1px; height:1px; padding:0; margin:0; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap;
+}
+:global(#main .explore[data-simple-explore] .x-hero p) {display:none}
+:global(#main .explore[data-simple-explore]) .tools {
+  margin:12px 0 8px;gap:8px;
+}
+:global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn) {
+  width:48px; min-width:48px; min-height:48px; padding:0; justify-content:center;
+  font-size:0; gap:0; color:#234a85; background:#fff; border:1px solid #a9bdd5;
+}
+:global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn.set) {
+  background:#e9f2ff; color:#234a85;
+}
+:global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn b) {
+  position:absolute; margin:0; top:-5px; right:-5px; background:#234a85;
+}
+:global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn) {position:relative}
+:global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates:not(.x-category-quick)) {
+  display:flex; width:100%; max-width:100%; gap:5px; padding:3px 0;
+  border:0; background:transparent; border-radius:0; overflow-x:auto; scrollbar-width:none;
+}
+:global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates) :global(button.x-quick-date) {
+  flex:0 0 auto; width:auto; min-height:44px; min-width:44px; padding:4px 11px;
+  border:1px solid #b8c8dc; background:white; color:#234a85; border-radius:999px;
+  font-size:12px; font-weight:700; white-space:nowrap;
+}
+:global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates) :global(button.x-quick-date.on) {
+  background:#234a85; color:white; border-color:#234a85;
+}
+.categories {
+  display:flex; gap:15px; overflow-x:auto; scrollbar-width:none;
+  border-bottom:1px solid #d5e1ee; margin:2px 0 0; padding:0 2px;
+}
+.categories button {
+  flex:none; min-width:44px; min-height:44px; padding:4px 2px; white-space:nowrap;
+  font-size:13px; font-weight:650; color:#425975; border:0; border-bottom:3px solid transparent;
+}
+.categories button[aria-pressed="true"] {color:#234a85; border-bottom-color:#234a85; font-weight:800}
+.categories button:focus-visible {outline:2px solid #234a85; outline-offset:-2px}
+:global(#main .explore[data-simple-explore] .x-results) {
+  margin:0; padding:8px 0 4px; font-size:13px;
+}
+:global(#main .explore[data-simple-explore] .x-view) {gap:2px; border-radius:12px; padding:2px}
+:global(#main .explore[data-simple-explore] .x-view button) {width:52px; min-height:44px; border-radius:9px; font-weight:750}
+.dayList {display:grid; gap:12px; margin-top:4px}
+:global(#main .explore[data-simple-explore]) .dayGroup {padding:0; min-width:0}
+.dayHeading {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; margin:0;
+  padding:8px 10px; border-radius:8px; background:#e4effb;
+  color:#1b3658; font-size:18px; font-weight:800; line-height:1.25;
+}
+.dayHeading span {font-size:13px; font-weight:600; color:#435d7a}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:0; margin:0;
+  background:transparent; border-radius:0; width:100%;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) {
+  display:grid; --simple-cover:clamp(68px,22vw,96px);
+  grid-template-columns:var(--simple-cover) minmax(0,1fr) 44px;
+  grid-template-rows:auto auto; column-gap:10px; row-gap:4px; min-height:108px;
+  padding:10px 0; margin:0; align-items:start; align-content:center;
+  background:#fff; color:#1b3658; border:0; border-bottom:1px solid #e0e8f1;
+  border-radius:0; box-shadow:none; overflow:hidden;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::before,
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::after {
+  content:none;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-date]),
+:global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-perforation]),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.ticket-description),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.by) {display:none}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster) {
+  grid-area:1/1/3/2; align-self:center; margin:0; width:100%; aspect-ratio:1; border-radius:10px;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body) {
+  display:flex; flex-direction:column; align-items:flex-start; grid-area:1/2/2/3;
+  gap:3px; padding:0; margin:0; min-width:0;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading) {
+  display:flex; flex-direction:column; align-items:flex-start; gap:3px; width:100%;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {
+  order:-1; width:100%; margin:0; font-size:16px; line-height:1.25;
+  letter-spacing:-.015em; color:#1b3658; text-wrap:pretty; overflow-wrap:anywhere;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading .when),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.card-place) {
+  font-size:12px; line-height:1.35; font-weight:550; color:#435d7a;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.card-body > small),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.card-event-status),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.solo-event-label),
+:global(#main .explore[data-simple-explore]) .ticketList :global(.event-audience) {
+  order:1; font-size:11px; line-height:1.35; overflow-wrap:anywhere;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot) {
+  grid-area:2/2/3/3; display:flex; flex-direction:column; align-items:flex-start;
+  justify-content:start; gap:4px; margin:0; padding:0; border:0; min-width:0; min-height:0;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price) {display:flex; flex-wrap:wrap; gap:2px 4px; font-size:11px; line-height:1.25}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price b) {font-size:13px; margin:0}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats) {
+  width:fit-content; max-width:100%; padding:3px 6px; font-size:11px; line-height:1.3;
+  white-space:normal; overflow-wrap:anywhere; margin:0;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn) {
+  inset:4px 0 auto auto; width:44px; height:44px; min-width:44px;
+  background:white; border:1px solid #d5e1ee; border-radius:50%; color:#234a85; box-shadow:none;
+}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn.on) {color:#b71655}
+:global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.x-card-action) {
+  inset:auto 0 4px auto; display:grid; place-items:center; width:44px; height:44px;
+  min-height:44px; padding:0; max-width:44px; font-size:0; color:#234a85;
+  background:transparent; border-radius:9px;
+}
+:global(#main .explore[data-simple-explore]) .ticketList :global(.x-card-action)::after {
+  content:""; display:block; width:9px; height:9px; border-top:2px solid currentColor;
+  border-right:2px solid currentColor; transform:rotate(45deg);
+}
+
+/* Wider Explore only: use a comfortable reading width and align booking
+   information in its own column. The approved phone styling is unchanged. */
+@media (min-width:768px) {
+  :global(#main .explore[data-simple-explore]) {
+    max-width:1000px; padding-inline:24px; padding-top:8px;
   }
-  :global(#main .explore[data-simple-explore] .x-hero p) {display:none}
-  :global(#main .explore[data-simple-explore]) .tools {
-    margin:12px 0 8px;gap:8px;
-  }
+  :global(#main .explore[data-simple-explore]) .tools {margin:10px 0 10px; gap:12px}
   :global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn) {
-    width:48px; min-width:48px; min-height:48px; padding:0; justify-content:center;
-    font-size:0; gap:0; color:#234a85; background:#fff; border:1px solid #a9bdd5;
-  }
-  :global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn.set) {
-    background:#e9f2ff; color:#234a85;
+    width:auto; min-width:112px; padding-inline:16px; gap:8px; font-size:14px;
   }
   :global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn b) {
-    position:absolute; margin:0; top:-5px; right:-5px; background:#234a85;
+    position:static; flex:none; margin:0;
   }
-  :global(#main .explore[data-simple-explore]) .tools :global(.x-filter-btn) {position:relative}
-  :global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates:not(.x-category-quick)) {
-    display:flex; width:100%; max-width:100%; gap:5px; padding:3px 0;
-    border:0; background:transparent; border-radius:0; overflow-x:auto; scrollbar-width:none;
-  }
+  :global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates:not(.x-category-quick)) {gap:8px}
   :global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates) :global(button.x-quick-date) {
-    flex:0 0 auto; width:auto; min-height:44px; min-width:44px; padding:4px 11px;
-    border:1px solid #b8c8dc; background:white; color:#234a85; border-radius:999px;
-    font-size:12px; font-weight:700; white-space:nowrap;
+    padding:4px 16px; font-size:14px;
   }
-  :global(#main .explore[data-simple-explore]) .dates:global(.x-quick-dates) :global(button.x-quick-date.on) {
-    background:#234a85; color:white; border-color:#234a85;
-  }
-  .categories {
-    display:flex; gap:15px; overflow-x:auto; scrollbar-width:none;
-    border-bottom:1px solid #d5e1ee; margin:2px 0 0; padding:0 2px;
-  }
-  .categories button {
-    flex:none; min-width:44px; min-height:44px; padding:4px 2px; white-space:nowrap;
-    font-size:13px; font-weight:650; color:#425975; border:0; border-bottom:3px solid transparent;
-  }
-  .categories button[aria-pressed="true"] {color:#234a85; border-bottom-color:#234a85; font-weight:800}
-  .categories button:focus-visible {outline:2px solid #234a85; outline-offset:-2px}
-  :global(#main .explore[data-simple-explore] .x-results) {
-    margin:0; padding:8px 0 4px; font-size:13px;
-  }
-  :global(#main .explore[data-simple-explore] .x-view) {gap:2px; border-radius:12px; padding:2px}
-  :global(#main .explore[data-simple-explore] .x-view button) {width:52px; min-height:44px; border-radius:9px; font-weight:750}
-  .dayList {display:grid; gap:12px; margin-top:4px}
-  :global(#main .explore[data-simple-explore]) .dayGroup {padding:0; min-width:0}
-  .dayHeading {
-    display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; margin:0;
-    padding:8px 10px; border-radius:8px; background:#e4effb;
-    color:#1b3658; font-size:18px; font-weight:800; line-height:1.25;
-  }
-  .dayHeading span {font-size:13px; font-weight:600; color:#435d7a}
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList {
-    display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:0; margin:0;
-    background:transparent; border-radius:0; width:100%;
-  }
+  .categories {gap:20px; margin-top:6px; padding-inline:2px; flex-wrap:wrap; overflow:visible}
+  .categories button {font-size:14px; padding-inline:4px}
+  :global(#main .explore[data-simple-explore] .x-results) {padding:12px 0 8px; font-size:14px}
+  :global(#main .explore[data-simple-explore] .x-view button) {width:64px}
+  .dayList {gap:16px; margin-top:6px}
+  .dayHeading {font-size:20px; padding:10px 14px; gap:8px}
+  .dayHeading span {font-size:14px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList {max-width:none}
   :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) {
-    display:grid; --simple-cover:clamp(68px,22vw,96px);
-    grid-template-columns:var(--simple-cover) minmax(0,1fr) 44px;
-    grid-template-rows:auto auto; column-gap:10px; row-gap:4px; min-height:108px;
-    padding:10px 0; margin:0; align-items:start; align-content:center;
-    background:#fff; color:#1b3658; border:0; border-bottom:1px solid #e0e8f1;
-    border-radius:0; box-shadow:none; overflow:hidden;
+    --simple-cover:clamp(92px,11vw,112px);
+    grid-template-columns:var(--simple-cover) minmax(0,1fr) minmax(155px,27%) 44px;
+    grid-template-rows:auto; column-gap:16px; row-gap:0; min-height:132px;
+    padding:12px 0;
   }
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::before,
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::after {
-    content:none;
-  }
-  :global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-date]),
-  :global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-perforation]),
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.ticket-description),
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.by) {display:none}
   :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster) {
-    grid-area:1/1/3/2; align-self:center; margin:0; width:100%; aspect-ratio:1; border-radius:10px;
+    grid-area:1/1/2/2; border-radius:12px;
   }
   :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body) {
-    display:flex; flex-direction:column; align-items:flex-start; grid-area:1/2/2/3;
-    gap:3px; padding:0; margin:0; min-width:0;
+    grid-area:1/2/2/3; align-self:center; gap:4px;
   }
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading) {
-    display:flex; flex-direction:column; align-items:flex-start; gap:3px; width:100%;
-  }
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {
-    order:-1; width:100%; margin:0; font-size:16px; line-height:1.25;
-    letter-spacing:-.015em; color:#1b3658; text-wrap:pretty; overflow-wrap:anywhere;
-  }
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {font-size:20px; line-height:1.25}
   :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading .when),
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-place) {
-    font-size:12px; line-height:1.35; font-weight:550; color:#435d7a;
-  }
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-place) {font-size:14px}
   :global(#main .explore[data-simple-explore]) .ticketList :global(.card-body > small),
   :global(#main .explore[data-simple-explore]) .ticketList :global(.card-event-status),
   :global(#main .explore[data-simple-explore]) .ticketList :global(.solo-event-label),
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-audience) {
-    order:1; font-size:11px; line-height:1.35; overflow-wrap:anywhere;
-  }
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-audience) {font-size:12px}
   :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-foot) {
-    grid-area:2/2/3/3; display:flex; flex-direction:column; align-items:flex-start;
-    justify-content:start; gap:4px; margin:0; padding:0; border:0; min-width:0; min-height:0;
+    grid-area:1/3/2/4; align-self:center; gap:6px;
   }
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price) {display:flex; flex-wrap:wrap; gap:2px 4px; font-size:11px; line-height:1.25}
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price b) {font-size:13px; margin:0}
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats) {
-    width:fit-content; max-width:100%; padding:3px 6px; font-size:11px; line-height:1.3;
-    white-space:normal; overflow-wrap:anywhere; margin:0;
-  }
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn) {
-    inset:4px 0 auto auto; width:44px; height:44px; min-width:44px;
-    background:white; border:1px solid #d5e1ee; border-radius:50%; color:#234a85; box-shadow:none;
-  }
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn.on) {color:#b71655}
-  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.x-card-action) {
-    inset:auto 0 4px auto; display:grid; place-items:center; width:44px; height:44px;
-    min-height:44px; padding:0; max-width:44px; font-size:0; color:#234a85;
-    background:transparent; border-radius:9px;
-  }
-  :global(#main .explore[data-simple-explore]) .ticketList :global(.x-card-action)::after {
-    content:""; display:block; width:9px; height:9px; border-top:2px solid currentColor;
-    border-right:2px solid currentColor; transform:rotate(45deg);
-  }
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price) {font-size:12px; width:100%; line-height:1.35}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price b) {font-size:16px}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats) {font-size:12px; padding:5px 8px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn) {top:8px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.x-card-action) {bottom:8px}
 }
