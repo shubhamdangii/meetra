@@ -255,8 +255,10 @@ try {
      // The published static index can have no cities; the live city picker
      // still consumes the current mocked catalogue, independent of SEO export.
      await p.goto(base,{waitUntil:'domcontentloaded'});
-     await expect(p.locator('header .city-btn .city-label')).not.toHaveText('City');
-     await p.locator('header .city-btn').click();
+     const cityButton=p.locator('header .city-btn');
+     // A rendered SSR button is not yet a hydrated picker; the resolved city is the readiness signal.
+     await expect(cityButton).toHaveAttribute('title',/Ahmedabad/,{timeout:20000});
+     await cityButton.click();
      const dialog=p.getByRole('dialog',{name:'Choose your city'});
      await expect(dialog).toBeVisible();
      if(width<768) await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
@@ -265,6 +267,9 @@ try {
      await expect(dialog.locator('.mg-city-card')).toHaveCount(1);
      await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
      await expect(dialog).toBeHidden();
+     await expect(cityButton).toHaveAttribute('title','Jaipur');
+     // The fixture seeds the city on each document load, so verify the persisted manual choice directly.
+     await expect.poll(()=>p.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city')??'null'))).toBe('jaipur');
      await p.close();
    }finally{await ctx.close()}
  });
