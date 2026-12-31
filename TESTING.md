@@ -1,3 +1,10 @@
+## 31 December 2026 UTC - Integrated reference UI verified, normal release running
+- [x] Exact source `921a37511b9eb5358839bba05831b0799c8356c1`; isolated [53027565027](https://github.com/shubhamdangii/meetra-staging/actions/runs/53027565027), all 10 jobs passed. 142 broad and 66 full-profile native phone checks per browser; seven focused event and two normal/slow event checks per browser; 29 isolated booking/payment/QR; 133 unit passes/one existing skip, TypeScript, 134-page staging export/search audit.
+- [x] Reproduced/fixed year-boundary React hydration, phone ticket hover mismatch, exported menu backdrop reset and Help legal-link contrast. Final visible Pixel menu five widths/footer four widths passed. Final exact iPhone and Pixel event normal/slow screenshots reviewed, no event runtime errors; WebKit retains an unsupported interactive-widget viewport hint.
+- [x] Chromium phone job retried unchanged after one strict #deck selector hit the hidden React streaming fallback; all 66 passed on retry. The same slow-catalogue check passes locally at 320/390/430. Original failure remains in workflow history.
+- [ ] Normal [53029709884](https://github.com/shubhamdangii/meetra-staging/actions/runs/53029709884), exact public source hash and final public iPhone/Pixel device proof. Deployment is not yet claimed.
+- [ ] Actual role lifecycle/notifications, external payment/refund/SMTP/WhatsApp/push, physical hardware and door scanner. Not authorized by this visual task; prior role audit credentials invalid_credentials HTTP 400; notification chain requires Akash-informed confirmation. No real data writes.
+
 > 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
 
 ## 31 Dec 2026 - Akash unified customer UI normal staging published
