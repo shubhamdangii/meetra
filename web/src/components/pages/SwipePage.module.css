@@ -267,3 +267,15 @@
   .page[data-ui-polish="discover"] .sparkList button{min-height:44px;border-radius:10px;line-height:1.35;padding:8px}
   .page[data-ui-polish="discover"] .ideaSubmit{min-height:52px;margin-top:6px}
 }
+
+@media(max-width:767px) {
+  .page[data-ui-polish="discover"] .heading h1 {font-size:27px;line-height:1.2;letter-spacing:-.7px}
+  .page[data-ui-polish="discover"] .tabs {border:0;background:#eef2f8;padding:4px;border-radius:25px}
+  .page[data-ui-polish="discover"] .tabs button {border-radius:22px;font-size:13px;font-weight:600;box-shadow:none}
+  .page[data-ui-polish="discover"] .tabs .tabOn {background:#2d65ad;color:white;box-shadow:none}
+  .page[data-ui-polish="discover"] .face {border-color:#dfe5ee;border-radius:22px;box-shadow:0 4px 14px #1b365818}
+  .page[data-ui-polish="discover"] .body {padding:14px}
+  .page[data-ui-polish="discover"] .body h2 {font-size:23px;line-height:1.2}
+  .page[data-ui-polish="discover"] .rankList li {border-color:#e0e6ef;border-radius:18px;box-shadow:none}
+  .page[data-ui-polish="discover"] .idea {border:0;border-radius:20px;background:#f1f4f9;box-shadow:none}
+}

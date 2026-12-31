@@ -239,3 +239,25 @@
   #main .simple-plans .yp-tabs button {font-size:15px}
   #main .simple-plans .plan-list {gap:16px}
 }
+
+/* Reference-style phone navigation and quieter booking surfaces. */
+@media(max-width:767px) {
+  #main .simple-plans .yp-heading {gap:8px;margin-bottom:14px}
+  #main .simple-plans .yp-heading h1 {font-size:26px;line-height:1.2}
+  #main .simple-plans .yp-tabs {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;padding:4px;margin-bottom:20px;border:0;border-radius:27px;background:#eef2f8}
+  #main .simple-plans .yp-primary-tabs {width:auto;min-width:0;gap:3px}
+  #main .simple-plans .yp-tabs button {min-height:44px;border:0;border-radius:23px;background:transparent;padding:7px 5px;font-size:12px;font-weight:600;gap:3px;color:#68788e}
+  #main .simple-plans .yp-tabs button[aria-pressed="true"] {background:#2d65ad;color:white}
+  #main .simple-plans .yp-tabs .yp-saved-shortcut {margin:0;padding-inline:10px;border-radius:23px}
+  #main .simple-plans .yp-tabs button span {min-width:14px;font-size:9px;padding:2px 3px;background:#fff}
+  #main .simple-plans .empty {border-style:dashed;border-color:#d5dde9;border-radius:20px;padding:25px 18px;background:#fff;box-shadow:none;font-size:13px;line-height:1.65}
+  #main .simple-plans .empty :is(b,h2,h3) {font-style:normal;font-size:17px;color:#263e60}
+  #main .simple-plans .plan-row,#main .simple-plans .yp-history .plan-row.is-past {border-color:#b9cde7;border-radius:18px;box-shadow:none;padding:12px}
+  #main .simple-plans .yp-simple-header {position:relative;grid-template-columns:64px minmax(0,1fr) auto;gap:14px}
+  #main .simple-plans .yp-simple-header::after {content:"";position:absolute;left:70px;top:6px;bottom:6px;border-left:2px dotted #a9bfdc;pointer-events:none}
+  #main .simple-plans .plan-txt b {font-size:16px;line-height:1.35}
+  #main .simple-plans .plan-txt small {font-size:12px;line-height:1.5}
+  #main .simple-plans .plan-txt {gap:3px}
+  #main .simple-plans .yp-details summary {font-size:13px;font-weight:600}
+  #main .simple-plans .plan-acts {gap:8px;padding-top:10px;margin-top:10px}
+}

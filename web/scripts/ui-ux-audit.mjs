@@ -1622,7 +1622,7 @@ try {
        ['event-photos/?id=ui-audit-demo-989','album']];
      // Non-root staging exports deliberately omit SEO city pages. A fixture
      // or root export can still exercise the actual generated city routes.
-     const cityRoutes=(await readdir('out',{recursive:true})).map(String).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
+     const cityRoutes=(await readdir('out',{recursive:true})).map(f=>String(f).replaceAll(sep,'/')).filter(f=>/^meetups\/[^_/][^/]*\/(?:[^_/][^/]*\/)?index\.html$/.test(f)).map(f=>f.slice(0,-'index.html'.length));
      if(cityRoutes.length) for(const route of cityRoutes) routes.push([route,'city-listing']);
      else console.log('NOT EXPORTED | SEO city detail/filter pages are intentionally absent from non-root staging exports');
      for(const [path,marker] of routes){
@@ -1726,7 +1726,7 @@ try {
  await check('Mobile modernization customer page route coverage',async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    try{
-     const paths=(await readdir('out',{recursive:true})).map(String).filter(f=>f.endsWith('index.html')&&!/(^|\/)(?:_empty|_not-found|404|admin|host|host-profile|chat|playlab|design|design-1)(?:\/|$)/.test(f));
+     const paths=(await readdir('out',{recursive:true})).map(f=>String(f).replaceAll(sep,'/')).filter(f=>f.endsWith('index.html')&&!/(^|\/)(?:_empty|_not-found|404|admin|host|host-profile|chat|playlab|design|design-1)(?:\/|$)/.test(f));
      const routes=paths.map(f=>f.slice(0,-'index.html'.length)).filter(r=>!r.startsWith('_next/'));
      for(const route of ['events/','event/','games/','games/trivia/','play/','guides/','guides/first-solo-meetup/','ticket/','saved/','profile/','swipe/','meetups/','hosts/'])assert.ok(routes.includes(route),'Missing exported customer page '+route);
      assert.ok(routes.length>=30,'Expected the exported customer catalogue, not a handful of shells');

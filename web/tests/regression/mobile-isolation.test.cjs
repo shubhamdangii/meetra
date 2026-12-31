@@ -5,7 +5,7 @@ const path = require('node:path');
 
 // Source-level guard: one top-level media block and no unscoped selector.
 function assertSourceIsolation() {
-  for (const file of ['mobile-modern.css','reference-mobile.css']) {
+  for (const file of ['mobile-modern.css','reference-mobile.css','reference-pages-mobile.css']) {
   const css = fs.readFileSync(path.join(__dirname, '../../src/app', file), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').trim();
   assert.match(css, /^@media\s*\(max-width:\s*767px\)\s*\{/);
