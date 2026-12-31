@@ -829,6 +829,7 @@ try {
      await expect(book).toContainText('7 of 10 seats left');
      await expect(book.getByRole('button',{name:'Log in to request a free seat'})).toBeVisible();
      await p.evaluate(()=>document.fonts.ready);
+     await expect.poll(()=>root.locator('.ev-hero').evaluate(el=>{const t=getComputedStyle(el).transform;return t==='none'||new DOMMatrixReadOnly(t).isIdentity;}),{message:'Cover animation has settled'}).toBe(true);
      const geometry=await root.evaluate(el=>{
        const h=el.querySelector('.ev-head').getBoundingClientRect(),image=el.querySelector('.ev-hero').getBoundingClientRect(),book=el.querySelector('#book').getBoundingClientRect(),container=el.getBoundingClientRect();
        return {width:container.width,headingBottom:h.bottom,imageTop:image.top,imageBottom:image.bottom,imageRight:image.right,bookTop:book.top,bookLeft:book.left,overflow:document.documentElement.scrollWidth>innerWidth+1};
@@ -861,7 +862,7 @@ try {
      await expect(root.locator('#going')).toHaveAttribute('open','');
      await expect(root.locator('#going')).toContainText('Only profile photos are shown');
      const where=root.locator('#where');
-     await expect(where).toContainText('Exact meeting point');
+     await expect(where).toContainText('Venue and arrival details will be shared once the meeting arrangements are confirmed.');
      await expect(where.getByRole('link',{name:/View the public location in Google Maps/})).toHaveAttribute('href',/google.com\/maps/);
      await expect(where.getByText('Area map',{exact:true})).toBeVisible();
      const instructions=root.locator('#before');
