@@ -1,3 +1,5 @@
+> 2026-12-31: Event-first reference UI candidate is in progress. See docs/REFERENCE-EVENT-QA-20261231.md for exact local checks and pending WebKit/staging release gates. No real-role lifecycle is claimed.
+
 # TESTING.md
 
 ## 31 Dec 2026 - Final independent post-deploy audit closure

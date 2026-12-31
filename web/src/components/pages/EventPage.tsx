@@ -137,6 +137,13 @@ const samePlan = (a: MeetEvent, b: MeetEvent) =>
 const desktopEventQuery = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 const isDesktopEvent = () => window.matchMedia(desktopEventQuery).matches;
 const serverDesktopEvent = () => false;
+const phoneEventQuery = "(max-width: 767px)";
+const isPhoneEvent = () => window.matchMedia(phoneEventQuery).matches;
+function subscribePhoneEvent(onChange: () => void) {
+  const media = window.matchMedia(phoneEventQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 // BollyTech uses the approved two-column layout on touch tablets as well as laptops.
 const bollyWideQuery = "(min-width: 700px)";
 const isBollyWide = () => window.matchMedia(bollyWideQuery).matches;
@@ -186,6 +193,17 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
 }
 
 function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationToken }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null; invitationToken: string }) {
+  const [informationTab, setInformationTab] = useState("details");
+  const phoneEvent = useSyncExternalStore(subscribePhoneEvent, isPhoneEvent, serverDesktopEvent);
+  useEffect(() => {
+    const sync = () => {
+      if (["#where", "#host", "#going"].includes(location.hash)) setInformationTab("plan");
+      else if (location.hash === "#before") setInformationTab("faqs");
+      else if (["#photos", "#preview-photos", "#phone-agenda"].includes(location.hash)) setInformationTab("details");
+    };
+    sync(); window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const standardDesktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const bollyWide = useSyncExternalStore(subscribeBollyWide, isBollyWide, serverDesktopEvent);
   const desktop = rawId === BOLLYTECH_REF ? bollyWide : standardDesktop;
@@ -678,6 +696,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
             {bolly ? <a className={styles.bollyVenueLink} href={BOLLYTECH_MAP} target="_blank" rel="noopener noreferrer">Spectrum Restro &amp; Bar</a> : <span>{publicAreaLabel(e.area, city)}</span>}</div>
         </div>
+        {simpleEvent && <div className={styles.referenceSummary} aria-label="Event summary">
+          <div><small>When</small><b>{fmtDay(e.date)}</b><span>{e.time}{endLabel}</span></div>
+          <div><small>Where</small><b>{publicAreaLabel(e.area, city)}</b><span>{city}</span></div>
+          <div><small>Group</small><b>{phase === "live" ? "Live now" : ended ? "Event ended" : bookingLoading ? "Checking availability…" : full ? "Full" : "Group forming"}</b>{bookingSummary && <span>{bookingSummary}</span>}</div>
+          <div><small>Price</small><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></div>
+        </div>}
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ {announcedHost ? <>Hosted by <a className={styles.hostNameLink} href="#host">{announcedHost}</a></> : "Host not confirmed yet"}</span> : <>
           <div className={styles.headingAvatars} aria-hidden="true">
@@ -849,21 +873,33 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       {simpleEvent ? (
         <div className={`ev-layout ${styles.simpleHero}`} data-has-poster={!!poster}>
           {heading}
-          {poster && <div className={styles.simplePoster}>{poster}</div>}
+          {poster && <div className={styles.simplePoster} data-preview-gallery={previews.length >= 3 ? "" : undefined}>{poster}{previews.length >= 3 && <div className={styles.referenceCollage}><PhotoStrip photos={previews.slice(0,3).map(src => ({src}))} label="Event preview photos" /></div>}</div>}
           <div className={styles.simpleBooking} data-event-booking>{booking}</div>
           <div className={styles.simpleContent} id="event-details">
+            <nav className={styles.informationTabs} aria-label="Event information">
+              {[["details", "Details"], ["plan", "The plan"], ["faqs", "FAQs"]].map(([key, label]) => <button key={key} type="button" aria-pressed={informationTab === key} aria-controls={`event-${key}-panel`} onClick={() => setInformationTab(key)}>{label}</button>)}
+            </nav>
+            <div className={styles.informationPanel} id="event-details-panel" data-active={informationTab === "details"}>
             <section className={styles.simpleSection} aria-labelledby="expect-title">
-              <h2 id="expect-title">About the meetup</h2>
+              <h2 id="expect-title"><span className={styles.phoneCopy}>What you’ll do</span><span className={styles.wideCopy}>About the meetup</span></h2>
               <EventIntro key={e.id} text={introText} desktop={desktop} />
               {workshopInclusions}
-              {agenda && <details className={styles.disclosure} id="unfolds"><summary>What to expect</summary>{agenda}</details>}
+              {agenda && <><section className={styles.referenceAgenda} id="phone-agenda"><h2>How the plan runs</h2>{agenda}</section><details className={`${styles.disclosure} ${styles.wideCopy}`} id="unfolds"><summary>What to expect</summary>{agenda}</details></>}
             </section>
+            {(previewStrip || photoStrip) && <section className={`${styles.simpleSection} ${styles.referencePhotos}`} aria-label="Event photos">
+              {previewStrip && <section id="preview-photos"><h2>Event preview photos</h2>{previewStrip}</section>}
+              {photoStrip && <section id="photos"><h2>{media?.pastLabel ?? "Event photos"}</h2>{photoStrip}</section>}
+            </section>}
+            </div>
+            <div className={styles.informationPanel} id="event-plan-panel" data-active={informationTab === "plan"}>
             {venue}
             {hostDetails && <section className={styles.simpleSection} id="host" aria-labelledby="meet-host-title">
               <h2 id="meet-host-title">Meet your host</h2>
               {hostDetails}
             </section>}
             {whoComing && <section className={styles.simpleSection} aria-label="Attendees">{whoComing}</section>}
+            </div>
+            <div className={styles.informationPanel} id="event-faqs-panel" data-active={informationTab === "faqs"}>
             {!ended && <section className={styles.simpleSection} id="before" aria-labelledby="before-title">
               <h2 id="before-title">Before you go</h2>
               <p className={styles.arrivalNote}>{arrivalNote}</p>
@@ -872,10 +908,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in.</p></details>
               <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
             </section>}
-            {(previewStrip || photoStrip) && <section className={styles.simpleSection} aria-label="Event photos">
-              {previewStrip && <details className={styles.disclosure} id="preview-photos"><summary>Event preview photos</summary>{previewStrip}</details>}
-              {photoStrip && <details className={styles.disclosure} id="photos"><summary>{media?.pastLabel ?? "Event photos"}</summary>{photoStrip}</details>}
-            </section>}
+            {ended && <section className={styles.simpleSection}><h2>Past event</h2><p>This meetup has ended. Open Your plans for your booking history, or explore another date.</p><Link href="/saved/">Your plans →</Link></section>}
+            </div>
           </div>
         </div>
       ) : desktop ? (
@@ -959,7 +993,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
-      {others.length > 0 && (simpleEvent ? <details className={styles.simpleRelated}>
+      {others.length > 0 && (simpleEvent ? <details className={styles.simpleRelated} open={phoneEvent}>
         <summary>More plans to try</summary>
         <div className="group-head"><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div>
         <div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div>

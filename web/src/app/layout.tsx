@@ -3,6 +3,7 @@ import "./member-ui.css";
 import "./account-event-controls.css";
 import "./site-polish.css";
 import "./mobile-modern.css";
+import "./reference-mobile.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";

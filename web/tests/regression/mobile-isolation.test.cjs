@@ -5,7 +5,8 @@ const path = require('node:path');
 
 // Source-level guard: one top-level media block and no unscoped selector.
 function assertSourceIsolation() {
-  const css = fs.readFileSync(path.join(__dirname, '../../src/app/mobile-modern.css'), 'utf8')
+  for (const file of ['mobile-modern.css','reference-mobile.css']) {
+  const css = fs.readFileSync(path.join(__dirname, '../../src/app', file), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').trim();
   assert.match(css, /^@media\s*\(max-width:\s*767px\)\s*\{/);
   let depth = 0;
@@ -16,6 +17,7 @@ function assertSourceIsolation() {
     if (depth === 0) assert.equal(css.slice(i + 1).trim(), '', 'Found unscoped CSS after the mobile media block');
   }
   assert.equal(depth, 0);
+  }
 }
 
 async function assertViewportIsolation(page, width) {
@@ -47,7 +49,7 @@ async function assertCustomerTheme(page, width) {
     assert.match(state.headerFill, /linear-gradient/, 'Customer phone header still uses the old surface');
     if (!state.home) {
       assert.equal(state.mainInk, '#234a85', 'Customer content still uses old olive palette');
-      assert.equal(state.footerFill, 'rgb(237, 245, 252)', 'Customer phone footer still uses old surface');
+      assert.equal(state.footerFill, 'rgb(242, 245, 250)', 'Customer phone footer must use the approved quiet surface');
     }
   }
 }

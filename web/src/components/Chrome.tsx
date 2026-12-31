@@ -755,7 +755,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
             </nav>
           </div>
           <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} data-footer-mobile-hide href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} data-footer-mobile-hide href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}<details className={footerStyles.mobileLegal}><summary>Help &amp; legal</summary><div><Link prefetch={false} href="/terms/">Terms</Link><Link prefetch={false} href="/privacy/">Privacy</Link><Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link></div></details></div>
           <div><h2 className="foot-heading">Games</h2>{games}</div>
           <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>

@@ -33,7 +33,7 @@ const u = new URL(base);
 if (!['localhost','127.0.0.1'].includes(u.hostname)) throw Error('UI audit must run against a local export');
 const landingOnly = process.argv.includes('--landing-only');
 const safari = process.env.UI_AUDIT_BROWSER === 'webkit';
-const browser = await (safari ? webkit : chromium).launch(!safari && process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {}).catch(error=>{server?.close();throw error;});
+const browser = await (safari ? webkit : chromium).launch({headless:process.env.UI_AUDIT_HEADED !== '1',...(!safari && process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {})}).catch(error=>{server?.close();throw error;});
 const local = u.pathname === '/meetra/';
 const failures = [];
 async function check(label, fn) {
@@ -1134,7 +1134,9 @@ try {
        return {width:container.width,headingBottom:h.bottom,imageTop:image.top,imageBottom:image.bottom,imageRight:image.right,bookTop:book.top,bookLeft:book.left,overflow:document.documentElement.scrollWidth>innerWidth+1};
      });
      assert.equal(geometry.overflow,false,'Event detail horizontal overflow');
-     assert.ok(geometry.width<=1120.5&&geometry.headingBottom<=geometry.imageTop+1,'Page reading width/heading order');
+     assert.ok(geometry.width<=1120.5,'Page reading width');
+     if(width>=768)assert.ok(geometry.headingBottom<=geometry.imageTop+1,'Wide heading order');
+     else assert.ok(geometry.imageBottom<=geometry.headingBottom,'Phone gallery precedes summary');
      if(width>=900){assert.ok(geometry.imageRight<=geometry.bookLeft+1&&Math.abs(geometry.imageTop-geometry.bookTop)<=2,'Wide event columns overlap or are misaligned: '+JSON.stringify(geometry));}
      else assert.ok(geometry.imageBottom<=geometry.bookTop+1,'Phone/tablet cover and booking overlap');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-event-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png'});
@@ -1149,14 +1151,18 @@ try {
      await expect(sharing.getByRole('textbox',{name:'Share message'})).toHaveValue(/Board Games & Chai/);
      await sharing.getByRole('button',{name:'Close share dialog'}).click();
      await expect(sharing).toBeHidden();
-     await expect(root.getByRole('heading',{name:'About the meetup'})).toBeVisible();
+     await expect(root.getByRole('heading',{name:width<768?'What you’ll do':'About the meetup'})).toBeVisible();
      await root.getByRole('button',{name:'Read more',exact:true}).click();
      await expect(root.locator('#event-intro')).toContainText('Final details are shared after confirmation.');
-     const agenda=root.locator('#unfolds');
-     await expect(agenda).not.toHaveAttribute('open','');
-     await agenda.locator('summary').click();
-     await expect(agenda).toHaveAttribute('open','');
+     const agenda=root.locator(width<768?'#phone-agenda':'#unfolds');
+     if(width>=768){await expect(agenda).not.toHaveAttribute('open','');await agenda.locator('summary').click();await expect(agenda).toHaveAttribute('open','');}
      await expect(agenda).toContainText('Wrap up together');
+     if(width<768){
+       await root.getByRole('button',{name:'The plan',exact:true}).click();
+       await expect(root.locator('#event-details-panel')).toBeHidden();
+       await expect(root.locator('#event-plan-panel')).toBeVisible();
+       await expect(book).toBeVisible();
+     }
      await expect(root.locator('#host')).toContainText('Fixture Host');
      await expect(root.locator('#going')).toHaveAttribute('open','');
      await expect(root.locator('#going')).toContainText('Only profile photos are shown');
@@ -1164,6 +1170,7 @@ try {
      await expect(where).toContainText('Venue and arrival details will be shared once the meeting arrangements are confirmed.');
      await expect(where.getByRole('link',{name:/View the public location in Google Maps/})).toHaveAttribute('href',/google.com\/maps/);
      await expect(where.getByText('Area map',{exact:true})).toBeVisible();
+     if(width<768)await root.getByRole('button',{name:'FAQs',exact:true}).click();
      const instructions=root.locator('#before');
      await expect(instructions).toContainText('Arrive 10 minutes early');
      const confirmation=instructions.locator('details').filter({hasText:'How does my seat get confirmed?'});
@@ -1173,7 +1180,7 @@ try {
      await expect(instructions).toContainText('show the QR at check-in');
      const related=root.locator('details').filter({has:p.locator('summary').filter({hasText:'More plans to try'})}).last();
      await expect(related.locator('summary').filter({hasText:'More plans to try'})).toBeVisible();
-     await related.locator('summary').filter({hasText:'More plans to try'}).click();
+     if(!await related.evaluate(el=>el.open))await related.locator('summary').filter({hasText:'More plans to try'}).click();
      await expect(related.getByRole('link',{name:'Explore all →'})).toBeVisible();
      if(width<768){
        const grid=related.locator('.grid'),cards=grid.locator(':scope > .card');
@@ -1193,6 +1200,8 @@ try {
        })),{message:'More Plans phone tickets must use the full row with cover and readable details side by side'}).toBe(true);
        const long=cards.filter({hasText:'Long Evening Creative Workshop and Social Meetup'});
        await expect(long).toContainText('₹499');
+       await expect(long.locator('.cf-price')).toBeVisible();
+       await expect(long.locator('.card-stats')).toBeVisible();
        await expect(long.locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-986/);
        await expect(long.getByRole('button',{name:'Save'})).toBeVisible();
        if(process.env.UI_AUDIT_SCREENSHOT_DIR){
@@ -1206,6 +1215,7 @@ try {
      // While the card and footer are out of view, the floating booking link is
      // available. It returns to the single form and then hides; no seat request.
      await p.evaluate(()=>{const b=document.querySelector('#book');window.scrollTo({top:b.getBoundingClientRect().bottom+scrollY+24,behavior:'instant'});});
+     if(width<768)await root.getByRole('button',{name:'Details',exact:true}).click();
      const bar=root.locator('.mobile-book');
      await expect(bar).toHaveAttribute('aria-hidden','false');
      await expect.poll(()=>bar.evaluate(el=>{const b=el.getBoundingClientRect(),a=el.querySelector('a').getBoundingClientRect(),p=el.firstElementChild.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight&&p.right<=a.left+1&&a.height>=44&&el.scrollWidth<=el.clientWidth+1;}),{message:'Floating booking shortcut overlaps or overflows'}).toBe(true);
@@ -1769,6 +1779,13 @@ try {
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),'Page overflows horizontally');
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
+      if(width<768){
+        await expect(grid.locator(':scope > div').first()).toBeHidden();
+        const help=grid.locator('details').filter({has: p.locator('summary').filter({hasText:'Help & legal'})});
+        await help.locator('summary').click();
+        await expect(help).toHaveAttribute('open','');
+        await expect(footer.locator('.foot-bottom').getByRole('link')).toHaveCount(0);
+      }
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(4);
       for (const name of ['Browse all games →','Online rooms','Secret Santa','Help & safety','Common questions','Contact support','Report someone','Instagram','support.minglos@gmail.com',...(width>=768?['This weekend','Meetup guides','For brands & venues']:['Discover by swiping','Past experiences','Meet the hosts','How it works'])]) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();

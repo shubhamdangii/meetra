@@ -176,3 +176,12 @@
   :global(#main) .ticket:global(.week-event-link) {grid-template-columns:88px minmax(0,1fr)}
   :global(#main) .ticket .ticketBody {padding:7px 12px 7px 13px}
 }
+
+@media(max-width:767px) {
+  :global(#main) .ticket:global(.week-event-link) {position:relative;border:1.5px solid #2d65ad;border-radius:17px;background:white;overflow:hidden;box-shadow:none}
+  :global(#main) .ticket .image:global(.week-event-image),:global(#main) .ticket .ticketBody {border-radius:0;background:white}
+  :global(#main) .ticket:global(.week-event-link)::before,
+  :global(#main) .ticket:global(.week-event-link)::after {content:"";position:absolute;left:calc(clamp(58px,20vw,84px) - 7px);width:14px;height:14px;border:1.5px solid #2d65ad;border-radius:50%;background:#fff;z-index:2;pointer-events:none}
+  :global(#main) .ticket:global(.week-event-link)::before {top:-9px}
+  :global(#main) .ticket:global(.week-event-link)::after {bottom:-9px}
+}
