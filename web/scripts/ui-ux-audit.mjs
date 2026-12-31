@@ -1551,7 +1551,9 @@ try {
          if(innerWidth<768) return header.classList.contains('mg-compact-header') &&
            getComputedStyle(header).backgroundImage.includes('linear-gradient') &&
            getComputedStyle(header,'::before').content==='none' &&
-           getComputedStyle(header,'::after').content==='none' &&
+           getComputedStyle(header,'::after').content!=='none' &&
+           getComputedStyle(header,'::after').maskImage.includes('radial-gradient') &&
+           getComputedStyle(header,'::after').pointerEvents==='none' &&
            (!search.hasAttribute('data-pinned') || Math.abs(bar.top-bottom-12)<2);
          return header.hasAttribute('data-feed-edge') &&
            bodyBg.includes('rgb(35, 74, 133)') &&
