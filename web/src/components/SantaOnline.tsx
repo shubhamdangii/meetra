@@ -24,11 +24,11 @@ export default function SantaOnline() {
   const gameId = params.get("game");
   const code = params.get("code");
 
-  if (!auth.ready) return <div className="wrap santa"><OnlineRules /><div className="skeleton" style={{ minHeight: 240 }} /></div>;
+  if (!auth.ready) return <div className="wrap santa" data-ui-polish="santa-lobby"><OnlineRules /><div className="skeleton" style={{ minHeight: 240 }} /></div>;
   if (!auth.session || !auth.client) {
     const back = `/santa/${gameId ? `?game=${gameId}` : code ? `?code=${encodeURIComponent(code)}` : ""}`;
     return (
-      <div className="wrap santa"><OnlineRules />
+      <div className="wrap santa" data-ui-polish="santa-lobby"><OnlineRules />
         <SantaHead title="Secret Santa," accent="online." line="Everyone plays on their own phone. Log in to host or join a game." />
         <div className="santa-card">
           <p>Your recipient stays private from other players until the reveal. The host can see every pair.</p>
@@ -103,7 +103,7 @@ function Lobby({ code }: { code: string | null }) {
   };
 
   return (
-    <div className="wrap santa"><OnlineRules />
+    <div className="wrap santa" data-ui-polish="santa-lobby"><OnlineRules />
       <SantaHead title="Secret Santa," accent="online." line="Everyone plays on their own phone. Santas stay secret until the reveal time you pick." />
       {err && <p className="santa-err" role="alert">{err}</p>}
       <div className="santa-grid">

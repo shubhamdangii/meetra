@@ -724,3 +724,18 @@
     scroll-padding-bottom:120px;
   }
 }
+
+/* 10: Standard booking only. Special-event and wider layouts stay unchanged. */
+@media (max-width: 767px) {
+  .bookingForm[data-ui-polish="booking"] { display:grid; gap:14px; min-width:0; --mg-ui-09-23:1; }
+  .bookingForm[data-ui-polish="booking"] :global(.field) { margin:0; display:grid; gap:7px; min-width:0; }
+  .bookingForm[data-ui-polish="booking"] :global(.field) label { font-size:14px; font-weight:750; line-height:1.4; overflow-wrap:anywhere; }
+  .bookingForm[data-ui-polish="booking"] :is(input:not([type="checkbox"]),textarea) { width:100%; min-height:48px; min-width:0; background:#fff; border:1px solid #b9cee6; border-radius:12px; font-size:16px; padding:12px; }
+  .bookingForm[data-ui-polish="booking"] textarea { min-height:92px; resize:vertical; }
+  .bookingForm[data-ui-polish="booking"] :global(.check) { display:flex; align-items:center; gap:12px; min-height:52px; padding:12px; margin:0; border:1px solid #c5d7eb; border-radius:14px; background:#eef5fc; line-height:1.45; }
+  .bookingForm[data-ui-polish="booking"] :global(.check) input { flex:0 0 20px; width:20px; height:20px; }
+  .bookingForm[data-ui-polish="booking"] .companion { display:grid; gap:12px; margin:0; padding:12px; min-width:0; border:1px solid #c5d7eb; border-radius:14px; }
+  .bookingForm[data-ui-polish="booking"] .totalRow { padding:12px; border-radius:12px; background:#e8f1fc; }
+  :global(#main) .bookingCard .bookingForm[data-ui-polish="booking"] > button[type="submit"] { min-height:52px; width:100%; margin:0; white-space:normal; }
+  .bookingForm[data-ui-polish="booking"] :global(.fine) { margin:0; line-height:1.55; }
+}

@@ -51,7 +51,11 @@ async function assertCustomerTheme(page, width) {
     }
   }
 }
-module.exports = { assertSourceIsolation, assertViewportIsolation, assertCustomerTheme };
+async function assertPolishViewport(page, root, width) {
+  assert.equal(await root.evaluate(el=>getComputedStyle(el).getPropertyValue('--mg-ui-09-23').trim()),width<=767?'1':'','UI 09–23 phone style leaked or failed to load');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'UI 09–23 document horizontal overflow at '+width);
+}
+module.exports = { assertSourceIsolation, assertViewportIsolation, assertCustomerTheme, assertPolishViewport };
 if (require.main === module) {
   assertSourceIsolation();
   console.log('PASS mobile design stylesheet restricted to <=767px');

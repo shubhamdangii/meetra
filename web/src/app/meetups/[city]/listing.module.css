@@ -16,3 +16,30 @@
 .dates a:hover,.dates a:focus-visible {outline:2px solid var(--olive);outline-offset:1px}
 .empty {padding:1rem;border:1px solid var(--line,#d7d8bb);border-radius:1rem}
 @media(max-width:500px){.events>li{padding:.85rem}.dates{gap:.4rem}}
+
+/* Phone-only city browsing: preserve crawlable dates, local guides and all routes. */
+@media(max-width:767px) {
+  .listing[data-ui-polish="city-listing"] {--mg-ui-09-23:1}
+  .listing,.cityIndex {padding:20px 16px 28px;max-width:100%;color:#17365c}
+  .listing h1,.cityIndex h1 {font-size:clamp(24px,7vw,34px);line-height:1.16;letter-spacing:-.035em;text-wrap:balance}
+  .listing > p,.cityIndex > p {font-size:14px;line-height:1.5;color:#48617d;text-wrap:pretty}
+  .listing h2 {font-size:21px;line-height:1.25;letter-spacing:-.02em;margin:24px 0 8px;text-wrap:balance}
+  .listing h3 {font-size:17px;line-height:1.35;margin:16px 0 6px;text-wrap:balance}
+  .cityIndex .cityGrid {display:grid!important;grid-template-columns:1fr;gap:8px!important}
+  .cityGrid > a {min-height:48px;border:1px solid #d1e1f3;border-radius:14px;background:#f8fbff;color:#234a85;justify-content:space-between;text-align:left;text-wrap:balance;padding:12px 16px;font-weight:650}
+  .cityGrid > a::after {content:"→";margin-left:8px}
+  .listing nav[aria-label="Find meetups by interest"] p {display:flex;flex-wrap:wrap;gap:6px;font-size:0}
+  .listing nav[aria-label="Find meetups by interest"] a {display:inline-flex;align-items:center;min-height:44px;padding:7px 10px;border:1px solid #d1e1f3;border-radius:999px;background:#edf5ff;color:#234a85;font-size:12px;line-height:1.25;text-decoration:none;text-wrap:balance}
+  .listing .events {gap:10px;margin:12px 0 18px}
+  .listing .events > li,.listing .empty {background:#fff;border:1px solid #d1e1f3;border-radius:16px;padding:14px;box-shadow:0 3px 12px #234a850b}
+  .listing .dateCards > li {border-left:4px solid #8db6e8}
+  .listing .dateCards > li h3 {font-size:17px;line-height:1.25;color:#17365c;margin:0 0 6px}
+  .listing .dateCards p {font-size:13px;line-height:1.45;margin:5px 0;color:#48617d;text-wrap:pretty}
+  .listing .dateCards .meta {font-weight:650;color:#234a85}
+  .listing .dates {gap:6px;margin-top:12px}
+  .listing .dates a,.listing .empty > a {background:#edf5ff;border:1px solid #d1e1f3;color:#234a85;border-radius:10px;min-height:44px;font-weight:650;font-size:13px}
+  .listing .empty > a {display:inline-flex;align-items:center;padding:8px 12px;text-decoration:none}
+  .listing .empty h3 {margin:0 0 4px}
+  .listing .empty p {font-size:14px;color:#48617d}
+  .listing a {color:#234a85}
+}

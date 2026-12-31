@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
@@ -162,11 +162,7 @@ export default function LoginPage() {
 
   return (
     <div className="wrap">
-      <div className="auth-wrap login-layout">
-        <aside className="login-desktop-note" aria-label="Meet people in real life">
-          <div className="login-hero-photo" aria-hidden="true" style={{ "--login-cover": `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Life%20%26%20Lunch/cover.webp")` } as CSSProperties} />
-          <div className="login-hero-copy"><p className="login-hero-title">Let&apos;s meet.<br /><span>In real life.</span></p><p>Find your next meetup with Minglos.</p></div>
-        </aside>
+      <div className="auth-wrap login-layout" data-ui-polish="login">
         <motion.div className="auth-card" initial={false}>
           {!auth.enabled && <div className="setup-note"><b>Login isn&apos;t switched on yet.</b> Add your Supabase URL and anon key in <code>src/lib/config.ts</code>.</div>}
           {(retrying || googleBack) && !auth.session && <div className="setup-note"><span className="spinner" aria-hidden="true" /> <b>Finishing your login…</b> Google may ask you to pick your account once more.</div>}
@@ -191,24 +187,25 @@ export default function LoginPage() {
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
-                <h1>Welcome to <span className="serif">{CONFIG.brand}.</span></h1>
-                <p className="login-intro">Log in to request seats, manage your plans and view your passes.</p>
-                {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
-                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
-                {auth.enabled && showWa && <div className="or">or</div>}
-                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
+                <h1>Log in or sign up</h1>
+                <p className="login-intro">Request seats, manage your plans and view your passes.</p>
+                {(CONFIG.loginWithGoogle || showWa) && <div className="login-providers">
+                  {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
+                  {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
+                </div>}
+                {auth.enabled && <>{(CONFIG.loginWithGoogle || showWa) && <div className="or">or use email</div>}<EmailBox /></>}
                 <p className="form-msg err" role="status">{msg}</p>
               </motion.section>
             ) : (
               <motion.section key="wa" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-                <h1>Send one <span className="serif">WhatsApp.</span></h1>
+                <h1>Log in with WhatsApp</h1>
                 <p>Tap the button. WhatsApp opens with your code already typed. Just press <b>Send</b> and come back here.</p>
                 <a className="provider wa" href={wa.waLink} target="_blank" rel="noopener noreferrer"><WaIcon /> Open WhatsApp &amp; send</a>
                 <motion.div className="wa-code" initial={{ scale: 0.9 }} animate={{ scale: 1 }}><small>Your message</small><b>LOGIN {wa.code}</b><small>to {wa.waNumber}</small></motion.div>
                 {waState === "waiting" && qr && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
                 {waState === "waiting" && <p className="wa-wait"><span className="spinner" aria-hidden="true" /> Waiting for your message… ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</p>}
                 <p className={`form-msg ${waState === "done" ? "ok" : "err"}`} role="status">{waMsg}</p>
-                <p style={{ marginTop: 14, fontSize: 14, display: "flex", gap: 16, flexWrap: "wrap" }}>
+                <p className="login-wa-actions">
                   <button className="linkish" type="button" onClick={() => { stopWa(); startWa(); }}>Get a new code</button>
                   <button className="linkish" type="button" onClick={stopWa}>Back</button>
                 </p>
@@ -259,16 +256,16 @@ function EmailBox() {
   const tabs: [typeof mode, string][] = [["login", "Log in"], ["signup", "Sign up"]];
   return (
     <form className="email-box" onSubmit={submit} noValidate>
-      {mode !== "forgot" && <div className="auth-seg" role="tablist">{tabs.map(([m, l]) => (
+      {mode !== "forgot" && <div className="auth-seg" role="tablist" aria-label="Email account">{tabs.map(([m, l]) => (
         <button key={m} type="button" disabled={busy} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => { setMode(m); setNote(null); }}>{l}</button>
       ))}</div>}
-      {mode === "forgot" && <p style={{ margin: "0 0 8px" }}><b>Reset your password.</b> We&apos;ll email you a link.</p>}
+      {mode === "forgot" && <p className="login-reset-copy"><b>Reset your password.</b> We&apos;ll email you a link.</p>}
       <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
       {mode !== "forgot" && <div className="field"><label htmlFor="pw">Password</label>
         <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
           <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div></div>}
       {mode === "login" && <div className="login-email-actions login-forgot"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button></div>}
-      {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></label>}
+      {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /><span>I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></span></label>}
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>
@@ -294,7 +291,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
   }
   return (
     <form className="email-box" onSubmit={save} noValidate>
-      <h1>New <span className="serif">password.</span></h1>
+      <h1>Choose a new password</h1>
       <div className="field"><label htmlFor="np">New password</label><input id="np" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></div>
       <div className="field"><label htmlFor="np2">Type it again</label><input id="np2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>
       <button className="btn btn-ink btn-block" type="submit" disabled={busy}>{busy ? "Saving…" : "Save password →"}</button>

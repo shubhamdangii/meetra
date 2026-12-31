@@ -1,5 +1,37 @@
 # TESTING.md
 
+## 31 Dec 2026 - Akash-approved integrated Shubham customer UI + Login
+- [x] Staging-base three-parent integration prepared; both original candidate histories preserved. Two conflict resolutions preserve Shubham Login marker + Akash simplified Login content and corrected text assertion.
+- [x] Test-only connected catalogue loading geometry synchronization, game-search readiness wait, and narrow footer orphan-word regression. Product footer fix pending approval.
+- [ ] Isolated exact source TypeScript, unit/build/search, full Chromium/WebKit audit, native iPhone/Android profiles including Login and city taps, booking/payment/QR, screenshot inspection. Publish normal staging only if all green. Real provider/physical hardware and authenticated full role-lifecycle not claimed.
+
+
+## 31 Dec 2026 - Shubham phone landing, cities and footer
+- [x] Reproduced source regression: existing global absolute .deck-skel has no in-flow mobile override; source assertion failed on latest staging snapshot before fix. Mobile CSS isolation and JS audit syntax pass.
+- [x] TypeScript and 133 unit tests pass, one skipped. Synthetic local Next static export (after final review adjustments) built successfully using isolated dummy configuration; no production request.
+- [x] Independent reviewer caught duplicated legacy footer visibility assertions, skeleton min-height, sparse even-count fan, logo source dimensions and safety-report access. Corrections applied.
+- [ ] Exact candidate Chromium/WebKit slow-loading placeholder geometry, five genuinely visible distinct fan covers plus next navigation, city index/selector with real state mock, phone footer one line and link hierarchy (320/360/390/430), wider footer and all prior UI/booking checks: isolated QA pending.
+- [ ] Physical phones and real role lifecycles, payments, production, notifications not tested; no actions performed on live. Local Playwright browser download blocked (403), existing system Chromium binary missing. No claim of browser pass until isolated CI. Normal staging remains unchanged until tested source pin is approved by gates.
+
+## 31 Dec 2026 - Shubham approved points 09–23
+- [x] TypeScript, 133 unit tests passed (1 existing skip), mobile-only CSS boundary and diff whitespace checks. Independent review/specified corrections.
+- [x] Exact isolated staging build and export checks; 134 pages, 12 guides and staging crawl/schema validation. [Full regression run 52949861973](https://github.com/shubhamdangii/meetra-staging/actions/runs/52949861973).
+- [x] 29/29 booking/payment/QR and Your Plans scenarios passed, with no real requests or payment.
+- [x] Final scoped 09–23 UI: 24/24 browser checks (12 Chromium, 12 WebKit) across 320/390/430/767/768/1366. Public interactions, signed-in account/welcome/lobby, populated archive and diary, private-album guest gate. [Final targeted QA 52951794798](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951794798).
+- [x] 36 city directory/detail/filter fixture routes tested at 390 in both browsers. [City fixture job 52951211701](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951211701). SEO city pages intentionally absent in non-root staging export; synthetic root fixture used, not a real data or route change.
+- [x] 106/106 existing broad Chromium checks; 103/106 existing broad WebKit checks. [Baseline 52951514774](https://github.com/shubhamdangii/meetra-staging/actions/runs/52951514774) reproduced the same 3 pre-existing WebKit search failures on the previous staging artifact. Host directory and game search/mode logic unchanged; deferred. Initial added-fixture failures corrected solely in tests; latest scoped QA green.
+- [x] Protected 13 tablet/laptop header/footer/home schedule screenshots match pixel-for-pixel; other protected captures checked for geometry and differing scroll/animation; no blanket pixel claim.
+- [ ] Shared staging deployment and live verification; separate release authorization required. No deployment or production/database changes. Physical devices and real authenticated account workflows not exercised.
+
+
+## 31 Dec 2026 - Akash Phase 1 Login / Signup (isolated candidate; not deployed)
+- [x] Static comparison with the staging baseline `eb780bd250c39f224d006fc8512e9c3753846967`: auth handlers, redirect flow, provider flags, email validation/submission handlers and password save logic are unchanged; non-login profile CSS is unchanged. Only approved login layout, scoped CSS and affected browser tests/docs differ. `node --check web/scripts/ui-ux-audit.mjs` passed.
+- [x] Independent static reviewer checked scoped CSS, auth preservation, fixture network isolation and syntax. Strengthened input/placeholder contrast and selected tabs; hardened CORS fixture responses and distinct mocked WhatsApp retry code/poll assertions. No browser verification claimed.
+- [x] First exact isolated QA 52953772814: 133 units (1 skipped), typecheck, 134-page export/search audit and 29/29 booking/payment/QR passed. UI 174/180 passed; six 320/390/430px login background failures (both engines), 12 other new login checks passed. Fixed phone gradient precedence in login-scoped CSS and strengthened selected-tab/background assertions. Corrected rerun not yet verified.
+- [ ] Browser: `Simple login layout and validation at <width>px` (320, 390, 430, 768, 1024, 1366, 1797; Chromium and WebKit). Verify one centered card, approved brand asset, legal links, 44px controls, no overflow, email/password validation, password visibility, signup age check, forgot/back and screenshots. Added but not executed against a built export.
+- [ ] Browser: `Simple login mocked incorrect credentials, signup and reset feedback` and `Simple login isolated WhatsApp code expiry, retry and back`, both engines. Synthetic mocks only; no external auth requests. Added but not executed against a built export. Actual Google OAuth, WhatsApp message delivery, password-reset email, signup confirmation email, authenticated redirect/MFA and physical devices remain unverified.
+- [ ] Full staging typecheck, unit tests, static export/search audit, existing booking/payment/QR and Chromium/WebKit browser gates, independent screenshot review, normal staging publication and public SHA/smoke. Local attempts to obtain the complete checkout failed TLS validation and local browsers could not launch. No production or database changes. GitHub connector `Akash5525` and both repo write permissions verified; concurrent Shubham release hold prevents publishing Login alone. Prior role-chain failures remain open.
+
 ## 31 Dec 2026 - Akash exact full phone-profile QA
 - [x] [52957826614](https://github.com/shubhamdangii/meetra-staging/actions/runs/52957826614) exact Login artifact: Chromium 41/41, WebKit 41/41, 14/14 new phone Login cases including all five widths and mock auth/provider cases, native touch events 10/10, runtime UA/DPR/coarse pointer/no-hover passed. WebKit reports maxTouchPoints=0 on Linux (actual dispatch verified). No failures. Screenshot artifacts 18326903307 / 18326173713 generated, visual inspection pending.
 - [ ] Coordinated exact combined device/browser QA, screenshot review and public normal staging deployment. Other Shubham full device QA 52956415777 failed Chromium slow-catalogue at 320/390. Real hardware/provider/role lifecycle not tested; production untouched.

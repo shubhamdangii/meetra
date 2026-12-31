@@ -69,7 +69,7 @@ const FAQ: [string, React.ReactNode][] = [
 
 export default function Page() {
   return (
-    <div className="wrap sf">
+    <div className="wrap sf" data-ui-polish="legal">
       <section className="page-hero">
         <span className="eyebrow">Help &amp; safety</span>
         <h1>Help &amp; <span className="serif">safety.</span></h1>

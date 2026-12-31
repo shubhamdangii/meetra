@@ -328,7 +328,7 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
   }
 
   return (
-    <section className="diary">
+    <section className="diary" data-ui-polish="memory">
       <Link className="linkish" href="/past/">‹ All photo diaries</Link>
       <h1>{meta?.title ?? ev?.title ?? "Photo diary"}</h1>
       <dl className="diary-facts" aria-label="Meetup details">
