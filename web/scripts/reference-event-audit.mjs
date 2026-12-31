@@ -45,9 +45,16 @@ try{
         if(route.request().method()!=='GET'&&!u.pathname.includes('/rpc/'))return route.abort();
         return route.fulfill({json:tables[endpoint]??[]});
       });
-      const p=await ctx.newPage(), errors=[];
+      const p=await ctx.newPage(), errors=[], consoleMessages=[];
       p.on('pageerror',e=>errors.push(e.message));
-      p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('net::ERR_FAILED'))errors.push(m.text())});
+      p.on('console',m=>{
+        if(m.type()!=='error')return;
+        const message=m.text();consoleMessages.push(message);
+        // Safari reports the existing Chromium keyboard-resize viewport hint
+        // as unsupported. Retain it in evidence; it is not a runtime failure.
+        if(engine==='webkit'&&message==='Viewport argument key "interactive-widget" not recognized and ignored.')return;
+        if(!message.includes('net::ERR_FAILED'))errors.push(message);
+      });
       await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
       await p.goto(base+'event/?id='+plan.plan_ref,{waitUntil:'domcontentloaded'});
       const page=p.locator('[data-simple-event-detail]');
@@ -78,7 +85,7 @@ try{
       await p.screenshot({path:resolve(evidence,engine+'-'+(slow?'slow':'normal')+'-event.png'),scale:'css'});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       assert.deepEqual(errors,[]);
-      results.push({engine,model,slow,runtime,result:'PASS',consoleErrors:errors});
+      results.push({engine,model,slow,runtime,result:'PASS',consoleErrors:errors,consoleMessages});
       console.log('PASS | '+model+' native touch, collage, tabs, booking and '+(slow?'slow':'normal')+' loading');
     }finally{await ctx.close()}
   }

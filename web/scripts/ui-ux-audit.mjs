@@ -143,7 +143,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           sample.plan_counts=sample.custom_plans.map(p=>({plan_ref:p.plan_ref,approved_seats:p.id===992?3:0,waitlisted:0,interested:0,skipped:0}));
         }
         if(landing==='event-special'){
-          const ref=local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226';
+          const ref=process.env.UI_AUDIT_SPECIAL_REF||(local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226');
           sample.custom_plans=[{...plan(1221,'bhilwara','BollyTech · Party Night',2),plan_ref:ref,price:999,price_type:'per person',verified:true,seats:12,blurb:'Party night',image_url:'/images/events/bollytech-bhilwara-20261226/cover.webp'}];
           sample.plan_counts=[{plan_ref:ref,approved_seats:0,waitlisted:0,interested:0,skipped:0}];
         }
@@ -503,52 +503,22 @@ try {
        const logo=grid.locator('a.brand-footer img');
        if(width<768) {
          await expect(shortcuts).toBeHidden();
-         await expect(slogan).toBeVisible();
-         await expect(slogan).toHaveCSS('opacity','0.15');
-         await expect(footer).toHaveCSS('background-image',/linear-gradient/);
-         await expect(footer).toHaveCSS('background-color','rgb(237, 245, 252)');
-         await expect(slogan).toHaveText('FROM SOLO TO SQUAD.');
-         await expect(slogan.locator('span')).toHaveCount(1);
-         await expect(slogan.locator('span')).toHaveCSS('font-style','italic');
-         if(!path) assert.equal(await footer.locator(':scope > .wrap').evaluate(el=>getComputedStyle(el,'::before').display),'none','Old homepage slogan must be hidden on phones');
-         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/wordmark\.webp$/);
+         await expect(slogan).toBeHidden();
+         await expect(logo).toBeHidden();
+         await expect(grid.locator('[class*="mobileTagline"]')).toBeHidden();
+         await expect(footer).toHaveCSS('background-color','rgb(242, 245, 250)');
+         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','14px');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-weight','700');
-         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-family',/Poppins/i);
          const firstLink=grid.getByRole('link',{name:'Discover by swiping',exact:true});
-         await expect(firstLink).toHaveCSS('font-family',/Poppins/i);
-         await expect(firstLink).toHaveCSS('font-weight','400');
-         await expect(firstLink).toHaveCSS('font-size',width<=350?'12px':'13px');
-         await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','17px');
-         for(const hidden of await grid.locator('[data-footer-mobile-hide]').all()) await expect(hidden).toBeHidden();
-         await expect(firstLink).toHaveCSS('min-height','24px');
-         await expect(firstLink).toHaveCSS('padding-top','0px');
-         await expect(firstLink).toHaveCSS('padding-bottom','0px');
-         const compactLink=await firstLink.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return {height:el.getBoundingClientRect().height,lines:r.getClientRects().length}});
-         assert.ok(compactLink.height<=Math.max(26,compactLink.lines*17+2),'Footer links must be compact: '+JSON.stringify(compactLink));
-         await expect(grid).toHaveCSS('row-gap','20px');
-         await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','10px');
-         const mobileTagline=grid.locator('[class*="mobileTagline"]');
-         await expect(mobileTagline).toBeVisible();
-         const taglineLines=await mobileTagline.locator(':scope > span').evaluateAll(lines=>lines.map(line=>{
-           const range=document.createRange();range.selectNodeContents(line);
-           const rects=[...range.getClientRects()];
-           const parent=line.parentElement.getBoundingClientRect();
-           return {text:line.textContent,rows:rects.length,inside:rects.every(r=>r.left>=parent.left-1&&r.right<=parent.right+1)};
-         }));
-         assert.deepEqual(taglineLines,[{text:'Hosted meetups for',rows:1,inside:true},{text:'people coming solo.',rows:1,inside:true}],'Tagline must use two balanced, unbroken lines');
-
-         await expect(grid.locator('a.brand-footer').locator('..')).toHaveCSS('border-bottom-width','0px');
-         const fits=await slogan.evaluate(el=>{
-           const b=el.getBoundingClientRect();
-           const parent=el.parentElement, parentStyle=getComputedStyle(parent);
-           const available=parent.clientWidth-parseFloat(parentStyle.paddingLeft)-parseFloat(parentStyle.paddingRight);
-           return Math.abs(b.width-available)<=2 && [...el.children].every(child=>{
-             const range=document.createRange();range.selectNodeContents(child);
-             const rects=[...range.getClientRects()];
-             return rects.length===1 && rects.every(r=>r.left>=b.left-2&&r.right<=b.right+2&&r.width>=b.width*.83);
-           });
-         });
-         assert.ok(fits,'Mobile slogan must span its full footer width without clipping');
+         await expect(firstLink).toHaveCSS('font-size','13px');
+         await expect(firstLink).toHaveCSS('min-height','36px');
+         const sections=await grid.locator(':scope > div').evaluateAll(rows=>rows.filter(r=>r.getBoundingClientRect().width).map(r=>({width:r.getBoundingClientRect().width,parent:r.parentElement.getBoundingClientRect().width,display:getComputedStyle(r).display,wrap:getComputedStyle(r).flexWrap})));
+         assert.equal(sections.length,4);
+         assert.ok(sections.every(r=>r.width>=r.parent-2&&r.display==='flex'&&r.wrap==='wrap'),'Footer groups must be full-width horizontal link rows');
+         const legal=grid.locator('details').filter({has:p.locator('summary').filter({hasText:'Help & legal'})});
+         await expect(legal).not.toHaveAttribute('open','');
+         await legal.locator('summary').click();
+         for(const name of ['Terms','Privacy','Cancellation & refunds','Event pass delivery'])await expect(legal.getByRole('link',{name,exact:true})).toBeVisible();
        } else {
          await expect(shortcuts).toBeVisible();
          await expect(shortcuts.getByRole('link',{name:'Find a meetup',exact:true})).toBeVisible();
@@ -585,7 +555,7 @@ try {
        }
        if(width<768) await expect(footer.locator('button[data-footer-mobile-hide]')).toBeHidden();
        else await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
-       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width>=1000?4:2);
+       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width<768?1:width>=1000?4:2);
        // Scroll without the global smooth-scroll animation, then independently
        // assert stable document-relative geometry and viewport intersection.
        // This distinguishes continuous scrolling from a real layout jump.
@@ -609,7 +579,7 @@ try {
            const box=col.getBoundingClientRect();
            for(const el of col.querySelectorAll('a:not(.logo),p,.foot-heading')){
              const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-             if(!r.width||!r.height){if(innerWidth<768&&(el.closest('nav[aria-label="Meetup shortcuts"]')||el.hasAttribute('data-footer-mobile-hide')))continue;bad.push('hidden '+el.textContent);}
+             if(!r.width||!r.height){if(el.closest('[class*="mobileLegal"]')&&innerWidth>=768)continue;if(innerWidth<768&&(el.closest('[class*="brandPanel"]')||el.hasAttribute('data-footer-mobile-hide')))continue;bad.push('hidden '+el.textContent);}
              const range=document.createRange();range.selectNodeContents(el);
              if([...range.getClientRects()].some(t=>t.right>box.right+2||t.left<box.left-2))bad.push('overflow '+el.textContent);
              if(parseFloat(cs.fontSize)<12)bad.push('small '+el.textContent);
@@ -618,7 +588,7 @@ try {
          return {bad,overflow:document.documentElement.scrollWidth>innerWidth+1};
        });
        assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
-       await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+       if(width>=768)await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
          await scrollStable(footer);
          await p.evaluate(()=>document.fonts.ready);
@@ -659,7 +629,8 @@ try {
      await expect(rows.first().locator('.week-event-image img')).toBeVisible();
      await expect.poll(()=>schedule.locator('.week-events').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
-     await expect(schedule).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await expect(schedule).toHaveCSS('background-color',width<768?'rgba(0, 0, 0, 0)':'rgb(35, 74, 133)');
+     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(45, 101, 173)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
      await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
      await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
      await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
@@ -1253,7 +1224,7 @@ try {
    const ctx=await context(width,true,width<768,1,'event-special');
    try{
      const p=await ctx.newPage();await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
-     const ref=local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226';
+     const ref=process.env.UI_AUDIT_SPECIAL_REF||(local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226');
      await p.goto(new URL('event/?id='+ref,base).href,{waitUntil:'domcontentloaded'});
      const book=p.locator('#book');
      await expect(book.getByText('Choose your pass',{exact:true})).toBeVisible({timeout:20000});

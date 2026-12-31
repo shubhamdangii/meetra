@@ -16,7 +16,7 @@
     border-radius:26px 26px 0 0;padding-top:16px;min-height:65vh;
   }
   /* Reverse corners keep the white sheet curved as it travels under the header. */
-  body header.site-header.home-header.mg-compact-header::after {
+  body header.site-header.home-header.mg-compact-header[data-customer-ui]::after {
     content:"";position:absolute;top:calc(100% - 2px);left:0;right:0;
     width:calc(100% - 6px);height:28px;margin-inline:auto;pointer-events:none;
     background-image:var(--home-backdrop);background-attachment:fixed;
@@ -52,12 +52,12 @@
   body .mg-floating-menu-panel .sheet-item[aria-current="page"] b {font-weight:750;color:#2d65ad}
   body .mg-floating-menu-panel .sheet-item i {background:none;border:0;border-radius:0;box-shadow:none;width:auto;height:auto;color:#8c9bb0}
   body .mg-floating-menu-panel .sheet-item[aria-current="page"] i {font-size:0;width:5px;height:5px;border-radius:50%;background:#2d65ad}
-  body:has(header[data-customer-ui]) #main + footer.site-footer:has(.foot-grid) {
+  body:has(header.site-header[data-customer-ui]) #main + footer.site-footer:has(.foot-grid) {
     background:#f2f5fa;width:calc(100% - 10px);margin-inline:auto;padding-top:3px;
   }
   body:has(header[data-customer-ui]) #main + footer.site-footer > .wrap::before {display:none}
   body:has(header[data-customer-ui]) #main .mg-clock {background:#edf3fb;color:#234a85;margin-block:9px;font-size:11px}
 
-  body .mg-floating-menu-overlay {background:#18335425;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body:has(header[data-customer-ui]) .mg-floating-menu-overlay {background:#18335425;backdrop-filter:none;-webkit-backdrop-filter:none}
   body .mg-floating-menu-panel .sheet-item[aria-current="page"] {border-inline-start:0}
 }
