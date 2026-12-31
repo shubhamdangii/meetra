@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import { CONFIG } from "@/lib/config";
+import { BUSINESS } from "@/lib/business";
+import BusinessIdentity from "@/components/BusinessIdentity";
 
 export const metadata: Metadata = pageMeta({ title: "Terms of service", description: "Understand Minglos event reservations, participation and service delivery.", path: "/terms/" });
 
@@ -15,7 +17,8 @@ export default function Page() {
       </section>
       <section className="sec" style={{maxWidth: 760, margin: "0 auto", lineHeight: 1.7, overflowWrap: "anywhere"}}>
         <h2 style={{marginTop: "1.5rem"}}>About Minglos</h2>
-        <p>Minglos is operated by Shubham. Independent hosts organise events listed on Minglos. For paid events, Minglos collects the booking payment on behalf of the host and settles with the host later. It is a platform for discovering and booking community meetups, including group dinners, games, sports and other activities.</p>
+        <p>Minglos is operated by {BUSINESS.legalName} as a proprietorship. Independent hosts organise events listed on Minglos. For paid events, Minglos collects the booking payment on behalf of the host and settles with the host later. It is a platform for discovering and booking community meetups, including group dinners, games, sports and other activities.</p>
+        <BusinessIdentity />
         <h2 style={{marginTop: "1.5rem"}}>Booking and participation</h2>
         <p>You must be 18 or older to create an account, request a seat or host. Review the event description, date, venue status, price, inclusions and any additional costs before requesting a seat. A seat request is not a confirmed reservation. For paid events, request the seat for free and wait for approval. Pay only using official Minglos payment instructions (merchant QR shared via WhatsApp or email). We verify the received payment before issuing your confirmed pass. Free events do not require a booking fee.</p>
         <h2 style={{marginTop: "1.5rem"}}>Service delivery</h2>

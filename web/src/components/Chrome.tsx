@@ -19,6 +19,7 @@ import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
 import { setupLeft, useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
+import { BUSINESS } from "@/lib/business";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
 import { buzz } from "./fx";
@@ -761,7 +762,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
         </div>
         <div className="wordmark" aria-hidden="true">come solo<i>.</i></div>
         </div>
-        <div className="foot-bottom"><span>© {copyrightYear} {CONFIG.brand}. Minglos is operated by Shubham.</span><span className={footerStyles.legal}>
+        <div className="foot-bottom"><span>© {copyrightYear} {CONFIG.brand}. Minglos is operated by {BUSINESS.legalName}.<small className={footerStyles.businessTax}>GSTIN: {BUSINESS.gstin}</small></span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/terms/">Terms</Link>
           <Link prefetch={false} href="/privacy/">Privacy</Link>
           <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>

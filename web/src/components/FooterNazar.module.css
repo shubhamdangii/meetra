@@ -156,6 +156,7 @@
 }
 
 .mobileLegal {display:none}
+.businessTax {display:block;margin-top:3px;font-size:11px;line-height:1.5;font-weight:400;letter-spacing:.01em;overflow-wrap:anywhere}
 @media(max-width:767px) {
   .footer .mobileSlogan,.footer .footLinks > .brandPanel {display:none}
   .footer .footLinks:global(.foot-grid) {grid-template-columns:minmax(0,1fr);gap:0}

@@ -1,3 +1,4 @@
+import { BUSINESS } from "@/lib/business";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { sectionMetadata } from "@/lib/content-seo.server";
@@ -57,7 +58,7 @@ export default function Page() {
       <section className="faq-grid sec" id="terms">
         <div className="faq-big"><span className="eyebrow">The small print</span><h2 style={{ marginTop: 10 }}>Terms &amp; <span className="serif">privacy.</span></h2></div>
         <div id="privacy">
-          <p>Minglos is operated by Shubham.</p>
+          <p>Minglos is operated by {BUSINESS.legalName} as a proprietorship.</p>
           <Acc q="Payments & refunds">Paid reservations are payable after approval and are non-refundable once paid. If an event is cancelled by the organiser, Minglos initiates a full refund within 3–5 working days of cancellation. Bank credit may take longer. Read the <Link href="/refunds/">full cancellation and refund policy</Link>.</Acc>
           <Acc q="What we store">Your profile and requests are stored securely, protected by industry-standard encryption and strict access controls. Private details are visible only to you, the hosts of plans you request, and our team. Saved plans and swipes are also kept in your own browser.</Acc>
           <Acc q="Website analytics">We measure coarse referral sources and cities to understand how people discover Minglos. Visits are aggregated; for new accounts and seat requests we privately associate the source and city with the existing account or request to avoid double counting. Only main admins see aggregated reports. We do not store raw referral URLs or search terms for this measurement. Browser Do Not Track and Global Privacy Control are respected.</Acc>

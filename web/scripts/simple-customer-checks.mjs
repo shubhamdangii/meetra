@@ -25,7 +25,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       await wa.scrollIntoViewIfNeeded();await shot(p,'whatsapp',width);
     });
     await run('current login menu',async ctx=>{
-      const p=await open(ctx,'login/');await p.locator('header').getByRole('button',{name:'Menu',exact:true}).tap();const dialog=p.getByRole('dialog',{name:'More',exact:true});await expect(dialog).toBeVisible();await shot(p,'login-menu',width);
+      const p=await open(ctx,'login/');await p.waitForLoadState('networkidle');await p.locator('header').getByRole('button',{name:'Menu',exact:true}).tap();const dialog=p.getByRole('dialog',{name:'More',exact:true});await expect(dialog).toBeVisible();await shot(p,'login-menu',width);
       await expect(dialog).toHaveClass(/mg-floating-menu-panel/);assert.ok((await dialog.boundingBox()).width<=260,'Login must use the same narrow current menu');await expect(dialog.locator('.sheet-grab')).toHaveCount(0);await p.getByRole('button',{name:'Close menu',exact:true}).tap();await expect(dialog).toHaveCount(0);
     });
     await run('joined compact footer',async ctx=>{
@@ -34,5 +34,5 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       await expect(footer.getByRole('link',{name:'Discover by swiping',exact:true})).toHaveCSS('min-height','32px');
     });
   }
-  await check('Simple customer public operator is Shubham at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await p.close()}}finally{await ctx.close()}});
+  await check('Simple customer public operator and certificate identity at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham Dangi');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await expect(p.locator('footer')).toContainText('08GQAPD3586E1ZW');if(path==='contact/'||path==='terms/'){const identity=p.getByRole('region',{name:'Registered business details'});await expect(identity).toContainText('Minglos');await expect(identity).toContainText('Shubham Dangi');await expect(identity).toContainText('Proprietorship');await expect(identity).toContainText('08GQAPD3586E1ZW');await expect(identity).toContainText('Bhilwara, Rajasthan 311001');}await p.close()}}finally{await ctx.close()}});
 }

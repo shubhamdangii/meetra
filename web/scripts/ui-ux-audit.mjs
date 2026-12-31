@@ -549,7 +549,7 @@ try {
          await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
-       await expect(footer).toContainText('Minglos is operated by Shubham.');
+       await expect(footer).toContainText('Minglos is operated by Shubham Dangi.');
        if(width<768) {
          const copyright=footer.locator('.foot-bottom > span').first();
          const lines=await copyright.evaluate(el=>{
@@ -612,7 +612,7 @@ try {
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
          await scrollStable(footer);
          await p.evaluate(()=>document.fonts.ready);
-         await footer.screenshot({timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+         await footer.screenshot({scale:'css',timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
        }
        // Existing back-to-top must remain operable.
        if(width>=768){await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);}
