@@ -33,12 +33,12 @@
   .plan-sheet .week-day-heading span {color:#718199;font-size:12px}
   .plan-sheet .week-day + .week-day {margin-top:18px;padding-top:17px;border-color:#dde5ef}
   .plan-sheet .week-events {gap:9px}
-  body .sheet-bg.mg-floating-menu-overlay {background:#18335425;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body .sheet-bg.mg-floating-menu-overlay {background:#18335425;-webkit-backdrop-filter:none;backdrop-filter:none}
   body .mg-floating-menu-panel {
     width:min(248px,calc(100vw - 28px));max-width:248px;right:14px;left:auto;
     padding:5px 13px 12px;border:1px solid #dae2ee;border-radius:17px;
     background:#fafbfe;background-image:none;color:#234a85;
-    box-shadow:0 6px 20px #17365c24;backdrop-filter:none;-webkit-backdrop-filter:none;
+    box-shadow:0 6px 20px #17365c24;-webkit-backdrop-filter:none;backdrop-filter:none;
   }
   body .mg-floating-menu-panel::before,body .mg-floating-menu-panel::after {content:none}
   body .mg-floating-menu-heading {padding:4px 0 6px;border-bottom:1px solid #dfe5ef}
@@ -58,7 +58,7 @@
   body:has(header[data-customer-ui]) #main + footer.site-footer > .wrap::before {display:none}
   body:has(header[data-customer-ui]) #main .mg-clock {background:#edf3fb;color:#234a85;margin-block:9px;font-size:11px}
 
-  body:has(header[data-customer-ui]) .mg-floating-menu-overlay {background:#18335425;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body:has(header[data-customer-ui]) .mg-floating-menu-overlay {background:#18335425;-webkit-backdrop-filter:none;backdrop-filter:none}
   body .mg-floating-menu-panel .sheet-item[aria-current="page"] {border-inline-start:0}
   /* Keep the newer unified landing layout and restore the owner's phone ticket. */
   body:has(header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {position:relative;border:1.5px solid #2d65ad;border-radius:17px;box-shadow:none;overflow:hidden}
