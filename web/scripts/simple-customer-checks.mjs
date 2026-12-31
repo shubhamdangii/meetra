@@ -30,7 +30,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
     });
     await run('joined compact footer',async ctx=>{
       const p=await open(ctx,'login/');const footer=p.locator('footer.site-footer');await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
-      const geo=await p.evaluate(()=>({main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');
+      const geo=await p.evaluate(()=>({card:document.querySelector('.auth-card').getBoundingClientRect().bottom,main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');assert.ok(geo.footer-geo.card>=0&&geo.footer-geo.card<=16,'Login content must join the footer without reserved navigation space');
       await expect(footer.getByRole('link',{name:'Discover by swiping',exact:true})).toHaveCSS('min-height','32px');
     });
   }

@@ -3,7 +3,8 @@
   body:has(header.site-header[data-customer-ui]) #main + footer.site-footer:has(.foot-grid) {
     margin-top:0;padding-top:0;border-top:0;background:#f2f5fa;
   }
-  #main .auth-wrap.login-layout {padding-bottom:12px}
+  #main:has(.auth-wrap.login-layout) {padding-bottom:0}
+  #main .auth-wrap.login-layout {margin-bottom:0;padding-bottom:12px}
   body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {
     border:1px solid #dce4ef;border-radius:12px;background:#fff;box-shadow:none;
   }
