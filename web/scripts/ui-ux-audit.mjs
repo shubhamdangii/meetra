@@ -1439,7 +1439,13 @@ try {
      assert.equal(calls[1].body.token,'012345'); assert.equal(calls[1].body.type,'sms');
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'OTP view overflows');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-code-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
-     phase='resend'; await p.clock.setFixedTime(new Date(Date.now()+61000)); await card.getByRole('button',{name:'Resend code'}).click();
+     phase='resend at 89 seconds'; const sentAt=await p.evaluate(()=>Date.now());
+     await p.clock.setFixedTime(new Date(sentAt+89000));
+     await expect(card.getByRole('button',{name:'Resend in 1s'})).toBeDisabled();
+     assert.equal(calls.filter(c=>c.endpoint==='otp').length,1,'OTP sent before 90-second cooldown');
+     phase='resend at 90 seconds'; await p.clock.setFixedTime(new Date(sentAt+90000));
+     await expect(card.getByRole('button',{name:'Resend code'})).toBeEnabled();
+     await card.getByRole('button',{name:'Resend code'}).click();
      await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
      phase='change number'; await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
      phase='back to login'; await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
@@ -1465,11 +1471,12 @@ try {
        const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'),exp=Math.floor(Date.now()/1000)+3600;
        return r.fulfill({status:200,headers,json:{access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:other,role:'authenticated',aud:'authenticated',exp,aal:'aal1',session_id:other})+'.fixture',refresh_token:'fixture-other',expires_in:3600,token_type:'bearer',user}});
      });
-     const p=await open(ctx,'profile/');p.on('pageerror',e=>errors.push(e.message));
+     const p=await open(ctx,'profile/');p.on('pageerror',e=>errors.push(e.message)); await p.clock.setFixedTime(new Date());
      const root=p.locator('[data-ui-polish="profile"]');await expect(root).toBeVisible({timeout:20000});
      const send=root.getByRole('button',{name:'Verify on WhatsApp'});
      if(!await send.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected profile verification enabled');return;}
      await send.click();await expect(root.getByLabel('Verification code')).toBeVisible();
+     const sentAt=await p.evaluate(()=>Date.now()); await expect(root.getByRole('button',{name:'Resend in 90s'})).toBeDisabled();
      assert.equal(calls[0][0],'user');assert.equal(calls[0][1].phone,'+919876543210');
      await root.getByLabel('Verification code').fill('012345');await root.getByRole('button',{name:'Verify code'}).click();
      await expect(root.getByRole('status').filter({hasText:'incorrect or expired'})).toBeVisible();
@@ -1477,6 +1484,13 @@ try {
      const stored=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^sb-.*-auth-token$/.test(k)).map(k=>JSON.parse(localStorage.getItem(k)).user?.id));
      assert.ok(stored.length>0&&stored.every(id=>id===uid),'Shared auth session replaced with mismatched UID');
      await expect(root.locator('#phone')).toHaveAttribute('readonly','');
+     await p.clock.setFixedTime(new Date(sentAt+89000));
+     await expect(root.getByRole('button',{name:'Resend in 1s'})).toBeDisabled();
+     assert.equal(calls.filter(c=>c[0]==='user').length,1,'Profile OTP sent before 90-second cooldown');
+     await p.clock.setFixedTime(new Date(sentAt+90000));
+     await expect(root.getByRole('button',{name:'Resend code'})).toBeEnabled();
+     await root.getByRole('button',{name:'Resend code'}).click();
+     await expect.poll(()=>calls.filter(c=>c[0]==='user').length).toBe(2);
      await root.getByRole('button',{name:'Cancel',exact:true}).click();await expect(root.locator('#phone')).not.toHaveAttribute('readonly','');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-profile-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
      assert.deepEqual(errors,[]);
