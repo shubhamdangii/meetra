@@ -162,7 +162,7 @@ export default function LoginPage() {
 
   return (
     <div className="wrap">
-      <div className="auth-wrap login-layout">
+      <div className="auth-wrap login-layout" data-ui-polish="login">
         <aside className="login-desktop-note" aria-label="Meet people in real life">
           <div className="login-hero-photo" aria-hidden="true" style={{ "--login-cover": `url("${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/events/Life%20%26%20Lunch/cover.webp")` } as CSSProperties} />
           <div className="login-hero-copy"><p className="login-hero-title">Let&apos;s meet.<br /><span>In real life.</span></p><p>Find your next meetup with Minglos.</p></div>

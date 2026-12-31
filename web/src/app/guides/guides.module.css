@@ -23,3 +23,17 @@
 .guideList h2 a::after {content:"";position:absolute;inset:0}
 .guideList li:hover,.guideList li:focus-within {border-color:#87a05d}
 .guideList p {font-size:15px;line-height:1.55;color:#475933}
+
+@media(max-width:767px) {
+  .guide[data-ui-polish] { --mg-ui-09-23:1; padding-block:24px 36px; }
+  .guide[data-ui-polish] h1 { font-size:clamp(29px,8vw,38px); line-height:1.14; }
+  .guide[data-ui-polish] p { font-size:15px; line-height:1.7; }
+  .guide[data-ui-polish] .guideList { grid-template-columns:1fr; gap:12px; margin-block:18px; }
+  .guide[data-ui-polish] .guideList li { padding:16px; background:white; border-radius:16px; border-color:#c5d7ed; box-shadow:0 4px 14px #17365c0a; }
+  .guide[data-ui-polish] .guideList h2 { font-size:18px; line-height:1.35; align-items:center; }
+  .guide[data-ui-polish] .guideList h2::after { flex-basis:36px; height:36px; background:#e9f2fc; }
+  .guide[data-ui-polish] .answer { padding:16px; margin:12px 0; background:white; border:1px solid #c5d7ed; border-radius:16px; }
+  .guide[data-ui-polish] .answer h2 { font-size:20px; }
+  .guide[data-ui-polish] .cityLinks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .guide[data-ui-polish] .cityLinks a { display:flex; min-height:44px; padding:8px 10px; align-items:center; border:1px solid #c5d7ed; border-radius:10px; background:#fff; text-decoration:none; }
+}

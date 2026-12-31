@@ -8,7 +8,7 @@ export const metadata: Metadata = sectionMetadata("partners");
 
 export default function Page() {
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="partners">
       <section className="page-hero mg-partner-hero">
         <span className="eyebrow">For brands &amp; venues</span>
         <h1>Fill your space with <span className="serif">new regulars.</span></h1>

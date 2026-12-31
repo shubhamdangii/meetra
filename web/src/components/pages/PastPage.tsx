@@ -33,7 +33,7 @@ function CityPastList({ city }: { city: string }) {
         <h1>Past <span className="serif">experiences.</span></h1>
         <p>{city === "ahmedabad" ? "Browse photos from real meetups in Ahmedabad and Gandhinagar." : "Browse previous meetup listings and shared memories. Photos and guest feedback appear when available."}</p>
       </section>
-      <section className="past-memories">
+      <section className="past-memories" data-ui-polish="past">
         <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${visible.length} event${visible.length === 1 ? "" : "s"}`}</span></div>
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : visible.length
           ? <DiaryCards rows={visible} />

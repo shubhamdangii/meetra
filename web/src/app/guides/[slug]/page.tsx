@@ -24,7 +24,7 @@ export default async function Page({ params }: Props) {
   const cities = await getPublicMeetupCities();
   const path = guidePath(slug);
   const localTopics = guideLocalTopics(slug);
-  return <article className={`wrap page-hero ${styles.guide}`}>
+  return <article className={`wrap page-hero ${styles.guide}`} data-ui-polish="guide-article">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }, { name: guide.title, path }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: guide.title, description: guide.description, path })) }} />
     <nav className="mg-breadcrumb" aria-label="Breadcrumb"><Link href="/guides/">Meetup guides</Link><span aria-hidden="true"> / </span><span aria-current="page">{guide.title}</span></nav>
