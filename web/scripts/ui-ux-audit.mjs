@@ -555,7 +555,23 @@ try {
        if(width<768) await expect(footer.locator('button[data-footer-mobile-hide]')).toBeHidden();
        else await expect(footer.getByRole('button',{name:'Back to top ↑'})).toBeVisible();
        await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width>=1000?4:2);
-       await grid.scrollIntoViewIfNeeded();
+       // Scroll without the global smooth-scroll animation, then independently
+       // assert stable document-relative geometry and viewport intersection.
+       // This distinguishes continuous scrolling from a real layout jump.
+       const scrollStable = async locator => {
+         await locator.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+         await expect.poll(async()=>locator.evaluate(async el=>{
+           const samples=[];
+           for(let i=0;i<5;i++){
+             const r=el.getBoundingClientRect();
+             samples.push([r.top+window.scrollY,r.left+window.scrollX,r.width,r.height]);
+             await new Promise(resolve=>setTimeout(resolve,50));
+           }
+           const box=el.getBoundingClientRect();
+           return {stable:samples.every(s=>s.every((n,i)=>Math.abs(n-samples[0][i])<=1)),visible:box.bottom>0&&box.top<innerHeight};
+         }),{message:'Footer geometry unstable after scrolling: '+path+' at '+width+'px',timeout:10000}).toEqual({stable:true,visible:true});
+       };
+       await scrollStable(grid);
        const layout=await grid.evaluate(g=>{
          const bad=[];
          for(const col of g.children){
@@ -573,7 +589,7 @@ try {
        assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
        await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
-         await footer.scrollIntoViewIfNeeded();
+         await scrollStable(footer);
          await p.evaluate(()=>document.fonts.ready);
          await footer.screenshot({timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
        }
