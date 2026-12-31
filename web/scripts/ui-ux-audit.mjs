@@ -533,27 +533,20 @@ try {
      await expect(exploreCards.first().locator('[data-ticket-perforation]')).toHaveCount(1);
      await expect(exploreCards.first().locator('.dbadge')).toHaveCount(0);
      await expect(exploreCards.first().locator('.card-link')).toBeVisible();
-     if(width<768) {
-       await expect(page.locator('.explore[data-simple-explore]')).toBeVisible();
-       await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
-       await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
-       assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
-         const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect();
-         return cover.right<=body.left+1&&Math.abs(cover.width-cover.height)<=2;
-       })),'Explore phone rows must have separate, square cover and detail columns');
-     } else {
-       assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
-         const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),date=card.querySelector('[data-ticket-date]').getBoundingClientRect();
-         return cover.right<=body.left+1&&body.right<=date.left+1;
-       })),'Explore ticket photo, details and date must have separate columns');
-     }
-     assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore ticket overflow');
-     if(compactDesktop){
+     await expect(page.locator('.explore[data-simple-explore]')).toBeVisible();
+     await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
+     await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
+     assert.ok(await exploreCards.evaluateAll(cards=>cards.every(card=>{
+       const cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect();
+       return cover.right<=body.left+1&&Math.abs(cover.width-cover.height)<=2;
+     })),'Explore rows must have separate square cover and detail columns');
+     assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore row overflow');
+     if(width>=768){
        const sizes=await exploreCards.evaluateAll(cards=>cards.map(card=>{
-         const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
-         return {width:r.width,height:r.height,photo:cover.width,photoInset:cover.top-r.top,action:action.height,save:save?.height??44,controlsClear:(!foot||foot.bottom<=action.top+1||foot.right<=action.left+1)&&(!save||(save.right<=action.left+1&&cover.bottom<=save.top+1&&(!foot||save.right<=foot.left+1)))};
+         const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
+         return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||body.right<=foot.left+1&&foot.right<=action.left+1)&&(!save||save.bottom<=action.top+1)};
        }));
-       assert.ok(sizes.every(g=>g.width<=850&&g.photo>=110&&g.photo<=114&&g.photoInset>=7&&g.height<=190&&g.action>=44&&g.action<=46&&g.save>=44&&g.controlsClear),'Oversized or obstructed desktop Explore ticket: '+JSON.stringify(sizes));
+       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=90&&g.photo<=114&&g.height<=220&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
      }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
@@ -672,9 +665,9 @@ try {
      await expect(page.locator('#weekly-schedule .week-event-link')).toHaveCount(0);
    }finally{await ctx.close()}
  });
- // Phone Explore has the same URL filters, source records and event actions.
- for(const width of [320,390,430,768,1366]) await check('Simple Explore discovery at '+width+'px',async()=>{
-   const ctx=await context(width,true,width<1024,1,'explore');
+ // The same discovery, URL filters and event actions work at every viewport.
+ for(const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1024,false],[1366,false],[1797,false]]) await check('Simple Explore discovery at '+width+'px'+(touch&&width>=768?' (touch)':''),async()=>{
+   const ctx=await context(width,true,touch,1,'explore');
    try{
      const p=await ctx.newPage();
      await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
@@ -684,15 +677,6 @@ try {
      const cards=root.locator('.x-grid .card');
      await expect(cards.first()).toBeVisible({timeout:20000});
      const quick=p.getByRole('group',{name:'Quick category filters'});
-     if(width>=768){
-       await expect(root).not.toHaveAttribute('data-simple-explore','');
-       await expect(root.locator('.x-hero p')).toBeVisible();
-       await expect(quick.getByRole('button',{name:'Come Alone Club'})).toBeVisible();
-       await expect(quick.getByRole('button',{name:'My tribe'})).toBeVisible();
-       await expect(cards.first().locator('[data-ticket-date]')).toBeVisible();
-       await expect(root.locator('[data-explore-day]')).toHaveCount(0);
-       return;
-     }
      await expect(root).toHaveAttribute('data-simple-explore','');
      await expect(root.locator('.x-hero p')).toBeHidden();
      await expect(quick.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -712,8 +696,15 @@ try {
        return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
      }),'Save and detail hit targets overlap');
      await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
+     if(width>=768){
+       const layout=await cards.first().evaluate(card=>{
+         const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
+         return {width:c.width,center:c.left+c.width/2,viewport:document.documentElement.clientWidth,clear:b.right<=f.left+1&&f.right<=a.left+1};
+       });
+       assert.ok(layout.width<=960&&Math.abs(layout.center-layout.viewport/2)<=2&&layout.clear,'Wide Explore row is not centered or columns overlap: '+JSON.stringify(layout));
+     }
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
-       await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-explore-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png'});
      }
      await p.getByRole('button',{name:'Show more plans'}).click();
      await expect(groups).toHaveCount(9);
@@ -740,6 +731,17 @@ try {
      await expect(p.getByRole('heading',{name:'No meetups match these filters.'})).toBeVisible();
      await p.getByRole('button',{name:'Clear search',exact:true}).first().click();
      await expect(cards.first()).toBeVisible();
+     const quickDates=p.getByRole('group',{name:'Quick date filters'});
+     await quickDates.getByRole('button',{name:'Today',exact:true}).click();
+     await expect(cards).toHaveCount(1);
+     await expect(cards.first()).toContainText('Board Games & Chai');
+     await quickDates.getByRole('button',{name:'Tomorrow',exact:true}).click();
+     await expect(cards).toHaveCount(1);
+     await expect(cards.first()).toContainText('Tomorrow dinner');
+     await quickDates.getByRole('button',{name:'This weekend',exact:true}).click();
+     await expect(cards).toHaveCount(2);
+     await quickDates.getByRole('button',{name:'All dates',exact:true}).click();
+     await expect(groups).toHaveCount(7);
      const calendar=p.getByRole('button',{name:'Choose a date',exact:true});
      await calendar.click();
      const panel=p.getByRole('dialog',{name:'Filters'});
