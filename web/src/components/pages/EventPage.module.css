@@ -516,3 +516,211 @@
   .bollyRiot .detailLinks a {padding:7px 10px;font-size:12px}
   .bollyRiot .layout :global(.ev-sec) {padding:16px 0}
 }
+
+/* Standard event detail only. The independently approved BollyTech ticket skin
+   and the shared navigation, card logic and payment form are not changed. */
+:global(#main) .simplePage {
+  --ink:#17365c; --ink-2:#435d7a; --muted:#48617d; --olive:#234a85;
+  --olive-2:#17365c; --violet:#234a85; --terra:#234a85; --line:#234a85;
+  --bd:#d5e1ef; --soft:#edf5ff; --sage:#edf5ff; --sage-2:#f6faff;
+  --sun:#dceeff; --neon:#dceeff; --paper:#fff;
+  color:var(--ink); max-width:1120px; margin-inline:auto;
+  padding:12px 16px 40px;
+}
+:global(#main) .simplePage .toolbar {
+  padding:0 0 10px; margin:0 0 16px; border-bottom:1px solid var(--bd);
+  gap:8px;
+}
+:global(#main) .simplePage .toolbar nav {font-size:13px;gap:6px;color:var(--muted)}
+:global(#main) .simplePage .actions button {
+  min-height:44px; padding:7px 10px; border:1px solid var(--bd);
+  border-radius:12px; background:#fff; color:var(--olive); box-shadow:none;
+}
+:global(#main) .simplePage .simpleHero {
+  display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"heading" "poster" "booking" "content";
+  align-items:start; gap:16px;
+}
+:global(#main) .simplePage .simpleHero[data-has-poster="false"] {
+  grid-template-areas:"heading" "booking" "content";
+}
+:global(#main) .simplePage .heading:global(.ev-head) {
+  display:block; grid-area:heading; margin:0; min-width:0;
+}
+:global(#main) .simplePage .heading:global(.ev-head) h1 {
+  font-family:var(--font-home-heading,system-ui),sans-serif;
+  font-size:clamp(27px,5vw,42px); font-weight:750; line-height:1.17;
+  letter-spacing:-.035em; color:#17365c; text-transform:none;
+  text-wrap:pretty; overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .subtitle {
+  font-size:18px; line-height:1.4; color:var(--ink-2); margin:4px 0;
+}
+:global(#main) .simplePage .heading .facts {
+  display:flex; flex-direction:column; align-items:flex-start; gap:7px;
+  padding:0; margin:12px 0 0; background:none; border:0;
+  color:var(--ink-2); font-size:14px; line-height:1.45; font-weight:550;
+}
+:global(#main) .simplePage .facts > div {min-width:0;align-items:flex-start}
+:global(#main) .simplePage .facts svg {margin-top:2px;color:var(--olive)}
+:global(#main) .simplePage .heading :global(.meta) {
+  border:0; padding:0; margin-top:8px; font-size:13px; line-height:1.45;
+  color:var(--ink-2); gap:6px;
+}
+.simplePoster {grid-area:poster; min-width:0}
+:global(#main) .simplePage .simplePoster :global(.ev-hero) {
+  border:1px solid var(--bd); border-radius:18px; box-shadow:none; overflow:hidden;
+  background:#edf5ff;
+}
+:global(#main) .simplePage .simplePoster :global(.poster) {
+  aspect-ratio:16/10; max-height:none;
+}
+/* Portrait workshop art has its own aspect ratio; never crop away information. */
+:global(#main) .simplePage .simplePoster :global(.poster):has(> img[src*="/template-covers/vision-board/"]) {
+  aspect-ratio:3/4; max-height:none;
+}
+:global(#main) .simplePage .simplePoster :global(.poster) > img[src*="/template-covers/vision-board/"] {
+  object-fit:contain;
+}
+.simpleBooking {grid-area:booking;min-width:0;align-self:start}
+:global(#main) .simplePage .bookingCard:global(.book) {
+  position:static; max-height:none; overflow:visible; background:#fff;
+  border:1px solid var(--bd); border-radius:18px; box-shadow:0 4px 18px #234a850d;
+  scroll-margin-top:88px; min-width:0;
+}
+:global(#main) .simplePage .priceBand:global(.book-top) {
+  display:flex; justify-content:space-between; align-items:center; gap:8px 12px;
+  padding:14px 16px; border-radius:17px 17px 0 0; border-bottom:1px solid var(--bd);
+  background:#edf5ff; color:var(--ink);
+}
+:global(#main) .simplePage .priceBand:global(.book-top) > div {min-width:0}
+:global(#main) .simplePage .priceBand :global(.amt) {
+  font-family:var(--font-home-heading,system-ui),sans-serif;
+  font-size:clamp(23px,5.5vw,28px); line-height:1.15; color:#17365c;
+  overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .priceBand small {
+  font-size:12px; line-height:1.4; color:var(--ink-2); overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .bookingCard :global(.book-body) {
+  padding:14px 16px 16px; gap:12px; min-width:0;
+}
+:global(#main) .simplePage .bookingCard .paymentHint {
+  background:#f6faff; border-color:var(--bd); color:var(--ink);
+}
+:global(#main) .simplePage .paymentIcon {color:var(--olive)}
+:global(#main) .simplePage .bookingCard .bookingForm > button[type="submit"],
+:global(#main) .simplePage :global(.mobile-book .btn-sun) {
+  background:#234a85; color:#fff; border:1px solid #234a85;
+  box-shadow:none; border-radius:12px; min-height:48px; font-weight:700;
+  text-transform:none;
+}
+:global(#main) .simplePage .bookingCard .bookingForm > button[type="submit"]:disabled {
+  opacity:.6; cursor:not-allowed;
+}
+:global(#main) .simplePage .bookingCard .bookingForm :global(.field) :is(input,textarea) {
+  border-color:#9aaec7;
+}
+:global(#main) .simplePage .bookingCard :global(.plan-note) {
+  margin:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .otherDates {display:inline-flex; align-items:center; min-height:44px; margin:0}
+.simpleContent {grid-area:content;min-width:0}
+:global(#main) .simplePage .simpleSection {
+  min-width:0; padding:20px 0; border:0; border-bottom:1px solid var(--bd);
+  background:transparent; box-shadow:none; border-radius:0; scroll-margin-top:88px;
+}
+:global(#main) .simplePage .simpleSection:first-child {padding-top:4px}
+:global(#main) .simplePage .simpleSection h2 {
+  color:var(--ink); font-family:var(--font-home-heading,system-ui),sans-serif;
+  font-size:clamp(20px,2.4vw,24px); line-height:1.25; font-weight:750;
+  letter-spacing:-.025em; margin:0 0 10px; text-transform:none;
+  overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .intro {
+  margin:0 0 4px; max-width:65ch; font-size:15px; line-height:1.65; color:var(--ink-2);
+}
+:global(#main) .simplePage .simpleSection p {overflow-wrap:anywhere}
+:global(#main) .simplePage .simpleSection .disclosure {
+  padding:0; border-bottom:1px solid var(--bd);
+}
+:global(#main) .simplePage .simpleSection .disclosure:last-child {border-bottom:0}
+:global(#main) .simplePage .simpleSection .disclosure summary,
+:global(#main) .simplePage .simpleSection .faq summary,
+:global(#main) .simplePage .simpleRelated summary {
+  min-height:44px; padding:12px 0; line-height:1.4; font-size:15px; font-weight:700;
+  color:var(--olive); cursor:pointer; overflow-wrap:anywhere;
+}
+:global(#main) .simplePage .simpleSection :global(#going) > summary {font-size:20px;color:var(--ink)}
+:global(#main) .simplePage .simpleSection :global(.timeline) {margin:6px 0 12px;padding:0}
+:global(#main) .simplePage .simpleSection :global(.timeline li) {padding:7px 0;min-height:0;border-bottom:1px solid var(--bd)}
+:global(#main) .simplePage .simpleSection :global(.timeline li)::before,
+:global(#main) .simplePage .simpleSection :global(.timeline li)::after {display:none}
+:global(#main) .simplePage .simpleSection :global(.timeline b) {font-size:14px;font-weight:550;line-height:1.5}
+:global(#main) .simplePage .simpleSection :global(.host-row) {
+  gap:12px; padding:14px; border:1px solid var(--bd); border-radius:14px; box-shadow:none;
+}
+:global(#main) .simplePage .simpleSection :global(.host-row)>div {min-width:0;overflow-wrap:anywhere}
+:global(#main) .simplePage .simpleSection :global(.host-row .av) {width:64px;height:64px;flex:0 0 64px;border-radius:50%}
+:global(#main) .simplePage .simpleSection :global(.host-row h3) {font-size:18px}
+:global(#main) .simplePage .arrivalNote {font-size:14px;line-height:1.5;color:var(--ink-2);margin:0 0 12px}
+:global(#main) .simplePage > :global(.sec) {padding:24px 0 0}
+.simpleRelated {padding-top:12px;margin-top:12px;border-top:1px solid var(--bd)}
+:global(#main) .simplePage .simpleRelated > summary {font-size:18px;color:var(--ink)}
+:global(#main) .simplePage :global(.mobile-book) {
+  display:flex; position:fixed; align-items:center; justify-content:space-between;
+  left:12px; right:12px; bottom:calc(106px + env(safe-area-inset-bottom,0px));
+  z-index:44; padding:9px 10px 9px 12px; gap:8px;
+  border:1px solid var(--bd); border-radius:16px; background:#fff; color:var(--ink);
+  box-shadow:0 4px 18px #234a8520;
+}
+:global(#main) .simplePage :global(.mobile-book > div) {flex:1;min-width:0}
+:global(#main) .simplePage :global(.mobile-book b) {display:block;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+:global(#main) .simplePage :global(.mobile-book small) {display:block;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+:global(#main) .simplePage :global(.mobile-book .btn) {
+  min-height:44px; max-width:60%; flex-shrink:0; padding:8px 12px;
+  font-size:13px; line-height:1.25; text-align:center; white-space:normal!important;
+}
+@media(max-width:380px) {
+  :global(#main) .simplePage .priceBand:global(.book-top) {padding:12px}
+  :global(#main) .simplePage .bookingCard :global(.book-body) {padding:12px}
+  :global(#main) .simplePage .toolbar .actions {gap:4px}
+  :global(#main) .simplePage .toolbar .actions button {padding:6px 8px}
+}
+@media(min-width:768px) {
+  :global(#main) .simplePage {padding:16px 24px 40px}
+  :global(#main) .simplePage .heading .facts {flex-direction:row;flex-wrap:wrap;gap:8px 20px}
+  :global(#main) .simplePage .simpleHero {gap:22px}
+  :global(#main) .simplePage :global(.mobile-book) {left:auto;right:24px;width:min(420px,calc(100% - 48px));bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+}
+@media(min-width:900px) {
+  :global(#main) .simplePage .simpleHero {
+    grid-template-columns:minmax(0,1fr) minmax(320px,37%);
+    grid-template-areas:"heading heading" "poster booking" "content booking";
+    gap:20px 26px;
+  }
+  :global(#main) .simplePage .simpleHero[data-has-poster="false"] {
+    grid-template-areas:"heading heading" "content booking";
+  }
+}
+@media(min-width:1024px) and (hover:hover) and (pointer:fine) {
+  :global(#main) .simplePage :global(.mobile-book) {bottom:24px;right:max(24px,calc((100% - 1072px)/2))}
+}
+
+/* The shortcut disappears over the booking card and footer (observer above).
+   Reserve focus/scroll clearance while it is present; keep the shared dock. */
+:global(html):has(.simplePage :global(.mobile-book:not(.away))) {
+  scroll-padding-bottom:calc(210px + env(safe-area-inset-bottom,0px));
+}
+:global(#main) .simplePage :global(.mobile-book b) {white-space:normal}
+:global(#main) .simplePage :global(.mobile-book .btn) {min-width:0;overflow-wrap:anywhere}
+@media(max-width:820px) {
+  :global(#main) .simplePage :global(.mobile-book) {bottom:calc(106px + env(safe-area-inset-bottom,0px))}
+  :global(body:has(.tabbar.reading)) :global(#main) .simplePage :global(.mobile-book) {bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+}
+@media(min-width:821px) {
+  :global(#main) .simplePage :global(.mobile-book) {bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  :global(html):has(.simplePage :global(.mobile-book:not(.away))) {
+    scroll-padding-bottom:120px;
+  }
+}
