@@ -1,5 +1,9 @@
 # TESTING.md
 
+## 31 Dec 2026 - Akash exact full phone-profile QA
+- [x] [52957826614](https://github.com/shubhamdangii/meetra-staging/actions/runs/52957826614) exact Login artifact: Chromium 41/41, WebKit 41/41, 14/14 new phone Login cases including all five widths and mock auth/provider cases, native touch events 10/10, runtime UA/DPR/coarse pointer/no-hover passed. WebKit reports maxTouchPoints=0 on Linux (actual dispatch verified). No failures. Screenshot artifacts 18326903307 / 18326173713 generated, visual inspection pending.
+- [ ] Coordinated exact combined device/browser QA, screenshot review and public normal staging deployment. Other Shubham full device QA 52956415777 failed Chromium slow-catalogue at 320/390. Real hardware/provider/role lifecycle not tested; production untouched.
+
 ## 31 Dec 2026 - Akash Login corrected exact QA
 - [x] [Full isolated QA 52955255230](https://github.com/shubhamdangii/meetra-staging/actions/runs/52955255230) on `6bce11655d84a970591672e0d4e19a3d5f6f9bb6`: TypeScript, 133 unit tests (1 skipped), 134 pages/search export, 29/29 booking/payment/QR, 180/180 Chromium/WebKit UI checks (18/18 new Login). All six earlier phone-background regressions fixed. Screenshot artifact 18325423103, review pending.
 - [ ] [Full phone-profile QA 52957826614](https://github.com/shubhamdangii/meetra-staging/actions/runs/52957826614) for exact candidate artifact 18326256273: official iPhone/Android profiles, 320/360/390/412/430, runtime UA/DPR/coarse pointer, native login taps, reload, existing phone suite and isolated provider fixtures. Pending.
