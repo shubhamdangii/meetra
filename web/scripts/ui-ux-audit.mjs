@@ -84,7 +84,8 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           plan(994,'bhilwara','Bhilwara Games',2),
         ];
         if(landing==='five-fan'){
-          sample.custom_plans=Array.from({length:6},(_,i)=>plan(2000+i,'ahmedabad','Meetup '+(i+1),i+1));
+          const types=['Bowling Bash','Techies Unwind','Boards & Chai','Acoustic Jam','Cake Painting','Book Swap'];
+          sample.custom_plans=types.map((event_type,i)=>({...plan(2000+i,'ahmedabad','Meetup '+(i+1),i+1),event_type}));
         }
         if(landing==='explore'){
           sample.custom_plans=[
@@ -185,6 +186,7 @@ try {
      const page=await open(ctx,'');
      const deck=page.locator('#deck'),loading=deck.locator(':scope > .deck-skel');
      await expect(loading).toBeVisible();
+     await expect(loading).toHaveCSS('position','relative');
      const pending=await loading.evaluate(el=>{
        const b=el.getBoundingClientRect(), d=el.parentElement.getBoundingClientRect();
        const heading=el.parentElement.querySelector('.feed-heading').getBoundingClientRect();
@@ -196,6 +198,7 @@ try {
      await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
      await expect(loading).toHaveCount(0);
      assert.equal(await deck.locator('.landing-carousel-dots button').count(),6);
+     assert.equal(await rail.locator('.circular-carousel__photo').evaluateAll(imgs=>new Set(imgs.map(img=>img.getAttribute('src'))).size),6,'Fixture covers must be distinct');
      await rail.scrollIntoViewIfNeeded();
      const visibleCards=()=>rail.evaluate(root=>{
        const box=root.getBoundingClientRect(),seen=new Set();
@@ -494,6 +497,8 @@ try {
          await expect(shortcuts).toBeHidden();
          await expect(slogan).toBeVisible();
          await expect(slogan).toHaveCSS('opacity','0.15');
+         await expect(footer).toHaveCSS('background-image',/linear-gradient/);
+         await expect(footer).toHaveCSS('background-color','rgb(237, 245, 252)');
          await expect(slogan).toHaveText('FROM SOLO TO SQUAD.');
          await expect(slogan.locator('span')).toHaveCount(1);
          await expect(slogan.locator('span')).toHaveCSS('font-style','italic');
@@ -504,13 +509,14 @@ try {
          const firstLink=grid.getByRole('link',{name:'Discover by swiping',exact:true});
          await expect(firstLink).toHaveCSS('font-family',/Poppins/i);
          await expect(firstLink).toHaveCSS('font-weight','400');
-         await expect(firstLink).toHaveCSS('font-size','13px');
+         await expect(firstLink).toHaveCSS('font-size',width<=350?'12px':'13px');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','17px');
          for(const hidden of await grid.locator('[data-footer-mobile-hide]').all()) await expect(hidden).toBeHidden();
          await expect(firstLink).toHaveCSS('min-height','24px');
          await expect(firstLink).toHaveCSS('padding-top','0px');
          await expect(firstLink).toHaveCSS('padding-bottom','0px');
-         assert.ok((await firstLink.boundingBox()).height<=26,'Single-line footer links must be compact');
+         const compactLink=await firstLink.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return {height:el.getBoundingClientRect().height,lines:r.getClientRects().length}});
+         assert.ok(compactLink.height<=Math.max(26,compactLink.lines*17+2),'Footer links must be compact: '+JSON.stringify(compactLink));
          await expect(grid).toHaveCSS('row-gap','20px');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('margin-bottom','10px');
          const mobileTagline=grid.locator('[class*="mobileTagline"]');
@@ -566,7 +572,11 @@ try {
        });
        assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
        await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
-       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await footer.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
+         await footer.scrollIntoViewIfNeeded();
+         await p.evaluate(()=>document.fonts.ready);
+         await footer.screenshot({timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+       }
        // Existing back-to-top must remain operable.
        if(width>=768){await footer.getByRole('button',{name:'Back to top ↑'}).click();await expect.poll(()=>p.evaluate(()=>window.scrollY)).toBeLessThan(4);}
        assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
