@@ -73,7 +73,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
         const plan = (id,city_slug,title,day,category='games') => {
-          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore','event-detail','event-special'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
+          const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore','event-detail','event-special','plans'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
             starts_at:date+'T12:00:00Z',ends_at:date+'T14:00:00Z',event_type:'Boards & Chai'};
         };
@@ -110,6 +110,24 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
           ];
           sample.host_profiles=[{id:12,name:'Fixture Host',bio:'A friendly host for the group.',photo_url:null}];
           sample.plan_counts=sample.custom_plans.map(plan=>({plan_ref:plan.plan_ref,approved_seats:plan.id===986?8:plan.id===985?3:0,waitlisted:0,interested:0,skipped:0}));
+        }
+        if(landing==='plans'){
+          const planFor=(id,title,day,extra={})=>({...plan(id,'ahmedabad',title,day),host_id:12,host_name:'Fixture Host',verified:true,blurb:'Meet people over a relaxed activity.',...extra});
+          sample.custom_plans=[
+            planFor(985,'Confirmed boards and chai',2),
+            planFor(986,'Paid pottery workshop',3,{price:499,price_type:'per person'}),
+            planFor(987,'Awaiting coffee meetup',4),
+            planFor(988,'Waitlisted art night',5),
+            planFor(989,'Past attended meetup',-2),
+            planFor(990,'Cancelled dinner',3),
+            planFor(991,'Declined picnic',4),
+            planFor(992,'Saved creative workshop',6,{price:299,price_type:'per person'}),
+            planFor(993,'Complimentary creator meetup',5,{price:999,price_type:'per person'}),
+            planFor(994,'Refunded closed meetup',-2,{price:299,price_type:'per person'}),
+          ];
+          sample.host_profiles=[{id:12,name:'Fixture Host',bio:'A friendly meetup host.',photo_url:null}];
+          sample.event_catalog_verification=sample.custom_plans.map(p=>({plan_ref:p.plan_ref,ready:true,completed:p.id===989||p.id===994}));
+          sample.plan_counts=sample.custom_plans.map(p=>({plan_ref:p.plan_ref,approved_seats:p.id===992?3:0,waitlisted:0,interested:0,skipped:0}));
         }
         if(landing==='event-special'){
           const ref=local?'x1139-bhilwara-20261226':'x1221-bhilwara-20261226';
@@ -805,6 +823,133 @@ try {
      // Event detail destination remains the existing route; do not request a seat.
      await cards.first().locator('.card-link').click();
      await expect(p).toHaveURL(/event\/\?id=ui-audit-demo-985/);
+   }finally{await ctx.close()}
+ });
+ // Your Plans: synthetic authenticated member on the exact export. No real
+ // accounts, seat requests, notifications, transfers or external navigation.
+ async function plansContext(width,touch,variant='member'){
+   const ctx=await context(width,true,touch,1,'plans');
+   const uid='10000000-0000-4000-8000-000000000041';
+   const user={id:uid,email:'plans-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Plans Fixture'}};
+   const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'), exp=Math.floor(Date.now()/1000)+3600;
+   const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-plans',expires_in:3600,expires_at:exp,token_type:'bearer',user};
+   const me={id:uid,display_name:'Plans Fixture',city_slug:'ahmedabad',avatar_url:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
+   const req=(id,status,extra={})=>({id,plan_ref:'ui-audit-demo-'+id,status,party_size:1,created_at:'2026-12-20T05:30:00Z',decided_at:'2026-12-21T05:30:00Z',...extra});
+   const rows=[req(985,'approved'),req(986,'approved',{party_size:2}),req(987,'pending'),req(988,'waitlisted'),req(989,'attended',{checked_in_at:'2026-12-28T13:00:00Z'}),req(990,'cancelled'),req(991,'declined'),req(993,'approved',{is_complimentary:true}),req(994,'cancelled',{paid_at:'2026-12-24T05:30:00Z',paid_amount:29900,refund_status:'refunded'})];
+   let bookingError=variant==='error';
+   await ctx.addInitScript(({session,uid,variant})=>{
+     if(variant!=='guest'){
+       for(const project of ['localfixture','fixtureqa','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
+       localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));
+       localStorage.setItem('minglos-notify-dismissed:'+uid,'1');
+     }
+     if(!localStorage.getItem('mt-plans-fixture-seeded')){localStorage.setItem('mt-saved',JSON.stringify(['ui-audit-demo-992']));localStorage.setItem('mt-plans-fixture-seeded','1');}
+   },{session,uid,variant});
+   if(variant!=='guest')await ctx.route('**/*',async r=>{
+     const req=r.request(),url=new URL(req.url());
+     if(!url.hostname.endsWith('.supabase.co'))return r.fallback();
+     const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
+     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+     const endpoint=url.pathname.split('/').pop();
+     if(endpoint==='plan_requests'){
+       if(req.method()!=='GET')return r.fulfill({status:403,headers,json:{message:'Read-only fixture'}});
+       if(bookingError)return r.fulfill({status:503,headers,json:{message:'Fixture booking service unavailable'}});
+       return r.fulfill({status:200,headers,json:rows});
+     }
+     const fixture={me,user,user_private:{full_name:'Plans Fixture',phone:'+919876543210'},my_host:null,my_team_access:null,
+       my_event_photo_albums:[{plan_ref:'ui-audit-demo-989',title:'Past attended meetup'}],
+       event_photos:[{url:new URL('images/brand/compact.webp',base).href}],
+       community_rooms:[{plan_ref:'ui-audit-demo-985',title:'Confirmed boards and chai',can_send:true,unread:2}],
+       manual_seat_payment:{state:'instructions_shared',paise:99800,available:true,prepared:true,sent_at:'2026-12-29T05:30:00Z'},
+       my_waitlist_offer:null,my_door_token:'synthetic-plans-fixture-not-a-real-qr'};
+     if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
+     return r.fallback();
+   });
+   return {ctx,recover:()=>{bookingError=false}};
+ }
+ for(const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1366,false],[1797,false]]) await check('Simple Your Plans at '+width+'px'+(touch&&width>=768?' (touch)':''),async()=>{
+   const {ctx}=await plansContext(width,touch);
+   try{
+     const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+     await p.clock.setFixedTime(new Date('2026-12-30T05:30:00Z'));
+     await p.goto(new URL('saved/',base).href,{waitUntil:'domcontentloaded'});
+     const root=p.locator('[data-simple-plans]'),nav=root.getByRole('navigation',{name:'Your plans sections'});
+     await expect(root.getByRole('heading',{name:'Your plans & passes'})).toBeVisible();
+     const pending=root.getByRole('region',{name:'Pending plans'}),upcoming=root.getByRole('region',{name:'Upcoming plans'}),history=root.getByRole('region',{name:'Past and cancelled bookings'}),saved=root.getByRole('region',{name:'Saved events'});
+     const choose=async(name)=>{await nav.getByRole('button',{name,exact:true}).click();await expect(nav.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');};
+     await expect(nav.getByRole('button',{name:'Pending 3',exact:true})).toHaveAttribute('aria-pressed','true',{timeout:20000});
+     await expect(nav.locator('.yp-primary-tabs button')).toHaveCount(3);
+     await expect(nav.locator('.yp-saved-shortcut')).toHaveText('Saved 1');
+     await expect(pending.getByRole('heading',{name:'Action needed'})).toBeVisible();
+     const payment=pending.locator('.plan-row').filter({hasText:'Paid pottery workshop'});
+     await expect(payment.getByRole('region',{name:'Payment and confirmation'})).toBeVisible();
+     await expect(payment).toContainText('₹499');
+     await expect(payment).toContainText('2 guests on this request');
+     await expect(pending.locator('.plan-row').filter({hasText:'Awaiting coffee meetup'})).toContainText('Awaiting approval');
+     await expect(pending.locator('.plan-row').filter({hasText:'Waitlisted art night'})).toContainText('waitlist');
+     await expect(pending.locator('a[href*="/ticket/"]')).toHaveCount(0);
+     await expect(pending.getByRole('button',{name:'Cancel my spot',exact:true})).toHaveCount(2);
+     await expect(pending.getByRole('button',{name:"I can't make it",exact:true})).toHaveCount(1);
+     await expect(upcoming).toBeHidden();
+     const snap=async(prefix)=>{if(process.env.UI_AUDIT_SCREENSHOT_DIR){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+prefix+'-'+(safari?'webkit':'chromium')+'-'+width+(touch&&width>=768?'-touch':'')+'.png',animations:'disabled'});}};
+     const geometry=async()=>{await expect.poll(()=>root.evaluate(el=>{
+       const rect=el.getBoundingClientRect(),nav=el.querySelector('.yp-tabs'),buttons=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect());
+       const visible=[...el.querySelectorAll('.plan-row')].filter(x=>x.getBoundingClientRect().width>0);
+       return rect.width<=1000.5&&document.documentElement.scrollWidth<=innerWidth+1&&buttons.every(b=>b.height>=44&&b.left>=rect.left-1&&b.right<=rect.right+1)&&visible.every(x=>x.scrollWidth<=x.clientWidth+1);
+     }),{message:'Your Plans geometry must fit and remain touchable'}).toBe(true)};
+     await geometry();await snap('simple-plans-pending');
+     await choose('Upcoming 2');
+     await expect(upcoming.locator('.plan-row')).toHaveCount(2);
+     await expect(upcoming.getByRole('link',{name:'View pass →'})).toHaveCount(2);
+     const free=upcoming.locator('.plan-row').filter({hasText:'Confirmed boards and chai'});
+     await expect(free.getByRole('link',{name:'View pass →'})).toHaveAttribute('href',/ticket\/\?id=ui-audit-demo-985/);
+     await expect(upcoming.locator('.plan-row').filter({hasText:'Complimentary creator meetup'})).toContainText('Complimentary creator pass');
+     await expect(free.getByRole('button',{name:/Add to calendar/})).toBeVisible();
+     await expect(free.getByText('Booking progress',{exact:true})).toBeVisible();
+     await free.getByText('Booking progress',{exact:true}).click();
+     await expect(free.getByRole('region',{name:'Booking journey'})).toBeVisible();
+     await free.getByText('Booking progress',{exact:true}).click();
+     await free.getByText('Booking details',{exact:true}).click();
+     await expect(free.locator('.drop')).toBeVisible();
+     await free.getByText('Booking details',{exact:true}).click();
+     await expect(root.getByRole('link',{name:'All chats',exact:true})).toBeVisible();
+     await geometry();await snap('simple-plans-upcoming');
+     await choose('History 4');
+     await expect(history).toContainText('Past attended meetup');
+     await expect(history).toContainText('Cancelled dinner');
+     await expect(history).toContainText('Declined picnic');
+     await expect(history).toContainText('Refunded');
+     await expect(history.getByRole('region',{name:'Your private event photos'})).toBeVisible();
+     await expect(history.getByRole('link',{name:/Past attended meetup.*View photos/})).toBeVisible();
+     await expect(history.locator('a[href*="/ticket/"]')).toHaveCount(0);
+     await geometry();await snap('simple-plans-history');
+     await choose('Saved 1');
+     await expect(saved.locator('.plan-row')).toHaveCount(1);
+     await expect(saved).toContainText('Saved creative workshop');
+     await expect(saved.getByRole('link',{name:'View event →'})).toHaveAttribute('href',/event\/\?id=ui-audit-demo-992/);
+     await expect(saved.getByRole('button',{name:'Remove Saved creative workshop from saved'})).toBeVisible();
+     await geometry();await snap('simple-plans-saved');
+     await p.reload();await expect(nav.getByRole('button',{name:'Saved 1',exact:true})).toBeVisible();
+     assert.deepEqual(errors.filter(e=>!e.includes('ResizeObserver loop completed')),[],'Your Plans page errors');
+   }finally{await ctx.close()}
+ });
+ for(const variant of ['guest','error']) await check('Simple Your Plans '+variant+' state',async()=>{
+   const {ctx,recover}=await plansContext(390,true,variant);
+   try{
+     const p=await open(ctx,'saved/'),root=p.locator('[data-simple-plans]'),nav=root.getByRole('navigation',{name:'Your plans sections'});
+     if(variant==='guest'){
+       await expect(root.getByRole('region',{name:'Upcoming plans'}).getByRole('button',{name:'Log in',exact:true})).toBeVisible();
+       await nav.getByRole('button',{name:'Pending',exact:true}).click();
+       await expect(root.getByRole('region',{name:'Pending plans'}).getByRole('button',{name:'Log in',exact:true})).toBeVisible();
+       await nav.getByRole('button',{name:'Saved 1',exact:true}).click();
+       await expect(root.getByRole('region',{name:'Saved events'})).toContainText('Saved creative workshop');
+     }else{
+       const error=root.getByRole('alert').filter({hasText:'Couldn’t load your bookings'});
+       await expect(error).toBeVisible();recover();await error.getByRole('button',{name:'Retry',exact:true}).click();
+       await expect(nav.getByRole('button',{name:'Pending 3',exact:true})).toBeVisible();
+       await expect(error).toHaveCount(0);
+     }
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
  });
  // Standard details: one real booking form, accessible accordions, real data and
