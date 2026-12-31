@@ -1175,6 +1175,32 @@ try {
      await expect(related.locator('summary').filter({hasText:'More plans to try'})).toBeVisible();
      await related.locator('summary').filter({hasText:'More plans to try'}).click();
      await expect(related.getByRole('link',{name:'Explore all →'})).toBeVisible();
+     if(width<768){
+       const grid=related.locator('.grid'),cards=grid.locator(':scope > .card');
+       await expect(cards.first()).toBeVisible();
+       await cards.first().scrollIntoViewIfNeeded();
+       await expect.poll(()=>cards.evaluateAll(rows=>rows.every(card=>{
+         const parent=card.parentElement.getBoundingClientRect(),r=card.getBoundingClientRect();
+         const poster=card.querySelector('.poster').getBoundingClientRect();
+         const body=card.querySelector('.card-body').getBoundingClientRect();
+         const title=card.querySelector('h3'),copy=title.getBoundingClientRect();
+         const range=document.createRange();range.selectNodeContents(title);
+         const titleFits=[...range.getClientRects()].every(line=>line.left>=copy.left-1&&line.right<=copy.right+1&&line.bottom<=copy.bottom+1);
+         const save=card.querySelector('.save-btn')?.getBoundingClientRect();
+         const date=card.querySelector('.dbadge')?.getBoundingClientRect();
+         const safeSave=!save||(save.width>=44&&save.height>=44&&save.left>=poster.left-1&&save.right<=poster.right+1&&save.bottom<=poster.bottom+1&&(!date||save.top>=date.bottom-1));
+         return r.width>=parent.width-2&&poster.width>=88-1&&poster.right<=body.left+1&&body.right<=r.right+1&&body.width>poster.width&&card.scrollWidth<=card.clientWidth+1&&titleFits&&safeSave;
+       })),{message:'More Plans phone tickets must use the full row with cover and readable details side by side'}).toBe(true);
+       const long=cards.filter({hasText:'Long Evening Creative Workshop and Social Meetup'});
+       await expect(long).toContainText('₹499');
+       await expect(long.locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-986/);
+       await expect(long.getByRole('button',{name:'Save'})).toBeVisible();
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+         await p.evaluate(()=>document.fonts.ready);
+         await related.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/more-plans-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+       }
+     }
+
      const dates=root.locator('[aria-labelledby="more-dates-heading"]');
      await expect(dates.getByRole('link').first()).toHaveAttribute('href',/event\/\?id=ui-audit-demo-1005/);
      // While the card and footer are out of view, the floating booking link is

@@ -1,5 +1,9 @@
 # TESTING.md
 
+## 31 Dec 2026 - More Plans phone ticket follow-up (Shubham)
+- [x] Actual prior and candidate fixture captures 52981678207 show related card narrow at 390px. Approved scoped CSS/test change only; local TypeScript and 133 unit passes/1 existing skip.
+- [ ] Exact baseline failure and corrected 320/390/430 ticket geometry, native profiles, broad Chromium/WebKit, booking/QR, exact staging build, screenshot review. Desktop/BollyTech and existing business actions unchanged. Publish only to normal staging after the first approved release and capture complete, and verify public version; no production changes.
+
 ## 31 Dec 2026 - Shubham approved final remaining UI exact integrated QA (release eligible)
 - [x] [52979703552](https://github.com/shubhamdangii/meetra-staging/actions/runs/52979703552), a67b6f97f786f3ac4785ce6e5af53dcafe508f25: TypeScript, 133 unit tests pass/one prior skip, 134 static staging pages, search-export checks, 29/29 mock booking/payment/QR. 136/136 broad per browser and 62/62 native-profile per browser (396/396 combined), 65 customer routes, 320 through 1920 CSS widths, narrow copyright last-line check, touch city selection and persistence, real keyboard search results/no-result. Prior exact combined artifact four expected enable-before-hydration failures confirmed. No reduced browser gates; no physical device.
 - [x] [52979867659](https://github.com/shubhamdangii/meetra-staging/actions/runs/52979867659): 35 public BEFORE screens each on Pixel 7 and iPhone 13, exact public revision verified and both Jaipur/Ahmedabad city navigation passes, zero capture/page errors. [52980411941](https://github.com/shubhamdangii/meetra-staging/actions/runs/52980411941): 10 paired local fixture screen captures, including actual signed-in surfaces via synthetic member.
