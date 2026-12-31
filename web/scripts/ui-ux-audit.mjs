@@ -1091,6 +1091,8 @@ try {
      await expect(p.locator('.login-desktop-note')).toHaveCount(0);
      await expect(card).toHaveCSS('opacity','1');
      await expect(card).toHaveCSS('background-color','rgb(255, 255, 255)');
+     await expect(card).toHaveCSS('background-image','none');
+     await expect(card.getByRole('tab',{name:'Log in',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
      await expect(card.getByRole('link',{name:'terms',exact:true})).toHaveAttribute('href',u.pathname+'about/#terms');
      await expect(card.getByRole('link',{name:'house rules',exact:true})).toHaveAttribute('href',u.pathname+'safety/');
      if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
@@ -1128,6 +1130,7 @@ try {
      await expect(password).toHaveAttribute('type','password');
      await card.getByRole('tab',{name:'Sign up'}).click();
      await expect(card.getByRole('tab',{name:'Sign up'})).toHaveAttribute('aria-selected','true');
+     await expect(card.getByRole('tab',{name:'Sign up'})).toHaveCSS('background-color','rgb(35, 74, 133)');
      await expect(password).toHaveAttribute('autocomplete','new-password');
      await password.fill('fixture-password');
      await card.getByRole('button',{name:/Create account/}).click();

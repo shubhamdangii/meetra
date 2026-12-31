@@ -54,7 +54,8 @@
   display:block;max-width:480px;min-width:0;margin:clamp(14px,4vh,40px) auto 36px;
   color:var(--ink);
 }
-.login-layout .auth-card{
+/* Beat the existing phone-only login card gradient without changing shared mobile CSS. */
+#main .auth-wrap.login-layout .auth-card{
   min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--bd);
   border-radius:22px;background:#fff;padding:clamp(18px,4vw,32px);
   box-shadow:0 12px 32px -22px #17365c55;
@@ -75,9 +76,9 @@
   min-height:48px;padding:11px 12px;border-radius:12px;margin:0;text-align:center;
   font-size:14px;line-height:1.4;box-shadow:none;box-sizing:border-box;
 }
-.login-layout .provider-google{color:var(--ink);background:#fff;border-color:var(--faded)}
-.login-layout .provider.wa{background:#fff;color:#14683a;border-color:var(--faded)}
-.login-layout .provider:not(:disabled):hover{background:#f6faff;border-color:var(--olive);transform:none;box-shadow:none}
+#main .auth-wrap.login-layout .auth-card .provider-google{color:var(--ink);background:#fff;border-color:#7186a0}
+#main .auth-wrap.login-layout .auth-card .provider.wa{background:#fff;color:#14683a;border-color:#7186a0}
+#main .auth-wrap.login-layout .auth-card .provider:not(:disabled):hover{background:#f6faff;border-color:var(--olive);transform:none;box-shadow:none}
 .login-layout .provider:disabled{opacity:.6}
 .login-layout .or{font-size:12px;margin:16px 0 12px;gap:10px;color:var(--muted)}
 .login-layout .or::before,.login-layout .or::after{background:var(--bd)}
@@ -87,7 +88,7 @@
 .login-layout .auth-seg button{
   min-height:44px;min-width:0;padding:8px;border-radius:9px;font-size:14px;color:var(--ink-2);
 }
-.login-layout .auth-seg button.on{background:var(--olive);color:#fff;box-shadow:0 1px 4px #17365c20}
+#main .auth-wrap.login-layout .auth-card .auth-seg button.on{background:var(--olive);color:#fff;box-shadow:0 1px 4px #17365c20}
 .login-layout .email-box{gap:8px;min-width:0}
 .login-layout .email-box .field{gap:5px;margin:0 0 4px;min-width:0}
 .login-layout .email-box .field label{font-size:13px;font-weight:700;color:var(--ink)}
@@ -134,7 +135,7 @@
 .login-layout :is(button,a,input):focus-visible{outline:2px solid var(--olive);outline-offset:3px}
 @media(max-width:480px){
   .auth-wrap.login-layout{margin:12px auto 24px}
-  .login-layout .auth-card{padding:16px;border-radius:18px}
+  #main .auth-wrap.login-layout .auth-card{padding:16px;border-radius:18px}
   .login-layout .login-brand-mark{width:84px;margin-bottom:12px}
   .login-layout .auth-card .login-intro{font-size:13px;margin-bottom:16px}
   .login-layout .or{margin-block:12px 10px}
