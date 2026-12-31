@@ -6,13 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
+import { whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { absUrl } from "@/lib/store";
-
-type WaReq = { id: string; secret: string; code: string; waNumber: string; waLink: string; expiresAt: string };
-const WA_KEY = "mt-wa-login";
-const loadWa = (): WaReq | null => { try { return JSON.parse(sessionStorage.getItem(WA_KEY) || "null"); } catch { return null; } };
-const saveWa = (r: WaReq | null) => { try { r ? sessionStorage.setItem(WA_KEY, JSON.stringify(r)) : sessionStorage.removeItem(WA_KEY); } catch {} };
 
 // Direct Google login (live domain only): Google sends an ID token straight back to minglos.in/login/,
 // so Google's screen names minglos.in, not the Supabase address. Supabase then checks the token.
@@ -34,20 +30,12 @@ export default function LoginPage() {
   const router = useRouter();
   const params = useSearchParams();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
-  const [wa, setWa] = useState<WaReq | null>(null);
-  const [waState, setWaState] = useState<"waiting" | "done" | "expired" | "error">("waiting");
-  const [waMsg, setWaMsg] = useState("");
-  const [left, setLeft] = useState(0);
-  const [qr, setQr] = useState<string | null>(null);
-  const [waTest, setWaTest] = useState(false);
-  const polling = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [waOpen, setWaOpen] = useState(false);
 
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";   // came back from a "reset password" email
-  const showWa = CONFIG.loginWithWhatsApp || waTest;
-
-  useEffect(() => { setWaTest(window.location.hash === "#whatsapp-test"); }, []);
+  const showWa = CONFIG.loginWithWhatsApp;
 
   // Already logged in → go on, exactly once. (Running again when the profile loaded used to throw away
   // the saved "next" page and bounce people to /profile/ instead of back to the plan they were booking.)
@@ -83,31 +71,6 @@ export default function LoginPage() {
   // Instagram / Facebook / WhatsApp in-app browsers: Google refuses to log in there.
   const [inApp, setInApp] = useState(false);
   useEffect(() => { setInApp(/Instagram|FBAN|FBAV|FB_IAB|Line\/|WhatsApp|Snapchat|; wv\)/i.test(navigator.userAgent)); }, []);
-
-  // Came back from WhatsApp (page reloaded)? Keep waiting for the same code.
-  useEffect(() => { const p = loadWa(); if (p && new Date(p.expiresAt) > new Date()) setWa(p); }, []);
-
-  useEffect(() => {
-    if (!wa || !auth.client) return;
-    let active = true; setQr(null);
-    setWaState("waiting"); setWaMsg("");
-    if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 })).then(url => { if (active) setQr(url); }).catch(() => { if (active) setQr(null); });
-    const tick = setInterval(() => setLeft(Math.max(0, Math.round((new Date(wa.expiresAt).getTime() - Date.now()) / 1000))), 1000);
-    const check = async () => {
-      const { data, error } = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: wa.id, secret: wa.secret } });
-      if (error && !data) return;
-      if (!data || data.status === "pending") return;
-      if (polling.current) clearInterval(polling.current);
-      active = false; setQr(null); saveWa(null);
-      if (data.status === "done" && data.session) {
-        setWaState("done"); setWaMsg("Got your message. Logging you in…");
-        await auth.client!.auth.setSession(data.session);   // AuthProvider sees the new session and redirects
-      } else if (data.status === "expired") { setWaState("expired"); setWaMsg('This code expired. Tap "Get a new code".'); }
-      else { setWaState("error"); setWaMsg(data.error || 'That code was already used. Tap "Get a new code".'); }
-    };
-    polling.current = setInterval(check, 2500); check();
-    return () => { active = false; clearInterval(tick); if (polling.current) clearInterval(polling.current); };
-  }, [wa, auth.client]);
 
   // Back from direct Google login: #id_token=…&state=… (or #error=…). Check the state, then let Supabase verify the token.
   const [googleBack, setGoogleBack] = useState(false);
@@ -150,16 +113,6 @@ export default function LoginPage() {
     } catch { setBusy(false); setMsg("Couldn’t start Google login. Check your connection and try again."); }
   }
 
-  async function startWa() {
-    if (!auth.client) return;
-    setBusy(true); setMsg("Getting your code…");
-    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start" } });
-    setBusy(false);
-    if (error || data?.error) return setMsg(data?.error || "WhatsApp login isn't available right now.");
-    setMsg(""); saveWa(data); setWa(data);
-  }
-  const stopWa = () => { if (polling.current) clearInterval(polling.current); saveWa(null); setWa(null); setQr(null); };
-
   return (
     <div className="wrap">
       <div className="auth-wrap login-layout" data-ui-polish="login">
@@ -176,14 +129,13 @@ export default function LoginPage() {
               <button type="button" className="btn btn-white btn-sm" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard?.writeText(window.location.href).then(() => setMsg("Link copied. Paste it in Chrome or Safari."), () => {}); }}>Copy link</button>
             </div>
           )}
-          {waTest && !CONFIG.loginWithWhatsApp && <div className="setup-note"><b>WhatsApp test mode.</b> Hidden from the public until switched on in config.</div>}
 
           <AnimatePresence mode="wait" initial={false}>
             {resetMode && auth.session ? (
               <motion.section key="reset" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
               </motion.section>
-            ) : !wa ? (
+            ) : !waOpen ? (
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
@@ -193,22 +145,12 @@ export default function LoginPage() {
                   {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
                 </div>}
                 {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
-                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa login-whatsapp-alternative" type="button" disabled={!auth.enabled || busy} onClick={startWa}><WaIcon /> Continue with WhatsApp</motion.button>}
+                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa login-whatsapp-alternative" type="button" disabled={!auth.enabled || busy} onClick={() => { setMsg(""); setWaOpen(true); }}><WaIcon /> Continue with WhatsApp</motion.button>}
                 <p className="form-msg err" role="status">{msg}</p>
               </motion.section>
             ) : (
               <motion.section key="wa" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-                <h1>Log in with WhatsApp</h1>
-                <p>Tap the button. WhatsApp opens with your code already typed. Just press <b>Send</b> and come back here.</p>
-                <a className="provider wa" href={wa.waLink} target="_blank" rel="noopener noreferrer"><WaIcon /> Open WhatsApp &amp; send</a>
-                <motion.div className="wa-code" initial={{ scale: 0.9 }} animate={{ scale: 1 }}><small>Your message</small><b>LOGIN {wa.code}</b><small>to {wa.waNumber}</small></motion.div>
-                {waState === "waiting" && qr && <div className="wa-qr"><small>On a computer? Scan with your phone&apos;s camera:</small>{/* eslint-disable-next-line @next/next/no-img-element */}<div id="waQrImg"><img src={qr} alt="QR code that opens WhatsApp with your login message" width={160} height={160} /></div></div>}
-                {waState === "waiting" && <p className="wa-wait"><span className="spinner" aria-hidden="true" /> Waiting for your message… ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</p>}
-                <p className={`form-msg ${waState === "done" ? "ok" : "err"}`} role="status">{waMsg}</p>
-                <p className="login-wa-actions">
-                  <button className="linkish" type="button" onClick={() => { stopWa(); startWa(); }}>Get a new code</button>
-                  <button className="linkish" type="button" onClick={stopWa}>Back</button>
-                </p>
+                <WhatsAppOtp onBack={() => setWaOpen(false)} />
               </motion.section>
             )}
           </AnimatePresence>
@@ -217,6 +159,65 @@ export default function LoginPage() {
       </div>
     </div>
   );
+}
+
+/* Supabase issues and verifies the code. The signed staging Auth hook delivers it via Renflair. */
+function WhatsAppOtp({ onBack }: { onBack: () => void }) {
+  const auth = useAuth();
+  const [phone, setPhone] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [note, setNote] = useState("");
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => { if (!resendAt) return; const refresh = () => setNow(Date.now()); refresh(); const t = setInterval(refresh, 500); return () => clearInterval(t); }, [resendAt]);
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  async function send() {
+    const number = sentTo ?? whatsappContact(phone);
+    if (!number) return setNote("Enter a valid 10-digit Indian WhatsApp number.");
+    if (!auth.client || lock.current || Date.now() < resendAt) return;
+    lock.current = true; setBusy(true); setNote(""); setToken("");
+    const started = Date.now(); setNow(started); setResendAt(started + 90000);
+    try {
+      const { error } = await auth.client.auth.signInWithOtp({ phone: number, options: { shouldCreateUser: false, channel: "sms" } });
+      if (error) { setNote("We couldn't send a code. If you already use Google or email, log in that way and verify your number in Profile. Please try again later."); return; }
+      const delivered = Date.now(); setNow(delivered); setResendAt(delivered + 90000);
+      setSentTo(number);
+    } catch { setNote("Couldn't send a code. Check your connection and try again later."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  async function verify() {
+    if (!auth.client || !sentTo || lock.current) return;
+    if (!/^\d{6}$/.test(token)) return setNote("Enter the 6-digit code from WhatsApp.");
+    lock.current = true; setBusy(true); setNote("");
+    try {
+      const { error, data } = await auth.client.auth.verifyOtp({ phone: sentTo, token, type: "sms" });
+      if (error || !data.session) { setToken(""); setNote("That code is incorrect or expired. Try again or request a new code."); return; }
+      setToken("");
+      // AuthProvider redirects only after the verified Supabase session is ready.
+    } catch { setNote("Couldn't verify your code. Check your connection and try again."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <>
+    <h1>Log in with WhatsApp</h1>
+    {!sentTo ? <>
+      <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>
+      <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void send(); }} noValidate>
+        <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
+        <p className="fine">New to Minglos? Sign up with Google or email, then verify your WhatsApp number in Profile. Your existing plans stay with the same account.</p>
+        <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : "Send WhatsApp code"}</button>
+      </form>
+    </> : <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void verify(); }} noValidate>
+      <p className="login-intro">We sent a code to <b>+91 ••••••{sentTo.slice(-4)}</b>. Enter it to continue.</p>
+      <div className="field"><label htmlFor="wa-otp">Verification code</label><input id="wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={token} disabled={busy} onChange={e => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+      <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Please wait…" : "Verify and continue"}</button>
+      <div className="login-wa-actions"><button className="linkish" type="button" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `Resend in ${wait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={busy} onClick={() => { setSentTo(null); setToken(""); setNote(""); }}>Change number</button></div>
+    </form>}
+    <p className="form-msg err" role="status">{note}</p>
+    <p className="login-wa-actions"><button className="linkish" type="button" disabled={busy} onClick={onBack}>Back</button></p>
+  </>;
 }
 
 /* ---------- email + password: log in, sign up, forgot password ---------- */
