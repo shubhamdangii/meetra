@@ -723,13 +723,13 @@ export function Header() {
   );
 }
 
-export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
+export function Footer({ meetupCities = [], copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
   const { city, ready } = useApp();
-  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} />;
+  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} copyrightYear={copyrightYear} />;
 }
 
-const FooterContent = memo(function FooterContent({ city, ready, meetupCities }: {
-  city: string; ready: boolean; meetupCities: { slug: string; name: string }[];
+const FooterContent = memo(function FooterContent({ city, ready, meetupCities, copyrightYear }: {
+  city: string; ready: boolean; meetupCities: { slug: string; name: string }[]; copyrightYear: number;
 }) {
   const localMeetupCity = meetupCities.find(item => item.slug === city);
   const explore = <><Link prefetch={false} data-footer-mobile-hide href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} data-footer-mobile-hide href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
@@ -761,7 +761,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities }:
         </div>
         <div className="wordmark" aria-hidden="true">come solo<i>.</i></div>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by Shubham.</span><span className={footerStyles.legal}>
+        <div className="foot-bottom"><span>© {copyrightYear} {CONFIG.brand}. Minglos is operated by Shubham.</span><span className={footerStyles.legal}>
           <Link prefetch={false} href="/terms/">Terms</Link>
           <Link prefetch={false} href="/privacy/">Privacy</Link>
           <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>

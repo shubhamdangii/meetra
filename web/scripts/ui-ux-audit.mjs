@@ -481,6 +481,23 @@ try {
    } finally {await ctx.close()}
  });
  // Run against the exact static export using read-only mock catalogue data.
+ await check('Copyright year boundary hydration at 390px',async()=>{
+   const html=await readFile('out/index.html','utf8');
+   const match=html.match(/©(?:<!--[\s\S]*?-->|\s)*(\d{4})/);
+   assert.ok(match,'Exported footer must include its publication year');
+   const publishedYear=Number(match[1]);
+   for(const year of [publishedYear-1,publishedYear+1]){
+     const ctx=await context(390,true,true,1,'schedule');
+     try{
+       const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+       await p.clock.setFixedTime(new Date(`${year}-01-01T12:00:00Z`));
+       await p.goto(base,{waitUntil:'domcontentloaded'});
+       await p.waitForLoadState('networkidle');
+       await expect(p.locator('footer.site-footer')).toContainText(String(publishedYear));
+       assert.deepEqual(errors,[],'Copyright year must hydrate without resetting the page when browser and build years differ');
+     }finally{await ctx.close()}
+   }
+ });
  for (const width of [320,360,390,430,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
    try {

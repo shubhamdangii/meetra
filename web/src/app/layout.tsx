@@ -103,7 +103,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {!IS_STAGING && <GoogleAnalytics />}
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
-            <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
+            <Footer copyrightYear={new Date().getFullYear()} meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
             {!IS_STAGING && <PwaSetup />}
             {!IS_STAGING && <InstallBanner />}
           </NotificationsProvider>
