@@ -1806,6 +1806,41 @@ try {
     }
    } finally {await ctx.close()}
  });
+ // The static inputs must not appear interactive until React can handle
+ // real keyboard events. Delay all hydration scripts, verify locked controls,
+ // then release and exercise the same searches (no real data or account writes).
+ for(const [path,searchName,selectName,query] of [
+   ['games/','Search games','Play mode','housie'],
+   ['hosts/','Find a host','City','ui-audit-no-such-host-9812'],
+ ]) await check('Search hydration readiness and keyboard input '+path+' at 390px',async()=>{
+   const ctx=await context(390,true,true,1,'polish');
+   let release, delayed=0;
+   const gate=new Promise(resolve=>{release=resolve});
+   try{
+     const p=await ctx.newPage();
+     await p.route('**/_next/static/**/*.js',async route=>{
+       delayed++;await gate;await route.continue();
+     });
+     const response=await p.goto(new URL(path,base).href,{waitUntil:'commit',timeout:30000});
+     assert.ok(response?.ok());
+     const search=p.getByRole('searchbox',{name:searchName});
+     const selector=p.getByRole('combobox',{name:selectName,exact:true});
+     await expect(search).toBeVisible({timeout:20000});
+     await expect.poll(()=>delayed).toBeGreaterThan(0);
+     await expect(search).toBeDisabled();
+     await expect(selector).toBeDisabled();
+     if(path==='games/')await expect(p.getByRole('button',{name:'Solo',exact:true})).toBeDisabled();
+     release();
+     await expect(search).toBeEnabled({timeout:25000});
+     await expect(selector).toBeEnabled({timeout:25000});
+     await search.pressSequentially(query);
+     await expect(search).toHaveValue(query);
+     if(path==='games/'){
+       await expect(p.locator('.deck-tile')).toHaveCount(1);
+       await expect(p.locator('.deck-tile')).toContainText('Housie');
+     }else await expect(p.getByText(/No hosts match this search/)).toBeVisible({timeout:20000});
+   }finally{release();await ctx.close()}
+ });
  await check('host directory search and city filter visible', async()=>{
    const ctx=await context(390);
    try{
@@ -1813,7 +1848,10 @@ try {
     await expect(p.getByRole('heading',{name:'Meet your Minglos hosts'})).toBeVisible();
     await expect(p.getByRole('searchbox',{name:'Find a host'})).toBeVisible();
     await expect(p.getByRole('combobox',{name:'City',exact:true})).toBeVisible();
-    await p.getByRole('searchbox',{name:'Find a host'}).fill('ui-audit-no-such-host-9812');
+    const search=p.getByRole('searchbox',{name:'Find a host'});
+    await expect(search).toBeEnabled({timeout:25000});
+    await search.pressSequentially('ui-audit-no-such-host-9812');
+    await expect(search).toHaveValue('ui-audit-no-such-host-9812');
     await expect(p.getByText(/No hosts match this search/)).toBeVisible({timeout:20000});
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }finally{await ctx.close()}
@@ -1914,7 +1952,9 @@ try {
      // for initial load and fonts; all search/filter results remain strict.
      await p.waitForLoadState('load');
      await p.evaluate(()=>document.fonts.ready);
-     await search.fill('housie'); await expect(tiles).toHaveCount(1); await expect(tiles).toContainText('Housie');
+     await expect(search).toBeEnabled({timeout:25000});
+     await search.pressSequentially('housie'); await expect(search).toHaveValue('housie');
+     await expect(tiles).toHaveCount(1); await expect(tiles).toContainText('Housie');
      await p.getByRole('combobox',{name:'Play mode'}).selectOption('online'); await expect(tiles).toHaveCount(1);
      await search.fill('memory match'); await expect(p.getByRole('heading',{name:'No games match'})).toBeVisible();
      await p.getByRole('button',{name:'Show all games'}).click(); await expect(tiles).toHaveCount(initial);

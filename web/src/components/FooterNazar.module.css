@@ -142,6 +142,11 @@
     font-family:var(--font-footer),system-ui,sans-serif;
   }
   .footer :global(.foot-bottom) {margin-top:16px;padding-top:12px}
+  @media (max-width:430px) {
+    .footer :global(.foot-bottom) > span:first-child {
+      width:100%;max-width:100%;text-wrap:balance;
+    }
+  }
   .footer .legal {gap:2px 12px}
   .footer .legal :is(a,button) {min-height:28px}
   .footer .footLinks > div:not(.brandPanel) > [data-footer-mobile-hide],

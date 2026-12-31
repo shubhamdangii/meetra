@@ -1,5 +1,11 @@
 # TESTING.md
 
+## 31 Dec 2026 - Shubham remaining UI blockers and screenshot comparison
+- [x] Failing-before footer widow and search results reproduced in combined baseline QA 52959963213 (four footer 320/360 pairs, WebKit host/game search). User approved narrow footer CSS and hydration controls plus tests/docs. Independent static review complete.
+- [x] Before-stage live city switch Ahmedabad/Gandhinagar -> Jaipur, homepage listings/ideas, reload and Explore city content verified in public browser on previous revision. No real data writes.
+- [ ] Exact new candidate build/typecheck/units, all broad UI and actual phone-profile Chromium/WebKit gates, booking/QR regression, delayed script failing-before/passing-after, screenshot review and live staging version/smoke. No physical device or real role chain claims. Production untouched.
+
+
 ## 31 Dec 2026 - Akash-approved integrated Shubham customer UI + Login
 - [x] Staging-base three-parent integration prepared; both original candidate histories preserved. Two conflict resolutions preserve Shubham Login marker + Akash simplified Login content and corrected text assertion.
 - [x] Test-only connected catalogue loading geometry synchronization, game-search readiness wait, and narrow footer orphan-word regression. Product footer fix pending approval.

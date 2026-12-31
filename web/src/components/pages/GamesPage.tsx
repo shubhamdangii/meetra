@@ -41,6 +41,10 @@ function GameTile({ id, name, line, label, color }: { id: string; name: string; 
 }
 
 export default function GamesPage() {
+  // Static export renders before React can accept input. Keep filters inert
+  // only until hydration completes so early keystrokes cannot be lost.
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => { setInteractive(true); }, []);
   const [tab, setTab] = useState<GameTab>("all");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<GameMode>("all");
@@ -85,12 +89,12 @@ export default function GamesPage() {
       </section>
 
       <section className="mg-game-discovery" aria-label="Find games">
-        <label className="mg-game-search">Search games<input type="search" placeholder="Search by game or type" value={query} onChange={e => setQuery(e.target.value)} /></label>
-        <label className="mg-game-mode">Play mode<select value={mode} onChange={e => setMode(e.target.value as GameMode)}><option value="all">All modes</option><option value="local">One phone</option><option value="online">Online room</option></select></label>
+        <label className="mg-game-search">Search games<input type="search" placeholder="Search by game or type" disabled={!interactive} value={query} onChange={e => setQuery(e.target.value)} /></label>
+        <label className="mg-game-mode">Play mode<select disabled={!interactive} value={mode} onChange={e => setMode(e.target.value as GameMode)}><option value="all">All modes</option><option value="local">One phone</option><option value="online">Online room</option></select></label>
       </section>
       <div className="game-filter-tabs" aria-label="Filter games" role="group">
         {([ ["all", "All Games"], ["party", "Party Games"], ["trending", "Trending"], ["solo", "Solo"], ["duo", "Duo"], ["group", "Groups"] ] as [GameTab, string][]).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={tab === id} className={`pill ${tab === id ? "on" : ""}${id === "trending" ? " trending-game-tab" : ""}`} onClick={() => setTab(id)}>
+          <button key={id} type="button" disabled={!interactive} aria-pressed={tab === id} className={`pill ${tab === id ? "on" : ""}${id === "trending" ? " trending-game-tab" : ""}`} onClick={() => setTab(id)}>
             {label}{id === "trending" && <i aria-hidden="true" />}
           </button>
         ))}
