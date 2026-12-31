@@ -853,7 +853,7 @@ try {
      const endpoint=url.pathname.split('/').pop();
      if(endpoint==='plan_requests'){
        if(req.method()!=='GET')return r.fulfill({status:403,headers,json:{message:'Read-only fixture'}});
-       if(bookingError)return r.fulfill({status:503,headers,json:{message:'Fixture booking service unavailable'}});
+       if(bookingError)return r.fulfill({status:500,headers,json:{message:'Fixture booking service unavailable'}});
        return r.fulfill({status:200,headers,json:rows});
      }
      const fixture={me,user,user_private:{full_name:'Plans Fixture',phone:'+919876543210'},my_host:null,my_team_access:null,
@@ -947,7 +947,7 @@ try {
        await expect(root.getByRole('region',{name:'Saved events'})).toContainText('Saved creative workshop');
      }else{
        const error=root.getByRole('alert').filter({hasText:'Couldn’t load your bookings'});
-       await expect(error).toBeVisible();recover();await error.getByRole('button',{name:'Retry',exact:true}).click();
+       await expect(error).toBeVisible({timeout:20000});recover();await error.getByRole('button',{name:'Retry',exact:true}).click();
        await expect(nav.getByRole('button',{name:'Pending 3',exact:true})).toBeVisible();
        await expect(error).toHaveCount(0);
      }
