@@ -93,6 +93,14 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
             plan(1200,'jaipur','Jaipur meetup',1),plan(1201,'ahmedabad','Already ended',-1),
           ];
         }
+        if(landing==='polish'){
+          const archived=sample.custom_plans.find(p=>p.id===989);
+          const cover=new URL('images/recaps/shaam-mastani-past/1.webp',base).href;
+          const second=new URL('images/recaps/shaam-mastani-past/2.webp',base).href;
+          sample.photo_diaries=[{...archived,photos:2,cover,first_at:archived.starts_at,last_at:archived.ends_at}];
+          sample.event_photos=[{id:1,url:cover,taken_at:archived.starts_at,caption:'QA fixture photo'},{id:2,url:second,taken_at:archived.ends_at,caption:'QA fixture photo'}];
+          if(endpoint==='custom_plans'&&url.searchParams.get('plan_ref')==='eq.'+archived.plan_ref) return r.fulfill({json:[archived]});
+        }
         if(landing==='details'){
           sample.custom_plans=[
             {...plan(985,'ahmedabad','Board Games & Chai',2),blurb:'Meet new people over a table game.',host_id:12,host_name:'Fixture Host',verified:true},
@@ -1340,6 +1348,7 @@ try {
        await expect(root, path+' targeted surface').toBeVisible({timeout:20000});
        await isolation.assertPolishViewport(p,root,width);
        if(marker==='login'){
+         await p.waitForLoadState('networkidle');
          await expect(root.locator('.login-intro')).toBeVisible();
          await root.getByRole('tab',{name:'Sign up'}).click();
          await expect(root.getByRole('button',{name:/Create account/})).toBeVisible();
@@ -1347,15 +1356,21 @@ try {
          await expect(root.locator('#pw')).toHaveAttribute('type','text');
        }
        if(marker==='discover'){
-         await p.getByRole('tab',{name:'Add Idea'}).click();
+         await expect(root).not.toHaveAttribute('data-page-pending','true',{timeout:20000});
+         const tab=p.getByRole('tab',{name:'Add Idea'});
+         await tab.click();
+         await expect(tab).toHaveAttribute('aria-selected','true');
          await p.locator('#idea-title').fill('Fixture idea only');
          const timing=p.locator('#panel-idea fieldset button').first();
          await timing.click(); await expect(timing).toHaveAttribute('aria-pressed','true');
          await expect(p.getByRole('button',{name:'Send my idea'})).toBeVisible();
        }
        if(marker==='games'){
-         await root.getByRole('searchbox').fill('zzzznoresult');
-         await expect(root.getByRole('heading',{name:'No games match'})).toBeVisible();
+         await p.waitForLoadState('networkidle');
+         const search=root.getByRole('searchbox');
+         await search.pressSequentially('zzzznoresult',{delay:35});
+         await expect(search).toHaveValue('zzzznoresult');
+         await expect(root.getByRole('heading',{name:'No games match'})).toBeVisible({timeout:10000});
          await root.getByRole('button',{name:'Show all games'}).click();
          await expect(root.locator('.deck-tile').first()).toBeVisible();
        }
@@ -1374,6 +1389,25 @@ try {
      await expect(dialog.getByText('No cities match your search.')).toBeVisible();
      await dialog.getByRole('button',{name:'Close city selector'}).click();
      await expect(dialog).toHaveCount(0);
+   }finally{await ctx.close()}
+ });
+ await check('UI 09–23 populated archive and diary at 390px',async()=>{
+   const ctx=await context(390,true,true,1,'polish');
+   try{
+     const p=await open(ctx,'past/');
+     const card=p.locator('[data-ui-polish="past"] .diary-card').filter({hasText:'Finished Meetup'});
+     await expect(card).toBeVisible({timeout:20000});
+     await expect(card.locator('img')).toBeVisible();
+     const positions=await card.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(), copy=el.querySelector('div').getBoundingClientRect();return {sideBySide:copy.left>=image.right-1, fits:copy.right<=el.getBoundingClientRect().right+1}});
+     assert.ok(positions.sideBySide&&positions.fits,'Archive card image and text do not fit side by side');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-past-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+     await card.click();
+     const diary=p.locator('[data-ui-polish="memory"]');
+     await expect(diary).toBeVisible({timeout:20000});
+     await isolation.assertPolishViewport(p,diary,390);
+     await expect(diary.getByRole('heading',{name:'Finished Meetup',exact:true})).toBeVisible();
+     await expect(diary.locator('.diary-facts')).toBeVisible();
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-diary-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
    }finally{await ctx.close()}
  });
  for(const width of [320,390,430,768,1366]) await check('UI 09–23 signed-in profile and room lobby at '+width+'px',async()=>{
