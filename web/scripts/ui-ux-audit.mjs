@@ -815,19 +815,21 @@ try {
      }
    }finally{await ctx.close()}
  });
- await check('Landing scroll suggestions are limited to this week',async()=>{
+ await check('Landing weekly schedule stays limited to this week with no scroll popup',async()=>{
    const ctx=await context(390,true,true,1,true);
    try{
      const page=await open(ctx,'');
-     await expect(page.locator('#weekly-schedule .week-event-title')).toHaveText(['Board Games & Chai','Riverfront Run']);
+     const schedule=page.locator('#weekly-schedule');
+     await expect(schedule.locator('.week-event-title')).toHaveText(['Board Games & Chai','Riverfront Run']);
+     await expect(schedule).not.toContainText(/Later Dinner|QA TEST ONLY|Finished Meetup/);
      await page.evaluate(()=>window.scrollTo({top:1100,behavior:'instant'}));
-     const popup=page.getByRole('dialog').filter({has:page.getByRole('button',{name:'Dismiss plan suggestions'})});
-     await expect(popup).toBeVisible({timeout:10000});
-     await popup.getByRole('button',{name:'Show me 2 plans'}).click();
-     await expect(popup.getByRole('link')).toHaveText([/Board Games & Chai/,/Riverfront Run/]);
-     await expect(popup).not.toContainText(/Later Dinner|QA TEST ONLY|Finished Meetup/);
-     await popup.getByRole('button',{name:'Dismiss plan suggestions'}).click();
-     await expect(popup).toHaveCount(0);
+     // Approved simple customer UI no longer mounts the surprise scroll card.
+     // Observe the former activation window and preserve exact weekly event assertions.
+     await expect.poll(()=>page.evaluate(()=>window.scrollY>=window.innerHeight*.55)).toBe(true);
+     await page.waitForTimeout(5500);
+     await expect(page.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true})).toHaveCount(0);
+     await expect(page.locator('dialog[open]')).toHaveCount(0);
+     await expect(schedule.locator('.week-event-title')).toHaveText(['Board Games & Chai','Riverfront Run']);
    }finally{await ctx.close()}
  });
  await check('Landing catalogue failure hides request section',async()=>{
