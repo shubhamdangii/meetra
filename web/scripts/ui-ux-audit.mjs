@@ -255,7 +255,11 @@ try {
      // The published static index can have no cities; the live city picker
      // still consumes the current mocked catalogue, independent of SEO export.
      await p.goto(base,{waitUntil:'domcontentloaded'});
-     await p.locator('header .city-btn').click();
+     const cityButton=p.locator('header .city-btn');
+     // React renders a generic "City" button before AppContext resolves the saved city.
+     // Wait for the actual initialized picker rather than clicking inert SSR markup.
+     await expect(cityButton).toHaveAttribute('title',/Ahmedabad/,{timeout:20000});
+     await cityButton.click();
      const dialog=p.getByRole('dialog',{name:'Choose your city'});
      await expect(dialog).toBeVisible();
      if(width<768) await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
@@ -264,6 +268,9 @@ try {
      await expect(dialog.locator('.mg-city-card')).toHaveCount(1);
      await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
      await expect(dialog).toBeHidden();
+     await expect(cityButton).toHaveAttribute('title','Jaipur');
+     // This fixture reseeds Ahmedabad on every document load; assert the persisted slug directly.
+     await expect.poll(()=>p.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city')??'null'))).toBe('jaipur');
      await p.close();
    }finally{await ctx.close()}
  });
