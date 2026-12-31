@@ -51,7 +51,7 @@ async function open(ctx, path) {
 async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
   const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
   if(landing) await ctx.addInitScript(city=>localStorage.setItem('mt-browsing-city',JSON.stringify(city)), landing==='event-special'?'bhilwara':'ahmedabad');
-  if(landing==='schedule') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+  if(landing==='schedule'||landing==='polish') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
   await ctx.route('**/*',r=>{
     const url=new URL(r.request().url());
@@ -72,6 +72,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
       if(landing){
         const city = (slug,name) => ({slug,name,is_live:true,timezone:'Asia/Kolkata'});
         sample.cities = [city('ahmedabad','Ahmedabad / Gandhinagar'),city('jaipur','Jaipur'),city('delhi','Delhi'),city('bhilwara','Bhilwara')];
+        if(landing==='polish') sample.cities.push(city('mumbai','Mumbai'));
         const plan = (id,city_slug,title,day,category='games') => {
           const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date((['schedule','explore','event-detail','event-special','plans'].includes(landing)?Date.parse('2026-12-30T05:30:00Z'):Date.now())+day*86400000));
           return {...sample.custom_plans[0],id,plan_ref:'ui-audit-demo-'+id,city_slug,title,category,starts_on:date,
@@ -856,7 +857,7 @@ try {
        if(bookingError)return r.fulfill({status:500,headers,json:{message:'Fixture booking service unavailable'}});
        return r.fulfill({status:200,headers,json:rows});
      }
-     const fixture={me,user,user_private:{full_name:'Plans Fixture',phone:'+919876543210'},my_host:null,my_team_access:null,
+     const fixture={me,user,users:{...me,bio:'Fixture bio for account UI.',occupation:'Fixture occupation'},user_private:{full_name:'Plans Fixture',phone:'+919876543210',email:user.email,accepted_rules_at:'2026-12-20T05:30:00Z'},my_host:null,my_team_access:null,
        my_event_photo_albums:[{plan_ref:'ui-audit-demo-989',title:'Past attended meetup'}],
        event_photos:[{url:new URL('images/brand/compact.webp',base).href}],
        community_rooms:[{plan_ref:'ui-audit-demo-985',title:'Confirmed boards and chai',can_send:true,unread:2}],
@@ -1316,7 +1317,7 @@ try {
  // 09–23: verify that targeted phone CSS is active and that each existing
  // public surface remains operable without touching any real account or data.
  for(const width of [320,390,430,767,768,1366]) await check('UI 09–23 scoped public surfaces at '+width+'px',async()=>{
-   const ctx=await context(width,true,width<768,1,'schedule');
+   const ctx=await context(width,true,width<768,1,'polish');
    try{
      const routes=[['login/','login'],['swipe/','discover'],['meetups/','city-directory'],
        ['past/','past'],['games/','games'],['play/','room-guest'],['santa/','santa-lobby'],
@@ -1331,7 +1332,12 @@ try {
      for(const [path,marker] of routes){
        const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
        const errors=[];p.on('pageerror',e=>errors.push(e.message));
-       await expect(root).toBeVisible({timeout:20000});
+       if(marker==='city-listing'){
+         const switcher=p.getByRole('button',{name:/Switch to /});
+         await expect(root.or(switcher).first()).toBeVisible({timeout:20000});
+         if(await switcher.isVisible()) await switcher.click();
+       }
+       await expect(root, path+' targeted surface').toBeVisible({timeout:20000});
        await isolation.assertPolishViewport(p,root,width);
        if(marker==='login'){
          await expect(root.locator('.login-intro')).toBeVisible();
@@ -1373,14 +1379,16 @@ try {
  for(const width of [320,390,430,768,1366]) await check('UI 09–23 signed-in profile and room lobby at '+width+'px',async()=>{
    const {ctx}=await plansContext(width,width<768);
    try {
-     for(const [path,marker] of [['profile/','profile'],['play/','room-lobby']]){
+     for(const [path,marker] of [['profile/','profile'],['profile/?welcome=1','welcome'],['play/','room-lobby']]){
        const p=await open(ctx,path), root=p.locator('[data-ui-polish="'+marker+'"]');
-       await expect(root).toBeVisible({timeout:20000});
+       await expect(root, path+' targeted surface').toBeVisible({timeout:20000});
        await isolation.assertPolishViewport(p,root,width);
        if(marker==='profile'){
          await expect(root.getByRole('heading',{name:'Account settings'})).toBeVisible();
          await expect(root.locator('#bio')).toBeVisible();
          await expect(root.locator('#phone')).toBeVisible();
+       }else if(marker==='welcome'){
+         await expect(root.getByRole('heading',{name:'Complete your profile'})).toBeVisible();
        }else{
          await expect(root.getByRole('heading',{name:'Join friends'})).toBeVisible();
          await expect(root.getByRole('button',{name:'Join room'})).toBeVisible();
