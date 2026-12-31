@@ -957,7 +957,7 @@ try {
    const user={id:uid,email:'plans-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Plans Fixture'}};
    const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'), exp=Math.floor(Date.now()/1000)+3600;
    const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-plans',expires_in:3600,expires_at:exp,token_type:'bearer',user};
-   const me={id:uid,display_name:'Plans Fixture',city_slug:'ahmedabad',avatar_url:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
+   const me={id:uid,display_name:'Plans Fixture',city_slug:'ahmedabad',avatar_url:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:variant!=='unverified',email_verified:true};
    const req=(id,status,extra={})=>({id,plan_ref:'ui-audit-demo-'+id,status,party_size:1,created_at:'2026-12-20T05:30:00Z',decided_at:'2026-12-21T05:30:00Z',...extra});
    const rows=[req(985,'approved'),req(986,'approved',{party_size:2}),req(987,'pending'),req(988,'waitlisted'),req(989,'attended',{checked_in_at:'2026-12-28T13:00:00Z'}),req(990,'cancelled'),req(991,'declined'),req(993,'approved',{is_complimentary:true}),req(994,'cancelled',{paid_at:'2026-12-24T05:30:00Z',paid_amount:29900,refund_status:'refunded'})];
    let bookingError=variant==='error';
@@ -1386,6 +1386,39 @@ try {
      await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
      await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible();
      assert.deepEqual(errors,[],'Unexpected OTP page errors');
+   }finally{await ctx.close()}
+ });
+ await check('Renflair profile rejects mismatched OTP session',async()=>{
+   const {ctx}=await plansContext(390,true,'unverified');
+   const uid='10000000-0000-4000-8000-000000000041',other='10000000-0000-4000-8000-000000000042';
+   const errors=[],calls=[];
+   try{
+     await ctx.route(/\/auth\/v1\/(user|verify)(?:\?|$)/,async r=>{
+       const req=r.request(),endpoint=new URL(req.url()).pathname.split('/').pop();
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,PUT,POST,OPTIONS'};
+       if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+       if(req.method()==='GET') return r.fallback();
+       calls.push([endpoint,req.postDataJSON()]);
+       const user={id:endpoint==='verify'?other:uid,email:'fixture@example.invalid',phone:'919876543210',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
+       if(endpoint==='user')return r.fulfill({status:200,headers,json:user});
+       const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'),exp=Math.floor(Date.now()/1000)+3600;
+       return r.fulfill({status:200,headers,json:{access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:other,role:'authenticated',aud:'authenticated',exp,aal:'aal1',session_id:other})+'.fixture',refresh_token:'fixture-other',expires_in:3600,token_type:'bearer',user}});
+     });
+     const p=await open(ctx,'profile/');p.on('pageerror',e=>errors.push(e.message));
+     const root=p.locator('[data-ui-polish="profile"]');await expect(root).toBeVisible({timeout:20000});
+     const send=root.getByRole('button',{name:'Verify on WhatsApp'});
+     if(!await send.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected profile verification enabled');return;}
+     await send.click();await expect(root.getByLabel('Verification code')).toBeVisible();
+     assert.equal(calls[0][0],'user');assert.equal(calls[0][1].phone,'+919876543210');
+     await root.getByLabel('Verification code').fill('012345');await root.getByRole('button',{name:'Verify code'}).click();
+     await expect(root.getByRole('status').filter({hasText:'incorrect or expired'})).toBeVisible();
+     assert.equal(calls[1][0],'verify');assert.equal(calls[1][1].type,'phone_change');
+     const stored=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^sb-.*-auth-token$/.test(k)).map(k=>JSON.parse(localStorage.getItem(k)).user?.id));
+     assert.ok(stored.length>0&&stored.every(id=>id===uid),'Shared auth session replaced with mismatched UID');
+     await expect(root.locator('#phone')).toHaveAttribute('readonly','');
+     await root.getByRole('button',{name:'Cancel',exact:true}).click();await expect(root.locator('#phone')).not.toHaveAttribute('readonly','');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-profile-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
+     assert.deepEqual(errors,[]);
    }finally{await ctx.close()}
  });
  for(const width of [320,390,768,1366]) await check('Unified customer UI at '+width+'px',async()=>{

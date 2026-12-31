@@ -37,7 +37,7 @@ test("production, missing secrets and non-allowlisted phone fail closed", async 
   assert.equal((await handleSms(await signed({...fixture,sms:{...fixture.sms,phone:"919876543211"}}),config,noSend,now)).status,403);
 });
 test("invalid token, foreign number and ambiguous phone change never send", async () => {
-  for(const data of [{...fixture,sms:{...fixture.sms,otp:"12345"}},{...fixture,sms:{...fixture.sms,phone:"+12025550100"}},{user:{phone:fixture.user.phone,phone_change:"919876543211"},sms:{otp:"123456"}}]) assert.equal((await handleSms(await signed(data),config,noSend,now)).status,400);
+  for(const data of [{...fixture,sms:{...fixture.sms,otp:"12345"}},{...fixture,sms:{...fixture.sms,phone:"+12025550100"}},{user:{phone:fixture.user.phone,phone_change:"919876543211"},sms:{otp:"123456"}},{user:{phone:fixture.user.phone},sms:{otp:"123456"}}]) assert.equal((await handleSms(await signed(data),config,noSend,now)).status,400);
 });
 test("provider error, malformed JSON, timeout and unknown results fail closed",async()=>{
   for(const response of [Response.json({status:"error"}),Response.json({message:"unknown"}),new Response("not json"),new Response("fail",{status:500})]) assert.equal((await handleSms(await signed(fixture),config,async()=>response,now)).status,502);

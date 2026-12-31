@@ -51,8 +51,8 @@ export async function handleSms(request: Request, settings: Settings, send: type
   try { data = JSON.parse(body); } catch { return failure(400, "Invalid webhook payload"); }
   if (!data || typeof data !== "object") return failure(400, "Invalid webhook payload");
   // Current Auth explicitly supplies sms.phone, including phone-change requests.
-  // Older Auth payloads only supplied user.phone: refuse ambiguous phone changes.
-  const phone = indianPhone(data.sms?.phone ?? (data.user?.phone_change ? null : data.user?.phone));
+  // Never infer a recipient from user.phone: older payloads might describe the previous phone.
+  const phone = indianPhone(data.sms?.phone);
   const otp = data.sms?.otp;
   if (!phone || typeof otp !== "string" || !/^\d{6}$/.test(otp)) return failure(400, "Invalid phone or code");
   if (phone !== indianPhone(settings.allowedPhone)) return failure(403, "Staging verification is limited to the authorized test number");

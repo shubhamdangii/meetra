@@ -216,7 +216,7 @@ function ProfileForm() {
       } });
       const { data, error } = await isolated.auth.verifyOtp({ phone: link, token: otp, type: "phone_change" });
       const current = await auth.client.auth.getSession();
-      if (error || !data.user || !data.session || data.user.id !== originalId || current.data.session?.user.id !== originalId || !alive.current) { setOtp(""); setVerifyMsg("That code is incorrect or expired. Try again or resend."); return; }
+      if (error || !data.user || !data.session || data.user.id !== originalId || data.session.user.id !== originalId || current.data.session?.user.id !== originalId || !alive.current) { setOtp(""); setVerifyMsg("That code is incorrect or expired. Try again or resend."); return; }
       const { error: sessionError } = await auth.client.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
       if (sessionError) throw sessionError;
       const verifiedPhone = link.slice(3);
