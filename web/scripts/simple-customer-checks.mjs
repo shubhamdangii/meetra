@@ -18,15 +18,21 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
     });
     await run('no hanging gift',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main #deck')).toBeVisible();await shot(p,'home',width);await expect(p.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0)});
     await run('no random scroll popup',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main [data-ticket-card="week"]').first()).toBeVisible();await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(1200);await expect(p.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true})).toHaveCount(0);await expect(p.locator('dialog[open]')).toHaveCount(0)});
-    await run('WhatsApp first with expandable email login',async ctx=>{
-      const p=await open(ctx,'login/');const card=p.locator('.login-phone-first');
-      const phone=card.getByLabel('WhatsApp number'),send=card.getByRole('button',{name:'Get my code on WhatsApp',exact:true});
-      const toggle=card.getByRole('button',{name:'Use email instead',exact:true});
-      await expect(phone).toBeVisible();await expect(send).toBeVisible();
-      await expect(send).toHaveCSS('border-top-left-radius','999px');
-      await expect(card.locator('.email-box')).toBeHidden();
-      assert.ok((await send.boundingBox()).y<(await toggle.boundingBox()).y,'WhatsApp must come before email');
+    await run('WhatsApp first with dedicated email login',async ctx=>{
+      const p=await open(ctx,'login/');const card=p.locator('.login-layout .auth-card');
+      const wa=card.getByRole('button',{name:'Log in with WhatsApp',exact:true}),google=card.getByRole('button',{name:'Continue with Google',exact:true});
+      const toggle=card.getByRole('button',{name:'Log in with email instead',exact:true});
+      await expect(wa).toBeVisible();await expect(toggle).toBeVisible();
+      await expect(card.getByLabel('Email',{exact:true})).toHaveCount(0);
+      await expect(card.getByLabel('WhatsApp number')).toHaveCount(0);
+      const first=(await wa.boundingBox()).y,last=(await toggle.boundingBox()).y;
+      assert.ok(first<last,'WhatsApp must come before email');
+      if(await google.isVisible()){const middle=(await google.boundingBox()).y;assert.ok(first<middle&&middle<last,'Google must come second');}
       await shot(p,'login',width);
+      await wa.tap();await expect(card.getByLabel('WhatsApp number')).toBeVisible();
+      await expect(card.getByRole('button',{name:'Send WhatsApp code',exact:true})).toBeVisible();
+      await card.getByRole('button',{name:/Other login methods/}).tap();
+      await expect(wa).toBeFocused();
       await toggle.tap();await expect(card.getByLabel('Email',{exact:true})).toBeVisible();
       await shot(p,'login-email',width);
     });
