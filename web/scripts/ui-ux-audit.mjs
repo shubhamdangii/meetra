@@ -1325,18 +1325,29 @@ try {
      assert.ok(response?.ok());
      const card=p.locator('.login-layout .auth-card');
      await p.waitForLoadState('networkidle');
-     await expect(card.getByRole('heading',{name:/^(Sign in|Log in or sign up)$/})).toBeVisible({timeout:15000});
-     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
-     if(width<768){
-       const logo=card.locator('.login-brand-mobile [data-minglos-wordmark]:visible');
-       await expect(logo).toHaveCSS('color','rgb(45, 101, 173)');
-       await expect(logo.locator('path[fill="#FFD23B"]')).toBeVisible();
+     const emailToggle=card.getByRole('button',{name:'Log in with email instead',exact:true});
+     const wa=card.getByRole('button',{name:'Log in with WhatsApp',exact:true});
+     const google=card.getByRole('button',{name:'Continue with Google',exact:true});
+     const logo=card.locator('.login-brand-mark [data-minglos-wordmark]');
+     await expect(logo).toBeVisible();
+     await expect(logo).toHaveCSS('color','rgb(45, 101, 173)');
+     await expect(logo.locator('path[fill="#FFD23B"]')).toBeVisible();
+     if(process.env.UI_AUDIT_EXPECT_WHATSAPP==='1') await expect(wa).toBeVisible();
+     if(process.env.UI_AUDIT_EXPECT_GOOGLE==='1'||local) await expect(google).toBeVisible();
+     if(await emailToggle.isVisible()){
+       await expect(card.getByRole('heading',{name:'Log in or sign up',exact:true})).toBeVisible();
+       await expect(card.getByLabel('Email',{exact:true})).toHaveCount(0);
+       await expect(card.getByLabel('WhatsApp number')).toHaveCount(0);
+       const choices=[];
+       for(const control of [wa,google,emailToggle]){
+         if(await control.isVisible()){await expect(control).toBeEnabled();const rect=await control.boundingBox();assert.ok(rect.height>=44);choices.push(rect.y)}
+       }
+       assert.deepEqual(choices,[...choices].sort((a,b)=>a-b),'Provider order must be WhatsApp, Google, email');
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/provider-picker-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',fullPage:true});
+       await emailToggle.click();
+       await expect(card.getByLabel('Email',{exact:true})).toBeFocused();
      }
-     if(await emailToggle.isVisible()) await emailToggle.click();
-     if(width<768) await expect(card.locator('.login-brand-mobile [data-minglos-wordmark]:visible')).toHaveCSS('color','rgb(45, 101, 173)');
      await expect(card.locator('.login-intro')).toHaveCount(1);
-     await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
-     if(width < 768) await expect(card.locator('.login-brand-desktop')).toBeHidden();
      if(width < 768){
        const mark=p.locator('header.site-header [data-minglos-wordmark]');
        await p.emulateMedia({reducedMotion:'no-preference'});
@@ -1358,11 +1369,6 @@ try {
      await expect(card.getByRole('tab',{name:'Log in',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
      await expect(card.getByRole('link',{name:'terms',exact:true})).toHaveAttribute('href',u.pathname+'about/#terms');
      await expect(card.getByRole('link',{name:'house rules',exact:true})).toHaveAttribute('href',u.pathname+'safety/');
-     if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
-     for(const provider of await card.locator('.login-providers .provider').all()){
-       await expect(provider).toBeVisible();
-       assert.ok((await provider.boundingBox()).height>=44,'Provider tap target too short');
-     }
      const email=card.getByLabel('Email',{exact:true});
      const password=card.getByLabel('Password',{exact:true});
      const login=card.getByRole('button',{name:'Log in →',exact:true});
@@ -1407,8 +1413,32 @@ try {
      await snap('simple-login-forgot');
      await card.getByRole('button',{name:/Back to log in/}).click();
      await expect(login).toBeVisible();
+     const back=card.getByRole('button',{name:/Other login methods/});
+     if(await back.isVisible()){await back.click();await expect(emailToggle).toBeFocused();await expect(card.getByLabel('Email',{exact:true})).toHaveCount(0);}
      assert.deepEqual(errors,[],'Unexpected login page errors');
    }finally{await ctx.close()}
+ });
+ await check('Google login option uses staging configuration, no real OAuth',async()=>{
+   const ctx=await context(390,true,true);
+   const destinations=[];
+   try {
+     await ctx.route(/\/auth\/v1\/authorize(?:\?|$)/,async r=>{
+       destinations.push(new URL(r.request().url()));
+       return r.fulfill({status:200,contentType:'text/html',body:'Synthetic OAuth destination'});
+     });
+     const p=await open(ctx,'login/');const card=p.locator('.login-layout .auth-card');
+     const google=card.getByRole('button',{name:'Continue with Google',exact:true});
+     if(!await google.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_GOOGLE,'1');return;}
+     const available=await google.getAttribute('data-google-available');
+     if(available==='true' && !local){
+       await google.click();await expect.poll(()=>destinations.length).toBe(1);
+       assert.equal(destinations[0].searchParams.get('provider'),'google');
+       assert.ok(destinations[0].searchParams.get('redirect_to')?.includes('/meetra-staging/login/'));
+     }else if(available==='false'){
+       await google.click();await expect(card.getByRole('status')).toContainText('Google sign-in isn’t available on staging yet');
+       assert.equal(destinations.length,0);
+     }
+   }finally{await ctx.close();}
  });
  await check('Simple login mocked incorrect credentials, signup and reset feedback',async()=>{
    const ctx=await context(390,true,true);
@@ -1426,7 +1456,7 @@ try {
      const p=await open(ctx,'login/');
      const card=p.locator('.login-layout .auth-card');
      await p.waitForLoadState('networkidle');
-     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     const emailToggle=card.getByRole('button',{name:'Log in with email instead',exact:true});
      if(await emailToggle.isVisible()) await emailToggle.click();
      await card.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
      await card.getByLabel('Password',{exact:true}).fill('fixture-password');
@@ -1460,19 +1490,17 @@ try {
      await p.goto(new URL('login/#whatsapp-test',base).href,{waitUntil:'domcontentloaded'});
      const card=p.locator('.login-layout .auth-card');
      await p.waitForLoadState('networkidle');
-     const inline=card.locator('.login-phone-first');
-     const phoneFirst=await inline.isVisible();
-     const wa=card.getByRole('button',{name:'Continue with WhatsApp',exact:true});
-     if(!phoneFirst && !await wa.isVisible()){
+     const wa=card.getByRole('button',{name:'Log in with WhatsApp',exact:true});
+     if(!await wa.isVisible()){
        assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected staging WhatsApp feature flag enabled');
        assert.equal(calls.length,0); return;
      }
      phase='open WhatsApp form';
-     if(!phoneFirst) await wa.click();
+     await wa.click();
      const send=card.getByRole('button',{name:/^(Get my code on WhatsApp|Send WhatsApp code)$/});
      await send.click(); await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toBeVisible();
      await card.getByLabel('WhatsApp number').fill('9876543210');
-     await expect(card.getByText(phoneFirst?'Use your verified number':'New to Minglos?',{exact:false})).toBeVisible();
+     await expect(card.getByText('New to Minglos?',{exact:false})).toBeVisible();
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
      phase='send code'; await send.click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
@@ -1495,14 +1523,13 @@ try {
      await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
      phase='change number'; await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
      phase='back to login';
-     if(!phoneFirst){
-       await card.getByRole('button',{name:'Back',exact:true}).click();
-       await wa.click();
-     }
+     await card.getByRole('button',{name:/Other login methods/}).click();
+     await expect(wa).toBeFocused();
+     await wa.click();
      await card.getByLabel('WhatsApp number').fill('9876543210');
      await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
      await p.reload();
-     if(!phoneFirst){await expect(wa).toBeVisible();await wa.click();}
+     await expect(wa).toBeVisible();await wa.click();
      await card.getByLabel('WhatsApp number').fill('9876543210');
      await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
      assert.equal(calls.filter(c=>c.endpoint==='otp').length,2,'Reload or back bypassed browser cooldown');
@@ -1542,12 +1569,10 @@ try {
        return r.fallback();
      });
      const p=await open(ctx,'login/#whatsapp-test');p.on('pageerror',e=>errors.push(e.message));
-     const card=p.locator('.login-layout .auth-card'),wa=card.getByRole('button',{name:'Continue with WhatsApp'});
+     const card=p.locator('.login-layout .auth-card'),wa=card.getByRole('button',{name:'Log in with WhatsApp'});
      await p.waitForLoadState('networkidle');
-     if(!await card.locator('.login-phone-first').isVisible()){
-       if(!await wa.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1');return}
-       await wa.click();
-     }
+     if(!await wa.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1');return}
+     await wa.click();
      await card.getByLabel('WhatsApp number').fill(phone.slice(2));
      await card.getByRole('button',{name:/^(Get my code on WhatsApp|Send WhatsApp code)$/}).click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
@@ -2046,6 +2071,8 @@ try {
        if(marker==='login'){
          await p.waitForLoadState('networkidle');
          await expect(root.locator('.login-intro')).toBeVisible();
+         const emailToggle=root.getByRole('button',{name:'Log in with email instead',exact:true});
+         if(await emailToggle.isVisible()) await emailToggle.click();
          await root.getByRole('tab',{name:'Sign up'}).click();
          await expect(root.getByRole('button',{name:/Create account/})).toBeVisible();
          await root.getByRole('button',{name:'Show password'}).click();
@@ -2207,15 +2234,16 @@ try {
     await expect(p.getByText('Log in to view your booking history',{exact:true})).toBeVisible();
    } finally {await ctx.close()}
  });
- await check('login form and single introduction are immediately available at mobile and desktop widths',async()=>{
+ await check('login methods and email signup are immediately available at mobile and desktop widths',async()=>{
    for(const width of [390,1366]){
     const ctx=await context(width);
     try{
      const p=await open(ctx,'login/');
-     await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
      await expect(p.locator('.login-intro:visible')).toHaveCount(1);
-     await expect(p.locator('.login-intro:visible')).toContainText('Request seats, manage your plans and view your passes.');
+     const toggle=p.getByRole('button',{name:'Log in with email instead',exact:true});
+     if(await toggle.isVisible()) await toggle.click();
+     await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}
