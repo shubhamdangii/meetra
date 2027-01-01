@@ -153,6 +153,7 @@ export default function LoginPage() {
                 <p className="login-intro">Use WhatsApp to sign in or create an account.</p>
                 <WhatsAppOtp compact />
                 {CONFIG.loginWithGoogle && <button className="provider provider-google" type="button" disabled={busy} onClick={google}><GoogleIcon /> Continue with Google</button>}
+                <div className="login-email-divider" aria-hidden="true">or</div>
                 <button className="linkish login-email-toggle" type="button" aria-expanded={emailOpen} aria-controls="phone-email-login" onClick={() => setEmailOpen(open => !open)}>{emailOpen ? "Hide email sign-in" : "Use email instead"}</button>
                 <div id="phone-email-login" hidden={!emailOpen}><EmailBox /></div>
                 {msg && <p className="form-msg err" role="status">{msg}</p>}

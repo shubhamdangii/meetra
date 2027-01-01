@@ -180,14 +180,53 @@
 }
 
 @media (max-width:767px) {
+  #main .auth-wrap.login-layout .auth-card:has(.login-phone-first) {
+    padding:clamp(18px,5.5vw,28px);
+    border-color:#dce5ef;
+    border-radius:26px;
+    box-shadow:0 16px 40px -32px #17365c70;
+  }
+  .login-phone-first {
+    font-family:var(--font-body),system-ui,sans-serif;
+    letter-spacing:normal;
+  }
+  .login-phone-first .login-brand-mobile {justify-content:flex-start;margin-bottom:6px}
   .login-layout .auth-card .login-phone-first :is(h1,.login-intro) {text-align:left}
-  .login-phone-first .login-intro {margin-bottom:16px}
-  .login-phone-first .wa-otp-form {gap:10px;margin-top:0}
-  .login-phone-first .wa-otp-form .field {margin:0}
-  .login-phone-first .wa-otp-form .phone-row {border-color:#778fa9;border-radius:12px}
-  .login-phone-first .wa-otp-form .btn {min-height:48px;border-radius:24px}
-  .login-phone-first .login-phone-note {margin:0;line-height:1.4}
+  .login-layout .auth-card .login-phone-first h1 {
+    font-family:var(--font-display),system-ui,sans-serif;
+    font-size:clamp(29px,8vw,36px);font-weight:800;letter-spacing:-.045em;
+    line-height:1.1;margin-bottom:8px;
+  }
+  .login-layout .auth-card .login-phone-first .login-intro {
+    font-size:14px;line-height:1.5;margin-bottom:22px;
+  }
+  .login-phone-first .wa-otp-form {gap:12px;margin-top:0}
+  .login-phone-first .wa-otp-form .field {margin:0;gap:8px}
+  .login-phone-first .wa-otp-form label {font-size:14px;font-weight:700}
+  .login-phone-first .wa-otp-form .phone-row {
+    min-height:54px;background:#fff;border-color:#aabbd0;border-radius:16px;
+    overflow:hidden;box-shadow:0 1px 2px #17365c0a;
+  }
+  .login-phone-first .phone-row:focus-within {outline:2px solid #2d65ad;outline-offset:2px}
+  .login-phone-first .wa-otp-form .btn {
+    min-height:54px;border-radius:999px;padding-inline:14px;
+    font-weight:750;white-space:normal;
+  }
+  .login-phone-first .wa-otp-form .btn-ink {background:#234a85;box-shadow:0 8px 20px #234a852e}
+  .login-phone-first .wa-otp-form .btn-ink:hover:not(:disabled) {background:#17365c}
+  .login-phone-first .login-phone-note {margin:0;font-size:12px;line-height:1.5}
   .login-phone-first .form-msg:empty {display:none}
-  .login-phone-first .provider-google {margin-top:14px;width:100%}
-  .login-layout .login-phone-first .login-email-toggle {display:block;margin:8px auto 0;font-weight:750;text-decoration:none}
+  #main .login-layout .auth-card .login-phone-first .provider-google {
+    margin-top:18px;width:100%;min-height:54px;border-radius:999px;
+    border-color:#b6c7dd;color:#234a85;
+  }
+  .login-phone-first .login-email-divider {
+    display:flex;align-items:center;gap:12px;margin:16px 0 0;
+    color:var(--muted);font-size:12px;
+  }
+  .login-phone-first .login-email-divider::before,
+  .login-phone-first .login-email-divider::after {content:"";flex:1;border-top:1px solid var(--bd)}
+  .login-layout .login-phone-first .login-email-toggle {
+    display:block;margin:2px auto 0;font-size:14px;font-weight:750;text-decoration:none;
+  }
 }
