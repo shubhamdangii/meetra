@@ -446,6 +446,10 @@
   body:has(.plan-sheet) #main + footer.site-footer:has(.foot-grid),
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer:has(.foot-grid) {
     background-color:#edf5fc;background-image:linear-gradient(145deg,#f8fcff 0%,#edf5fc 60%,#e1effb 100%);
+  }
+  body:has(.plan-sheet) #main + footer.site-footer:has(.foot-grid),
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer:has(.foot-grid),
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer {
     border-top:1px solid #d1e1f3;
   }
   /* Match the already-approved homepage footer, without disturbing wider or
@@ -454,7 +458,7 @@
     --olive:#234a85;--footer-text:#254867;--footer-heading:#234a85;
     --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
     color:#254867;padding-top:24px;
-    border-top:1px solid #d1e1f3;font-family:var(--mg-m-body);
+    font-family:var(--mg-m-body);
   }
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-wave,.wordmark) {display:none}
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer > .wrap::before {
