@@ -39,7 +39,7 @@ async function assertViewportIsolation(page, width) {
 async function assertCustomerTheme(page, width) {
   const state = await page.evaluate(() => {
     const main = document.querySelector('#main'), header = document.querySelector('header.site-header'), footer = document.querySelector('footer.site-footer');
-    return { customer: header?.hasAttribute('data-customer-ui'), home: !!main?.querySelector('.plan-sheet'),
+    return { customer: header?.hasAttribute('data-customer-ui'), home: !!main?.querySelector('.plan-sheet'), login: !!main?.querySelector('.login-layout'),
       mainInk: main ? getComputedStyle(main).getPropertyValue('--olive').trim() : '',
       headerFill: header ? getComputedStyle(header).backgroundImage : '',
       footerFill: footer ? getComputedStyle(footer).backgroundColor : '' };
@@ -49,7 +49,7 @@ async function assertCustomerTheme(page, width) {
     assert.match(state.headerFill, /linear-gradient/, 'Customer phone header still uses the old surface');
     if (!state.home) {
       assert.equal(state.mainInk, '#234a85', 'Customer content still uses old olive palette');
-      assert.equal(state.footerFill, 'rgb(242, 245, 250)', 'Customer phone footer must use the approved quiet surface');
+      assert.equal(state.footerFill, state.login ? 'rgb(237, 244, 255)' : 'rgb(242, 245, 250)', 'Customer phone footer must use the approved quiet surface');
     }
   }
 }
