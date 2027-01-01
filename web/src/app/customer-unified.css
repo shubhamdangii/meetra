@@ -320,6 +320,7 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
 /* Role routes keep their own navigation and security controls. */
 .welcome-card .welcome-brand {display:flex;justify-content:center;margin-bottom:8px}
 body:has(header[data-customer-theme="host"]) :is(.hd,.tabbar),
+body:has(header[data-customer-theme="profile"]) .tabbar,
 body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-security-dialog,.tabbar) {
   --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
   --sun:#dceeff;--neon:#dceeff;--bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;
@@ -359,14 +360,14 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
   background:#f6f9fd;border-color:#dce4ef;
 }
 @media(max-width:767px) {
-  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) {
+  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) {
     background:#153457;border:1px solid #2d5282;box-shadow:0 8px 24px #15345730;
   }
-  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a,
-  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
+  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a,
+  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
     color:#edf5ff;
   }
-  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a.active {
+  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.active {
     background:#dcecff;color:#153457;
   }
 }

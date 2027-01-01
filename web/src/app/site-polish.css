@@ -1,4 +1,4 @@
-/* Shared page rhythm and navigation. Keep the olive / neon palette and the existing content widths. */
+/* Shared page rhythm and navigation. */
 html { scroll-padding-top:84px }
 body :where(a, button, summary, input, textarea, select):focus-visible {
   outline:3px solid #ad185c; outline-offset:3px;
@@ -7,8 +7,8 @@ body :where(a, button, summary, input, textarea, select):focus-visible {
   min-height:44px; box-shadow:none;
 }
 .site-header .nav-right .city-btn {
-  max-width:290px; gap:6px; border:1px solid #d7dfc7; background:#f7f9f0;
-  color:#304404; font-weight:700; letter-spacing:0; padding-inline:12px;
+  max-width:290px; gap:6px; border:1px solid #dce4ef; background:#f2f7fc;
+  color:#234a85; font-weight:700; letter-spacing:0; padding-inline:12px;
 }
 .site-header .nav .city-select { max-width:290px }
 .site-header .nav-links :is(a,button) { min-height:44px }
@@ -106,7 +106,7 @@ main .landing-below .laptop-filters button:not([aria-pressed=true]) {background:
   main .profile-jump a {flex:1;padding-inline:6px;font-size:13px}
 }
 @media (hover:hover){
-  main .profile-jump a:hover,.site-header .nav-right .city-btn:hover,.mg-city-dialog .mg-city-card:hover {background:#eff5dc; border-color:#9eaf7d}
+  main .profile-jump a:hover,.site-header .nav-right .city-btn:hover,.mg-city-dialog .mg-city-card:hover {background:#eaf2fc; border-color:#97b1d0}
 }
 main .explore .x-quick-dates.x-category-quick {margin:8px 0 0;scroll-snap-type:x proximity;scroll-padding-inline:4px}
 main .explore .x-category-quick .x-quick-date {scroll-snap-align:start}

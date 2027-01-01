@@ -58,5 +58,24 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
     });
   }
+  for(const width of [390,768,1366]) await check('Merchant website disclosures at '+width+'px',async()=>{
+    const ctx=await context(width,width<768,width<768);try{
+      for(const route of ['contact/','terms/','about/','privacy/','delivery/','refunds/']){
+        const p=await open(ctx,route);const main=p.locator('#main');
+        await expect(main).toBeVisible();
+        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Legal page must fit viewport');
+        if(['contact/','terms/','about/'].includes(route)){
+          await expect(main).toContainText('Minglos and its team organise and host their own events.');
+          await expect(main).toContainText('settles with that host later');
+        }
+        if(route==='contact/') {await expect(main).toContainText('Customer support hours: 9 AM to 9 PM IST.');await expect(main.locator('a[href="tel:+918398822403"]')).toBeVisible();}
+        if(route==='terms/') await expect(main.getByRole('link',{name:'event listing'})).toBeVisible();
+        if(route==='privacy/') await expect(main.getByRole('link',{name:'registered business details and customer support'})).toBeVisible();
+        if(route==='delivery/') await expect(main).toContainText('once the booking is confirmed and any required payment is verified');
+        if(route==='refunds/') await expect(main).toContainText('Past event-specific policy: BollyTech, Bhilwara (26 December 2026 only).');
+        await shot(p,'merchant-'+route.replace('/',''),width);await p.close();
+      }
+    }finally{await ctx.close()}
+  });
   await check('Simple customer public operator and certificate identity at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham Dangi');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await expect(p.locator('footer')).toContainText('08GQAPD3586E1ZW');if(path==='contact/'||path==='terms/'){const identity=p.getByRole('region',{name:'Registered business details'});await expect(identity).toContainText('Minglos');await expect(identity).toContainText('Shubham Dangi');await expect(identity).toContainText('Proprietorship');await expect(identity).toContainText('08GQAPD3586E1ZW');await expect(identity).toContainText('Bhilwara, Rajasthan 311001');}await p.close()}}finally{await ctx.close()}});
 }

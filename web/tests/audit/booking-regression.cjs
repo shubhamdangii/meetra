@@ -1088,14 +1088,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(s.writes.length).toBe(0);
    } finally {await close(f);}
  });
- await check('login sends members with missing contact details to focused form',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+ for(const width of [390,1440]) await check('login sends members with missing contact details to focused form at '+width,async()=>{
+   const f=await fixture({width,touch:width<768}),{page:p,state:s}=f;
    try {
      s.private[0].phone=null;
      await p.goto(base+'/login/');
      await expect(p).toHaveURL(/profile\/\?contact=1/);
      await expect(p.getByRole('heading',{name:'Contact details'})).toBeVisible();
      await expect(p.getByRole('button',{name:'Skip for now'})).toHaveCount(0);
+     await expect(p.locator('header.site-header')).toHaveAttribute('data-customer-theme','profile');
+     await expect(p.getByRole('button',{name:'Save and continue'})).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await p.getByRole('textbox',{name:/WhatsApp number/}).focus();
+     await expect(p.locator('.welcome-card .phone-row')).toHaveCSS('border-top-color','rgb(35, 74, 133)');
+     if(process.env.CONTACT_QA_SCREENSHOTS)await p.screenshot({path:path.join(process.env.CONTACT_QA_SCREENSHOTS,`profile-contact-${width}.png`),animations:'disabled',scale:'css'});
    }finally{await close(f);}
  });
  await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');await close(f)});
@@ -1513,17 +1518,17 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page).toHaveURL(/events\/$/);
    await close(f);
  });
- for(const width of [320,390,768,1366]) await check(`Footer nimbu-mirchi stays to the right and swings at ${width}`,async()=>{
+ for(const width of [320,390,768,1366]) await check(`Footer has a continuous blue fade at ${width}`,async()=>{
    const f = await fixture({width,touch:width<700,logged:false});
    const {page} = f;
    await page.emulateMedia({reducedMotion:'no-preference'});
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const footer=page.getByRole('contentinfo');
-   await expect(footer).toHaveCSS('background-color','rgb(48, 68, 4)');
+   await expect(footer.locator('.foot-wave')).toHaveCount(0);
+   await expect(footer).toHaveCSS('border-top-width','0px');
+   expect(await footer.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).toMatch(/^linear-gradient/);
    if (width >= 1024) {
-     await expect(footer.locator('.foot-wave')).toBeVisible();
-     await expect(footer.locator('.foot-wave')).toHaveCSS('animation-name','footer-wave-float');
      await expect(footer.locator('.wordmark')).toBeVisible();
    }
    if(width>=601) {

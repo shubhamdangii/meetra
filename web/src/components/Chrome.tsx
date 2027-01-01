@@ -693,7 +693,8 @@ export function Header() {
   const customerUi = !team && !/^\/(admin|host-profile)(?:\/|$)/.test(path ?? "");
   // Workspace routes share brand colours without changing role navigation.
   const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
-  const customerTheme = !team || workspace ? (path?.split("/")[1] || "home") : undefined;
+  const routeTheme = path?.split("/")[1] || "home";
+  const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
   const [desktop, setDesktop] = useState(false);

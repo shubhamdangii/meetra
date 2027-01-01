@@ -1,5 +1,5 @@
 /* Member-facing surfaces only. Keep booking bar visibility and safe-area offsets intact. */
-:root { --mg-lift:0 5px 18px rgba(45,65,9,.075); --mg-hair:#dae2cf; }
+:root { --mg-lift:0 5px 18px #15345714; --mg-hair:#dce4ef; }
 main article.card:has(.event-card-heading) { box-shadow:var(--mg-lift); border-color:var(--mg-hair); }
 main article.card .event-card-heading h3 { letter-spacing:-.025em; line-height:1.24; }
 main article.card .card-place { color:#516437; }
@@ -11,8 +11,8 @@ main article.card .poster { overflow:hidden; }
 @media(min-width:981px) { main .grid:not(.x-grid) article.card:not(.card-closed) .poster:has(img) { aspect-ratio: 10/9; } }
 .site-header .nav-links a[aria-current=page] { font-weight:800; }
 .site-header .nav-links .nav-pill { box-shadow:inset 0 0 0 1px #30440420; }
-.tabbar a.active:not(.tab-big) .tab-bg { background:#ebf6be; box-shadow:inset 0 0 0 1px #30440424; }
-.tabbar a.active:not(.tab-big) { color:#263c07; font-weight:800; }
+.tabbar a.active:not(.tab-big) .tab-bg { background:#dcecff; box-shadow:inset 0 0 0 1px #234a8524; }
+.tabbar a.active:not(.tab-big) { color:#153457; font-weight:800; }
 .account-menu .nt-count { background:#ae1451; color:white; padding:2px 7px; min-width:21px; border-radius:20px; text-align:center; font-variant-numeric:tabular-nums; }
 main .pf.pf-premium .pf-top { background:linear-gradient(115deg,#f0f6d8,#fbfcf4 72%); border-color:#cfdbb8; box-shadow:var(--mg-lift); }
 .pf.pf-premium .pf-av { outline:3px solid white; box-shadow:0 0 0 5px #ccdbab; }
@@ -105,12 +105,12 @@ main .who-coming .faces-row { row-gap:8px; }
 .mg-memory-tools a{display:flex;align-items:center;min-height:44px;padding-inline:12px;background:#f3ff25;color:#263806;border-radius:24px;font-weight:750;text-decoration:none}
 @media(max-height:480px){.lightbox.mg-memory-view{padding-top:8px;padding-inline:66px}.mg-memory-view figure figcaption{max-height:3.6em;font-size:12px}}
 
-/* Shared interaction styles. Keep the original layout and brand colours. */
+/* Shared interaction styles. */
 body :is(.btn,.sheet-item,.tabbar a,.admin-v2-nav button,.hs-tabs button,.yp-tabs button) {
   touch-action:manipulation;
 }
 body :is(a,button,summary,[role=button]):focus-visible {
-  outline:3px solid #284407;
+  outline:3px solid #234a85;
   outline-offset:2px;
   box-shadow:0 0 0 6px white;
 }
@@ -119,7 +119,7 @@ body button[aria-busy=true] { cursor:progress; }
 body .mg-menu-sheet .sheet-item[aria-current=page],
 body .admin-v2-nav button.on,
 body .account-menu .current {
-  background:#eaf4ce; color:#263c07; box-shadow:inset 4px 0 #547525;
+  background:#eaf2fc; color:#153457; box-shadow:inset 4px 0 #668bc0;
 }
 body :is(.account-menu,.mg-menu-sheet,.admin-v2-nav) { overscroll-behavior-y:contain; }
 body .foot-bottom a { text-decoration:underline; text-underline-offset:4px; }
@@ -135,8 +135,10 @@ main .hs-stats strong { letter-spacing:-.035em; }
 main :is(.hs-next,.hs-guests,.hs-event-filters) { box-shadow:var(--mg-lift); }
 main .admin-v2-description { line-height:1.55; max-width:68ch; }
 main .field :is(input,textarea,select):focus {
-  border-color:#496419; box-shadow:0 0 0 3px #739b3438;
+  border-color:#234a85; box-shadow:0 0 0 3px #234a8526;
 }
+main .welcome-card .phone-row:focus-within {border-color:#234a85;box-shadow:0 0 0 3px #234a8526}
+main .welcome-card .phone-row input:focus {border:0;box-shadow:none;outline:0}
 main .field :is(input,textarea,select):is([aria-invalid=true],:user-invalid) {
   border-color:#ad164d; box-shadow:0 0 0 3px #ad164d18;
 }
