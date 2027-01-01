@@ -59,6 +59,7 @@ body:has(header[data-customer-theme]) #main :is(.profile-jump,.mg-game-discovery
   border-color:#dce4ef;background:#f1f4f9;color:#435d7a;
 }
 body:has(header[data-customer-theme]) #main :is(.profile-jump a,.hp2-h span,.hp2-ini,.hp2-av) {background:#edf5ff;color:#234a85;border-color:#dce4ef}
+body:has(header[data-customer-theme]) #main .santa .santa-del {color:#c8195f}
 body:has(header[data-customer-theme]) #main .hp2-cover {background:#dceeff}
 body:has(header[data-customer-theme]) #main .hp2-sum {background:#234a85;color:#fff}
 body:has(header[data-customer-theme]) #main .hp2-sum :is(small,.hp-dist span) {color:#dfebfa}
