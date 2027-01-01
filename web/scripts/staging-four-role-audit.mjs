@@ -33,6 +33,10 @@ async function login(role,slug){
  let phase='navigate';
  try{
    await page.goto(base+'login/',{waitUntil:'domcontentloaded'});
+   phase='choose_email';
+   const chooseEmail=page.getByRole('button',{name:'Log in with email instead',exact:true});
+   await chooseEmail.or(page.locator('#em')).first().waitFor({state:'visible'});
+   if(await chooseEmail.isVisible())await chooseEmail.click();
    phase='fill';await page.locator('#em').fill(email);await page.locator('#pw').fill(pw);
    phase='submit';await page.getByRole('button',{name:/^Log in/}).last().click();
    phase='session_wait';await page.waitForFunction(k=>{try{return !!JSON.parse(localStorage.getItem(k)||'null')?.access_token}catch{return false}},storageKey,{timeout:25000});

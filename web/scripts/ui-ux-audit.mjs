@@ -1323,13 +1323,23 @@ try {
      const card=p.locator('.login-layout .auth-card');
      await p.waitForLoadState('networkidle');
      await expect(card.getByRole('heading',{name:/^(Sign in|Log in or sign up)$/})).toBeVisible({timeout:15000});
-     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     const emailToggle=card.getByRole('button',{name:'Log in with email instead',exact:true});
      if(width<768){
        const logo=card.locator('.login-brand-mobile [data-minglos-wordmark]:visible');
        await expect(logo).toHaveCSS('color','rgb(45, 101, 173)');
        await expect(logo.locator('path[fill="#FFD23B"]')).toBeVisible();
      }
-     if(await emailToggle.isVisible()) await emailToggle.click();
+     if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
+     for(const provider of await card.locator('.login-providers .provider').all()){
+       await expect(provider).toBeVisible();
+       assert.ok((await provider.boundingBox()).height>=44,'Provider tap target too short');
+     }
+     if(local){
+       await expect(card.locator('.login-choice button')).toHaveText(['Continue with WhatsApp','Continue with Google','Log in with email instead']);
+       await expect(card.locator('input')).toHaveCount(0);
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/methods-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
+     }
+     await emailToggle.click();
      if(width<768) await expect(card.locator('.login-brand-mobile [data-minglos-wordmark]:visible')).toHaveCSS('color','rgb(45, 101, 173)');
      await expect(card.locator('.login-intro')).toHaveCount(1);
      await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
@@ -1355,11 +1365,6 @@ try {
      await expect(card.getByRole('tab',{name:'Log in',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
      await expect(card.getByRole('link',{name:'terms',exact:true})).toHaveAttribute('href',u.pathname+'about/#terms');
      await expect(card.getByRole('link',{name:'house rules',exact:true})).toHaveAttribute('href',u.pathname+'safety/');
-     if(local) await expect(card.getByRole('button',{name:'Continue with Google'})).toBeVisible();
-     for(const provider of await card.locator('.login-providers .provider').all()){
-       await expect(provider).toBeVisible();
-       assert.ok((await provider.boundingBox()).height>=44,'Provider tap target too short');
-     }
      const email=card.getByLabel('Email',{exact:true});
      const password=card.getByLabel('Password',{exact:true});
      const login=card.getByRole('button',{name:'Log in →',exact:true});
@@ -1423,7 +1428,7 @@ try {
      const p=await open(ctx,'login/');
      const card=p.locator('.login-layout .auth-card');
      await p.waitForLoadState('networkidle');
-     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     const emailToggle=card.getByRole('button',{name:'Log in with email instead',exact:true});
      if(await emailToggle.isVisible()) await emailToggle.click();
      await card.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
      await card.getByLabel('Password',{exact:true}).fill('fixture-password');
@@ -2042,6 +2047,7 @@ try {
        if(marker==='login'){
          await p.waitForLoadState('networkidle');
          await expect(root.locator('.login-intro')).toBeVisible();
+         await root.getByRole('button',{name:'Log in with email instead'}).click();
          await root.getByRole('tab',{name:'Sign up'}).click();
          await expect(root.getByRole('button',{name:/Create account/})).toBeVisible();
          await root.getByRole('button',{name:'Show password'}).click();
@@ -2208,10 +2214,11 @@ try {
     const ctx=await context(width);
     try{
      const p=await open(ctx,'login/');
+     await p.getByRole('button',{name:'Log in with email instead'}).click();
      await expect(p.getByRole('button',{name:'Log in →',exact:true})).toBeVisible({timeout:15000});
      await expect(p.locator('.auth-card')).toHaveCSS('opacity','1');
      await expect(p.locator('.login-intro:visible')).toHaveCount(1);
-     await expect(p.locator('.login-intro:visible')).toContainText('Request seats, manage your plans and view your passes.');
+     await expect(p.locator('.login-intro:visible')).toContainText('Use your email to log in or create an account.');
      await p.getByRole('tab',{name:'Sign up'}).click();
      await expect(p.getByRole('button',{name:/Create account/})).toBeVisible();
     }finally{await ctx.close()}

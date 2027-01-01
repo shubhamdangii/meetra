@@ -31,22 +31,20 @@ export default function LoginPage() {
   const router = useRouter();
   const params = useSearchParams();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
-  const [waOpen, setWaOpen] = useState(false);
-  const [phoneLayout, setPhoneLayout] = useState(false);
-  const [emailOpen, setEmailOpen] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 767px)");
-    const update = () => setPhoneLayout(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
+  const [method, setMethod] = useState<"choose" | "whatsapp" | "email">("choose");
+  const emailOpen = method === "email";
+  const emailButton = useRef<HTMLButtonElement>(null);
+  const waButton = useRef<HTMLButtonElement>(null);
+  function chooseMethod() {
+    const previous = method;
+    setMethod("choose");
+    requestAnimationFrame(() => (previous === "email" ? emailButton : waButton).current?.focus());
+  }
 
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";   // came back from a "reset password" email
   const showWa = CONFIG.loginWithWhatsApp;
-  const inlineWhatsApp = phoneLayout && showWa && auth.enabled;
 
   // Already logged in → go on, exactly once. (Running again when the profile loaded used to throw away
   // the saved "next" page and bounce people to /profile/ instead of back to the plan they were booking.)
@@ -146,36 +144,31 @@ export default function LoginPage() {
               <motion.section key="reset" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
               </motion.section>
-            ) : inlineWhatsApp ? (
-              <section key="phone-sign-in" className="login-phone-first">
-                <div className="login-brand-mark login-brand-mobile"><SplitWordmark animated={false} /></div>
-                <h1>Sign in</h1>
-                <p className="login-intro">Use WhatsApp to sign in or create an account.</p>
-                <WhatsAppOtp compact />
-                {CONFIG.loginWithGoogle && <button className="provider provider-google" type="button" disabled={busy} onClick={google}><GoogleIcon /> Continue with Google</button>}
-                <div className="login-email-divider" aria-hidden="true">or</div>
-                <button className="linkish login-email-toggle" type="button" aria-expanded={emailOpen} aria-controls="phone-email-login" onClick={() => setEmailOpen(open => !open)}>{emailOpen ? "Hide email sign-in" : "Use email instead"}</button>
-                <div id="phone-email-login" hidden={!emailOpen}><EmailBox /></div>
-                {msg && <p className="form-msg err" role="status">{msg}</p>}
+            ) : method === "whatsapp" && showWa ? (
+              <section key="wa" className="login-wa-step">
+                <WhatsAppOtp onBack={chooseMethod} />
               </section>
-            ) : !waOpen ? (
-              <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+            ) : (
+              <section key="choose" className="login-choice">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img className="brand-auth-mark login-brand-mark login-brand-desktop" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp?v=4`} alt="" width={150} height={150} />
                 <div className="login-brand-mark login-brand-mobile"><SplitWordmark animated={false} /></div>
                 <h1>Log in or sign up</h1>
-                <p className="login-intro">Request seats, manage your plans and view your passes.</p>
-                {CONFIG.loginWithGoogle && <div className="login-providers">
-                  {CONFIG.loginWithGoogle && <motion.button whileTap={{ scale: 0.97 }} className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</motion.button>}
+                <p className="login-intro">{emailOpen ? "Use your email to log in or create an account." : "One account for your meetups and passes."}</p>
+                {!emailOpen && (showWa || CONFIG.loginWithGoogle) && <div className="login-providers">
+                  {showWa && <button ref={waButton} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={() => { setMsg(""); setMethod("whatsapp"); }}><WaIcon /> Continue with WhatsApp</button>}
+                  {CONFIG.loginWithGoogle && <button className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</button>}
                 </div>}
-                {auth.enabled && <>{CONFIG.loginWithGoogle && <div className="or">or use email</div>}<EmailBox /></>}
-                {showWa && <motion.button whileTap={{ scale: 0.97 }} className="provider wa login-whatsapp-alternative" type="button" disabled={!auth.enabled || busy} onClick={() => { setMsg(""); setWaOpen(true); }}><WaIcon /> Continue with WhatsApp</motion.button>}
-                <p className="form-msg err" role="status">{msg}</p>
-              </motion.section>
-            ) : (
-              <motion.section key="wa" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-                <WhatsAppOtp onBack={() => setWaOpen(false)} />
-              </motion.section>
+                {auth.enabled && (showWa || CONFIG.loginWithGoogle) && !emailOpen && <>
+                  <div className="login-email-divider" aria-hidden="true">or</div>
+                  <button className="login-email-toggle" type="button" ref={emailButton} disabled={busy} onClick={() => { setMsg(""); setMethod("email"); }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" /></svg>
+                    Log in with email instead
+                  </button>
+                </>}
+                {auth.enabled && (emailOpen || (!showWa && !CONFIG.loginWithGoogle)) && <EmailBox onBack={emailOpen ? chooseMethod : undefined} />}
+                {msg && <p className="form-msg err" role="status">{msg}</p>}
+              </section>
             )}
           </AnimatePresence>
           <p className="fine login-legal">
@@ -190,7 +183,7 @@ export default function LoginPage() {
 }
 
 /* Supabase issues and verifies the code. The signed staging Auth hook delivers it via Renflair. */
-function WhatsAppOtp({ onBack, compact = false }: { onBack?: () => void; compact?: boolean }) {
+function WhatsAppOtp({ onBack }: { onBack: () => void }) {
   const auth = useAuth();
   const [phone, setPhone] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -229,18 +222,17 @@ function WhatsAppOtp({ onBack, compact = false }: { onBack?: () => void; compact
     finally { lock.current = false; setBusy(false); }
   }
   return <>
-    {!compact && <h1>Log in with WhatsApp</h1>}
+      <h1>Log in with WhatsApp</h1>
     {!sentTo ? <>
-      {!compact && <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>}
+      <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>
       <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void send(); }} noValidate>
-        <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
-        {!compact && <p className="fine">New to Minglos? Verify your number to create an account. Already use Google or email? Verify your WhatsApp number in Profile first to keep your existing plans.</p>}
-        <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : compact ? "Get my code on WhatsApp" : "Send WhatsApp code"}</button>
-        {compact && <p className="fine login-phone-note">We’ll send a 6-digit code. Use your verified number to keep your existing plans.</p>}
+        <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" autoFocus type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
+      <p className="fine">New to Minglos? Verify your number to create an account. Already use Google or email? Verify your WhatsApp number in Profile first to keep your existing plans.</p>
+        <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : "Send WhatsApp code"}</button>
       </form>
     </> : <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void verify(); }} noValidate>
       <p className="login-intro">We sent a code to <b>+91 ••••••{sentTo.slice(-4)}</b>. Enter it to continue.</p>
-      <div className="field"><label htmlFor="wa-otp">Verification code</label><input id="wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={token} disabled={busy} onChange={e => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+      <div className="field"><label htmlFor="wa-otp">Verification code</label><input id="wa-otp" autoFocus className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={token} disabled={busy} onChange={e => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
       <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Please wait…" : "Verify and continue"}</button>
       <div className="login-wa-actions"><button className="linkish" type="button" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `Resend in ${wait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={busy} onClick={() => { setSentTo(null); setToken(""); setNote(""); }}>Change number</button></div>
     </form>}
@@ -251,7 +243,7 @@ function WhatsAppOtp({ onBack, compact = false }: { onBack?: () => void; compact
 
 /* ---------- email + password: log in, sign up, forgot password ---------- */
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
-function EmailBox() {
+function EmailBox({ onBack }: { onBack?: () => void }) {
   const auth = useAuth();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [show, setShow] = useState(false); const [adult, setAdult] = useState(false);
@@ -290,7 +282,7 @@ function EmailBox() {
         <button key={m} type="button" disabled={busy} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => { setMode(m); setNote(null); }}>{l}</button>
       ))}</div>}
       {mode === "forgot" && <p className="login-reset-copy"><b>Reset your password.</b> We&apos;ll email you a link.</p>}
-      <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
+      <div className="field"><label htmlFor="em">Email</label><input id="em" autoFocus={!!onBack} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
       {mode !== "forgot" && <div className="field"><label htmlFor="pw">Password</label>
         <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
           <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div></div>}
@@ -299,6 +291,7 @@ function EmailBox() {
       <motion.button whileTap={{ scale: 0.97 }} className="btn btn-ink btn-block" type="submit" disabled={busy}>
         {busy ? "Please wait…" : mode === "login" ? "Log in →" : mode === "signup" ? "Create account →" : "Send reset link →"}
       </motion.button>
+      {onBack && mode !== "forgot" && <button type="button" className="linkish login-method-back" disabled={busy} onClick={onBack}>Other login options</button>}
       {mode === "forgot" && <p className="login-email-actions"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("login"); setNote(null); }}>← Back to log in</button></p>}
       {note && <p className={`form-msg ${note.ok ? "ok" : "err"}`} role="status">{note.t}</p>}
     </form>

@@ -1,3 +1,4 @@
+import { BUSINESS } from '../src/lib/business.ts';
 // Read-only UI regressions for Shubham's simpler customer interface.
 export async function runSimpleCustomerChecks({check,context,open,expect,assert}) {
   const shot=async(p,name,width)=>{if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-customer-'+name+'-'+width+'.png',animations:'disabled',scale:'css'});};
@@ -18,17 +19,23 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
     });
     await run('no hanging gift',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main #deck')).toBeVisible();await shot(p,'home',width);await expect(p.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0)});
     await run('no random scroll popup',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main [data-ticket-card="week"]').first()).toBeVisible();await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(1200);await expect(p.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true})).toHaveCount(0);await expect(p.locator('dialog[open]')).toHaveCount(0)});
-    await run('WhatsApp first with expandable email login',async ctx=>{
-      const p=await open(ctx,'login/');const card=p.locator('.login-phone-first');
-      const phone=card.getByLabel('WhatsApp number'),send=card.getByRole('button',{name:'Get my code on WhatsApp',exact:true});
-      const toggle=card.getByRole('button',{name:'Use email instead',exact:true});
-      await expect(phone).toBeVisible();await expect(send).toBeVisible();
-      await expect(send).toHaveCSS('border-top-left-radius','999px');
-      await expect(card.locator('.email-box')).toBeHidden();
-      assert.ok((await send.boundingBox()).y<(await toggle.boundingBox()).y,'WhatsApp must come before email');
+    await run('WhatsApp, Google and email in order',async ctx=>{
+      const p=await open(ctx,'login/'),card=p.locator('.login-layout .auth-card');
+      await p.waitForLoadState('networkidle');
+      const wa=card.getByRole('button',{name:'Continue with WhatsApp'});
+      const google=card.getByRole('button',{name:'Continue with Google'});
+      const toggle=card.getByRole('button',{name:'Log in with email instead'});
+      await expect(wa).toBeVisible();await expect(google).toBeVisible();await expect(toggle).toBeVisible();
+      await expect(card.locator('input')).toHaveCount(0);
+      const boxes=await Promise.all([wa,google,toggle].map(b=>b.boundingBox()));
+      assert.ok(boxes.every(b=>b.height>=44)&&boxes[0].y<boxes[1].y&&boxes[1].y<boxes[2].y);
       await shot(p,'login',width);
+      await wa.tap();await expect(card.getByLabel('WhatsApp number')).toBeVisible();
+      await expect(card.getByRole('button',{name:'Send WhatsApp code'})).toHaveCSS('border-top-left-radius','999px');
+      await card.getByRole('button',{name:'Back',exact:true}).tap();
       await toggle.tap();await expect(card.getByLabel('Email',{exact:true})).toBeVisible();
       await shot(p,'login-email',width);
+      await card.getByRole('button',{name:'Other login options'}).tap();await expect(wa).toBeVisible();
     });
     await run('current login menu',async ctx=>{
       const p=await open(ctx,'login/');await p.waitForLoadState('networkidle');await p.locator('header').getByRole('button',{name:'Menu',exact:true}).tap();const dialog=p.getByRole('dialog',{name:'More',exact:true});await expect(dialog).toBeVisible();await shot(p,'login-menu',width);
@@ -52,5 +59,5 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
     });
   }
-  await check('Simple customer public operator and certificate identity at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham Dangi');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await expect(p.locator('footer')).toContainText('08GQAPD3586E1ZW');if(path==='contact/'||path==='terms/'){const identity=p.getByRole('region',{name:'Registered business details'});await expect(identity).toContainText('Minglos');await expect(identity).toContainText('Shubham Dangi');await expect(identity).toContainText('Proprietorship');await expect(identity).toContainText('08GQAPD3586E1ZW');await expect(identity).toContainText('Bhilwara, Rajasthan 311001');}await p.close()}}finally{await ctx.close()}});
+  await check('Simple customer public operator and certificate identity at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText(`operated by ${BUSINESS.legalName}`);await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await expect(p.locator('footer')).toContainText(BUSINESS.gstin);if(path==='contact/'||path==='terms/'){const identity=p.getByRole('region',{name:'Registered business details'});await expect(identity).toContainText(BUSINESS.tradeName);await expect(identity).toContainText(BUSINESS.legalName);await expect(identity).toContainText(BUSINESS.constitution);await expect(identity).toContainText(BUSINESS.gstin);await expect(identity).toContainText(BUSINESS.address);}await p.close()}}finally{await ctx.close()}});
 }
