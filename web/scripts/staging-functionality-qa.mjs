@@ -1,0 +1,250 @@
+// Staging-only functionality QA. No production endpoints, real payments, or permanent
+// changes to admin security. UI uses the existing QA accounts. Lifecycle writes
+// execute in a single database transaction which is ALWAYS rolled back.
+import { chromium } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
+import pg from 'pg';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+
+const ref='xzpujadspyhrtassekkd';
+const api='https://'+ref+'.supabase.co';
+const base='https://shubhamdangii.github.io/meetra-staging/';
+const origin=new URL(base).origin;
+const key=process.env.STAGING_SUPABASE_ANON_KEY;
+const pw=process.env.STAGING_QA_PASSWORD;
+assert.equal(process.env.STAGING_SUPABASE_URL,api,'Wrong staging Supabase');
+assert.ok(key?.startsWith('sb_publishable_')&&pw&&process.env.STAGING_DB_PASSWORD,'Missing isolated QA configuration');
+const db=new pg.Client({host:'aws-1-ap-northeast-1.pooler.supabase.com',port:5432,user:'postgres.'+ref,database:'postgres',password:process.env.STAGING_DB_PASSWORD,ssl:{rejectUnauthorized:true}});
+const rows=async(sql,p=[])=> (await db.query(sql,p)).rows;
+const first=async(sql,p=[])=> (await rows(sql,p))[0];
+const roles={user:'qa-u@example.invalid',host:'qa-h@example.invalid',admin:'qa-a@example.invalid',subadmin:'qa-s@example.invalid'};
+const result=[];
+const status=(state,name,note='')=>{result.push({state,name,note});console.log(state+' | '+name+(note?' | '+note:''));};
+const safe=e=>{
+ const msg=String(e?.message??e??'Unknown failure');
+ return msg.replaceAll(pw,'[REDACTED]').replaceAll(key,'[REDACTED]').replace(/eyJ[A-Za-z0-9_.-]+/g,'[TOKEN]').replace(/\S+@\S+\.\S+/g,'[EMAIL]').replace(/[a-f0-9]{8}-[a-f0-9-]{27,}/ig,'[ID]').replace(/\s+/g,' ').slice(0,300);
+};
+const check=async(name,fn)=>{try{const note=await fn();status('PASS',name,note||'');return true;}catch(e){status('FAIL',name,(e?.code?'SQL/API '+e.code+' ':'')+safe(e));return false;}};
+const block=(name,reason)=>status('BLOCKED',name,reason);
+const sessions={};
+const one=x=>Array.isArray(x)?x[0]:x;
+const unwrap=r=>{if(r.error)throw Error((r.error.code??'')+' '+r.error.message);return r.data;};
+const rpc=async(a,n,p={})=>unwrap(await a.client.rpc(n,p));
+const stageTitle='STAGING FOUR ROLE TEST lifecycle '+crypto.randomUUID().slice(0,8);
+let browser,tx=false,baselineEnforced;
+const allowed=new Set(['me','my_team_access','my_host','admin_security_status']);
+const actors={};
+
+async function login(role){
+ const ctx=await browser.newContext({viewport:{width:1366,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+ const page=await ctx.newPage();
+ let phase='navigate',tokenStatuses=[];
+ page.on('response',r=>{if(r.url().startsWith(api+'/auth/v1/token')) tokenStatuses.push(r.status());});
+ await ctx.route('**/*',route=>{
+  const req=route.request(),u=new URL(req.url());
+  if(u.origin!==api&&u.origin!==origin)return route.abort();
+  if(u.origin===api&&!['GET','HEAD','OPTIONS'].includes(req.method())){
+    const name=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
+    if(u.pathname!=='/auth/v1/token'&&!(req.method()==='POST'&&name&&allowed.has(name)))return route.abort();
+  }
+  return route.continue();
+ });
+ try{
+  await page.goto(base+'login/',{waitUntil:'domcontentloaded'});
+  phase='email_method';
+  const email=page.locator('#em'),toggle=page.getByRole('button',{name:'Log in with email instead',exact:true});
+  await email.or(toggle).first().waitFor({state:'visible',timeout:20000});
+  if(!await email.isVisible())await toggle.click({timeout:15000});
+  phase='fill';
+  await email.waitFor({state:'visible',timeout:15000});await email.fill(roles[role]);await page.locator('#pw').fill(pw);
+  phase='submit';
+  await page.locator('form').filter({has:email}).locator('button[type=submit]').click({timeout:15000});
+  phase='session';
+  const storageKey='sb-'+ref+'-auth-token';
+  await page.waitForFunction(k=>{try{return !!JSON.parse(localStorage.getItem(k)||'null')?.access_token}catch{return false}},storageKey,{timeout:25000});
+  const session=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),storageKey);
+  assert.equal(session.user.email,roles[role]);
+  const client=createClient(api,key,{global:{headers:{Authorization:'Bearer '+session.access_token}},auth:{persistSession:false,autoRefreshToken:false}});
+  phase='profile';
+  const me=one(await rpc({client},'me'));
+  assert.ok(me?.id,'Member profile not available');
+  sessions[role]={ctx,page,client,me};
+  return 'Actual email login and member profile verified';
+ }catch(e){
+  let form=false,gate=false,alert=false;try{form=await page.locator('#em').isVisible();gate=await page.getByRole('button',{name:'Log in with email instead',exact:true}).isVisible();alert=await page.locator('[role=alert]').count()>0;}catch{}
+  await ctx.close();
+  throw Error('phase='+phase+' token_http='+JSON.stringify(tokenStatuses)+' emailForm='+form+' emailOption='+gate+' alert='+alert);
+ }
+}
+async function liveRole(role){
+ const a=sessions[role];if(!a){block(role+' role dashboard','Login failed');return;}
+ await check(role+' server role',async()=>{
+  const team=one(await rpc(a,'my_team_access')),host=one(await rpc(a,'my_host'));
+  assert.equal(!!team?.is_super,role==='admin','Main admin identity mismatch');
+  assert.equal(!!(host?.id&&host.status==='active'),role==='host','Active host identity mismatch');
+  if(role==='subadmin')assert.ok(team?.cities?.includes('ahmedabad'),'Missing Ahmedabad access');
+ });
+ if(role==='user'){
+  await check('User profile and saved plans',async()=>{
+   await a.page.goto(base+'profile/',{waitUntil:'domcontentloaded'});
+   await a.page.getByRole('heading',{name:/Your Minglos ID|My profile|Your profile/i}).first().waitFor({state:'visible',timeout:15000});
+   await a.page.goto(base+'saved/',{waitUntil:'domcontentloaded'});
+   await a.page.getByText(/Your plans|Your bookings|Your passes/i).first().waitFor({state:'visible',timeout:15000});
+  });
+  await check('User Become IRL Host entry',async()=>{
+   await a.page.goto(base+'host/',{waitUntil:'domcontentloaded'});
+   await a.page.locator('.creator-page,#host-application,.host-status').first().waitFor({state:'visible',timeout:15000});
+  });
+ }
+ if(role==='host'){
+  await check('Host dashboard and owned events',async()=>{
+   await a.page.goto(base+'host/',{waitUntil:'domcontentloaded'});
+   await a.page.getByText('Host Studio · Verified host',{exact:true}).waitFor({state:'visible',timeout:20000});
+   const owned=await rpc(a,'host_my_events');
+   assert.ok(Array.isArray(owned),'Unexpected host event response');return 'Owned event count '+owned.length;
+  });
+ }
+ if(role==='admin'||role==='subadmin'){
+  await check(role+' security status',async()=>{
+   const gate=one(await rpc(a,'admin_security_status'));assert.ok(gate?.eligible,'Admin security does not recognize QA role');
+   return 'enforced='+!!gate.enforced+' unlocked='+!!gate.unlocked+' recent='+!!gate.recent;
+  });
+  await a.page.goto(base+'admin/',{waitUntil:'domcontentloaded'});
+  try{
+   await a.page.locator('.admin-v2-pagehead h1,.admin-security-page h1').first().waitFor({state:'visible',timeout:20000});
+   if(await a.page.locator('.admin-v2-pagehead h1').isVisible())status('PASS',role+' actual admin panel','Authenticated panel rendered');
+   else block(role+' actual admin panel','Authenticator security gate is active; no global or account-level bypass applied');
+  }catch{status('FAIL',role+' actual admin route','Panel or authenticator gate not rendered');}
+ }
+}
+async function asRole(role,fn){
+ const who=actors[role];assert.ok(who?.auth_id&&who?.member_id,'Missing verified QA identity');
+ await db.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claims',$2,true)",[who.auth_id,JSON.stringify({sub:who.auth_id,role:'authenticated',email:roles[role],aal:'aal1'})]);
+ await db.query('set local role authenticated');
+ const value=await fn();
+ await db.query('reset role');
+ return value;
+}
+async function step(name,fn){
+ await db.query('savepoint qa_step');
+ try{const v=await fn();await db.query('release savepoint qa_step');status('PASS',name,v?.note||'');return v??true;}
+ catch(e){await db.query('rollback to savepoint qa_step');await db.query('release savepoint qa_step');status('FAIL',name,(e?.code?'SQL/API '+e.code+' ':'')+safe(e));return null;}
+}
+async function lifecycle(){
+ await db.query('begin');tx=true;
+ await db.query("set local lock_timeout='5s'; set local statement_timeout='30s'");
+ // The setting is changed ONLY within this uncommitted transaction. Other
+ // sessions retain the original MFA requirement. Always roll back below.
+ const unchanged=await first('select enforced from private.admin_security_config where singleton');
+ assert.equal(unchanged.enforced,baselineEnforced);
+ if(baselineEnforced){
+  await step('Password-only admin promotion denied before test-only transaction',async()=>{
+   await db.query('savepoint deny_probe');
+   let denied=false;try{await asRole('admin',()=>rows("select public.admin_promote_user_to_host($1::uuid,$2::uuid,'ahmedabad','QA forbidden without verification')",[actors.user.member_id,actors.user.auth_id]));}
+   catch(e){denied=e.code==='42501';}
+   await db.query('rollback to savepoint deny_probe');await db.query('release savepoint deny_probe');
+   assert.ok(denied,'Password-only promotion not rejected by expected security guard');
+  });
+ }
+ await db.query('update private.admin_security_config set enforced=false where singleton');
+ const draft=await step('Admin creates a hostless synthetic event (transaction)',()=>asRole('admin',async()=>{
+  const e=await first("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+interval '90 days')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic staging QA only',array['Test'],array['Staging'],'draft',null,now()+interval '90 days',now()+interval '90 days 2 hours',(select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[stageTitle]);
+  assert.ok(e?.id&&e.plan_ref,'Draft missing');return e;
+ }));
+ let published=false,oldHost=null,request=null;
+ if(draft){
+  published=!!await step('Admin publishes event through approval RPC',()=>asRole('admin',async()=>{
+    await rows("select public.admin_submit_request('event','create',$1::bigint,'{}'::jsonb,'QA publish rollback')",[draft.id]);
+    const e=await first('select status,host_id from public.custom_plans where id=$1',[draft.id]);
+    assert.equal(e?.status,'approved','Event not approved');assert.equal(e?.host_id,null,'Hostless event incorrectly assigned');
+  }));
+ }
+ if(published){
+  oldHost=await step('Assign existing QA host, verify event ownership',async()=>{
+   const h=await first("select id from public.host_profiles where user_id=$1 and status='active' and deleted_at is null",[actors.host.member_id]);assert.ok(h,'QA host missing');
+   await asRole('admin',()=>rows("select public.admin_submit_request('event','update',$1::bigint,jsonb_build_object('host_id',$2::bigint),'QA assign rollback')",[draft.id,h.id]));
+   const e=await first('select host_id from public.custom_plans where id=$1',[draft.id]);assert.equal(String(e.host_id),String(h.id),'Host not assigned');
+   await asRole('host',async()=>{assert.equal((await first('select public.my_event_staff($1) ok',[draft.plan_ref])).ok,true,'Assigned host cannot manage event')});
+   return h;
+  });
+ }
+ if(!published)block('Host assignment and booking','Admin event creation/publish prerequisite failed');
+ if(oldHost){
+  request=await step('Normal user seat request on assigned test event',async()=>{
+    // Only the designated normal test account, only in rollback transaction.
+    await rows("update public.user_private set phone=coalesce(phone,'+916000000000'),email=$2,email_verified_at=coalesce(email_verified_at,now()),whatsapp_ok=false where user_id=$1",[actors.user.member_id,roles.user]);
+    return asRole('user',async()=>{const r=await first("insert into public.plan_requests(plan_ref,user_id,party_size,icebreaker,status) values($1,$2,1,'Synthetic staging seat request','pending') returning id,status",[draft.plan_ref,actors.user.member_id]);assert.equal(r.status,'pending');return r;});
+  });
+  if(request)await step('Assigned host approves user and booking is approved',()=>asRole('host',async()=>{
+   const o=await first("select to_jsonb(r) result from public.review_event_seat_request($1::bigint,$2,'pending',1,'approved',null) r",[request.id,draft.plan_ref]);assert.equal(o?.result?.outcome,'approved','Host approval did not complete');
+  }));
+ }
+ const app=await step('Normal user submits host application (transaction)',async()=>{
+  const existing=await first("select id,status from public.host_applications where user_id=$1 and status in ('applied','shortlisted','call_scheduled','trial','waitlisted')",[actors.user.member_id]);
+  if(existing)return {...existing,note:'Existing open QA application reused without persistent change'};
+  await rows("update public.user_private set phone=coalesce(phone,'+916000000000') where user_id=$1",[actors.user.member_id]);
+  return asRole('user',async()=>{const a=await first("insert into public.host_applications(user_id,city_slug,pitch) values($1,'ahmedabad','Synthetic application; rollback only') returning id,status",[actors.user.member_id]);assert.equal(a.status,'applied');return a;});
+ });
+ let promoted=null;
+ if(app){
+  promoted=await step('Admin makes user a host through real promotion RPC',()=>asRole('admin',async()=>{
+   const r=await first("select public.admin_promote_user_to_host($1::uuid,$2::uuid,'ahmedabad','Staging QA rollback host promotion') result",[actors.user.member_id,actors.user.auth_id]);
+   assert.equal(r?.result?.created,true,'Promotion not newly created');assert.ok(r.result.host_id,'Host id missing');return r.result;
+  }));
+  if(promoted)await step('Promoted user sees active host identity and approval notice',async()=>{
+   const h=await first('select status from public.host_profiles where id=$1 and user_id=$2',[promoted.host_id,actors.user.member_id]);assert.equal(h?.status,'active','New host inactive');
+   const a=await first('select status from public.host_applications where id=$1',[app.id]);assert.equal(a?.status,'approved','Host application not approved');
+   const n=await first("select count(*)::int n from public.admin_notifications where user_id=$1 and kind='host_app_approved'",[actors.user.member_id]);assert.ok(n.n>0,'Approval notification missing');
+   await asRole('user',async()=>{const m=await first('select public.my_host() as result');assert.equal(String(m?.result?.id),String(promoted.host_id),'Host RPC not updated')});
+  });
+ }
+ if(published&&promoted){
+  await step('Assign promoted host to event and verify transferred access',async()=>{
+   await asRole('admin',()=>rows("select public.admin_submit_request('event','update',$1::bigint,jsonb_build_object('host_id',$2::bigint),'QA transfer rollback')",[draft.id,promoted.host_id]));
+   const e=await first('select host_id from public.custom_plans where id=$1',[draft.id]);assert.equal(String(e.host_id),String(promoted.host_id),'New host not assigned');
+   await asRole('user',async()=>{assert.equal((await first('select public.my_event_staff($1) ok',[draft.plan_ref])).ok,true,'New host cannot manage assigned event')});
+   if(oldHost)await asRole('host',async()=>{assert.equal((await first('select public.my_event_staff($1) ok',[draft.plan_ref])).ok,false,'Previous host retained event access')});
+  });
+ }else block('Assign promoted host','Publish or promotion prerequisite failed');
+ if(draft){
+  await step('Non-admin cannot publish an event through admin RPC',async()=>{
+    await db.query('savepoint unauthorized_probe');let denied=false;
+    try{await asRole('host',()=>rows("select public.admin_submit_request('event','create',$1::bigint,'{}'::jsonb,'QA unauthorized probe')",[draft.id]));}
+    catch(e){denied=e.code==='42501';}
+    await db.query('rollback to savepoint unauthorized_probe');await db.query('release savepoint unauthorized_probe');assert.ok(denied,'Unauthorized admin action not rejected as expected');
+  });
+ }
+}
+try{
+ await db.connect();
+ await db.query('begin read only');
+ const guard=await first("select to_regclass('staging_provisioning.applied') is not null marker,private.host_promotion_channel_on('email') email_on,private.host_promotion_channel_on('whatsapp') wa_on,private.subadmin_email_on() sub_on");
+ assert.ok(guard.marker&&!guard.email_on&&!guard.wa_on&&!guard.sub_on,'Isolation marker or external notification guard failed');
+ const config=await first('select enforced from private.admin_security_config where singleton');baselineEnforced=config.enforced;
+ for(const [role,email] of Object.entries(roles)){
+  const a=await first('select a.id auth_id,u.id member_id from auth.users a join public.users u on u.auth_id=a.id where a.email=$1 and u.is_banned=false',[email]);
+  assert.ok(a?.auth_id&&a.member_id,'Missing designated QA '+role);actors[role]=a;
+ }
+ const stable=await rows("select p.proname name from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' group by p.proname having bool_and(p.provolatile in ('s','i'))");
+ stable.forEach(x=>allowed.add(x.name));
+ const total=await first('select count(*)::int n from auth.users');
+ await db.query('rollback');
+ status('PASS','Staging isolation','QA identities 4/4; total account count '+total.n+'; external channels off; admin enforcement '+baselineEnforced);
+ browser=await chromium.launch({headless:true});
+ await Promise.all(Object.keys(roles).map(role=>check('Actual browser login '+role,()=>login(role))));
+ await Promise.all(Object.keys(roles).map(role=>liveRole(role).catch(e=>status('FAIL',role+' UI route',safe(e)))));
+ try{await lifecycle();}catch(e){status('FAIL','Rollback-only lifecycle setup',safe(e));}
+ finally{if(tx){await db.query('rollback');tx=false;}}
+ await check('Audit rollback restored existing data and admin security',async()=>{
+  const check=await first('select (select enforced from private.admin_security_config where singleton) enforced,(select count(*)::int from public.custom_plans where title=$1) events',[stageTitle]);
+  assert.equal(check.enforced,baselineEnforced);assert.equal(check.events,0,'Synthetic event persisted');
+  return 'No permanent event/promotion changes; MFA setting unchanged';
+ });
+}finally{
+ if(tx)await db.query('rollback').catch(()=>{});
+ await browser?.close().catch(()=>{});
+ await db.end().catch(()=>{});
+ console.log('FUNCTIONALITY SUMMARY '+JSON.stringify(result.reduce((a,r)=>(a[r.state]=(a[r.state]||0)+1,a),{})));
+}
+if(result.some(r=>r.state==='FAIL'||r.state==='BLOCKED'))process.exitCode=1;
