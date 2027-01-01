@@ -1769,6 +1769,73 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-profile-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
    }finally{await member.close()}
  });
+ for(const width of [320,390,768,1366]) await check('Application-first host wizard at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'polish');
+   try{
+     const p=await open(ctx,'host/');
+     const errors=[],writes=[];
+     p.on('pageerror',e=>errors.push(e.message));
+     p.on('request',r=>{if(r.method()==='POST' && new URL(r.url()).pathname.endsWith('/host_applications'))writes.push(r.url())});
+     await p.waitForLoadState('networkidle');
+     const root=p.locator('.creator-page'),hero=root.locator('.creator-hero'),form=root.locator('#host-application'),how=root.locator('#creator-how');
+     await expect(hero).toBeVisible({timeout:15000});
+     await expect(form).toBeVisible();
+     await expect(how).toBeVisible();
+     await expect(root.locator('.creator-hero + #host-application + #creator-how')).toHaveCount(1);
+     await expect(root.locator('#host-application')).toHaveCount(1);
+     await expect(hero.getByRole('link',{name:'See how it works'})).toHaveAttribute('href','#creator-how');
+     const layout=await form.evaluate(el=>{const r=el.getBoundingClientRect(),h=el.previousElementSibling.getBoundingClientRect();return {gap:r.top-h.bottom,within:r.left>=-1&&r.right<=innerWidth+1,fits:el.scrollWidth<=el.clientWidth+1}});
+     assert.ok(layout.gap>=-1&&layout.gap<=52,'Application should directly follow hero with a compact gap: '+JSON.stringify(layout));
+     assert.ok(layout.within&&layout.fits,'Host form exceeds its container: '+JSON.stringify(layout));
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Host page overflows');
+     if(width<=820)await expect(hero.locator('.creator-hero-visual')).toBeHidden();
+     const snap=async name=>{if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/host-'+name+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',scale:'css'})};
+     await snap('application-first');
+     await hero.getByRole('link',{name:/Start host application/}).click();
+     const name=form.getByLabel(/Full name/),next=form.getByRole('button',{name:/Continue/}),back=form.getByRole('button',{name:/Back/});
+     await expect(name).toBeInViewport({timeout:15000});
+     await expect(form.getByRole('progressbar',{name:'Application form progress'})).toHaveAttribute('value','0');
+     assert.ok((await name.boundingBox()).height>=44 && (await next.boundingBox()).height>=44,'Host input/action is too short');
+     await snap('application-question');
+     await next.click();
+     await expect(form.getByRole('alert')).toHaveText('Enter your full name.');
+     await name.fill('QA Host Applicant');
+     await expect(form.getByRole('alert')).toHaveCount(0);
+     await next.click();
+     const city=form.getByLabel(/City/);
+     await expect(city).toBeVisible();
+     await city.selectOption('ahmedabad');
+     await expect(form.getByRole('progressbar')).toHaveAttribute('value','1');
+     await back.click();
+     await expect(name).toHaveValue('QA Host Applicant');
+     await next.click();
+     await expect(city).toHaveValue('ahmedabad');
+     await next.click();
+     const phone=form.getByLabel(/Mobile number/);
+     await expect(phone).toBeVisible();
+     await phone.fill('123');
+     await next.click();
+     await expect(form.getByRole('alert')).toContainText('Enter a valid 10-digit mobile number');
+     await phone.fill('9999999999');
+     await expect(form.getByRole('alert')).toHaveCount(0);
+     await next.click();
+     await expect(form.getByLabel(/Email/)).toBeVisible();
+     await form.getByRole('button',{name:'Skip for now'}).click();
+     await expect(form.getByLabel(/Instagram username/)).toBeVisible();
+     await form.getByRole('button',{name:'Skip for now'}).click();
+     await expect(form.getByLabel(/Your reason/)).toBeVisible();
+     await expect(form.getByRole('progressbar')).toHaveAttribute('value','5');
+     await expect(form.getByRole('button',{name:/Submit application/})).toBeEnabled();
+     if(await form.getByText("You'll log in first to complete your application.",{exact:true}).isVisible()){
+       await form.getByRole('button',{name:/Submit application/}).click();
+       await expect(p).toHaveURL(/\/login\//,{timeout:15000});
+       const draft=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('mt-host-draft')||'null'));
+       assert.ok(draft&&draft.name==='QA Host Applicant'&&draft.city==='ahmedabad'&&draft.step===5,'Guest application draft did not survive login redirect');
+     }
+     assert.deepEqual(writes,[],'Guest UI test must not create a host application');
+     assert.deepEqual(errors,[],'Host application page runtime errors');
+   }finally{await ctx.close()}
+ });
  for(const width of [390,1366]) await check('Host and Chat use Minglos blue at '+width+'px',async()=>{
    const ctx=await context(width,true,width<768,1,'polish');
    try{
