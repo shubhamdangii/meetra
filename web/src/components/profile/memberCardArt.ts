@@ -8,9 +8,9 @@ export type MemberCardDetails = {
 
 const WIDTH = 400;
 const HEIGHT = 563;
-const INK = "#304404";
-const PAPER = "#fff9e9";
-const YELLOW = "#f3ff25";
+const INK = "#234a85";
+const PAPER = "#ffffff";
+const YELLOW = "#ffd23b";
 const GUTTER = 32;
 const TEXT_WIDTH = WIDTH - GUTTER * 2;
 
@@ -42,7 +42,7 @@ function paintPortrait(ctx: CanvasRenderingContext2D, photo: HTMLImageElement | 
   ctx.beginPath();
   ctx.roundRect(x, y, size, size, 24);
   ctx.clip();
-  ctx.fillStyle = "#e5eacb";
+  ctx.fillStyle = "#dceeff";
   ctx.fillRect(x, y, size, size);
   if (photo) {
     const crop = Math.min(photo.naturalWidth, photo.naturalHeight);

@@ -1718,6 +1718,23 @@ try {
      await verify('Plans');
    } finally {await ctx.close()}
  });
+ await check('Member ID, Journey and quest palette source guards',async()=>{
+   const [card,cardCss,art,journey,ux,publicCss]=await Promise.all([
+     'src/components/profile/ProfileMemberCard.tsx','src/components/profile/ProfileMemberCard.module.css',
+     'src/components/profile/memberCardArt.ts','src/components/profile/minglos-journey.css',
+     'src/components/approved-ux.css','public/styles.css'
+   ].map(path=>readFile(path,'utf8')));
+   assert.doesNotMatch(card+cardCss+art,/#(?:304404(?:27)?|405714|fff9e9|f3ff25|e5eacb|f3f9cd|b9bc90)\b/i);
+   assert.match(card,/cardColor="#ffffff" strapColor="#2d65ad"/);
+   assert.match(art,/const INK = "#234a85";/);
+   assert.match(art,/const YELLOW = "#ffd23b";/);
+   assert.doesNotMatch(journey,/#(?:e5eacb|9ca879|425232|283c29|eaf0d9|d0dac2|f7f4df|efe7c6|f6f4e6)\b/i);
+   const xp=ux.split('\n').filter(line=>line.startsWith('.xp-journey-stats')).join('\n');
+   const prompts=publicCss.split('\n').filter(line=>line.startsWith('.q-prompts')).join('\n');
+   assert.match(xp,/background:#edf5ff;border:1px solid #dce4ef/);
+   assert.match(prompts,/button\.on\{border-color:var\(--ink\);background:#edf5ff/);
+   assert.doesNotMatch(xp+prompts,/#(?:f2f5e8|e2e7d0|304404|546448|e2e6da|b9bfb1|fff8e1|cfc9db)\b/i);
+ });
  // Remaining customer visual consistency on native phone profiles and wider screens.
  // Read-only synthetic catalogue/auth fixtures. No provider, seat or data writes.
  const customerProfiles = [
@@ -1809,6 +1826,25 @@ try {
      await expect(profile.locator('#bio')).toBeVisible();
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Profile overflows');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-profile-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+     const memberCard=profile.getByRole('region',{name:'Your Minglos ID'});
+     const card=memberCard.locator('[data-back]');
+     await expect(memberCard).toBeVisible();
+     await expect(card).toHaveCSS('color','rgb(35, 74, 133)');
+     await expect(card.locator('[class*="_portrait"]')).toHaveCSS('background-color','rgb(220, 238, 255)');
+     await expect(memberCard).toHaveCSS('background-image',/rgb\(237, 245, 255\)/);
+     const journey=profile.locator('.mj-panel');
+     await expect(journey.locator('.mj-stamp')).toHaveCSS('background-color','rgb(220, 236, 255)');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR){
+       const suffix=(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png';
+       await memberCard.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/member-card-blue-front-'+suffix,animations:'disabled'});
+       await journey.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/member-journey-blue-'+suffix,animations:'disabled'});
+     }
+     await memberCard.getByRole('button',{name:'Show back'}).click();
+     await expect(card).toHaveAttribute('data-back','true');
+     await expect(card).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await expect(card).toHaveCSS('color','rgb(255, 255, 255)');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await memberCard.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/member-card-blue-back-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+     await memberCard.getByRole('button',{name:'Show front'}).click();
    }finally{await member.close()}
  });
  for(const width of [320,390,768,1366]) await check('Application-first host wizard at '+width+'px',async()=>{

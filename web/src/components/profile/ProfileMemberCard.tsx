@@ -103,7 +103,7 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
           </div>
         </div>
         {animate && faces && <div className={styles.canvas} aria-hidden="true">
-          <Lanyard frontImage={faces.front} backImage={faces.back} cardColor="#fff9e9" strapColor="#304404"
+          <Lanyard frontImage={faces.front} backImage={faces.back} cardColor="#ffffff" strapColor="#2d65ad"
             finish="matte" size={compact ? .73 : .64} strapLength={compact ? .15 : .26}
             damping={compact ? .78 : .65} breeze={compact ? .08 : .14} intro={!compact}
             flipped={flipped} onFlip={setFlipped} onReadyChange={setReady} />
