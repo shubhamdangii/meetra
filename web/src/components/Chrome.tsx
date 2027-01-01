@@ -57,7 +57,7 @@ const MORE = [
   ["/guides/", "📖", "Meetup guides", "Tips for your first meetup"], ["/safety/", "💬", "Help & safety", "Support and FAQs"],
   ["/partners/", "🤝", "For brands & venues", "Host a series, sponsor, partner"], ["/about/", "💬", "How it works", "Safety, payments, rules"],
 ] as const;
-function MoreMenu({ active }: { active: string }) {
+function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -68,7 +68,7 @@ function MoreMenu({ active }: { active: string }) {
   const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety)/.test(path ?? "");
   return (
     <div className="more-nav" ref={ref}>
-      <button ref={trigger} type="button" className={on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>More <span aria-hidden="true">▾</span></button>
+      <button ref={trigger} type="button" aria-label={icon ? "More" : undefined} className={icon ? "menu-btn" : on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>{icon ? <Icon d={I.menu} /> : <>More <span aria-hidden="true">▾</span></>}</button>
       <AnimatePresence>{open && (
         <motion.div ref={menu} id="desktop-more" className="more-pop" role="menu" aria-label="More navigation" onKeyDown={e => {
           const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -80,7 +80,7 @@ function MoreMenu({ active }: { active: string }) {
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {MORE.map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {(icon ? [["/events/", "◇", "Explore meetups", "Find your next plan"], ...MORE] : MORE).map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -421,7 +421,7 @@ function TabBar({ active, compact = false }: { active: string; compact?: boolean
 }
 
 /** Phone menu (☰): everything that isn't in the tab bar. */
-function MobileMenu({ desktopExplore = false, compact = false, hideOnPhone = false, headerTrigger = false }: { desktopExplore?: boolean; compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
+function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = false }: { compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
   const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
@@ -457,7 +457,7 @@ function MobileMenu({ desktopExplore = false, compact = false, hideOnPhone = fal
     };
   }, [open, compact]);
   const items = [
-    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : (desktopExplore ? [["◇", "Explore meetups", "Find your next plan", "/events/"]] : [])),
+    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : []),
     ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
@@ -712,7 +712,7 @@ export function Header() {
   }, []);
   return (
     <>
-      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${glass ? "mg-desktop-glass" : ""} ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
+      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${glass && !home ? "mg-desktop-glass" : ""} ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
           {glass ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
@@ -728,7 +728,7 @@ export function Header() {
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {glass && <Link prefetch={false} href="/saved/" aria-current={active === "saved" ? "page" : undefined} className="home-plans"><Icon d={I.plans} />My plans</Link>}
             <div className="mg-account-slot"><AccountSlot /></div>
-            <MobileMenu desktopExplore={desktop && glass} hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />
+            {glass && !home ? <MoreMenu active={active} icon /> : <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />}
           </div>
         </div>
       </header>
