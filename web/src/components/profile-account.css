@@ -199,7 +199,9 @@
 .login-layout .wa-otp-form .phone-row {min-height:52px;background:white;border:1px solid #99aec7;border-radius:14px;overflow:hidden}
 .login-layout .wa-otp-form .field {margin:0;min-width:0}
 .login-layout .wa-otp-form .fine {font-size:13px;line-height:1.5;margin:0}
-#main .login-layout .auth-card .wa-otp-form .btn {min-height:52px;border-radius:999px;white-space:normal}
+/* Keep the OTP action rounded under the shared mobile button overrides. */
+body #main .auth-wrap.login-layout .auth-card .wa-otp-form button.btn.btn-ink.btn-block {min-height:52px;border-radius:999px !important;white-space:normal}
+#main .login-layout .auth-card .wa-otp-form .phone-row #wa-phone {border:0;box-shadow:none;outline:0;background:transparent}
 .login-layout .auth-card .form-msg:empty {display:none}
 @media (max-width:767px) {
   #main .auth-wrap.login-layout .auth-card {padding:clamp(16px,5vw,24px);border-radius:22px}
