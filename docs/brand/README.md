@@ -10,7 +10,7 @@
 ## How to use the artwork
 
 - Use the blue square original for profile pictures. Check the circular crop before posting. The transparent main logo has a navy outline for placement on light surfaces.
-- Use the continuous horizontal lettering where vertical space is limited. Keep the M angled across the i, with the dot in sunflower yellow. Leave at least one dot of space around the mark. Use the website sapphire wordmark (#234A85) with the sunflower dot (#FFD23B) on white, including the login screen. Use the light version on blue. Royal blue remains available for the approved mascot backgrounds and illustrations. Two single-colour versions are included.
+- Use the continuous horizontal lettering where vertical space is limited. Keep the M angled across the i, with the dot in sunflower yellow. Leave at least one dot of space around the mark. Use the background-blue wordmark (#2D65AD, matching the existing header gradient) with the sunflower dot (#FFD23B) on white, including the login screen. Use the light version on blue. Royal blue remains available for the approved mascot backgrounds and illustrations. Two single-colour versions are included.
 - The site splits Min and glos for four graphics in order, bowling, music, chess and a candle. Keep the M and i together. Each cycle takes ten seconds. When reduced motion is enabled, the full name stays together.
 - The footer uses the seated mark from 1024 px. Narrower layouts keep the compact links. The mobile login is static.
 - Use the ticket for small icons. Its expression comes from its mouth. Keep the face free of extra text or details.
@@ -18,9 +18,9 @@
 
 ## Colour references
 
-| Royal blue (artwork) | Sunflower | Ink | Warm ivory | Website sapphire (wordmark and UI) |
-| --- | --- | --- | --- | --- |
-| #173FBB | #FFD23B | #0B2045 | #FFFBEA | #234A85 |
+| Royal blue (artwork) | Sunflower | Ink | Warm ivory | Website sapphire (UI) | Background blue (wordmark) |
+| --- | --- | --- | --- | --- | --- |
+| #173FBB | #FFD23B | #0B2045 | #FFFBEA | #234A85 | #2D65AD |
 
 ## Files and maintenance
 
