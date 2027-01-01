@@ -1,24 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { bookingState, cityName, eventPhase, eventSeriesKey, eventUrl, fmtDay, fmtTime, startsAt, runningCover, typeCover, type MeetEvent } from "@/lib/events";
 import type { LandingDay } from "@/lib/landing-carousel";
 import type { PlanCount } from "@/lib/eventMedia";
-import { discoverPlans, sessionId } from "@/lib/discover-catalog";
+import { sessionId } from "@/lib/discover-catalog";
 import { eventShareContent, shareEventText } from "@/lib/event-sharing";
-import { bhilwaraMeetupPhotos, eventAlbumPhotos, GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
-import { carouselImage, responsiveImage } from "@/lib/responsive-images";
-import { useFeaturedReviews } from "@/lib/publicData";
+import { responsiveImage } from "@/lib/responsive-images";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
 import { usePublicContentPaths } from "./PublicEventLinks";
-import { useHostedMemories } from "./Diary";
-import { Gallery } from "./fx";
 import { TicketCard, ticketFacts } from "./ApprovedMinglosUi";
 
-const music = eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF);
-const pictures = [...music, ...bhilwaraMeetupPhotos];
 // Reuse existing Minglos activity illustrations. The phone tiles use the
 // images, while the established tablet and desktop emoji tiles stay unchanged.
 const moodCovers = ["smash-and-chai","boards-and-chai","home-cinema","karaoke-chaos","street-food-walk","2am-deep-talks","craft-and-chill","sunrise-trek"];
@@ -29,61 +23,6 @@ const activities = [
   ["Food","🥟","Street food walk","food"],["Deep talks","☕","Chai and conversations","chai"],
   ["Make","🎨","Painting workshop","art"],["Outdoors","⛺","Weekend trek","outing"],
 ];
-
-function StoryRail({right=false}:{right?:boolean}) {
-  const [index,setIndex] = useState(right ? 8 : 0);
-  const [paused,setPaused] = useState(false);
-  const step = (n:number) => setIndex(i=>(i+n+pictures.length)%pictures.length);
-  useEffect(()=>{
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const wide = matchMedia("(min-width: 1100px)");
-    if (paused) return;
-    const t=setInterval(()=>{if(!document.hidden && !motion.matches && wide.matches)step(1);},right?5600:4800);
-    return ()=>clearInterval(t);
-  },[paused,right]);
-  const words=right?["a game night","new faces","a sunrise trek","a chai break","live music","a long walk"]:["doomscrolling","the group chat","the usual","one more reel","the sofa","WFH blues"];
-  return <aside aria-label={right?"Right photo carousel":"Left photo carousel"} className={'story-rail '+(right?'east':'west')}
-    onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocus={()=>setPaused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setPaused(false)}}>
-    <div className="polaroids">
-      <div className="mini-prints">{[1,2,3,4,5,6].map(n=><button key={n} aria-label={'Show photo '+((index+n)%pictures.length+1)} onClick={()=>step(n)}><img alt="" src={pictures[(index+n)%pictures.length]} {...responsiveImage(pictures[(index+n)%pictures.length],"68px")} /></button>)}</div>
-      <Link href={index<music.length?'/past/?diary='+GOURANSH_LIVE_PLAN_REF:'/past/'} className="print" key={index}>
-        <img src={pictures[index]} alt="" {...responsiveImage(pictures[index],"140px")}/>
-        <b>{index<music.length?"Gouransh Is Live":"Minglos meetups"}</b><small>Bhilwara · Memories</small>
-      </Link>
-    </div>
-    <button className="story-words" onClick={()=>step(right?-1:1)} aria-label={right?"Previous memory":"Next memory"}>
-      <span aria-hidden="true">{right?"←":"→"}</span>
-      {[-2,-1,0,1,2].map(n=><span key={n} aria-hidden="true">{words[(index+n+words.length)%words.length]}</span>)}
-    </button>
-  </aside>;
-}
-export function SideStories(){return <div className="side-stories"><StoryRail/><StoryRail right/></div>}
-
-export function PeopleStrip({events,canRequest}:{events:MeetEvent[];canRequest:boolean}) {
-  const {city}=useApp();
-  const {data:reviews}=useFeaturedReviews(city);
-  const [table,setTable]=useState(false);
-  const {events:paths}=usePublicContentPaths();
-  const prompts=[
-    ["Coming solo? Start with a table game.","Games","/events/?cat=games","Boards & Chai"],
-    ["Swap a quiet Sunday for a chai walk.","Outdoors","/events/?cat=outing","Sunrise Trek"],
-    ["Meet someone over a shared plate.","Food","/events/?cat=food","Street Food Walk"],
-    ["Make something with your hands.","Creative","/events/?cat=art","Cake Painting"],
-    ["Pick a song. Find your chorus.","Music","/events/?cat=music","Karaoke Chaos"],
-  ].map(([text,by,href,type])=>({text,by,href,images:[typeCover(type)].filter((src):src is string=>!!src)}));
-  const notes=reviews.filter(r=>r.comment?.trim()).map(r=>({text:'“'+r.comment+'”',by:r.first_name,href:paths[r.plan_ref]??eventUrl(r.plan_ref),images:eventAlbumPhotos(r.plan_ref).slice(0,3)}));
-  const rows=table?events.slice(0,10).map(e=>({text:e.title,by:fmtDay(e.date)+' · '+e.time,href:paths[e.id]??eventUrl(e),images:[e.image||typeCover(e.eventType)].filter((src):src is string=>!!src)})):[...notes,...prompts.slice(0,Math.max(0,5-notes.length))];
-  return <section className="people-strip">
-    <div className="people-toggle">{["Table","People"].map((name,i)=><button key={name} aria-pressed={table===(i===0)} onClick={()=>setTable(i===0)}>{name}</button>)}</div>
-    {rows.length?<Gallery label={table?"Open plans":"Community"} auto={5000} key={String(table)+rows.length}>
-      {rows.map(({text,by,href,images},i)=><Link key={i} href={href} className="story-note">
-        <span>{text}</span>
-        {images.length>0&&<div className="story-art" aria-hidden="true">{images.map(pic=><img key={pic} src={pic} {...responsiveImage(pic,"86px")} alt=""/>)}</div>}
-        <small>{by}</small><b>{table||i<notes.length?"View plan":"Explore"} ›</b>
-      </Link>)}
-    </Gallery>:<p>No events in the next 7 days. {canRequest?<a href="#request-plan">Request a plan</a>:<Link href="/events/">Explore all dates</Link>}</p>}
-  </section>;
-}
 
 export function PlanActions({event}:{event:MeetEvent}) {
   const {isSaved,toggleSave,toast}=useApp();
@@ -174,35 +113,4 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
     </section>)}
     <div className="week-explore"><Link href="/events/" prefetch={false}>Explore all events <span aria-hidden="true">→</span></Link></div>
   </section>;
-}
-
-type Tile={title:string; image:string|null; href:string; detail:string; event?:MeetEvent; past?:boolean};
-function Shelf({title,caption,href,tiles,wide=false}:{title:string;caption:string;href:string;tiles:Tile[];wide?:boolean}){
-  if(!tiles.length)return null;
-  return <section className={'feed-row'+(wide?' city-row':'')} id={wide?'around-city':undefined}>
-    <div className="feed-heading"><div><h2>{title}</h2><p>{caption}</p></div><Link href={href}>See all</Link></div>
-    <Gallery label={title}>{tiles.slice(0,12).map((tile,i)=><article key={tile.href+i}>
-      <Link href={tile.href} prefetch={false}>
-        <div className="feed-image">{tile.image?<img loading="lazy" src={carouselImage(tile.image)} alt="" draggable={false}/>:<span>{tile.event?.emoji??"✦"}</span>}
-          {tile.past&&<small>Happened</small>}</div>
-        <strong>{tile.title}</strong><small>{tile.detail}</small>
-      </Link>
-      {tile.event&&<PlanActions event={tile.event}/>}
-    </article>)}</Gallery>
-  </section>
-}
-
-export function PlanShelves({afterShelves}:{afterShelves?:ReactNode}){
-  const {city}=useApp();
-  const {rows}=useHostedMemories(city || undefined);
-  const ideas=useMemo(()=>discoverPlans(city),[city]);
-  const suggestions=ideas.map(p=>({title:p.title,detail:"Plan idea · Discover",image:p.image||typeCover(p.type),href:"/swipe/?idea="+encodeURIComponent(p.id)}));
-  const past:Tile[]=(rows??[]).filter(r=>r.cover).map(r=>({title:r.title,detail:new Date(r.starts_at).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}),image:r.cover,href:"/past/?diary="+encodeURIComponent(r.plan_ref),past:true}));
-  const cityIdeas=suggestions.filter((_,i)=>["outing","food","art","trips","sports"].includes(ideas[i].category));
-  return <>
-    <Shelf title="Everyone wanted in" caption="A look back at hosted meetups." href="/past/" tiles={past.length?past:[{title:"Gouransh Is Live",image:music[0],detail:"Bhilwara · 6 Dec",past:true,href:"/past/?diary="+GOURANSH_LIVE_PLAN_REF},{title:"Bhilwara meetups",image:bhilwaraMeetupPhotos[0],detail:"Community photos",past:true,href:"/past/"}]}/>
-    <Shelf wide title="More to do around the city" caption={"Explore ideas for "+cityName(city)+"."} href="/swipe/" tiles={cityIdeas.length?cityIdeas:suggestions}/>
-    {afterShelves}
-    <section className="feed-end"><h2>That’s all for now</h2><p>Help us pick what happens next.</p><Link href="/swipe/">Swipe to choose a plan →</Link></section>
-  </>;
 }
