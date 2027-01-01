@@ -767,7 +767,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
       <div className="wrap">
-        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>See you at the table.</span></div>
+        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span className={footerStyles.wideSlogan}>See you at the table.</span><span className={footerStyles.phoneSlogan}>From solo to squad.</span></div>
         <div className={footerStyles.linkArea}>
           <div className={`foot-grid ${footerStyles.footLinks}`}>
             <div className={footerStyles.brandPanel}>

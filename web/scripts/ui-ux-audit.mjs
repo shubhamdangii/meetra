@@ -601,13 +601,22 @@ try {
        await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
        for(const btn of [wa,email]) {
          assert.ok((await btn.boundingBox()).height>=44);
-         await expect(btn.locator('[aria-hidden="true"]')).toBeVisible();
-         assert.notEqual(await btn.evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+         if(width<768) {
+           await expect(btn.locator('[aria-hidden="true"]')).toBeHidden();
+           await expect(btn).toHaveCSS('background-image','none');
+           await expect(btn).toHaveCSS('box-shadow','none');
+         } else {
+           await expect(btn.locator('[aria-hidden="true"]')).toBeVisible();
+           assert.notEqual(await btn.evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+         }
        }
        const slogan=footer.locator('[class*="mobileSlogan"]');
        await expect(slogan).toBeVisible();
-       await expect(slogan).toHaveCSS('opacity','0.15');
-       await expect(slogan.locator('span')).toHaveCSS('white-space','nowrap');
+       await expect(slogan).toHaveCSS('opacity',width<768?'0.29':'0.15');
+       const visibleSlogan=slogan.locator('span:visible');
+       await expect(visibleSlogan).toHaveText(width<768?'From solo to squad.':'See you at the table.');
+       await expect(visibleSlogan).toHaveCSS('white-space','nowrap');
+       assert.ok(await visibleSlogan.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Slogan must fit within the footer');
        const mainLogo=grid.locator('img[src*="/images/brand/footer-logo.png"]');
        await expect(mainLogo).toBeVisible();
        await mainLogo.scrollIntoViewIfNeeded();
