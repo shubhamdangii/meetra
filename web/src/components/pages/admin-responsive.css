@@ -188,6 +188,8 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
 /* Studio V6 — scoped to the admin workspace and its editor portal. */
 .admin-v2.admin-v6 {
   --admin-green:#234a85;--admin-muted:#48617d;--admin-line:#dce4ef;--admin-surface:#fff;
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;
+  --olive:#234a85;--olive-2:#153457;--bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;
   background:#f2f5fa;color:#153457;
 }
 .admin-v6 .admin-v2-header {background:#153457;border-color:#153457;color:#fff}
@@ -199,8 +201,11 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
 .admin-v6 .admin-v2-account button:not(.admin-security-header) {color:inherit}
 .admin-v6 .admin-v2-nav {background:#fff;border-color:#dce4ef}
 .admin-v6 .admin-v2-nav button {color:#435d7a;border-radius:9px}
-.admin-v6 .admin-v2-nav button.on {background:#234a85;color:#fff}
+.admin-v6 .admin-v2-nav button.on {background:#234a85;color:#fff;box-shadow:inset 4px 0 #7899bf}
 .admin-v6 .admin-v2-nav button:hover:not(.on) {background:#edf5ff}
+.admin-v6 .admin-v2-nav .admin-section-search {background:#f6faff;color:var(--ink);border-color:var(--admin-line)}
+.admin-v6 .admin-section-search:focus,
+.admin-v6 .admin-v2-nav button:focus-visible {outline-color:var(--admin-green)}
 .admin-v6 .admin-v2-pagehead {border-bottom:0;margin-bottom:18px;padding-bottom:0}
 .admin-v6 .admin-v2-pagehead h1 {font-size:clamp(28px,3.3vw,42px);color:#153457;letter-spacing:-.045em}
 .admin-v6 .admin-v2-description {color:#48617d}
@@ -230,10 +235,48 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
 .admin-v6 .dash-quick-grid button {background:#fff;color:#234a85;border-color:#dce4ef}
 .admin-v6 .events-v2 .lib-head {padding:20px;background:#234a85;color:#fff;border-radius:16px;gap:12px}
 .admin-v6 .events-v2 .lib-head b,.admin-v6 .events-v2 .lib-head small {color:#fff}
-.admin-v6 .events-v2-create {background:#dcecff;color:#153457;border-color:#dcecff}
+.admin-v6 .events-v2 {--ev-line:#dce4ef;--ev-green:#234a85;--ev-muted:#48617d}
+.admin-v6 .events-v2 .events-v2-create {background:#dcecff;color:#153457;border-color:#dcecff}
 .admin-v6 .events-v2-overview {gap:12px}
 .admin-v6 .events-v2-overview button {padding:16px}
+.admin-v6 .events-v2-overview button[aria-pressed=true]:not(.attention) {background:#edf5ff}
 .admin-v6 .events-v2-overview button[aria-pressed=true] {border-color:#234a85;box-shadow:inset 0 0 0 1px #234a85}
+.admin-v6 .events-v2 .lib-tabs button.on {background:#edf5ff;color:#153457}
+.admin-v6 .events-v2 button:focus-visible {outline-color:var(--admin-green)}
+.admin-v6 .ops-kpi:not(.pending),
+.admin-v6 :is(.ops-tabs,.seat-v3-status) button {
+  color:var(--ink);border-color:var(--admin-line);
+}
+.admin-v6 .ops-kpi[aria-pressed=true]:not(.pending),
+.admin-v6 .ops-tabs button.on {background:#edf5ff;color:#153457;border-color:#97b1d0}
+.admin-v6 .ops-tabs button small {color:var(--admin-muted)}
+.admin-v6 .seat-v3-status button[aria-pressed=true] {background:var(--admin-green);color:#fff;border-color:var(--admin-green)}
+.admin-v6 .seat-v3-status button:not([aria-pressed=true]) span {background:#edf5ff;color:var(--admin-green)}
+.admin-v6 :is(.ops-info,.ops-guest-details,.v3-payment-summary) summary {color:var(--admin-green)}
+.admin-v6 .city-admin-thumb {background-color:#edf5ff;background-image:none;color:var(--admin-green)}
+
+/* The theme controls use the workspace palette. Preview artwork keeps its seasonal colors. */
+.admin-v6 .mg-themes {color:var(--ink)}
+.admin-v6 .mg-themes p {color:var(--admin-muted)}
+.admin-v6 .mg-themes :is(.mt-live a,.mt-actions p button,.mt-mode button,.mt-grid button) {color:var(--admin-green)}
+.admin-v6 .mg-themes .mt-mode {background:#e5effc}
+.admin-v6 .mg-themes .mt-mode button[aria-pressed=true],
+.admin-v6 .mg-themes .mt-grid button[aria-pressed=true]::after {
+  background:var(--admin-green);color:#fff;
+}
+.admin-v6 .mg-themes .mt-grid button {border-color:var(--admin-line)}
+.admin-v6 .mg-themes :is(.mt-grid button[aria-pressed=true],button:focus-visible) {outline-color:var(--admin-green)}
+
+body:has(.admin-v6) .adm-modal:has(.lib-choose,.lib-when,.event-editor-v6) {
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
+  --bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;
+  color:var(--ink);
+}
+body:has(.admin-v6) .adm-modal:has(.lib-choose) .adm-modal-body {background:#f2f5fa}
+body:has(.admin-v6) .adm-modal .lib-choose button {background:#fff;color:var(--ink);box-shadow:none}
+body:has(.admin-v6) .adm-modal:has(.event-editor-v6) .field :is(input,textarea,select):focus {
+  border-color:#7899bf;box-shadow:0 0 0 3px #234a8526;
+}
 .admin-v6 .events-v2-search {background:#fff;padding:12px;border-radius:14px;border:1px solid #dce4ef}
 .admin-v6 .events-v2 .lib-card {border-radius:16px;border-color:#dce4ef}
 body:has(.admin-v6) .adm-modal:has(.event-editor-v6) {width:min(980px,calc(100vw - 32px));max-width:980px;background:#f2f5fa}
