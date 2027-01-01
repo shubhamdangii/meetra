@@ -1324,7 +1324,13 @@ try {
      await p.waitForLoadState('networkidle');
      await expect(card.getByRole('heading',{name:/^(Sign in|Log in or sign up)$/})).toBeVisible({timeout:15000});
      const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     if(width<768){
+       const logo=card.locator('.login-brand-mobile [data-minglos-wordmark]:visible');
+       await expect(logo).toHaveCSS('color','rgb(35, 74, 133)');
+       await expect(logo.locator('path[fill="#FFD23B"]')).toBeVisible();
+     }
      if(await emailToggle.isVisible()) await emailToggle.click();
+     if(width<768) await expect(card.locator('.login-brand-mobile [data-minglos-wordmark]:visible')).toHaveCSS('color','rgb(35, 74, 133)');
      await expect(card.locator('.login-intro')).toHaveCount(1);
      await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
      if(width < 768) await expect(card.locator('.login-brand-desktop')).toBeHidden();

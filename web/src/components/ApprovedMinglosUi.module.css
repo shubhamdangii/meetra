@@ -9,7 +9,7 @@
 .wordmark .min,.wordmark .glos {display:block;flex:none;height:auto;max-width:none}
 .wordmark .min {width:calc(var(--mark-width) * 324 / 702)}
 .wordmark .glos {width:calc(var(--mark-width) * 378 / 702)}
-:global(.login-brand-mobile) .wordmark {--mark-width:106px;color:#173fbb}
+:global(.login-brand-mobile) .wordmark {--mark-width:106px;color:#234a85}
 :global(.home-header) .wordmark {color:#fff;text-shadow:0 2px 1px #ffffff20,0 5px 14px #10274c52}
 .wordmarkSlot {position:relative;flex:0 0 auto;display:inline-block;width:0;height:1.28em;animation:split 10s cubic-bezier(.25,.74,.25,1) infinite}
 .wordmarkElement {position:absolute;top:50%;left:50%;width:1.45em;height:1.45em;opacity:0;background-image:var(--art-image);background-size:200% 200%;background-position:var(--art-position);background-repeat:no-repeat;filter:drop-shadow(0 5px 5px #11264b60);transform:translate(-50%,-42%) scale(.35);animation:pop 10s cubic-bezier(.2,.8,.2,1) infinite;animation-delay:var(--element-delay)}
