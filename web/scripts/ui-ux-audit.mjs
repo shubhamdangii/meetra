@@ -316,7 +316,15 @@ try {
      await expect(paid.locator('.save-btn')).toBeVisible();
      await expect(paid.locator('.card-link')).toBeVisible();
      assert.ok(await paid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Explore ticket clipped');
-     assert.ok(await paid.evaluate(e=>e.getBoundingClientRect().height<=125),'Explore ticket is oversized');
+     // Phone cards intentionally grow for long titles/venues instead of truncating them.
+     // Keep a firm compact size budget and verify the important visible text fits.
+     const paidGeometry=await paid.evaluate(card=>{
+       const cardRect=card.getBoundingClientRect();
+       const rows=[...card.querySelectorAll('.event-card-heading h3,.event-card-heading .when,.card-place,.cf-price,.card-stats')].filter(e=>e.getBoundingClientRect().height>0);
+       return {height:cardRect.height,clipped:rows.filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)};
+     });
+     assert.ok(paidGeometry.height<=(width<768?180:125),'Explore ticket is oversized: '+JSON.stringify(paidGeometry));
+     if(width<768) assert.deepEqual(paidGeometry.clipped,[],'Long phone ticket information is clipped');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const plans=await open(ctx,'saved/');
      const savedTab=plans.getByRole('button',{name:/^Saved\s+\d+$/});
