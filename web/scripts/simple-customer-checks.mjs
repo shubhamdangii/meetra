@@ -65,7 +65,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
         if(route==='contact/') {await expect(main).toContainText('Customer support hours: 9 AM to 9 PM IST.');await expect(main.locator('a[href="tel:+918398822403"]')).toBeVisible();}
         if(route==='terms/') await expect(main.getByRole('link',{name:'event listing'})).toBeVisible();
         if(route==='privacy/') await expect(main.getByRole('link',{name:'registered business details and customer support'})).toBeVisible();
-        if(route==='delivery/') await expect(main).toContainText('once the booking is confirmed and any required payment is verified');
+        if(route==='delivery/') {await expect(main).toContainText('once the booking is confirmed and any required payment is verified');await expect(main).toContainText('immediately after successful verification');}
         if(route==='refunds/') await expect(main).toContainText('Past event-specific policy: BollyTech, Bhilwara (26 December 2026 only).');
         await shot(p,'merchant-'+route.replace('/',''),width);await p.close();
       }

@@ -1127,6 +1127,25 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  await check('cancellation with no updated row is never reported as success on event or saved page',async()=>{for(const path of['/event/?id=memory-804','/saved/']){const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];s.zeroCancel=true;await p.goto(base+path);await p.getByRole('button',{name:path.startsWith('/event')?'Cancel my request':'Cancel my spot',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect(p.locator('.toast[data-tone=red]').getByText('Your booking changed. Status refreshed; cancellation was not confirmed.',{exact:true})).toBeVisible();expect(s.bookings[0].status).toBe('pending');await expect(p.getByText(/Maybe next time/)).toHaveCount(0);await close(f)}});
  await check('isolated cancellation and rebooking reuse the original request',async()=>{const f=await fixture(),{page:p,state:s}=f;try{s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await p.reload();await p.locator('#ice').fill('I am looking forward to meeting everyone.');await request(p).click();await expect.poll(()=>s.bookings[0].status).toBe('pending');expect(s.bookings).toHaveLength(1);expect(s.bookings[0].id).toBe(91);await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');}finally{await close(f)}});
  await check('successful cancellation persists after refresh',async()=>{const f=await fixture(),{page:p,state:s}=f;s.bookings=[booking()];await p.reload();await p.getByRole('button',{name:'Cancel my request',exact:true}).click();await p.getByRole('button',{name:'Yes, cancel',exact:true}).click();await expect.poll(()=>s.bookings[0].status).toBe('cancelled');await expect(p.getByText(/Maybe next time/)).toBeVisible();await p.reload();await expect(request(p)).toBeVisible();await close(f)});
+ for (const width of [390,768,1366]) await check('paid event pricing and merchant disclosures '+width,async()=>{
+   const f=await fixture({logged:false,width}),{page:p,state:s}=f;
+   try{
+    s.plans[3].price=199;s.plans[3].payment_mode='whatsapp';
+    for(const [type,note] of [['reservation','Food and drinks are ordered separately.'],['per person','Covers everything listed in the plan.'],['estimate','Final inclusions and price shared before you pay.']]){
+      s.plans[3].price_type=type;
+      await p.reload();
+      const book=p.locator('#book');
+      await expect(book).toContainText('₹199');
+      await expect(book).toContainText('₹0 due now');
+      await expect(book).toContainText(note);
+      await expect(book).toContainText('Minglos hosts its own events and may collect payment on behalf of independent hosts.');
+      await expect(book).toContainText('except as required by law or a specific event policy');
+      for(const name of ['Refund rules','Terms','Pass delivery']) await expect(book.getByRole('link',{name,exact:true})).toBeVisible();
+      expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    }
+    expect(s.writes).toHaveLength(0);expect(s.orders).toBe(0);expect(s.verifies).toBe(0);
+   }finally{await close(f)}
+ });
  for (const width of [390,1366]) await check('manual UPI booking no member UTR '+width,async()=>{
    const f=await fixture({width}),{page:p,state:s}=f;
    try{
