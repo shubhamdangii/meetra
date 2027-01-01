@@ -156,7 +156,11 @@ export default function LoginPage() {
               </motion.section>
             )}
           </AnimatePresence>
-          <p className="fine login-legal">By continuing you confirm you&apos;re 18 or older and agree to our <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link> and <Link href="/safety/" style={{ textDecoration: "underline" }}>house rules</Link>. We never post anything or message your contacts.</p>
+          <p className="fine login-legal">
+            By continuing, you confirm you&apos;re 18 or older and agree to our{" "}
+            <span className="login-legal-phrase"><Link href="/about/#terms">terms</Link> and <Link href="/safety/">house rules</Link></span>.
+            {" "}We never post anything or <span className="login-legal-phrase">message your contacts.</span>
+          </p>
         </motion.div>
       </div>
     </div>

@@ -31,6 +31,17 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
     await run('joined compact footer',async ctx=>{
       const p=await open(ctx,'login/');const footer=p.locator('footer.site-footer');await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
       const geo=await p.evaluate(()=>({card:document.querySelector('.auth-card').getBoundingClientRect().bottom,main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');assert.ok(geo.footer-geo.card>=0&&geo.footer-geo.card<=16,'Login content must join the footer without reserved navigation space');
+      const notice=p.locator('.login-legal');
+      await expect(notice.getByRole('link',{name:'house rules'})).toHaveCSS('text-decoration-line','none');
+      for(const phrase of await notice.locator('.login-legal-phrase').all()){
+        await expect(phrase).toHaveCSS('white-space','nowrap');
+        assert.ok(await phrase.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth),'Notice phrase must fit the login card');
+      }
+      for(const surface of [p.locator('#main'),footer]){
+        await expect(surface).toHaveCSS('border-left-width','5px');
+        await expect(surface).toHaveCSS('border-right-width','5px');
+      }
+      await expect(footer).toHaveCSS('border-bottom-color','rgb(45, 101, 173)');
       await expect(footer.getByRole('link',{name:'Discover by swiping',exact:true})).toHaveCSS('min-height','32px');
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
     });

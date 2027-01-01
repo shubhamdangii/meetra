@@ -60,8 +60,7 @@
 }
 #deck .landing-carousel-dots button.on::after { width: 20px; background: #354819; }
 @media (max-width: 820px) {
-  nav.crumbs a, .creator-actions .creator-secondary, .mg-host-help a,
-  .fine.login-legal a {
+  nav.crumbs a, .creator-actions .creator-secondary, .mg-host-help a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;

@@ -4,6 +4,15 @@
     margin-top:0;padding-top:0;border-top:0;background:#f2f5fa;
   }
   body:has(header.site-header[data-customer-ui]) #main:has(+ footer.site-footer .foot-grid) {padding-bottom:0}
+  body:has(header.site-header[data-customer-ui]) #main:has(.login-layout):not(:has([data-special-event-detail])),
+  body:has(header.site-header[data-customer-ui]) #main:has(.login-layout) + footer.site-footer:has(.foot-grid) {
+    width:100%;
+    border-inline:5px solid #2d65ad;
+  }
+  body:has(header.site-header[data-customer-ui]) #main:has(.login-layout) + footer.site-footer:has(.foot-grid) {
+    background:#edf4ff;
+    border-bottom:5px solid #2d65ad;
+  }
   #main .auth-wrap.login-layout {margin-bottom:0;padding-bottom:12px}
   body:has(header.site-header[data-customer-ui]) #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {
     border:1px solid #dce4ef;border-radius:12px;background:#fff;box-shadow:none;

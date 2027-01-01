@@ -489,7 +489,6 @@
   #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { min-height:48px; font-size:16px; min-width:0; }
   #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) .btn { min-height:48px; white-space:normal; }
   #main [data-ui-polish="login"] .pw-wrap button { min-width:44px; min-height:44px; }
-  #main [data-ui-polish="login"] .login-legal { line-height:1.65; padding-top:12px; }
   #main [data-ui-polish="welcome"] :is(h1,h2) { line-height:1.2; }
 
   /* 13–14. City selection stays a scrollable dialog, not a route takeover. */
