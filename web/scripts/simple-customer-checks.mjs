@@ -23,6 +23,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       const phone=card.getByLabel('WhatsApp number'),send=card.getByRole('button',{name:'Get my code on WhatsApp',exact:true});
       const toggle=card.getByRole('button',{name:'Use email instead',exact:true});
       await expect(phone).toBeVisible();await expect(send).toBeVisible();
+      await expect(send).toHaveCSS('border-top-left-radius','999px');
       await expect(card.locator('.email-box')).toBeHidden();
       assert.ok((await send.boundingBox()).y<(await toggle.boundingBox()).y,'WhatsApp must come before email');
       await shot(p,'login',width);

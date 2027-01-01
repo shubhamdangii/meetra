@@ -208,7 +208,7 @@
     overflow:hidden;box-shadow:0 1px 2px #17365c0a;
   }
   .login-phone-first .phone-row:focus-within {outline:2px solid #2d65ad;outline-offset:2px}
-  .login-phone-first .wa-otp-form .btn {
+  body:has(header[data-customer-ui]) #main .login-layout .auth-card .login-phone-first .wa-otp-form .btn {
     min-height:54px;border-radius:999px;padding-inline:14px;
     font-weight:750;white-space:normal;
   }
