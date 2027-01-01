@@ -93,3 +93,10 @@
 
 }
 @media (prefers-reduced-motion: reduce) { .fallback { animation: none; } }
+
+/* Preserve the member mark and card shape; use UI typography for member content. */
+.section {font-family:var(--type-ui)}
+.info h2 {font-family:var(--type-ui);font-size:var(--type-section-size);font-weight:600;line-height:1.25;letter-spacing:-.025em}
+.card .wordmark {font-family:system-ui,sans-serif}
+.card h3 {font-family:var(--type-ui);font-weight:600}
+.card p {font-family:var(--type-ui)}

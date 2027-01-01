@@ -1,20 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-test("hybrid typography is loaded after legacy styles and preserves the original brand", () => {
+test("Minglos uses one self-hosted UI type family and two selective accent families", () => {
   const css = readFileSync("public/typography.css", "utf8");
-  expect(css).toContain('--brand: var(--font-brand), "Plus Jakarta Sans"');
-  expect(css).toContain('--display: var(--font-display), "Manrope"');
-  expect(css).toContain('--body: var(--font-body), "Inter"');
-  expect(css).toContain(".swap-hero{--display:var(--brand);--body:var(--brand);--serif:var(--brand);font-family:var(--brand)}");
-  expect(css).toContain(".logo,.brand-wordmark,.wordmark{font-family:var(--brand)}");
-  expect(readFileSync("public/styles.css", "utf8")).toContain('--hand:var(--font-hand),"Caveat"');
   const layout = readFileSync("src/app/layout.tsx", "utf8");
-  expect(layout).toContain("Manrope({");
-  expect(layout).toContain("Inter({");
-  expect(layout).toContain("${brand.variable} ${display.variable} ${body.variable} ${hand.variable}");
+  for (const name of ["Geist", "Bricolage_Grotesque", "Lora"]) expect(layout).toContain(name + "({");
+  expect(layout).not.toMatch(/(?:Manrope|Inter|Montserrat|Urbanist|Plus_Jakarta_Sans|Poppins|Caveat)\(\{/);
+  expect(layout).toContain('variable: "--font-geist"');
+  expect(layout).toContain('variable: "--font-bricolage"');
+  expect(layout).toContain('variable: "--font-lora"');
+  expect(layout).toContain("font-src 'self'");
   expect(layout).toContain("/site.css?v=");
+  expect(css).toContain("--type-ui:var(--font-geist)");
+  expect(css).toContain("--type-playful:var(--font-bricolage)");
+  expect(css).toContain("--type-editorial:var(--font-lora)");
+  expect(css).toContain("--font-home-heading:var(--font-geist)");
+  expect(css).toContain("--font-home-body:var(--font-geist)");
+  expect(css).toContain("--font-footer:var(--font-geist)");
+  expect(css).toContain("--type-page-size:");
+  expect(css).toContain("--type-card-size:");
+  expect(css).not.toMatch(/font-family:\s*var\(--type-editorial\)[^}]*}[^}]*h1\s*\{/);
   const bundle = readFileSync("scripts/mobile-images.mjs", "utf8");
-  expect(bundle.indexOf("'customer-ux.css'")).toBeGreaterThanOrEqual(0);
   expect(bundle.indexOf("'typography.css'")).toBeGreaterThan(bundle.indexOf("'customer-ux.css'"));
+  for (const font of ["Geist","Bricolage-Grotesque","Lora"]) {
+    expect(readFileSync("public/fonts/"+font+"-OFL.txt","utf8")).toContain("SIL OPEN FONT LICENSE");
+  }
 });

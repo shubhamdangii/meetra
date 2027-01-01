@@ -1,10 +1,8 @@
 /* The header, feed and footer share one continuous backdrop and one page width. */
 body:has(.plan-sheet) {
-  --font-display:var(--font-home-heading);
-  --font-body:var(--font-home-body);
-  --display:var(--font-display),Arial,sans-serif;
-  --body:var(--font-body),Arial,sans-serif;
-  --serif:var(--font-body),Arial,sans-serif;
+  --display:var(--type-ui);
+  --body:var(--type-ui);
+  --serif:var(--type-ui);
   --sheet: calc(100% - 12px);
   --gutter: 14px;
   --forest: #234a85;
@@ -71,7 +69,7 @@ body:has(.plan-sheet) :is(h3,h4,h5,h6,.foot-heading,.plan-title) {font-family:va
 body:has(.plan-sheet) :is(.btn,.home-plans,.login-btn,.city-btn,#request-plan form button) {font-family:var(--display)}
 body:has(.plan-sheet) .serif {font-family:var(--body);font-style:italic}
 
-.plan-sheet :is(.feed-heading,#request-plan) h2 { font:700 clamp(17px,1.15vw,23px)/1.25 var(--font-display),sans-serif; letter-spacing:-.04em; }
+.plan-sheet :is(.feed-heading,#request-plan) h2 { font:600 clamp(18px,1.5vw,24px)/1.3 var(--font-display),sans-serif; letter-spacing:-.04em; }
 .plan-sheet :is(.feed-heading,#request-plan) p { color:#526477; font-size:13px; line-height:1.45; margin:4px 0 0; }
 .plan-sheet .gallery:has(>.at-start.at-end) .gallery-foot { display:none; }
 .feed-heading>a { text-align:right; color:var(--leaf); font-weight:700; }
@@ -132,7 +130,7 @@ body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;col
 #request-plan [role=status]:not(:empty) {padding:8px 4px}
 /* Chronological week list: compact original Minglos cards, no old-home embed. */
 .weekly-schedule {margin-block:24px 30px;padding:clamp(10px,2.6vw,28px);border-radius:clamp(16px,3vw,28px);background:#234a85;min-width:0}
-.plan-sheet .week-schedule-title {color:#edff45;font:800 clamp(24px,4.5vw,43px)/1.08 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.04em;margin:0 0 16px}
+.plan-sheet .week-schedule-title {color:#edff45;font:700 var(--type-hero-size)/1.12 var(--type-ui);letter-spacing:-.04em;margin:0 0 16px}
 .week-day + .week-day {margin-top:24px;padding-top:20px;border-top:1px solid #ffffff38}
 .plan-sheet .week-day-heading {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:4px;font:700 clamp(19px,2.2vw,26px)/1.25 var(--display);letter-spacing:-.035em;margin:0 0 14px;color:#fff}
 .week-day-heading span {font:600 14px/1.4 var(--body);color:#d9eaff;letter-spacing:0}
@@ -168,7 +166,7 @@ body:has(.plan-sheet) #main + footer.site-footer {
 }
 body:has(.plan-sheet) .site-footer .wordmark {display:none}
 body:has(.plan-sheet) .site-footer .wrap {width:100%}
-body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";display:block;text-align:left;font:700 clamp(24px,3.5vw,44px)/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.045em;color:#234a85;margin-bottom:22px}
+body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";display:block;text-align:left;font:700 var(--type-hero-size)/1.2 var(--type-playful);letter-spacing:-.045em;color:#234a85;margin-bottom:22px}
 @media(min-width:640px){
   body:has(.plan-sheet){--sheet:92%;--gutter:28px}
   .moods-grid {grid-template-columns:repeat(8,minmax(0,1fr))}

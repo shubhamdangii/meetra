@@ -125,3 +125,7 @@
   #main .creator-application .host-wizard-progress {margin:9px 0 18px}
   #main .creator-application .host-wizard-actions {margin-top:16px}
 }
+
+.creator-hero-copy h1,#main .creator-page .creator-hero-copy h1 {font-family:var(--type-ui);font-size:var(--type-hero-size);font-weight:700;line-height:1.12;letter-spacing:-.035em}
+.creator-page .creator-section-heading h2,.creator-bottom-cta h2 {font-size:var(--type-section-size);font-weight:600;line-height:1.3;letter-spacing:-.025em}
+.creator-review-grid blockquote {font-family:var(--type-editorial);font-style:italic;font-weight:500;font-size:14px;line-height:1.55}

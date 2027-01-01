@@ -228,7 +228,7 @@
 .plan-stage .plan-sheet :is(.srch-bar,.laptop-search-form) .btn { min-height: 44px; padding-inline: 12px; border-radius: 30px; }
 .plan-stage #deck .deck-head { text-align: left; margin: 16px 0 0; }
 .plan-stage #deck .deck-head .eyebrow { display: none; }
-.plan-stage #deck :is(.deck-head .h2,.laptop-section-heading h2) { font: 800 21px/1.3 var(--font-display),sans-serif; letter-spacing: -.04em; color: #172014; }
+.plan-stage #deck :is(.deck-head .h2,.laptop-section-heading h2) { font: 600 21px/1.3 var(--type-ui); letter-spacing: -.04em; color: #172014; }
 .plan-stage #deck .deck-tabs, .plan-stage #deck .laptop-filters {
   display: flex;
   flex-wrap: nowrap;
@@ -253,7 +253,7 @@
 .plan-stage #deck .circular-carousel__card[data-tone=muted] .circular-carousel__photo { filter: saturate(.85); }
 .plan-stage #deck .landing-plan-summaries { order: 1; }
 .plan-stage #deck .landing-plan-summaries > div { padding: 0; margin: 0; }
-.plan-stage #deck .landing-plan-summaries .plan-title { font: 800 18px/1.35 var(--font-display),sans-serif; letter-spacing: -.025em; margin: 0 0 3px; color: #172014; }
+.plan-stage #deck .landing-plan-summaries .plan-title { font: 600 18px/1.35 var(--type-ui); letter-spacing: -.025em; margin: 0 0 3px; color: #172014; }
 .plan-stage #deck .landing-carousel-dots { order: 2; margin: 0; }
 .plan-stage #deck .landing-carousel-dots button.on::after { background: var(--plan-green); }
 .plan-stage #deck :is(.deck-nav,.laptop-plan-actions) { order: 3; width: min(100%,560px); margin: 3px auto 0; align-items: center; }

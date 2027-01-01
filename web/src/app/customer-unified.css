@@ -15,9 +15,9 @@ body:has(header[data-customer-theme]) :is(
   --terra:#2d65ad;--tint:#eaf2fc;--faded:#48617d;
   --mg-hair:#dce4ef;--mg-lift:0 4px 16px #1534570d;
   --sh:0 4px 16px #1534570d;--sh-lg:0 8px 24px #15345712;
-  --display:var(--font-home-heading,system-ui),sans-serif;
-  --body:var(--font-home-body,system-ui),sans-serif;
-  --serif:var(--font-home-heading,system-ui),sans-serif;
+  --display:var(--type-ui);
+  --body:var(--type-ui);
+  --serif:var(--type-ui);
   font-family:var(--body);
 }
 /* Do not alter the four already approved headings/structure or special skin. */
@@ -28,7 +28,7 @@ body:has(header[data-customer-theme]) #main:not(:has([data-special-event-detail]
   .page-hero h1,.pf-page-title h1,.hp2-id h1,.gm-head h1,.santa-head h1,
   .og-wrap h1,.welcome-card h1,.page-hero h2
 ) {
-  font-family:var(--font-home-heading,system-ui),sans-serif;
+  font-family:var(--type-ui);
   color:#153457;font-style:normal;text-wrap:balance;overflow-wrap:anywhere;
   line-height:1.2;letter-spacing:-.035em;
 }
@@ -39,7 +39,7 @@ body:has(header[data-customer-theme]) #main :is(.page-hero,.pf-premium,.welcome-
   text-wrap:pretty;
 }
 body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.santa,.og-wrap,[data-ui-polish="games"],[data-ui-polish="past"],[data-ui-polish="memory"],[data-ui-polish="about"],[data-ui-polish="partners"],[data-ui-polish="guide-index"],[data-ui-polish="guide-article"],[data-ui-polish="legal"]) :is(h2,h3) {
-  font-family:var(--font-home-heading,system-ui),sans-serif;
+  font-family:var(--type-ui);
   text-wrap:balance;overflow-wrap:anywhere;
 }
 /* Account, archive, games discovery, public host and informational surfaces. */
@@ -64,7 +64,7 @@ body:has(header[data-customer-theme]) #main .hp2-cover {background:#dceeff}
 body:has(header[data-customer-theme]) #main .hp2-sum {background:#234a85;color:#fff}
 body:has(header[data-customer-theme]) #main .hp2-sum :is(small,.hp-dist span) {color:#dfebfa}
 body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {box-shadow:none;border-color:#dce4ef}
-body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-name {font-family:var(--font-home-heading,system-ui),sans-serif;color:#153457}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-name {font-family:var(--type-ui);color:#153457}
 body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-for {color:#48617d}
 body:has(header[data-customer-theme]) #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step {background:#fff}
 body:has(header[data-customer-theme]) #main [data-ui-polish="partners"] .split .panel {background:#f1f4f9}
@@ -79,7 +79,7 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.
 body:has(header[data-customer-theme="hosts"]) #main :is(input[type="search"],select) {border-color:#9aaec7;color:#153457}
 body:has(header[data-customer-theme="hosts"]) #main article {border-color:#dce4ef;box-shadow:none;background:#fff}
 body:has(header[data-customer-theme="hosts"]) #main article p {color:#48617d}
-body:has(header[data-customer-theme="hosts"]) #main article h2 {font-family:var(--font-home-heading,system-ui),sans-serif;color:#153457}
+body:has(header[data-customer-theme="hosts"]) #main article h2 {font-family:var(--type-ui);color:#153457}
 /* Keep admission/payment/status semantics, including actual QR and provider colors. */
 body:has(header[data-customer-theme]) #main .ticket-wrap .pass {
   border-color:#c5d8ef;border-radius:20px;box-shadow:0 4px 16px #1534570d;
@@ -88,7 +88,7 @@ body:has(header[data-customer-theme]) #main .ticket-wrap .pass-top {
   background:linear-gradient(118deg,#204780,#2d65ad);color:#fff;
 }
 body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-when,.pass-eyebrow,.mg-holder,.pass-name,.pass-name small) {color:#fff}
-body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-name) {font-family:var(--font-home-heading,system-ui),sans-serif;overflow-wrap:anywhere}
+body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-name) {font-family:var(--type-ui);overflow-wrap:anywhere}
 body:has(header[data-customer-theme]) #main .ticket-wrap .pass-cut {border-color:#6298d3}
 body:has(header[data-customer-theme]) #main .ticket-wrap .pass-qr {background:#fff}
 /* City, notification and account dialogs may be mounted in portals outside main. */
@@ -145,7 +145,7 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-heading {color:#234a85}
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer :is(.foot-grid a:not([data-footer-primary]),.foot-bottom a,.foot-soon) {color:#254867}
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid a:not([data-footer-primary]):hover {color:#234a85}
-  body:has(header[data-customer-theme]) #main .page-hero:not(.games-hero) h1 {font-size:clamp(32px,4vw,50px)}
+  body:has(header[data-customer-theme]) #main .page-hero:not(.games-hero) h1 {font-size:var(--type-page-size)}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {border:0;background:transparent}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-face {border-radius:18px}
 }
@@ -227,8 +227,8 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
    directly, without downloading the landing page's route-specific styles. */
 @media (min-width:821px) {
   body .site-header.mg-desktop-glass {
-    --display:var(--font-home-heading),Arial,sans-serif;
-    --body:var(--font-home-body),Arial,sans-serif;
+    --display:var(--type-ui);
+    --body:var(--type-ui);
     --sheet:92%;--forest:#234a85;
     color:white;font-family:var(--body);
   }

@@ -10,7 +10,7 @@ import "./customer-unified.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Caveat, Inter, Manrope, Montserrat, Plus_Jakarta_Sans, Poppins, Urbanist } from "next/font/google";
+import { Geist, Bricolage_Grotesque, Lora } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -25,16 +25,11 @@ import { NotificationsProvider } from "@/components/Notifications";
 import { CONFIG, IS_STAGING } from "@/lib/config";
 import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
-// Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
-// Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
-// The customer theme shares Montserrat and Urbanist; staff keeps its existing fonts.
-const brand = Plus_Jakarta_Sans({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-brand", display: "swap", preload: false });
-const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap", preload: false });
-const homeHeading = Montserrat({ subsets: ["latin"], variable: "--font-home-heading", display: "swap", preload: false });
-const homeBody = Urbanist({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-home-body", display: "swap", preload: false });
-const footerFont = Poppins({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-footer", display: "swap", preload: false });
-const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
+// The variable faces are downloaded at build time and served by Minglos.
+// Only the primary UI family is preloaded; expressive and editorial accents are on demand.
+const geist = Geist({ subsets: ["latin"], weight: "variable", style: ["normal", "italic"], variable: "--font-geist", display: "swap" });
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "variable", variable: "--font-bricolage", display: "swap", preload: false });
+const lora = Lora({ subsets: ["latin"], weight: "variable", style: "italic", variable: "--font-lora", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 // The generated release is shared by every exported HTML page and sw.js.
@@ -87,7 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
-    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable} ${homeHeading.variable} ${homeBody.variable} ${footerFont.variable}`}>
+    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${lora.variable}`}>
       <head>
         {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}

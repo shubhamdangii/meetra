@@ -657,3 +657,8 @@ body:has(.admin-v2) .adm-modal button:focus-visible,body:has(.admin-v2) .adm-mod
   .admin-ops-filter{justify-content:flex-start}
   .admin-interest-desk .int-nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 }
+
+/* Staff uses the same family; compact tables and identifiers retain their dimensions. */
+.admin-v2,.adm-modal {font-family:var(--type-ui)}
+.admin-v2 :is(h1,h2,h3,h4) {font-family:var(--type-ui)}
+.admin-v2 :is(.dash-kpi,.ops-kpi) :is(b,strong) {font-variant-numeric:tabular-nums}

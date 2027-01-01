@@ -64,8 +64,8 @@
   display:flex;justify-content:center;width:100%;margin:0 auto 22px;color:#2d65ad;
 }
 .login-layout .auth-card h1{
-  color:var(--ink);font-family:var(--font-home-heading,system-ui),sans-serif;
-  font-size:clamp(25px,4vw,32px);font-weight:750;letter-spacing:-.035em;line-height:1.2;
+  color:var(--ink);font-family:var(--type-ui);
+  font-size:var(--type-page-size);font-weight:700;letter-spacing:-.035em;line-height:1.2;
   margin:0 0 6px;overflow-wrap:anywhere;text-align:center;
 }
 .login-layout .auth-card .login-intro{

@@ -10,10 +10,10 @@
   --neon:#F3FF25; --hot:#F23586;
   --r:24px; --r-sm:16px;
   --sh:0 6px 20px #15345714; --sh-lg:0 18px 44px #15345724;
-  --display:var(--font-display),"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;
-  --body:var(--font-display),"Plus Jakarta Sans","Helvetica Neue",Arial,sans-serif;
-  --serif:var(--font-display),"Plus Jakarta Sans",Arial,sans-serif;
-  --hand:var(--font-hand),"Caveat",cursive;
+  --display:var(--type-ui);
+  --body:var(--type-ui);
+  --serif:var(--type-ui);
+  --hand:var(--type-playful);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}

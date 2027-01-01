@@ -138,3 +138,7 @@
 .deck-face[data-cover="square"] { aspect-ratio: 1; }
 .deck-face[data-cover="landscape"] { aspect-ratio: 3 / 2; }
 .deck-face[data-cover="landscape"] .deck-count { top: auto; right: 6px; bottom: 6px; font-size: 10px; padding: 2px 7px; }
+
+/* UI labels only; number tiles, emoji and the game-board glyphs keep their scale. */
+.gm-head h1,.og-wrap h1 {font-family:var(--type-ui);font-weight:700}
+.gm-how h3,.mg-spot-hud h2 {font-family:var(--type-ui);font-weight:600}

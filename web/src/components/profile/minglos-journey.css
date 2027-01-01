@@ -6,3 +6,8 @@
 
 /* Match the minimum footprint of the empty state while the private history loads. */
 .mj-loading{min-block-size:112px;display:flex;align-items:center;margin-top:16px}
+
+.mj-panel {font-family:var(--type-ui)}
+.mj-head h2 {font-size:var(--type-section-size);font-weight:600;letter-spacing:-.025em;line-height:1.3}
+.mj-head p,.mj-moment p,.mj-note {font-size:14px}
+.mj-stats dd {font-weight:750;font-variant-numeric:tabular-nums}

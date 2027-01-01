@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
-import { drawMemberCard, type MemberCardDetails } from "./memberCardArt";
+import { drawMemberCard, memberCardFont, type MemberCardDetails } from "./memberCardArt";
 import styles from "./ProfileMemberCard.module.css";
 
 const Lanyard = dynamic(() => import("./Lanyard"), { ssr: false });
@@ -66,10 +66,13 @@ export function ProfileMemberCard({ avatar, displayName, city, occupation, bio, 
 
   useEffect(() => {
     if (!animate) return;
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      setFaces(drawMemberCard({ displayName, city, occupation, bio, words: wordsText ? [wordsText] : [] }, avatar ? photo : null));
+      void memberCardFont().then(family => {
+        if (!cancelled) setFaces(drawMemberCard({ displayName, city, occupation, bio, words: wordsText ? [wordsText] : [] }, avatar ? photo : null, family));
+      });
     }, 100);
-    return () => window.clearTimeout(timer);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [animate, avatar, photo, displayName, city, occupation, bio, wordsText]);
 
   const showCanvas = animate && ready && !!faces;

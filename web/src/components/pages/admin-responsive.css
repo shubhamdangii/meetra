@@ -378,3 +378,7 @@ body:has(.admin-v6) .adm-modal:has(.event-manage-v7) .adm-x{background:#2d5282;c
 }
 
 .admin-v6 .ev-main .event-row-next{font-size:12px;font-weight:700;color:#234a85;margin-top:4px}.admin-v6 .ev-main .event-row-needed{color:#8c4e0e}
+
+.admin-v2 .admin-v2-pagehead h1,.admin-v6 .admin-v2-pagehead h1 {font-size:var(--type-page-size);font-weight:700;line-height:1.15;letter-spacing:-.035em}
+.admin-v6-welcome h2 {font-size:var(--type-section-size);font-weight:600;line-height:1.3}
+.event-editor-intro h2,.event-manage-head h2 {font-size:var(--type-section-size);font-weight:600;line-height:1.3}

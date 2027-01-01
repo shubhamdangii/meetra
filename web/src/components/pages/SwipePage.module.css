@@ -314,3 +314,9 @@
 @media(min-width:900px) {
   :global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"].swipePage {max-width:1000px;padding-inline:24px}
 }
+
+/* Editorial hierarchy for Discover; fixed-size gesture controls retain their geometry. */
+.heading h1 {font-family:var(--type-ui);font-size:var(--type-page-size);font-weight:700}
+.body h2,.details h2,.rankHeading h2,.idea h2 {font-family:var(--type-ui);font-weight:600;line-height:1.25;letter-spacing:-.025em}
+.body h2 {font-size:var(--type-card-size)}
+.summary,.ideaIntro {font-size:14px}

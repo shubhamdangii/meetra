@@ -14,8 +14,8 @@
     --mg-m-space: 8px;
     --mg-m-radius: 20px;
     --mg-m-shadow: 0 4px 20px #234a8510;
-    --mg-m-title: var(--font-home-heading, system-ui), sans-serif;
-    --mg-m-body: var(--font-home-body, system-ui), sans-serif;
+    --mg-m-title: var(--type-ui);
+    --mg-m-body: var(--type-ui);
   }
 
   /* Scoped palette for customer surfaces that still inherited the old olive
@@ -119,7 +119,7 @@
     font-family: var(--mg-m-body);
   }
   #main .login-layout .auth-card h1 {
-    font: 750 28px/1.18 var(--mg-m-title);
+    font: 700 28px/1.18 var(--mg-m-title);
     color: var(--mg-m-ink);
     text-wrap: balance;
   }
@@ -164,7 +164,7 @@
     border-radius: 12px;
   }
   #main .ev-head h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
     color: var(--mg-m-ink);
     overflow-wrap: anywhere;
     text-wrap: balance;
@@ -201,7 +201,7 @@
 
   /* 04: Discover, using stable existing semantic hooks rather than CSS module hashes. */
   #main [data-compact-footer]:has([aria-label="Discover"]) h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
     color: var(--mg-m-ink);
   }
   #main [data-compact-footer] [aria-label="Discover"] {
@@ -216,12 +216,12 @@
   #main [aria-labelledby="most-wanted"] {
     padding-block: 16px;
   }
-  #main #most-wanted { font: 750 20px/1.25 var(--mg-m-title); }
+  #main #most-wanted { font: 600 20px/1.25 var(--mg-m-title); }
 
   /* 05/09: City collections and activities. No additional city/catalogue data. */
   #main .page-hero:has(a[href*="/meetups/"]) > h1,
   #main .explore h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
     color: var(--mg-m-ink);
     text-wrap: balance;
   }
@@ -236,7 +236,7 @@
   }
 
   /* 06: Personal profile/settings only, never host or admin workspaces. */
-  #main .pf-premium .pf-page-title h1 { font: 750 28px/1.2 var(--mg-m-title); }
+  #main .pf-premium .pf-page-title h1 { font: 700 28px/1.2 var(--mg-m-title); }
   #main .pf-premium .pf-top {
     border-radius: 24px;
     border: 1px solid var(--mg-m-line);
@@ -258,7 +258,7 @@
   }
 
   /* 07: Your Plans. Ticket presentation must not imply admission before approval. */
-  #main .your-plans .yp-heading h1 { font: 750 28px/1.2 var(--mg-m-title); }
+  #main .your-plans .yp-heading h1 { font: 700 28px/1.2 var(--mg-m-title); }
   #main .your-plans .yp-tabs {
     background: var(--mg-m-wash);
     border: 1px solid var(--mg-m-line);
@@ -266,7 +266,7 @@
     gap: 4px;
   }
   #main .your-plans .yp-tabs button { min-height: 46px; }
-  #main .your-plans .yp-section-head h2 { font: 750 20px/1.25 var(--mg-m-title); }
+  #main .your-plans .yp-section-head h2 { font: 600 20px/1.25 var(--mg-m-title); }
   #main .your-plans .plan-row {
     border: 1px solid var(--mg-m-line);
     border-radius: var(--mg-m-radius);
@@ -284,9 +284,9 @@
 
   /* 08: Past events and memory sections, original album assets unchanged. */
   #main .wrap:has(> .past-memories) > .page-hero h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
   }
-  #main .past-memories .group-head h3 { font: 750 20px/1.25 var(--mg-m-title); }
+  #main .past-memories .group-head h3 { font: 600 20px/1.25 var(--mg-m-title); }
   #main .past-host-invite {
     background: var(--mg-m-wash);
     border: 1px solid var(--mg-m-line);
@@ -296,7 +296,7 @@
 
   /* 10: Game discovery, room lobby and game information, no game mechanics edits. */
   #main .games-hero h1, #main .game-wrap .gm-head h1, #main .og-wrap h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
   }
   #main .mg-game-discovery {
     padding: 16px;
@@ -321,7 +321,7 @@
   #main .page-hero:has(a[href*="/guides/"]) h1,
   #main .sf .page-hero h1,
   #main .wrap:has(> .faq-grid) > .page-hero h1 {
-    font: 750 28px/1.2 var(--mg-m-title);
+    font: 700 28px/1.2 var(--mg-m-title);
     text-wrap: balance;
   }
   #main .page-hero:has(.mg-breadcrumb a[href*="/guides/"]) p,
@@ -351,7 +351,7 @@
     font-family:var(--mg-m-body);color:var(--mg-m-ink);
   }
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero h1,.wrap > header h1,.explore h1,.yp-heading h1,.games-hero h1) {
-    font:750 28px/1.18 var(--mg-m-title);
+    font: 700 28px/1.18 var(--mg-m-title);
     color:var(--mg-m-ink);letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance;
   }
   body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.wrap > header) .serif {

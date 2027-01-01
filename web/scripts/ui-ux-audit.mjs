@@ -1735,6 +1735,44 @@ try {
    assert.match(prompts,/button\.on\{border-color:var\(--ink\);background:#edf5ff/);
    assert.doesNotMatch(xp+prompts,/#(?:f2f5e8|e2e7d0|304404|546448|e2e6da|b9bfb1|fff8e1|cfc9db)\b/i);
  });
+ // Test real exported WOFF2 fonts, not just configured family names.
+ for(const width of [320,360,390,430,768,1024,1366]) await check('Typography font loading and layout at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'polish');
+   try{
+     for(const [route,slug] of [['','home'],['events/','explore'],['login/','login'],['host/','host'],['about/','about']]){
+       const p=await open(ctx,route);
+       const errors=[];p.on('pageerror',e=>errors.push(e.message));
+       await p.locator('#main').waitFor({state:'visible'});
+       await p.evaluate(()=>document.fonts.ready);
+       const data=await p.evaluate(()=>{
+         const body=getComputedStyle(document.body);
+         return {family:body.fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&f.status==='loaded'),
+           overflow:document.documentElement.scrollWidth>innerWidth+1,
+           fonts:[...document.fonts].map(f=>({family:f.family,status:f.status}))};
+       });
+       assert.match(data.family,/Geist/i,slug+' UI family');
+       assert.ok(data.loaded,slug+' Geist font not actually loaded');
+       assert.ok(!data.overflow,slug+' typography horizontal overflow at '+width);
+       if(slug==='host'&&await p.locator('.creator-review-grid blockquote').count()){
+         await expect(p.locator('.creator-review-grid blockquote').first()).toHaveCSS('font-family',/Lora/i);
+       }
+       // Wait for both accent faces to be fetched using their official loaded families.
+       if(slug==='home'&&width===390){
+         const faces=await p.evaluate(async()=>{
+           const root=getComputedStyle(document.documentElement);
+           const playful=root.getPropertyValue('--type-playful').trim();
+           const editorial=root.getPropertyValue('--type-editorial').trim();
+           await Promise.all([document.fonts.load('700 20px '+playful),document.fonts.load('italic 500 20px '+editorial)]);
+           return [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family);
+         });
+         assert.ok(faces.some(f=>/Bricolage/i.test(f))&&faces.some(f=>/Lora/i.test(f)),'Accent font faces failed to load');
+       }
+       assert.deepEqual(errors,[],slug+' page errors');
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/typography-'+slug+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',scale:'css'});
+       await p.close();
+     }
+   }finally{await ctx.close()}
+ });
  // Remaining customer visual consistency on native phone profiles and wider screens.
  // Read-only synthetic catalogue/auth fixtures. No provider, seat or data writes.
  const customerProfiles = [
@@ -1771,7 +1809,7 @@ try {
          hover:matchMedia('(hover:hover)').matches,dpr:devicePixelRatio,ua:navigator.userAgent
        }));
        assert.equal(state.ink,'#153457',route+' legacy ink still visible');
-       assert.match(state.body,/Urbanist/,route+' legacy body font');
+       assert.match(state.body,/Geist/i,route+' expected Geist body font');
        assert.equal(state.overflow,false,route+' document overflow');
        if(device){
          assert.equal(state.width,device.viewport.width);
@@ -2011,11 +2049,11 @@ try {
        await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
      }
      await expect(p.locator('body')).toHaveCSS('background-image',/rgb\(35, 74, 133\)/);
-     // The actual self-hosted faces must load, including the Urbanist italic.
+     // The actual self-hosted faces must load, including the primary Geist face.
      await p.evaluate(()=>document.fonts.ready);
-     await expect(p.locator('#main #deck .feed-heading h2')).toHaveCSS('font-family',/Montserrat/);
-     await expect(p.locator('[data-week-mobile-meta]').first()).toHaveCSS('font-family',/Urbanist/);
-     await expect(p.locator('.week-schedule-title')).toHaveCSS('font-family',/Montserrat/);
+     await expect(p.locator('#main #deck .feed-heading h2')).toHaveCSS('font-family',/Geist/i);
+     await expect(p.locator('[data-week-mobile-meta]').first()).toHaveCSS('font-family',/Geist/i);
+     await expect(p.locator('.week-schedule-title')).toHaveCSS('font-family',/Geist/i);
      assert.ok(await p.evaluate(()=>{
        return ['#deck .feed-heading h2','[data-week-mobile-meta]','.week-schedule-title'].every(selector=>{
          const style=getComputedStyle(document.querySelector(selector));

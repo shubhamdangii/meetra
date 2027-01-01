@@ -9,12 +9,12 @@
 
 .page :is(h1, h2, h3) {
   color: var(--about-ink);
-  font-family: var(--font-home-heading, var(--display)), sans-serif;
+  font-family: var(--type-ui);
   line-height: 1.12;
   text-wrap: balance;
 }
 
-.page h2 { font-size: clamp(25px, 3vw, 38px); }
+.page h2 { font-size: var(--type-section-size); font-weight:600; }
 .page :is(p, li) { line-height: 1.55; }
 .page section[id] { scroll-margin-top: 135px; }
 
@@ -27,7 +27,7 @@
 }
 
 .intro { align-self: center; padding: clamp(22px, 5vw, 66px); }
-.intro h1 { font-size: clamp(32px, 5.2vw, 72px); letter-spacing: -.045em; margin-block: 12px; }
+.intro h1 { font-size: var(--type-hero-size); font-weight:700; letter-spacing: -.045em; margin-block: 12px; }
 .intro p:not(.eyebrow) { max-width: 42ch; }
 .intro .eyebrow { color: var(--about-blue); font-size: 13px; font-weight: 750; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }

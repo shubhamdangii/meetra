@@ -279,3 +279,6 @@
 @media (max-width: 360px) {
   .hd .hs-event-filters .hs-row :is(input,select) { grid-column: 1/-1; }
 }
+
+.hs-next h3,.hs-help h3,.hs-guests h3,.hs-events-head h3 {font-family:var(--type-ui);font-size:var(--type-section-size);font-weight:600;line-height:1.3}
+.hs-stats strong,.hs-event-counts strong {font-family:var(--type-ui);font-weight:750;font-variant-numeric:tabular-nums}

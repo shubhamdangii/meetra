@@ -1,6 +1,8 @@
 // Dedicated live staging audit. All mutations are scoped to synthetic accounts
 // and per-run practice events. Never use a production URL or key.
-import { chromium } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import crypto from 'node:crypto';
@@ -10,6 +12,10 @@ const ref='xzpujadspyhrtassekkd', url='https://'+ref+'.supabase.co', base='https
 const key=process.env.STAGING_SUPABASE_ANON_KEY, pw=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==url||!key?.startsWith('sb_publishable_')||!pw||!process.env.STAGING_DB_PASSWORD)throw Error('Staging configuration required');
 const loginOnly=process.argv.includes('--login-only');
+const typographyOnly=process.argv.includes('--typography-only');
+const readOnly=loginOnly||typographyOnly;
+const engine=process.env.STAGING_AUDIT_BROWSER==='webkit'?'webkit':'chromium';
+const readRpc=new Set(['me','my_team_access','my_host','host_my_events','event_catalog_verification','site_cache_version','my_push_sub_registered','my_event_photo_albums','my_saved_event_watches','my_invites','my_discover_swipes','my_familiar_faces','my_familiar_faces_enabled','my_tribes','my_community_blocks','community_rooms','community_room','public_hosts','public_host_count','public_host','host_ratings','host_tag_counts','host_support_list','admin_host_applications','admin_host_support_list','admin_city_usage','admin_security_status','admin_security_history','admin_security_sessions','event_extras','event_signup_settings','event_signup_mode','event_preview_photos','my_host_whatsapp_preference','my_saved_alert_preference','my_shared_host_events','my_waitlist_position','my_waitlist_offer','my_booking_hold_deadline','my_booking_whatsapp','my_event_staff','my_event_location','my_partner_enquiries']);
 const run='Staging audit '+Date.now(), results=[], sessions={}, events={}, contexts=[];
 const db=new pg.Client({host:'aws-1-ap-northeast-1.pooler.supabase.com',port:5432,user:'postgres.'+ref,database:'postgres',password:process.env.STAGING_DB_PASSWORD,ssl:{rejectUnauthorized:true}});
 const q=async(s,p=[])=>(await db.query(s,p)).rows;
@@ -24,8 +30,17 @@ const roles={admin:'qa-a',subadmin:'qa-s',host:'qa-h',user:'qa-u'};
 let browser;
 async function login(role,slug){
  const email=slug+'@example.invalid';
- const ctx=await browser.newContext({viewport:{width:1366,height:850},serviceWorkers:'block'});contexts.push(ctx);
- await ctx.route('**/*',r=>{const u=new URL(r.request().url());if((loginOnly && u.origin!==url && u.origin!==new URL(base).origin)||(u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();return r.continue();});
+ const ctx=await browser.newContext({viewport:{width:typographyOnly?390:1366,height:850},serviceWorkers:'block',reducedMotion:typographyOnly?'reduce':'no-preference'});contexts.push(ctx);
+ await ctx.route('**/*',r=>{
+   const req=r.request(),u=new URL(req.url());
+   if((readOnly && u.origin!==url && u.origin!==new URL(base).origin)||(u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();
+   if(typographyOnly && !['GET','HEAD','OPTIONS'].includes(req.method())){
+     const auth=u.origin===url&&u.pathname==='/auth/v1/token'&&req.method()==='POST';
+     const rpcName=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
+     if(!auth&&!(u.origin===url&&req.method()==='POST'&&rpcName&&readRpc.has(rpcName)))return r.abort();
+   }
+   return r.continue();
+ });
  const page=await ctx.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(clean(e.message)));
  const storageKey='sb-'+ref+'-auth-token';
@@ -43,7 +58,7 @@ async function login(role,slug){
    const me=one(await rpc({client},'me'));
    assert.ok(me?.id,'Profile RPC did not return member');
    sessions[role]={client,page,ctx,me,errors};
-   if(loginOnly)return report('authenticated');
+   if(readOnly)return report('authenticated');
  }catch{
    // Fixed labels/booleans and status/code allowlists only; never emit raw auth errors.
    throw Error('LOGIN_DIAGNOSTIC '+await report(phase));
@@ -216,18 +231,18 @@ async function publicParity(){
 
 try{
  await db.connect();
- if(loginOnly)await db.query('begin read only');
+ if(readOnly)await db.query('begin read only');
  const guard=(await q("select to_regclass('staging_provisioning.applied') is not null as staging, (select count(*) from auth.users) as total,(select count(*) from auth.users where email in ('qa-a@example.invalid','qa-s@example.invalid','qa-h@example.invalid','qa-u@example.invalid')) as expected, private.host_promotion_channel_on('email') as email_on, private.host_promotion_channel_on('whatsapp') as whatsapp_on,private.subadmin_email_on() as sub_email_on"))[0];
  assert.ok(guard.staging&&Number(guard.total)===4&&Number(guard.expected)===4&&!guard.email_on&&!guard.whatsapp_on&&!guard.sub_email_on,'Not isolated four-account staging');
- if(loginOnly)await db.query('rollback');
- if(!loginOnly){
+ if(readOnly)await db.query('rollback');
+ if(!readOnly){
  const pre=(await q('select (select count(*) from public.plan_requests) as bookings,(select count(*) from public.custom_plans) as events'))[0];
  await transactional('Booking workflow, host/admin approval, sub-admin access, cancellation and in-app notification (rolled back)',bookingSQL);
  await transactional('Discover swipe, saved plan, trivia multiplayer and Secret Santa (rolled back)',gamesSQL);
  const post=(await q('select (select count(*) from public.plan_requests) as bookings,(select count(*) from public.custom_plans) as events'))[0];
  await check('Fixtures cleaned up',()=>assert.deepEqual(post,pre));
  }
- browser=await chromium.launch({headless:true});
+ browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
  for(const [r,s] of Object.entries(roles))await check('Browser login '+r,()=>login(r,s));
  if(!loginOnly){
  for(const r of Object.keys(roles)){
@@ -240,12 +255,30 @@ try{
      if(r==='subadmin')assert.ok(team?.cities?.includes('ahmedabad'));
    });
    const paths={admin:['admin/','profile/'],subadmin:['admin/'],host:['host/','profile/'],user:['','events/','swipe/','games/','santa/','play/','saved/','profile/','chat/']}[r];
-   for(const width of [1366,390])for(const path of paths)await check('Role UI '+r+' '+width+'px /'+path,()=>pageCheck(a,path,width));
+   for(const width of [390,1366])for(const path of paths)await check('Role UI '+r+' '+width+'px /'+path,async()=>{
+     await pageCheck(a,path,width);
+     if(!typographyOnly)return;
+     const p=a.page;
+     assert.equal(new URL(p.url()).pathname,new URL(base+path).pathname,'Unexpected redirected role route');
+     if(path==='admin/')await p.locator('.admin-v2-pagehead h1').waitFor({state:'visible',timeout:15000});
+     if(path==='host/'&&r==='host')await p.getByText('Host Studio · Verified host',{exact:true}).waitFor({state:'visible',timeout:15000});
+     if(path==='profile/')await p.getByRole('heading',{name:'Your Minglos ID'}).waitFor({state:'visible',timeout:15000});
+     await p.evaluate(()=>document.fonts.ready);
+     const info=await p.evaluate(()=>({family:getComputedStyle(document.body).fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&f.status==='loaded'),overflow:document.documentElement.scrollWidth>innerWidth+2}));
+     assert.match(info.family,/Geist/i);
+     assert.ok(info.loaded&&!info.overflow,'Font loading or layout failure');
+     if(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS){
+       await mkdir(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,{recursive:true});
+       await p.screenshot({path:join(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,r+'-'+engine+'-'+width+'-'+(path.replace(/[^a-z0-9]/gi,'-')||'home')+'.png'),animations:'disabled',scale:'css',mask:[p.locator('input,textarea,[data-private],a[href^="mailto:"],a[href^="tel:"]')]});
+     }
+   });
  }
  skip('Real payment, refund, SMTP, WhatsApp or push delivery','Staging external integrations intentionally disabled.');
+ if(!typographyOnly){
  await check('Browser fixture setup and cleanup',bookingBrowser);
  await publicParity();
  await landingSpacing();
+ }else skip('Mutating role lifecycle and production parity','Typography-only staging run: no database fixtures or production navigation.');
  skip('MFA enrolment','MFA not bypassed; intentionally outside this functional test.');
  }
 }catch(e){console.log('BLOCKED | Audit setup/dependent scenarios | '+clean(e.message||e));results.push({status:'BLOCKED',name:'Audit setup/dependent scenarios'});}
