@@ -1546,7 +1546,15 @@ try {
        assert.equal(state.overflow,false,route+' document overflow');
        if(device){
          assert.equal(state.width,device.viewport.width);
-         assert.ok(state.touch>0&&state.coarse&&!state.hover, name+' native touch/coarse/no-hover');
+         // Desktop WebKit's official iPhone profiles may report maxTouchPoints=0
+         // even when native tap dispatches touch events. Verify coarse/no-hover,
+         // UA, viewport and DPR on every route, and real touch events below.
+         assert.ok(state.coarse&&!state.hover, name+' native coarse/no-hover: '+JSON.stringify(state));
+         if(!safari) assert.ok(state.touch>0,name+' Android native maxTouchPoints: '+state.touch);
+         if(route==='games/'){
+           console.log('CUSTOMER PHONE PROFILE | '+name+' | '+JSON.stringify(state));
+           await p.evaluate(()=>{window.__customerThemeTap=[];for(const type of ['touchstart','touchend']) document.addEventListener(type,e=>window.__customerThemeTap.push({type:e.type,trusted:e.isTrusted}),{capture:true,passive:true});});
+         }
          assert.equal(state.dpr,device.deviceScaleFactor);
          assert.equal(state.ua,device.userAgent);
        }
@@ -1559,7 +1567,12 @@ try {
          await expect(root.getByRole('link',{name:/Create or join an online room/})).toHaveCSS('background-color','rgb(35, 74, 133)');
          await expect(root.locator('.game-filter-tabs .pill.on')).toHaveCSS('color','rgb(255, 255, 255)');
          const city=header.locator('.city-btn');
-         if(device)await city.tap();else await city.click();
+         if(device){
+           await city.tap();
+           const taps=await p.evaluate(()=>window.__customerThemeTap);
+           console.log('CUSTOMER NATIVE TAP | '+name+' | '+JSON.stringify(taps));
+           assert.ok(taps.some(e=>e.type==='touchstart'&&e.trusted)&&taps.some(e=>e.type==='touchend'&&e.trusted),name+' trusted native touch events required');
+         }else await city.click();
          const dialog=p.getByRole('dialog',{name:'Choose your city'});
          await expect(dialog).toBeVisible();
          await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
