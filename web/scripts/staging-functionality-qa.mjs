@@ -95,7 +95,7 @@ async function login(role){
   phase='profile';
   const me=one(await rpc({client},'me'));
   assert.ok(me?.id,'Member profile not available');
-  sessions[role]={ctx,page,client,me};
+  sessions[role]={ctx,page,client,me,session};
   return 'Actual email login and member profile verified';
  }catch(e){
   let form=false,gate=false,alert=false;try{form=await page.locator('#em').isVisible();gate=await page.getByRole('button',{name:'Log in with email instead',exact:true}).isVisible();alert=await page.locator('[role=alert]').count()>0;}catch{}
@@ -103,6 +103,66 @@ async function login(role){
   throw Error('phase='+phase+' token_http='+JSON.stringify(tokenStatuses)+' token_codes='+JSON.stringify(tokenCodes)+' emailForm='+form+' emailOption='+gate+' alert='+alert);
  }
 }
+
+// A real Supabase authenticator check only for dedicated factor-free QA accounts.
+// Never read an existing factor secret or reset a pre-existing factor. The only
+// new factor is created for this run, used through the supported MFA APIs,
+// and removed in finally. Existing roles/identities/security policy are unchanged.
+async function adminPanel(role,a){
+ const known=await first('select count(*)::int n from auth.mfa_factors where user_id=$1',[actors[role].auth_id]);
+ if(known.n!==0){block(role+' actual admin panel','Existing authenticator configured; no factor was modified. Secure verification required.');return;}
+ const client=createClient(api,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ let factorId=null,sid=null,phase='session';
+ const clear=async()=>{
+  if(!factorId)return;
+  try{const x=await client.auth.mfa.unenroll({factorId});if(x.error)throw Error('unenroll error');}catch{
+   // Cleanup ONLY the factor generated for this exact synthetic account and run.
+   await rows('delete from auth.mfa_factors where id=$1 and user_id=$2',[factorId,actors[role].auth_id]);
+  }
+  const x=await first('select count(*)::int n from auth.mfa_factors where user_id=$1',[actors[role].auth_id]);
+  assert.equal(x.n,0);status('PASS',role+' temporary authenticator cleanup','Restored original factor-free QA identity');
+ };
+ try{
+  unwrap(await client.auth.setSession({access_token:a.session.access_token,refresh_token:a.session.refresh_token}));
+  const fs=unwrap(await client.auth.mfa.listFactors());assert.equal(fs.all.length,0);
+  phase='enroll';const factor=unwrap(await client.auth.mfa.enroll({factorType:'totp',friendlyName:'Staging functionality QA temporary'}));factorId=factor.id;
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';
+  for(const c of factor.totp.secret.replace(/=/g,'').toUpperCase())bits+=alphabet.indexOf(c).toString(2).padStart(5,'0');
+  const bytes=Buffer.from((bits.match(/.{8}/g)||[]).map(b=>parseInt(b,2)));
+  if(Date.now()%30000>25000)await new Promise(r=>setTimeout(r,5200));
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const h=crypto.createHmac('sha1',bytes).update(counter).digest();const code=String((h.readUInt32BE(h[h.length-1]&15)&0x7fffffff)%1000000).padStart(6,'0');
+  phase='verify';unwrap(await client.auth.mfa.challengeAndVerify({factorId,code}));
+  let grant=await client.rpc('admin_security_unlock');if(grant.error||!grant.data){unwrap(await client.auth.refreshSession());grant=await client.rpc('admin_security_unlock');}
+  assert.equal(unwrap(grant),true);
+  const verified=unwrap(await client.auth.getSession()).session;const claims=JSON.parse(Buffer.from(verified.access_token.split('.')[1],'base64url'));
+  sid=claims.session_id;assert.equal(claims.aal,'aal2');assert.ok(one(unwrap(await client.rpc('admin_security_status')))?.unlocked);
+  phase='browser';await a.page.evaluate(({k,v})=>localStorage.setItem(k,JSON.stringify(v)),{k:'sb-'+ref+'-auth-token',v:verified});
+  await a.page.goto(base+'admin/',{waitUntil:'domcontentloaded'});
+  const head=a.page.locator('.admin-v2-pagehead h1');await head.waitFor({state:'visible',timeout:20000});
+  status('PASS',role+' actual admin panel','Real Supabase MFA verified; workspace rendered');
+  if(role==='admin'){
+   await check('Main admin Events and Hosts workspaces',async()=>{
+    await a.page.locator('.admin-v2-nav').getByRole('button',{name:'Events',exact:true}).click({timeout:12000});
+    await a.page.getByRole('heading',{name:'Events',exact:true}).first().waitFor({state:'visible',timeout:12000});
+    await a.page.locator('.admin-v2-nav').getByRole('button',{name:/^Hosts(?:,|$)/}).click({timeout:12000});
+    await a.page.getByRole('heading',{name:'Hosts',exact:true}).first().waitFor({state:'visible',timeout:12000});
+   });
+  }else{
+   await check('Sub-admin limited workspace: no User management',async()=>{
+    assert.equal(await a.page.locator('.admin-v2-nav').getByRole('button',{name:'User management',exact:true}).count(),0);
+    await a.page.locator('.admin-v2-nav').getByRole('button',{name:/^Hosts(?:,|$)/}).click({timeout:12000});
+    await a.page.getByRole('heading',{name:'Host applications',exact:true}).first().waitFor({state:'visible',timeout:12000});
+   });
+  }
+ }catch{status('FAIL',role+' actual admin panel','Temporary authentic verification/workspace failed at '+phase);}
+ finally{
+  await clear().catch(()=>status('FAIL',role+' temporary authenticator cleanup','Needs manual cleanup, no existing factor was intentionally changed'));
+  await client.auth.signOut({scope:'local'}).catch(()=>{});
+  if(sid)await rows('delete from private.admin_security_sessions where auth_id=$1 and session_id=$2',[actors[role].auth_id,sid]).catch(()=>{});
+ }
+}
+
 async function liveRole(role){
  const a=sessions[role];if(!a){block(role+' role dashboard','Login failed');return;}
  await check(role+' server role',async()=>{
@@ -140,7 +200,7 @@ async function liveRole(role){
   try{
    await a.page.locator('.admin-v2-pagehead h1,.admin-security-page h1').first().waitFor({state:'visible',timeout:20000});
    if(await a.page.locator('.admin-v2-pagehead h1').isVisible())status('PASS',role+' actual admin panel','Authenticated panel rendered');
-   else block(role+' actual admin panel','Authenticator security gate is active; no global or account-level bypass applied');
+   else await adminPanel(role,a);
   }catch{status('FAIL',role+' actual admin route','Panel or authenticator gate not rendered');}
  }
 }
@@ -203,7 +263,7 @@ async function lifecycle(){
   request=await step('Normal user seat request on assigned test event',async()=>{
     // Only the designated normal test account, only in rollback transaction.
     await rows("update public.user_private set phone=coalesce(phone,'+916000000000'),email=$2,email_verified_at=coalesce(email_verified_at,now()),whatsapp_ok=false where user_id=$1",[actors.user.member_id,roles.user]);
-    return asRole('user',async()=>{const r=await first("insert into public.plan_requests(plan_ref,party_size,icebreaker,status) values($1,1,'Synthetic staging seat request','pending') returning id,status",[draft.plan_ref]);assert.equal(r.status,'pending');return r;});
+    return asRole('user',async()=>{const r=await first("insert into public.plan_requests(plan_ref,party_size,icebreaker,status) values($1,1,'Q: What sort of games do you enjoy playing with friends?' || chr(10) || 'A: Synthetic QA booking.','pending') returning id,status",[draft.plan_ref]);assert.equal(r.status,'pending');return r;});
   });
   if(request)await step('Assigned host approves user and booking is approved',()=>asRole('host',async()=>{
    const o=await first("select to_jsonb(r) result from public.review_event_seat_request($1::bigint,$2,'pending',1,'approved',null) r",[request.id,draft.plan_ref]);assert.equal(o?.result?.outcome,'approved','Host approval did not complete');
@@ -260,6 +320,7 @@ try{
  const total=await first('select count(*)::int n from auth.users');
  await db.query('rollback');
  status('PASS','Staging isolation','QA identities 4/4; total account count '+total.n+'; external channels off; admin enforcement '+baselineEnforced);
+ await syncThree();
  browser=await chromium.launch({headless:true});
  await Promise.all(Object.keys(roles).map(role=>check('Actual browser login '+role,()=>login(role))));
  await Promise.all(Object.keys(roles).map(role=>liveRole(role).catch(e=>status('FAIL',role+' UI route',safe(e)))));
