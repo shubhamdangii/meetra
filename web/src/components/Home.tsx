@@ -904,24 +904,58 @@ function CityFeed() {
   };
   // A footer Ideas link must reach the form even when this city already has a full schedule.
   const [requestedFromFooter, setRequestedFromFooter] = useState(false);
+  const footerScrollInterrupted = useRef(false);
   useEffect(() => {
-    const sync = () => setRequestedFromFooter(window.location.hash === "#request-plan");
+    const sync = () => {
+      footerScrollInterrupted.current = false;
+      setRequestedFromFooter(window.location.hash === "#request-plan");
+    };
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const showRequest = ready && (requestedFromFooter || (customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now)));
   useEffect(() => {
-    if (!requestedFromFooter || !showRequest) return;
-    const frame = requestAnimationFrame(() => {
-      const target = document.getElementById("request-plan");
-      if (!target) return;
-      target.tabIndex = -1;
-      target.focus({preventScroll:true});
-      target.scrollIntoView({block:"start", behavior:"instant"});
+    if (!requestedFromFooter || !showRequest || footerScrollInterrupted.current) return;
+    // The week schedule can appear above the anchor after catalogue hydration.
+    // Scroll in this feed (not a stale duplicate during a route transition),
+    // and recheck briefly after layout settles, unless the visitor interacts.
+    let cancelled = false;
+    let frame = 0;
+    const timers: number[] = [];
+    const cancel = () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      timers.forEach(timer => window.clearTimeout(timer));
+    };
+    const reach = (initial = false) => {
+      if (cancelled || window.location.hash !== "#request-plan") return;
+      const target = search.current?.closest(".plan-sheet")?.querySelector<HTMLElement>("#request-plan");
+      if (!target || !target.getClientRects().length) return;
+      const rect = target.getBoundingClientRect();
+      if (initial || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+        target.tabIndex = -1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:"start", behavior:"instant"});
+      }
+    };
+    const interrupt = () => {
+      footerScrollInterrupted.current = true;
+      cancel();
+    };
+    const events = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
+    events.forEach(event => window.addEventListener(event, interrupt, {passive:true}));
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => reach(true));
     });
-    return () => cancelAnimationFrame(frame);
-  }, [requestedFromFooter, showRequest]);
+    // The catalogue transition reruns this effect; these bounded checks cover
+    // deferred rendering and the browser's own initial hash scroll.
+    for (const delay of [150, 400, 800]) timers.push(window.setTimeout(() => reach(), delay));
+    return () => {
+      cancel();
+      events.forEach(event => window.removeEventListener(event, interrupt));
+    };
+  }, [requestedFromFooter, showRequest, customLoaded, catalogError]);
   return <>
     <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(eventsHref());}}>
