@@ -6,6 +6,7 @@ import "./mobile-modern.css";
 import "./reference-mobile.css";
 import "./reference-pages-mobile.css";
 import "./customer-simple-mobile.css";
+import "./customer-unified.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,7 +27,7 @@ import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
 // Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
 // Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
-// The homepage uses Montserrat and Urbanist; other pages retain their existing families.
+// The customer theme shares Montserrat and Urbanist; staff keeps its existing fonts.
 const brand = Plus_Jakarta_Sans({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-brand", display: "swap", preload: false });
 const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap", preload: false });
@@ -115,4 +116,5 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     </html>
   );
 }
+
 

@@ -1,5 +1,5 @@
 // Read-only smoke test of a locally served export. Never submit a booking/account form.
-import { chromium, webkit, expect } from '@playwright/test';
+import { chromium, webkit, expect, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import isolation from '../tests/regression/mobile-isolation.test.cjs';
@@ -49,8 +49,8 @@ async function open(ctx, path) {
   assert.ok(response?.ok(), 'Page unavailable: '+path);
   return page;
 }
-async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false) {
-  const ctx=await browser.newContext({hasTouch,deviceScaleFactor,viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
+async function context(width, mock = local, hasTouch = false, deviceScaleFactor = 1, landing = false, device) {
+  const ctx=await browser.newContext({...(device || {hasTouch,deviceScaleFactor,viewport:{width,height:850}}),serviceWorkers:'block',reducedMotion:'reduce'});
   if(landing) await ctx.addInitScript(city=>localStorage.setItem('mt-browsing-city',JSON.stringify(city)), landing==='event-special'?'bhilwara':'ahmedabad');
   if(landing==='schedule'||landing==='polish') await ctx.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
   if (mock) await ctx.routeWebSocket('**/*', socket=>socket.close());
@@ -261,8 +261,8 @@ try {
      await cityButton.click();
      const dialog=p.getByRole('dialog',{name:'Choose your city'});
      await expect(dialog).toBeVisible();
-     if(width<768) await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
-     else await expect(dialog.locator('.mg-city-done')).not.toHaveCSS('background-color','rgb(35, 74, 133)');
+     // City picker now deliberately uses the same blue action at every width.
+     await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
      await dialog.getByRole('searchbox',{name:'Search city'}).fill('Jaipur');
      await expect(dialog.locator('.mg-city-card')).toHaveCount(1);
      await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
@@ -985,8 +985,8 @@ try {
  });
  // Your Plans: synthetic authenticated member on the exact export. No real
  // accounts, seat requests, notifications, transfers or external navigation.
- async function plansContext(width,touch,variant='member'){
-   const ctx=await context(width,true,touch,1,'plans');
+ async function plansContext(width,touch,variant='member',device){
+   const ctx=await context(width,true,touch,1,'plans',device);
    const uid='10000000-0000-4000-8000-000000000041';
    const user={id:uid,email:'plans-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Plans Fixture'}};
    const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'), exp=Math.floor(Date.now()/1000)+3600;
@@ -1504,6 +1504,92 @@ try {
      await root.getByRole('button',{name:'Cancel',exact:true}).click();await expect(root.locator('#phone')).not.toHaveAttribute('readonly','');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-profile-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
      assert.deepEqual(errors,[]);
+   }finally{await ctx.close()}
+ });
+ // Remaining customer visual consistency on native phone profiles and wider screens.
+ // Read-only synthetic catalogue/auth fixtures. No provider, seat or data writes.
+ const customerProfiles = [
+   ...(safari ? ['iPhone SE','iPhone 13','iPhone 14 Pro Max'] : ['Galaxy S9+','Pixel 7','Galaxy S8']).map(name=>{
+     assert.ok(devices[name], 'Missing official device descriptor: '+name);
+     return {name,device:devices[name],width:devices[name].viewport.width};
+   }),
+   {name:'tablet',width:768},{name:'laptop',width:1366}
+ ];
+ for(const {name,device,width} of customerProfiles) await check('Remaining customer native theme '+name+' '+width+'px',async()=>{
+   const ctx=await context(width,true,!!device,1,'polish',device);
+   const errors=[];
+   try{
+     const routes=[
+       ['games/','[data-ui-polish="games"]'],['past/','[data-ui-polish="past"]'],
+       ['login/','[data-ui-polish="login"]'],['meetups/','[data-ui-polish="city-directory"]'],
+       ['hosts/','input[type="search"]'],['guides/','[data-ui-polish="guide-index"]'],
+       ['play/','[data-ui-polish="room-guest"]'],['santa/','[data-ui-polish="santa-lobby"]'],
+       ['about/','[data-ui-polish="about"]'],['partners/','[data-ui-polish="partners"]'],
+       ['privacy/','[data-ui-polish="legal"]'],['event-photos/?id=ui-audit-demo-989','[data-ui-polish="album"]']
+     ];
+     for(const [route,selector] of routes){
+       const p=await ctx.newPage();p.on('pageerror',e=>errors.push(route+': '+e.message));
+       await p.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
+       const root=p.locator(selector).first();
+       await expect(root).toBeVisible({timeout:20000});
+       await p.evaluate(()=>document.fonts.ready);
+       const state=await p.locator('#main').evaluate(el=>({
+         ink:getComputedStyle(el).getPropertyValue('--ink').trim(),
+         body:getComputedStyle(el).fontFamily,
+         overflow:document.documentElement.scrollWidth>innerWidth+1,
+         width:innerWidth,touch:navigator.maxTouchPoints,
+         coarse:matchMedia('(pointer:coarse)').matches,
+         hover:matchMedia('(hover:hover)').matches,dpr:devicePixelRatio,ua:navigator.userAgent
+       }));
+       assert.equal(state.ink,'#153457',route+' legacy ink still visible');
+       assert.match(state.body,/Urbanist/,route+' legacy body font');
+       assert.equal(state.overflow,false,route+' document overflow');
+       if(device){
+         assert.equal(state.width,device.viewport.width);
+         assert.ok(state.touch>0&&state.coarse&&!state.hover, name+' native touch/coarse/no-hover');
+         assert.equal(state.dpr,device.deviceScaleFactor);
+         assert.equal(state.ua,device.userAgent);
+       }
+       const header=p.locator('header.site-header');
+       await expect(header).toHaveAttribute('data-customer-theme',route.split('/')[0]);
+       await expect(header).toHaveCSS('background-image',/linear-gradient/);
+       await expect(p.locator('footer.site-footer .foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
+       if(route==='games/'){
+         const city=header.locator('.city-btn');
+         if(device)await city.tap();else await city.click();
+         const dialog=p.getByRole('dialog',{name:'Choose your city'});
+         await expect(dialog).toBeVisible();
+         await expect(dialog.locator('.mg-city-done')).toHaveCSS('background-color','rgb(35, 74, 133)');
+         await expect(dialog.getByRole('searchbox',{name:'Search city'})).toBeVisible();
+         if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-city-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+         await dialog.getByRole('button',{name:'Close city selector'}).click();
+         await expect(dialog).toHaveCount(0);
+       }
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-'+route.replace(/[^a-z0-9]/gi,'-')+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+       await p.close();
+     }
+     assert.deepEqual(errors,[]);
+   }finally{await ctx.close()}
+   const {ctx:member}=await plansContext(width,!!device,'member',device);
+   try{
+     const p=await open(member,'profile/');
+     const profile=p.locator('[data-ui-polish="profile"]');
+     await expect(profile).toBeVisible({timeout:20000});
+     await expect(profile.locator('.pf-top')).toHaveCSS('background-image',/linear-gradient.*rgb\(35, 74, 133\)/);
+     await expect(profile.locator('.pf-who h2')).toHaveCSS('color','rgb(255, 255, 255)');
+     await expect(profile.getByRole('heading',{name:'Account settings'})).toBeVisible();
+     await expect(profile.locator('#bio')).toBeVisible();
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Profile overflows');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-profile-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+   }finally{await member.close()}
+ });
+ await check('Remaining customer theme keeps staff route isolated',async()=>{
+   const ctx=await context(1366,true,false,1,'polish');
+   try{
+     const p=await open(ctx,'host/');
+     const header=p.locator('header.site-header');
+     await expect(header).not.toHaveAttribute('data-customer-theme',/./);
+     assert.notEqual(await p.locator('#main').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim()),'#153457','Customer palette reached host workspace');
    }finally{await ctx.close()}
  });
  for(const width of [320,390,768,1366]) await check('Unified customer UI at '+width+'px',async()=>{
@@ -2176,4 +2262,5 @@ try {
 } finally {await browser.close();server?.close()}
 if(failures.length)throw Error('UI/UX regression failures: '+failures.join('; '));
 console.log('All targeted UI/UX smoke checks passed.');
+
 

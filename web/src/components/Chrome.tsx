@@ -686,6 +686,8 @@ export function Header() {
   const { team } = useAuth();
   // Preserve specialised workflows and Akash's admin inbox navigation.
   const customerUi = !team && !/^\/(admin|host|host-profile|chat)(?:\/|$)/.test(path ?? "");
+  // Styling only: public host profiles use the customer palette without changing their navigation.
+  const customerTheme = !team && !/^\/(admin|host|chat)(?:\/|$)/.test(path ?? "") ? (path?.split("/")[1] || "home") : undefined;
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
   const [scrolled, setScrolled] = useState(false);
@@ -696,7 +698,7 @@ export function Header() {
   }, []);
   return (
     <>
-      <header data-customer-ui={customerUi ? "" : undefined} className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
+      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
           {home ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
@@ -776,3 +778,4 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
     </footer>
   );
 });
+

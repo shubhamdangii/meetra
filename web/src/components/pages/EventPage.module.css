@@ -881,3 +881,31 @@
   :global(#main) .simplePage .simpleHero[data-existing-request] {grid-template-areas:"poster" "heading" "booking" "content"}
   :global(#main) .simplePage .simpleHero[data-existing-request][data-has-poster="false"] {grid-template-areas:"heading" "booking" "content"}
 }
+
+
+/* Standard plan detail shares the customer typography and simple related cards.
+   Independently approved special event and actual purchased passes are excluded. */
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage {
+  font-family:var(--font-home-body,system-ui),sans-serif;
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;
+  --bd:#dce4ef;--olive:#234a85;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .heading h1 {
+  color:#153457;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated > :global(.grid) > :global(.card) {
+  background:#fff;border:1px solid #dce4ef;border-radius:12px;box-shadow:none;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated :global(.card)::before,
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated :global(.card)::after {
+  content:none;border:0;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated :global(.card > .card-body) {
+  border-left:0;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated :global(.card .card-foot) {
+  border-top:0;
+}
+:global(body:has(header[data-customer-theme])) :global(#main) .simplePage .simpleRelated :global(.card .card-place) {
+  color:#48617d;
+}

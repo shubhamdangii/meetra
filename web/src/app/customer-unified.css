@@ -1,0 +1,164 @@
+/* Customer-only design continuation. Keep the approved home/feed, provider,
+   purchased pass, event-special and interactive game states intact.
+   The header marker is route/role aware; no global token or staff override. */
+body:has(header[data-customer-theme]) :is(
+  #main:not(:has([data-special-event-detail],[data-customer-ui="landing"],[data-customer-ui="explore"],[data-customer-ui="plans"],[data-customer-ui="discover"])),
+  header.site-header:not(.home-header),
+  .mg-city-dialog, .mg-menu-sheet, .account-menu,
+  [role="dialog"][aria-label="Notifications"], .notify-opt, .install-banner
+) {
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;
+  --olive:#234a85;--olive-2:#153457;--violet:#234a85;
+  --line:#234a85;--bd:#dce4ef;--soft:#edf5ff;--sky:#edf5ff;
+  --sage:#edf5ff;--sage-2:#f6faff;--cream:#fff;--paper:#fff;
+  --sun:#dceeff;--neon:#dceeff;--mint:#e4f2ee;
+  --terra:#2d65ad;--tint:#eaf2fc;--faded:#48617d;
+  --mg-hair:#dce4ef;--mg-lift:0 4px 16px #1534570d;
+  --sh:0 4px 16px #1534570d;--sh-lg:0 8px 24px #15345712;
+  --display:var(--font-home-heading,system-ui),sans-serif;
+  --body:var(--font-home-body,system-ui),sans-serif;
+  --serif:var(--font-home-heading,system-ui),sans-serif;
+  font-family:var(--body);
+}
+/* Do not alter the four already approved headings/structure or special skin. */
+body:has(header[data-customer-theme]) #main:not(:has([data-special-event-detail],[data-customer-ui="landing"],[data-customer-ui="explore"],[data-customer-ui="plans"],[data-customer-ui="discover"])) {
+  color:#153457;
+}
+body:has(header[data-customer-theme]) #main:not(:has([data-special-event-detail],[data-customer-ui="landing"],[data-customer-ui="explore"],[data-customer-ui="plans"],[data-customer-ui="discover"])) :is(
+  .page-hero h1,.pf-page-title h1,.hp2-id h1,.gm-head h1,.santa-head h1,
+  .og-wrap h1,.welcome-card h1,.page-hero h2
+) {
+  font-family:var(--font-home-heading,system-ui),sans-serif;
+  color:#153457;font-style:normal;text-wrap:balance;overflow-wrap:anywhere;
+  line-height:1.2;letter-spacing:-.035em;
+}
+body:has(header[data-customer-theme]) #main :is(.page-hero,.pf-page-title,.hp2-id,.santa-head,.gm-head) .serif {
+  color:#234a85;font-style:normal;
+}
+body:has(header[data-customer-theme]) #main :is(.page-hero,.pf-premium,.welcome-card,.hp2,.santa,.og-wrap,[data-ui-polish="games"],[data-ui-polish="past"],[data-ui-polish="memory"],[data-ui-polish="guide-index"],[data-ui-polish="guide-article"],[data-ui-polish="legal"]) :is(p,li) {
+  text-wrap:pretty;
+}
+body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.santa,.og-wrap,[data-ui-polish="games"],[data-ui-polish="past"],[data-ui-polish="memory"],[data-ui-polish="about"],[data-ui-polish="partners"],[data-ui-polish="guide-index"],[data-ui-polish="guide-article"],[data-ui-polish="legal"]) :is(h2,h3) {
+  font-family:var(--font-home-heading,system-ui),sans-serif;
+  text-wrap:balance;overflow-wrap:anywhere;
+}
+/* Account, archive, games discovery, public host and informational surfaces. */
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top {
+  background:linear-gradient(125deg,#234a85,#397bc0);border:0;color:#fff;
+  border-radius:20px;box-shadow:none;
+}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who h2 {color:#fff}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who small {color:#dfebfa}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-av {box-shadow:0 0 0 5px #dcecff;background:#edf5ff}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-edit {background:#fff;color:#234a85;border-color:#dce4ef}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-completion {background:#f1f4f9;border-color:#dce4ef;box-shadow:none}
+body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,[data-ui-polish="past"],[data-ui-polish="memory"],[data-ui-polish="games"],[data-ui-polish="room-lobby"],[data-ui-polish="about"],[data-ui-polish="partners"],[data-ui-polish="legal"],.santa) :is(
+  .pcard,.pf-extra,.pf-score,.mj-panel,.diary-card,.diary-photo-panel,.hp2-stat,.hp2-bio,.hp2-list li,.santa-card,.og-panel,.step,.acc,.panel
+) {border-color:#dce4ef;border-radius:16px;box-shadow:none}
+body:has(header[data-customer-theme]) #main :is(.profile-jump,.mg-game-discovery,.diary-facts,.past-host-invite,.hp2-empty) {
+  border-color:#dce4ef;background:#f1f4f9;color:#435d7a;
+}
+body:has(header[data-customer-theme]) #main :is(.profile-jump a,.hp2-h span,.hp2-ini,.hp2-av) {background:#edf5ff;color:#234a85;border-color:#dce4ef}
+body:has(header[data-customer-theme]) #main .hp2-cover {background:#dceeff}
+body:has(header[data-customer-theme]) #main .hp2-sum {background:#234a85;color:#fff}
+body:has(header[data-customer-theme]) #main .hp2-sum :is(small,.hp-dist span) {color:#dfebfa}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {box-shadow:none;border-color:#dce4ef}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-name {font-family:var(--font-home-heading,system-ui),sans-serif;color:#153457}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-for {color:#48617d}
+body:has(header[data-customer-theme]) #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step {background:#fff}
+body:has(header[data-customer-theme]) #main [data-ui-polish="partners"] .split .panel {background:#f1f4f9}
+body:has(header[data-customer-theme]) #main [data-ui-polish="legal"]>.sec {background:#fff;border-color:#dce4ef;box-shadow:none}
+body:has(header[data-customer-theme]) #main [data-ui-polish="legal"]>.sec h2 {color:#153457;border-top-color:#dce4ef}
+body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.santa,.og-wrap,[data-ui-polish="games"],[data-ui-polish="partners"],[data-ui-polish="legal"]) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea
+) {border-color:#9aaec7;border-radius:12px;max-width:100%}
+body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.santa,.og-wrap,[data-ui-polish="games"],[data-ui-polish="partners"],[data-ui-polish="legal"]) :is(input,select,textarea):focus-visible {
+  outline:2px solid #2d65ad;outline-offset:2px;
+}
+body:has(header[data-customer-theme="hosts"]) #main :is(input[type="search"],select) {border-color:#9aaec7;color:#153457}
+body:has(header[data-customer-theme="hosts"]) #main article {border-color:#dce4ef;box-shadow:none;background:#fff}
+body:has(header[data-customer-theme="hosts"]) #main article p {color:#48617d}
+body:has(header[data-customer-theme="hosts"]) #main article h2 {font-family:var(--font-home-heading,system-ui),sans-serif;color:#153457}
+/* Keep admission/payment/status semantics, including actual QR and provider colors. */
+body:has(header[data-customer-theme]) #main .ticket-wrap .pass {
+  border-color:#c5d8ef;border-radius:20px;box-shadow:0 4px 16px #1534570d;
+}
+body:has(header[data-customer-theme]) #main .ticket-wrap .pass-top {
+  background:linear-gradient(118deg,#204780,#2d65ad);color:#fff;
+}
+body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-when,.pass-eyebrow,.mg-holder,.pass-name,.pass-name small) {color:#fff}
+body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-name) {font-family:var(--font-home-heading,system-ui),sans-serif;overflow-wrap:anywhere}
+body:has(header[data-customer-theme]) #main .ticket-wrap .pass-cut {border-color:#6298d3}
+body:has(header[data-customer-theme]) #main .ticket-wrap .pass-qr {background:#fff}
+/* City, notification and account dialogs may be mounted in portals outside main. */
+body:has(header[data-customer-theme]) .mg-city-overlay {background:#17365c59}
+body:has(header[data-customer-theme]) .mg-city-overlay .mg-city-dialog {background:#f7fbff;color:#153457;box-shadow:0 18px 50px #17365c33}
+body:has(header[data-customer-theme]) .mg-city-dialog :is(.mg-city-heading h2,.mg-city-search input,.mg-city-name) {color:#153457}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-search {border-color:#778fa9;background:#fff}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-search:focus-within {outline-color:#234a85}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-list .mg-city-card {border-color:#dce4ef;color:#153457}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-list .mg-city-card[aria-current=true] {border-color:#234a85;outline-color:#234a85;box-shadow:0 2px 6px #234a851a}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy {background:#edf5ff}
+body:has(header[data-customer-theme]) .mg-city-dialog :is(.mg-city-week,.mg-city-empty) {color:#48617d}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-cover {background:#dceeff}
+body:has(header[data-customer-theme]) .mg-city-dialog :is(.mg-city-selected,.mg-city-check,.mg-city-done) {background:#234a85;color:#fff}
+body:has(header[data-customer-theme]) .mg-city-dialog .mg-city-close {background:#edf5ff;color:#234a85}
+body:has(header[data-customer-theme]) .mg-city-dialog button:focus-visible {outline-color:#234a85}
+body:has(header[data-customer-theme]) :is(.account-menu,.more-pop,[role="dialog"][aria-label="Notifications"]) {
+  background:#fff;color:#153457;border-color:#dce4ef;box-shadow:0 8px 28px #15345724;
+}
+body:has(header[data-customer-theme]) :is(.account-menu,.more-pop) :is(a,button):hover,
+body:has(header[data-customer-theme]) .more-pop a[aria-current="page"] {background:#edf5ff;color:#234a85}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt {
+  background:#234a85;border-color:#6298d3;color:#fff;
+}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt p {color:#dfebfa}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt .btn-ink {background:#fff;color:#234a85}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt .notify-opt-mark {background:#edf5ff}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt .notification-recovery {background:#153457}
+body:has(header[data-customer-theme]) .notify-opt.notify-opt:focus-visible {outline-color:#dceeff}
+body:has(header[data-customer-theme]) .toast:not(.t-ok):not(.t-err) {background:#234a85}
+body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.account-menu) :is(a,button,input):focus-visible {outline-color:#2d65ad}
+/* Desktop/tablet: the same sapphire header and quiet footer as the phone.
+   Keep current links, breakpoints, logo and all click/keyboard behavior. */
+@media(min-width:768px) {
+  body header.site-header[data-customer-theme]:not(.home-header) {
+    background:linear-gradient(118deg,#234a85,#2d65ad);color:#fff;
+    border-bottom-color:transparent;box-shadow:0 4px 14px #1534571b;
+  }
+  body header.site-header[data-customer-theme]:not(.home-header) [data-minglos-wordmark] {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > :is(a,.more-nav > button) {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > a:hover {background:#ffffff24;color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-pill {background:#153457;box-shadow:none}
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {
+    color:#fff;border:1px solid #ffffff72;background:#153457;
+  }
+  body header.site-header[data-customer-theme]:not(.home-header) .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header) :is(.account-menu,.more-pop) {color:#153457;background:#fff}
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer {
+    --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
+    --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+    background:#f2f5fa;color:#254867;border-top:1px solid #dce4ef;
+  }
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-heading {color:#234a85}
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a,.foot-soon) {color:#254867}
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid a:hover {color:#234a85}
+  body:has(header[data-customer-theme]) #main .page-hero:not(.games-hero) h1 {font-size:clamp(32px,4vw,50px)}
+  body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {border:0;background:transparent}
+  body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-face {border-radius:18px}
+}
+/* Public host profile uses its existing non-dock navigation on phones. */
+@media(max-width:767px) {
+  body header.site-header[data-customer-theme="host-profile"] {
+    background:linear-gradient(118deg,#234a85,#2d65ad);color:#fff;border:0;
+  }
+  body header.site-header[data-customer-theme="host-profile"] [data-minglos-wordmark] {color:#fff}
+  body header.site-header[data-customer-theme="host-profile"] .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {background:#153457;color:#fff;border-color:#ffffff70}
+  body header.site-header[data-customer-theme="host-profile"] .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
+  body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer {
+    --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
+    --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+    background:#f2f5fa;color:#254867;border-top:1px solid #dce4ef;
+  }
+  body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer .foot-heading {color:#234a85}
+}
