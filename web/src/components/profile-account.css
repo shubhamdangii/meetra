@@ -206,3 +206,16 @@
   .login-layout .auth-card .login-intro {text-wrap:balance}
   .login-layout .auth-card .login-brand-mobile {margin-bottom:10px}
 }
+
+#main .auth-wrap.login-layout .auth-card .login-providers .provider.wa {background:#087a43;border-color:#087a43}
+.login-layout .provider.wa svg path {fill:currentColor}
+@media(max-width:767px) {
+  body:has(header.site-header[data-customer-ui]) #main:has(.auth-wrap.login-layout) {
+    min-height:0;flex:0 0 auto;padding-bottom:0;
+  }
+  #main .auth-wrap.login-layout:has(.auth-card) {margin-block:14px 0;padding-block:0 12px;min-height:0}
+}
+
+.login-layout .login-google-option {display:grid;gap:5px;text-align:center}
+.login-layout #google-status {font-size:13px;line-height:1.35;color:#48617d}
+#main .auth-wrap.login-layout .auth-card .login-google-option .provider-google:disabled {background:#f6f8fb;color:#50627a;opacity:1;cursor:not-allowed}

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { useApp } from "../AppProvider";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { absUrl } from "@/lib/store";
@@ -157,7 +157,15 @@ export default function LoginPage() {
                 <p className="login-intro">{emailOpen ? "Use your email to log in or create an account." : "One account for your meetups and passes."}</p>
                 {!emailOpen && (showWa || CONFIG.loginWithGoogle) && <div className="login-providers">
                   {showWa && <button ref={waButton} className="provider wa" type="button" disabled={!auth.enabled || busy} onClick={() => { setMsg(""); setMethod("whatsapp"); }}><WaIcon /> Continue with WhatsApp</button>}
-                  {CONFIG.loginWithGoogle && <button className="provider provider-google" type="button" disabled={!auth.enabled || busy} onClick={google}><GoogleIcon /> Continue with Google</button>}
+                  {(CONFIG.loginWithGoogle || IS_STAGING) && (
+                    <div className="login-google-option">
+                      <button className="provider provider-google" type="button" disabled={!CONFIG.loginWithGoogle || !auth.enabled || busy}
+                        aria-describedby={!CONFIG.loginWithGoogle ? "google-status" : undefined} onClick={google}>
+                        <GoogleIcon /> Continue with Google
+                      </button>
+                      {!CONFIG.loginWithGoogle && <small id="google-status">Unavailable on staging</small>}
+                    </div>
+                  )}
                 </div>}
                 {auth.enabled && (showWa || CONFIG.loginWithGoogle) && !emailOpen && <>
                   <div className="login-email-divider" aria-hidden="true">or</div>

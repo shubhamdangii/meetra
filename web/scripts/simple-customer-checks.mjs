@@ -27,6 +27,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       const toggle=card.getByRole('button',{name:'Log in with email instead'});
       await expect(wa).toBeVisible();await expect(google).toBeVisible();await expect(toggle).toBeVisible();
       await expect(card.locator('input')).toHaveCount(0);
+      if(await google.isDisabled()) await expect(google).toHaveAccessibleDescription('Unavailable on staging');
       const boxes=await Promise.all([wa,google,toggle].map(b=>b.boundingBox()));
       assert.ok(boxes.every(b=>b.height>=44)&&boxes[0].y<boxes[1].y&&boxes[1].y<boxes[2].y);
       await shot(p,'login',width);
