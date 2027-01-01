@@ -315,7 +315,10 @@ try {
      assert.ok(await paid.evaluate(e=>e.getBoundingClientRect().height<=125),'Explore ticket is oversized');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
      const plans=await open(ctx,'saved/');
-     await plans.getByRole('button',{name:/^Saved/}).click();
+     const savedTab=plans.getByRole('button',{name:/^Saved\s+\d+$/});
+     await expect(savedTab).toBeVisible({timeout:20000});
+     await savedTab.click();
+     await expect(savedTab).toHaveAttribute('aria-pressed','true');
      const row=plans.locator('[data-plan-ticket="member"]').filter({hasText:'Long Evening Creative Workshop'});
      await expect(row).toBeVisible({timeout:20000});
      for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Saved','Full · join the waitlist']) await expect(row).toContainText(label);
