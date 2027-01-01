@@ -640,6 +640,20 @@ try {
          await p.evaluate(()=>document.fonts.ready);
          await footer.screenshot({scale:'css',timeout:60000,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-'+(path?'shared':'home')+'-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
        }
+       // A full-footer capture can contain the fixed mobile dock. At the
+       // bottom of the page each legal link must actually be tappable above it.
+       if(width<768){
+         await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+         await expect.poll(()=>footer.locator('.foot-bottom a').evaluateAll(links=>links.filter(a=>{
+           const r=a.getBoundingClientRect();
+           const x=r.left+r.width/2,y=r.top+r.height/2;
+           const hit=document.elementFromPoint(x,y);
+           return !hit||!a.contains(hit);
+         }).map(a=>a.textContent)),{message:'Footer legal links are obscured at maximum scroll: '+path+' at '+width+'px'}).toEqual([]);
+         if(process.env.UI_AUDIT_SCREENSHOT_DIR && width===390 && !path){
+           await p.screenshot({scale:'css',animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-legal-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+         }
+       }
        // Explicit Ideas navigation must reach the form, including a full city schedule.
        if(width===390){await grid.getByRole('link',{name:'Ideas',exact:true}).click();await expect(p).toHaveURL(/#request-plan$/);await expect(p.locator('#request-plan')).toBeVisible();await expect(p.locator('#request-plan')).toBeInViewport();await expect(p.locator('#request-plan')).toBeFocused();}
        assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
@@ -789,7 +803,9 @@ try {
      await expect(titles).toHaveText(['Board Games & Chai','Riverfront Run']);
      await expect(request).toBeVisible();
      await page.getByRole('button',{name:'Plan filters'}).click();
-     const filters=page.locator('.feed-dialog');
+     const filters=page.locator('dialog.feed-dialog[open]');
+     await expect(filters).toHaveCount(1);
+     await expect(filters).toBeVisible();
      await filters.locator('[name=when]').selectOption('today');
      await filters.locator('[name=cat]').selectOption('sports');
      await filters.getByRole('button',{name:'Clear filters'}).click();
