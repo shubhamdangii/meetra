@@ -189,6 +189,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
        if(key==='events') await expect(p.locator('.events-v2-create')).toHaveCSS('background-color','rgb(220, 236, 255)');
        if(key==='requests') await expect(p.locator('.seat-v3-status button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
        if(key==='approvals'||key==='chat') await expect(p.locator('.ops-tabs button.on')).toHaveCSS('background-color','rgb(237, 245, 255)');
+       if(key==='approvals'||key==='hosts') await expect(p.locator('.admin-ops-overview button.selected')).toHaveCSS('background-color','rgb(237, 245, 255)');
        if(key==='themes') await expect(p.getByRole('group',{name:'Theme mode'}).locator('button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
        if(width<=1024){
          const bar=p.locator('.admin-v2-nav'),more=p.locator('.admin-v2-more');

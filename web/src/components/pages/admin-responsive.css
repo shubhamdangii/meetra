@@ -249,6 +249,13 @@ body:has(.admin-v2) .adm-modal :is(button,a,input,textarea,select):focus-visible
 }
 .admin-v6 .ops-kpi[aria-pressed=true]:not(.pending),
 .admin-v6 .ops-tabs button.on {background:#edf5ff;color:#153457;border-color:#97b1d0}
+.admin-v6 .admin-workspace-intro h2 {color:var(--ink)}
+.admin-v6 .admin-workspace-intro p {color:var(--admin-muted)}
+.admin-v6 .admin-ops-overview > :is(button,div) {color:var(--ink);border-color:var(--admin-line)}
+.admin-v6 .admin-ops-overview > button.selected {
+  background:#edf5ff;border-color:#97b1d0;box-shadow:inset 0 0 0 1px #97b1d0;
+}
+.admin-v6 .admin-v2-content .adm-empty {border-color:var(--admin-line)}
 .admin-v6 .ops-tabs button small {color:var(--admin-muted)}
 .admin-v6 .seat-v3-status button[aria-pressed=true] {background:var(--admin-green);color:#fff;border-color:var(--admin-green)}
 .admin-v6 .seat-v3-status button:not([aria-pressed=true]) span {background:#edf5ff;color:var(--admin-green)}
