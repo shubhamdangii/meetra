@@ -887,3 +887,9 @@ All items below are pending, not verified.
 - [x] Chromium real browser, reduced motion/touch 320/360/390/412/430: compact header, nonoverlapping 44px hit areas, real city selector, menu focus trap/Escape/backdrop, accessible final legal link, anchor and Explore/Your plans navigation, no horizontal overflow; 12/12 new checks including wider widths and three authenticated mock states. Screens inspected for 320 and 390 navigation, menu and priority. Former homepage plan controls 4/4 (320/390/768/1366). Wider header screenshots 768/1024 touch/1366/1440 pixel-identical to baseline.
 - [x] Mock members with/without avatar and mocked team account: true priority 72%, account popup and original staff controls, no real account access. Local screenshot evidence mobile-nav/screens (workspace only). No website image assets modified.
 - [ ] Safari WebKit and exact staging-build + isolated booking/payment/QR UI regression: pending hosted QA; local WebKit lacks system libraries. [ ] Real account/device/role lifecycle, live staging verification, combined mobile modernization integration, release approval: pending. No notification, bank transfer or actual data mutation performed; preserve Akash's separate QA chain. Keep image cleanup paused.
+
+## 1 January 2027 - Staging WhatsApp signup/login
+
+- [ ] Direct OTP first-time signup, same existing verified identity, welcome without email, booking verified-email guard unchanged (source review and mock QA).
+- [ ] Login and profile 89s disabled / 90s enabled; remount/reload cannot bypass browser cooldown. Signed hook accepts either configured test number, refuses third number, invalid secrets and production; verified with synthetic fixtures only.
+- [ ] Hosted native Auth send interval and live two-number delivery/verification; run normal staging gates before publication. No production steps or live customer-data changes.

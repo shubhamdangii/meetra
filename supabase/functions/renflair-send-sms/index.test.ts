@@ -45,3 +45,16 @@ test("provider error, malformed JSON, timeout and unknown results fail closed",a
   assert.equal(accepted({success:true,error:"failed"}),false);
   assert.equal(accepted({success:true,status:"error"}),false);
 });
+
+test("both configured numbers work; any third number and invalid second setting fail closed", async () => {
+  const settings = {...config, allowedPhone2: "+919876543211"};
+  for (const phone of ["919876543210", "919876543211"]) {
+    const response = await handleSms(await signed({...fixture,sms:{...fixture.sms,phone}}),settings,async input=>{
+      assert.equal(new URL(String(input)).searchParams.get("PHONE"),phone.slice(2));
+      return Response.json({status:"success"});
+    },now);
+    assert.equal(response.status,200);
+  }
+  assert.equal((await handleSms(await signed({...fixture,sms:{...fixture.sms,phone:"919876543212"}}),settings,noSend,now)).status,403);
+  assert.equal((await handleSms(await signed(fixture),{...settings,allowedPhone2:"invalid"},noSend,now)).status,503);
+});

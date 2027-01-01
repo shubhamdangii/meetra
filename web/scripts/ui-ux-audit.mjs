@@ -1459,6 +1459,12 @@ try {
      await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
      phase='change number'; await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
      phase='back to login'; await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
+     await wa.click(); await card.getByLabel('WhatsApp number').fill('9876543210');
+     await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
+     await p.reload(); await expect(wa).toBeVisible(); await wa.click();
+     await card.getByLabel('WhatsApp number').fill('9876543210');
+     await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
+     assert.equal(calls.filter(c=>c.endpoint==='otp').length,2,'Reload or back bypassed browser cooldown');
      assert.deepEqual(errors,[],'Unexpected OTP page errors');
    }catch(e){
      if(p&&process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-failure-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'}).catch(()=>{});

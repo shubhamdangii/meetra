@@ -2,7 +2,7 @@
 // The public gateway accepts only a Standard Webhooks signature from Auth.
 const STAGING_URL = "https://xzpujadspyhrtassekkd.supabase.co";
 const ENDPOINT = "https://whatsapp.renflair.in/V1.php";
-type Settings = { projectUrl?: string; secret?: string; apiKey?: string; allowedPhone?: string };
+type Settings = { projectUrl?: string; secret?: string; apiKey?: string; allowedPhone?: string; allowedPhone2?: string };
 type EnvReader = (name: string) => string | undefined;
 const encoder = new TextEncoder();
 const failure = (status: number, message: string) => new Response(JSON.stringify({ error: { http_code: status, message } }), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -41,7 +41,9 @@ export function accepted(value: unknown): boolean {
 
 export async function handleSms(request: Request, settings: Settings, send: typeof fetch = fetch, now = Date.now()) {
   if (request.method !== "POST") return failure(405, "Method not allowed");
-  if (settings.projectUrl?.replace(/\/$/, "") !== STAGING_URL || !settings.secret || !settings.apiKey || !indianPhone(settings.allowedPhone)) return failure(503, "WhatsApp verification is unavailable");
+  const allowedPhone = indianPhone(settings.allowedPhone);
+  const allowedPhone2 = indianPhone(settings.allowedPhone2);
+  if (settings.projectUrl?.replace(/\/$/, "") !== STAGING_URL || !settings.secret || !settings.apiKey || !allowedPhone || (settings.allowedPhone2 !== undefined && !allowedPhone2)) return failure(503, "WhatsApp verification is unavailable");
   // Auth payloads are small. Never log a webhook body, full provider URL, OTP or API key.
   if (Number(request.headers.get("content-length") || "0") > 32768) return failure(413, "Request too large");
   const body = await request.text();
@@ -55,7 +57,7 @@ export async function handleSms(request: Request, settings: Settings, send: type
   const phone = indianPhone(data.sms?.phone);
   const otp = data.sms?.otp;
   if (!phone || typeof otp !== "string" || !/^\d{6}$/.test(otp)) return failure(400, "Invalid phone or code");
-  if (phone !== indianPhone(settings.allowedPhone)) return failure(403, "Staging verification is limited to the authorized test number");
+  if (phone !== allowedPhone && phone !== allowedPhone2) return failure(403, "Staging verification is limited to authorized test numbers");
   const url = new URL(ENDPOINT);
   url.search = new URLSearchParams({ API: settings.apiKey, PHONE: phone.slice(2), OTP: otp, COUNTRY: "91" }).toString();
   try {
@@ -66,7 +68,7 @@ export async function handleSms(request: Request, settings: Settings, send: type
 }
 
 export function settingsFromEnv(env: EnvReader): Settings {
-  return { projectUrl: env("SUPABASE_URL"), secret: env("RENFLAIR_HOOK_SECRET"), apiKey: env("RENFLAIR_API_KEY"), allowedPhone: env("RENFLAIR_ALLOWED_PHONE") };
+  return { projectUrl: env("SUPABASE_URL"), secret: env("RENFLAIR_HOOK_SECRET"), apiKey: env("RENFLAIR_API_KEY"), allowedPhone: env("RENFLAIR_ALLOWED_PHONE"), allowedPhone2: env("RENFLAIR_ALLOWED_PHONE_2") };
 }
 // The handler can be unit tested in Node without starting the Deno Edge runtime.
 if ("Deno" in globalThis) {

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CONTACT_PATH, contactComplete, skipSetup, useAuth } from "../AuthProvider";
+import { CONTACT_PATH, accountContactComplete, contactComplete, skipSetup, useAuth } from "../AuthProvider";
 import { PhotoCropper } from "../PhotoCropper";
 import ProfilePage from "./ProfilePage";
 import { compressImage } from "@/lib/imageCompress";
@@ -108,7 +108,7 @@ export function WelcomeSetup() {
       await auth.client.rpc("refresh_my_profile");
       const member = await auth.refreshMe();
       toast("Profile saved ✓ Welcome to Minglos!");
-      if (!contactComplete(member)) { router.replace(CONTACT_PATH); return; }
+      if (!accountContactComplete(member)) { router.replace(CONTACT_PATH); return; }
       finish();
     } catch (e) {
       const m = (e as Error).message || "";
@@ -116,7 +116,7 @@ export function WelcomeSetup() {
     } finally { saving.current = false; setBusy(false); }
   }
 
-  function skip() { if (me && !contactComplete(me)) { router.replace(CONTACT_PATH); return; } if (me) skipSetup(me.id); finish(); }
+  function skip() { if (me && !accountContactComplete(me)) { router.replace(CONTACT_PATH); return; } if (me) skipSetup(me.id); finish(); }
 
   if (loadFailed && !loaded) return (
     <section className="wrap welcome"><div className="welcome-card" data-ui-polish="welcome">

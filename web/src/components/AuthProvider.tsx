@@ -8,6 +8,7 @@ import { recordConversionSignup } from "@/lib/conversion-attribution";
 import { disconnectDevicePush } from "@/lib/push-device";
 import { loginReturnPath, safeReturnPath, whatsappContact } from "@/lib/profile-validation";
 import { getSupabase, loginEnabled } from "@/lib/supabase";
+import { CONFIG } from "@/lib/config";
 
 export type Me = {
   id: string; display_name: string; avatar_url: string | null; city_slug: string | null; role: string;
@@ -44,7 +45,39 @@ const NEXT_KEY = "mt-after-login";
 const PENDING_KEY = "mt-login-pending";
 const SETUP_PATH = "/profile/?welcome=1";
 export const CONTACT_PATH = "/profile/?contact=1";
+// Booking contact requirements stay strict. Only the staging account-entry gate accepts a verified phone alone.
 export const contactComplete = (m: Me | null | undefined) => !!m?.setup?.phone && !!m.email_verified;
+export const accountContactComplete = (m: Me | null | undefined) =>
+  contactComplete(m) || (CONFIG.loginWithWhatsApp && !!m?.setup?.phone && !!m.phone_verified);
+
+const WA_RESEND_KEY = "mt-wa-resend-at";
+const WA_RESEND_MS = 90_000;
+function storedWhatsAppResendAt() {
+  try { const value = Number(localStorage.getItem(WA_RESEND_KEY)); return Number.isFinite(value) ? value : 0; } catch { return 0; }
+}
+// One browser-wide cooldown, shared by login and phone verification; no phone or code stored.
+export function useWhatsAppCooldown() {
+  const until = useRef(0);
+  const [wait, setWait] = useState(0);
+  const refresh = useCallback(() => {
+    until.current = Math.max(until.current, storedWhatsAppResendAt());
+    setWait(Math.max(0, Math.ceil((until.current - Date.now()) / 1000)));
+  }, []);
+  useEffect(() => {
+    if (!CONFIG.loginWithWhatsApp) return;
+    refresh();
+    const timer = setInterval(refresh, 500);
+    window.addEventListener("storage", refresh);
+    return () => { clearInterval(timer); window.removeEventListener("storage", refresh); };
+  }, [refresh]);
+  const canSend = () => Date.now() >= Math.max(until.current, storedWhatsAppResendAt());
+  const startCooldown = () => {
+    until.current = Date.now() + WA_RESEND_MS;
+    try { localStorage.setItem(WA_RESEND_KEY, String(until.current)); } catch {}
+    refresh();
+  };
+  return { wait, canSend, startCooldown };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -143,7 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // the saved page is kept while the member fills in the setup, and used when they finish or skip it
   async function routeAfter(c: SupabaseClient | null, s: Session | null, fallback: string) {
     const m = await loadMe(c, s).catch(() => null);
-    if (m && !contactComplete(m)) return CONTACT_PATH;
+    if (m && !accountContactComplete(m)) return CONTACT_PATH;
     if (m && setupLeft(m) > 0 && !setupSkipped(m.id)) return SETUP_PATH;
     return takeNext(fallback);
   }

@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "../AuthProvider";
+import { useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { CONFIG } from "@/lib/config";
 import { whatsappContact } from "@/lib/profile-validation";
@@ -170,20 +170,20 @@ function WhatsAppOtp({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [note, setNote] = useState("");
-  const [resendAt, setResendAt] = useState(0);
-  const [now, setNow] = useState(0);
-  useEffect(() => { if (!resendAt) return; const refresh = () => setNow(Date.now()); refresh(); const t = setInterval(refresh, 500); return () => clearInterval(t); }, [resendAt]);
-  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const { wait, canSend, startCooldown } = useWhatsAppCooldown();
   async function send() {
     const number = sentTo ?? whatsappContact(phone);
     if (!number) return setNote("Enter a valid 10-digit Indian WhatsApp number.");
-    if (!auth.client || lock.current || Date.now() < resendAt) return;
+    if (!auth.client || lock.current || !canSend()) return;
     lock.current = true; setBusy(true); setNote(""); setToken("");
-    const started = Date.now(); setNow(started); setResendAt(started + 90000);
+    startCooldown();
     try {
-      const { error } = await auth.client.auth.signInWithOtp({ phone: number, options: { shouldCreateUser: false, channel: "sms" } });
-      if (error) { setNote("We couldn't send a code. If you already use Google or email, log in that way and verify your number in Profile. Please try again later."); return; }
-      const delivered = Date.now(); setNow(delivered); setResendAt(delivered + 90000);
+      const { error } = await auth.client.auth.signInWithOtp({ phone: number, options: { shouldCreateUser: true, channel: "sms" } });
+      if (error) {
+        setNote(error.status === 429 ? "Too many code requests. Please wait before trying again." : "WhatsApp code could not be delivered. Please check your number and try again later.");
+        return;
+      }
+      startCooldown();
       setSentTo(number);
     } catch { setNote("Couldn't send a code. Check your connection and try again later."); }
     finally { lock.current = false; setBusy(false); }
@@ -206,7 +206,7 @@ function WhatsAppOtp({ onBack }: { onBack: () => void }) {
       <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>
       <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void send(); }} noValidate>
         <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
-        <p className="fine">New to Minglos? Sign up with Google or email, then verify your WhatsApp number in Profile. Your existing plans stay with the same account.</p>
+        <p className="fine">New to Minglos? Verify your number to create an account. Already use Google or email? Verify your WhatsApp number in Profile first to keep your existing plans.</p>
         <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : "Send WhatsApp code"}</button>
       </form>
     </> : <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void verify(); }} noValidate>

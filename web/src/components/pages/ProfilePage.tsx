@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CONTACT_PATH, useAuth } from "../AuthProvider";
+import { CONTACT_PATH, useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
@@ -73,10 +73,7 @@ function ProfileForm() {
   const [otp, setOtp] = useState("");
   const [verifyBusy, setVerifyBusy] = useState(false);
   const verifyLock = useRef(false);
-  const [verifyAt, setVerifyAt] = useState(0);
-  const [verifyNow, setVerifyNow] = useState(0);
-  useEffect(() => { if (!verifyAt) return; const tick = () => setVerifyNow(Date.now()); tick(); const t = setInterval(tick, 500); return () => clearInterval(t); }, [verifyAt]);
-  const verifyWait = Math.max(0, Math.ceil((verifyAt - verifyNow) / 1000));
+  const { wait: verifyWait, canSend: canVerifySend, startCooldown: startVerifyCooldown } = useWhatsAppCooldown();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
   const me = auth.me;
@@ -191,14 +188,14 @@ function ProfileForm() {
   async function verifyWhatsApp() {
     const number = link ?? whatsappContact(f.phone);
     if (!number) return setVerifyMsg("Enter a valid 10-digit Indian WhatsApp number.");
-    if (!auth.client || !auth.session || me?.phone_verified || saveLock.current || verifyLock.current || Date.now() < verifyAt) return;
+    if (!auth.client || !auth.session || me?.phone_verified || saveLock.current || verifyLock.current || !canVerifySend()) return;
     verifyLock.current = true; setVerifyBusy(true); setVerifyMsg(""); setOtp("");
-    const started = Date.now(); setVerifyNow(started); setVerifyAt(started + 90000);
+    startVerifyCooldown();
     try {
       // Never create another account, or mark a number verified from client-side profile data.
       const { error } = await auth.client.auth.updateUser({ phone: number });
       if (error) { setVerifyMsg("Couldn't send a code. This number may already be linked, or verification is temporarily unavailable."); return; }
-      const delivered = Date.now(); setVerifyNow(delivered); setVerifyAt(delivered + 90000);
+      startVerifyCooldown();
       setLink(number); setVerifyMsg("Check WhatsApp for your verification code.");
     } catch { setVerifyMsg("Couldn't send a code. Please check your connection."); }
     finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
