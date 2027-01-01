@@ -336,3 +336,38 @@ body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-se
     background:#f2f5fa;color:#254867;border-top:0;
   }
 }
+
+/* Keep the signed-in Host dock, reminder and portalled profile editor on the
+   same palette as the workspace, without changing their behavior. */
+body:has(header[data-customer-theme="host"]) :is(.nudge,[role="dialog"]:has(.hpe)) {
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
+  --bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;--sun:#dceeff;--neon:#dceeff;
+}
+body:has(header[data-customer-theme="host"]) .nudge {
+  color:#153457;background:#f2f6fc;border-bottom:1px solid #dce4ef;
+}
+body:has(header[data-customer-theme="host"]) .nudge .btn {
+  background:#234a85;color:#fff;border-color:#234a85;box-shadow:none;
+}
+body:has(header[data-customer-theme="host"]) .nudge .nudge-x {color:#234a85}
+body:has(header[data-customer-theme="host"]) [role="dialog"]:has(.hpe) {
+  color:#153457;background:#fff;
+}
+body:has(header[data-customer-theme="host"]) [role="dialog"]:has(.hpe) .hpe-av {
+  background:#edf5ff;color:#234a85;border-color:#dce4ef;
+}
+body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
+  background:#f6f9fd;border-color:#dce4ef;
+}
+@media(max-width:767px) {
+  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) {
+    background:#153457;border:1px solid #2d5282;box-shadow:0 8px 24px #15345730;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a,
+  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
+    color:#edf5ff;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a.active {
+    background:#dcecff;color:#153457;
+  }
+}
