@@ -890,6 +890,8 @@ All items below are pending, not verified.
 
 ## 1 January 2027 - Staging WhatsApp signup/login
 
-- [ ] Direct OTP first-time signup, same existing verified identity, welcome without email, booking verified-email guard unchanged (source review and mock QA).
-- [ ] Login and profile 89s disabled / 90s enabled; remount/reload cannot bypass browser cooldown. Signed hook accepts either configured test number, refuses third number, invalid secrets and production; verified with synthetic fixtures only.
+- [x] Direct OTP first-time signup, same existing verified identity, welcome without email, booking verified-email guard unchanged (source review and mock QA).
+- [x] Login and profile 89s disabled / 90s enabled; remount/reload cannot bypass browser cooldown. Signed hook accepts either configured test number, refuses third number, invalid secrets and production; verified with synthetic fixtures only.
 - [ ] Hosted native Auth send interval and live two-number delivery/verification; run normal staging gates before publication. No production steps or live customer-data changes.
+
+- [x] Baseline regression [53098985311](https://github.com/shubhamdangii/meetra-staging/actions/runs/53098985311) failed expected create-user assertions in each engine. Green [53099134287](https://github.com/shubhamdangii/meetra-staging/actions/runs/53099134287): 7 hook, 133 unit (one skip), 12/12 OTP Chromium/WebKit browser checks. Staging-only signed Renflair v4 verified byte-for-byte; second recipient secret added. No production or booking rule changes. Native server interval not verified; real OTP login/signup pending.
